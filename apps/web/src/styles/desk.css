@@ -430,12 +430,14 @@
   --accent-hover: var(--clay-300);
   --on-accent: var(--paper-950);
   --accent-text: var(--clay-400);
-  --link: var(--denim-400);
+  --link: var(--denim-500);
   --selection: var(--paper-800);
-  --success: var(--moss-400);
-  --warning: var(--honey-400);
-  --danger: var(--brick-400);
-  --info: var(--denim-400);
+  /* the marks a step more colourful than roles.json's 400: at 400 success sat 8.3 OKLab ΔE from text-3, the grey meta
+     beside it; at 500, 14.5, still 4.9:1 on the panel (step 10.3) */
+  --success: var(--moss-500);
+  --warning: var(--honey-500);
+  --danger: var(--brick-500);
+  --info: var(--denim-500);
   --diff-add: var(--moss-900);
   --diff-remove: var(--brick-900);
   --shadow-panel: none;
@@ -492,12 +494,14 @@
   --accent-hover: var(--clay-400);
   --on-accent: var(--paper-950);
   --accent-text: var(--clay-700);
-  --link: var(--denim-700);
+  --link: var(--denim-600);
   --selection: var(--paper-300);
-  --success: var(--moss-700);
-  --warning: var(--honey-700);
-  --danger: var(--brick-700);
-  --info: var(--denim-700);
+  /* the marks a step more colourful than roles.json's 700: at 700 success sat 7.4 ΔE from text-3; at 600, 11.6, still
+     4.7:1 on the panel (step 10.3) */
+  --success: var(--moss-600);
+  --warning: var(--honey-600);
+  --danger: var(--brick-600);
+  --info: var(--denim-600);
   --diff-add: var(--moss-100);
   --diff-remove: var(--brick-100);
   --overlay: color-mix(in srgb, var(--paper-950) 25%, transparent);
