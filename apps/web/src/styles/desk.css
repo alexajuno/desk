@@ -455,12 +455,26 @@
   --state-waiting: var(--clay-500);
   --project-started: var(--honey-500);
   --project-completed: var(--denim-500);
+  /* In dark Paper a card, a menu and a button are paper-900, as its hover is, so what lights up inside them takes
+     paper-800: OKLab ΔE 0 before, 8 after (step 10.3). */
+  --bg-pop-on: var(--paper-800);
+  --bg-cmd-on: var(--paper-800);
+  --btn-hover: var(--paper-800);
   --term-0: var(--paper-800); --term-1: var(--brick-400); --term-2: var(--moss-400); --term-3: var(--honey-400); --term-4: var(--denim-400); --term-5: var(--plum-400); --term-6: var(--sea-400); --term-7: var(--paper-300);
   --term-8: var(--paper-500); --term-9: var(--brick-300); --term-10: var(--moss-300); --term-11: var(--honey-300); --term-12: var(--denim-300); --term-13: var(--plum-300); --term-14: var(--sea-300); --term-15: var(--paper-100);
 }
 
 /* Paper, light */
 :root[data-palette=paper][data-theme=light] {
+  /* status icons a step darker than dark Paper's 500: on the sidebar's paper-100 and a hovered row's paper-200 the
+     500 step gave 2.6 to 2.9, under an icon's 3:1 (step 10.3) */
+  --state-triage: var(--plum-600);
+  --state-running: var(--honey-600);
+  --state-review: var(--moss-600);
+  --state-done: var(--denim-600);
+  --state-waiting: var(--clay-600);
+  --project-started: var(--honey-600);
+  --project-completed: var(--denim-600);
   --bg-app: var(--paper-100);
   --bg-panel: var(--paper-50);
   --bg-raised: var(--paper-50);
