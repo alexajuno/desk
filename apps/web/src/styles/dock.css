@@ -562,6 +562,16 @@ button.cmd-more:hover { background: none; color: var(--text-2); }
 .thumb.file .glyph { grid-row: 1 / 3; color: var(--text-3); }
 .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/16px var(--font); color: var(--text-1); }
 .file-kind { font: 450 11px/15px var(--font); color: var(--text-3); }
+/* a file still being read for sending (Attached in Dock.tsx): an image shows dimmed, under a ring that turns on a disc,
+   and a file's ring stands where its icon goes */
+.thumb.reading img { opacity: 0.6; }
+.thumb-spin { display: grid; place-items: center; }
+.thumb-spin::before { content: ""; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--border-3);
+                      border-top-color: var(--text-1); animation: thumb-spin 0.7s linear infinite; }
+.thumb:not(.file) > .thumb-spin { position: absolute; top: 50%; left: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px;
+                                  border-radius: 50%; background: var(--bg-pop); }
+.thumb.file .thumb-spin { grid-row: 1 / 3; }
+@keyframes thumb-spin { to { transform: rotate(1turn); } }
 .picks { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 2; max-height: 280px; overflow: auto; padding: 4px;
          border: 1px solid var(--border-pop); border-radius: 10px; background: var(--bg-pop); box-shadow: var(--shadow-pop); animation: dock-rise 0.12s ease; }
 .pick-row { width: 100%; height: auto; min-height: 30px; padding: 4px 8px; justify-content: flex-start; gap: 10px; border-radius: 6px; background: transparent; }

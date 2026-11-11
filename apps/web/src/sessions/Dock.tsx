@@ -1092,9 +1092,10 @@ const MAX_ATTACHED = 22 * 1024 * 1024;
 const IMAGE_SIDE = 2000;
 const IMAGE_BYTES = 500 * 1024;
 
-const dataUrl = (blob: Blob) => new Promise<string>((resolve) => {
+const dataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => {
   const r = new FileReader();
   r.onload = () => resolve(String(r.result));
+  r.onerror = () => reject(r.error);
   r.readAsDataURL(blob);
 });
 
@@ -1127,6 +1128,28 @@ async function readFile(file: File): Promise<Attachment> {
   const url = await dataUrl(blob);
   return { name: file.name || "file", media_type: blob.type || type, data: url.slice(url.indexOf(",") + 1), size: blob.size, ...(INLINE.test(type) ? { url } : {}) };
 }
+
+// A file in the composer's box. It shows the moment it is pasted or dropped, an image from the file itself, while
+// readFile shrinks and encodes it, which took 100 to 360 ms for a 3699x1792 screenshot (11 Nov) and longer for bigger
+// files; `ready` is there until then, and gives the attachment, or null when the file could not be read. It is
+// observable so that it fills in wherever it is by then, in the box or in the stash.
+type Attached = Attachment & { ready?: Promise<Attachment | null> };
+
+function attaching(file: File): Attached {
+  const type = file.type || "application/octet-stream";
+  const preview = INLINE.test(type) ? URL.createObjectURL(file) : undefined;
+  const a = observable<Attached>({ name: file.name || "file", media_type: type, data: "", size: file.size, url: preview, ready: undefined });
+  const ready = readFile(file).then(
+    (read) => (runInAction(() => Object.assign(a, read, { ready: undefined })), read),
+    () => (toast(`Couldn't read ${a.name}.`), null),
+  ).finally(() => preview && URL.revokeObjectURL(preview));
+  runInAction(() => (a.ready = ready));
+  return a;
+}
+
+// The box's files as they go: each still being read is waited for, and one that could not be read is left out.
+const settle = async (list: Attached[]) => (await Promise.all(list.map((a) => a.ready ?? (({ ready: _, ...done }) => done)(a))))
+  .filter((a): a is Attachment => a !== null);
 
 const megabytes = (n: number) => `${Math.round(n / 1024 / 1024)} MB`;
 
@@ -1186,12 +1209,12 @@ const keepDraft = (id: string, text: string) => keep("composerDrafts", id, text)
 
 // What Ctrl S put away, one per chat, as Claude Code's stash: the text, its files while the page lasts, and where the
 // cursor was.
-interface Stash { text: string; attached: Attachment[]; caret: number }
+interface Stash { text: string; attached: Attached[]; caret: number }
 
 const Composer = observer(function Composer({ s }: { s: LiveSession }) {
   const [text, setText] = useState(() => drafts()[s.id] ?? "");
   useEffect(() => keepDraft(s.id, text), [s.id, text]);
-  const [attached, setAttached] = useState<Attachment[]>([]);
+  const [attached, setAttached] = useState<Attached[]>([]);
   const [stash, setStash] = useState<Stash | null>(() => {
     const t = kept("composerStashes")[s.id];
     return t ? { text: t, attached: [], caret: t.length } : null;
@@ -1272,8 +1295,9 @@ const Composer = observer(function Composer({ s }: { s: LiveSession }) {
   async function send() {
     const typed = text.trim();
     if (!typed && !attached.length) return;
-    const sending = attached, giveBack = nextBox(typed);
+    const giveBack = nextBox(typed), sending = await settle(attached); // the box empties at once; a file still read is waited for
     const putBack = () => giveBack(typed, sending); // what failed to go
+    if (!typed && !sending.length) return;
     let t = typed;
     try {
       const runs = await runsIn(typed);
@@ -1293,10 +1317,10 @@ const Composer = observer(function Composer({ s }: { s: LiveSession }) {
 
   // Ctrl+Enter while Claude works, Claude Code's send now: what is typed and what is queued go in at once.
   async function sendNow() {
-    const t = text.trim(), sending = attached;
-    if (!t && !sending.length && !queued) return; // nothing goes, so the stash stays put
+    const t = text.trim(), waiting = attached;
+    if (!t && !waiting.length && !queued) return; // nothing goes, so the stash stays put
     const putBack = nextBox(t);
-    const left = await s.sendNow(t, sending);
+    const left = await s.sendNow(t, await settle(waiting));
     if (left) putBack(left.text, left.attached);
   }
 
@@ -1350,12 +1374,13 @@ const Composer = observer(function Composer({ s }: { s: LiveSession }) {
     requestAnimationFrame(() => box.current?.setCaret(back.text.length));
   }
 
-  async function attach(files: Iterable<File>) {
+  function attach(files: Iterable<File>) {
     const list = [...files], has = attached.reduce((n, a) => n + a.size, 0), adds = list.reduce((n, f) => n + f.size, 0);
     if (!list.length) return;
     if (has + adds > MAX_ATTACHED) return toast(`A message carries up to ${megabytes(MAX_ATTACHED)} of files${has ? `, and ${megabytes(has)} is attached already` : ""}.`);
-    const read = await Promise.all(list.map(readFile));
-    setAttached((now) => [...now, ...read]);
+    const adding = list.map(attaching);
+    setAttached((now) => [...now, ...adding]);
+    for (const a of adding) void a.ready?.then((read) => read || setAttached((now) => now.filter((x) => x !== a)));
   }
 
   // Ctrl D: the folder chip's menu, which a new chat has until its first message.
@@ -1380,14 +1405,15 @@ const Composer = observer(function Composer({ s }: { s: LiveSession }) {
       {attached.length > 0 && (
         <div className="attached">
           {attached.map((a, n) => (
-            <span key={n} className={a.url ? "thumb" : "thumb file"} title={a.name}>
+            <span key={n} className={`${a.url ? "thumb" : "thumb file"}${a.ready ? " reading" : ""}`} title={a.name}>
               {a.url ? <img src={a.url} alt="" /> : (
                 <>
-                  {GLYPH.file}
+                  {a.ready ? <span className="thumb-spin" /> : GLYPH.file}
                   <span className="file-name">{a.name}</span>
                   <span className="file-kind">{kindOf(a.name)}</span>
                 </>
               )}
+              {a.url && a.ready && <span className="thumb-spin" />}
               <button type="button" title="Remove" onClick={() => setAttached(attached.filter((_, k) => k !== n))}>{GLYPH.close}</button>
             </span>
           ))}
