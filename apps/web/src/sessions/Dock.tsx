@@ -14,7 +14,7 @@ import { go } from "../app/nav";
 import { splashUp, useSplash } from "../app/splash";
 import { markdown } from "../lib/markdown";
 import { seenPage, usePage } from "../api/page";
-import { HeadStatus, IssueDetails, landSkip, Lands, StepButtons, Title, useStep, type IssuePageData } from "../issues/IssueView";
+import { HeadStatus, IssueDetails, Lands, StepButtons, Title, useStep, type IssuePageData } from "../issues/IssueView";
 import { useLive as useIssueLive } from "../issues/useLive";
 import { folderMenu } from "../issues/menus";
 import { toClipboard } from "../issues/actions";
@@ -270,6 +270,7 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
             )}
             {here && half !== "steps" && <StepsLine steps={here.plan_steps ?? []} />}
             <Running s={s} />
+            {here && <LandsCard data={here} inInbox={!docked} />}
             {s.asks.map((a) => <AskCard key={a.id} s={s} ask={a} />)}
             <YourReply session={id} />
             <Composer s={s} />
@@ -331,6 +332,7 @@ const ChatHead = observer(function ChatHead({ s, docked }: { s: LiveSession; doc
 // an issue's chat without this head, puts it in its own top bar (inbox/InboxPage.tsx).
 export const HeadStep = observer(function HeadStep({ data, inInbox = false }: { data: IssuePageData; inInbox?: boolean }) {
   const { p, step, trust, act } = useStep(data, inInbox);
+  if (landsShown(data)) return null; // Approve is on the card above the composer
   return (
     <div className="chat-acts">
       <StepButtons p={p} step={step} trust={trust} act={act} chat={null} />
@@ -341,7 +343,7 @@ export const HeadStep = observer(function HeadStep({ data, inInbox = false }: { 
 // The step at the head of the chat a box is in, which Ctrl Enter presses from the box while it is empty, as from the
 // chat itself (Frame.tsx).
 function pressStep(box: HTMLElement) {
-  const step = box.closest(".session-view")?.querySelector<HTMLButtonElement>(".chat-acts .step:not(:disabled)");
+  const step = box.closest(".session-view")?.querySelector<HTMLButtonElement>(".chat-acts .step:not(:disabled), .land-card .step:not(:disabled)");
   step?.click();
   return Boolean(step);
 }
@@ -492,9 +494,6 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
   // queued since go below.
   const starts = s.pending.reduce((n, p, i) => (p.mid ? n : i + 1), 0);
   const tail = s.working && !starts; // the last fold is the reply's own, and takes its tool calls streaming now
-  // The steps Approve runs show under the last step's report, which handed the work over (prompts.ts, STEPS): that is
-  // the last turn while the issue waits on Approve, since your reply moves it on.
-  const lands = page?.reviewing ? page.lands?.steps ?? null : null;
   const you = (p: (typeof s.pending)[number]) => (
     <You key={p.key} text={p.text} thumbs={p.attached.filter((a) => a.url).map((a) => a.url!)} files={p.attached.filter((a) => !a.url).map((a) => a.name)} queued={s.working && p.mid && !p.lost} lost={p.lost} onSend={() => void s.resend(p)}
       onSendNow={p === lastQueued ? () => void s.sendNow("", []) : undefined} />
@@ -522,7 +521,6 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
       {s.pending.slice(0, starts).map(you)}
       {liveSteps.length > 0 && !(tail && last?.kind === "steps") && <Steps s={s} items={[]} running={liveSteps} live details={details} />}
       {liveText.map((b) => <Reply key={`${b.msg}:${b.index}`} text={b.text} streaming />)}
-      {page && lands && <LandsSent slug={page.issue.slug} steps={lands} />}
       {s.pending.slice(starts).map(you)}
       {s.working && !liveText.length && !s.asks.length && <Working since={s.since} status={s.status} />}
     </>
@@ -552,12 +550,22 @@ const Sent = observer(function Sent({ at, page, section, latest }: { at: string;
   );
 });
 
-// The steps Approve runs, under the report that handed the work over: you untick one there as on the issue's page, and
-// the Approve in the chat's head skips it too.
-const LandsSent = observer(function LandsSent({ slug, steps }: { slug: string; steps: string[] }) {
-  const [skip, setSkip] = landSkip(slug, steps);
-  return <div className="sent lands-sent"><Lands steps={steps} skip={skip} setSkip={setSkip} /></div>;
+// The steps Approve runs, and Approve itself on the card's title line, stuck to the composer in the chat's foot while the
+// issue waits on Approve: you untick a step there as on the issue's page, and Approve skips it. "the approve button goes
+// to the card and the card sticks to the composer rather than having the working... under the card" (the user, 11 Nov).
+// Where it shows, the head's and the Inbox bar's step leaves out its Approve (HeadStep).
+const LandsCard = observer(function LandsCard({ data, inInbox }: { data: IssuePageData; inInbox: boolean }) {
+  const { p, step, steps, skip, setSkip, trust, act } = useStep(data, inInbox);
+  if (!landsShown(data) || !steps) return null;
+  return (
+    <div className="land-card">
+      <Lands steps={steps} skip={skip} setSkip={setSkip} action={<StepButtons p={p} step={step} trust={trust} act={act} chat={null} />} />
+    </div>
+  );
 });
+
+// Whether the card holds the step: the issue waits on Approve and its session gave the steps to run.
+const landsShown = (data: IssuePageData) => Boolean(data.reviewing && data.lands?.steps.length);
 
 // The step a send names: by its title from desk's answer, else by its place in the list as it stands.
 function stepNamed(steps: PlanStep[], r: { place: string; title: string | null }): PlanStep | null {

@@ -223,11 +223,11 @@ export function StepButtons({ p, step, trust, act, chat }: {
 
 // What Approve runs to land the work, as the issue's session said (land.ts, Lands), each ticked: untick one to skip it.
 // Ticks as Linear's checklist draws them in a description; a step left out reads dimmed and struck through.
-export function Lands({ steps, skip, setSkip }: { steps: string[]; skip: number[]; setSkip: (skip: number[]) => void }) {
+export function Lands({ steps, skip, setSkip, action }: { steps: string[]; skip: number[]; setSkip: (skip: number[]) => void; action?: ReactNode }) {
   if (!steps.length) return <p className="review-lands muted">Nothing to land: Approve marks it done.</p>;
   return (
     <div className="review-lands">
-      <div className="review-lands-head">Approve runs</div>
+      <div className="review-lands-head">Approve runs{action}</div>
       <ul>
         {steps.map((step, n) => {
           const on = !skip.includes(n);
