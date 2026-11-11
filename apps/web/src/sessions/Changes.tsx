@@ -11,7 +11,8 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { usePage } from "../api/page";
 import type { PlanStep } from "../issues/Steps";
 import { dock } from "../store/dock";
-import { GLYPH, StateIcon, TRIANGLE } from "../ui/icons";
+import { GLYPH } from "../ui/icons";
+import { openMenu, toggled, type MenuItem } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { live } from "./live";
 
@@ -28,7 +29,11 @@ const MORE_LINES = 20;
 // pnpm-lock.yaml, has 3,799 (step 1.3, 4 Nov).
 const WHOLE_LINES = 5000;
 
-export const useChanges = (slug: string) => usePage<{ steps: StepDiff[] }>(`/api/page/issue/${slug}/changes`).data?.steps ?? null;
+// The whole branch's diff, each file once with the places of the steps that touched it (changes.ts, wholeOf).
+type WholeFile = FileDiff & { steps?: string[] };
+type WholeDiff = { base: string; commit: string; added: number; deleted: number; files: WholeFile[] };
+
+const useChanges = (slug: string) => usePage<{ steps: StepDiff[]; whole: WholeDiff | null }>(`/api/page/issue/${slug}/changes`).data ?? null;
 
 // Whether any of the steps carries a commit, so has a diff to show.
 export const anyCommit = (steps: (PlanStep & { commit?: string })[] | null | undefined): boolean =>
@@ -62,7 +67,7 @@ export function dropPick(): boolean {
 function quoted(place: string, path: string, lines: Line[]) {
   const no = ([kind, old, now]: Line) => (kind === "-" ? old : now);
   const [from, to] = [no(lines[0]), no(lines[lines.length - 1])];
-  return `Step ${place}, ${path}:${from === to ? from : `${from}-${to}`}\n\`\`\`diff\n${lines.map((l) => l[0] + l[3]).join("\n")}\n\`\`\`\n`;
+  return `${place ? `Step ${place}, ` : ""}${path}:${from === to ? from : `${from}-${to}`}\n\`\`\`diff\n${lines.map((l) => l[0] + l[3]).join("\n")}\n\`\`\`\n`;
 }
 
 const rowAt = (target: EventTarget) => (target as Element).closest<HTMLTableRowElement>("tr[data-key]");
@@ -110,62 +115,107 @@ export function Counts({ added, deleted }: { added: number; deleted: number }) {
   return <span className="diff-counts"><span className="diff-added">+{added}</span><span className="diff-deleted">−{deleted}</span></span>;
 }
 
-// The half on the Changes: a head line level with the chat's, saying how much the
-// steps changed, which the Changes tab carried until 4 Nov, then the steps' cards, scrolling under it.
+// Which part of the branch the half shows, per issue, as Linear's Commit filter picks commits: "all", the whole branch,
+// or a step's place. Unpicked, it is the newest step while steps still run, as the one to read before saying next, and
+// the whole branch once every step is done, as the thing to approve.
+const chosen = observable.map<string, string>({}, { deep: false });
+// The file list beside the cards, which Linear's Files pill shows and hides.
+const listed = observable.box(true);
+
+function viewOf(slug: string, steps: StepDiff[]): string {
+  const pick = chosen.get(slug);
+  if (pick === "all" || steps.some((s) => s.place === pick)) return pick!;
+  return steps.every((s) => s.state === "done") ? "all" : steps[steps.length - 1].place;
+}
+
+// The half on the Changes, as Linear's Diff view (step 1, 11 Nov: "oh, linear's design looks rather beautiful. clone
+// their"): a bar of pills, Files, the step filter and its arrows, and how much it changed at its right; then the file
+// list beside the files' cards, scrolling under it. "between steps, the same file can be changed... in the end, it's
+// still require to read the whole code change" (the user, 11 Nov), so All steps shows each file once.
 export const ChangesHalf = observer(function ChangesHalf({ slug }: { slug: string }) {
-  const steps = useChanges(slug);
-  const sum = (key: "added" | "deleted") => (steps ?? []).reduce((n, st) => n + st[key], 0);
-  const files = new Set(steps?.flatMap((st) => st.files.map((f) => f.path))).size;
+  const data = useChanges(slug);
+  if (!data) return <div className="changes-half"><p className="convo-empty">Reading the changes…</p></div>;
+  const { steps, whole } = data;
+  if (!steps.length || !whole) return <div className="changes-half"><p className="convo-empty">No step has sent its commit yet.</p></div>;
+  const view = viewOf(slug, steps), step = steps.find((s) => s.place === view);
+  const shown = step ? { place: step.place, commit: step.commit, files: step.files as WholeFile[], added: step.added, deleted: step.deleted }
+    : { place: "", commit: whole.commit, files: whole.files, added: whole.added, deleted: whole.deleted };
+  const walk = (by: 1 | -1) => {
+    const all = ["all", ...steps.map((s) => s.place)], at = all.indexOf(view);
+    runInAction(() => chosen.set(slug, all[(at + by + all.length) % all.length]));
+  };
   return (
     <div className="changes-half">
-      <div className="changes-half-head">
-        <span className="changes-half-name">Changes</span>
-        {steps && steps.length > 0 && (
-          <span className="changes-half-at">
-            {steps.length} {steps.length === 1 ? "step" : "steps"} · {files} {files === 1 ? "file" : "files"}
-            <Counts added={sum("added")} deleted={sum("deleted")} />
-          </span>
-        )}
+      <div className="changes-bar">
+        <button type="button" className={`changes-pill${listed.get() ? " on" : ""}`} aria-pressed={listed.get()} title="Files"
+          onClick={() => runInAction(() => listed.set(!listed.get()))}>
+          {GLYPH.files}Files<span className="changes-pill-n">{shown.files.length}</span>
+        </button>
+        <StepFilter slug={slug} steps={steps} view={view} step={step} />
+        <button type="button" className="changes-pill round" title="Previous step" onClick={() => walk(-1)}>{GLYPH.up}</button>
+        <button type="button" className="changes-pill round" title="Next step" onClick={() => walk(1)}>{GLYPH.down}</button>
+        <span className="changes-bar-at"><Counts added={shown.added} deleted={shown.deleted} /></span>
       </div>
-      <div className="changes-half-scroll"><Changes slug={slug} steps={steps} /></div>
+      <div className="changes-half-scroll">
+        <div className="changes-body">
+          {listed.get() && <FileList files={shown.files} />}
+          <div className="changes" data-place={shown.place}>
+            {shown.files.map((f) => (
+              <FileCard key={`${shown.commit}:${f.path}`} f={f} place={shown.place} at={{ slug, commit: shown.commit, path: f.path }} />
+            ))}
+          </div>
+        </div>
+      </div>
     </div>
   );
 });
 
-export const Changes = observer(function Changes({ slug, steps }: { slug: string; steps: StepDiff[] | null }) {
-  if (!steps) return <p className="convo-empty">Reading the changes…</p>;
-  if (!steps.length) return <p className="convo-empty">No step has sent its commit yet.</p>;
-  const last = steps[steps.length - 1].place;
+// The step filter, as Linear's Commit filter: the whole branch, or one step's diff, picked from a menu.
+const StepFilter = observer(function StepFilter({ slug, steps, view, step }: { slug: string; steps: StepDiff[]; view: string; step?: StepDiff }) {
+  const pick = (to: string) => runInAction(() => chosen.set(slug, to));
+  const items = (): MenuItem[] => [
+    { label: "All steps", hint: `${steps.length} ${steps.length === 1 ? "step" : "steps"}`, current: view === "all", run: () => pick("all"), group: 0 },
+    ...steps.map((s) => ({ label: `${s.place}  ${s.title}`, hint: `+${s.added} −${s.deleted}`, current: view === s.place,
+      run: () => pick(s.place), group: 1, heading: "Steps" })),
+  ];
   return (
-    <div className="changes">
-      <p className="changes-hint">Click a line’s number to comment on it, or drag along the numbers for a range; <kbd>C</kbd> picks the line you point at.</p>
-      {steps.map((s) => <StepCard key={s.place} slug={slug} s={s} open={s.place === last} />)}
-    </div>
+    <button type="button" className="changes-pill changes-step-pick" title="Pick a step"
+      onClick={(e) => { if (!toggled(e.currentTarget)) openMenu({ anchor: e.currentTarget, items, className: "changes-steps" }); }}>
+      {GLYPH.commit}
+      {step ? <><span className="change-place">{step.place}</span><span className="changes-pill-title">{step.title}</span></>
+        : <>All steps<span className="changes-pill-n">{steps.length}</span></>}
+    </button>
   );
 });
 
-// A step's card: its place, title and note, how much it changed, then its files. The latest step starts open, as the
-// one to look at before saying "next".
-const StepCard = observer(function StepCard({ slug, s, open: first }: { slug: string; s: StepDiff; open: boolean }) {
-  const [open, setOpen] = useState(first);
+// The files beside the cards, as Linear's list under its Files pill: a filter box, then each file's name and folder; a
+// click brings its card into view.
+const FileList = observer(function FileList({ files }: { files: FileDiff[] }) {
+  const [query, setQuery] = useState(""), [at, setAt] = useState<string | null>(null);
+  const q = query.trim().toLowerCase();
+  const go = (path: string) => {
+    setAt(path);
+    document.querySelector(`.changes .change-file[data-path="${CSS.escape(path)}"]`)?.scrollIntoView({ block: "start" });
+  };
   return (
-    <section className={`change-step${open ? " open" : ""}`} data-place={s.place}>
-      <button type="button" className="change-step-head" aria-expanded={open} onClick={() => setOpen(!open)}
-        title={`${open ? "Fold" : "Open"} step ${s.place}, ${s.commit.slice(0, 7)}`}>
-        <span className="change-fold">{TRIANGLE}</span>
-        <StateIcon state={s.state} />
-        <span className="change-place">{s.place}</span>
-        <span className="change-title">{s.title}</span>
-        {s.note && <span className="change-note">{s.note}</span>}
-        <span className="change-files">{s.files.length} {s.files.length === 1 ? "file" : "files"}</span>
-        <Counts added={s.added} deleted={s.deleted} />
-      </button>
-      {open && s.files.map((f) => <FileCard key={f.path} f={f} place={s.place} at={{ slug, commit: s.commit, path: f.path }} />)}
-    </section>
+    <nav className="changes-files" aria-label="Files">
+      <label className="changes-filter">{GLYPH.search}<input type="text" placeholder="Filter files…" value={query} spellCheck={false}
+        onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setQuery(""); (e.target as HTMLElement).blur(); } }} /></label>
+      {files.filter((f) => !q || f.path.toLowerCase().includes(q)).map((f) => {
+        const slash = f.path.lastIndexOf("/");
+        return (
+          <button key={f.path} type="button" className={`changes-file-row${at === f.path ? " on" : ""}`} title={f.path} onClick={() => go(f.path)}>
+            {GLYPH.file}<span className="changes-file-name">{f.path.slice(slash + 1)}</span><span className="changes-file-dir">{f.path.slice(0, slash + 1)}</span>
+          </button>
+        );
+      })}
+    </nav>
   );
 });
 
-const FileCard = observer(function FileCard({ f, place, at }: { f: FileDiff; place: string; at: FileAt }) {
+// A file's card, as Linear's: its icon, name and folder, in All steps the steps that touched it, how much it changed,
+// then its lines.
+const FileCard = observer(function FileCard({ f, place, at }: { f: WholeFile; place: string; at: FileAt }) {
   const [open, setOpen] = useState(f.added + f.deleted <= OPEN_LINES);
   const runs = f.length && !f.cut ? hiddenRuns(f, f.length) : null; // none to open with no length, or past the cut
   // Whole file, on a file that hides lines and is short enough to draw at once: lit while none is hidden, by it or by
@@ -179,9 +229,10 @@ const FileCard = observer(function FileCard({ f, place, at }: { f: FileDiff; pla
     <div className="change-file" data-path={f.path}>
       <div className="change-file-head">
         <button type="button" className="change-file-fold" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <span className="change-fold">{TRIANGLE}</span>
+          {GLYPH.file}
           <span className="change-file-name">{f.path.slice(slash + 1)}</span>
           <span className="change-file-dir">{f.was ? `from ${f.was}` : f.path.slice(0, slash + 1)}</span>
+          {!place && f.steps && f.steps.length > 0 && <span className="change-file-steps" title="The steps that changed it">{f.steps.join(" · ")}</span>}
           <Counts added={f.added} deleted={f.deleted} />
         </button>
         {canWhole && (
@@ -332,7 +383,8 @@ function litOf(p: Picked, rows: Row[]): [number, number] | null {
   return [Math.min(a, b), Math.max(a, b)];
 }
 
-// A row of hidden lines, opened as GitHub opens them (step 1.3 of the issue "Read code inside desk", 4 Nov: "how about
+// A row of hidden lines, drawn as Linear's, "14 unchanged lines" across the middle with the function it is in on hover,
+// and opened as GitHub opens them (step 1.3 of the issue "Read code inside desk", 4 Nov: "how about
 // nav between code and expand the code"): arrows in the number column, the function the hunk below is in, and how many
 // lines it hides. ↓ opens 20 under the hunk above, ↑ 20 over the hunk below, and ↕ the rest once 20 or fewer are left;
 // above the first hunk there is only ↑, under the last only ↓. Once none is hidden the row goes, and the hunks round it
@@ -345,14 +397,14 @@ function Gap({ at, k, last, left, header }: { at: FileAt; k: number; last: boole
   return (
     <tr className="diff-gap">
       <td className="diff-gap-arrows">
-        {left <= MORE_LINES ? arrow(GLYPH.openAll, `Show the ${left} hidden ${lineWord}`, k === 0 ? { bottom: left } : { top: left }) : (
+        {left <= MORE_LINES ? arrow(GLYPH.openAll, `Show the ${left} unchanged ${lineWord}`, k === 0 ? { bottom: left } : { top: left }) : (
           <>
             {k > 0 && arrow(GLYPH.openDown, `Show ${MORE_LINES} more lines down`, { top: MORE_LINES })}
             {!last && arrow(GLYPH.openUp, `Show ${MORE_LINES} more lines up`, { bottom: MORE_LINES })}
           </>
         )}
       </td>
-      <td className="diff-gap-line"><span className="diff-gap-count">{left} hidden {lineWord}</span>{header}</td>
+      <td className="diff-gap-line" title={header || undefined}><span className="diff-gap-count">{left} unchanged {lineWord}</span></td>
     </tr>
   );
 }
