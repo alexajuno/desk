@@ -477,7 +477,9 @@ button.cmd-more:hover { background: none; color: var(--text-2); }
    up to 240px, then scrolls inside. Its `code` is drawn as a sent message's (.reply code, below). A known /name in it
    is blue, as in claude.ai's composer, its / at half strength. */
 .composer-text { position: relative; }
-.composer .composer-input { min-height: 21px; max-height: 240px; overflow-y: auto; outline: 0; font: 450 14px/21px var(--font); color: var(--text-1); }
+/* A code span's box reaches past its line by a pixel or two, which scrolled a one-line box: 3px of room either side,
+   taken back by the margin, keeps it inside. */
+.composer .composer-input { min-height: 21px; max-height: 240px; overflow-y: auto; outline: 0; padding: 3px 0; margin: -3px 0; font: 450 14px/21px var(--font); color: var(--text-1); }
 .composer-input p { margin: 0; }
 .composer-input p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--text-4); pointer-events: none; }
 .skill { color: var(--skill-text); }
