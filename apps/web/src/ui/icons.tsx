@@ -49,6 +49,7 @@ export function PrioIcon({ level }: { level: Priority }) {
     return (
       <svg width="16" height="16" viewBox="0 0 16 16" style={{ fill: "var(--urgent)" }}>
         <path d="M3 1C1.91 1 1 1.91 1 3v10c0 1.09.91 2 2 2h10c1.09 0 2-.91 2-2V3c0-1.09-.91-2-2-2H3zm4 3h2l-.25 5H7.25L7 4zm2 7a1 1 0 1 1-2 0 1 1 0 0 1 2 0z" />
+        <path d="M7 4h2l-.25 5H7.25L7 4zm2 7a1 1 0 1 1-2 0 1 1 0 0 1 2 0z" style={{ fill: "var(--icon-cutout)" }} />
       </svg>
     );
   if (level === "none")
@@ -89,8 +90,9 @@ const filled = (path: ReactNode) => (
 );
 
 // Linear's project status icon, from its Change status menu on 20 Oct: a hexagon, dashed for Backlog, with a pie of how
-// far along it is inside, which Completed fills with a tick and Canceled with a cross. Each is coloured by its status
-// (desk.css, --project-*); an In Progress one shows the project's progress, or half when none is given, as the menu's.
+// far along it is inside, which Completed fills with a tick and Canceled with a cross, cut out (drawn in --icon-cutout
+// where a theme gives it one). Each is coloured by its status (desk.css, --project-*); an In Progress one shows the
+// project's progress, or half when none is given, as the menu's.
 const HEX = "M2.95778 3.02069L5.70777 1.36023C6.50244 0.88041 7.49756 0.88041 8.29223 1.36024L11.0422 3.02074C11.7918 3.47336 12.25 4.2852 12.25 5.16086V8.84803C12.25 9.7251 11.7904 10.5381 11.0388 10.9902L8.29114 12.6433C7.49693 13.1211 6.50355 13.1203 5.71011 12.6412L2.95775 10.9792C2.20815 10.5266 1.75 9.7148 1.75 8.83911V5.16082C1.75 4.28516 2.20816 3.47332 2.95778 3.02069Z";
 const INNER = "M8.3779 4.74233C8.14438 4.60607 7.85562 4.60607 7.6221 4.74233L5.37209 6.05513C5.14168 6.18957 5 6.4363 5 6.70311V9.34216C5 9.60897 5.14168 9.85573 5.37209 9.99016L7.6221 11.303C7.85562 11.4392 8.14438 11.4392 8.3779 11.303L10.6279 9.99016C10.8583 9.85573 11 9.60897 11 9.34216V6.70311C11 6.4363 10.8583 6.18957 10.6279 6.05513L8.3779 4.74233Z";
 const MARK: Record<string, string> = {
@@ -112,6 +114,7 @@ export function ProjectStatusIcon({ status, progress }: { status: string; progre
         <path transform={full ? "translate(-7.5, -7.5) scale(1.8)" : "translate(-1, -1)"} d={INNER} fill="white" />
         {full && <path d={MARK[status]} fill="black" />}
       </mask>
+      {full && <path d={MARK[status]} style={{ fill: "var(--icon-cutout)" }} />}
     </svg>
   );
 }

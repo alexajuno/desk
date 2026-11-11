@@ -47,6 +47,10 @@
   --btn-primary: var(--accent);
   --btn-primary-hover: var(--accent-hover);
   --btn-primary-text: var(--on-accent);
+  /* a mark or letter on a filled colour that is not the accent: a status disc, an avatar. A role; Linear's is its
+     on-accent, white. Pick it by APCA, not WCAG 2 (theme-design skill): on a fill of middle lightness WCAG 2 favours
+     near-black, which hid Paper's Done tick */
+  --on-fill: var(--on-accent);
   --bg-pop: var(--bg-raised);
   --bg-pop-on: var(--bg-hover);
   --border-pop: var(--border-2);
@@ -98,7 +102,9 @@
   --state-waiting: var(--accent-text);
   --state-dropped: var(--text-4);
   --state-cross: var(--bg-panel);
-  --state-mark: var(--on-accent);           /* the tick on Done's disc and the arrows on Triage's (ui/icons.tsx) */
+  --state-mark: var(--on-fill);             /* the tick on Done's disc and the arrows on Triage's (ui/icons.tsx) */
+  --icon-cutout: transparent;               /* Urgent's "!" and a project's tick or cross (ui/icons.tsx): Linear cuts them
+                                               out, so the page shows through; a theme gives a colour to draw them */
   --prio: var(--text-3);
   --urgent: var(--danger);
   --project-backlog: var(--text-4);
@@ -456,9 +462,14 @@
   --state-review: var(--success);
   --state-done: var(--info);
   --state-waiting: #d06c3f;
-  /* the tick on Done's disc and the arrows on Triage's white in both modes: they took on-accent, Paper's near-black,
-     which hid on the blue (the user, 11 Nov: "white tick in blue icon in light mode") */
-  --state-mark: #ffffff;
+  /* Marks on a fill white in both modes, Paper's own white: its status, avatar and project fills sit at OKLab
+     lightness 0.53 to 0.71, where APCA scores white about twice near-black (Done's blue: 72 to 36), though WCAG 2
+     picks near-black (4.4 to 4.0). The near-black tick hid on the blue (the user, 11 Nov: "white tick in blue icon in
+     light mode"; "a lot of other icons face the same problem"). Dropped's disc and the cut-outs take it too: in dark
+     they showed the page's near-black. */
+  --on-fill: var(--paper-50);
+  --state-cross: var(--on-fill);
+  --icon-cutout: var(--on-fill);
   --project-started: var(--warning);
   --project-completed: var(--info);
   /* In dark Paper a card, a menu and a button are paper-900, as its hover is, so what lights up inside them takes
@@ -507,7 +518,9 @@
   --text-5: var(--paper-500);
   --accent: var(--clay-500);
   --accent-hover: var(--clay-400);
-  --on-accent: var(--paper-950);
+  /* white on clay, not roles.json's near-black: APCA 68 to 40 at rest, 56 to 51 hovered. Dark keeps near-black, since
+     its hover lightens to clay-300, where white scores 39 to near-black's 68. */
+  --on-accent: var(--paper-50);
   --accent-text: var(--clay-700);
   --link: var(--denim-600);
   --selection: var(--paper-300);
@@ -1157,7 +1170,7 @@ button.inbox-tool.on { background: var(--btn-ghost-on); color: var(--text-1); }
 .item.inbox-row { height: auto; gap: 12px; margin: 0 10px; padding: 0 8px; border-radius: 8px; }
 .inbox-row.selected { background: var(--bg-raised); }
 .inbox-row .avatar { position: relative; flex: none; display: grid; place-items: center; width: 32px; height: 32px;
-                     border-radius: 50%; background: var(--avatar-session); color: var(--on-accent); }
+                     border-radius: 50%; background: var(--avatar-session); color: var(--on-fill); }
 .inbox-row .avatar.agent { font: 500 13px var(--font); } /* an agent's initial, as a person's avatar has */
 .inbox-row .avatar.status { background: none; }
 .inbox-row .avatar.status > svg { width: 32px; height: 32px; }
@@ -1193,7 +1206,7 @@ button.thread-out { flex: none; gap: 6px; }
 .thread-msgs { display: flex; flex-direction: column; gap: 18px; margin-top: 24px; }
 .thread-msg { display: flex; gap: 10px; min-width: 0; }
 .thread-avatar { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
-                 background: var(--avatar-session); color: var(--on-accent); font: 500 12px var(--font); }
+                 background: var(--avatar-session); color: var(--on-fill); font: 500 12px var(--font); }
 .thread-body { flex: 1; min-width: 0; }
 .thread-meta { display: flex; align-items: baseline; gap: 8px; }
 .thread-who { font: 500 13px var(--font); color: var(--text-1); }
