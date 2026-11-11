@@ -275,7 +275,7 @@ export async function create(): Promise<FastifyInstance> {
   app.get("/version", async (_req, reply) => reply.type("text/plain; charset=utf-8").send(pages.version()));
 
   // desk's pages are the app's: each address answers with it, and the app asks /api/page/... for the data.
-  for (const path of ["/issues", "/issues/:tab", "/teams", "/team/:slug", "/team/:slug/all", "/team/:slug/active", "/team/:slug/backlog", "/team/:slug/projects", "/projects", "/project/:slug/issues", "/project/:slug/activity", "/automations", "/automation/:slug", "/inbox", "/search", "/issue/:slug", "/sessions/:id", "/settings", "/settings/:section"])
+  for (const path of ["/issues", "/issues/:tab", "/teams", "/team/:slug", "/team/:slug/all", "/team/:slug/active", "/team/:slug/backlog", "/team/:slug/projects", "/projects", "/project/:slug/issues", "/project/:slug/activity", "/inbox", "/search", "/issue/:slug", "/sessions/:id", "/settings", "/settings/:section"])
     app.get(path, async (req, reply) => {
       const moved = await teamMoved(req.url);
       return moved ? reply.redirect(moved, 302) : web.index(reply);
@@ -351,8 +351,6 @@ export async function create(): Promise<FastifyInstance> {
   app.get("/api/page/teams", async () => pages.teamsPage());
   app.get("/api/page/project/:slug", async (req: Req) => pages.projectPage(req.params.slug, rawQuery(req)));
   app.get("/api/page/projects", async () => pages.projectsPage());
-  app.get("/api/page/automations", async () => pages.automationsPage());
-  app.get("/api/page/automation/:slug", async (req: Req) => pages.automationPage(req.params.slug));
   app.get("/api/page/search/fields", async () => fields.fields());
   app.post("/api/page/search/log", async (req: Req) => { await searchlog.add(req.body ?? {}); return { ok: true }; });
   app.get("/api/page/search/log", async (req: Req) => ({ searches: await searchlog.recent(Number(req.query.days) || 7) }));

@@ -5,7 +5,6 @@
 // label and icon desk shows them with, those from desk's data, such as teams and folders, as they are now; "none" is a
 // set field left empty. Title and body stay plain words, and the fields only desk reads, such as the landing steps,
 // are left out. A chat's issue's fields are its own under `issue.`, as issue.state, since a chat has a state of its own.
-import * as automations from "./automations.ts";
 import * as store from "./issues.ts";
 import type { Issue } from "./issues.ts";
 import * as periods from "./periods.ts";
@@ -32,7 +31,7 @@ const ISSUE: Record<string, Type> = { state: "set", review_of: "set", priority: 
   parent: "set", folder: "set", due: "date", created: "date" };
 const its = <T>(of: Record<string, T>) => Object.fromEntries(Object.entries(of).map(([name, v]) => [`issue.${name}`, v]));
 export const TYPES: Record<Kind, Record<string, Type>> = {
-  chats: { state: "set", agent: "set", folder: "set", automation: "set", created: "date", updated: "date", issue: "set", ...its(ISSUE) },
+  chats: { state: "set", agent: "set", folder: "set", created: "date", updated: "date", issue: "set", ...its(ISSUE) },
   issues: ISSUE,
   projects: { status: "set", health: "set", team: "set", start: "date", target: "date", created: "date" },
   teams: { state: "set", created: "date" },
@@ -51,7 +50,7 @@ export const issueRow = (i: Issue): Row => ({
 
 // A chat as sessions.rows() lists it, with its issue's fields after its own.
 export function chatRow(c: sessions.Found): Row {
-  const row: Row = { state: c.state, agent: word(c.agent), folder: word(c.folder), automation: word(c.automation), created: store.now(c.created),
+  const row: Row = { state: c.state, agent: word(c.agent), folder: word(c.folder), created: store.now(c.created),
     updated: store.now(c.moved), issue: c.issue?.slug ?? "none" };
   const issue = c.issue && issueRow(c.issue);
   for (const [name, type] of Object.entries(ISSUE)) row[`issue.${name}`] = issue ? issue[name] : type === "date" ? null : "none";
@@ -97,7 +96,6 @@ export async function fields(): Promise<Record<Kind, Field[]>> {
       state: set("state", named(Object.keys(CHAT_STATES), CHAT_STATES, (v) => `chat-${v}`), false),
       agent: set("agent", roster.list().map((a) => ({ value: a.name, label: a.name, icon: "glyph-agent" }))),
       folder: set("folder", used(chats.map((c) => word(c.folder)), () => undefined, "glyph-folder")),
-      automation: set("automation", automations.loadAll().map((a) => ({ value: a.slug, label: a.title, icon: "glyph-auto" }))),
       issue: set("issue", used(chats.flatMap((c) => (c.issue ? [c.issue.slug] : [])), issueTitle, "glyph-chat")),
       ...its(issueValues),
     },

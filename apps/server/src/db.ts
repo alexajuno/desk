@@ -146,14 +146,7 @@ create table if not exists chats ( -- desk's chats (chats.ts): each a session, a
   deleted text -- when the user deleted it: out of sight, its row and transcript kept
 );
 drop table if exists tabs; -- the tabs desk's Chrome held for each session, which left desk on 8 Nov
-create table if not exists automations ( -- what happened to each of automations/*.md, which hold the rest (automations.ts)
-  slug text primary key,
-  seen text not null,
-  fired text,
-  chat text,
-  ran text,
-  note text not null default ''
-);
+drop table if exists automations; -- what desk's automations last did, which left desk on 11 Nov for systemd's timers
 create table if not exists pins ( -- the sessions pinned to the sidebar's Pinned (pins.ts)
   session text primary key,
   seq integer not null -- the order they were pinned in

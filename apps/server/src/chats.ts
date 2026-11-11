@@ -48,7 +48,7 @@ export interface Chat {
   auto?: boolean; // Auto in its composer: desk says next for the user as a turn ends (auto.ts)
   named?: string; // the title the user gave it, or its automation's, over Claude Code's
   from?: string; // the script whose message started it (push)
-  automation?: string; // the automation whose run it is, by slug (automations.ts)
+  automation?: string; // the automation whose run it was, by slug, while desk ran automations (until 11 Nov)
   threads?: string[]; // the Slack threads, DMs and mail threads it follows (follow): the one it started on, and any attached since
   unsubscribed?: string[]; // those of its threads whose new messages wait rather than wake it (setSubscribed)
   seen?: number; // when the user last looked at it, in seconds, until 19 Oct: the inbox table keeps it since (inbox.ts)
@@ -599,11 +599,6 @@ export async function unsubscribeClosed(): Promise<void> {
     await tx.query("insert into meta values ('closed issues unsubscribed', $1)", [new Date().toISOString()]);
   });
 }
-
-// An automation's run (automations.ts), named after it, which starts on the message and waits in the Inbox with its
-// reply: a chat with its agent, or, with none, desk's agent chat, which files its issue from the run.
-export const automationRun = (agent: Agent | null, title: string, slug: string, message: string) =>
-  agent ? agentChat(agent, message, { named: title, automation: slug }) : cameIn(message, { named: title, automation: slug });
 
 // The user's own title for the chat, or none to give it back Claude Code's. "Rename by hand" (the user, 18 Oct).
 export async function rename(session: string, title: string) {

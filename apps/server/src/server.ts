@@ -1,11 +1,10 @@
 // desk's server, started by main.ts once the packages match the commit checked out. PORT picks the port (default 8790),
-// DESK_DATA the data folder (default ~/.local/share/desk), and DESK_ENV=test leaves the test desks' line and the automations'
-// clock off, as a slot's desk should (config.ts, ENV).
+// DESK_DATA the data folder (default ~/.local/share/desk), and DESK_ENV=test leaves the test desks' line
+// off, as a slot's desk should (config.ts, ENV).
 import v8 from "node:v8";
 import { runInNewContext } from "node:vm";
 import { create } from "./app.ts";
 import * as auto from "./auto.ts";
-import * as automations from "./automations.ts";
 import * as chats from "./chats.ts";
 import { CONNECT, PORT, TEST } from "./config.ts";
 import * as db from "./db.ts";
@@ -66,10 +65,7 @@ await logins.load(); // a Slack or Gmail login that ended keeps its one row (pag
 logins.onChange(sync.frameChanged);
 setInterval(() => void notices.prune().catch((error) => console.error("pruning the notices", error)), 3600_000);
 await stacks.start(); // a check desk's restart cut short runs again; a test desk's line starts empty
-if (!TEST) {
-  automations.startClock(); // each automation whose time came fires
-  pool.start(); // the test desks' line moves on its own
-}
+if (!TEST) pool.start(); // the test desks' line moves on its own
 if (CONNECT) {
   slack.start(); // Slack's messages come in as notices (notices.ts)
   mail.start(); // and Gmail's mail, read each minute

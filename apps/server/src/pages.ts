@@ -5,7 +5,6 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import * as agents from "./agents.ts";
 import * as auto from "./auto.ts";
-import * as automations from "./automations.ts";
 import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
 import { ISSUES_DIR } from "./config.ts";
@@ -362,16 +361,15 @@ export async function threadPage(thread: string) {
 // open, and any other chat, its issue parked, done or dropped or none, for a day after it last moved, or while it works
 // or holds a reply you have not read. "the chats section only has at max 8 latest chats, which sounds wrong to me" (the
 // user, 19 Oct): the newest 8 of any kind dropped a quiet issue in progress. "it drops the issue instantly, but i still
-// wanna read the report of chatting a bit longer" (the user, 21 Oct): a closed issue's chat left at once. An
-// automation's runs are its own page's, but for one that filed an issue, as desk's agent chat does on a run of an
-// automation with no agent; a chat nobody wrote in has nothing to show. Older ones are in the corner's history.
+// wanna read the report of chatting a bit longer" (the user, 21 Oct): a closed issue's chat left at once. A chat
+// nobody wrote in has nothing to show. Older ones are in the corner's history.
 const IN_HAND = new Set(["triage", "running", "waiting", "review", "landing"]);
 const DAY = 24 * 3600 * 1000;
 
 function chatsNow(all: Map<string, Issue>) {
   const table = sessions.refresh();
   const moved = (h: Held) => Math.max(h.chat ? chats.movedAt(h.chat) : 0, (table.get(h.session)?.moved ?? 0) * 1000);
-  const shown = held(all).filter((h) => table.has(h.session) && (!h.chat?.automation || h.issue));
+  const shown = held(all).filter((h) => table.has(h.session));
   const row = (h: Held) => ({
     session: h.session, title: h.issue?.title ?? chatTitle(h.chat!), issue: h.issue && { slug: h.issue.slug, state: h.issue.state },
     working: turns.working(h.session), auto: auto.quiet(h.session, h.chat, h.issue),
@@ -531,7 +529,6 @@ export async function framePage(old = false, all?: Map<string, Issue>) {
   await notifications(all); // and writes what the Inbox's rows say now
   return {
     ...chatsNow(all),
-    automations: automations.stamp(), // a page of automations fetches itself again when it moves
     live: Object.fromEntries([...all.values()].filter((i) => sessionOf(i) && !CLOSED.has(i.state)).map((i) => [i.slug, talkOf(i)])),
     ...(old ? {
       inbox: inbox.unreadCount(),
@@ -698,22 +695,6 @@ const monthOf = (iso: string) => new Date(iso.replace(" ", "T")).toLocaleString(
 function sinceLast(activity: updates.Entry[], progress: number) {
   const last = activity.find((e) => e.kind === "update");
   return { from: last?.progress ?? 0, to: progress, since: last ? shortDate(last.at) : null };
-}
-
-// An automation as its row and its page show it: when it fires next and last ran, in words.
-async function automationJson(a: automations.Automation, full = false) {
-  const json = await automations.asJson(a, full);
-  return { ...json, description: a.body.split("\n").find((line) => line.trim())?.replace(/[#*_`>]/g, "").trim() ?? "",
-    next_text: json.next ? nearDay(parseLocal(json.next)) : "", last_text: json.last_run?.at ? nearDay(parseLocal(json.last_run.at)) : "",
-    fired_text: json.fired ? nearDay(parseLocal(json.fired)) : "" };
-}
-
-export const automationsPage = () => Promise.all(automations.loadAll().map((a) => automationJson(a)));
-
-export async function automationPage(slug: string) {
-  if (!automations.exists(slug)) throw new HttpError(404, "That automation is gone.");
-  const a = automations.load(slug);
-  return { automation: { ...(await automationJson(a, true)), body_html: toHtml(a.body) }, agents: roster.list().map(({ name, description }) => ({ name, description })) };
 }
 
 // What the Inbox's ⋯ menu, U and Backspace do (/api/inbox/read and /api/inbox/delete): rows read or unread, or deleted,

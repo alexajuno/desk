@@ -12,7 +12,6 @@ export const ISSUES_DIR = join(DATA_DIR, "issues");
 export const TRASH_DIR = join(DATA_DIR, "trash");
 export const TEAMS_DIR = join(DATA_DIR, "teams");
 export const PROJECTS_DIR = join(DATA_DIR, "projects"); // Linear's projects, which finish (projects.ts), since 20 Oct
-export const AUTOMATIONS_DIR = join(DATA_DIR, "automations");
 export const UPLOADS_DIR = join(DATA_DIR, "uploads"); // the files attached in a composer, by session (uploads.ts)
 // The database, beside the data it holds: SQLite's file, in DATA_DIR/.db.
 export const DB_FILE = resolve(expand(process.env.DESK_DB ?? join(DATA_DIR, ".db", "desk.sqlite")));
@@ -20,7 +19,7 @@ export const DB_FILE = resolve(expand(process.env.DESK_DB ?? join(DATA_DIR, ".db
 export const REPO = resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 export const PORT = Number(process.env.PORT ?? 8790);
 // Which desk this is: main, the one the user works in, or test, a slot's desk (pool.ts) that runs a branch on a copy of
-// the data and leaves the user's things alone: its line and automations stay off, Approve runs no
+// the data and leaves the user's things alone: its line stays off, Approve runs no
 // landing step, a copied chat's session runs as a fork (transcript.ts, forkOf), seat is read-only and its terminals are
 // its own (2 Nov: "usually people name it app environment = prod, local ... here probably we have main and test").
 export const ENV = process.env.DESK_ENV === "test" ? "test" : "main";

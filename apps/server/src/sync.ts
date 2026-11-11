@@ -33,7 +33,6 @@
 import type { WebSocket } from "ws";
 import * as agents from "./agents.ts";
 import { asJson } from "./api.ts";
-import * as automations from "./automations.ts";
 import * as chats from "./chats.ts";
 import * as db from "./db.ts";
 import type { Change } from "./db.ts";
@@ -202,7 +201,6 @@ export async function start() {
     live.moved(sessions);
     if (ended.length) void wroteIn(ended).then(tellFiles).catch((error) => console.error("sync files", error));
   });
-  automations.onChange(() => void frame());
 }
 
 // A connected app: every row, or what it missed since the change it names, and the frame; then each change until it

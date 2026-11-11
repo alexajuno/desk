@@ -52,7 +52,7 @@ export interface Came {
   source: "slack" | "mail" | "jira" | "automation";
   name: string; // a channel, a DM's sender, a group DM's people, a mail's subject, an automation's title
   kind: string; // Slack thread, Slack DM, Slack group DM, Mail thread, Automation
-  link?: string; // the thread in Slack or Gmail, or the automation's slug; none on a thread's chat from before 3 Nov
+  link?: string; // the thread in Slack or Gmail, none on a thread's chat from before 3 Nov or an automation's run
   thread?: string; // desk's id for a Slack or mail thread, which the card's Reply opens your box on (Came.tsx)
   said: Said[]; // oldest first: a thread's messages, or what gave a run its work, its who saying which
   fresh?: boolean; // a followed thread's new messages, which woke the chat later in its talk (wakes.ts)
@@ -318,15 +318,15 @@ function namedBy(what: string, source: "slack" | "mail" | "jira"): [string, stri
   return [source === "mail" ? "Mail thread" : source === "jira" ? "Jira ticket" : "Slack", what];
 }
 
-// A run of an automation with no agent, which starts desk's agent chat (automations.ts, runMessage, which names its
-// slug only then), or null for any other push: an agent's run, or a script's message, which keeps its line. What gave
+// A run of an automation with no agent, which started desk's agent chat while desk ran automations (until 11 Nov; its
+// message named its slug only then), or null for any other push: an agent's run, or a script's message, which keeps its line. What gave
 // it its work is the call's message, else what its check printed, else what it does.
 const RUN = /^<desk-push from="automation ([^"]*)" automation="([^"]*)">\n([\s\S]*?)\n<\/desk-push>/;
 const CALLED = "\n\nThe call that started it said:\n\n";
 function runCame(content: string, sent: number): Came | null {
   const run = RUN.exec(content);
   if (!run) return null;
-  const [, title, slug, body] = run;
+  const [, title, , body] = run;
   const at = sent / 1000, [before, call] = body.split(CALLED);
   const check = /\n\nIts check, `[^`\n]*`, printed:\n\n([\s\S]*)$/.exec(before)?.[1];
   const failed = /\n\n(Its check failed[^\n]*)/.exec(before)?.[1];
@@ -335,7 +335,7 @@ function runCame(content: string, sent: number): Came | null {
     ...(call ? [{ who: "The call that started it said", at, text: call.trim() }] : []),
   ];
   if (!said.length) said.push(failed ? { who: "", at, text: failed } : { who: "What it does", at, text: before.split("\n\nIts check")[0].trim() });
-  return { source: "automation", name: title, kind: "Automation", link: slug, said };
+  return { source: "automation", name: title, kind: "Automation", said };
 }
 
 const resultText = (content: unknown): string =>
