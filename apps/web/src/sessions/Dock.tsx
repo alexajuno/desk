@@ -1091,7 +1091,7 @@ function marked(text: string, known: Set<string> | null) {
   for (const m of text.matchAll(TICKED)) {
     const start = m.index;
     if (found.some((f) => start < f.end && f.start < start + m[0].length)) continue;
-    found.push({ start, end: start + m[0].length, node: <span key={start} className="tick">{m[0]}</span> });
+    found.push({ start, end: start + m[0].length, node: <span key={start} className="tick"><span className="tick-q">`</span>{m[0].slice(1, -1)}<span className="tick-q">`</span></span> });
   }
   if (!found.length) return null;
   found.sort((x, y) => x.start - y.start);
