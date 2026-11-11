@@ -22,6 +22,7 @@ export interface Item {
   error?: boolean;
   images?: number;
   files?: string[]; // the names of the files attached by path
+  sends?: string[]; // a message's: the other messages Claude Code read with it, as one, by the uuids they were sent with
   came?: Came; // what came in, which a chat desk started from it opens on
 }
 
@@ -250,9 +251,11 @@ export class LiveSession {
 
   // A message now in the transcript is sent: one pending message, or several in a row that Claude Code read as one,
   // joined by line breaks.
-  private arrived(text: string, key?: string) {
-    const same = this.pending.findIndex((p) => p.key === key); // sent with its uuid, which the transcript keeps
-    if (same >= 0) return void this.pending.splice(same, 1);
+  private arrived(text: string, key?: string, sends: string[] = []) {
+    // Sent with their uuids, which the transcript keeps: the first one's as its own, the others' as sends.
+    const keys = [key, ...sends], before = this.pending.length;
+    this.pending = this.pending.filter((p) => !keys.includes(p.key));
+    if (this.pending.length < before) return;
     const want = words(text);
     for (let i = 0; i < this.pending.length; i++) {
       let joined = "";
@@ -279,7 +282,7 @@ export class LiveSession {
         const done = this.partial.find((b) => b.msg === item.msg && b.kind === kind);
         if (done) this.partial = this.partial.filter((b) => b.msg !== item.msg || b.index > done.index);
       }
-      if (item.t === "you") this.arrived(item.text ?? "", item.key);
+      if (item.t === "you") this.arrived(item.text ?? "", item.key, item.sends);
     }
     if (kept.length) this.items = [...this.items, ...kept];
   }

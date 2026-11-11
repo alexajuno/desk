@@ -40,6 +40,7 @@ export interface Item {
   images?: number;
   files?: string[];
   queued?: boolean;
+  sends?: string[]; // the other messages sent while a turn ran that Claude Code read with this one, as one, by their uuids
   came?: Came;
 }
 
@@ -426,6 +427,9 @@ function entryItems(e: Entry): Item[] {
   if (e.isMeta || e.isSynthetic || e.isCompactSummary) return [];
   const content = e.message?.content;
   if (e.type === "user") {
+    // Claude Code reads the messages sent while a turn ran as one once it ends, under the first one's uuid, and lists
+    // the others' in mergedSendUuids: by them the chat knows each was read (11 Nov: the second stayed Queued for good).
+    const sends = Array.isArray(e.mergedSendUuids) && e.mergedSendUuids.length ? { sends: e.mergedSendUuids.map(String) } : {};
     if (typeof content === "string") {
       const note = notice(content);
       if (note !== null) return noted(uuid, note);
@@ -437,7 +441,7 @@ function entryItems(e: Entry): Item[] {
       const text = typed(content);
       if (text === "[Request interrupted by user]") return [{ t: "note", key: uuid, text: "Stopped" }];
       const came = threadCame(content, at);
-      return [...(came ? [{ t: "came", key: `${uuid}:came`, came, at }] : []), ...(text ? [you(uuid, text, at)] : [])];
+      return [...(came ? [{ t: "came", key: `${uuid}:came`, came, at }] : []), ...(text ? [{ ...you(uuid, text, at), ...sends }] : [])];
     }
     const items: Item[] = [];
     const texts: string[] = [];
@@ -455,7 +459,7 @@ function entryItems(e: Entry): Item[] {
         else if (text) texts.push(text);
       } else if (b.type === "image") images++;
     });
-    if (texts.length || images) items.unshift({ ...you(uuid, texts.join("\n\n"), at), ...(images ? { images } : {}) });
+    if (texts.length || images) items.unshift({ ...you(uuid, texts.join("\n\n"), at), ...(images ? { images } : {}), ...sends });
     if (came) items.unshift({ t: "came", key: `${uuid}:came`, came, at });
     return items;
   }
