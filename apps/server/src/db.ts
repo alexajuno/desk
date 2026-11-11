@@ -304,6 +304,10 @@ create table if not exists inbox ( -- the Inbox's rows (inbox.ts): what each ses
   who text -- and who wrote last
 );
 create table if not exists meta (name text primary key, value text not null); -- what desk notes of itself, by name
+-- What the user read of an issue's Changes (reviews.ts): each file ticked Reviewed, by git's id for it as it was then,
+-- so that a later step changing it unticks it; and the newest commit Changes showed, for Since you last looked.
+create table if not exists reviewed (issue text not null, path text not null, blob text not null, primary key (issue, path, blob));
+create table if not exists changes_seen (issue text primary key, seen text not null);
 -- The rows a write changed, each by its table and key, noted by the triggers below in the write's transaction and taken
 -- out again before it commits (write): the push then sends those rows as they stand. Empty between writes.
 create table if not exists changed (kind text not null, key text not null, primary key (kind, key));

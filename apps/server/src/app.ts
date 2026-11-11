@@ -21,6 +21,7 @@ import * as pick from "./pick.ts";
 import * as pages from "./pages.ts";
 import * as periods from "./periods.ts";
 import * as pins from "./pins.ts";
+import * as reviews from "./reviews.ts";
 import * as seat from "./seat.ts";
 import * as projects from "./projects.ts";
 import { HttpError } from "./pages.ts";
@@ -317,7 +318,23 @@ export async function create(): Promise<FastifyInstance> {
   // --- the pages' data
   app.get("/api/page/frame", async () => pages.framePage(sync.oldTabs()));
   app.get("/api/page/issue/:slug", async (req: Req) => pages.issuePage(req.params.slug));
-  app.get("/api/page/issue/:slug/changes", async (req: Req) => pages.changesPage(req.params.slug));
+  app.get("/api/page/issue/:slug/changes", async (req: Req) => pages.changesPage(req.params.slug, req.query.since ?? ""));
+  // What the user read of an issue's Changes, as Linear's Diff view keeps it (reviews.ts): a file ticked Reviewed or
+  // unticked, by its blob, and the newest commit Changes showed. Only desk's page reads a diff.
+  app.post("/api/page/issue/:slug/reviewed", async (req: Req) => {
+    if (!fromPage(req)) throw new HttpError(403, "Only desk’s page ticks a file Reviewed.");
+    const b = (req.body ?? {}) as { path?: unknown; blob?: unknown; on?: unknown };
+    if (typeof b.path !== "string" || !b.path) throw new HttpError(422, "Send the file’s path.");
+    await reviews.tick(req.params.slug, b.path, typeof b.blob === "string" ? b.blob : null, b.on !== false);
+    return { ok: true };
+  });
+  app.post("/api/page/issue/:slug/seen", async (req: Req) => {
+    if (!fromPage(req)) throw new HttpError(403, "Only desk’s page marks Changes seen.");
+    const commit = (req.body as { commit?: unknown } | null)?.commit;
+    if (typeof commit !== "string" || !commit) throw new HttpError(422, "Send the commit Changes showed.");
+    await reviews.see(req.params.slug, commit);
+    return { ok: true };
+  });
   app.get("/api/page/issue/:slug/changes/file", async (req: Req) => pages.changedFilePage(req.params.slug, req.query.commit ?? "", req.query.path ?? ""));
   app.get("/api/page/issues", async (req) => pages.issuesPage("", rawQuery(req)));
   app.get("/api/page/issues/:tab", async (req: Req) => {

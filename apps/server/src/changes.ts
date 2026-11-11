@@ -48,15 +48,18 @@ export async function ofIssue(i: Issue): Promise<StepDiff[]> {
   return out;
 }
 
-export async function wholeOf(i: Issue, steps: StepDiff[]): Promise<WholeDiff | null> {
-  if (!steps.length) return null;
+// The whole branch's diff; or, given a step's commit, only what the steps after it changed, as Since you last looked
+// shows it (reviews.ts): none when that is the newest step's, or no step's.
+export async function wholeOf(i: Issue, steps: StepDiff[], since?: string): Promise<WholeDiff | null> {
+  const after = since ? steps.findIndex((s) => s.commit === since) + 1 : 0;
+  if (!steps.length || (since && (!after || after === steps.length))) return null;
   const all: PlanStep[] = i.plan_steps ? JSON.parse(i.plan_steps) : [];
   const first = (function find(list: PlanStep[]): PlanStep | undefined {
     for (const s of list) { if (s.commit) return s; const k = find(s.kids ?? []); if (k) return k; }
   })(all);
-  const commit = steps[steps.length - 1].commit, base = first?.base ?? `${steps[0].commit}^`;
+  const commit = steps[steps.length - 1].commit, base = since ?? first?.base ?? `${steps[0].commit}^`;
   const files = (await between(agents.workdir(i), base, commit)).map((f) => ({ ...f,
-    steps: steps.filter((s) => s.files.some((g) => g.path === f.path || g.path === f.was || g.was === f.path)).map((s) => s.place) }));
+    steps: steps.slice(after).filter((s) => s.files.some((g) => g.path === f.path || g.path === f.was || g.was === f.path)).map((s) => s.place) }));
   return { base, commit, added: sum(files, "added"), deleted: sum(files, "deleted"), files };
 }
 

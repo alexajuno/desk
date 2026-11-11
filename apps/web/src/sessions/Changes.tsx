@@ -18,7 +18,7 @@ import { live } from "./live";
 
 type Line = [kind: " " | "+" | "-", old: number | null, now: number | null, text: string];
 // A file's length is how many lines it has at the step's commit (changes.ts), there when its hidden lines can open.
-type FileDiff = { path: string; was?: string; added: number; deleted: number; binary?: true; cut?: true; length?: number; hunks: { header: string; lines: Line[] }[] };
+type FileDiff = { path: string; was?: string; blob?: string; added: number; deleted: number; binary?: true; cut?: true; length?: number; hunks: { header: string; lines: Line[] }[] };
 export type StepDiff = { place: string; title: string; state: PlanStep["state"]; note?: string; commit: string; added: number; deleted: number; files: FileDiff[] };
 
 // A file with more changed lines than this starts folded, so one big file doesn't bury the rest.
@@ -33,7 +33,37 @@ const WHOLE_LINES = 5000;
 type WholeFile = FileDiff & { steps?: string[] };
 type WholeDiff = { base: string; commit: string; added: number; deleted: number; files: WholeFile[] };
 
-const useChanges = (slug: string) => usePage<{ steps: StepDiff[]; whole: WholeDiff | null }>(`/api/page/issue/${slug}/changes`).data ?? null;
+// What the page reads: each step's diff, the whole branch's, what changed since the commit the page asks with (since),
+// the newest commit Changes last showed (seen), and the files ticked Reviewed, each as path and blob joined by a NUL.
+type ChangesData = { steps: StepDiff[]; whole: WholeDiff | null; since: WholeDiff | null; seen: string | null; reviewed: string[] };
+
+// The commit Changes last showed as this visit to the chat began, per issue: Since you last looked starts there for the
+// whole visit, while the page marks the newest seen; "" when none was. Gone when you leave the chat, as what was read.
+const looked = observable.map<string, string>({}, { deep: false });
+
+const useChanges = (slug: string) => {
+  const from = looked.get(slug);
+  return usePage<ChangesData>(`/api/page/issue/${slug}/changes${from ? `?since=${encodeURIComponent(from)}` : ""}`).data ?? null;
+};
+
+// Files ticked or unticked Reviewed on this page, by issue, path and blob, over what desk last said: drawn at once,
+// while desk keeps it (reviews.ts).
+const ticks = observable.map<string, boolean>({}, { deep: false });
+const tickKey = (slug: string, f: FileDiff) => `${slug}\0${f.path}\0${f.blob ?? "gone"}`;
+const isReviewed = (slug: string, f: FileDiff, kept: string[]) =>
+  ticks.get(tickKey(slug, f)) ?? kept.includes(`${f.path}\0${f.blob ?? "gone"}`);
+
+function tick(slug: string, f: FileDiff, on: boolean) {
+  runInAction(() => ticks.set(tickKey(slug, f), on));
+  void fetch(`/api/page/issue/${slug}/reviewed`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ path: f.path, blob: f.blob ?? null, on }) })
+    .then((r) => { if (!r.ok) throw new Error(`desk answered ${r.status}`); })
+    .catch((e: Error) => { runInAction(() => ticks.delete(tickKey(slug, f))); toast(`Could not keep the tick: ${e.message}`); });
+}
+
+function see(slug: string, commit: string) {
+  void fetch(`/api/page/issue/${slug}/seen`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ commit }) });
+}
 
 // Whether any of the steps carries a commit, so has a diff to show.
 export const anyCommit = (steps: (PlanStep & { commit?: string })[] | null | undefined): boolean =>
@@ -122,9 +152,9 @@ const chosen = observable.map<string, string>({}, { deep: false });
 // The file list beside the cards, which Linear's Files pill shows and hides.
 const listed = observable.box(true);
 
-function viewOf(slug: string, steps: StepDiff[]): string {
+function viewOf(slug: string, steps: StepDiff[], since: WholeDiff | null): string {
   const pick = chosen.get(slug);
-  if (pick === "all" || steps.some((s) => s.place === pick)) return pick!;
+  if (pick === "all" || (pick === "since" && since) || steps.some((s) => s.place === pick)) return pick!;
   return steps.every((s) => s.state === "done") ? "all" : steps[steps.length - 1].place;
 }
 
@@ -134,14 +164,23 @@ function viewOf(slug: string, steps: StepDiff[]): string {
 // still require to read the whole code change" (the user, 11 Nov), so All steps shows each file once.
 export const ChangesHalf = observer(function ChangesHalf({ slug }: { slug: string }) {
   const data = useChanges(slug);
+  const newest = data?.steps[data.steps.length - 1]?.commit;
+  // The first answer of a visit says where Since you last looked starts; from then on, the newest commit shown is seen.
+  useEffect(() => {
+    if (!data) return;
+    if (!looked.has(slug)) runInAction(() => looked.set(slug, data.seen ?? ""));
+    if (newest && newest !== data.seen) see(slug, newest);
+  }, [slug, data, newest]);
   if (!data) return <div className="changes-half"><p className="convo-empty">Reading the changes…</p></div>;
-  const { steps, whole } = data;
+  const { steps, whole, reviewed } = data, since = looked.get(slug) && data.since?.base === looked.get(slug) ? data.since : null;
   if (!steps.length || !whole) return <div className="changes-half"><p className="convo-empty">No step has sent its commit yet.</p></div>;
-  const view = viewOf(slug, steps), step = steps.find((s) => s.place === view);
+  const view = viewOf(slug, steps, since), step = steps.find((s) => s.place === view);
+  const branch = view === "since" ? since! : whole;
   const shown = step ? { place: step.place, commit: step.commit, files: step.files as WholeFile[], added: step.added, deleted: step.deleted }
-    : { place: "", commit: whole.commit, files: whole.files, added: whole.added, deleted: whole.deleted };
+    : { place: "", commit: branch.commit, files: branch.files, added: branch.added, deleted: branch.deleted };
+  const done = shown.files.filter((f) => isReviewed(slug, f, reviewed)).length;
   const walk = (by: 1 | -1) => {
-    const all = ["all", ...steps.map((s) => s.place)], at = all.indexOf(view);
+    const all = ["all", ...(since ? ["since"] : []), ...steps.map((s) => s.place)], at = all.indexOf(view);
     runInAction(() => chosen.set(slug, all[(at + by + all.length) % all.length]));
   };
   return (
@@ -151,17 +190,21 @@ export const ChangesHalf = observer(function ChangesHalf({ slug }: { slug: strin
           onClick={() => runInAction(() => listed.set(!listed.get()))}>
           {GLYPH.files}Files<span className="changes-pill-n">{shown.files.length}</span>
         </button>
-        <StepFilter slug={slug} steps={steps} view={view} step={step} />
+        <StepFilter slug={slug} steps={steps} since={since} view={view} step={step} />
         <button type="button" className="changes-pill round" title="Previous step" onClick={() => walk(-1)}>{GLYPH.up}</button>
         <button type="button" className="changes-pill round" title="Next step" onClick={() => walk(1)}>{GLYPH.down}</button>
-        <span className="changes-bar-at"><Counts added={shown.added} deleted={shown.deleted} /></span>
+        <span className="changes-bar-at">
+          <span className="changes-reviewed" title="Files ticked Reviewed">{done} / {shown.files.length} reviewed</span>
+          <Counts added={shown.added} deleted={shown.deleted} />
+        </span>
       </div>
       <div className="changes-half-scroll">
         <div className="changes-body">
-          {listed.get() && <FileList files={shown.files} />}
+          {listed.get() && <FileList files={shown.files} done={(f) => isReviewed(slug, f, reviewed)} />}
           <div className="changes" data-place={shown.place}>
             {shown.files.map((f) => (
-              <FileCard key={`${shown.commit}:${f.path}`} f={f} place={shown.place} at={{ slug, commit: shown.commit, path: f.path }} />
+              <FileCard key={`${shown.commit}:${f.path}`} f={f} place={shown.place} at={{ slug, commit: shown.commit, path: f.path }}
+                reviewed={isReviewed(slug, f, reviewed)} />
             ))}
           </div>
         </div>
@@ -171,10 +214,14 @@ export const ChangesHalf = observer(function ChangesHalf({ slug }: { slug: strin
 });
 
 // The step filter, as Linear's Commit filter: the whole branch, or one step's diff, picked from a menu.
-const StepFilter = observer(function StepFilter({ slug, steps, view, step }: { slug: string; steps: StepDiff[]; view: string; step?: StepDiff }) {
+// Since you last looked, under All steps, is what the steps after the commit Changes last showed changed, there only
+// when a step came since.
+const StepFilter = observer(function StepFilter({ slug, steps, since, view, step }: { slug: string; steps: StepDiff[]; since: WholeDiff | null; view: string; step?: StepDiff }) {
   const pick = (to: string) => runInAction(() => chosen.set(slug, to));
+  const after = since ? steps.length - steps.findIndex((s) => s.commit === since.base) - 1 : 0;
   const items = (): MenuItem[] => [
     { label: "All steps", hint: `${steps.length} ${steps.length === 1 ? "step" : "steps"}`, current: view === "all", run: () => pick("all"), group: 0 },
+    ...(since ? [{ label: "Since you last looked", hint: `${after} ${after === 1 ? "step" : "steps"}`, current: view === "since", run: () => pick("since"), group: 0 }] : []),
     ...steps.map((s) => ({ label: `${s.place}  ${s.title}`, hint: `+${s.added} −${s.deleted}`, current: view === s.place,
       run: () => pick(s.place), group: 1, heading: "Steps" })),
   ];
@@ -183,6 +230,7 @@ const StepFilter = observer(function StepFilter({ slug, steps, view, step }: { s
       onClick={(e) => { if (!toggled(e.currentTarget)) openMenu({ anchor: e.currentTarget, items, className: "changes-steps" }); }}>
       {GLYPH.commit}
       {step ? <><span className="change-place">{step.place}</span><span className="changes-pill-title">{step.title}</span></>
+        : view === "since" ? <>Since you last looked<span className="changes-pill-n">{after}</span></>
         : <>All steps<span className="changes-pill-n">{steps.length}</span></>}
     </button>
   );
@@ -190,7 +238,7 @@ const StepFilter = observer(function StepFilter({ slug, steps, view, step }: { s
 
 // The files beside the cards, as Linear's list under its Files pill: a filter box, then each file's name and folder; a
 // click brings its card into view.
-const FileList = observer(function FileList({ files }: { files: FileDiff[] }) {
+const FileList = observer(function FileList({ files, done }: { files: FileDiff[]; done: (f: FileDiff) => boolean }) {
   const [query, setQuery] = useState(""), [at, setAt] = useState<string | null>(null);
   const q = query.trim().toLowerCase();
   const go = (path: string) => {
@@ -204,8 +252,8 @@ const FileList = observer(function FileList({ files }: { files: FileDiff[] }) {
       {files.filter((f) => !q || f.path.toLowerCase().includes(q)).map((f) => {
         const slash = f.path.lastIndexOf("/");
         return (
-          <button key={f.path} type="button" className={`changes-file-row${at === f.path ? " on" : ""}`} title={f.path} onClick={() => go(f.path)}>
-            {GLYPH.file}<span className="changes-file-name">{f.path.slice(slash + 1)}</span><span className="changes-file-dir">{f.path.slice(0, slash + 1)}</span>
+          <button key={f.path} type="button" className={`changes-file-row${at === f.path ? " on" : ""}${done(f) ? " reviewed" : ""}`} title={f.path} onClick={() => go(f.path)}>
+            {done(f) ? GLYPH.check : GLYPH.file}<span className="changes-file-name">{f.path.slice(slash + 1)}</span><span className="changes-file-dir">{f.path.slice(0, slash + 1)}</span>
           </button>
         );
       })}
@@ -215,8 +263,9 @@ const FileList = observer(function FileList({ files }: { files: FileDiff[] }) {
 
 // A file's card, as Linear's: its icon, name and folder, in All steps the steps that touched it, how much it changed,
 // then its lines.
-const FileCard = observer(function FileCard({ f, place, at }: { f: WholeFile; place: string; at: FileAt }) {
-  const [open, setOpen] = useState(f.added + f.deleted <= OPEN_LINES);
+// Reviewed, as Linear's, folds the file, and unticking opens it again; a file ticked starts folded.
+const FileCard = observer(function FileCard({ f, place, at, reviewed }: { f: WholeFile; place: string; at: FileAt; reviewed: boolean }) {
+  const [open, setOpen] = useState(!reviewed && f.added + f.deleted <= OPEN_LINES);
   const runs = f.length && !f.cut ? hiddenRuns(f, f.length) : null; // none to open with no length, or past the cut
   // Whole file, on a file that hides lines and is short enough to draw at once: lit while none is hidden, by it or by
   // the arrows, and pressed then it folds the file back to its changes alone.
@@ -235,6 +284,10 @@ const FileCard = observer(function FileCard({ f, place, at }: { f: WholeFile; pl
           {!place && f.steps && f.steps.length > 0 && <span className="change-file-steps" title="The steps that changed it">{f.steps.join(" · ")}</span>}
           <Counts added={f.added} deleted={f.deleted} />
         </button>
+        <label className="change-reviewed" title={reviewed ? "Reviewed: untick when it needs reading again" : "Tick once you have read it"}>
+          <input type="checkbox" checked={reviewed} onChange={(e) => { tick(at.slug, f, e.target.checked); setOpen(!e.target.checked); }} />
+          <span className={`change-check${reviewed ? " checked" : ""}`}>{reviewed && GLYPH.check}</span>Reviewed
+        </label>
         {canWhole && (
           <button type="button" className={`change-whole${whole ? " on" : ""}`} aria-pressed={whole}
             title={whole ? "Changes only" : "Whole file"} onClick={() => { setOpen(true); if (whole) foldBack(at); else void openWhole(at, runs!); }}>
@@ -291,7 +344,7 @@ type Opened = { top: number; bottom: number };
 const read = observable.map<string, string[]>({}, { deep: false });
 const opened = observable.map<string, Opened[]>({}, { deep: false });
 const asking = new Map<string, Promise<string[] | null>>();
-reaction(() => [dock.session, dock.center], () => runInAction(() => { read.clear(); opened.clear(); }), { equals: compareStructural });
+reaction(() => [dock.session, dock.center], () => runInAction(() => { read.clear(); opened.clear(); looked.clear(); }), { equals: compareStructural });
 
 function readFile(at: FileAt): Promise<string[] | null> {
   const key = fileKey(at), had = read.get(key);

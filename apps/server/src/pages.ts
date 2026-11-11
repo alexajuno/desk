@@ -20,6 +20,7 @@ import * as notices from "./notices.ts";
 import * as periods from "./periods.ts";
 import * as pins from "./pins.ts";
 import * as projects from "./projects.ts";
+import * as reviews from "./reviews.ts";
 import type { Project } from "./projects.ts";
 import { picturesText, toHtml, toHtmlWithToc } from "./render.ts";
 import * as steps from "./steps.ts";
@@ -549,10 +550,13 @@ export async function issuePage(slug: string) {
 }
 
 // The issue's Changes: each build step's diff, from its commit, and the whole branch's (changes.ts).
-export async function changesPage(slug: string) {
+// With since, a step's commit, what the steps after it changed too: the page asks with the commit it found seen as it
+// opened Changes, so Since you last looked stays put while it marks the newest seen (Changes.tsx).
+export async function changesPage(slug: string, since: string) {
   if (!(await store.exists(slug))) throw new HttpError(404, "That issue is gone.");
   const i = await store.load(slug), steps = await changes.ofIssue(i);
-  return { steps, whole: await changes.wholeOf(i, steps) };
+  return { steps, whole: await changes.wholeOf(i, steps), since: since ? await changes.wholeOf(i, steps, since) : null,
+    seen: await reviews.seen(slug), reviewed: await reviews.ticked(slug) };
 }
 
 // A file one of the issue's build steps changed, whole as it stands at the step's commit, or at the last step's for the
