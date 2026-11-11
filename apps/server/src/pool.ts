@@ -80,7 +80,7 @@ async function worktreeOf(branch: string): Promise<string> {
   throw new Refused(`No worktree of ${REPO} has ${branch} checked out. Test from the worktree you work in, with its branch.`);
 }
 
-// A fresh copy of the user's data for the slot on this port: the files as they are now, and a dump of the database,
+// A fresh copy of the user’s data for the slot on this port: the files as they are now, and a copy of the database,
 // which the slot's desk loads into a new folder of its own, whose birth makes its chats' forks new (transcript.ts,
 // forkOf). Whatever an earlier slot on the port left goes first.
 const LEFT = new Set([".db", ".git", ".playwright-mcp"]); // the database comes as a dump; history and leftovers stay out

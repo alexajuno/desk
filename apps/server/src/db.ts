@@ -1,8 +1,7 @@
 // desk's database: SQLite, built into Node (node:sqlite), in one file beside the data it holds, DB_FILE. Until 8 Nov it
 // was Postgres, run in this process by PGlite (Postgres compiled to WebAssembly), which kept 128 MB of its own and took
 // 210–390 MB more as it opened; SQLite, on the same reads, about 270 MB less (desk issue "Cut the desk server’s memory:
-// PGlite alone takes about 470 MB", the user, 8 Nov: "proced"). PGlite's folder, DB_DIR, is read into the file once
-// (fromPglite) and kept as it was.
+// PGlite alone takes about 470 MB", the user, 8 Nov: "proced").
 //
 // The code queries as it did on Postgres: query(text, params) with $1, $2, a list given for = any($1), true and false,
 // and rows back with their lists and true or false. Here each is put as SQLite has it: $1 as ?1, = any($1) as in a JSON
@@ -19,10 +18,10 @@
 // An issue, a team and a project live in their rows alone: no file holds a copy of them ("issue.md and team.md and
 // whatever markdown files. to db", the user, 8 Nov).
 import { randomUUID } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, openSync, readSync, closeSync, renameSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
-import { dirname, join } from "node:path";
-import { DB_DIR, DB_FILE } from "./config.ts";
+import { dirname } from "node:path";
+import { DB_FILE } from "./config.ts";
 
 let db: DatabaseSync | null = null;
 
@@ -344,7 +343,7 @@ function added(d: DatabaseSync) {
 export async function open(): Promise<Db> {
   if (db) return outside;
   mkdirSync(dirname(DB_FILE), { recursive: true });
-  if (!existsSync(DB_FILE)) await made();
+  if (process.env.DESK_DB_FROM && !existsSync(DB_FILE)) copyFileSync(process.env.DESK_DB_FROM, DB_FILE);
   const opened = new DatabaseSync(DB_FILE);
   // A write waits on the disk only at checkpoints, and a read never waits on a write; like matches case, as Postgres's.
   opened.exec("pragma journal_mode = wal; pragma synchronous = normal; pragma busy_timeout = 5000; pragma case_sensitive_like = true;");
@@ -354,60 +353,6 @@ export async function open(): Promise<Db> {
   opened.exec("delete from changed;"); // what a write cut short by a crash noted
   db = opened;
   return outside;
-}
-
-// The file, made whole before it takes its name, so that a start cut short makes it again: a test desk's from the copy
-// its pool made (pool.ts, copy), else 8790's from PGlite's folder, or empty.
-async function made() {
-  const from = process.env.DESK_DB_FROM;
-  if (from && isSqlite(from)) return copyFileSync(from, DB_FILE);
-  const next = `${DB_FILE}.new`;
-  rmSync(next, { force: true });
-  const d = new DatabaseSync(next);
-  d.exec(SCHEMA);
-  const moved = from ? await fromPglite(d, { dump: from }) : existsSync(join(DB_DIR, "PG_VERSION")) ? await fromPglite(d, { dir: DB_DIR }) : 0;
-  d.close();
-  renameSync(next, DB_FILE);
-  if (moved) console.log(`desk moved ${moved} rows from PGlite into ${DB_FILE}`);
-}
-
-const isSqlite = (path: string) => {
-  const head = Buffer.alloc(16), fd = openSync(path, "r");
-  try {
-    readSync(fd, head, 0, 16, 0);
-  } finally {
-    closeSync(fd);
-  }
-  return head.toString("latin1") === "SQLite format 3\0";
-};
-
-// Every row of every table both have, from PGlite's folder, or from a dump of it that a test desk's pool made before
-// 8 Nov, in one transaction. Postgres's lists and JSON come as JSON text, its true and false as 1 and 0.
-async function fromPglite(d: DatabaseSync, source: { dir: string } | { dump: string }): Promise<number> {
-  const { PGlite } = await import("@electric-sql/pglite");
-  const { pg_trgm } = await import("@electric-sql/pglite/contrib/pg_trgm");
-  const { unaccent } = await import("@electric-sql/pglite/contrib/unaccent");
-  const { readFileSync } = await import("node:fs");
-  const pg = "dir" in source
-    ? await PGlite.create(source.dir, { extensions: { pg_trgm, unaccent } })
-    : await PGlite.create({ extensions: { pg_trgm, unaccent }, loadDataDir: new Blob([readFileSync(source.dump)]) });
-  let n = 0;
-  d.exec("begin");
-  for (const { name: table } of d.prepare("select name from sqlite_master where type = 'table'").all() as { name: string }[]) {
-    const mine = d.prepare(`select name from pragma_table_info('${table}')`).all().map((c) => c.name as string);
-    const theirs = new Set((await pg.query<{ column_name: string }>("select column_name from information_schema.columns where table_name = $1", [table])).rows.map((r) => r.column_name));
-    const both = mine.filter((c) => theirs.has(c));
-    if (!both.length) continue;
-    const insert = d.prepare(`insert into ${table} (${both.map((c) => `"${c}"`).join(", ")}) values (${both.map(() => "?").join(", ")})`);
-    const order = table === "pins" ? " order by seq" : "";
-    for (const row of (await pg.query<Record<string, unknown>>(`select ${both.map((c) => `"${c}"`).join(", ")} from ${table}${order}`)).rows) {
-      insert.run(...both.map((c) => bind(row[c])));
-      n++;
-    }
-  }
-  d.exec("commit");
-  await pg.close();
-  return n;
 }
 
 // --- querying ----------------------------------------------------------------------------------------------------------
