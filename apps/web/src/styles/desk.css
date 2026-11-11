@@ -486,6 +486,7 @@
   /* Done lighter and more colourful than info's words (oklch .60 .17 253): at info's .53 .14 it passed every measure
      and still hid among the titles, the user's eye on 11 Nov; 3.1:1 on a hovered row */
   --state-done: #1f81e2;
+  --state-cross: #ffffff;                  /* the tick in Done's disc white, as Linear's light theme's, not the panel's cream: the user's pick, 11 Nov */
   --state-waiting: #ac4a21;
   --project-started: #b47308;
   --project-completed: #1f81e2;
