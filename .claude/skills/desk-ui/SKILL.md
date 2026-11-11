@@ -67,7 +67,8 @@ Where they disagree, `desk-ui` beats `linear-ui`, and `apps/web/src/styles/desk.
 - The browser is only in desk's native window (`apps/native`, `browser.rs`), as it was only in Electron's app until 8 Nov. The web app, the phone's included, has no Browser and leaves Ctrl ⇧ B to the browser it runs in: "likely we’ll just abandon chrome in web app" (the user, 1 Nov).
 - What a step holds opens under its row in the list, never in place of the list: the step being worked on by itself, any other by a click, which also brings its message into view: "click into a step shows the diagram, but there is no button back" (the user, 5 Nov). The chat leaves out a diagram shown beside it.
 - A step's commit opens Changes once, over the steps but never over the terminal or the browser, where the user or Claude may be at work (`showChanges` in `store/dock.ts`).
-- A diff is drawn as Linear's (`sessions/Changes.tsx`), and commenting on lines is GitHub's: "clone github's comment system" (the user, 28 Oct). The comment box is the chat's own `.composer`, not a new component.
+- Changes is Linear's Diff view (`sessions/Changes.tsx`): a bar with Files, a step filter as Linear's Commit filter (All steps, Since you last looked, one step) and its arrows, a file list, and a card per file with Reviewed. Each file shows once across all steps, because "between steps, the same file can be changed... in the end, it's still require to read the whole code change" (the user, 11 Nov). It opens on the newest step while steps run and on All steps once they are done. A Reviewed tick is kept by the file's blob, so a later step that changes the file unticks it (`reviews.ts`).
+- Commenting on a diff's lines is GitHub's: "clone github's comment system" (the user, 28 Oct). The comment box is the chat's own `.composer`, not a new component.
 
 ## The phone
 
