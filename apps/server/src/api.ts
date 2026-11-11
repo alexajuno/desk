@@ -247,9 +247,11 @@ async function applyLands(i: Issue, body: unknown) {
 // rather than text rendering level only" (the user, 27 Oct). null takes them back.
 // A step that changes code also carries its commit, the one that ends it, from which desk draws the step's diff: "we have diff show
 // while coding, allowing user to catches the problem early" (the user, 28 Oct).
-const STEP_STATES = ["todo", "running", "done"];
+// A step whose code is done and waits on its check (stacks.ts) is "waiting": the session goes on to the next step meanwhile,
+// and ticks it done once the check passes ("maybe step 1 can be marked as in wait status", the user, 11 Nov).
+const STEP_STATES = ["todo", "running", "waiting", "done"];
 const SHA = /^[0-9a-f]{4,40}$/i;
-const STEP_SHAPE = 'plan_steps is a list of {"title": "<a few words>", "state": "todo", "running" or "done", "note": "<optional, a few words>", "commit": "<optional: for a step that changes code, the commit that ends it>", "kids": [<its own steps, optional>]}, or null';
+const STEP_SHAPE = 'plan_steps is a list of {"title": "<a few words>", "state": "todo", "running", "waiting" (its code done, its check not back yet) or "done", "note": "<optional, a few words>", "commit": "<optional: for a step that changes code, the commit that ends it>", "kids": [<its own steps, optional>]}, or null';
 
 function planSteps(list: unknown, depth = 0): PlanStep[] {
   if (!Array.isArray(list)) throw new HttpError(422, STEP_SHAPE);
@@ -267,8 +269,10 @@ function planSteps(list: unknown, depth = 0): PlanStep[] {
       const inner = planSteps(kids, depth + 1);
       if (inner.length) {
         step.kids = inner;
-        // A parent is done only when every sub-step is: one that is not done, or one started under a todo parent, makes it running.
-        if (step.state === "done" ? inner.some((k) => k.state !== "done") : step.state === "todo" && inner.some((k) => k.state !== "todo")) step.state = "running";
+        // A parent is done only when every sub-step is: one that is not done, or one started under a todo parent, makes it
+        // running, or waiting when all that is left of it waits on a check.
+        if (step.state === "done" ? inner.some((k) => k.state !== "done") : step.state === "todo" && inner.some((k) => k.state !== "todo"))
+          step.state = inner.every((k) => k.state === "done" || k.state === "waiting") ? "waiting" : "running";
       }
     }
     return step;

@@ -10,7 +10,7 @@ import { takeParts, takePictures, type StepPart, type StepPicture } from "./rend
 
 // A step as the session sends it and the issue holds it: drawn when its row holds a drawing, base desk's own, on the first
 // step with a commit: where its branch left main (api.ts, firstBase).
-export type PlanStep = { title: string; state: "todo" | "running" | "done"; note?: string; commit?: string; base?: string; drawn?: boolean; kids?: PlanStep[] };
+export type PlanStep = { title: string; state: "todo" | "running" | "waiting" | "done"; note?: string; commit?: string; base?: string; drawn?: boolean; kids?: PlanStep[] };
 
 type Row = { id: number; issue: string; place: string; title: string; state: PlanStep["state"]; note: string | null; commit: string | null;
   base: string | null; drawn?: boolean };

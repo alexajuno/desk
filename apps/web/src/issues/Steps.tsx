@@ -12,7 +12,7 @@ import { GLYPH, StateIcon } from "../ui/icons";
 // parts: a step written as parts instead (render.ts, takeParts), each its title, its text and its diagram, drawn.
 // commit: the one that ends a build step, from which its diff in Changes is drawn (changes.ts).
 export type StepPart = { title: string; text_html?: string; diagram_html?: string };
-export type PlanStep = { title: string; state: "todo" | "running" | "done"; note?: string; kids?: PlanStep[]; diagram_html?: string; said_html?: string; parts?: StepPart[];
+export type PlanStep = { title: string; state: "todo" | "running" | "waiting" | "done"; note?: string; kids?: PlanStep[]; diagram_html?: string; said_html?: string; parts?: StepPart[];
   commit?: string };
 
 export function Steps({ steps }: { steps: PlanStep[] }) {

@@ -29,13 +29,15 @@ function parsed(json: string | null): Step[] {
 
 // The steps that are work themselves, in order: those with no steps of their own.
 const leaves = (steps: Step[]): Step[] => steps.flatMap((s) => (s.kids?.length ? leaves(s.kids) : [s]));
-const done = (steps: Step[]) => steps.filter((s) => s.state === "done").length;
+// A step waiting on its check is behind the session, which has gone on to the next one (stacks.ts).
+const past = (s: Step) => s.state === "done" || s.state === "waiting";
+const done = (steps: Step[]) => steps.filter(past).length;
 
 // The session's own PATCH, as desk took it in: the issue's steps before it, and the focus it asked to compact on, if any.
 export function noted(i: { slug: string; plan_steps: string | null }, before: string | null, asked?: string) {
   const session = chats.sessionOfIssue(i.slug), steps = leaves(parsed(i.plan_steps));
   if (!session) return;
-  const next = steps.find((s) => s.state !== "done");
+  const next = steps.find((s) => !past(s));
   if (asked) breaks.set(session, { slug: i.slug, focus: asked });
   else if (!next) breaks.delete(session); // every step done: no break, and none an earlier tick of the same turn noted
   else if (done(steps) > done(leaves(parsed(before)))) breaks.set(session, { slug: i.slug, focus: `The work goes on to the next step, "${next.title}": keep what it needs.` });
