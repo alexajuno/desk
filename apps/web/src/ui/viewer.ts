@@ -17,7 +17,8 @@ const CROSS = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" strok
 // What a picture shows full screen: a screenshot itself, or a diagram's drawing in the theme on screen.
 function drawingOf(picture: Element): Element | null {
   if (!picture.classList.contains("d2")) return picture;
-  return picture.querySelector(`.for-${document.documentElement.dataset.theme} svg`) ?? picture.querySelector("svg");
+  const { palette, theme } = document.documentElement.dataset;
+  return picture.querySelector(`.for-${palette === "paper" ? "paper-" : ""}${theme} svg`) ?? picture.querySelector("svg");
 }
 
 // The pictures a picture walks with: those of its chat, or of the page it is on, that show now (not under a folded

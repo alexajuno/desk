@@ -396,6 +396,91 @@
   --skill-text: #184f95;
 }
 
+/* Paper, the user's own theme (~/projects/muse/setup/theme, 8 Nov 2026): "Sunday afternoon at my desk", light wood, a
+   lamp's warm orange, a black laptop. Its eight ramps are the palette; the roles read them as its roles.json says, and
+   the component tokens follow the roles. No shadows: a raised thing is a step lighter. Panels have 10px corners. The
+   terminal's sixteen colours are kitty's Paper ones (~/.config/kitty/*-theme.auto.conf). */
+:root[data-palette=paper] {
+  --paper-50: #f9f5ed; --paper-100: #f3eee3; --paper-200: #eae2d4; --paper-300: #dbd1c1; --paper-400: #bbaf9f; --paper-500: #978a7b; --paper-600: #75695d; --paper-700: #5e5349; --paper-800: #443b34; --paper-900: #2e2723; --paper-950: #1d1815;
+  --clay-50: #fef3e7; --clay-100: #fde7d0; --clay-200: #f9d1aa; --clay-300: #f0b280; --clay-400: #de8c59; --clay-500: #cc6f46; --clay-600: #a64f2d; --clay-700: #8d4128; --clay-800: #6b301e; --clay-900: #4e2116; --clay-950: #33160f;
+  --brick-50: #fff2ef; --brick-100: #ffe4e0; --brick-200: #fecbc3; --brick-300: #f6aba0; --brick-400: #e68378; --brick-500: #d4665c; --brick-600: #ac4740; --brick-700: #923b36; --brick-800: #6e2b28; --brick-900: #501e1c; --brick-950: #341412;
+  --honey-50: #faf5ea; --honey-100: #f4ead6; --honey-200: #ebd6b3; --honey-300: #dcbc84; --honey-400: #c89b4c; --honey-500: #b6811d; --honey-600: #906100; --honey-700: #7b5100; --honey-800: #5e3b00; --honey-900: #452a00; --honey-950: #2d1b03;
+  --moss-50: #f3f7ef; --moss-100: #e7eedf; --moss-200: #d2dec2; --moss-300: #b7c99e; --moss-400: #96ad73; --moss-500: #7f9654; --moss-600: #607536; --moss-700: #52622c; --moss-800: #3d4920; --moss-900: #2c3416; --moss-950: #1c220e;
+  --sea-50: #eff7f7; --sea-100: #dfefef; --sea-200: #c2e0e0; --sea-300: #9dcbcb; --sea-400: #70b0b1; --sea-500: #4f9a9c; --sea-600: #2f797b; --sea-700: #276668; --sea-800: #1c4c4e; --sea-900: #133738; --sea-950: #0d2325;
+  --denim-50: #f0f6fc; --denim-100: #e1edf9; --denim-200: #c7dcf2; --denim-300: #a6c4e6; --denim-400: #7fa7d4; --denim-500: #638fc2; --denim-600: #466e9d; --denim-700: #3b5d85; --denim-800: #2b4564; --denim-900: #1f3148; --denim-950: #14202f;
+  --plum-50: #faf2f8; --plum-100: #f5e6f1; --plum-200: #ead0e4; --plum-300: #dab3d2; --plum-400: #c390ba; --plum-500: #af76a5; --plum-600: #8b5783; --plum-700: #75496f; --plum-800: #583654; --plum-900: #3f263c; --plum-950: #291927;
+}
+
+/* Paper, dark */
+:root[data-palette=paper] {
+  --bg-app: var(--paper-950);
+  --bg-panel: var(--paper-950);
+  --bg-raised: var(--paper-900);
+  --bg-hover: var(--paper-900);
+  --bg-active: var(--paper-800);
+  --border-1: var(--paper-900);
+  --border-2: var(--paper-800);
+  --border-3: var(--paper-700);
+  --text-1: var(--paper-50);
+  --text-2: var(--paper-100);
+  --text-3: var(--paper-400);
+  --text-4: var(--paper-500);
+  --text-5: var(--paper-600);
+  --accent: var(--clay-400);
+  --accent-hover: var(--clay-300);
+  --on-accent: var(--paper-950);
+  --accent-text: var(--clay-400);
+  --link: var(--denim-400);
+  --selection: var(--paper-800);
+  --success: var(--moss-400);
+  --warning: var(--honey-400);
+  --danger: var(--brick-400);
+  --info: var(--denim-400);
+  --diff-add: var(--moss-900);
+  --diff-remove: var(--brick-900);
+  --shadow-panel: none;
+  --shadow-pop: none;
+  --shadow-modal: none;
+  --overlay: color-mix(in srgb, var(--paper-950) 50%, transparent);
+  --radius-panel: 10px;
+  color-scheme: dark;
+  --term-0: var(--paper-800); --term-1: var(--brick-400); --term-2: var(--moss-400); --term-3: var(--honey-400); --term-4: var(--denim-400); --term-5: var(--plum-400); --term-6: var(--sea-400); --term-7: var(--paper-300);
+  --term-8: var(--paper-500); --term-9: var(--brick-300); --term-10: var(--moss-300); --term-11: var(--honey-300); --term-12: var(--denim-300); --term-13: var(--plum-300); --term-14: var(--sea-300); --term-15: var(--paper-100);
+}
+
+/* Paper, light */
+:root[data-palette=paper][data-theme=light] {
+  --bg-app: var(--paper-100);
+  --bg-panel: var(--paper-50);
+  --bg-raised: var(--paper-50);
+  --bg-hover: var(--paper-200);
+  --bg-active: var(--paper-300);
+  --border-1: var(--paper-200);
+  --border-2: var(--paper-300);
+  --border-3: var(--paper-400);
+  --text-1: var(--paper-950);
+  --text-2: var(--paper-900);
+  --text-3: var(--paper-700);
+  --text-4: var(--paper-600);
+  --text-5: var(--paper-500);
+  --accent: var(--clay-500);
+  --accent-hover: var(--clay-400);
+  --on-accent: var(--paper-950);
+  --accent-text: var(--clay-700);
+  --link: var(--denim-700);
+  --selection: var(--paper-300);
+  --success: var(--moss-700);
+  --warning: var(--honey-700);
+  --danger: var(--brick-700);
+  --info: var(--denim-700);
+  --diff-add: var(--moss-100);
+  --diff-remove: var(--brick-100);
+  --overlay: color-mix(in srgb, var(--paper-950) 25%, transparent);
+  color-scheme: light;
+  --term-0: var(--paper-800); --term-1: var(--brick-700); --term-2: var(--moss-700); --term-3: var(--honey-700); --term-4: var(--denim-700); --term-5: var(--plum-700); --term-6: var(--sea-700); --term-7: var(--paper-600);
+  --term-8: var(--paper-500); --term-9: var(--brick-600); --term-10: var(--moss-600); --term-11: var(--honey-600); --term-12: var(--denim-600); --term-13: var(--plum-600); --term-14: var(--sea-600); --term-15: var(--paper-400);
+}
+
 html { background: var(--bg-app); scroll-behavior: smooth; }
 body { margin: 0; font: 450 13px/1.5 var(--font); color: var(--text-1); text-align: left;
        -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
@@ -805,7 +890,12 @@ button.primary:disabled, button.primary:disabled:hover { background: var(--btn-p
 .d2-row { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 12px; }
 .d2-row > .d2-pic { flex: var(--w, 760) 1 calc(var(--w, 760) * 0.75px); min-width: 0; max-width: calc(var(--w, 760) * 1px); }
 /* each diagram comes in D2's dark and light theme; the page shows the one for desk's */
-:root:not([data-theme=light]) .d2 .for-light, :root[data-theme=light] .d2 .for-dark { display: none; }
+/* A diagram comes drawn in every theme (render.ts): show the one for the palette and the mode on screen. */
+.d2 > [class^="for-"] { display: none; }
+:root:not([data-palette=paper]):not([data-theme=light]) .d2 > .for-dark,
+:root:not([data-palette=paper])[data-theme=light] .d2 > .for-light,
+:root[data-palette=paper]:not([data-theme=light]) .d2 > .for-paper-dark,
+:root[data-palette=paper][data-theme=light] .d2 > .for-paper-light { display: block; }
 
 /* menus (S, P), focus, shortcut help */
 .menu { position: absolute; z-index: 10; width: 264px; background: var(--bg-pop); border: 0.5px solid var(--border-pop); border-radius: 8px;

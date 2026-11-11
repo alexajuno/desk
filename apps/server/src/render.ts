@@ -7,9 +7,9 @@ import { turnDown, wrapLabels } from "./narrow.ts";
 
 // A ```d2 block, and its caption: what follows "d2" on its fence line, such as ```d2 Today.
 export const D2_BLOCK = /^```d2(?:[ \t]+([^\n]*?))?[ \t]*\n([\s\S]*?)^```/gm;
-// D2's theme for each of desk's: 200 is "Dark Mauve", 0 its default light one. Both renders go on the page and desk.css
-// shows the one for the theme in use.
-const D2_THEMES: [string, number][] = [["dark", 200], ["light", 0]];
+// D2's theme for each of desk's, Linear's and Paper's, dark and light: 200 is "Dark Mauve", 0 its default light one.
+// Every render goes on the page and desk.css shows the one for the palette and the mode in use.
+const D2_THEMES: [string, number][] = [["dark", 200], ["light", 0], ["paper-dark", 200], ["paper-light", 0]];
 
 // Linear's look, as its Mermaid diagrams have it (its changelog, 20 Nov 2025): grey boxes a step above the ground, thin
 // grey lines and arrows, small corners, a mono font, upright labels, no colour. The greys are desk.css's tokens in hex,
@@ -17,6 +17,11 @@ const D2_THEMES: [string, number][] = [["dark", 200], ["light", 0]];
 const PALETTES: Record<string, { ground: string; fills: [string, string, string]; line: string; text: string; dim: string; faint: string }> = {
   dark: { ground: "#1a1a1b", fills: ["#1d1d1f", "#202122", "#232425"], line: "#414244", text: "#e3e4e6", dim: "#959597", faint: "#6a6a6c" },
   light: { ground: "#efeff0", fills: ["#f3f3f4", "#f8f8f9", "#fdfefe"], line: "#c6c6c7", text: "#2f2f31", dim: "#5c5c5e", faint: "#9c9d9f" },
+  // Paper's ramps (~/projects/muse/setup/theme): the ground paper-900 in dark and paper-100 in light, a step off the
+  // panel as Linear's is, the fills stepping toward paper-800 or paper-50, the lines paper-700 or -300, the text
+  // paper-100 or -900, dim -400 or -700, faint -500.
+  "paper-dark": { ground: "#2e2723", fills: ["#312a26", "#352d28", "#38302b"], line: "#5e5349", text: "#f3eee3", dim: "#bbaf9f", faint: "#978a7b" },
+  "paper-light": { ground: "#f3eee3", fills: ["#f5f0e6", "#f7f3ea", "#f9f5ed"], line: "#dbd1c1", text: "#2e2723", dim: "#5e5349", faint: "#978a7b" },
 };
 
 // The look as one line of d2 put before each diagram, so an error's line number is off by one only. D2's colour codes:
