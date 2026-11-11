@@ -104,6 +104,31 @@ export async function ask(i: Issue, worktree: string): Promise<{ message: string
   return { message: `${when} ${GO_ON}`, place: ahead + 1 };
 }
 
+const COMPOSER = join(REPO, "bin", "stack-composer");
+const COMPOSER_SECONDS = 600; // a resolve that cannot finish in 10 minutes is not coming back
+
+// The issue's session adds, changes or removes a package of its worktree: composer runs in the stack's container on the
+// worktree's path and writes only composer.json and composer.lock there, no vendor (bin/stack-composer). It runs at
+// once, outside the line, since it touches nothing in main; the check installs the lock's packages there as it did
+// before ("it should be able to add packages", "don't install the vendor dir in worktree", the user, 11 Nov).
+export async function packages(worktree: string, command: unknown, names: unknown): Promise<string> {
+  worktree = resolve(worktree);
+  if (typeof command !== "string" || !Array.isArray(names) || !names.length || names.some((n) => typeof n !== "string")) {
+    throw new Refused('Send {"worktree": "<its folder>", "command": "require", "packages": ["vendor/name:^1.0"]}: command is require, remove or update.');
+  }
+  const main = await mainOf(worktree);
+  await nameOf(main);
+  let r;
+  try {
+    r = await run([COMPOSER, main, worktree, command, ...names], { timeout: COMPOSER_SECONDS });
+  } catch (error) {
+    throw new Refused(error instanceof Error ? error.message : String(error));
+  }
+  const output = `${r.stdout}${r.stderr}`.trim();
+  if (r.code) throw new Refused(output || `bin/stack-composer exited ${r.code}.`);
+  return output;
+}
+
 // The issue leaves the line, and a check of its that runs stops, which gives main back.
 export async function release(slug: string): Promise<string> {
   const mine = (await rows()).find((c) => c.slug === slug);

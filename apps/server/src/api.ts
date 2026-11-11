@@ -20,6 +20,7 @@
 //     POST   /api/issues/<slug>/check   a check of its worktree on the repo's one stack, {"worktree": ...}: runs now
 //                                       or waits in line, and desk messages the session the result (stacks.ts)
 //     DELETE /api/issues/<slug>/check   leave the line, or stop the check that runs
+//     POST   /api/issues/<slug>/packages  composer require, remove or update in the worktree's lock, in the stack's container (stacks.ts)
 //     GET    /api/stacks                who runs and who waits on each repo's stack
 //     GET    /api/teams                 list teams (state=active|archived|all); /api/issues takes team=<slug>
 //     GET    /api/teams/<slug>          one team, with its description and issues
@@ -892,6 +893,20 @@ export function routes(app: FastifyInstance) {
     if (typeof worktree !== "string" || !worktree) throw new HttpError(400, 'Name the worktree to check: {"worktree": "<its folder>"}.');
     try {
       return await stacks.ask(await loadIssue(req.params.slug), worktree);
+    } catch (error) {
+      if (error instanceof stacks.Refused) throw new HttpError(409, error.message);
+      throw error;
+    }
+  });
+
+  // A package added, changed or removed in the issue's worktree: composer runs in its stack's container and writes only
+  // composer.json and composer.lock there (stacks.ts).
+  app.post("/api/issues/:slug/packages", async (req: Req) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    if (typeof body.worktree !== "string" || !body.worktree) throw new HttpError(400, 'Name the worktree: {"worktree": "<its folder>", "command": "require", "packages": ["vendor/name:^1.0"]}.');
+    await loadIssue(req.params.slug);
+    try {
+      return { output: await stacks.packages(body.worktree, body.command, body.packages) };
     } catch (error) {
       if (error instanceof stacks.Refused) throw new HttpError(409, error.message);
       throw error;

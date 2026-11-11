@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Add, change or remove a package of a repo with a stack, for an agent that codes in a worktree with nothing installed:
+# what desk's POST /api/issues/<slug>/packages runs (apps/server/src/stacks.ts). The host has no php or composer, and
+# desk refuses them to agents (guard.ts), so the one command runs in the stack's container, on the worktree's path
+# there, and writes only composer.json and composer.lock in the worktree ("it should be able to add packages", "it's just
+# that don't install the vendor dir in worktree i suppose", the user, 11 Nov). The check installs what the lock lists, in
+# main, as it always did (stack-run's sync_install).
+#
+#   stack-composer <main> <worktree> require|remove|update <package or option>...
+#
+# --no-install keeps vendor out of the worktree and out of main, --no-scripts and --no-plugins keep a package's own code
+# from running while it resolves. Only package names (vendor/name, with ":<constraint>" for require and update) and a
+# few options pass: a working directory, a config or a script option would take it somewhere else. Exits 0 when composer
+# did it, 1 when composer refused (its words are the output), 64 for a bad call.
+set -uo pipefail
+
+say() { echo "stack-composer: $*" >&2; }
+[[ $# -ge 4 ]] || { say "usage: stack-composer <main> <worktree> require|remove|update <package>..."; exit 64; }
+MAIN=$1 worktree=$2 sub=$3
+shift 3
+STACK="$MAIN/.claude/desk-stack.json"
+[[ -f $STACK ]] || { say "no $STACK"; exit 64; }
+CONTAINER=$(jq -r '.container // empty' "$STACK")
+[[ -n $CONTAINER ]] || { say "$STACK names no container"; exit 64; }
+case $sub in require | remove | update) ;; *) say "only require, remove and update: $sub is not one."; exit 64 ;; esac
+
+PACKAGE='^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+([:=@][][A-Za-z0-9_.*^~|,<>!= -]+)?$'
+for arg in "$@"; do
+  case $arg in
+    --dev | -W | -w | --with-all-dependencies | --with-dependencies | --update-with-dependencies | --update-with-all-dependencies) ;;
+    -*) say "the option $arg is not allowed here; the ones that are: --dev, -W (--with-all-dependencies), -w (--with-dependencies)."; exit 64 ;;
+    *) [[ $arg =~ $PACKAGE ]] || { say "$arg is not a package: write vendor/name, or vendor/name:^1.0 to require."; exit 64; } ;;
+  esac
+done
+
+worktree=$(realpath "$worktree") MAIN=$(realpath "$MAIN")
+[[ $worktree == "$MAIN"/* ]] || { say "$worktree is not inside $MAIN: ask from a worktree of the repo, under its .claude/worktrees."; exit 64; }
+[[ -f $worktree/composer.json && -e $worktree/.git ]] || { say "$worktree is no worktree of a composer project."; exit 64; }
+mount=$(docker inspect -f '{{range .Mounts}}{{if eq .Source "'"$MAIN"'"}}{{.Destination}}{{end}}{{end}}' "$CONTAINER" 2>/dev/null)
+[[ -n $mount ]] || { say "$CONTAINER is not running with $MAIN mounted: ask for a check, which starts the stack."; exit 1; }
+
+docker exec -i -w "$mount${worktree#"$MAIN"}" "$CONTAINER" composer "$sub" "$@" --no-install --no-scripts --no-plugins --no-interaction --no-ansi </dev/null 2>&1
+code=$?
+[[ $code -eq 0 ]] || { say "composer refused; composer.json and composer.lock are as it left them: git diff shows them."; exit 1; }
+[[ ! -e $worktree/vendor ]] || say "a vendor folder appeared in the worktree: delete it with rm -rf, it is not committed."
+echo "== composer.json and composer.lock in the worktree:"
+git -C "$worktree" diff --stat -- composer.json composer.lock
+exit 0
