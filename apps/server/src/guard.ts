@@ -246,9 +246,9 @@ function gitWrite(p: Part): { place: Place; command: string } | null {
 const deny = (reason: string): HookJSONOutput => ({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } });
 
 const checkCall = (desk: string, place: Place) =>
-  `Write the code only. Once all of it is done, ask desk for one check of your worktree, which runs ${place.stack.checks.join(", ") || "the stack's checks"} ` +
+  `Write the code only. Once a step's code is committed, ask desk for a check of your worktree, which runs ${place.stack.checks.join(", ") || "the stack's checks"} ` +
   `in the main checkout, in line behind other agents' checks, and messages you the result: ` +
-  `curl -s "${desk || "http://127.0.0.1:8790"}/api/issues/<your issue>/check" --json '{"worktree": "<your worktree>"}', then end your turn with no call.`;
+  `curl -s "${desk || "http://127.0.0.1:8790"}/api/issues/<your issue>/check" --json '{"worktree": "<your worktree>"}', then tick that step waiting and code the next one meanwhile.`;
 
 const inMain = (place: Place, what: string) =>
   `desk refused ${what}: it is in ${place.main}, the main checkout of ${place.stack.name}, where desk runs every agent's checks on its ` +
