@@ -60,7 +60,7 @@ export function focusComposer() {
 }
 
 // New session: an agent chat, in the middle. Its issue is in its head once the agent files one (SessionFullRoute).
-// A draft, such as New automation's, waits typed in its composer.
+// A draft waits typed in its composer.
 export async function newSession(draft = "") {
   const res = await postJson("/sessions/new");
   if (!res.ok) return toast(await reason(res));

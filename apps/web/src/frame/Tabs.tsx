@@ -1,7 +1,5 @@
 // The tabs at the bottom of a phone's screen, where the sidebar would not fit: the Inbox, where the app opens and an
-// automation's report lands; and a new chat with desk's agent, which is how a new automation starts. The automations
-// left them as they left the sidebar ("remove automation tab. this tab was removed on laptop size", the user, 28 Oct),
-// and open on their address. The CSS shows the tabs at phone width only.
+// agent's report lands; and a new chat with desk's agent. The CSS shows the tabs at phone width only.
 import { observer } from "mobx-react-lite";
 import { useLocation } from "react-router";
 import { Go } from "../app/nav";

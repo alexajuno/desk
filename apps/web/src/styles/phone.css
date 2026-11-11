@@ -67,14 +67,7 @@
      applicable on wide screen (desktop, laptop)"). */
   .viewer-help { display: none; }
 
-  /* An automation's row: its name on the first line, when it fires, its agent and when it fires next on the second. */
-  .item.automation-row { flex-wrap: wrap; row-gap: 6px; height: auto; padding: 10px 16px; }
-  .automation-row .title { flex: 1 1 calc(100% - 40px); }
-  .automation-row .snippet { display: none; }
-  .automation-row .snippet + * { margin-left: 26px; }
-  .automation-row .next { min-width: 0; margin-left: auto; }
-
-  /* An automation's or a project's page: the column fills the screen, and its properties wrap. */
+  /* A project's page: the column fills the screen, and its properties wrap. */
   .project-overview { margin-top: 24px; padding: 0 16px 40px; }
   .project-props { flex-wrap: wrap; }
 

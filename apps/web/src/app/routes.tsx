@@ -5,8 +5,6 @@ import { prime } from "../api/page";
 import { Frame } from "../frame/Frame";
 import { IssuePage } from "../issues/IssuePage";
 import { FilePage } from "../files/FilePage";
-import { AutomationPage } from "../lists/AutomationPage";
-import { AutomationsPage } from "../lists/AutomationsPage";
 import { InboxPage } from "../inbox/InboxPage";
 import { IssuesPage, issuesApi, issuesPath, TABS } from "../lists/IssuesPage";
 import { ProjectPage } from "../lists/ProjectPage";
@@ -88,8 +86,6 @@ export const router = createBrowserRouter(
       loader: at(({ params, request }) => listUrl(issuesPath(tab, params.slug), issuesApi(tab, params.slug), search(request))) })),
     { path: "/team/:slug/issues", element: <ToTeamIssues /> },
     { path: "/team/:slug/projects", element: <Moved><TeamProjects /></Moved>, loader: at(({ params }) => `/api/page/team/${params.slug}/projects`) },
-    { path: "/automations", element: <AutomationsPage />, loader: at(() => "/api/page/automations") },
-    { path: "/automation/:slug", element: <AutomationPage />, loader: at(({ params }) => `/api/page/automation/${params.slug}`) },
     { path: "/issue/:slug", element: <IssuePage />, loader: at(({ params }) => `/api/page/issue/${params.slug}`) },
     { path: "/issue/:slug/f/:name", element: <FilePage />,
       loader: at(({ params }) => `/api/page/file/${params.slug}/${encodeURIComponent(params.name ?? "")}`) },

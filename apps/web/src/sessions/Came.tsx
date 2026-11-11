@@ -2,7 +2,7 @@
 // Slack thread or DM, a mail thread, or a run of an automation with no agent. It says what "this" is in "check this out
 // and fix it" wherever the chat opens, the Inbox's pane or the middle, where until 3 Nov only the Inbox showed the
 // thread. It draws what Claude read, from the chat's first message: where it came from, the newest message with the
-// earlier ones folded above it, and Open in Slack, Gmail or the automation ("A", the user, 3 Nov, on three mockups, over
+// earlier ones folded above it, and Open in Slack or Gmail ("A", the user, 3 Nov, on three mockups, over
 // the whole thread and a quote on your first words; the desk issue "A chat from a Slack message, mail or event starts
 // with its context, then we file the issue"). A followed thread's new messages, which woke the chat (the server's
 // wakes.ts), are the same card where they came in its talk, "1 new message".
@@ -11,7 +11,6 @@
 // (YourReply.tsx), and what you sent there shows as a line in the talk where you sent it (RepliedLine): "next", the user,
 // 3 Nov, on mockup 6 of step 1.9.
 import { useLayoutEffect, useRef, useState } from "react";
-import { go } from "../app/nav";
 import type { Reply } from "../store/issues";
 import { jiraMark, slackMark } from "../ui/icons";
 import type { Came } from "./live";
@@ -34,8 +33,8 @@ export function CameCard({ came, at, reply }: { came: Came; at?: number; reply?:
   const shown = run || open ? came.said : came.said.slice(-1);
   const icon = run ? CLOCK : came.source === "mail" ? ENVELOPE : came.source === "jira" ? jiraMark(12) : slackMark(12);
   const kind = run ? `Automation${at ? ` · ${sent(at)}` : ""}` : `${came.kind} · ${many(came.said.length, came.fresh ? "new message" : "message")}`;
-  const where = run ? "automation" : came.source === "mail" ? "in Gmail" : came.source === "jira" ? "in Jira" : "in Slack";
-  const out = !came.link ? null : run ? () => go(`/automation/${came.link}`) : () => window.open(came.link, "_blank", "noopener");
+  const where = came.source === "mail" ? "in Gmail" : came.source === "jira" ? "in Jira" : "in Slack";
+  const out = !came.link ? null : () => window.open(came.link, "_blank", "noopener");
   return (
     <div className="came">
       <div className="came-head">

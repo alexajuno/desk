@@ -12,7 +12,6 @@ export interface ChatRow { session: string; title: string; issue: { slug: string
 export interface FrameData {
   pinned: ChatRow[]; // the sessions the user pinned, in the order pinned
   chats: ChatRow[]; // the other sessions still in hand, the newest first
-  automations?: string; // moves whenever an automation does: its page fetches itself again
   live: Record<string, string>; // slug: where its session stands, for each open issue with one
 }
 

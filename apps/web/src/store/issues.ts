@@ -70,7 +70,7 @@ export interface Chat {
   bare: boolean; // no agent and no desk prompt
   named: string | null; // the title the user gave it
   from: string | null; // the script whose message started it
-  automation: string | null; // the automation whose run it is
+  automation: string | null; // the automation whose run it was, while desk ran automations (until 11 Nov)
   deleted: string | null; // when the user deleted it: out of sight
   threads?: string[] | null; // the Slack and mail threads it follows (the server's chats.ts), whose Claude's drafts open in its box (sessions/YourReply.tsx)
 }
