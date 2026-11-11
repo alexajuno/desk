@@ -25,6 +25,7 @@
   --bg-raised: lch(9.232% 0.85 272);
   --bg-hover: lch(11.5% 0.9 272);
   --bg-active: lch(16.706% 0.979 272);
+  --code-bg: var(--bg-active);           /* inline code's fill, the same in the chat and the composer, in both themes */
   --border-1: lch(9.84% 1.48 272);
   --border-2: lch(14.16% 1.48 272);
   --border-3: lch(16.32% 1.48 272);

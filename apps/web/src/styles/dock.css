@@ -649,10 +649,9 @@ button.steps-row-fold:hover { background: var(--btn-ghost-hover); color: var(--t
   .session-view, .convo > *, .ask, .running, .running-dot, .live-dot.working, .spark { animation: none; }
   html.one-screen .session-split > .half, html.one-screen .session-split[data-back] > .session-view > :not(.dock-head) { animation: none; }
 }
-.you-bubble code, .reply code, .context-body code, .composer-input code { font: 12.5px/1.5 var(--mono); padding: 1px 5px; border-radius: 5px; border: 1px solid var(--border-3); background: var(--bg-app); color: var(--text-1); }
+/* Inline code, in a message and in the composer alike: one fill (--code-bg), a shade off what is around it, no edge. */
+.you-bubble code, .reply code, .context-body code, .composer-input code { font: 12.5px/1.5 var(--mono); padding: 1px 5px; border-radius: 5px; border: 1px solid transparent; background: var(--code-bg); color: var(--text-1); }
 .reply pre code { border: 0; background: none; }
-/* In the composer, as claude.ai's: a fill a shade off the composer's, darker in light and lighter in dark, with no edge. */
-.composer-input code { border-color: transparent; background: var(--bg-active); }
 
 /* A step's number, as 2.1, before its title in the list, the line above the composer and the chat's card. */
 .steps-row-num, .step-sent-num { flex: none; margin-right: 6px; font: 450 12px/20px var(--font); font-variant-numeric: tabular-nums; color: var(--text-4); }
