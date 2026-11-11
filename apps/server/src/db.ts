@@ -183,7 +183,9 @@ create table if not exists checks (
   main text not null,
   worktree text not null,
   asked double precision not null, -- seconds
-  started double precision -- seconds
+  started double precision, -- seconds
+  head text, -- the worktree's commit when its run started, which the result names
+  again integer not null default 0 -- 1 when the session asked again while its run went on: one more runs after it
 );
 create table if not exists sessions ( -- what each session does, as the session host tells desk (turns.ts)
   id text primary key,
@@ -323,6 +325,18 @@ create trigger ${table}_changed after update on ${table} when ${columns.map((c) 
   }).join("\n");
 }
 
+// Columns a table gained after its file was made, which create table if not exists leaves out: each added once.
+const ADDED: [table: string, column: string, kind: string][] = [
+  ["checks", "head", "text"],
+  ["checks", "again", "integer not null default 0"],
+];
+function added(d: DatabaseSync) {
+  for (const [table, column, kind] of ADDED) {
+    const has = d.prepare(`select 1 from pragma_table_info('${table}') where name = ?`).get(column);
+    if (!has) d.exec(`alter table ${table} add column ${column} ${kind}`);
+  }
+}
+
 export async function open(): Promise<Db> {
   if (db) return outside;
   mkdirSync(dirname(DB_FILE), { recursive: true });
@@ -331,6 +345,7 @@ export async function open(): Promise<Db> {
   // A write waits on the disk only at checkpoints, and a read never waits on a write; like matches case, as Postgres's.
   opened.exec("pragma journal_mode = wal; pragma synchronous = normal; pragma busy_timeout = 5000; pragma case_sensitive_like = true;");
   opened.exec(SCHEMA);
+  added(opened);
   opened.exec(triggers(opened));
   opened.exec("delete from changed;"); // what a write cut short by a crash noted
   db = opened;

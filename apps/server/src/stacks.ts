@@ -1,16 +1,17 @@
 // One stack per repo, and its line. Agents code in a worktree with nothing installed, and a repo's checks (genai-api's
 // Pint, PHPStan and TIA tests) run only in its main checkout, on its one stack, one check at a time ("code, i think it
 // can move to worktrees. but for running tests and lint stuff. it goes to main only", the user, 5 Nov). The agent asks
-// for the check itself once its code is done, so it knows it waits its turn ("we shouldn't use the hook and swap for a
-// pool, because the agent doesn't acknowledge of this single instance", "after finishing everything in code that it
-// runs all the tests and pints at once", the user, 9 Nov; the desk issue "Enforce the genai-api agent flow with hooks,
-// not rule text").
+// for the check itself once a step's code is committed, so it knows it waits its turn ("we shouldn't use the hook and
+// swap for a pool, because the agent doesn't acknowledge of this single instance", the user, 9 Nov; the desk issue
+// "Enforce the genai-api agent flow with hooks, not rule text"), and codes the next step meanwhile, its checked one
+// waiting in its steps until the result comes ("if it just keeps coding and checks come back later and edit back later
+// would be faster", "maybe step 1 can be marked as in wait status", the user, 11 Nov).
 //
 // A session asks with POST /api/issues/<slug>/check and its worktree. The repo's main checkout holds what desk needs in
 // .claude/desk-stack.json (bin/stack-run reads it). The check waits in the checks table behind any other on the same
 // stack, as the test desks wait in theirs (pool.ts); when its turn comes, desk runs bin/stack-run, which checks out the
 // worktree's code in main, runs the checks and gives main back, and then messages the session what passed and what
-// failed, so the session ends its turn meanwhile and no command's timeout can cut a long wait short.
+// failed, at once or after its turn, so the session codes on meanwhile and no command's timeout can cut a long wait short.
 //
 // A check runs in a systemd scope of its own, its output straight into its log, so that desk's restarts, which every
 // landing brings, leave it running: on 9 Nov a check whose output went through desk died with the test desk that ran
@@ -43,14 +44,15 @@ const codeOf = async (slug: string) => {
 };
 
 // A row of the checks table (db.ts): an issue's session that asked for a check, in the order it asked, with the main
-// checkout whose stack runs it and when its run started (null while it waits).
-interface Check { slug: string; main: string; worktree: string; asked: number; started: number | null }
+// checkout whose stack runs it, when its run started (null while it waits), the worktree's commit then, and whether the
+// session asked again while it ran.
+interface Check { slug: string; main: string; worktree: string; asked: number; started: number | null; head: string | null; again: number }
 
 // A request that cannot go on; the message says why.
 export class Refused extends Error {}
 
 const now = () => Date.now() / 1000;
-const rows = async () => (await sql().query<Check>("select slug, main, worktree, asked, started from checks where desk = $1 order by asked", [PORT])).rows;
+const rows = async () => (await sql().query<Check>("select slug, main, worktree, asked, started, head, again from checks where desk = $1 order by asked", [PORT])).rows;
 
 // The stack's name, from its file in the main checkout, such as genai-api.
 async function nameOf(main: string): Promise<string> {
@@ -76,22 +78,30 @@ async function mainOf(worktree: string): Promise<string> {
   return main;
 }
 
+const GO_ON = "Tick the step you committed as waiting in your steps, and go on to the next step: desk messages you here with " +
+  "the result, at once or after your turn. When you have nothing left to code, end your turn on Waiting on the stack.";
+
 // The issue's session asks for a check of its worktree's code: it runs now, or waits behind the checks before it on the
-// same stack, and the message says which. Either way desk messages the session the result.
+// same stack, and the message says which. A check takes the worktree as it stands when it starts, so asking while one
+// waits changes nothing, and asking while one runs puts one more in line after it. Either way desk messages the session
+// each result, and the session codes on meanwhile.
 export async function ask(i: Issue, worktree: string): Promise<{ message: string; place: number }> {
   worktree = resolve(worktree);
   const main = await mainOf(worktree), name = await nameOf(main);
   const mine = (await rows()).find((c) => c.slug === i.slug);
-  if (mine?.started != null) throw new Refused(`Your check on ${mine.worktree} is running: desk messages you here when it ends.`);
+  if (mine?.started != null) {
+    if (resolve(mine.worktree) !== worktree) throw new Refused(`Your check on ${mine.worktree} is running: ask again for ${worktree} once its result comes.`);
+    await sql().query("update checks set again = 1 where slug = $1", [i.slug]);
+    return { message: `Your last check is still running, on ${mine.head ? `${mine.head.slice(0, 7)}` : "your code as it was"}: desk checks your worktree again as it ends, as it stands then. ${GO_ON}`, place: 1 };
+  }
   if (mine) await sql().query("update checks set main = $2, worktree = $3 where slug = $1", [i.slug, main, worktree]);
   else await sql().query("insert into checks (slug, desk, main, worktree, asked) values ($1, $2, $3, $4, $5)", [i.slug, PORT, main, worktree, now()]);
   await look();
   const line = (await rows()).filter((c) => c.main === main);
   const ahead = line.findIndex((c) => c.slug === i.slug);
-  if (i.state === "running") await store.move(i, { state: "waiting", waiting_on: `${name}’s stack` });
   const when = ahead === 0 ? `Checking now: ${name}’s stack runs your worktree’s code as it stands, uncommitted files included.`
-    : `Queued, number ${ahead + 1} in line for ${name}’s stack, behind ${line.slice(0, ahead).map((c) => c.slug).join(", ")}.`;
-  return { message: `${when} End your turn with no call: desk messages you here with the result.`, place: ahead + 1 };
+    : `Queued, number ${ahead + 1} in line for ${name}’s stack, behind ${line.slice(0, ahead).map((c) => c.slug).join(", ")}: it checks your worktree as it stands when its turn comes.`;
+  return { message: `${when} ${GO_ON}`, place: ahead + 1 };
 }
 
 // The issue leaves the line, and a check of its that runs stops, which gives main back.
@@ -120,16 +130,18 @@ async function look() {
       continue;
     }
     busy.add(c.main);
-    await sql().query("update checks set started = $2 where slug = $1", [c.slug, now()]);
-    void check({ ...c, started: now() });
+    const head = (await run(["git", "-C", c.worktree, "rev-parse", "HEAD"])).stdout.trim() || null;
+    await sql().query("update checks set started = $2, head = $3 where slug = $1", [c.slug, now(), head]);
+    void check({ ...c, started: now(), head });
   }
 }
 
 // What a run's output says: each check passed or failed, the lines a failed one printed, and the files the checks
-// wrote back to the worktree (Pint's fixes).
+// wrote back to the worktree (Pint's fixes), or the patch that holds them when the session edited those lines since.
 export function readOutput(text: string) {
   const plain = text.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "");
   const passed: string[] = [], failed: { name: string; lines: string[] }[] = [], written: string[] = [], notes: string[] = [];
+  let patch: string | null = null;
   let section: string[] = [], into: "check" | "written" | null = null;
   for (const line of plain.split("\n")) {
     const result = /^== (.+): (passed|failed)$/.exec(line);
@@ -143,12 +155,13 @@ export function readOutput(text: string) {
       }
       into = null;
     } else if (line === "== written back to the worktree:") into = "written";
+    else if (line.startsWith("== kept as a patch: ")) [patch, into] = [line.slice("== kept as a patch: ".length).trim(), null];
     else if (line.startsWith("== ")) [section, into] = [[], "check"];
     else if (into === "written" && line.trim()) written.push(line.trim());
     else if (into === "check") section.push(line);
     else if (line.startsWith("stack-run: ")) notes.push(line.slice("stack-run: ".length));
   }
-  return { passed, failed, written, notes };
+  return { passed, failed, written, patch, notes };
 }
 
 // Run one check through bin/stack-run in a scope of its own, its output into its log, then tell its session and start
@@ -171,8 +184,10 @@ async function check(c: Check) {
 async function finished(c: Check, code: number) {
   const still = (await rows()).find((r) => r.slug === c.slug && r.started !== null);
   await sql().query("delete from checks where slug = $1 and started is not null", [c.slug]);
+  // Asked again while it ran: one more, at the end of the line, of the worktree as it stands by then.
+  if (still?.again) await sql().query("insert into checks (slug, desk, main, worktree, asked) values ($1, $2, $3, $4, $5)", [c.slug, PORT, c.main, c.worktree, now()]);
   const seconds = Math.round(now() - (c.started ?? now()));
-  if (still) await tell(c, code, await readFile(logOf(c.slug), "utf8").catch(() => ""), seconds).catch((error) => console.error("check", c.slug, error));
+  if (still) await tell(still, code, await readFile(logOf(c.slug), "utf8").catch(() => ""), seconds).catch((error) => console.error("check", c.slug, error));
   await look();
 }
 
@@ -183,23 +198,28 @@ async function rejoin(c: Check) {
 }
 
 // The message the session gets with its check's result.
-export function resultMessage(c: Pick<Check, "worktree" | "slug">, code: number, output: string, seconds: number): string {
-  const { passed, failed, written, notes } = readOutput(output);
+// It names the commit it checked, so the session knows which waiting steps it covers, while it codes a later one.
+export function resultMessage(c: Pick<Check, "worktree" | "slug" | "head">, code: number, output: string, seconds: number, again = false): string {
+  const { passed, failed, written, patch, notes } = readOutput(output);
   const took = seconds >= 90 ? `${Math.round(seconds / 60)} min` : `${seconds} s`;
+  const what = `${c.worktree}${c.head ? ` at ${c.head.slice(0, 7)}` : ""}`;
   const back = written.length ? ` The checks changed ${written.length === 1 ? "this file" : "these files"} in your worktree, which you commit: ${written.join(", ")}.` : "";
+  const missed = patch ? ` You edited what the checks fixed since, so their fixes are in ${patch}: apply it with git apply --3way, and commit.` : "";
   const full = ` The whole output: ${logOf(c.slug)}.`;
-  if (code === 0) return `Your check of ${c.worktree} passed in ${took}: ${passed.join(", ")}.${back}${full}`;
+  const next = again ? " desk checks your worktree again now, as you asked meanwhile." : "";
+  if (code === 0) return `Your check of ${what} passed in ${took}: ${passed.join(", ")}. Tick done the waiting steps whose commits it covers.${back}${missed}${full}${next}`;
   if (!failed.length) {
     const why = notes.length ? notes.join(" ") : `bin/stack-run ended with ${code}.`;
-    return `desk could not check ${c.worktree}: ${why}${full} Ask again once that is fixed.`;
+    return `desk could not check ${what}: ${why}${full} Ask again once that is fixed.${next}`;
   }
   const shown = failed.map((f) => `${f.name} failed:\n\n\`\`\`\n${f.lines.join("\n")}\n\`\`\``).join("\n\n");
-  return `Your check of ${c.worktree} failed in ${took}${passed.length ? `; ${passed.join(", ")} passed` : ""}.${back}\n\n${shown}\n\n${full.trim()} Fix it, then ask for a check again.`;
+  return `Your check of ${what} failed in ${took}${passed.length ? `; ${passed.join(", ")} passed` : ""}.${back}${missed}\n\n${shown}\n\n${full.trim()} ` +
+    `Fix each failure under the step it belongs to, as a sub-step of its own with its own commit, then ask for a check again.${next}`;
 }
 
 async function tell(c: Check, code: number, output: string, seconds: number) {
   if (!(await store.exists(c.slug))) return;
-  await agents.say(await store.load(c.slug), resultMessage(c, code, output, seconds));
+  await agents.say(await store.load(c.slug), resultMessage(c, code, output, seconds, !!c.again));
 }
 
 // As desk starts, it waits for a check that still runs in its scope, tells the result of one that ended meanwhile, and

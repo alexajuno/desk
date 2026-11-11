@@ -148,12 +148,16 @@ done < <(jq -r '.checks[] | [.name, .run] | @tsv' "$STACK")
 git -C "$MAIN" add -A
 if ! git -C "$MAIN" diff --cached --quiet "$snapshot"; then
   files=$(git -C "$MAIN" diff --cached --name-only "$snapshot")
-  if git -C "$MAIN" diff --cached --binary "$snapshot" | git -C "$worktree" apply --binary; then
+  # The session codes on while its check runs, so the lines the checks fixed may have changed since the snapshot: then
+  # the fixes wait in a patch beside the log, for the session to apply.
+  fixes=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/stack-run-fixes-XXXXXX.patch")
+  git -C "$MAIN" diff --cached --binary "$snapshot" > "$fixes"
+  if git -C "$worktree" apply --binary < "$fixes"; then
+    rm -f "$fixes"
     echo "== written back to the worktree:"
     echo "$files"
   else
-    say "could not apply what the checks wrote to $worktree."
-    status=1
+    echo "== kept as a patch: $fixes"
   fi
 fi
 in_box rm -f "$PIDFILE" </dev/null
