@@ -4,7 +4,7 @@
 # desk refuses them to agents (guard.ts), so the one command runs in the stack's container, on the worktree's path
 # there, and writes only composer.json and composer.lock in the worktree ("it should be able to add packages", "it's just
 # that don't install the vendor dir in worktree i suppose", the user, 11 Nov). The check installs what the lock lists, in
-# main, as it always did (stack-run's sync_install).
+# the pool's pod, as it installs for every check (pool's run.ts, install).
 #
 #   stack-composer <main> <worktree> require|remove|update <package or option>...
 #

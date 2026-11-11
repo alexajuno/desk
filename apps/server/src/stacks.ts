@@ -146,7 +146,7 @@ export async function lines(): Promise<{ line: Pooled[]; status: unknown }> {
 // wrote back to the worktree (Pint's fixes), or the patch that holds them when the session edited those lines since.
 export function readOutput(text: string) {
   const plain = text.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "");
-  const passed: string[] = [], failed: { name: string; lines: string[] }[] = [], written: string[] = [], notes: string[] = [];
+  const passed: string[] = [], failed: { name: string; lines: string[] }[] = [], written: string[] = [];
   let patch: string | null = null;
   let section: string[] = [], into: "check" | "written" | null = null;
   for (const line of plain.split("\n")) {
@@ -165,9 +165,8 @@ export function readOutput(text: string) {
     else if (line.startsWith("== ")) [section, into] = [[], "check"];
     else if (into === "written" && line.trim()) written.push(line.trim());
     else if (into === "check") section.push(line);
-    else if (line.startsWith("stack-run: ")) notes.push(line.slice("stack-run: ".length));
   }
-  return { passed, failed, written, patch, notes };
+  return { passed, failed, written, patch };
 }
 
 // The check ended in the pool: its row goes, and its session hears the result.

@@ -1,6 +1,7 @@
 // What a session may not do in a repo with a stack (stacks.ts), which the session host checks before each tool call
 // (host.ts passes it as a PreToolUse hook): while coding, an agent installs nothing and runs none of the stack's tools,
-// in the main checkout or in a worktree, and changes nothing in the main checkout, where desk runs every agent's checks
+// in the main checkout or in a worktree, and changes nothing in the main checkout, which holds the stack's container and
+// packages, while the checks run in the pool
 // ("i think what i want is there are hooks to ban installation or running pint laravel commands for agents within the
 // api dir only", the user, 9 Nov). Its code done, the agent asks desk for a check, which the refusal tells it how.
 //
@@ -248,17 +249,16 @@ const deny = (reason: string): HookJSONOutput => ({ hookSpecificOutput: { hookEv
 
 const checkCall = (desk: string, place: Place) =>
   `Write the code only. Once a step's code is committed, ask desk for a check of your worktree, which runs ${place.stack.checks.join(", ") || "the stack's checks"} ` +
-  `in the main checkout, in line behind other agents' checks, and messages you the result: ` +
+  `in the pool, which gives it a pod once one is free, and messages you the result: ` +
   `curl -s "${desk || "http://127.0.0.1:8790"}/api/issues/<your issue>/check" --json '{"worktree": "<your worktree>"}', then tick that step waiting and code the next one meanwhile.`;
 
 const packagesCall = (desk: string) =>
   `To add, change or remove a package, ask desk, which runs composer in the stack's container and writes only composer.json and composer.lock in your worktree, ` +
   `no vendor: curl -s "${desk || "http://127.0.0.1:8790"}/api/issues/<your issue>/packages" --json '{"worktree": "<your worktree>", "command": "require", "packages": ["vendor/name:^1.0"]}' ` +
-  `(command: require, remove or update). Commit both files; the check installs them in main.`;
+  `(command: require, remove or update). Commit both files; the pool installs them in its pod.`;
 
 const inMain = (place: Place, what: string) =>
-  `desk refused ${what}: it is in ${place.main}, the main checkout of ${place.stack.name}, where desk runs every agent's checks on its ` +
-  `worktree's code, so no agent changes it. Work in your own worktree of the repo; git fetch and git worktree add are fine here.`;
+  `desk refused ${what}: it is in ${place.main}, the main checkout of ${place.stack.name}, which holds the stack's container and packages, so no agent changes it. Work in your own worktree of the repo; git fetch and git worktree add are fine here.`;
 
 // The refusal for a tool call, or {} to let it run.
 export function guard(input: HookInput, desk: string): HookJSONOutput {
@@ -276,8 +276,8 @@ export function guard(input: HookInput, desk: string): HookJSONOutput {
       for (const place of [placeOf(p.cwd), head?.includes("/") ? placeOf(at(p.cwd, head)) : null]) {
         const refused = place && refusedTool(p, place);
         if (refused) {
-          return deny(`desk refused \`${p.text}\`: ${place.stack.name} has one stack, in its main checkout ${place.main}, so while coding no agent ` +
-            `installs packages or runs ${place.stack.refuse.join(", ")} in it or in its worktrees (the user, 9 Nov: "ban installation or running ` +
+          return deny(`desk refused \`${p.text}\`: ${place.stack.name}'s checks run in the pool, not in its main checkout ${place.main} or its worktrees, so while coding no agent ` +
+            `installs packages or runs ${place.stack.refuse.join(", ")} there (the user, 9 Nov: "ban installation or running ` +
             `pint laravel commands for agents within the api dir"). ${checkCall(desk, place)} ${packagesCall(desk)}`);
         }
       }
