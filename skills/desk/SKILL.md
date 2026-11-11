@@ -113,31 +113,17 @@ curl -s "http://127.0.0.1:8790/api/projects/<slug>/milestones/<id>" -X DELETE
 curl -s "http://127.0.0.1:8790/api/issues/<issue>" -X PATCH --json '{"milestone": "Warn callers"}'
 ```
 
-A project's updates are Linear's: a `health`, `on_track`, `at_risk` or `off_track`, and a few lines on what moved, what is next and any risk. The pm agent writes them (`~/projects/muse/claude/agents/pm.md`): each morning the Project updates automation runs it on the projects In Progress that moved, and it posts the On track updates itself and leaves the At risk and Off track ones as drafts for the user, who chose this on 21 Oct ("i don't want to manually write"). The user posts those from the project's Activity; desk keeps no reminder of its own. Any chat but pm's posts an update with `"draft": true`, and without it only when the user tells you to. Reading a project gives its `health`; its activity lists its updates, its draft and the changes to it:
+A project's updates are Linear's: a `health`, `on_track`, `at_risk` or `off_track`, and a few lines on what moved, what is next and any risk. The pm agent writes them (`~/projects/muse/claude/agents/pm.md`): each morning its timer, `agent-pm.timer`, runs it on the projects In Progress that moved, and it posts the On track updates itself and leaves the At risk and Off track ones as drafts for the user, who chose this on 21 Oct ("i don't want to manually write"). The user posts those from the project's Activity; desk keeps no reminder of its own. Any chat but pm's posts an update with `"draft": true`, and without it only when the user tells you to. Reading a project gives its `health`; its activity lists its updates, its draft and the changes to it:
 
 ```bash
 curl -s "http://127.0.0.1:8790/api/projects/<slug>/updates"
 curl -s "http://127.0.0.1:8790/api/projects/<slug>/updates" --json '{"health": "at_risk", "body": "Warn callers is done. Teeinblue waits on genai-api #687 before it moves.", "draft": true}'
 ```
 
-Automations run one of the user's agents at a time, or when a check finds something, and its reply reaches the user's Inbox as a chat, as bin/jobs's daily list does. Each is a file, `automations/<slug>.md` in desk's data folder, which you change through the API, since it checks `when` and `agent`. Its page is `http://127.0.0.1:8790/automation/<slug>`. An automation's fields:
-
-- `title`
-- `when`: `every 15 min`, `every hour`, `every day 08:00`, `every day 08:00, 20:00`, `every weekday 08:00`, `every sunday 20:00` or `every mon, thu 09:30`, in local time; empty runs it only when called. A time missed while desk was down fires once when it is back
-- `check`: a shell command run first, from the home folder. What it prints goes into the run, and an empty output skips it, so a time and a check make a condition: `every 15 min` with a script that prints only new mail. A check that keeps failing is told to the user once
-- `agent`: one of the user's agents (`GET /api/agents`), or empty for a plain Claude chat
-- `body`: what the agent should do, given to it with what the check printed
-- `state`: active or paused
-
-When the user asks for one, such as a desk chat that opens with "New automation:", or asks to be told when something happens, first read the automation skill: it says which trigger to pick, a push before a timed check. Then write its check script where it belongs (usually `~/projects/muse/bin`), create the automation, and fire it once to show it works; then settle your chat's own issue as done. `/run` fires one now, as a script's call or the page's Run now: it answers once its check has run, with how it went, and a `message` goes into the run:
+desk runs nothing on a schedule: since 11 Nov a run at a time or on a condition is the machine's, a systemd user timer ("schedule and running scripts, it's the machine's role right? so automation will be removed off desk entirely", the user). A script brings its result to the user through one of their agents (`GET /api/agents`): desk starts a chat with the agent, which opens on the message, as `<desk-push from="...">`, and its reply waits in the Inbox. `from` names the sender. `~/projects/muse/bin/agent-run` runs a check and sends what it printed this way, skipping the run when it prints nothing; the pm, sre and journal timers (`agent-*.timer`) use it. When the user asks for a new one, or to be told when something happens, read the automation skill first:
 
 ```bash
-curl -s "http://127.0.0.1:8790/api/automations"
-curl -s "http://127.0.0.1:8790/api/automations/<slug>"
-curl -s "http://127.0.0.1:8790/api/automations" --json '{"title": "Mail worth a reply", "when": "every 15 min", "check": "~/projects/muse/bin/mail-new", "agent": "", "body": "Tell me which of these mails need a reply from me, and why."}'
-curl -s "http://127.0.0.1:8790/api/automations/<slug>" -X PATCH --json '{"state": "paused"}'
-curl -s "http://127.0.0.1:8790/api/automations/<slug>/run" --json '{"message": "The deploy finished."}'
-curl -s "http://127.0.0.1:8790/api/automations/<slug>" -X DELETE
+curl -s "http://127.0.0.1:8790/api/agents/secretary/say" --json '{"message": "Three mails need a reply today: ...", "from": "bin/mail-daily"}'
 ```
 
 Find the folder for an issue among the user's repos, by name:
