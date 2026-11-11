@@ -473,18 +473,14 @@ button.cmd-more:hover { background: none; color: var(--text-2); }
 .composer textarea { position: relative; display: block; width: 100%; min-height: 21px; max-height: 240px; box-sizing: border-box; padding: 0; border: 0; outline: 0;
                      resize: none; field-sizing: content; background: transparent; font: 450 14px/21px var(--font); color: var(--text-1); }
 .composer textarea::placeholder { color: var(--text-4); }
-/* A known /name in it is blue, as in claude.ai's composer, its / at half strength. The textarea's text turns clear
-   over a layer that draws the same text in the same box, wrapped as a textarea wraps. Selected, it shows again, in
-   the browser's own selection colours: a ::selection that sets only its text colour drew no background (19 Oct). */
+/* The chat's own box is an editor (sessions/ComposerInput.tsx), sized as the textarea above: it grows a line at a time
+   up to 240px, then scrolls inside. Its `code` is drawn as a sent message's (.reply code, below). A known /name in it
+   is blue, as in claude.ai's composer, its / at half strength. */
 .composer-text { position: relative; }
-.composer-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none;
-                  font: 450 14px/21px var(--font); color: var(--text-1); white-space: pre-wrap; overflow-wrap: break-word; }
-.composer textarea.marked { color: transparent; caret-color: var(--text-1); }
-.composer textarea.marked::selection { color: HighlightText; background: Highlight; }
+.composer .composer-input { min-height: 21px; max-height: 240px; overflow-y: auto; outline: 0; font: 450 14px/21px var(--font); color: var(--text-1); }
+.composer-input p { margin: 0; }
+.composer-input p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--text-4); pointer-events: none; }
 .skill { color: var(--skill-text); }
-/* as a sent message's `code` (.reply code): its fill and edge, 5px corners; the box is pushed out 2px by shadows, since padding would move the caret, and the backticks dimmed. */
-.composer-marks .tick { background: color-mix(in srgb, var(--text-1) 9%, transparent); border-radius: 5px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-1) 9%, transparent), 0 0 0 3px var(--border-3);  -webkit-text-stroke: 0.4px currentColor; } /* heavier, as sent code reads, with no change to the glyph widths */
-.composer-marks .tick-q { color: transparent; } /* the backticks stay in the text, so the caret keeps its place, but are not drawn: sent messages show none */
 .skill-slash { opacity: 0.5; }
 .composer-foot { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
 /* Beside the right half the composer is too narrow for the model's whole name and its effort, which pushed Send past its
@@ -651,7 +647,7 @@ button.steps-row-fold:hover { background: var(--btn-ghost-hover); color: var(--t
   .session-view, .convo > *, .ask, .running, .running-dot, .live-dot.working, .spark { animation: none; }
   html.one-screen .session-split > .half, html.one-screen .session-split[data-back] > .session-view > :not(.dock-head) { animation: none; }
 }
-.you-bubble code, .reply code, .context-body code { font: 12.5px/1.5 var(--mono); padding: 1px 5px; border-radius: 5px; border: 1px solid var(--border-3); background: var(--bg-app); color: var(--text-1); }
+.you-bubble code, .reply code, .context-body code, .composer-input code { font: 12.5px/1.5 var(--mono); padding: 1px 5px; border-radius: 5px; border: 1px solid var(--border-3); background: var(--bg-app); color: var(--text-1); }
 .reply pre code { border: 0; background: none; }
 
 /* A step's number, as 2.1, before its title in the list, the line above the composer and the chat's card. */

@@ -27,6 +27,7 @@ import { isDrawn, placeOf, StepParts, type PlanStep, stepOpenNow, stepTitled } f
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { CameCard, RepliedLine } from "./Came";
+import { ComposerInput, type ComposerBox } from "./ComposerInput";
 import { anyCommit } from "./Changes";
 import { rising } from "./glide";
 import { clock, sent, whole } from "./time";
@@ -53,7 +54,7 @@ export function openSession(id: string, slug?: string | null) {
 // I, as vim's insert: the cursor back into the composer of the chat in the middle, or of the one the Inbox shows. False
 // when no chat is there.
 export function focusComposer() {
-  const box = document.querySelector<HTMLTextAreaElement>(".dock .composer textarea, .chat-open .composer textarea");
+  const box = document.querySelector<HTMLElement>(".dock .composer-input, .chat-open .composer-input, .chat-open .composer textarea");
   box?.focus();
   return Boolean(box);
 }
@@ -225,7 +226,7 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
   useEffect(() => {
     const el = scroller.current!;
     if (!take || !el.closest(".dock")) return;
-    if (take === "type") el.querySelector<HTMLTextAreaElement>(".composer textarea")?.focus();
+    if (take === "type") el.querySelector<HTMLElement>(".composer-input")?.focus();
     else el.focus({ preventScroll: true });
     runInAction(() => wantsFocus.set(null));
   }, [take]);
@@ -1071,37 +1072,6 @@ function tokenAt(text: string, caret: number): { kind: "/" | "@"; start: number;
   return null;
 }
 
-// A skill or command named in what is typed, as / and its name at the start or after a space, as claude.ai's composer
-// shows one in blue. The textarea can't colour a word, so its text turns clear and the layer under it draws the text
-// again, with each known name marked; null when nothing is known, and the textarea draws its own text.
-const SLASHED = /(^|\s)\/([\w:-]+(?:\.[\w:-]+)*)(?![\w/])/g;
-// `code` in what is typed: the layer tints the span, backticks kept, with no padding or font change, so that its text
-// keeps the textarea's widths and the caret stays on its letters.
-const TICKED = /`[^`\n]+`/g;
-
-function marked(text: string, known: Set<string> | null) {
-  const found: { start: number; end: number; node: React.ReactNode }[] = [];
-  if (known) {
-    for (const m of text.matchAll(SLASHED)) {
-      if (!known.has(m[2])) continue;
-      const start = m.index + m[1].length;
-      found.push({ start, end: start + 1 + m[2].length, node: <span key={start} className="skill"><span className="skill-slash">/</span>{m[2]}</span> });
-    }
-  }
-  for (const m of text.matchAll(TICKED)) {
-    const start = m.index;
-    if (found.some((f) => start < f.end && f.start < start + m[0].length)) continue;
-    found.push({ start, end: start + m[0].length, node: <span key={start} className="tick"><span className="tick-q">`</span>{m[0].slice(1, -1)}<span className="tick-q">`</span></span> });
-  }
-  if (!found.length) return null;
-  found.sort((x, y) => x.start - y.start);
-  const out: React.ReactNode[] = [];
-  let from = 0;
-  for (const f of found) out.push(text.slice(from, f.start), f.node), (from = f.end);
-  out.push(text.slice(from) + (text.endsWith("\n") ? " " : "")); // a last empty line, which a div drops and a textarea keeps
-  return out;
-}
-
 // The images Claude takes inline, as claude.ai's composer sends them; any other file goes by its path (live.ts, Attachment).
 const INLINE = /^image\/(png|jpeg|gif|webp)$/;
 
@@ -1222,12 +1192,13 @@ const Composer = observer(function Composer({ s }: { s: LiveSession }) {
   const stashBack = usePage<{ stash_back_on_send: boolean }>("/api/settings").data?.stash_back_on_send ?? true;
   const attachedNow = useRef(attached); // the box's files as they stand, for a send that fails after the stash came back
   attachedNow.current = attached;
+  const textNow = useRef(text); // and its text
+  textNow.current = text;
   const picker = useRef<HTMLInputElement>(null);
   const [picks, setPicks] = useState<Pick[]>([]);
   const [at, setAt] = useState(0);
   const [token, setToken] = useState<ReturnType<typeof tokenAt>>(null);
-  const box = useRef<HTMLTextAreaElement>(null);
-  const layer = useRef<HTMLDivElement>(null);
+  const box = useRef<ComposerBox>(null);
   const commands = useRef<Promise<Pick[]> | null>(null);
   const [known, setKnown] = useState<Set<string> | null>(null); // the names / takes, once asked
   const asked = useRef(0);
@@ -1257,15 +1228,6 @@ const Composer = observer(function Composer({ s }: { s: LiveSession }) {
     if (!known && /(^|\s)\/\w/.test(text)) void commandList();
   }, [text, known]);
 
-  const marks = marked(text, known);
-  // The layer keeps to the textarea's text: as wide as its lines, short of a scrollbar, and scrolled as far.
-  useLayoutEffect(() => {
-    const el = box.current!, under = layer.current;
-    if (!under) return;
-    under.style.right = `${el.offsetWidth - el.clientWidth}px`;
-    under.scrollTop = el.scrollTop;
-  });
-
   async function complete(t: ReturnType<typeof tokenAt>) {
     setToken(t);
     if (!t) return setPicks([]);
@@ -1291,16 +1253,12 @@ const Composer = observer(function Composer({ s }: { s: LiveSession }) {
 
   function choose(p: Pick) {
     if (!token) return;
-    const caret = box.current!.selectionStart;
+    const caret = box.current!.caret();
     const next = text.slice(0, token.start) + p.insert + text.slice(caret);
     setText(next);
     setPicks([]);
     setToken(null);
-    requestAnimationFrame(() => {
-      const el = box.current!;
-      el.focus();
-      el.selectionStart = el.selectionEnd = token.start + p.insert.length;
-    });
+    requestAnimationFrame(() => box.current?.setCaret(token.start + p.insert.length));
   }
 
   async function send() {
@@ -1338,7 +1296,7 @@ const Composer = observer(function Composer({ s }: { s: LiveSession }) {
   // an empty box brings it back, and so does the next message entered, unless Settings says to wait for Ctrl S; Ctrl S
   // over both swaps them, so neither is lost.
   function swapStash() {
-    const now = text.trim() || attached.length ? { text, attached, caret: box.current!.selectionStart } : null;
+    const now = text.trim() || attached.length ? { text, attached, caret: box.current!.caret() } : null;
     if (!now && !stash) return toast(stashBack ? "Ctrl S puts away what is typed, until the next message is sent." : "Ctrl S puts away what is typed, until Ctrl S again.");
     setStash(now);
     restore(stash ?? { text: "", attached: [], caret: 0 });
@@ -1361,8 +1319,8 @@ const Composer = observer(function Composer({ s }: { s: LiveSession }) {
     }
     return (failed: string, files: Attachment[]) => {
       const el = box.current;
-      if (back && el && (el.value.trim() || attachedNow.current.length))
-        setStash({ text: el.value, attached: attachedNow.current, caret: el.selectionStart });
+      if (back && el && (textNow.current.trim() || attachedNow.current.length))
+        setStash({ text: textNow.current, attached: attachedNow.current, caret: el.caret() });
       setText(failed);
       setAttached(files);
     };
@@ -1372,11 +1330,7 @@ const Composer = observer(function Composer({ s }: { s: LiveSession }) {
     setText(back.text);
     setAttached(back.attached);
     setPicks([]);
-    requestAnimationFrame(() => {
-      const el = box.current!;
-      el.focus();
-      el.selectionStart = el.selectionEnd = back.caret;
-    });
+    requestAnimationFrame(() => box.current?.setCaret(back.caret));
   }
 
   // ↑ on the box's first line while messages wait: they come back into the box, above what is typed, to edit.
@@ -1385,11 +1339,7 @@ const Composer = observer(function Composer({ s }: { s: LiveSession }) {
     if (!back) return;
     setText((now) => [back.text, now].filter(Boolean).join("\n"));
     setAttached((now) => [...back.attached, ...now]);
-    requestAnimationFrame(() => {
-      const el = box.current!;
-      el.focus();
-      el.selectionStart = el.selectionEnd = back.text.length;
-    });
+    requestAnimationFrame(() => box.current?.setCaret(back.text.length));
   }
 
   async function attach(files: Iterable<File>) {
@@ -1436,17 +1386,11 @@ const Composer = observer(function Composer({ s }: { s: LiveSession }) {
         </div>
       )}
       <div className="composer-text">
-        {marks && <div ref={layer} className="composer-marks" aria-hidden="true">{marks}</div>}
-        <textarea ref={box} rows={1} value={text} spellCheck={false} className={marks ? "marked" : undefined}
+        <ComposerInput box={box} value={text} known={known} onFiles={(files) => void attach(files)}
           placeholder={s.working ? "Queue a message for when it's ready…" : "Reply…"}
-          onScroll={(e) => { if (layer.current) layer.current.scrollTop = e.currentTarget.scrollTop; }}
-          onChange={(e) => { setText(e.target.value); void complete(tokenAt(e.target.value, e.target.selectionStart)); }}
-          onPaste={(e) => {
-            const files = [...e.clipboardData.files];
-            if (files.length) { e.preventDefault(); void attach(files); }
-          }}
-          onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing) return; // a Vietnamese or other IME word still being typed
+          onChange={(next, caret) => { setText(next); void complete(tokenAt(next, caret)); }}
+          onKey={(e) => {
+            const el = box.current!;
             if (e.key === "Tab" && e.shiftKey && fresh(s)) {
               e.preventDefault(); // Claude Code's key for its modes, here the chip's two
               flipStartAs(s);
@@ -1462,15 +1406,15 @@ const Composer = observer(function Composer({ s }: { s: LiveSession }) {
             } else if (e.key === "Enter" && e.ctrlKey && s.working) {
               e.preventDefault();
               void sendNow();
-            } else if (e.key === "Enter" && e.ctrlKey && !text.trim() && !attached.length && pressStep(e.currentTarget)) {
+            } else if (e.key === "Enter" && e.ctrlKey && !text.trim() && !attached.length && pressStep(el.el()!)) {
               e.preventDefault();
             } else if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               void send();
-            } else if (e.key === "ArrowUp" && queued && !e.currentTarget.value.slice(0, e.currentTarget.selectionStart).includes("\n")) {
+            } else if (e.key === "ArrowUp" && queued && el.onFirstLine()) {
               e.preventDefault();
               void takeBack();
-            } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyC" && s.working && e.currentTarget.selectionStart === e.currentTarget.selectionEnd) {
+            } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyC" && s.working && !el.selected()) {
               e.preventDefault(); // a terminal's Ctrl C; with text selected it copies
               void s.interrupt();
             } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyU") {
@@ -1478,7 +1422,7 @@ const Composer = observer(function Composer({ s }: { s: LiveSession }) {
               picker.current?.click();
             } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyD") {
               e.preventDefault(); // D for directory, and not the browser's bookmark
-              pickFolder(e.currentTarget);
+              pickFolder(el.el()!);
             } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyS") {
               e.preventDefault(); // and not the browser's Save page
               swapStash();
@@ -1486,7 +1430,7 @@ const Composer = observer(function Composer({ s }: { s: LiveSession }) {
               e.preventDefault();
               e.stopPropagation(); // the frame's Esc would also leave the page: that is the next Esc's to do
               if (picks.length) setPicks([]);
-              else e.currentTarget.blur();
+              else el.blur();
             }
           }} />
       </div>

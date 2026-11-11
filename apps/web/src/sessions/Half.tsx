@@ -64,7 +64,7 @@ export function toggleHalf(view: View): boolean {
   const open = dock.halves[dock.session] === view;
   const inside = document.activeElement?.closest(".half");
   dock.setHalf(dock.session, open ? null : view, true);
-  if (open && inside) document.querySelector<HTMLTextAreaElement>(".dock .composer textarea")?.focus();
+  if (open && inside) document.querySelector<HTMLElement>(".dock .composer-input")?.focus();
   return true;
 }
 
@@ -73,6 +73,6 @@ export function toggleHalf(view: View): boolean {
 export function showChat(): boolean {
   if (!dock.center || !dock.session) return false;
   if (dock.halves[dock.session]) dock.setHalf(dock.session, null, true);
-  document.querySelector<HTMLTextAreaElement>(".dock .composer textarea")?.focus();
+  document.querySelector<HTMLElement>(".dock .composer-input")?.focus();
   return true;
 }

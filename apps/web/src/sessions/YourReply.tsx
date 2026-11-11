@@ -114,7 +114,7 @@ function Box({ session, thread, asked, draft, more }: { session: string; thread:
   }, [asked]);
   // Closed, the cursor goes to the composer under it, Claude's
   const close = () => {
-    const composer = ref.current?.closest(".dock-foot")?.querySelector<HTMLTextAreaElement>(".composer textarea");
+    const composer = ref.current?.closest(".dock-foot")?.querySelector<HTMLElement>(".composer-input");
     shut(session);
     composer?.focus();
   };
