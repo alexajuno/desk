@@ -173,18 +173,16 @@ create table if not exists tests (
   port integer,
   told double precision -- seconds
 );
--- The lines for repos' stacks (stacks.ts): each issue whose session asked for a check of its worktree, in the order it
--- asked, with the main checkout whose stack runs it, when its run started (null while it waits), and the port of the
--- desk it asked, so that a test desk drops the rows its copy brought from 8790's and keeps its own across a restart.
-create table if not exists checks (
-  slug text primary key,
+-- The pool's checks (stacks.ts): each one an issue's session asked for, by the pool's id for it, so that the result the pool
+-- brings finds its session, with the port of the desk it asked, so that a test desk drops the rows its copy brought from
+-- 8790's and keeps its own across a restart.
+drop table if exists checks; -- desk's own line of checks, which the pool took over on 11 Nov
+create table if not exists pool_checks (
+  id text primary key,
+  slug text not null,
   desk integer not null,
-  main text not null,
   worktree text not null,
-  asked double precision not null, -- seconds
-  started double precision, -- seconds
-  head text, -- the worktree's commit when its run started, which the result names
-  again integer not null default 0 -- 1 when the session asked again while its run went on: one more runs after it
+  asked double precision not null -- seconds
 );
 create table if not exists sessions ( -- what each session does, as the session host tells desk (turns.ts)
   id text primary key,
@@ -330,8 +328,6 @@ create trigger ${table}_changed after update on ${table} when ${columns.map((c) 
 
 // Columns a table gained after its file was made, which create table if not exists leaves out: each added once.
 const ADDED: [table: string, column: string, kind: string][] = [
-  ["checks", "head", "text"],
-  ["checks", "again", "integer not null default 0"],
 ];
 function added(d: DatabaseSync) {
   for (const [table, column, kind] of ADDED) {

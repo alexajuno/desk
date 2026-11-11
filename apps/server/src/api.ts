@@ -18,10 +18,10 @@
 //                                       (pool.ts); 8790 keeps running main
 //     DELETE /api/issues/<slug>/test    give it back, or leave the line, handing the desk to the next in line
 //     POST   /api/issues/<slug>/check   a check of its worktree on the repo's one stack, {"worktree": ...}: runs now
-//                                       or waits in line, and desk messages the session the result (stacks.ts)
+//                                       or waits for a pod, and desk messages the session the result (stacks.ts)
 //     DELETE /api/issues/<slug>/check   leave the line, or stop the check that runs
 //     POST   /api/issues/<slug>/packages  composer require, remove or update in the worktree's lock, in the stack's container (stacks.ts)
-//     GET    /api/stacks                who runs and who waits on each repo's stack
+//     GET    /api/stacks                the pool's line of checks, and each repo's pods
 //     GET    /api/teams                 list teams (state=active|archived|all); /api/issues takes team=<slug>
 //     GET    /api/teams/<slug>          one team, with its description and issues
 //     POST   /api/teams                 create one: title, body
@@ -886,7 +886,7 @@ export function routes(app: FastifyInstance) {
     return { message: await pool.release(req.params.slug) };
   });
 
-  // A check of the issue's worktree on its repo's one stack, in line behind any other there (stacks.ts): desk messages
+  // A check of the issue's worktree in the pool, in line for a pod (stacks.ts): desk messages
   // the session the result.
   app.post("/api/issues/:slug/check", async (req: Req) => {
     const worktree = ((req.body ?? {}) as Record<string, unknown>).worktree;
@@ -897,6 +897,12 @@ export function routes(app: FastifyInstance) {
       if (error instanceof stacks.Refused) throw new HttpError(409, error.message);
       throw error;
     }
+  });
+
+  // The pool tells desk a check ended: its whole body is the check, with its result (stacks.ts).
+  app.post("/api/issues/:slug/check/result", async (req: Req) => {
+    await stacks.heard(req.body as stacks.Pooled);
+    return { told: true };
   });
 
   // A package added, changed or removed in the issue's worktree: composer runs in its stack's container and writes only
@@ -913,9 +919,9 @@ export function routes(app: FastifyInstance) {
     }
   });
 
-  // The issue leaves the line, or stops its check that runs.
+  // The issue leaves the line, or stops its checks that run.
   app.delete("/api/issues/:slug/check", async (req: Req) => ({ message: await stacks.release(req.params.slug) }));
 
-  // Who runs and who waits on each repo's stack.
+  // The pool's line, and each repo's pods.
   app.get("/api/stacks", async () => stacks.lines());
 }

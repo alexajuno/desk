@@ -1,58 +1,71 @@
-// One stack per repo, and its line. Agents code in a worktree with nothing installed, and a repo's checks (genai-api's
-// Pint, PHPStan and TIA tests) run only in its main checkout, on its one stack, one check at a time ("code, i think it
-// can move to worktrees. but for running tests and lint stuff. it goes to main only", the user, 5 Nov). The agent asks
-// for the check itself once a step's code is committed, so it knows it waits its turn ("we shouldn't use the hook and
-// swap for a pool, because the agent doesn't acknowledge of this single instance", the user, 9 Nov; the desk issue
-// "Enforce the genai-api agent flow with hooks, not rule text"), and codes the next step meanwhile, its checked one
-// waiting in its steps until the result comes ("if it just keeps coding and checks come back later and edit back later
-// would be faster", "maybe step 1 can be marked as in wait status", the user, 11 Nov).
+// A repo's checks run in the pool (~/projects/pool, its HTTP API on 127.0.0.1:7790): its line of checks, and its pods that
+// scale with the line and with the room the machine has, where desk ran one check at a time on one stack in the repo's
+// main checkout ("we need to increase the pool for api. currently there are too many issues waiting to be tested and
+// linting", "we should define the problem and make it a module, reusable", the user, 11 Nov; the desk issues "A reusable
+// check pool that scales with the machine" and "desk sends its checks to the pool"). desk keeps what is its own: how a
+// session asks, and what it is told.
 //
-// A session asks with POST /api/issues/<slug>/check and its worktree. The repo's main checkout holds what desk needs in
-// .claude/desk-stack.json (bin/stack-run reads it). The check waits in the checks table behind any other on the same
-// stack, as the test desks wait in theirs (pool.ts); when its turn comes, desk runs bin/stack-run, which checks out the
-// worktree's code in main, runs the checks and gives main back, and then messages the session what passed and what
-// failed, at once or after its turn, so the session codes on meanwhile and no command's timeout can cut a long wait short.
+// A session asks with POST /api/issues/<slug>/check and its worktree, once a step's code is committed, so it knows it waits
+// its turn ("we shouldn't use the hook and swap for a pool, because the agent doesn't acknowledge of this single
+// instance", the user, 9 Nov), and codes the next step meanwhile, its checked one waiting in its steps until the result
+// comes ("if it just keeps coding and checks come back later and edit back later would be faster", "maybe step 1 can be
+// marked as in wait status", the user, 11 Nov). desk hands the worktree to the pool, which answers where the check stands;
+// the pool POSTs the whole check to desk as it ends, and desk messages the session what passed and what failed, at once or
+// after its turn. The pool_checks table (db.ts) holds which of the pool's checks belong to which issue, so that a result finds
+// its session, and a result a desk that was down missed is read from the pool as desk starts and while it runs.
 //
-// A check runs in a systemd scope of its own, its output straight into its log, so that desk's restarts, which every
-// landing brings, leave it running: on 9 Nov a check whose output went through desk died with the test desk that ran
-// it, before it gave main back. A desk that starts while a check runs waits for the code it writes as it ends.
-import { spawn } from "node:child_process";
-import { closeSync, openSync } from "node:fs";
-import { mkdir, readFile, rm } from "node:fs/promises";
+// The checks themselves are the pool's: the repo's spec there (~/.config/pool/repos/<name>.json) lists them. The repo's
+// main checkout still holds .claude/desk-stack.json for the guard, which refuses a session the stack's tools (guard.ts),
+// and for bin/stack-composer, which adds a package.
+import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import * as agents from "./agents.ts";
-import { HOME, PORT, REPO } from "./config.ts";
+import { PORT, REPO } from "./config.ts";
 import { sql } from "./db.ts";
 import * as store from "./issues.ts";
 import type { Issue } from "./issues.ts";
 import { run } from "./proc.ts";
 
-const RUNNER = join(REPO, "bin", "stack-run");
-const LOGS = join(HOME, ".cache", "desk", "checks", String(PORT)); // each desk its own, a test desk's apart from 8790's
+const POOL = process.env.POOL_URL ?? "http://127.0.0.1:7790";
 const SHOWN = 80; // lines of a failed check's output the message holds; the log holds all of it
-const POLL = 5_000; // ms between looks for the code of a check a restart left running
+const SWEEP = 15_000; // ms between looks at the pool for results a callback did not bring
 
-// The output of the issue's last check, whole, and the code bin/stack-run wrote as it ended.
-export const logOf = (slug: string) => join(LOGS, `${slug}.log`);
-const statusOf = (slug: string) => `${logOf(slug)}.status`;
-// The scope the issue's check runs in; a test desk's carry its port, apart from 8790's.
-const scopeOf = (slug: string) => `desk-check-${PORT}-${slug}.scope`;
-const active = async (slug: string) => (await run(["systemctl", "--user", "is-active", scopeOf(slug)])).stdout.trim() === "active";
-const codeOf = async (slug: string) => {
-  const text = await readFile(statusOf(slug), "utf8").catch(() => null);
-  return text === null ? null : Number(text.trim()) || 0;
-};
+// The pool's check (~/projects/pool/src/pool.ts): its result comes once it ended.
+export interface Result { code: number; head: string | null; checks: { name: string; passed: boolean }[]; written: string[]; patch: string | null; error: string | null; log: string; seconds: number }
+export interface Pooled { id: string; repo: string; worktree: string; asked: number; started: number | null; pod: number | null; why: string | null; result?: Result }
 
-// A row of the checks table (db.ts): an issue's session that asked for a check, in the order it asked, with the main
-// checkout whose stack runs it, when its run started (null while it waits), the worktree's commit then, and whether the
-// session asked again while it ran.
-interface Check { slug: string; main: string; worktree: string; asked: number; started: number | null; head: string | null; again: number }
+// A row of the pool_checks table: a check of the pool's that an issue's session asked for, and the desk it asked.
+interface Check { id: string; slug: string; worktree: string }
 
 // A request that cannot go on; the message says why.
 export class Refused extends Error {}
 
 const now = () => Date.now() / 1000;
-const rows = async () => (await sql().query<Check>("select slug, main, worktree, asked, started, head, again from checks where desk = $1 order by asked", [PORT])).rows;
+const rows = async () => (await sql().query<Check>("select id, slug, worktree from pool_checks where desk = $1 order by asked", [PORT])).rows;
+
+// One call to the pool; its refusals say why, and a pool that does not answer says how to start it.
+async function pool<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let r: Response;
+  try {
+    r = await fetch(`${POOL}${path}`, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch {
+    throw new Refused(`The pool does not answer at ${POOL}: start it with systemctl --user start pool, then ask again.`);
+  }
+  const data = (await r.json().catch(() => ({}))) as { detail?: string };
+  if (!r.ok) throw new Refused(data.detail ?? `The pool answered ${r.status} to ${method} ${path}.`);
+  return data as T;
+}
+
+// The main checkout of the worktree's repo, which holds its stack's file.
+async function mainOf(worktree: string): Promise<string> {
+  const r = await run(["git", "-C", worktree, "rev-parse", "--path-format=absolute", "--git-common-dir", "--show-toplevel"]);
+  const [common, top] = r.stdout.trim().split("\n");
+  if (r.code || !common || !top) throw new Refused(`${worktree} is not a git worktree.`);
+  const main = dirname(common);
+  if (resolve(top) !== resolve(worktree)) throw new Refused(`Give the worktree's own folder, ${top}, not a folder inside it.`);
+  if (resolve(top) === resolve(main)) throw new Refused(`${main} is the main checkout: ask from the worktree you code in.`);
+  return main;
+}
 
 // The stack's name, from its file in the main checkout, such as genai-api.
 async function nameOf(main: string): Promise<string> {
@@ -67,42 +80,25 @@ async function nameOf(main: string): Promise<string> {
   return stack.name;
 }
 
-// The main checkout of the worktree's repo, whose stack runs its checks.
-async function mainOf(worktree: string): Promise<string> {
-  const r = await run(["git", "-C", worktree, "rev-parse", "--path-format=absolute", "--git-common-dir", "--show-toplevel"]);
-  const [common, top] = r.stdout.trim().split("\n");
-  if (r.code || !common || !top) throw new Refused(`${worktree} is not a git worktree.`);
-  const main = dirname(common);
-  if (resolve(top) !== resolve(worktree)) throw new Refused(`Give the worktree's own folder, ${top}, not a folder inside it.`);
-  if (resolve(top) === resolve(main)) throw new Refused(`${main} is the main checkout, where the checks run: ask from the worktree you code in.`);
-  return main;
-}
-
 const GO_ON = "Tick the step you committed as waiting in your steps, and go on to the next step: desk messages you here with " +
   "the result, at once or after your turn. When you have nothing left to code, end your turn on Waiting on the stack.";
 
-// The issue's session asks for a check of its worktree's code: it runs now, or waits behind the checks before it on the
-// same stack, and the message says which. A check takes the worktree as it stands when it starts, so asking while one
-// waits changes nothing, and asking while one runs puts one more in line after it. Either way desk messages the session
-// each result, and the session codes on meanwhile.
+// The issue's session asks for a check of its worktree's code: the pool runs it now in a free pod, or it waits for one,
+// and the message says which, and why. A check takes the worktree as it stands when it starts, so asking while one waits
+// changes nothing (the pool keeps one), and asking while one runs puts one more in line after it. Either way desk
+// messages the session each result, and the session codes on meanwhile.
 export async function ask(i: Issue, worktree: string): Promise<{ message: string; place: number }> {
   worktree = resolve(worktree);
-  const main = await mainOf(worktree), name = await nameOf(main);
-  const mine = (await rows()).find((c) => c.slug === i.slug);
-  if (mine?.started != null) {
-    if (resolve(mine.worktree) !== worktree) throw new Refused(`Your check on ${mine.worktree} is running: ask again for ${worktree} once its result comes.`);
-    await sql().query("update checks set again = 1 where slug = $1", [i.slug]);
-    return { message: `Your last check is still running, on ${mine.head ? `${mine.head.slice(0, 7)}` : "your code as it was"}: desk checks your worktree again as it ends, as it stands then. ${GO_ON}`, place: 1 };
-  }
-  if (mine) await sql().query("update checks set main = $2, worktree = $3 where slug = $1", [i.slug, main, worktree]);
-  else await sql().query("insert into checks (slug, desk, main, worktree, asked) values ($1, $2, $3, $4, $5)", [i.slug, PORT, main, worktree, now()]);
-  await look();
-  const line = (await rows()).filter((c) => c.main === main);
-  const ahead = line.findIndex((c) => c.slug === i.slug);
-  const when = ahead === 0 ? `Checking now: ${name}’s stack runs your worktree’s code as it stands, uncommitted files included.`
-    : `Queued, number ${ahead + 1} in line for ${name}’s stack, behind ${line.slice(0, ahead).map((c) => c.slug).join(", ")}: it checks your worktree as it stands when its turn comes.`;
-  return { message: `${when} ${GO_ON}`, place: ahead + 1 };
+  await nameOf(await mainOf(worktree));
+  const c = await pool<Pooled>("POST", "/checks", { worktree, callback: `http://127.0.0.1:${PORT}/api/issues/${i.slug}/check/result` });
+  await sql().query("insert into pool_checks (id, slug, desk, worktree, asked) values ($1, $2, $3, $4, $5) on conflict (id) do nothing", [c.id, i.slug, PORT, worktree, now()]);
+  const place = (await line()).filter((x) => x.repo === c.repo && x.started === null).findIndex((x) => x.id === c.id) + 1;
+  if (c.started !== null) return { message: `Checking now: ${c.repo}’s pool runs your worktree’s code in pod ${c.pod}, as it stands, uncommitted files included. ${GO_ON}`, place: 0 };
+  return { message: `Queued, number ${place} in line for ${c.repo}’s pool${c.why ? ` (${c.why})` : ""}: it checks your worktree as it stands when a pod is free. ${GO_ON}`, place };
 }
+
+// The pool's line, the checks waiting and running.
+const line = async () => (await pool<{ line: Pooled[] }>("GET", "/checks")).line;
 
 const COMPOSER = join(REPO, "bin", "stack-composer");
 const COMPOSER_SECONDS = 600; // a resolve that cannot finish in 10 minutes is not coming back
@@ -129,36 +125,21 @@ export async function packages(worktree: string, command: unknown, names: unknow
   return output;
 }
 
-// The issue leaves the line, and a check of its that runs stops, which gives main back.
+// The issue leaves the line, and checks of its that run stop.
 export async function release(slug: string): Promise<string> {
-  const mine = (await rows()).find((c) => c.slug === slug);
-  if (!mine) return "You had no check running or waiting.";
-  await sql().query("delete from checks where slug = $1", [slug]);
-  if (mine.started !== null) await run(["systemctl", "--user", "stop", scopeOf(slug)]); // bin/stack-run ends the check, gives main back
-  await look();
-  return mine.started === null ? "Out of the line for a check." : "Your check stopped, and main is back on its branch.";
-}
-
-// Who runs and who waits on each stack, for the user and for sessions.
-export async function lines(): Promise<{ main: string; running: Check | null; waiting: Check[] }[]> {
-  const byMain = new Map<string, Check[]>();
-  for (const c of await rows()) byMain.set(c.main, [...(byMain.get(c.main) ?? []), c]);
-  return [...byMain].map(([main, line]) => ({ main, running: line.find((c) => c.started !== null) ?? null, waiting: line.filter((c) => c.started === null) }));
-}
-
-// Start the first in line on each stack that runs none.
-async function look() {
-  const busy = new Set<string>();
-  for (const c of await rows()) {
-    if (c.started !== null || busy.has(c.main)) {
-      busy.add(c.main);
-      continue;
-    }
-    busy.add(c.main);
-    const head = (await run(["git", "-C", c.worktree, "rev-parse", "HEAD"])).stdout.trim() || null;
-    await sql().query("update checks set started = $2, head = $3 where slug = $1", [c.slug, now(), head]);
-    void check({ ...c, started: now(), head });
+  const mine = (await sql().query<Check>("delete from pool_checks where slug = $1 and desk = $2 returning id, slug, worktree", [slug, PORT])).rows;
+  if (!mine.length) return "You had no check running or waiting.";
+  let running = false;
+  for (const c of mine) {
+    const gone = await pool<Pooled>("DELETE", `/checks/${c.id}`).catch(() => null);
+    if (gone?.started != null) running = true;
   }
+  return running ? "Your check stopped." : "Out of the line for a check.";
+}
+
+// Who runs and who waits in the pool, for the user and for sessions: its line, and each repo's pods.
+export async function lines(): Promise<{ line: Pooled[]; status: unknown }> {
+  return { line: await line(), status: await pool("GET", "/status") };
 }
 
 // What a run's output says: each check passed or failed, the lines a failed one printed, and the files the checks
@@ -189,74 +170,53 @@ export function readOutput(text: string) {
   return { passed, failed, written, patch, notes };
 }
 
-// Run one check through bin/stack-run in a scope of its own, its output into its log, then tell its session and start
-// the next in line.
-async function check(c: Check) {
-  await mkdir(LOGS, { recursive: true });
-  await rm(statusOf(c.slug), { force: true });
-  const out = openSync(logOf(c.slug), "w");
-  const code = await new Promise<number>((done) => {
-    const child = spawn("systemd-run", ["--user", "--scope", "--quiet", "--collect", `--unit=${scopeOf(c.slug)}`, RUNNER, c.main, c.worktree],
-      { stdio: ["ignore", out, out], env: { ...process.env, STACK_RUN_STATUS: statusOf(c.slug) } });
-    child.on("error", () => done(1));
-    child.on("close", (status) => done(status ?? 1));
-  });
-  closeSync(out);
-  await finished(c, code);
-}
-
-// The check ended: its row goes, its session hears the result, and the next in line starts.
-async function finished(c: Check, code: number) {
-  const still = (await rows()).find((r) => r.slug === c.slug && r.started !== null);
-  await sql().query("delete from checks where slug = $1 and started is not null", [c.slug]);
-  // Asked again while it ran: one more, at the end of the line, of the worktree as it stands by then.
-  if (still?.again) await sql().query("insert into checks (slug, desk, main, worktree, asked) values ($1, $2, $3, $4, $5)", [c.slug, PORT, c.main, c.worktree, now()]);
-  const seconds = Math.round(now() - (c.started ?? now()));
-  if (still) await tell(still, code, await readFile(logOf(c.slug), "utf8").catch(() => ""), seconds).catch((error) => console.error("check", c.slug, error));
-  await look();
-}
-
-// A check a restart of desk left running: wait for the code it writes as it ends.
-async function rejoin(c: Check) {
-  while (await active(c.slug)) await new Promise((wake) => setTimeout(wake, POLL));
-  await finished(c, (await codeOf(c.slug)) ?? 1);
+// The check ended in the pool: its row goes, and its session hears the result.
+export async function heard(c: Pooled) {
+  const mine = (await sql().query<Check>("delete from pool_checks where id = $1 and desk = $2 returning id, slug, worktree", [c.id, PORT])).rows[0];
+  if (!mine) return; // its issue let it go, or desk told it already
+  if (!(await store.exists(mine.slug))) return;
+  const output = c.result ? await readFile(c.result.log, "utf8").catch(() => "") : "";
+  await agents.say(await store.load(mine.slug), resultMessage(mine, c, output));
 }
 
 // The message the session gets with its check's result.
 // It names the commit it checked, so the session knows which waiting steps it covers, while it codes a later one.
-export function resultMessage(c: Pick<Check, "worktree" | "slug" | "head">, code: number, output: string, seconds: number, again = false): string {
-  const { passed, failed, written, patch, notes } = readOutput(output);
-  const took = seconds >= 90 ? `${Math.round(seconds / 60)} min` : `${seconds} s`;
-  const what = `${c.worktree}${c.head ? ` at ${c.head.slice(0, 7)}` : ""}`;
-  const back = written.length ? ` The checks changed ${written.length === 1 ? "this file" : "these files"} in your worktree, which you commit: ${written.join(", ")}.` : "";
-  const missed = patch ? ` You edited what the checks fixed since, so their fixes are in ${patch}: apply it with git apply --3way, and commit.` : "";
-  const full = ` The whole output: ${logOf(c.slug)}.`;
-  const next = again ? " desk checks your worktree again now, as you asked meanwhile." : "";
-  if (code === 0) return `Your check of ${what} passed in ${took}: ${passed.join(", ")}. Tick done the waiting steps whose commits it covers.${back}${missed}${full}${next}`;
-  if (!failed.length) {
-    const why = notes.length ? notes.join(" ") : `bin/stack-run ended with ${code}.`;
-    return `desk could not check ${what}: ${why}${full} Ask again once that is fixed.${next}`;
-  }
+export function resultMessage(c: Pick<Check, "worktree" | "slug">, check: Pick<Pooled, "id" | "repo" | "result">, output: string): string {
+  const r = check.result;
+  if (!r) return `The pool lost your check of ${c.worktree}: ask again.`;
+  const { failed } = readOutput(output);
+  const passed = r.checks.filter((x) => x.passed).map((x) => x.name);
+  const took = r.seconds >= 90 ? `${Math.round(r.seconds / 60)} min` : `${r.seconds} s`;
+  const what = `${c.worktree}${r.head ? ` at ${r.head.slice(0, 7)}` : ""}`;
+  const back = r.written.length ? ` The checks changed ${r.written.length === 1 ? "this file" : "these files"} in your worktree, which you commit: ${r.written.join(", ")}.` : "";
+  const missed = r.patch ? ` You edited what the checks fixed since, so their fixes are in ${r.patch}: apply it with git apply --3way, and commit.` : "";
+  const full = ` The whole output: ${r.log}.`;
+  if (r.code === 0) return `Your check of ${what} passed in ${took}: ${passed.join(", ")}. Tick done the waiting steps whose commits it covers.${back}${missed}${full}`;
+  if (r.code === 2 || !failed.length) return `desk could not check ${what}: ${r.error ?? `the pool ended it with ${r.code}.`}${full} Ask again once that is fixed.`;
   const shown = failed.map((f) => `${f.name} failed:\n\n\`\`\`\n${f.lines.join("\n")}\n\`\`\``).join("\n\n");
   return `Your check of ${what} failed in ${took}${passed.length ? `; ${passed.join(", ")} passed` : ""}.${back}${missed}\n\n${shown}\n\n${full.trim()} ` +
-    `Fix each failure under the step it belongs to, as a sub-step of its own with its own commit, then ask for a check again.${next}`;
+    `Fix each failure under the step it belongs to, as a sub-step of its own with its own commit, then ask for a check again.`;
 }
 
-async function tell(c: Check, code: number, output: string, seconds: number) {
-  if (!(await store.exists(c.slug))) return;
-  await agents.say(await store.load(c.slug), resultMessage(c, code, output, seconds, !!c.again));
+// The results a callback did not bring, because desk was down or restarting as the check ended: each check of this desk's
+// that the pool has ended is told, and one it has forgotten is told as lost.
+async function sweep() {
+  for (const c of await rows()) {
+    const seen = await fetch(`${POOL}/checks/${c.id}`).catch(() => null);
+    if (!seen) return; // the pool does not answer: try again later
+    if (seen.status === 404) await heard({ id: c.id, repo: "", worktree: c.worktree, asked: 0, started: null, pod: null, why: null });
+    else if (seen.ok) {
+      const found = (await seen.json()) as Pooled;
+      if (found.result) await heard(found).catch((error) => console.error("check", c.slug, error));
+    }
+  }
 }
 
-// As desk starts, it waits for a check that still runs in its scope, tells the result of one that ended meanwhile, and
-// runs again one that ended with no code (bin/stack-run gives main back first). A test desk drops the rows its copy of
+// As desk starts, it reads the results it missed, and keeps looking every few seconds. A test desk drops the rows its copy of
 // the table brought from 8790's.
 export async function start() {
-  await sql().query("delete from checks where desk != $1", [PORT]);
-  for (const c of await rows()) {
-    if (c.started === null) continue;
-    if (await active(c.slug)) void rejoin(c);
-    else if ((await codeOf(c.slug)) !== null) await finished(c, (await codeOf(c.slug))!);
-    else await sql().query("update checks set started = null where slug = $1", [c.slug]);
-  }
-  await look();
+  await sql().query("delete from pool_checks where desk != $1", [PORT]);
+  const again = () => sweep().catch((error) => console.error("checks", error));
+  void again();
+  setInterval(again, SWEEP).unref();
 }
