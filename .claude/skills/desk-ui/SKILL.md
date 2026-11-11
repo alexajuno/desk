@@ -13,7 +13,7 @@ desk copies Linear: "whatever linear does, clone exactly" (the user, 15 Oct). So
 
 Where they disagree, `desk-ui` beats `linear-ui`, and `apps/web/src/styles/desk.css`, which holds the numbers as they run, beats both. Neither skill holds Linear's exact sizes or colours: read those on linear.app, as `linear-ui` says how, and find desk's token with `grep -n measured apps/web/src/styles/*.css`, or by its value.
 
-`.claude/rules/ui.md` holds what every change must obey, such as the colour variables and the screenshots.
+`.claude/rules/ui.md` holds what every change must obey, such as the colour variables and the screenshots. A colour, a role or a theme goes through the `theme-design` skill first, which measures it before the screenshots: Paper's first status colours passed contrast and still read as grey.
 
 ## The window
 

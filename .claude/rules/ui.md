@@ -6,6 +6,7 @@ paths:
 # desk’s UI
 
 - Before you build or style anything here, load `linear-ui`, what Linear does, then `desk-ui`, what desk does with it.
+- Before you add or change a colour, a role or a theme, load `theme-design`: it holds how the tokens are layered and the measures a colour must pass (contrast, chroma, ΔE), with a script that checks them.
 - desk's components copy Linear's: borrow a Linear component before inventing one. Its colours come from a theme, Linear's (measured on linear.app, the values and where at the top of `desk.css`) or the user's Paper (`~/projects/muse/setup/theme`).
 - No colour in a rule, a component or an SVG: a rule reads a role, or a component token that defaults to one; icons take theirs through `style={{ color: "var(--…)" }}`.
 - Colours come in two layers, at the top of `desk.css`. A theme sets only the roles, in a block per palette and mode (`:root[data-palette=paper][data-theme=light]`). The component tokens (`--bg-tip`, `--btn-hover`, `--state-done`…) each default to a role in the first `:root` block, and Linear's blocks also set each to its measured value. Pick the role by what the element is:
