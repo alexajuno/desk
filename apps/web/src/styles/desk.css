@@ -468,6 +468,16 @@
 
 /* Paper, light */
 :root[data-palette=paper][data-theme=light] {
+  /* raised a step darker than the panel, as Linear's light theme does: roles.json's paper-50 is the panel's own, so a
+     bubble or a code block with no edge vanished (ΔE 0, step 10.3). Menus, tips, modals, cards and buttons keep the
+     lightest paper, with their edges. */
+  --bg-raised: var(--paper-100);
+  --bg-pop: var(--paper-50);
+  --bg-tip: var(--paper-50);
+  --bg-modal: var(--paper-50);
+  --bg-card: var(--paper-50);
+  --btn: var(--paper-50);
+  --btn-side: var(--paper-50);
   /* status icons on the light marks below, at 600's lightness so they keep 3:1 on the sidebar's paper-100 and a
      hovered row's paper-200; running an amber icon (oklch .61 .13 70), which passes where honey cannot */
   --state-triage: #99488f;
@@ -481,7 +491,6 @@
   --project-completed: #1f81e2;
   --bg-app: var(--paper-100);
   --bg-panel: var(--paper-50);
-  --bg-raised: var(--paper-50);
   --bg-hover: var(--paper-200);
   --bg-active: var(--paper-300);
   --border-1: var(--paper-200);
