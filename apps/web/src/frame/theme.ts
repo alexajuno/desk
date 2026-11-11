@@ -4,8 +4,9 @@
 // html[data-theme].
 const systemLight = matchMedia("(prefers-color-scheme: light)");
 
-// The phone's bar takes the panel's colour (index.html's theme-color): each palette's --bg-panel, dark and light.
-const BAR: Record<string, [string, string]> = { linear: ["#121213", "#f9f9fa"], paper: ["#1d1815", "#f9f5ed"] };
+// The phone's bar takes the panel's colour (index.html's theme-color): each palette's --bg-panel, dark and light, as
+// hex, since a meta tag reads no CSS variable.
+const BAR: Record<string, [string, string]> = { linear: ["#121213", "#f9f9fa"], paper: ["#1d1815", "#f9f5ed"] }; // colour-ok
 
 export function applyTheme() {
   const root = document.documentElement;

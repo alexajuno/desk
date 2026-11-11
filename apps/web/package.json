@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "check": "tsc --noEmit",
+    "check": "tsc --noEmit && node scripts/check-ui.ts",
+    "check:ui": "node scripts/check-ui.ts",
     "check:markdown": "node scripts/check-markdown.ts"
   },
   "dependencies": {

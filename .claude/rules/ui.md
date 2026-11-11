@@ -35,7 +35,7 @@ paths:
 | Behind a modal | `--overlay` |
 | UI font, code font | `--font`, `--mono` |
 
-  When no role fits, add one, set in every theme's blocks, with a row here, in the same change. A new component reads roles; it adds a component token only for a value Linear measured, with its default role. Slack's brand colours stay fixed in every theme.
+  When no role fits, add one, set in every theme's blocks, with a row here, in the same change. A new component reads roles; it adds a component token only for a value Linear measured, with its default role. Slack's and Jira's brand colours stay fixed in every theme. `pnpm --filter web check` runs `scripts/check-ui.ts` after the types, which fails on a colour written out anywhere else; in a `.ts` or `.tsx` line that cannot take a variable, such as a meta tag's, a `colour-ok` comment says why.
 - One primary button per view, for the next step.
 - Two text sizes on purpose: app views and documents are compact, and the top bar's Read mode (`html.read-mode`) switches documents to the reading rules. The sizes are in `desk.css`.
 - Check a UI change with a screenshot at 1436x862, light and dark, in Linear's theme and Paper's, before calling it done.

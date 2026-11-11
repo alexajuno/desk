@@ -127,6 +127,7 @@
   --slack-blue: #36c5f0;
   --slack-green: #2eb67d;
   --slack-yellow: #ecb22e;
+  --jira-blue: #2684ff;                    /* Jira's mark (ui/icons.tsx, jiraMark), Atlassian's blue */
 }
 
 /* Linear, dark: the roles, then its component tokens as measured */

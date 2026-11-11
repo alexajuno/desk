@@ -114,7 +114,7 @@ const token = (name: string) => getComputedStyle(document.documentElement).getPr
 const paint = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
 function hex(name: string): string {
   paint.clearRect(0, 0, 1, 1);
-  paint.fillStyle = "#000";
+  paint.fillStyle = "#000"; // colour-ok: resets the canvas, so a token it cannot read shows as black
   paint.fillStyle = token(name);
   paint.fillRect(0, 0, 1, 1);
   const [r, g, b, a] = paint.getImageData(0, 0, 1, 1).data;
