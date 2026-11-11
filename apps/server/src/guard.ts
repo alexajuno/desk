@@ -11,6 +11,7 @@
 //
 // A repo has a stack when its main checkout holds .claude/desk-stack.json; its "refuse" lists the tools' names, such as
 // pint or artisan. Refused in the repo, whichever checkout a command runs in (where it cds to, or the path of its tool):
+//   (a package is added through desk's /packages call instead, which the refusal names: stacks.ts, bin/stack-composer)
 //   a refused tool, run as itself, through php (php artisan) or through a runner (env, time, timeout…)
 //   docker, docker-compose and podman naming the stack's container or running compose
 // Refused in the main checkout, on a file git does not ignore:
@@ -250,6 +251,11 @@ const checkCall = (desk: string, place: Place) =>
   `in the main checkout, in line behind other agents' checks, and messages you the result: ` +
   `curl -s "${desk || "http://127.0.0.1:8790"}/api/issues/<your issue>/check" --json '{"worktree": "<your worktree>"}', then tick that step waiting and code the next one meanwhile.`;
 
+const packagesCall = (desk: string) =>
+  `To add, change or remove a package, ask desk, which runs composer in the stack's container and writes only composer.json and composer.lock in your worktree, ` +
+  `no vendor: curl -s "${desk || "http://127.0.0.1:8790"}/api/issues/<your issue>/packages" --json '{"worktree": "<your worktree>", "command": "require", "packages": ["vendor/name:^1.0"]}' ` +
+  `(command: require, remove or update). Commit both files; the check installs them in main.`;
+
 const inMain = (place: Place, what: string) =>
   `desk refused ${what}: it is in ${place.main}, the main checkout of ${place.stack.name}, where desk runs every agent's checks on its ` +
   `worktree's code, so no agent changes it. Work in your own worktree of the repo; git fetch and git worktree add are fine here.`;
@@ -272,7 +278,7 @@ export function guard(input: HookInput, desk: string): HookJSONOutput {
         if (refused) {
           return deny(`desk refused \`${p.text}\`: ${place.stack.name} has one stack, in its main checkout ${place.main}, so while coding no agent ` +
             `installs packages or runs ${place.stack.refuse.join(", ")} in it or in its worktrees (the user, 9 Nov: "ban installation or running ` +
-            `pint laravel commands for agents within the api dir"). ${checkCall(desk, place)} To change packages, ask the user in the chat.`);
+            `pint laravel commands for agents within the api dir"). ${checkCall(desk, place)} ${packagesCall(desk)}`);
         }
       }
       const git = gitWrite(p);
