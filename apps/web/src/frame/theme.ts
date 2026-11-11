@@ -1,11 +1,20 @@
-// Theme: light or dark as the system is, unless pinned to one in this browser (localStorage.theme, from the Help menu
-// at the sidebar's foot), as base.html does. index.html sets it before the page draws; this keeps it current when the
-// system or another tab changes it.
+// Theme: a palette, Linear's or the user's Paper (localStorage.palette, from Settings › Preferences), and light or dark
+// as the system is, unless pinned to one in this browser (localStorage.theme). index.html sets both before the page
+// draws; this keeps them current when the system or another tab changes them. desk.css reads html[data-palette] and
+// html[data-theme].
 const systemLight = matchMedia("(prefers-color-scheme: light)");
 
+// The phone's bar takes the panel's colour (index.html's theme-color): each palette's --bg-panel, dark and light.
+const BAR: Record<string, [string, string]> = { linear: ["#121213", "#f9f9fa"], paper: ["#1d1815", "#f9f5ed"] };
+
 export function applyTheme() {
-  document.documentElement.dataset.theme = ["light", "dark"].includes(localStorage.theme) ? localStorage.theme
+  const root = document.documentElement;
+  root.dataset.palette = localStorage.palette === "paper" ? "paper" : "linear";
+  root.dataset.theme = ["light", "dark"].includes(localStorage.theme) ? localStorage.theme
     : systemLight.matches ? "light" : "dark";
+  const [dark, light] = BAR[root.dataset.palette];
+  document.querySelector('meta[name=theme-color][media*="dark"]')?.setAttribute("content", dark);
+  document.querySelector('meta[name=theme-color][media*="light"]')?.setAttribute("content", light);
 }
 
 export function watchTheme() {

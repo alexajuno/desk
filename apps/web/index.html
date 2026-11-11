@@ -7,14 +7,16 @@
     <!-- The font starts loading with the page, not once the first text is laid out: the splash waits for it. -->
     <link rel="preload" href="/fonts/InterVariable.ttf" as="font" type="font/ttf" crossorigin />
     <!-- desk as an app on the phone, which Chrome installs from the manifest; the phone's bar takes the panel's colour,
-         --bg-panel in desk.css, by the system's theme. -->
+         --bg-panel in desk.css, by the system's theme; frame/theme.ts sets them for the palette picked. -->
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121213" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f9f9fa" />
     <title>desk</title>
     <script>
-      // Set before the page draws, as base.html does: the theme (the system's, unless pinned in this browser), read
-      // mode, and the sidebar collapsed on a wide window. frame/theme.ts and frame/side.ts keep them current.
+      // Set before the page draws, as base.html does: the palette (Linear's unless Paper is picked), the theme (the
+      // system's, unless pinned in this browser), read mode, and the sidebar collapsed on a wide window. frame/theme.ts
+      // and frame/side.ts keep them current.
+      document.documentElement.dataset.palette = localStorage.palette === "paper" ? "paper" : "linear";
       document.documentElement.dataset.theme = ["light", "dark"].includes(localStorage.theme) ? localStorage.theme
         : matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
       if (localStorage.readMode) document.documentElement.classList.add("read-mode");

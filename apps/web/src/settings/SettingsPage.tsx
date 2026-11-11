@@ -40,6 +40,7 @@ export const TITLES: Record<string, string> = Object.fromEntries(PAGES.flatMap((
 // finds them by it (search/settings.ts).
 export const SETTINGS = [
   { page: "preferences", section: "Interface and theme", id: "theme", title: "Interface theme", about: "Follow the system, or keep desk light or dark" },
+  { page: "preferences", section: "Interface and theme", id: "palette", title: "Palette", about: "Linear's colours, or your own Paper" },
   { page: "preferences", section: "Composer", id: "stash_back_on_send", title: "Bring the stash back on send",
     about: "What Ctrl S put away comes back into the box as soon as you send the next message, as in Claude Code. Off, it waits for Ctrl S" },
   { page: "preferences", section: "Sessions", id: "chat_pick", title: "Haiku picks the model",
@@ -152,6 +153,7 @@ export function TextField({ id, value, save, clean = (typed) => typed }: {
 }
 
 const THEMES: [string, string][] = [["system", "System preference"], ["light", "Light"], ["dark", "Dark"]];
+const PALETTES: [string, string][] = [["linear", "Linear"], ["paper", "Paper"]];
 const SLOTS = [1, 2, 3, 4]; // settings.ts, MAX_SLOTS
 
 const CHEVRON_DOWN = <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg>;
@@ -234,6 +236,13 @@ function Preferences() {
     applyTheme();
     setTheme(to);
   };
+  const [palette, setPalette] = useState(() => (localStorage.palette === "paper" ? "paper" : "linear"));
+  const pickPalette = (to: string) => {
+    if (to === "linear") delete localStorage.palette;
+    else localStorage.palette = to;
+    applyTheme();
+    setPalette(to);
+  };
   return (
     <Section title="Interface and theme">
       <Row id="theme">
@@ -243,6 +252,16 @@ function Preferences() {
             icon: GLYPH[value as keyof typeof GLYPH], label, current: value === theme, run: () => pick(value) })) });
         }}>
           {THEMES.find(([value]) => value === theme)?.[1]}
+          {CHEVRON_DOWN}
+        </button>
+      </Row>
+      <Row id="palette">
+        <button id="palette" type="button" className="set-pick" onClick={(e) => {
+          if (toggled(e.currentTarget)) return;
+          openMenu({ anchor: e.currentTarget, items: () => PALETTES.map(([value, label]) => ({
+            label, current: value === palette, run: () => pickPalette(value) })) });
+        }}>
+          {PALETTES.find(([value]) => value === palette)?.[1]}
           {CHEVRON_DOWN}
         </button>
       </Row>

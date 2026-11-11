@@ -75,9 +75,9 @@ export function TerminalView({ session, ended }: { session: string; ended: () =>
     let frame = 0;
     const sized = new ResizeObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => fit.fit()); });
     sized.observe(host.current!);
-    // and its colours are the theme's, light or dark
+    // and its colours are the theme's, its palette's light or dark
     const themed = new MutationObserver(() => { term.options.theme = theme(); });
-    themed.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    themed.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-palette"] });
 
     return () => {
       gone = true;
