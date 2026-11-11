@@ -444,6 +444,17 @@
   --overlay: color-mix(in srgb, var(--paper-950) 50%, transparent);
   --radius-panel: 10px;
   color-scheme: dark;
+  /* Status icons on each hue's 500 step, Paper's most colourful, in both modes: on the 400 and 700 steps that the
+     words use, every state sat 27 ΔE (OKLab) from the text and Done read as text. Triage on plum, since brick sat 2.7
+     ΔE from waiting's clay in light. Measured on 11 Nov 2026 (the desk issue "Design tokens for desk, and paper as a
+     theme", step 10.1): contrast 5.0 and up in dark and 3.0 to 3.3 in light, an icon's 3:1 at least. */
+  --state-triage: var(--plum-500);
+  --state-running: var(--honey-500);
+  --state-review: var(--moss-500);
+  --state-done: var(--denim-500);
+  --state-waiting: var(--clay-500);
+  --project-started: var(--honey-500);
+  --project-completed: var(--denim-500);
   --term-0: var(--paper-800); --term-1: var(--brick-400); --term-2: var(--moss-400); --term-3: var(--honey-400); --term-4: var(--denim-400); --term-5: var(--plum-400); --term-6: var(--sea-400); --term-7: var(--paper-300);
   --term-8: var(--paper-500); --term-9: var(--brick-300); --term-10: var(--moss-300); --term-11: var(--honey-300); --term-12: var(--denim-300); --term-13: var(--plum-300); --term-14: var(--sea-300); --term-15: var(--paper-100);
 }
