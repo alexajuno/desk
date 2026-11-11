@@ -432,12 +432,14 @@
   --accent-text: var(--clay-400);
   --link: var(--denim-500);
   --selection: var(--paper-800);
-  /* the marks a step more colourful than roles.json's 400: at 400 success sat 8.3 OKLab ΔE from text-3, the grey meta
-     beside it; at 500, 14.5, still 4.9:1 on the panel (step 10.3) */
-  --success: var(--moss-500);
-  --warning: var(--honey-500);
-  --danger: var(--brick-500);
-  --info: var(--denim-500);
+  /* The marks, past Paper's palette (theme-design skill, 11 Nov 2026): each keeps its hue's 500 lightness and hue in
+     OKLCH, its chroma raised to 0.14, since no step of Paper's denim, moss or plum reaches the skill's 12, and at
+     roles.json's 400 success sat 8.3 ΔE from text-3. Honey is an amber (oklch .70 .15 70): Paper's honey sat 10.6
+     from text-4's warm grey. All pass measure.py in dark. */
+  --success: #799a2c;
+  --warning: #d98b09;
+  --danger: #d4665c;
+  --info: #478ede;
   --diff-add: var(--moss-900);
   --diff-remove: var(--brick-900);
   --shadow-panel: none;
@@ -446,17 +448,15 @@
   --overlay: color-mix(in srgb, var(--paper-950) 50%, transparent);
   --radius-panel: 10px;
   color-scheme: dark;
-  /* Status icons on each hue's 500 step, Paper's most colourful, in both modes: on the 400 and 700 steps that the
-     words use, every state sat 27 ΔE (OKLab) from the text and Done read as text. Triage on plum, since brick sat 2.7
-     ΔE from waiting's clay in light. Measured on 11 Nov 2026 (the desk issue "Design tokens for desk, and paper as a
-     theme", step 10.1): contrast 5.0 and up in dark and 3.0 to 3.3 in light, an icon's 3:1 at least. */
-  --state-triage: var(--plum-500);
-  --state-running: var(--honey-500);
-  --state-review: var(--moss-500);
-  --state-done: var(--denim-500);
-  --state-waiting: var(--clay-500);
-  --project-started: var(--honey-500);
-  --project-completed: var(--denim-500);
+  /* Status icons, the marks above, triage on plum and waiting on clay at the same chroma: on Paper's own steps Done
+     read as text (step 10.1), and triage's brick sat 2.7 ΔE from waiting's clay. */
+  --state-triage: #bd69b0;
+  --state-running: var(--warning);
+  --state-review: var(--success);
+  --state-done: var(--info);
+  --state-waiting: #d06c3f;
+  --project-started: var(--warning);
+  --project-completed: var(--info);
   /* In dark Paper a card, a menu and a button are paper-900, as its hover is, so what lights up inside them takes
      paper-800: OKLab ΔE 0 before, 8 after (step 10.3). */
   --bg-pop-on: var(--paper-800);
@@ -468,15 +468,15 @@
 
 /* Paper, light */
 :root[data-palette=paper][data-theme=light] {
-  /* status icons a step darker than dark Paper's 500: on the sidebar's paper-100 and a hovered row's paper-200 the
-     500 step gave 2.6 to 2.9, under an icon's 3:1 (step 10.3) */
-  --state-triage: var(--plum-600);
-  --state-running: var(--honey-600);
-  --state-review: var(--moss-600);
-  --state-done: var(--denim-600);
-  --state-waiting: var(--clay-600);
-  --project-started: var(--honey-600);
-  --project-completed: var(--denim-600);
+  /* status icons on the light marks below, at 600's lightness so they keep 3:1 on the sidebar's paper-100 and a
+     hovered row's paper-200; running an amber icon (oklch .61 .13 70), which passes where honey cannot */
+  --state-triage: #99488f;
+  --state-running: #b47308;
+  --state-review: var(--success);
+  --state-done: var(--info);
+  --state-waiting: #ac4a21;
+  --project-started: #b47308;
+  --project-completed: var(--info);
   --bg-app: var(--paper-100);
   --bg-panel: var(--paper-50);
   --bg-raised: var(--paper-50);
@@ -496,12 +496,13 @@
   --accent-text: var(--clay-700);
   --link: var(--denim-600);
   --selection: var(--paper-300);
-  /* the marks a step more colourful than roles.json's 700: at 700 success sat 7.4 ΔE from text-3; at 600, 11.6, still
-     4.7:1 on the panel (step 10.3) */
-  --success: var(--moss-600);
+  /* the marks at 600's lightness, chroma raised to 0.14 as in dark: at roles.json's 700 success sat 7.4 ΔE from
+     text-3. Warning's words stay honey-600, the one mark measure.py fails (chroma 11.1, 8.8 ΔE from text-4): no
+     honey dark enough for 4.5:1 on cream stands off Paper's warm greys. */
+  --success: #5b7801;
   --warning: var(--honey-600);
-  --danger: var(--brick-600);
-  --info: var(--denim-600);
+  --danger: #ae453e;
+  --info: #246dba;
   --diff-add: var(--moss-100);
   --diff-remove: var(--brick-100);
   --overlay: color-mix(in srgb, var(--paper-950) 25%, transparent);
