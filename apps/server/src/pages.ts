@@ -548,20 +548,25 @@ export async function issuePage(slug: string) {
   return issuePageJson(all, slug);
 }
 
-// The issue's Changes: each build step's diff, from its commit (changes.ts).
+// The issue's Changes: each build step's diff, from its commit, and the whole branch's (changes.ts).
 export async function changesPage(slug: string) {
   if (!(await store.exists(slug))) throw new HttpError(404, "That issue is gone.");
-  return { steps: await changes.ofIssue(await store.load(slug)) };
+  const i = await store.load(slug), steps = await changes.ofIssue(i);
+  return { steps, whole: await changes.wholeOf(i, steps) };
 }
 
-// A file one of the issue's build steps changed, whole as it stands at the step's commit, for the lines its diff leaves
-// out (Changes.tsx). Only such a file is read, so the page reads nothing else of the repo.
+// A file one of the issue's build steps changed, whole as it stands at the step's commit, or at the last step's for the
+// whole branch's diff, for the lines its diff leaves out (Changes.tsx). Only such a file is read, so the page reads
+// nothing else of the repo.
 export async function changedFilePage(slug: string, commit: string, path: string) {
   if (!(await store.exists(slug))) throw new HttpError(404, "That issue is gone.");
   const i = await store.load(slug);
-  const step = (await changes.ofIssue(i)).find((s) => s.commit === commit);
+  const steps = await changes.ofIssue(i);
+  const step = steps.find((s) => s.commit === commit);
   if (!step) throw new HttpError(404, "No step of this issue has that commit.");
-  if (!step.files.find((f) => f.path === path)?.length) throw new HttpError(404, "That step changed no such file, or left it with no lines.");
+  const whole = step === steps[steps.length - 1] ? await changes.wholeOf(i, steps) : null;
+  if (!(step.files.find((f) => f.path === path)?.length || whole?.files.find((f) => f.path === path)?.length))
+    throw new HttpError(404, "That step changed no such file, or left it with no lines.");
   const lines = await changes.fileAt(agents.workdir(i), commit, path);
   if (!lines) throw new HttpError(404, "git could not read that file.");
   return { lines };

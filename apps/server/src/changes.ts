@@ -11,8 +11,16 @@ export type Line = [kind: " " | "+" | "-", old: number | null, now: number | nul
 export type Hunk = { header: string; lines: Line[] };
 // A file's length is how many lines it has at the step's commit, which the page needs to open the lines its hunks leave
 // out (fileAt): none for a binary file, an empty one or one the step deleted.
-export type FileDiff = { path: string; was?: string; added: number; deleted: number; binary?: true; cut?: true; length?: number; hunks: Hunk[] };
+// Its blob is git's id for the file as the diff leaves it, which changes whenever its text does, so a file the user ticked
+// Reviewed unticks once a later step changes it again; a deleted file has none.
+export type FileDiff = { path: string; was?: string; blob?: string; added: number; deleted: number; binary?: true; cut?: true; length?: number; hunks: Hunk[] };
 export type StepDiff = { place: string; title: string; state: PlanStep["state"]; note?: string; commit: string; added: number; deleted: number; files: FileDiff[] };
+// The whole branch's diff, as Linear's Diff view and GitHub's Files changed show a pull request: from where the first step's
+// branch left main to the last step's commit, each file once with what it ends up as, however many steps touched it, and
+// the places of those steps. "between steps, the same file can be changed... in the end, it's still require to read the
+// whole code change" (the user, 11 Nov).
+export type WholeFile = FileDiff & { steps: string[] };
+export type WholeDiff = { base: string; commit: string; added: number; deleted: number; files: WholeFile[] };
 
 // A file's hunks stop past this many lines, marked cut, so one generated file can't swamp the page.
 const MOST_LINES = 3000;
@@ -40,13 +48,25 @@ export async function ofIssue(i: Issue): Promise<StepDiff[]> {
   return out;
 }
 
+export async function wholeOf(i: Issue, steps: StepDiff[]): Promise<WholeDiff | null> {
+  if (!steps.length) return null;
+  const all: PlanStep[] = i.plan_steps ? JSON.parse(i.plan_steps) : [];
+  const first = (function find(list: PlanStep[]): PlanStep | undefined {
+    for (const s of list) { if (s.commit) return s; const k = find(s.kids ?? []); if (k) return k; }
+  })(all);
+  const commit = steps[steps.length - 1].commit, base = first?.base ?? `${steps[0].commit}^`;
+  const files = (await between(agents.workdir(i), base, commit)).map((f) => ({ ...f,
+    steps: steps.filter((s) => s.files.some((g) => g.path === f.path || g.path === f.was || g.was === f.path)).map((s) => s.place) }));
+  return { base, commit, added: sum(files, "added"), deleted: sum(files, "deleted"), files };
+}
+
 const sum = (files: FileDiff[], key: "added" | "deleted") => files.reduce((n, f) => n + f[key], 0);
 
 function between(cwd: string, from: string, to: string): Promise<FileDiff[]> {
   const key = `${cwd}\0${from}..${to}`;
   if (!read.has(key)) {
     if (read.size > 500) read.delete(read.keys().next().value!);
-    const got = agents.git(cwd, "diff", "--no-color", "--no-ext-diff", "--find-renames", "-U3", from, to)
+    const got = agents.git(cwd, "diff", "--no-color", "--no-ext-diff", "--find-renames", "--full-index", "-U3", from, to)
       .then((text) => measured(cwd, to, parse(text ?? "")));
     got.then((files) => { if (!files.length) read.delete(key); }); // git may have failed: try again next time
     read.set(key, got);
@@ -106,6 +126,10 @@ export function parse(text: string): FileDiff[] {
     else if (!hunk && line.startsWith("rename to ")) file.path = line.slice(10);
     else if (!hunk && line.startsWith("+++ ") && line !== "+++ /dev/null") file.path = line.slice(6);
     else if (!hunk && line.startsWith("Binary files ")) file.binary = true;
+    else if (!hunk && line.startsWith("index ")) {
+      const blob = /^index [0-9a-f]+\.\.([0-9a-f]+)/.exec(line)?.[1];
+      if (blob && !/^0+$/.test(blob)) file.blob = blob;
+    }
     else if (line.startsWith("@@ ")) {
       const m = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@ ?(.*)$/.exec(line);
       if (!m) continue;
