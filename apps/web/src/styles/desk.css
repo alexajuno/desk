@@ -19,7 +19,118 @@
 @font-face { font-family: "Inter Variable"; src: url("/fonts/InterVariable.ttf") format("truetype");
              font-weight: 100 900; font-style: normal; font-display: block; }
 
+/* desk's colours come in two layers (.claude/rules/ui.md): roles, which every theme sets, and the component tokens
+   in this block, each defaulting to a role, so a new theme sets only the roles. Linear's blocks after this one also
+   set each component token to the value measured on linear.app, so Linear looks as measured. html[data-palette]
+   (linear or paper) and html[data-theme] (dark or light) pick the theme; index.html and frame/theme.ts set both. */
 :root {
+  --font: "Inter Variable", "Inter", "SF Pro Display", -apple-system, system-ui, sans-serif;
+  --mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, monospace;
+  --radius-panel: 12px;
+  --bg-side-hover: var(--bg-hover);
+  --bg-icon-hover: var(--bg-hover);
+  --scrollbar: var(--text-5);
+  --btn: var(--bg-raised);
+  --btn-hover: var(--bg-hover);
+  --btn-ghost-hover: var(--bg-hover);
+  --btn-ghost-on: var(--bg-active);
+  --ring-btn: var(--border-2);
+  --ring-btn-hover: var(--border-3);
+  --btn-side: var(--bg-raised);
+  --btn-side-hover: var(--bg-hover);
+  --bg-tab-on: var(--bg-active);
+  --bg-chip-hover: var(--bg-hover);
+  --bg-filter-box: var(--bg-raised);
+  --border-filter-box: var(--border-2);
+  --project-icon: color-mix(in srgb, var(--text-3) 17.5%, transparent);
+  --bg-prop-go: var(--bg-hover);
+  --btn-primary: var(--accent);
+  --btn-primary-hover: var(--accent-hover);
+  --btn-primary-text: var(--on-accent);
+  --bg-pop: var(--bg-raised);
+  --bg-pop-on: var(--bg-hover);
+  --border-pop: var(--border-2);
+  --avatar-session: var(--info);
+  --shadow-keys: var(--shadow-pop);
+  --bg-modal: var(--bg-raised);
+  --border-modal: var(--border-2);
+  --rule-modal: var(--border-2);
+  --text-hint: var(--text-4);
+  --bg-card: var(--bg-raised);
+  --shadow-card: 0 0 0 1px var(--border-2);
+  --hairline: var(--border-1);
+  --switch-off: var(--text-5);
+  --border-field: var(--border-2);
+  --border-field-hover: var(--border-3);
+  --bg-selected: var(--selection);
+  --bg-selected-hover: var(--bg-active);
+  --group-toggle: var(--text-4);
+  --bg-tip: var(--bg-raised);
+  --border-tip: var(--border-2);
+  --text-tip: var(--text-1);
+  --border-tip-key: var(--border-2);
+  --text-tip-key: var(--text-3);
+  --bg-tip-raised: var(--bg-tip);
+  --border-tip-raised: var(--border-tip);
+  --text-tip-raised: var(--text-tip);
+  --border-tip-key-raised: var(--border-tip-key);
+  --text-tip-key-raised: var(--text-tip-key);
+  --bg-cmd-on: var(--bg-hover);
+  --text-cmd-on: var(--text-1);
+  --text-cmd-hint: var(--text-4);
+  --bg-dp-on: var(--bg-active);
+  --text-dp-on: var(--text-1);
+  --bg-dp-layout: var(--bg-raised);
+  --bg-dp-layout-hover: var(--bg-hover);
+  --bg-dp-select: var(--bg-raised);
+  --bg-dp-select-hover: var(--bg-hover);
+  --ring-dp: var(--border-2);
+  --ring-dp-strong: var(--border-3);
+  --text-link: var(--link);
+  --border-link-bar: var(--border-2);
+  --rule-link-bar: var(--border-1);
+  --state-triage: var(--danger);
+  --state-backlog: var(--text-4);
+  --state-running: var(--warning);
+  --state-review: var(--success);
+  --state-done: var(--info);
+  --state-landing: var(--state-done);
+  --state-waiting: var(--accent-text);
+  --state-dropped: var(--text-4);
+  --state-cross: var(--bg-panel);
+  --prio: var(--text-3);
+  --urgent: var(--danger);
+  --project-backlog: var(--text-4);
+  --project-planned: var(--text-3);
+  --project-started: var(--warning);
+  --project-completed: var(--info);
+  --project-canceled: var(--text-4);
+  --late: var(--danger);
+  --health-on_track: var(--success);
+  --health-at_risk: var(--warning);
+  --health-off_track: var(--danger);
+  --text-running: var(--warning);
+  --text-done: var(--success);
+  --text-blocked: var(--danger);
+  --text-error: var(--danger);
+  --diff-add-bg: var(--diff-add);
+  --diff-add-edge: var(--success);
+  --diff-add-text: var(--success);
+  --diff-del-bg: var(--diff-remove);
+  --diff-del-edge: var(--danger);
+  --diff-del-text: var(--danger);
+  --diff-line-no: var(--text-4);
+  --diff-pick-bg: color-mix(in srgb, var(--accent) 22%, transparent);
+  --skill-text: var(--link);
+  /* Slack's mark (ui/icons.tsx, slackMark), in Slack's own brand colours, the same in every theme as Slack's is */
+  --slack-red: #e01e5a;
+  --slack-blue: #36c5f0;
+  --slack-green: #2eb67d;
+  --slack-yellow: #ecb22e;
+}
+
+/* Linear, dark: the roles, then its component tokens as measured */
+:root:not([data-palette]), :root[data-palette=linear] {
   --bg-app: lch(2.595% 0.4 272);
   --bg-panel: lch(5.52% 0.4 272);
   --bg-raised: lch(9.232% 0.85 272);
@@ -144,7 +255,6 @@
   --text-done: #4cb782;
   --text-blocked: lch(66% 80 48);
   --text-error: #f2994a;
-  --font: "Inter Variable", "Inter", "SF Pro Display", -apple-system, system-ui, sans-serif;
   color-scheme: dark;
   /* a diff's lines and counts, from the Linear Diffs demo on linear.app's Reviews page on 2026-10-28, dark (Changes.tsx) */
   --diff-add-bg: lch(14.102% 7.717 153.557);
@@ -155,14 +265,21 @@
   --diff-del-text: lch(80% 80 29);
   --diff-line-no: lch(39.452% 1.425 272);
   --diff-pick-bg: rgb(94 105 209 / 0.22);  /* lines picked to comment on: the accent over the line's own tint, desk's own */
-  /* Slack's mark (ui/icons.tsx, slackMark), in Slack's own brand colours, the same in both themes as Slack's is */
-  --slack-red: #e01e5a;
-  --slack-blue: #36c5f0;
-  --slack-green: #2eb67d;
-  --slack-yellow: #ecb22e;
+  /* roles desk had no name for until paper (11 Nov 2026), from Linear's own values above */
+  --selection: lch(12.5% 6 282);
+  --accent-text: var(--accent);
+  --success: #4cb782;
+  --warning: lch(80% 90 85);
+  --danger: lch(65.2% 73 29);
+  --info: #5e6ad2;
+  --diff-add: lch(14.102% 7.717 153.557);
+  --diff-remove: lch(13.958% 8.596 15.613);
+  /* a skill named in the composer: claude.ai's --cds-text-accent, measured on its composer's skill chip, 19 Oct, at 2x */
+  --skill-text: #6da7ec;
 }
 
-:root[data-theme=light] {
+/* Linear, light */
+:root:not([data-palette])[data-theme=light], :root[data-palette=linear][data-theme=light] {
   --bg-app: lch(94.44% 0.5 282);          /* content: bgSub */
   --bg-panel: lch(97.94% 0.5 282);        /* content: bgBase */
   --bg-raised: lch(94.44% 0.5 282);       /* the list's group header */
@@ -269,10 +386,13 @@
   --diff-del-text: lch(50% 80 29);
   --diff-line-no: lch(66% 1 282);
   --diff-pick-bg: lch(53% 52.26 286.91 / 0.14);
-  --slack-red: #e01e5a;
-  --slack-blue: #36c5f0;
-  --slack-green: #2eb67d;
-  --slack-yellow: #ecb22e;
+  --selection: lch(93% 5 282);
+  --success: lch(50% 80 141.95);
+  --warning: lch(50% 80 85);
+  --danger: lch(50% 80 29);
+  --diff-add: lch(97.94% 3.829 148.469);
+  --diff-remove: lch(97.112% 3.635 17.957);
+  --skill-text: #184f95;
 }
 
 html { background: var(--bg-app); scroll-behavior: smooth; }
@@ -353,7 +473,7 @@ button.nav-fold:hover { background: none; color: var(--text-1); }
    greyed and faint as Linear's grey logo is. */
 #splash { position: fixed; inset: 0; z-index: 100; background: var(--bg-app); pointer-events: none; transition: opacity 0.1s; }
 .splash-panel { position: absolute; top: 8px; right: 8px; bottom: var(--status-bar-h); left: 244px; display: grid; place-items: center;
-                background: var(--bg-panel); border: 0.5px solid var(--border-2); border-radius: 12px; box-shadow: var(--shadow-panel); }
+                background: var(--bg-panel); border: 0.5px solid var(--border-2); border-radius: var(--radius-panel); box-shadow: var(--shadow-panel); }
 .side-collapsed .splash-panel { left: 8px; }
 @media (max-width: 900px) { .splash-panel { left: 8px; } }
 .splash-mark { opacity: 0; filter: grayscale(1); animation: splash-mark 0.4s ease-out 1s forwards; }
@@ -362,7 +482,7 @@ button.nav-fold:hover { background: none; color: var(--text-1); }
 
 /* the inset panel and its top bar */
 .panel { position: fixed; top: 8px; right: 8px; bottom: var(--status-bar-h); left: 244px; display: flex; flex-direction: column;
-         background: var(--bg-panel); border: 0.5px solid var(--border-2); border-radius: 12px;
+         background: var(--bg-panel); border: 0.5px solid var(--border-2); border-radius: var(--radius-panel);
          box-shadow: var(--shadow-panel); overflow: hidden; transition: left 0.2s ease; }
 .side-collapsed .panel { left: 8px; }
 /* The window's bar (frame/StatusBar.tsx), as VS Code's status bar: on the window's background under the sidebar and
