@@ -473,10 +473,12 @@
   --state-triage: #99488f;
   --state-running: #b47308;
   --state-review: var(--success);
-  --state-done: var(--info);
+  /* Done lighter and more colourful than info's words (oklch .60 .17 253): at info's .53 .14 it passed every measure
+     and still hid among the titles, the user's eye on 11 Nov; 3.1:1 on a hovered row */
+  --state-done: #1f81e2;
   --state-waiting: #ac4a21;
   --project-started: #b47308;
-  --project-completed: var(--info);
+  --project-completed: #1f81e2;
   --bg-app: var(--paper-100);
   --bg-panel: var(--paper-50);
   --bg-raised: var(--paper-50);
