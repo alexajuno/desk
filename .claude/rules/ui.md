@@ -28,7 +28,7 @@ paths:
 | Accent-coloured words | `--accent-text` |
 | Link | `--link` |
 | Ok, warning, error, info words and icons | `--success`, `--warning`, `--danger`, `--info` |
-| Issue states, health, priority | `--state-*`, `--health-*`, `--urgent`, defaulting to the four above |
+| Issue states, health, priority | `--state-*`, `--health-*`, `--urgent`, defaulting to the four above; the tick or arrows on a filled state disc `--state-mark` |
 | Diff line backgrounds | `--diff-add`, `--diff-remove` |
 | Terminal's 16 colours | `--term-0` to `--term-15` |
 | Elevation: panel, menu, modal | `--shadow-panel`, `--shadow-pop`, `--shadow-modal` |

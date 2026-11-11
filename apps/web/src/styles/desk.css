@@ -98,6 +98,7 @@
   --state-waiting: var(--accent-text);
   --state-dropped: var(--text-4);
   --state-cross: var(--bg-panel);
+  --state-mark: var(--on-accent);           /* the tick on Done's disc and the arrows on Triage's (ui/icons.tsx) */
   --prio: var(--text-3);
   --urgent: var(--danger);
   --project-backlog: var(--text-4);
@@ -455,10 +456,9 @@
   --state-review: var(--success);
   --state-done: var(--info);
   --state-waiting: #d06c3f;
-  /* the tick in Done's disc white in both modes, not cut out in the panel's colour: dark Paper's near-black tick hid on
-     its mid blue, and the cream one in light (the user, 11 Nov: "use light tick maybe pls?", "because the blue color
-     itself was dark already") */
-  --state-cross: #ffffff;
+  /* the tick on Done's disc and the arrows on Triage's white in both modes: they took on-accent, Paper's near-black,
+     which hid on the blue (the user, 11 Nov: "white tick in blue icon in light mode") */
+  --state-mark: #ffffff;
   --project-started: var(--warning);
   --project-completed: var(--info);
   /* In dark Paper a card, a menu and a button are paper-900, as its hover is, so what lights up inside them takes

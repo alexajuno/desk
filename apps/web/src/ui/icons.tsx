@@ -11,7 +11,7 @@ export function StateIcon({ state }: { state: State | "todo" }) {
     return (
       <svg width="14" height="14" viewBox="0 0 14 14" style={{ color: "var(--state-done)" }}>
         <circle cx="7" cy="7" r="6.25" fill="currentColor" />
-        <path d="M4.4 7.1l1.8 1.8 3.4-3.6" fill="none" style={{ stroke: "var(--on-accent)" }} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M4.4 7.1l1.8 1.8 3.4-3.6" fill="none" style={{ stroke: "var(--state-mark)" }} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     );
   if (state === "dropped")
@@ -25,7 +25,7 @@ export function StateIcon({ state }: { state: State | "todo" }) {
     return (
       <svg width="14" height="14" viewBox="0 0 14 14" style={{ color: "var(--state-triage)" }}>
         <circle cx="7" cy="7" r="6.25" fill="currentColor" />
-        <path d="M4.25 5.6h5.5M8.1 3.95l1.65 1.65M9.75 8.4h-5.5M5.9 10.05L4.25 8.4" fill="none" style={{ stroke: "var(--on-accent)" }} strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M4.25 5.6h5.5M8.1 3.95l1.65 1.65M9.75 8.4h-5.5M5.9 10.05L4.25 8.4" fill="none" style={{ stroke: "var(--state-mark)" }} strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     );
   if (state === "waiting")
