@@ -175,7 +175,8 @@ export async function heard(c: Pooled) {
   if (!mine) return; // its issue let it go, or desk told it already
   if (!(await store.exists(mine.slug))) return;
   const output = c.result ? await readFile(c.result.log, "utf8").catch(() => "") : "";
-  await agents.say(await store.load(mine.slug), resultMessage(mine, c, output));
+  // A session that cannot be told (no chat) is the issue's to sort out, not the pool's: the pool hears it was told.
+  await agents.say(await store.load(mine.slug), resultMessage(mine, c, output)).catch((error) => console.error("check", mine.slug, error));
 }
 
 // The message the session gets with its check's result.
@@ -191,7 +192,7 @@ export function resultMessage(c: Pick<Check, "worktree" | "slug">, check: Pick<P
   const missed = r.patch ? ` You edited what the checks fixed since, so their fixes are in ${r.patch}: apply it with git apply --3way, and commit.` : "";
   const full = ` The whole output: ${r.log}.`;
   if (r.code === 0) return `Your check of ${what} passed in ${took}: ${passed.join(", ")}. Tick done the waiting steps whose commits it covers.${back}${missed}${full}`;
-  if (r.code === 2 || !failed.length) return `desk could not check ${what}: ${r.error ?? `the pool ended it with ${r.code}.`}${full} Ask again once that is fixed.`;
+  if (r.code === 2 || !failed.length) return `desk could not check ${what}: ${(r.error ?? `the pool ended it with ${r.code}`).replace(/\.$/, "")}.${full} Ask again once that is fixed.`;
   const shown = failed.map((f) => `${f.name} failed:\n\n\`\`\`\n${f.lines.join("\n")}\n\`\`\``).join("\n\n");
   return `Your check of ${what} failed in ${took}${passed.length ? `; ${passed.join(", ")} passed` : ""}.${back}${missed}\n\n${shown}\n\n${full.trim()} ` +
     `Fix each failure under the step it belongs to, as a sub-step of its own with its own commit, then ask for a check again.`;
