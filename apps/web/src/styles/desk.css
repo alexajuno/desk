@@ -122,6 +122,7 @@
   --diff-line-no: var(--text-4);
   --diff-pick-bg: color-mix(in srgb, var(--accent) 22%, transparent);
   --skill-text: var(--link);
+  --code-bg: var(--bg-active);             /* inline code's fill, the same in the chat and the composer */
   /* Slack's mark (ui/icons.tsx, slackMark), in Slack's own brand colours, the same in every theme as Slack's is */
   --slack-red: #e01e5a;
   --slack-blue: #36c5f0;
@@ -137,7 +138,6 @@
   --bg-raised: lch(9.232% 0.85 272);
   --bg-hover: lch(11.5% 0.9 272);
   --bg-active: lch(16.706% 0.979 272);
-  --code-bg: var(--bg-active);           /* inline code's fill, the same in the chat and the composer, in both themes */
   --border-1: lch(9.84% 1.48 272);
   --border-2: lch(14.16% 1.48 272);
   --border-3: lch(16.32% 1.48 272);
