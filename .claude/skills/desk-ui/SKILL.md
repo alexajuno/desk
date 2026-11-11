@@ -40,7 +40,7 @@ Where they disagree, `desk-ui` beats `linear-ui`, and `apps/web/src/styles/desk.
 - A team's Identifier is its slug, in a page copied from Linear's team settings (`lists/TeamPage.tsx`).
 - A selected project's bar holds only Status and Team, since desk can't delete a project (`issues/selection.tsx`).
 - A Slack or mail thread's row in the Inbox leads with who wrote it, as Linear's person avatar does, with a badge for where (`ThreadRow` in `inbox/InboxPage.tsx`). Your pick, 2 Nov. It opens in a column the composer's width, not an issue's page (`inbox/Thread.tsx`).
-- A diagram is drawn with Linear's look in `look()` in `apps/server/src/render.ts`, its greys taken from desk's tokens in hex, since d2 takes no CSS variables.
+- A diagram is drawn with Linear's look in `look()` in `apps/server/src/render.ts`, once for each palette and mode, its greys taken from that theme's tokens in hex, since d2 takes no CSS variables. A new palette adds its greys there and its class to the `.d2` rule in `desk.css`.
 
 ## The chat
 
@@ -86,7 +86,7 @@ Up to 640px (`styles/phone.css`). Linear's phone app is native, so none of this 
 
 - Before styling a class, grep it across `apps/web/src`, and name a new component's classes after it (`plan-step`, not `step`), since a shared name restyles whatever else carries it.
 - A value measured on linear.app goes in `desk.css`, with `getComputedStyle`'s `lch(L C H)` written `lch(L% C H)`: reuse a token with the same value if one exists, and put a comment above the block saying what was measured, on which page and date, and in which themes.
-- `localStorage.theme` beats an emulated scheme. Set it, reload, and take it out again when done.
+- `localStorage.theme` beats an emulated scheme, and `localStorage.palette` picks Paper over Linear. Set them, reload, and take them out again when done.
 - Wait for the page's data before reading: some controls appear only once a list has loaded.
 - Work only in your own tab. Vimium there takes `/`, `f` and Esc before desk does, X closes the tab and T opens one, so open a page by its address and send such keys with `dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }))`.
 - That Chrome reports `hover: none`, so it shows what a phone always shows. Delete that `@media` rule in the page before checking a control that waits for the mouse.
