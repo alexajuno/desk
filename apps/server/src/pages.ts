@@ -360,7 +360,7 @@ export async function threadPage(thread: string) {
 // on without you (auto.ts, quiet), as it keeps it out of the Inbox; the app adds whether it said something you have not
 // read, from the Inbox's rows ("just literally list all sessions with status icon related
 // to their issue if there is", the user, 19 Oct). Pinned holds the sessions the user pinned, in the order pinned (pins.ts).
-// Chats holds the rest still in hand, the one that moved last first, with no cap: an issue's session while the issue is
+// Chats holds the rest still in hand, the one you opened last first (never by moved: 12 Nov, "chats are jumping"), with no cap: an issue's session while the issue is
 // open, and any other chat, its issue parked, done or dropped or none, for a day after it last moved, or while it works
 // or holds a reply you have not read. "the chats section only has at max 8 latest chats, which sounds wrong to me" (the
 // user, 19 Oct): the newest 8 of any kind dropped a quiet issue in progress. "it drops the issue instantly, but i still
@@ -372,6 +372,10 @@ const DAY = 24 * 3600 * 1000;
 function chatsNow(all: Map<string, Issue>) {
   const table = sessions.refresh();
   const moved = (h: Held) => Math.max(h.chat ? chats.movedAt(h.chat) : 0, (table.get(h.session)?.moved ?? 0) * 1000);
+  // Never by moved: an agent's turn must not move a row under the user's mouse. The chat opened last first; those never
+  // opened below, newest made first, which no turn changes.
+  const opened = (h: Held) => (h.chat ? chats.openedAt(h.chat) : 0);
+  const created = (h: Held) => Date.parse(h.chat?.created ?? h.issue?.created ?? "") || 0;
   const shown = held(all).filter((h) => table.has(h.session));
   const row = (h: Held) => ({
     session: h.session, title: h.issue?.title ?? chatTitle(h.chat!), issue: h.issue && { slug: h.issue.slug, state: h.issue.state },
@@ -383,7 +387,7 @@ function chatsNow(all: Map<string, Issue>) {
     || Date.now() - moved(h) < DAY || turns.working(h.session) || unread.has(h.session);
   return {
     pinned: pinned.map((s) => row(bySession.get(s)!)),
-    chats: shown.filter((h) => !pinned.includes(h.session) && inHand(h)).sort((a, b) => moved(b) - moved(a)).map(row),
+    chats: shown.filter((h) => !pinned.includes(h.session) && inHand(h)).sort((a, b) => opened(b) - opened(a) || created(b) - created(a)).map(row),
   };
 }
 

@@ -106,6 +106,7 @@ export async function connect(ws: WebSocket, id: string) {
       const e = JSON.parse(data.toString());
       if (e.type === "visible") {
         // A session on screen is read, up to the moment it leaves the screen: its Inbox row, in every tab.
+        if (e.visible && !visible.has(ws)) void chats.opened(id); // opened once, not at each message the app repeats
         if (e.visible) visible.set(ws, id);
         if (e.visible || visible.delete(ws)) void inbox.read({ session: id });
       }
