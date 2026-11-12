@@ -5,19 +5,21 @@
 // own numbers, each after its grey word: a plan's 5-hour and Week, or api's credits left ("A", the user, 2 Nov, on
 // three mockups, over every profile's numbers and one number each). The name opens the profiles, each with its numbers,
 // to make one live, and Auto switch, seat's own switching. desk asks the server again each minute while the page is
-// shown, and the server reads seat at most each half minute (seat.ts there). A phone has no bar (phone.css): its model
-// menu shows the live one (sessions/models.ts).
+// shown, and the server reads seat at most each half minute (seat.ts there). Left of them are pool's numbers, the room
+// for more sessions (pool.ts). A phone has no bar (phone.css): its model menu shows the live profile and pool's room
+// (sessions/models.ts).
 import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
 import { Gauge } from "../sessions/Dock";
 import { openMenu, toggled, type MenuItem } from "../ui/menu";
 import { HelpButton } from "./help";
+import { pools, readings, type Pool } from "./pool";
 import { dollars, meters, seats, type Profile, type Window } from "./seat";
 
 export const StatusBar = observer(function StatusBar() {
   useEffect(() => {
     const load = () => {
-      if (document.visibilityState === "visible") void seats.load();
+      if (document.visibilityState === "visible") void Promise.all([seats.load(), pools.load()]);
     };
     load();
     const every = setInterval(load, 60_000);
@@ -31,6 +33,7 @@ export const StatusBar = observer(function StatusBar() {
   return (
     <div className="status-bar">
       <HelpButton />
+      {pools.pool && <span className="used pool"><Room p={pools.pool} /></span>}
       {live && (
         <span className="used">
           <button className="profile" type="button" title="Switch profile" onClick={(e) => openProfiles(e.currentTarget)}>
@@ -43,6 +46,11 @@ export const StatusBar = observer(function StatusBar() {
     </div>
   );
 });
+
+// pool's numbers: each after its grey word, a ring where the number is a part of a whole.
+function Room({ p }: { p: Pool }) {
+  return <>{readings(p).map((r) => <Gauge key={r.word} word={r.word} percent={r.percent} text={r.text} title={`${r.word} · ${r.about}`} />)}</>;
+}
 
 // A profile's own numbers, each a ring after its grey word.
 function Numbers({ p }: { p: Profile }) {

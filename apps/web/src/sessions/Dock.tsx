@@ -1624,8 +1624,8 @@ const Used = observer(function Used({ s }: { s: LiveSession }) {
 // window bar's profile numbers). The text replaces the percent where it says more, as api's dollars left, or a dash
 // for a meter not read. No colour at any number: "i kinda hate the warning stuff. just gimme the number" (17 Oct), and
 // "coloring is bad. usually we should use black and white" (1 Nov).
-export function Gauge({ word, percent, text, title }: { word: string; percent: number; text?: string; title: string }) {
-  return <span title={title}><span className="word">{word}</span><Ring percent={percent} />{text ?? `${percent}%`}</span>;
+export function Gauge({ word, percent, text, title }: { word: string; percent?: number; text?: string; title: string }) {
+  return <span title={title}><span className="word">{word}</span>{percent !== undefined && <Ring percent={percent} />}{text ?? `${percent}%`}</span>;
 }
 
 function Ring({ percent }: { percent: number }) {

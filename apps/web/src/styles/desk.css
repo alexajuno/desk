@@ -656,6 +656,8 @@ button.nav-fold:hover { background: none; color: var(--text-1); }
 .status-bar button.profile { gap: 4px; height: 24px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); }
 .status-bar button.profile:hover { background: var(--bg-icon-hover); color: var(--text-1); }
 .status-bar button.profile svg { color: var(--text-4); }
+/* pool's numbers, left of seat's: the same grey words and rings, a gap wider than their own between the two. */
+.status-bar .used.pool { margin-right: 12px; }
 .bar { display: flex; align-items: center; gap: 8px; height: 44px; flex: none; padding: 0 16px; border-bottom: 1px solid var(--border-1);
        font-weight: 500; color: var(--text-2); }
 .bar a { text-decoration: none; color: var(--text-3); } .bar a:hover { color: var(--text-1); }
