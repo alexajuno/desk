@@ -670,8 +670,7 @@ export async function teamPage(slug: string) {
 }
 
 // An agent's page (/agent/<name>): who it is, its chats with no issue, the one at work first and then the one that moved
-// last, each by its subject, and for a role of the company the events it owns, newest first, with each topic's last
-// gate: "i also need to be able to jump to any session/agent chat to check and learn how is it doing" (the user, 12 Nov).
+// last, each by its subject, and for a role of the company the events it owns, newest first: "i also need to be able to jump to any session/agent chat to check and learn how is it doing" (the user, 12 Nov).
 const TOPICS: Record<string, string> = { po: "project:", "team-lead": "team:", "chief-of-staff": "company" };
 export async function agentPage(name: string) {
   const agent = roster.find(name);
@@ -684,13 +683,11 @@ export async function agentPage(name: string) {
     .sort((a, b) => Number(turns.working(b.session)) - Number(turns.working(a.session)) || moved(b) - moved(a));
   const prefix = TOPICS[name];
   const owned = prefix ? (await events.list(0, "", 1000)).filter((e) => e.topic.startsWith(prefix)).slice(-50).reverse() : [];
-  const gates = prefix ? (await events.cursors()).filter((c) => c.topic.startsWith(prefix)) : [];
   return {
     name, description: agent.description, inbox: agent.inbox ?? "all",
     chats: mine.map((h) => ({ session: h.session, title: chatTitle(h.chat!), subject: chats.subjectOf(h.chat!), working: turns.working(h.session),
       unread: unread.has(h.session), moved_short: moved(h) ? shortDate(new Date(moved(h)).toISOString()) : "" })),
     events: owned.map((e) => ({ ...e, line: e.line.replace(/ \(https?:[^)]*\)/g, ""), subject: subjectTitle(e.topic.split(":")[1] ?? "company"), at_short: shortDate(e.at) })),
-    gates: gates.map((g) => ({ ...g, subject: subjectTitle(g.topic.split(":")[1] ?? "company") })),
   };
 }
 

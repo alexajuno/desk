@@ -528,10 +528,10 @@ export async function create(): Promise<FastifyInstance> {
     }
   });
   // The wakes of the last days and what they cost, summed by day, by chat and by verdict (wakes.ts, report).
-  // The company's event log (events.ts): its events after an id, of one topic or all, and each topic's cursor.
+  // The company's event log (events.ts): its events after an id, of one topic or all.
   app.get("/api/events", async (req: Req) => {
     const { after, topic, limit } = req.query;
-    return { events: await events.list(Number(after ?? 0) || 0, topic ?? "", Number(limit ?? 200) || 200), cursors: await events.cursors() };
+    return { events: await events.list(Number(after ?? 0) || 0, topic ?? "", Number(limit ?? 200) || 200) };
   });
   app.get("/api/wakes", async (req: Req) => {
     const days = Number((req.query as { days?: string }).days ?? 7);

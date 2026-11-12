@@ -16,7 +16,6 @@ interface AgentData {
   inbox: "all" | "none" | "needs";
   chats: { session: string; title: string; subject: string | null; working: boolean; unread: boolean; moved_short: string }[];
   events: { id: number; at_short: string; subject: string; kind: string; line: string }[];
-  gates: { topic: string; subject: string; at: string | null; gate: string | null }[];
 }
 
 const INBOX: Record<AgentData["inbox"], string> = {
@@ -52,17 +51,6 @@ const Agent = observer(function Agent({ name }: { name: string }) {
               </Go>
             ))}
             {!data.chats.length && <p className="muted agent-empty">No chats yet.</p>}
-            {data.gates.length > 0 && (
-              <>
-                <h2 className="agent-head">Its subjects</h2>
-                {data.gates.map((g) => (
-                  <div key={g.topic} className="item project-row agent-gate" title={g.gate ?? ""}>
-                    <span className="title">{g.subject}</span>
-                    <span className="muted agent-line">{g.gate}</span>
-                  </div>
-                ))}
-              </>
-            )}
             {data.events.length > 0 && (
               <>
                 <h2 className="agent-head">Events</h2>

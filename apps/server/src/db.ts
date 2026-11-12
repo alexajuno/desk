@@ -155,12 +155,7 @@ create table if not exists events ( -- the company's event log (events.ts): each
   line text not null -- what happened, as its owner is told
 );
 create index if not exists events_topic on events (topic, id);
-create table if not exists event_cursors ( -- each topic's last event its owner was woken with or skipped past (events.ts)
-  topic text primary key,
-  seen integer not null,
-  at text,
-  gate text -- the gate's last word: wake or skip, and why
-);
+drop table if exists event_cursors; -- each topic's last event its owner was woken with, which left with desk's gate on 12 Nov (events.ts)
 drop table if exists tabs; -- the tabs desk's Chrome held for each session, which left desk on 8 Nov
 drop table if exists automations; -- what desk's automations last did, which left desk on 11 Nov for systemd's timers
 create table if not exists pins ( -- the sessions pinned to the sidebar's Pinned (pins.ts)
