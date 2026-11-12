@@ -705,4 +705,5 @@ button.steps-row-fold:hover { background: var(--btn-ghost-hover); color: var(--t
 /* The review card's screens: small, one row, so the card stays short; a click opens one full size. */
 .land-card .screens { flex-direction: row; gap: 16px; overflow-x: auto; margin-bottom: 8px; }
 .land-card .screen { flex: none; }
-.land-card .screen-shot img { max-height: 130px; }
+.land-card .screen-pair { grid-template-columns: none; grid-auto-flow: column; }
+.land-card .screen-shot img { max-width: none; max-height: none; height: 130px; }
