@@ -699,6 +699,9 @@ export const empty = (chat: Chat) => !chat.issue && !chat.agent && !chat.bare &&
 const chats = (): Chat[] => [...all().values()];
 
 // The agent chat whose session this is, if any, as a copy to change.
+// Any chat whose session this is.
+export const chatOfSession = (session: string): Chat | null => structuredClone(ofSession(session) ?? null);
+
 export function agentChatOf(session: string | null | undefined): Chat | null {
   const chat = session ? ofSession(session) : undefined;
   return chat && KINDS.has(chat.kind ?? "") ? structuredClone(chat) : null;

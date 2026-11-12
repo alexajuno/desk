@@ -63,6 +63,7 @@ export interface StartOptions {
   agent?: string;
   settings?: Record<string, unknown>;
   message?: Content;
+  lease?: { team: string; kind: string; priority: string }; // what the pool leases it room as (host.ts)
   // On a test desk, the id the session runs as in Claude Code (transcript.ts, forkOf), resumed, or with fork, forked
   // from the session's own transcript, which stays as it was.
   as?: string;
@@ -235,9 +236,23 @@ export async function holds(id: string | null | undefined): Promise<HostRow | nu
 // The socket of the host holding the session, as last listed; with none, the newest's, where each session starts.
 const at = (id: string) => where.get(id) ?? socketOf(current());
 
+// What the pool leases a session's room as (host.ts, lease): the team of its chat's issue, its agent or what it is, and
+// its priority: the user's own message first, then the chief of staff, a team lead, an issue's work, and the rest
+// (a PO, a thread's or a script's message) last. A team lead's chat names no team yet: it leases as none.
+async function leaseOf(o: StartOptions, byUser: boolean): Promise<NonNullable<StartOptions["lease"]>> {
+  const chat = o.id ? (await import("./chats.ts")).chatOfSession(o.id) : null;
+  const issue = chat?.issue ? await (await import("./issues.ts")).load(chat.issue).catch(() => null) : null;
+  const agent = chat?.agent ?? o.agent;
+  const priority = byUser ? "user" : agent === "chief-of-staff" ? "chief" : agent === "team-lead" ? "lead"
+    : agent || chat?.from || chat?.threads?.length ? "background" : "issue";
+  return { team: issue?.team ?? "none", kind: agent ?? (issue ? "issue" : "chat"), priority };
+}
+
 // Each session starts on the host of the code checked out now. One an older host still holds stays there, as one host
-// would refuse a second process of a session it holds.
-export async function start(o: StartOptions): Promise<HostRow> {
+// would refuse a second process of a session it holds. byUser: the user's own message starts it, which the pool lets
+// start at once.
+export async function start(o: StartOptions, byUser = false): Promise<HostRow> {
+  o = { ...o, lease: o.lease ?? (await leaseOf(o, byUser).catch(() => undefined)) };
   if (TEST && o.id) {
     // On a test desk a session runs as its fork: resumed once the fork has run, forked from the session's transcript
     // before that, or started under the fork's id when the session never got a message.

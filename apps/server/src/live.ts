@@ -331,7 +331,7 @@ export async function send(id: string, sent: Sent): Promise<{ queued: boolean }>
     }
   }
   try {
-    await agents.tell(id, content(m), m.uuid, m.now);
+    await agents.tell(id, content(m), m.uuid, m.now, true);
     moved([id]); // the host holds it now: its panels join its stream
     return { queued: false };
   } catch (error) {
@@ -350,7 +350,7 @@ export async function send(id: string, sent: Sent): Promise<{ queued: boolean }>
       const all = waiting.get(id) ?? [];
       waiting.delete(id);
       const text = all.map((x) => x.text).filter(Boolean).join("\n\n");
-      await agents.tell(id, content({ text, images: all.flatMap((x) => x.images ?? []) }));
+      await agents.tell(id, content({ text, images: all.flatMap((x) => x.images ?? []) }), undefined, false, true);
       moved([id]);
     } catch (error) {
       waiting.delete(id);
