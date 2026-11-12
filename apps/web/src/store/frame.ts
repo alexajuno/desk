@@ -7,7 +7,10 @@ import type { State } from "../lib/desk";
 import { onReload } from "./ui";
 
 // A session as the sidebar lists it. auto: Auto carries it on without you; a desk from before 1 Nov leaves it out.
-export interface ChatRow { session: string; title: string; issue: { slug: string; state: State } | null; working: boolean; auto?: boolean }
+export interface ChatRow {
+  session: string; title: string; issue: { slug: string; state: State } | null; working: boolean; auto?: boolean;
+  agent?: string; subject?: string | null; // an agent's chat with no issue: its agent, and what it is about (chats.ts, subjectOf)
+}
 
 export interface FrameData {
   pinned: ChatRow[]; // the sessions the user pinned, in the order pinned

@@ -210,7 +210,18 @@ const saysOf = (why: string, i: Issue | null) => (why === "waiting" ? `replied: 
 
 // An agent's or a bare chat's title: Claude Code's own, or the user's first words, or who sent it the message it began
 // with.
-const chatTitle = (chat: chats.Chat) => sessions.chatTitleOf(chat.session) || (chat.from ? `From ${chat.from}` : chat.agent ?? "New chat");
+// An agent's chat on a subject goes by the subject, the project's or team's title ("po · charge-byok" is "Charge BYOK"),
+// under its agent in the sidebar and with its agent's name under it in the Inbox.
+const chatTitle = (chat: chats.Chat) => subjectTitle(chats.subjectOf(chat))
+  || sessions.chatTitleOf(chat.session) || (chat.from ? `From ${chat.from}` : chat.agent ?? "New chat");
+
+// The projects' and teams' titles by slug, as the pages that title chats read them last.
+let titled = new Map<string, string>();
+async function readNames() {
+  const [p, t] = await Promise.all([projects.loadAll(), teams.loadAll()]);
+  titled = new Map([...[...t.values()].map((x) => [x.slug, x.title] as const), ...[...p.values()].map((x) => [x.slug, x.title] as const)]);
+}
+const subjectTitle = (s: string | null) => (!s ? "" : s === "company" ? "The company" : titled.get(s) ?? s);
 
 // The Inbox (inbox.ts): a row for each session that did something for you, whatever its issue's state: "inbox is now
 // somewhat when a session needs my attention rather than issue based anymore" (the user, 19 Oct). It waits on you while
@@ -220,6 +231,7 @@ const chatTitle = (chat: chats.Chat) => sessions.chatTitleOf(chat.session) || (c
 export async function notifications(given: Map<string, Issue>, keep = ""): Promise<inbox.Row[]> {
   const all = await advance(given);
   const asks = await asking();
+  await readNames();
   const marks = inbox.filling() ? inbox.before() : null, now = Date.now() / 1000;
   const wanted: inbox.Want[] = [];
   const shownThreads = new Map((await notices.threads()).map((n) => [n.thread, n]));
@@ -380,6 +392,8 @@ function chatsNow(all: Map<string, Issue>) {
   const row = (h: Held) => ({
     session: h.session, title: h.issue?.title ?? chatTitle(h.chat!), issue: h.issue && { slug: h.issue.slug, state: h.issue.state },
     working: turns.working(h.session), auto: auto.quiet(h.session, h.chat, h.issue),
+    // An agent's chat, with no issue, sits under its agent in the sidebar's Agents, by what it is about (chats.ts, subjectOf)
+    ...(!h.issue && h.chat?.agent ? { agent: h.chat.agent, subject: chats.subjectOf(h.chat) } : {}),
   });
   const bySession = new Map(shown.map((h) => [h.session, h]));
   const pinned = pins.all().filter((s) => bySession.has(s)), unread = inbox.unreadSessions();
