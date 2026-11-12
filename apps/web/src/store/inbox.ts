@@ -2,11 +2,7 @@
 // desk tab has the focus, where the count shows it. The tabs share the rows they last had in localStorage.inboxNotified
 // as "<id>:<at>" keys, so one event notifies once; the rows a tab finds when it opens are not news.
 //
-// A Slack or mail thread's row (its source set) goes by the firewall's verdict instead, its why: now pops up even while
-// desk has the focus, where you spend the day and a count is easy to miss, and later never does, as it waits unread
-// ("only when sth worth notified about that it pops up", the user, 2 Nov; the desk issue "desk as my notification
-// center"). Only a message sent in the last FRESH seconds pops up, so a desk that was down, or the first day of mail
-// read back, leaves unread rows rather than a burst.
+// Only the chief of staff's row pops up (popsUp); the rest wait unread, counted in the sidebar.
 import { reaction } from "mobx";
 import { post } from "../api/http";
 import { issues, type InboxRow } from "./issues";
@@ -20,11 +16,11 @@ const keyOf = (row: InboxRow) => `${row.id}:${row.at}`;
 
 const FRESH = 15 * 60;
 
-// Whether a new unread row pops up, by what it is and whether a desk tab has the focus.
-// A chat's row carrying a thread's news (the server's pages.ts, withNews) has its source set, and goes by the verdict too.
+// Whether a new unread row pops up: only the chief of staff's reaches the user ("turn off notification as promised in the
+// original design", the user, 12 Nov). The server lists its row only while its last turn needs the user (needs: true), so
+// a row of any other chat, a session's, a Slack thread's or a mail's, never pops up, whatever the focus.
 function popsUp(row: InboxRow, watched: boolean) {
-  if (!row.source || (row.why !== "now" && row.why !== "later")) return !watched;
-  return row.why === "now" && row.at > Date.now() / 1000 - FRESH;
+  return row.agent === "chief-of-staff" && !row.source && !row.issue && !watched;
 }
 
 let mine: Set<string> | null = null; // the unread rows this tab last had
