@@ -1758,6 +1758,21 @@ button.set-pick svg { color: var(--text-3); }
 .update-kind { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 9999px; background: var(--bg-active);
                font: 500 12px var(--font); color: var(--text-1); }
 .draft-tag { font-size: 12px; }
+/* A team's or project's brief (lists/Brief.tsx): its sections under a head with the draft mark and Confirm. The page's own
+   h3 rules (project overview) set the section label; the sections' h4 are the brief's questions, Why, Now, Share. */
+.brief h3 { display: block; margin: 32px 0 8px; padding: 0; font: 500 13px var(--font); color: var(--text-3); }
+.brief .brief-head { display: flex; align-items: center; gap: 10px; margin-top: 32px; }
+.brief .brief-head h3 { margin: 0; }
+.brief-draft { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 9999px; background: var(--bg-active);
+               font: 500 12px var(--font); color: var(--text-2); }
+.brief-head .small { margin-left: auto; }
+.brief p.brief-status, .brief p.brief-none { margin: 4px 0 0; font-size: 13px; line-height: 20px; }
+.brief p.brief-none { color: var(--text-3); }
+.brief-sec { margin-top: 16px; }
+.brief-sec h4 { margin: 0 0 2px; font: 500 13px/20px var(--font); color: var(--text-1); }
+.brief-sec .body { font-size: 14px; line-height: 22px; }
+.brief-sec .body > :first-child { margin-top: 0; } .brief-sec .body > :last-child { margin-bottom: 0; }
+.brief-sec.unset .body { color: var(--text-4); }
 .update-text { display: block; width: 100%; box-sizing: border-box; margin: 12px 0 8px; padding: 0; border: 0; background: none; resize: vertical;
                font: 450 15px/24px var(--font); color: var(--text-1); outline: none; }
 .update-text::placeholder { color: var(--text-3); }
