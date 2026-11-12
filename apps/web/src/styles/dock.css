@@ -701,3 +701,8 @@ button.steps-row-fold:hover { background: var(--btn-ghost-hover); color: var(--t
 
 /* A step's number, as 2.1, before its title in the list, the line above the composer and the chat's card. */
 .steps-row-num, .step-sent-num { flex: none; margin-right: 6px; font: 450 12px/20px var(--font); font-variant-numeric: tabular-nums; color: var(--text-4); }
+
+/* The review card's screens: small, one row, so the card stays short; a click opens one full size. */
+.land-card .screens { flex-direction: row; gap: 16px; overflow-x: auto; margin-bottom: 8px; }
+.land-card .screen { flex: none; }
+.land-card .screen-shot img { max-height: 130px; }

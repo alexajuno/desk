@@ -14,7 +14,7 @@ import { go } from "../app/nav";
 import { splashUp, useSplash } from "../app/splash";
 import { markdown } from "../lib/markdown";
 import { seenPage, usePage } from "../api/page";
-import { HeadStatus, IssueDetails, Lands, StepButtons, Title, useStep, type IssuePageData } from "../issues/IssueView";
+import { HeadStatus, IssueDetails, Lands, Screens, StepButtons, Title, useStep, type IssuePageData } from "../issues/IssueView";
 import { useLive as useIssueLive } from "../issues/useLive";
 import { folderMenu } from "../issues/menus";
 import { toClipboard } from "../issues/actions";
@@ -558,6 +558,7 @@ const LandsCard = observer(function LandsCard({ data, inInbox }: { data: IssuePa
   if (!landsShown(data) || !steps) return null;
   return (
     <div className="land-card">
+      <Screens slug={p.slug} screens={data.screens} />
       <Lands steps={steps} skip={skip} setSkip={setSkip} action={<StepButtons p={p} step={step} trust={trust} act={act} chat={null} />} />
     </div>
   );
