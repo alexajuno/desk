@@ -196,6 +196,10 @@ export const Sidebar = observer(function Sidebar() {
       {/* The sessions you pinned, then every other one still in hand, the newest first, with no cap (pages.ts's
           chatsNow). Older ones are in the corner's history. */}
       {d && d.pinned.length > 0 && <Fold name="Pinned" folded={folded} toggle={toggle}>{d.pinned.map((c) => chatRow(c, true))}</Fold>}
+      {/* The company's event log, every team's and role's on one page (events/EventsPage.tsx). */}
+      <Go className={`nav-item${at("/events")}`} to="/events" title="Events: what the company's agents are told">
+        {GLYPH.steps}Events
+      </Go>
       {/* The agents' chats with no issue, under each agent, the one that moved last first: "agent chats grouped and titled
           by role" (the issue "Make the company of agents visible in desk", 12 Nov). Each folds as a team does. */}
       {d && byAgent(d.chats).size > 0 && <Fold name="Agents" folded={folded} toggle={toggle}>
