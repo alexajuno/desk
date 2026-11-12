@@ -288,7 +288,10 @@ export async function notifications(given: Map<string, Issue>, keep = ""): Promi
         kind: "needs", waits: true, at: parseLocal(i.created).getTime() / 1000, looked: 0, seed: null, source: null, who: null });
   for (const n of shownThreads.values()) if (!followed.has(n.thread)) wanted.push(threadRow(n));
   for (const l of logins.all()) wanted.push(loginRow(l));
-  await inbox.take(wanted);
+  // The chief of staff is one row, its newest: each message from a lead opens a chat of its own with it, and the rest stay
+  // under Agents ("maybe just CoS to inbox is enough", the user, 12 Nov).
+  const chief = wanted.filter((w) => !w.issue && w.agent === "chief-of-staff").sort((a, b) => Number(b.waits) - Number(a.waits) || (b.at ?? 0) - (a.at ?? 0))[0]; // one waiting on you first
+  await inbox.take(wanted.filter((w) => w.issue || w.agent !== "chief-of-staff" || w === chief));
   return inbox.listed(keep);
 }
 
