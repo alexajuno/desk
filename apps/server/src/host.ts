@@ -20,7 +20,14 @@
 //
 // An <ask> is {id, tool, input}: a tool call Claude Code wants the user's yes to, or AskUserQuestion's questions.
 // A <task> is something Claude Code runs beside the conversation: a subagent, a background command, a watch (Task).
-// A <status> is what holds the turn up, which the panel's working line says: {kind: "retry" | "compacting" | "limit", …}.
+// A <status> is what holds the turn up, which the panel's working line says: {kind: "retry" | "compacting" | "limit" |
+// "memory", …}.
+//
+// Each session's process starts through pool's bin/pool-run (~/projects/pool), which waits for the pool to lease it room
+// on the machine, then runs Claude Code in a memory-capped systemd scope of its team's slice, and with no pool runs at most
+// a few at once: since 12 Nov, when about 46 sessions started within twelve minutes and froze the laptop. While its lease
+// waits in line, the session's working line says why ("memory"); while the pool's brake is on (memory pressure, or a
+// line waiting on memory), the host closes its longest-idle session every BRAKE_EVERY.
 //
 // desk itself hears what each session does from the host, which keeps a WebSocket open to desk's /api/host (turns.ts
 // there says what goes over it): whether its process runs, whether a turn runs, the questions waiting, when the user
@@ -49,6 +56,10 @@ const CLAUDE = execFileSync("sh", ["-c", "command -v claude"], { encoding: "utf8
 // ms an idle session keeps its process, shown in a tab or not; its next message resumes it, in about 3 s and with the
 // prompt cache kept (measured 31 Oct: each process holds 250 MB or more, and one reply in five comes after 5 minutes).
 const IDLE_CLOSE = 5 * 60_000;
+// pool's wrapper and daemon (above). Without the wrapper, as on a machine with no pool checked out, sessions start as before.
+const POOL_RUN = process.env.DESK_POOL_RUN ?? `${process.env.HOME}/projects/pool/bin/pool-run`;
+const POOL = process.env.POOL_URL ?? "http://127.0.0.1:7790";
+const BRAKE_EVERY = 15_000;
 // The longest Claude may ask a background command to run: a day. Claude Code counts an SDK session as unattended and
 // stops its background commands after 30 minutes, or the timeout Claude asks for up to 2 hours, unless this raises the
 // ceiling; it leaves the 30-minute default and the foreground timeouts as they are
@@ -85,7 +96,8 @@ interface Task {
 }
 
 // A limit's window is the plan's limit that was hit, rate_limit_info's rateLimitType, such as "five_hour".
-type Status = { kind: "retry"; error: string; attempt: number; of: number; until: number } | { kind: "compacting" } | { kind: "limit"; window?: string; resets?: number };
+type Status = { kind: "retry"; error: string; attempt: number; of: number; until: number } | { kind: "compacting" } | { kind: "limit"; window?: string; resets?: number }
+  | { kind: "memory"; why: string };
 
 interface Session {
   id: string;
@@ -128,6 +140,10 @@ export interface StartOptions {
   agent?: string; // one of the user's agents (~/.claude/agents), as `claude --agent` runs it: its prompt, tools and model
   settings?: Record<string, unknown>;
   message?: Content;
+  // What the pool leases it room as (bin/pool-run): the desk team its work is for, its kind (an agent's name, or issue or
+  // chat), whose learned cost it is held to, and its priority: user (the user's own message started it), chief, lead,
+  // issue or background.
+  lease?: { team: string; kind: string; priority: string };
   // On a test desk, the id the session runs as in Claude Code (transcript.ts, forkOf), resumed, or with fork, forked
   // from the session's own transcript, which stays as it was.
   as?: string;
@@ -246,8 +262,9 @@ function start(o: StartOptions): Session {
         Stop: [{ hooks: [(input) => listBehind(s, input)] }],
         PreToolUse: [{ matcher: "Bash|Edit|Write|NotebookEdit", hooks: [async (input) => guard(input, DESK)] }],
       },
-      pathToClaudeCodeExecutable: CLAUDE,
-      env: { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: "desk", BASH_MAX_TIMEOUT_MS: LONGEST_COMMAND },
+      pathToClaudeCodeExecutable: existsSync(POOL_RUN) ? POOL_RUN : CLAUDE,
+      env: { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: "desk", BASH_MAX_TIMEOUT_MS: LONGEST_COMMAND, POOL_CMD: CLAUDE, POOL_URL: POOL,
+        POOL_CHAT: id, POOL_TEAM: o.lease?.team ?? "none", POOL_KIND: o.lease?.kind ?? "session", POOL_PRIORITY: o.lease?.priority ?? "issue" },
       // A tool call Claude Code wants a yes for, and every AskUserQuestion, waits here for the user's answer in the panel.
       canUseTool: (tool, input, { signal, toolUseID }) => new Promise<PermissionResult>((resolve) => {
         const askId = toolUseID ?? randomUUID();
@@ -464,6 +481,33 @@ setInterval(() => {
   // One with a task still running keeps its process, which the task would end with.
   for (const s of sessions.values()) if (!s.working && !s.asks.size && !s.tasks.size && Date.now() - s.since > IDLE_CLOSE) close(s);
 }, 60_000);
+
+// The pool's line and brake: each session whose lease waits says why in its working line, and while the brake is on the
+// longest-idle session closes, one each BRAKE_EVERY, as IDLE_CLOSE would close it later. Its next message resumes it.
+let braked = 0;
+setInterval(async () => {
+  const open = [...sessions.values()].filter((x) => !x.closed);
+  if (!open.length) return;
+  let pool: { brake: string | null; line: { chat: string; why: string | null }[] };
+  try {
+    const r = await fetch(`${POOL}/leases`, { signal: AbortSignal.timeout(3000) });
+    if (!r.ok) return;
+    pool = (await r.json()) as typeof pool;
+  } catch {
+    return; // no pool: bin/pool-run keeps its fixed slots
+  }
+  for (const s of open) {
+    const waits = pool.line.find((l) => l.chat === s.id);
+    if (waits) setStatus(s, { kind: "memory", why: waits.why ?? "in line" });
+    else if (s.status?.kind === "memory") setStatus(s, null);
+  }
+  if (!pool.brake || Date.now() - braked < BRAKE_EVERY) return;
+  const idle = open.filter((x) => !x.working && !x.asks.size && !x.tasks.size).sort((a, b) => a.since - b.since)[0];
+  if (!idle) return;
+  console.log(`desk host: closing ${idle.id}, idle since ${new Date(idle.since).toISOString()}: ${pool.brake}`);
+  braked = Date.now();
+  close(idle);
+}, 5_000);
 
 const row = (s: Session) => ({ id: s.id, cwd: s.cwd, title: s.title, working: s.working, since: s.since, asks: s.asks.size, tasks: s.tasks.size,
   watchers: s.watchers.size });

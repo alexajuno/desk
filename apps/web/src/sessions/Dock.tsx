@@ -721,6 +721,7 @@ const limits: Record<string, string> = {
 // What holds the turn up, in the working line's words.
 function held(status: Status): string {
   if (status.kind === "compacting") return "Compacting the conversation";
+  if (status.kind === "memory") return `Waiting for memory · ${status.why}`;
   if (status.kind === "limit") return `${limits[status.window ?? ""] ?? "Usage limit"} reached${status.resets ? ` · resets ${moment(status.resets * 1000)}` : ""}`; // resetsAt is in seconds
   const wait = Math.ceil((status.until - Date.now()) / 1000);
   return `${wait > 0 ? `Retrying in ${wait}s` : "Retrying"} · ${status.error.replace(/_/g, " ")} · attempt ${status.attempt} of ${status.of}`;

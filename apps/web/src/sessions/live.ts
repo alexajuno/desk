@@ -69,7 +69,8 @@ export interface Task {
 
 // What holds the turn up, which the working line says. A limit's window is the plan's limit that was hit, such as
 // "five_hour".
-export type Status = { kind: "retry"; error: string; attempt: number; of: number; until: number } | { kind: "compacting" } | { kind: "limit"; window?: string; resets?: number };
+export type Status = { kind: "retry"; error: string; attempt: number; of: number; until: number } | { kind: "compacting" } | { kind: "limit"; window?: string; resets?: number }
+  | { kind: "memory"; why: string };
 
 export interface Meta {
   id: string;
