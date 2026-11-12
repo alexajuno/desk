@@ -254,6 +254,9 @@ export async function notifications(given: Map<string, Issue>, keep = ""): Promi
     }
     const follows = h.chat ? chats.follows(h.chat, all) : [];
     for (const thread of follows) followed.add(thread);
+    // A team lead's or PO's chat never makes a row, whoever started its turn, you included: "dont send to inbox on team lead
+    // and po/pm agents msg", "but all issues and CoS comes" (the user, 12 Nov). It stays under Agents, in the event log.
+    if (!i && h.chat?.agent && roster.find(h.chat.agent)?.inbox === "none") continue;
     // When each reached you: once the chat judged it, as one that came during a turn waited for its end (wakes.ts)
     const reached = (n: notices.Notice) => Math.max(n.at, answered.get(n.wake ?? "") ?? 0);
     const news = follows.map((t) => shownThreads.get(t)).filter((n) => n !== undefined).sort((a, b) => reached(b) - reached(a))[0];
