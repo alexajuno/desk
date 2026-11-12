@@ -691,6 +691,23 @@ export async function agentPage(name: string) {
   };
 }
 
+// The company's event log as one page (/events), newest first: each event with the role that owns it, its team, its
+// subject and the page it is about, which the app filters by team, role and kind (events/listing.ts).
+const ROLES: [prefix: string, role: string][] = [["project:", "po"], ["team:", "team-lead"], ["company", "chief-of-staff"]];
+const PAGE_OF: Record<string, string> = { issue: "issue", project: "project", team: "team" };
+export async function eventsPage() {
+  const [log, ps] = await Promise.all([events.recent(500), projects.loadAll()]);
+  await readNames();
+  return log.map((e) => {
+    const role = ROLES.find(([prefix]) => e.topic.startsWith(prefix))?.[1] ?? "chief-of-staff";
+    const slug = e.topic.split(":")[1] ?? null;
+    const team = e.topic.startsWith("team:") ? slug : e.topic.startsWith("project:") ? ps.get(slug ?? "")?.team ?? null : null;
+    const page = PAGE_OF[e.kind.split(".")[0]];
+    return { id: e.id, at: e.at, at_short: shortDate(e.at), kind: e.kind, role, team, subject: subjectTitle(slug ?? "company"),
+      href: page && e.ref ? `/${page}/${e.ref}` : null, line: e.line.replace(/ \(https?:[^)]*\)/g, "") };
+  });
+}
+
 export async function teamsPage() {
   const everyone = [...(await teams.loadAll()).values()].sort((a, b) => Number(a.state !== "active") - Number(b.state !== "active") || byCreated(a, b));
   const all = await store.loadAll();
