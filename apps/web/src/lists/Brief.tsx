@@ -52,7 +52,7 @@ export function Brief({ body, html, drafter, save }: {
           })} />
         </section>
       ))}
-      <h3>Notes</h3>
+      {!/^\s*### /.test(parts.rest) && <h3>Notes</h3>}
       <Description body={parts.rest} html={html} save={(t) => change((b) => { b.rest = t; })} />
     </div>
   );
