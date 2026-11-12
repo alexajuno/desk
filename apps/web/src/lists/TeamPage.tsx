@@ -10,6 +10,7 @@ import { post, reason } from "../api/http";
 import { usePage } from "../api/page";
 import { go, Go } from "../app/nav";
 import { Bar } from "../frame/Bar";
+import { UpdateHead } from "./ProjectPage";
 import { Row, Section, Switch, TextField } from "../settings/SettingsPage";
 import { reloadPages } from "../store/ui";
 import { GLYPH } from "../ui/icons";
@@ -18,6 +19,8 @@ import { toast } from "../ui/toast";
 
 interface TeamData {
   team: { slug: string; title: string; state: "active" | "archived"; body: string; body_html: string };
+  // its team lead's updates, newest first, its draft among them (the server's updates.ts, teamKey)
+  updates?: { id: string; kind: "update" | "draft"; health: string | null; at_short: string; body_html: string }[];
 }
 
 // Its sidebar's pages, as links under the name.
@@ -84,6 +87,16 @@ const TeamOverview = observer(function TeamOverview({ slug }: { slug: string }) 
               </Row>
             </Section>
             <Brief body={pr.body} html={pr.body_html} drafter="The chief of staff" save={(t) => setTeam(pr.slug, "body", t)} />
+            {data.updates && data.updates.length > 0 && (
+              <Section title="Updates" about="What its team lead posted, newest first">
+                {data.updates.map((u) => (
+                  <li key={u.id} className="set-body team-update">
+                    <UpdateHead e={u} />
+                    <div className="body" dangerouslySetInnerHTML={{ __html: u.body_html }} />
+                  </li>
+                ))}
+              </Section>
+            )}
             <Section title="Status">
               <Row id="team-archived" title="Archived" about="Out of Your teams, with its issues and projects kept">
                 <Switch id="team-archived" on={pr.state === "archived"} change={(on) => setTeam(pr.slug, "state", on ? "archived" : "active")} />

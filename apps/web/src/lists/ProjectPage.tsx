@@ -183,7 +183,7 @@ function LatestUpdate({ slug, activity }: { slug: string; activity: Entry[] }) {
   );
 }
 
-const UpdateHead = ({ e }: { e: Entry }) => (
+export const UpdateHead = ({ e }: { e: Pick<Entry, "kind" | "health" | "at_short"> }) => (
   <div className="update-head">
     <span className={`health-chip health-${e.health}`}><HealthIcon health={e.health} />{HEALTHS.find(([h]) => h === e.health)?.[1]}</span>
     <span className="muted">{e.kind === "draft" ? `Draft, ${e.at_short}` : e.at_short}</span>

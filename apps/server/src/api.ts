@@ -41,7 +41,11 @@
 //     GET    /api/settings              desk's settings (settings.ts)
 //     PATCH  /api/settings              set any of them
 //     GET    /api/agents                the user's own agents, whom a chat can be with (roster.ts)
-//     POST   /api/agents/<name>/say     a script's message for the user: message, from; a new chat with the agent passes it on
+//     POST   /api/agents/<name>/say     a script's message for the user: message, from; a new chat with the agent passes it on,
+//                                        or, from "<role> · <subject>", that agent's chat on the subject
+//     GET    /api/teams/<slug>/updates  a team's updates, newest first, its draft among them
+//     POST   /api/teams/<slug>/updates  post one: health, body; with "draft": true, its draft
+//     DELETE /api/teams/<slug>/aliases/<old slug>   let go of a slug the team had before a rename
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -622,6 +626,16 @@ export function routes(app: FastifyInstance) {
 
   app.get("/api/teams/:slug", async (req: Req) => teamJson(await loadTeam(req.params.slug), true));
 
+  // A team's updates, as a project's: its team lead posts them, or leaves a draft for the user (updates.ts, teamKey).
+  app.get("/api/teams/:slug/updates", async (req: Req) => updates.activityOf(updates.teamKey((await loadTeam(req.params.slug)).slug)));
+  app.post("/api/teams/:slug/updates", async (req: Req, reply) => {
+    const t = await loadTeam(req.params.slug);
+    const fields = given(req.body, ["health", "body"]), draft = ((req.body ?? {}) as Record<string, unknown>).draft === true;
+    if (!updates.HEALTHS.includes(fields.health as string)) throw new HttpError(422, `health must be one of: ${updates.HEALTHS.join(", ")}`);
+    if (!fields.body) throw new HttpError(422, "body is required: a few lines on what moved, what is next, and any risk");
+    return reply.code(201).send(await updates.post(updates.teamKey(t.slug), fields.health!, fields.body, draft));
+  });
+
   app.post("/api/teams", async (req, reply) => {
     const fields = given(req.body, ["title", "body", "state"]);
     if (!(fields.title ?? "").trim()) throw new HttpError(422, "title is required");
@@ -637,6 +651,15 @@ export function routes(app: FastifyInstance) {
     applyTeam(t, fields);
     await teams.save(t);
     return teamJson(slug ? await renameTeam(t, slug) : t, true);
+  });
+
+  // A slug the team had before a rename let go, so that it names nothing again, or another team can take it.
+  app.delete("/api/teams/:slug/aliases/:alias", async (req: Req) => {
+    const t = await loadTeam(req.params.slug), had = t.aliases.split(" ").filter(Boolean);
+    if (!had.includes((req.params as Record<string, string>).alias)) throw new HttpError(404, `${t.slug} has no old slug ${(req.params as Record<string, string>).alias}: its old ones are ${had.join(", ") || "none"}.`);
+    t.aliases = had.filter((a) => a !== (req.params as Record<string, string>).alias).join(" ");
+    await teams.save(t);
+    return teamJson(t, true);
   });
 
   // Every project, the open ones first (status=all by default; status=started, or a list, for some), each with its

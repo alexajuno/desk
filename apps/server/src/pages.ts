@@ -664,7 +664,9 @@ const named = async (milestones: projects.Milestone[] = []): Promise<views.Named
 // and its projects have pages of their own under it, as Linear's team has.
 export async function teamPage(slug: string) {
   const t = await loadTeam(slug);
-  return { team: { slug: t.slug, title: t.title, state: t.state, body: t.body, body_html: toHtml(t.body) } };
+  const feed = (await updates.activityOf(updates.teamKey(t.slug))).filter((e) => e.kind !== "change")
+    .map((e) => ({ id: e.id, kind: e.kind, health: e.health, at_short: shortDate(e.at), body_html: toHtml(e.body) }));
+  return { team: { slug: t.slug, title: t.title, state: t.state, body: t.body, body_html: toHtml(t.body) }, updates: feed };
 }
 
 // An agent's page (/agent/<name>): who it is, its chats with no issue, the one at work first and then the one that moved

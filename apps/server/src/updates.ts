@@ -3,10 +3,14 @@
 // the changes to its status, dates, team and milestones between them, as Linear's Updates tab did. Every write here
 // goes through db.write into the activity table, which the app holds.
 //
-// The user's pm agent writes the updates (~/projects/muse/claude/agents/pm.md): each morning the Project updates
-// automation runs it on the projects that moved, and it posts the On track ones and leaves the others as drafts for the
-// user to post here. So desk keeps no reminder of its own: Linear's weekly one, which started a chat that drafted the
-// update, went on 21 Oct ("then remove this flow right? pm handles this already", the user).
+// A project's PO writes its updates (~/projects/muse/claude/agents/po.md, which replaced the pm agent on 12 Nov): desk
+// wakes it as its project moves (events.ts), and it posts the On track ones and leaves the others as drafts for the user
+// to post here. So desk keeps no reminder of its own: Linear's weekly one, which started a chat that drafted the update,
+// went on 21 Oct ("then remove this flow right? pm handles this already", the user).
+//
+// A team has updates too, from its team lead, kept in the same table under the key team:<slug> (teamKey), with no
+// progress, since a team never finishes: "an update feed on teams, as projects have" (the desk issue "Make the company
+// of agents visible in desk").
 import { randomUUID } from "node:crypto";
 import * as db from "./db.ts";
 import { sql, type Db } from "./db.ts";
@@ -54,8 +58,10 @@ async function progressOf(slug: string): Promise<number> {
 }
 
 // Post an update, which replaces the project's draft; or, as a draft, keep it for the user to post.
+export const teamKey = (slug: string) => `team:${slug}`;
+
 export async function post(project: string, health: string, body: string, draft = false): Promise<Entry> {
-  const progress = await progressOf(project);
+  const progress = project.startsWith("team:") ? null : await progressOf(project);
   return db.write(async (tx) => {
     const had = (await tx.query<Entry>("select * from activity where project = $1 and kind = 'draft'", [project])).rows[0];
     const e = draft ? { ...(had ?? entry(project, "draft")), health, body, at: store.now() } : entry(project, "update", { health, body, progress });
