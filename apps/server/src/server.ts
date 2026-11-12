@@ -30,6 +30,7 @@ import * as sync from "./sync.ts";
 import * as teams from "./teams.ts";
 import * as threads from "./threads.ts";
 import * as turns from "./turns.ts";
+import * as events from "./events.ts";
 import * as wakes from "./wakes.ts";
 import * as web from "./web.ts";
 import * as retitle from "./retitle.ts";
@@ -54,6 +55,7 @@ void native.build(); // the window takes minutes, so desk does not wait for it
 const app = await create();
 await sync.start();
 auto.start(); // Auto says next for the user as a turn ends
+events.start(); // the company's events wake their owners, each minute; a test desk's only log what they would
 await wakes.start(); // a followed thread's new messages wake its chat, each minute, on a test desk's made-up ones too
 // Once a host's code lands, a host of it starts beside the older one, at once, so that no new chat waits for its start
 // (1 Nov: "i start a new chat from ctrl shift o and there was a few seconds delay"); the older one quits once it holds
@@ -88,6 +90,7 @@ async function stop() {
   // Sockets stay open as long as a tab does: close them, and the pages reconnect to the desk that comes next.
   sync.closeAll();
   turns.stop();
+  events.stop();
   slack.stop();
   mail.stop();
   jira.stop();

@@ -4,6 +4,7 @@
 // record of them. An issue joins one with its `team` slug; archiving a team keeps
 // its issues and their link to it. The slug is the team's identifier, Linear's, which its settings change (rename).
 import * as db from "./db.ts";
+import * as events from "./events.ts";
 import { sql, type Db } from "./db.ts";
 import * as issues from "./issues.ts";
 import { byRank, now, type Issue } from "./issues.ts";
@@ -41,6 +42,8 @@ export async function load(slug: string): Promise<Team> {
 
 async function saveIn(tx: Db, t: Team) {
   t.body = t.body.trim();
+  const had = (await tx.query<{ state: string; body: string }>("select state, body from teams where slug = $1", [t.slug])).rows[0];
+  await events.teamSaved(tx, t, had);
   await tx.query(
     `insert into teams (slug, title, state, created, aliases, body) values ($1, $2, $3, $4, $5, $6)
      on conflict (slug) do update set title = excluded.title, state = excluded.state, created = excluded.created,

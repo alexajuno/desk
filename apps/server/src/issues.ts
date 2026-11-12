@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ISSUES_DIR, PROJECTS_DIR, TEAMS_DIR } from "./config.ts";
 import * as db from "./db.ts";
+import * as events from "./events.ts";
 import { sql, type Db } from "./db.ts";
 import * as projects from "./projects.ts";
 import * as settings from "./settings.ts";
@@ -321,6 +322,7 @@ export async function saveIn(tx: Db, i: Issue): Promise<string[]> {
   const had = (await tx.query<{ state: string; title: string }>("select state, title from issues where slug = $1", [i.slug])).rows[0];
   const moved = had && had.title !== i.title && (await follow(tx, i));
   await put(tx, i);
+  await events.issueSaved(tx, i, had);
   await steps.put(tx, i.slug, i.plan_steps);
   const closed = await autoClose(tx, i, had?.state);
   if (had && !CLOSED.has(had.state) && CLOSED.has(i.state)) {

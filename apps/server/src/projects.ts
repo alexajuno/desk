@@ -5,6 +5,7 @@
 // record.
 import { randomUUID } from "node:crypto";
 import * as db from "./db.ts";
+import * as events from "./events.ts";
 import { sql, type Db } from "./db.ts";
 import { byRank, loadAll as loadIssues, now, saveIn as saveIssue, type Issue } from "./issues.ts";
 import { slugify } from "./slug.ts";
@@ -72,6 +73,7 @@ export async function saveIn(tx: Db, p: Project) {
   if (!was) await logChange(tx, p.slug, "created", null, p.title);
   else for (const field of ["status", "start", "target", "team"] as const) if (was[field] !== p[field]) await logChange(tx, p.slug, field, was[field], p[field]);
   await upsert(tx, p);
+  await events.projectSaved(tx, p, was);
 }
 
 export const save = (p: Project): Promise<void> => db.write((tx) => saveIn(tx, p));
