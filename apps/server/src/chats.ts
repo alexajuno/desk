@@ -78,7 +78,7 @@ function keep(chats: Map<string, Chat>, chat: Chat) {
   if (chat.session) bySession.set(chat.session, chat);
 }
 
-function all(): Map<string, Chat> {
+export function all(): Map<string, Chat> {
   if (!kept) throw new Error("The chats are not read in yet.");
   return kept;
 }
