@@ -1162,8 +1162,6 @@ button.inbox-tool.on { background: var(--btn-ghost-on); color: var(--text-1); }
 .inbox-filters { padding: 0 10px 8px 8px; }
 .inbox-filters .filter-bar { gap: 4px; min-height: 0; margin: 0; padding: 10px; border: 0.5px solid var(--border-filter-box);
                              background: var(--bg-filter-box); }
-.inbox-filters .chip { border-color: var(--ring-btn); background: var(--btn); }
-.inbox-filters .chip-part + .chip-part { border-left-color: var(--ring-btn); }
 .inbox-filters .filter-clear { display: none; }
 .side-collapsed .bar .inbox-head { width: calc(var(--inbox-list) - 36px); }
 .bar:has(.inbox-head) .sep { display: none; }
@@ -1487,19 +1485,21 @@ a.prop > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellips
 .view-dot { position: absolute; top: 0; right: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 .filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 36px; padding: 6px 8px; margin: 0 0 4px;
               border-radius: 8px; background: var(--bg-raised); font-size: 12px; }
-.chip { display: inline-flex; align-items: stretch; height: 24px; border: 0.5px solid var(--border-3); border-radius: 6px; overflow: hidden;
-        background: var(--bg-panel); }
-.chip-part { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; border: 0; border-radius: 0; background: none;
-             color: var(--text-2); font: 500 12px var(--font); white-space: nowrap; }
-.chip-part + .chip-part { border-left: 0.5px solid var(--border-3); }
-.chip-op { color: var(--text-3); font-weight: 450; }
+/* Linear's chip (measured on linear.app, 12 Nov): 24px, 8px corners, a hairline ring, its three parts filled as buttons are
+   and cut by hairlines, and a round + after it. A segment is a 28px button, so it takes the chip's 22px inside the ring. */
+.chip { box-sizing: border-box; display: inline-flex; align-items: stretch; height: 24px; border: 0.5px solid var(--ring-btn); border-radius: 8px;
+        overflow: hidden; background: var(--btn); }
+.chip-part { display: inline-flex; align-items: center; gap: 4px; height: auto; padding: 0 6px; border: 0; border-radius: 0; background: none;
+             color: var(--text-2); font: 450 12px var(--font); white-space: nowrap; }
+.chip-part + .chip-part { border-left: 0.5px solid var(--ring-btn); }
+.chip-op { color: var(--text-3); }
 .chip-values { max-width: 240px; } .chip-values span { overflow: hidden; text-overflow: ellipsis; }
 .chip-values svg { flex: none; width: 14px; height: 14px; }
 .chip-values svg + span { margin-left: 2px; }
-button.chip-part:hover { background: var(--bg-hover); color: var(--text-1); }
+button.chip-part:hover { background: var(--btn-hover); color: var(--text-1); }
 .chip-remove { padding: 0 6px; color: var(--text-3); }
-.filter-add { width: 24px; height: 24px; padding: 0; justify-content: center; border: 0; border-radius: 6px; background: none; color: var(--text-3); }
-.filter-add:hover { background: var(--bg-active); color: var(--text-1); }
+.filter-add { width: 24px; height: 24px; padding: 0; justify-content: center; border: 0; border-radius: 9999px; background: none; color: var(--text-2); }
+.filter-add:hover { background: var(--btn-hover); color: var(--text-1); }
 .filter-clear { height: 24px; padding: 0 8px; border: 0; border-radius: 9999px; background: none; color: var(--text-2); font: 500 12px var(--font); }
 .filter-clear:hover { background: var(--bg-active); color: var(--text-1); }
 .filter-bar .filter-clear { margin-left: auto; }
