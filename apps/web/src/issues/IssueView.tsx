@@ -204,7 +204,7 @@ export function Screens({ slug, screens }: { slug: string; screens: Screen[] }) 
     return (
       <a className="screen-shot" href={href} target="_blank" rel="noreferrer" key={label}>
         <span className="screen-label">{label}</span>
-        <img src={href} alt={`${key}, ${label}`} loading="lazy" />
+        <img src={href} alt={`${key}, ${label}`} />
       </a>
     );
   };
