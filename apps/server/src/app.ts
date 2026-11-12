@@ -301,7 +301,7 @@ export async function create(): Promise<FastifyInstance> {
   app.get("/p/*", async (req: Req, reply) => reply.redirect(`/issue/${req.params["*"]}`, 307)); // pages were /p/<slug> before issues were called issues
   // The Agent tab became Sessions on 15 Oct, and Sessions left the sidebar on 17 Oct: the sidebar lists what runs, and
   // the corner's clock finds the rest.
-  for (const path of ["/sessions", "/agent", "/agent/:chat"]) app.get(path, async (_req, reply) => reply.redirect("/inbox", 301));
+  for (const path of ["/sessions", "/agent"]) app.get(path, async (_req, reply) => reply.redirect("/inbox", 301));
   // The app lived at /app beside the old pages while they were ported (16 Oct); its addresses are desk's own now.
   for (const path of ["/app", "/app/*"]) {
     app.get(path, async (req: Req, reply) => {
