@@ -37,6 +37,7 @@ Where they disagree, `desk-ui` beats `linear-ui`, and `apps/web/src/styles/desk.
 - An issue has no "7 / 187" walker: "i find myself not using that at all" (the user, 28 Oct). The user walks issues through the Inbox.
 - I is Open chat, a key Linear doesn't have.
 - Where no top bar names an issue's parents, as in a chat's details or the Inbox, a line over its title does (`.issue-parents`).
+- Events (`/events`, `events/EventsPage.tsx`) is the company's event log on one page, newest first, each row opening the issue, project or team it is about, with Filter's Team, Role and Kind as the Inbox has them: worked out in the app (`events/listing.ts`), its words in the address (`role` and `kind` are in `WORDS` in `lists/view.ts`). Linear has no such page; the user asked for it to see what runs without opening each role: "i also need to be able to jump to any session/agent chat to check and learn how is it doing" (the user, 12 Nov).
 - A team's Identifier is its slug, in a page copied from Linear's team settings (`lists/TeamPage.tsx`).
 - A selected project's bar holds only Status and Team, since desk can't delete a project (`issues/selection.tsx`).
 - A Slack or mail thread's row in the Inbox leads with who wrote it, as Linear's person avatar does, with a badge for where (`ThreadRow` in `inbox/InboxPage.tsx`). Your pick, 2 Nov. It opens in a column the composer's width, not an issue's page (`inbox/Thread.tsx`).
