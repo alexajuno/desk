@@ -73,7 +73,7 @@ export function listing(store: IssueStore, all: EventRow[], q: string): Listing 
     if (f) parts.push([name, (f[0] ? "not:" : "") + f[1].join(",")]);
   }
   const chips = [...filters].map(([name, [negate, values]]) => ({ name, label: FILTERS[name], not: negate,
-    values: values.map((v) => [v, labelOf(store, name, v), ICONS[name]] as [string, string, string]) }));
+    values: values.map((v) => [v, labelOf(store, name, v), name === "team" ? ICONS.team : ""] as [string, string, string]) }));
   const state: ViewData["filters"] = {};
   for (const [name, [negate, values]] of filters) state[name] = { not: negate, values };
   return { rows, chips, view: {
