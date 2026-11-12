@@ -27,6 +27,8 @@ import { Tree } from "./Tree";
 import { Steps, type PlanStep } from "./Steps";
 import { Description } from "../editor/Description";
 
+export interface Screen { key: string; before: string | null; after: string | null }
+
 export interface StepButton {
   label: string;
   action?: string;
@@ -45,6 +47,7 @@ export interface IssuePageData {
   trail: { slug: string; title: string }[];
   kids: TreeRow[];
   progress: [number, number];
+  screens: Screen[]; // the screens a UI change touched, from the issue's screens/ folder
   plan: string; // the Plan, as Markdown, or ""
   plan_card: [string, string] | null; // the Plan drawn, above its "### Details" and under it, as its chat shows it
   context_html: string; // the Context drawn, which its chat opens on, folded
@@ -152,7 +155,15 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
             <div className="review">
               <div className="section-label" style={{ marginTop: 0 }}>Review</div>
               <Lands steps={steps} skip={skip} setSkip={setSkip} />
+              <Screens slug={p.slug} screens={data.screens} />
             </div>
+          )}
+          {/* The screens it changed, before beside after, which its review shows too; none when it changed none. */}
+          {!(p.state === "review" && data.reviewing && steps) && data.screens.length > 0 && (
+            <section className="sec" data-sec="screens">
+              <div className="section-label sec-head"><Fold />Screens</div>
+              <div className="sec-body"><Screens slug={p.slug} screens={data.screens} /></div>
+            </section>
           )}
           {/* Its steps, the work's map, above its document. */}
           {data.plan_steps && data.plan_steps.length > 0 && (
@@ -183,6 +194,34 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
     </>
   );
 });
+
+// Each screen a UI change touched, its before beside its after; a screen with only an after is new, with only a before
+// removed, and shows alone. Each opens full size in a tab.
+export function Screens({ slug, screens }: { slug: string; screens: Screen[] }) {
+  if (!screens.length) return null;
+  const shot = (name: string, label: string, key: string) => {
+    const href = `/issue/${slug}/screens/${name}`;
+    return (
+      <a className="screen-shot" href={href} target="_blank" rel="noreferrer" key={label}>
+        <span className="screen-label">{label}</span>
+        <img src={href} alt={`${key}, ${label}`} loading="lazy" />
+      </a>
+    );
+  };
+  return (
+    <div className="screens">
+      {screens.map((s) => (
+        <div className="screen" key={s.key}>
+          <div className="screen-name">{s.key.replace(/-/g, " ")}{!s.before && <span className="pill">new</span>}{!s.after && <span className="pill">removed</span>}</div>
+          <div className="screen-pair">
+            {s.before && shot(s.before, "Before", s.key)}
+            {s.after && shot(s.after, "After", s.key)}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 // The issue's actions, in a row over its Properties, as Linear's issue has Copy issue URL and its kin: Copy link, a quiet
 // Open chat whenever the chat is not the step, and last the step, the one primary button.
