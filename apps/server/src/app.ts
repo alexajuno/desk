@@ -23,6 +23,7 @@ import * as periods from "./periods.ts";
 import * as pins from "./pins.ts";
 import * as reviews from "./reviews.ts";
 import * as seat from "./seat.ts";
+import * as poolstatus from "./poolstatus.ts";
 import * as projects from "./projects.ts";
 import { HttpError } from "./pages.ts";
 import * as searchlog from "./searchlog.ts";
@@ -1035,6 +1036,9 @@ export async function create(): Promise<FastifyInstance> {
     if (typeof on !== "boolean") throw new HttpError(422, "Send whether seat switches on its own, as {\"on\": true}.");
     return seat.auto(on);
   });
+  // pool's room for the status bar: free memory above its floor, leases in use and free, the line, the brake
+  // (poolstatus.ts); null when pool is down.
+  app.get("/api/pool", async () => poolstatus.room());
   app.get("/api/live/:id/files", async (req: Req) => live.files(sessionOf(req), req.query.q ?? ""));
   app.get("/api/live/:id/commands", async (req: Req) => live.commands(sessionOf(req)));
   // What one of the session's subagents did, by the Agent call that started it: its steps, for that step's fold.
