@@ -60,9 +60,11 @@ export interface Parsed { doc: JSONContent; blocks: Block[]; kept: string[] }
 
 const key = (node: JSONContent) => JSON.stringify(node);
 
-export function parse(body: string): Parsed {
+// A body that never came, null or undefined, reads as an empty one: marked.lexer(undefined) throws, and took a
+// project's page down on 12 Nov (scripts/check-markdown.ts).
+export function parse(body: string | null | undefined): Parsed {
   const content: JSONContent[] = [], blocks: Block[] = [], kept: string[] = [];
-  for (const t of marked.lexer(body)) {
+  for (const t of marked.lexer(body ?? "")) {
     if (t.type === "space" || !t.raw.trim()) {
       if (blocks.length) blocks[blocks.length - 1].gap += t.raw;
       continue;

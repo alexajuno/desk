@@ -22,7 +22,9 @@ const editable = (parsed: Parsed) => (parsed.doc.content?.length ? parsed.doc : 
 
 // save stores the Markdown, with the Markdown it was edited from; the page keys this by what it describes, so save is
 // the same function all along.
-export function Description({ body, html, save: store }: { body: string; html: string; save: (text: string, base: string) => Promise<unknown> }) {
+// A body or html that never came, as from a page JSON that lacks them, is empty (content.ts, parse).
+export function Description({ body: given, html: givenHtml, save: store }: { body: string | null | undefined; html: string | null | undefined; save: (text: string, base: string) => Promise<unknown> }) {
+  const body = given ?? "", html = givenHtml ?? "";
   const parsed = useRef<Parsed | null>(null);
   parsed.current ??= parse(body);
   const saved = useRef(body); // what the file holds, as far as this page knows

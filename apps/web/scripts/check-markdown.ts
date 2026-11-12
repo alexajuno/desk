@@ -5,6 +5,14 @@ import { readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { parse, toMarkdown } from "../src/editor/content.ts";
 
+// A description that never came, as a page whose JSON lacks its body: on 12 Nov a project's page crashed with
+// "Cannot read properties of undefined (reading 'replace')", which marked.lexer(undefined) throws. Not reproduced, so
+// the suspect, not a confirmed cause: the editor must read a missing body as an empty one.
+for (const missing of [undefined, null, ""]) {
+  const { doc, blocks } = parse(missing);
+  if (doc.content?.length || blocks.length) { console.log(`a missing body (${missing}) read as blocks`); process.exit(1); }
+}
+
 const root = `${process.env.DESK_DATA ?? `${homedir()}/.local/share/desk`}/issues`;
 let bodies = 0, changed = 0, blocks = 0, drifted = 0;
 for (const slug of readdirSync(root).sort()) {
