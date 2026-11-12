@@ -33,7 +33,7 @@ export const StatusBar = observer(function StatusBar() {
   return (
     <div className="status-bar">
       <HelpButton />
-      {pools.pool && <span className="used pool"><Room p={pools.pool} /></span>}
+      {pools.pool && <span className="used pool">{pools.old ? <NoReading at={pools.at} /> : <Room p={pools.pool} />}</span>}
       {live && (
         <span className="used">
           <button className="profile" type="button" title="Switch profile" onClick={(e) => openProfiles(e.currentTarget)}>
@@ -50,6 +50,12 @@ export const StatusBar = observer(function StatusBar() {
 // pool's numbers: each after its grey word, a ring where the number is a part of a whole.
 function Room({ p }: { p: Pool }) {
   return <>{readings(p).map((r) => <Gauge key={r.word} word={r.word} percent={r.percent} text={r.text} title={`${r.word} · ${r.about}`} />)}</>;
+}
+
+// Reads have failed for a while, so the last numbers are no longer true: say so, with when they were last read.
+function NoReading({ at }: { at: number }) {
+  const time = new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return <Gauge word="Pool" text="no reading" title={`Pool · not answering since ${time}; the last numbers are too old to show`} />;
 }
 
 // A profile's own numbers, each a ring after its grey word.

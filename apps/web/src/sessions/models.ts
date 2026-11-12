@@ -83,7 +83,7 @@ export function runsMenu(anchor: Element, session: string, runs: Runs, pick: Pic
         items.push({ label: `Profile · ${live.name}`, hint: seat?.auto ? "Auto switch on" : undefined, group: 3, heading: "Usage", info: true });
         for (const m of meters(live)) items.push({ label: `${m.word} · ${m.text}`, hint: m.about, group: 3, heading: "Usage", info: true });
       }
-      if (pools.pool) for (const r of readings(pools.pool)) items.push({ label: `Pool ${r.word.toLowerCase()} · ${r.text}`, hint: r.about, group: 3, heading: "Usage", info: true });
+      if (pools.pool && !pools.old) for (const r of readings(pools.pool)) items.push({ label: `Pool ${r.word.toLowerCase()} · ${r.text}`, hint: r.about, group: 3, heading: "Usage", info: true });
       if (context) items.push({ label: `Context · ${Math.round(context.percent)}%`, hint: `${tokens(context.tokens)} of ${tokens(context.max)}`, group: 3, heading: "Usage", info: true });
       return items;
     },

@@ -1,7 +1,9 @@
 // pool, the daemon that decides when an agent session may start, as desk's server reads it (poolstatus.ts there): the
 // memory free above its floor, the leases in use and free, the line and the brake. The window's bar shows them left of
 // seat's numbers; a phone, which has no bar, shows them under the model menu's Usage (sessions/models.ts). The page
-// asks again each minute while it is shown, as seat's does (StatusBar.tsx).
+// asks again each minute while it is shown, as seat's does (StatusBar.tsx). One missed read (desk's own server may be
+// too busy to answer in time) leaves the last numbers where they are; only when reads have failed for STALE_AFTER do
+// they stop being true, and then the bar says "no reading" rather than draw nothing.
 import { action, makeObservable, observableRef } from "mobx";
 
 export interface Pool {
@@ -11,20 +13,32 @@ export interface Pool {
   brake: string | null; // why new sessions are held back; null while they are not
 }
 
+const STALE_AFTER = 3 * 60_000; // ms without a good read before the numbers are called old: three of the page's minutes
+
 class Pools {
-  pool: Pool | null = null; // as the server last read it, at most ten seconds ago; null when pool is down
+  pool: Pool | null = null; // the last good reading, kept through missed reads; null until one has come
+  at = 0; // when it was read
+  old = false; // reads have failed for STALE_AFTER: the numbers are no longer true
 
   constructor() {
-    makeObservable(this, { pool: observableRef, set: action });
+    makeObservable(this, { pool: observableRef, at: true, old: true, set: action, miss: action });
   }
 
-  set(pool: Pool | null) {
+  set(pool: Pool) {
     this.pool = pool;
+    this.at = Date.now();
+    this.old = false;
+  }
+
+  miss() {
+    if (this.pool && Date.now() - this.at > STALE_AFTER) this.old = true;
   }
 
   async load() {
     const res = await fetch("/api/pool").catch(() => null);
-    if (res) this.set(res.ok ? ((await res.json()) as Pool | null) : null);
+    const pool = res?.ok ? ((await res.json().catch(() => null)) as Pool | null) : null;
+    if (pool) this.set(pool);
+    else this.miss();
   }
 }
 
