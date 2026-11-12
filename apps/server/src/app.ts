@@ -396,6 +396,18 @@ export async function create(): Promise<FastifyInstance> {
     return { thread, follows: chat.threads, says: `This chat follows ${thread} now.${moved} The thread as it stands, oldest first, is under text.`,
       text: threads.asText(await threads.whole(thread)) };
   });
+  // An agent's word on the turn a script's message started: needs, an Inbox row; or not, none (chats.ts, noted).
+  app.post("/api/chats/:id/inbox", async (req: Req) => {
+    const body = (req.body ?? {}) as { needs?: unknown };
+    if (typeof body.needs !== "boolean") throw new HttpError(422, "needs is true or false");
+    try {
+      const chat = await chats.noted(req.params.id, body.needs);
+      return { chat: chat.id, says: body.needs ? "The turn goes to the user's Inbox." : "The turn stays in its chat, with no Inbox row." };
+    } catch (error) {
+      if (error instanceof chats.NoChat) throw new HttpError(404, error.message);
+      throw error;
+    }
+  });
   app.delete("/api/chats/:id/threads", async (req: Req) => {
     const thread = await threadOf(req, false);
     try {

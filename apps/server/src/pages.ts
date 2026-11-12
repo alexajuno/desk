@@ -235,6 +235,9 @@ export async function notifications(given: Map<string, Issue>, keep = ""): Promi
     else if (replied && !auto.quiet(h.session, h.chat, i)) { // no row while Auto carries on: it reads the steps for you
       why = i ? replyWhy(i) : turns.prompted(h.session) ? "agent replied" : "agent wrote";
       waits = false;
+      // A turn a script's message started, of an agent whose news goes up its chain or that said it needs nothing of
+      // you, stays in its chat under Agents: "i can't afford to take a look at all agents" (the user, 12 Nov).
+      if (why === "agent wrote" && h.chat && unasked(h.chat)) why = "";
     }
     const follows = h.chat ? chats.follows(h.chat, all) : [];
     for (const thread of follows) followed.add(thread);
@@ -516,6 +519,12 @@ function drawnSteps(list: steps.PlanStep[], base: string, drawn: Map<string, ste
       ...(kids ? { kids: drawnSteps(kids, base, drawn, place) } : {}),
     };
   });
+}
+
+// Whether an agent's chat keeps out of the Inbox the turns nobody asked for (roster.ts, inbox).
+function unasked(chat: chats.Chat): boolean {
+  const inbox = chat.agent ? roster.find(chat.agent)?.inbox : undefined;
+  return inbox === "none" || (inbox === "needs" && Boolean(chat.noted));
 }
 
 // --- the pages ---------------------------------------------------------------------------------------------------------

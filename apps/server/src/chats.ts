@@ -53,6 +53,7 @@ export interface Chat {
   unsubscribed?: string[]; // those of its threads whose new messages wait rather than wake it (setSubscribed)
   seen?: number; // when the user last looked at it, in seconds, until 19 Oct: the inbox table keeps it since (inbox.ts)
   deleted?: string; // when the user deleted it (remove)
+  noted?: number; // when its agent said, in seconds, that the turn a script's message started needs nothing of the user (noted)
 }
 
 export class NoChat extends Error {}
@@ -129,7 +130,7 @@ const now = () => store.now();
 
 // --- the table -------------------------------------------------------------------------------------------------------
 
-const COLUMNS = ["id", "kind", "title", "created", "updated", "session", "issue", "folder", "cwd", "agent", "bare", "auto", "named", "from", "automation", "threads", "unsubscribed", "seen", "deleted"] as const;
+const COLUMNS = ["id", "kind", "title", "created", "updated", "session", "issue", "folder", "cwd", "agent", "bare", "auto", "named", "from", "automation", "threads", "unsubscribed", "seen", "deleted", "noted"] as const;
 
 const UPSERT = `insert into chats (${COLUMNS.map((c) => `"${c}"`).join(", ")})
   values (${COLUMNS.map((_, n) => `$${n + 1}`).join(", ")})
@@ -464,11 +465,29 @@ async function restartAs(chat: Chat, became: Partial<Chat>, runs: models.Pick, t
 
 // A script's message for the user (POST /api/agents/<name>/say): a new chat with the agent, whose first turn passes it
 // on. The panel shows the message only as who sent it (transcript.ts, PUSH); the agent's reply is what the user reads.
-export function push(agent: Agent, text: string, from: string): Promise<Chat> {
+export async function push(agent: Agent, text: string, from: string): Promise<Chat> {
   const who = from.replace(/["<>\n]/g, " ").trim().slice(0, 60) || "a script";
-  const message = `<desk-push from="${who}">\n${text.trim()}\n</desk-push>\n\n${who} sent this for the user. desk opens a chat with you for it: your ` +
+  let message = `<desk-push from="${who}">\n${text.trim()}\n</desk-push>\n\n${who} sent this for the user. desk opens a chat with you for it: your ` +
     "reply is the first thing the user reads, and they may answer you there. Tell them what matters in it, briefly.";
-  return agentChat(agent, message, { from: who });
+  const id = newId();
+  if (agent.inbox === "needs") message += fill(NEEDS, { id, port: String(PORT) });
+  return agentChat(agent, message, { id, from: who });
+}
+
+// An agent whose turns reach the Inbox only when they need the user (roster.ts, inbox) says so for each script's
+// message, with one call; a turn with none counts as needing them, so that nothing is hidden by a call forgotten.
+const NEEDS = "\n\nEnd this turn with one call saying whether the user must read it: " +
+  "curl -s \"http://127.0.0.1:{port}/api/chats/{id}/inbox\" --json '{\"needs\": false}' when nothing needs them " +
+  "(desk then shows the turn in its chat only), or '{\"needs\": true}' when they must decide " +
+  "something, which puts it in their Inbox.";
+
+// The agent's word on its turn (POST /api/chats/<id>/inbox): needs nothing, and the turn makes no Inbox row.
+export async function noted(id: string, needs: boolean): Promise<Chat> {
+  const chat = load(id);
+  if (needs) delete chat.noted;
+  else chat.noted = Date.now() / 1000;
+  await save(chat);
+  return chat;
 }
 
 // desk's agent chat on something that came in, started on its message, which files its issue in Triage from its first

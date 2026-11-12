@@ -14,6 +14,10 @@ export interface Agent {
   description: string; // its first sentence, for the composer's list
   model?: string; // none for "inherit"
   effort?: Effort; // which `claude --agent` leaves out, so desk passes it, as bin/coach does
+  // How a turn the user did not ask for reaches the Inbox, by `desk-inbox` in its front matter: none, never, as a PO's
+  // or a team lead's, whose news goes up the chain; needs, only when the turn says it needs the user, as the chief of
+  // staff's; all of them otherwise. "as a founder, i could only sometimes get down and see a small part of it" (12 Nov).
+  inbox?: "none" | "needs";
 }
 
 export function list(): Agent[] {
@@ -29,7 +33,8 @@ export function list(): Agent[] {
     const description = String(meta.description ?? "").split(/(?<=\.)\s/)[0];
     const model = typeof meta.model === "string" && meta.model !== "inherit" ? meta.model : undefined;
     const effort = EFFORTS.find((e) => e === meta.effort);
-    return [{ name, description, ...(model ? { model } : {}), ...(effort ? { effort } : {}) }];
+    const inbox = meta["desk-inbox"] === "none" || meta["desk-inbox"] === "needs" ? meta["desk-inbox"] : undefined;
+    return [{ name, description, ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(inbox ? { inbox } : {}) }];
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
 

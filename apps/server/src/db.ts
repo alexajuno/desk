@@ -143,7 +143,8 @@ create table if not exists chats ( -- desk's chats (chats.ts): each a session, a
   threads json, -- the Slack threads, DMs and mail threads it follows (chats.ts, follow)
   unsubscribed json, -- those whose new messages wait rather than wake it (chats.ts, setSubscribed)
   seen double precision,
-  deleted text -- when the user deleted it: out of sight, its row and transcript kept
+  deleted text, -- when the user deleted it: out of sight, its row and transcript kept
+  noted double precision -- when its agent said its last turn needs nothing of the user (chats.ts, noted)
 );
 drop table if exists tabs; -- the tabs desk's Chrome held for each session, which left desk on 8 Nov
 drop table if exists automations; -- what desk's automations last did, which left desk on 11 Nov for systemd's timers
@@ -321,6 +322,7 @@ create trigger ${table}_changed after update on ${table} when ${columns.map((c) 
 
 // Columns a table gained after its file was made, which create table if not exists leaves out: each added once.
 const ADDED: [table: string, column: string, kind: string][] = [
+  ["chats", "noted", "double precision"],
 ];
 function added(d: DatabaseSync) {
   for (const [table, column, kind] of ADDED) {
