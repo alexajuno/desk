@@ -504,6 +504,7 @@ export async function issuePageJson(all: Map<string, Issue>, slug: string) {
     trail: trail.map((t) => ({ slug: t.slug, title: t.title })),
     kids: treeJson(kidsOf(slug), kidsOf),
     progress: [direct.filter((k) => k.state === "done").length, direct.filter((k) => k.state !== "dropped").length],
+    screens: store.screens(slug),
     plan, plan_card: plan ? split(plan) : null, result, card, reviewing,
     context_html: toHtml(store.section(i, "Context"), `/issue/${slug}/f/`), // the chat's first message, folded
     session_kind: session.kind ?? null, live: talkOf(i),
@@ -814,6 +815,14 @@ export async function searchPage(q: string, kind = "") {
 export function issueFile(slug: string, name: string): string | null {
   if (!store.validSlug(slug)) return null;
   const dir = resolve(store.folder(slug)), path = resolve(dir, name);
+  if (!path.startsWith(dir + sep) || path.slice(dir.length + 1).includes(sep) || !isFile(path)) return null;
+  return path;
+}
+
+// A PNG of an issue's screens/ folder, by name.
+export function issueScreen(slug: string, name: string): string | null {
+  if (!store.validSlug(slug) || !name.endsWith(".png")) return null;
+  const dir = resolve(store.folder(slug), "screens"), path = resolve(dir, name);
   if (!path.startsWith(dir + sep) || path.slice(dir.length + 1).includes(sep) || !isFile(path)) return null;
   return path;
 }

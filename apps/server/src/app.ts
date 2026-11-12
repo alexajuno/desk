@@ -576,6 +576,13 @@ export async function create(): Promise<FastifyInstance> {
     return [".md", ".d2"].includes(extname(path)) ? web.index(reply) : web.sendFile(reply, path);
   });
 
+  // A screenshot of the issue's screens/ folder, before or after a UI change.
+  app.get("/issue/:slug/screens/:name", async (req: Req, reply) => {
+    const path = pages.issueScreen(req.params.slug, req.params.name);
+    if (!path) throw new HttpError(404, "Not Found");
+    return web.sendFile(reply, path);
+  });
+
   // A desktop notification was clicked: bring forward the browser window showing the tab, found by its title.
   app.post("/raise", async (req: Req) => {
     const title = field(req, "title", null);

@@ -86,7 +86,7 @@ export function asJson(i: Issue, full = false) {
   if (i.state === "done" && i.landed) data.landed = i.landed;
   if (i.lands) data.lands = JSON.parse(i.lands);
   if (i.plan_steps) data.plan_steps = briefSteps(JSON.parse(i.plan_steps));
-  if (full) Object.assign(data, { files: store.files(i.slug), body: i.body });
+  if (full) Object.assign(data, { files: store.files(i.slug), screens: store.screens(i.slug), body: i.body });
   return data;
 }
 

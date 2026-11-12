@@ -376,12 +376,38 @@ export function files(slug: string): string[] {
   }
 }
 
+// A screen a UI change touched, from the issue's screens/ folder (the muse lead's contract, 12 Nov): files named
+// <screen>-<width>-before.png and <screen>-<width>-after.png, paired by the name minus that last word. Only an
+// after is a new screen, only a before a removed one. No manifest: the folder is listed, in order of key, and no
+// folder means none.
+export interface Screen { key: string; before: string | null; after: string | null }
+const SCREEN = /^([a-z0-9]+(?:-[a-z0-9]+)*)-(before|after)\.png$/;
+export function screens(slug: string): Screen[] {
+  let names: string[];
+  try {
+    names = readdirSync(join(folder(slug), "screens"), { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name);
+  } catch {
+    return [];
+  }
+  const found = new Map<string, Screen>();
+  for (const name of names.sort()) {
+    const m = SCREEN.exec(name);
+    if (!m) continue;
+    const screen = found.get(m[1]) ?? { key: m[1], before: null, after: null };
+    screen[m[2] as "before" | "after"] = name;
+    found.set(m[1], screen);
+  }
+  return [...found.values()];
+}
+
 // When anything of the issue last changed, in seconds: its row's last save, or a file of its folder.
 export function changed(i: Issue): number {
   let latest = Number(i.updated) || 0;
   try {
     for (const e of readdirSync(folder(i.slug), { withFileTypes: true }))
       if (e.isFile()) latest = Math.max(latest, statSync(join(folder(i.slug), e.name)).mtimeMs / 1000);
+    for (const e of readdirSync(join(folder(i.slug), "screens"), { withFileTypes: true }))
+      if (e.isFile()) latest = Math.max(latest, statSync(join(folder(i.slug), "screens", e.name)).mtimeMs / 1000);
   } catch {
     // a folder gone
   }
