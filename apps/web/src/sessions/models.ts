@@ -2,6 +2,7 @@
 // the context at its foot, as numbers only (the user, 17 Oct: "i kinda hate the warning stuff. just gimme the number").
 // The server answers each from what it last heard from Claude Code, or seat, at once (models.ts and seat.ts there).
 import { reason } from "../api/http";
+import { pools, readings } from "../frame/pool";
 import { meters, seats } from "../frame/seat";
 import { closeMenu, openMenu, type MenuItem } from "../ui/menu";
 import { toast } from "../ui/toast";
@@ -60,13 +61,13 @@ type Pick = (set: { model?: string; effort?: string; picking?: boolean }, shown?
 // The menu under the chip, claude.ai's: the models, then one Effort row that opens the efforts the current model takes
 // (so the menu stays one short list, the user, 8 Nov: "not have effort clutters the bar making it that long"), then the
 // usage: the live profile by name, as seat says, its own numbers, a plan's 5-hour and Week or api's
-// credits, as the window's bar shows them, and how full the session's context is. A phone has no bar, so this is where
+// credits, pool's room for more sessions, as the window's bar shows them, and how full the session's context is. A phone has no bar, so this is where
 // it reads them.
 export function runsMenu(anchor: Element, session: string, runs: Runs, pick: Pick) {
   openMenu({
     anchor, className: "runs-menu",
     items: async () => {
-      const [list, , context] = await Promise.all([loadModels().catch((e) => (toast((e as Error).message), [] as Model[])), seats.load(),
+      const [list, , , context] = await Promise.all([loadModels().catch((e) => (toast((e as Error).message), [] as Model[])), seats.load(), pools.load(),
         loadContext(session).catch(() => null)]);
       const now = list.find((m) => m.value === runs.model || m.name === runs.name);
       const fresh = runs.fresh; // nothing sent yet, so nothing is cached, and Haiku can still pick
@@ -82,6 +83,7 @@ export function runsMenu(anchor: Element, session: string, runs: Runs, pick: Pic
         items.push({ label: `Profile · ${live.name}`, hint: seat?.auto ? "Auto switch on" : undefined, group: 3, heading: "Usage", info: true });
         for (const m of meters(live)) items.push({ label: `${m.word} · ${m.text}`, hint: m.about, group: 3, heading: "Usage", info: true });
       }
+      if (pools.pool) for (const r of readings(pools.pool)) items.push({ label: `Pool ${r.word.toLowerCase()} · ${r.text}`, hint: r.about, group: 3, heading: "Usage", info: true });
       if (context) items.push({ label: `Context · ${Math.round(context.percent)}%`, hint: `${tokens(context.tokens)} of ${tokens(context.max)}`, group: 3, heading: "Usage", info: true });
       return items;
     },
@@ -103,4 +105,4 @@ async function effortMenu(anchor: Element, session: string, runs: Runs, pick: Pi
 }
 
 // Fetched ahead when the pointer nears the chip, so the menu opens at once.
-export const warm = () => void Promise.all([loadModels().catch(() => {}), seats.load()]);
+export const warm = () => void Promise.all([loadModels().catch(() => {}), seats.load(), pools.load()]);
