@@ -53,6 +53,14 @@ function drag(e: PointerEvent<HTMLDivElement>) {
   e.preventDefault();
 }
 
+// The reply box takes the cursor once the half has gone: where the half takes the chat's place (frame/oneScreen.ts) the
+// box is display: none until React has removed the half, and a focus before that does nothing.
+function focusComposer() {
+  const focus = () => document.querySelector<HTMLElement>(".dock .composer-input")?.focus();
+  focus();
+  requestAnimationFrame(focus);
+}
+
 // Ctrl `, as VS Code's, Ctrl ⇧ S and Ctrl ⇧ G, VS Code's for its changes: the half of the chat in the middle open on its
 // terminal, its issue's steps or its Changes, or hidden when it shows that one, the reply box taking the cursor back.
 // False when no chat is there, and for the steps and the Changes where their button is not in the chat's head (Dock.tsx), so that the key goes on
@@ -64,7 +72,7 @@ export function toggleHalf(view: View): boolean {
   const open = dock.halves[dock.session] === view;
   const inside = document.activeElement?.closest(".half");
   dock.setHalf(dock.session, open ? null : view, true);
-  if (open && inside) document.querySelector<HTMLElement>(".dock .composer-input")?.focus();
+  if (open && inside) focusComposer();
   return true;
 }
 
@@ -73,6 +81,6 @@ export function toggleHalf(view: View): boolean {
 export function showChat(): boolean {
   if (!dock.center || !dock.session) return false;
   if (dock.halves[dock.session]) dock.setHalf(dock.session, null, true);
-  document.querySelector<HTMLElement>(".dock .composer-input")?.focus();
+  focusComposer();
   return true;
 }
