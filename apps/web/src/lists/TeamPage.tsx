@@ -9,11 +9,11 @@ import { useParams } from "react-router";
 import { post, reason } from "../api/http";
 import { usePage } from "../api/page";
 import { go, Go } from "../app/nav";
-import { Description } from "../editor/Description";
 import { Bar } from "../frame/Bar";
 import { Row, Section, Switch, TextField } from "../settings/SettingsPage";
 import { reloadPages } from "../store/ui";
 import { GLYPH } from "../ui/icons";
+import { Brief } from "./Brief";
 import { toast } from "../ui/toast";
 
 interface TeamData {
@@ -83,11 +83,7 @@ const TeamOverview = observer(function TeamOverview({ slug }: { slug: string }) 
                 <TextField id="team-identifier" value={pr.slug} clean={identifier} save={(t) => setIdentifier(pr.slug, t)} />
               </Row>
             </Section>
-            <Section title="Description" about="What the team is for">
-              <li className="set-body">
-                <Description body={pr.body} html={pr.body_html} save={(t) => setTeam(pr.slug, "body", t)} />
-              </li>
-            </Section>
+            <Brief body={pr.body} html={pr.body_html} drafter="The chief of staff" save={(t) => setTeam(pr.slug, "body", t)} />
             <Section title="Status">
               <Row id="team-archived" title="Archived" about="Out of Your teams, with its issues and projects kept">
                 <Switch id="team-archived" on={pr.state === "archived"} change={(on) => setTeam(pr.slug, "state", on ? "archived" : "active")} />

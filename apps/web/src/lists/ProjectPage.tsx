@@ -1,12 +1,12 @@
 // A project's page, Linear's (measured on linear.app on 20 Oct, its muse and imagenhub projects): its name in the top
-// bar, and under it tabs, each a page of its own address: Overview, Activity and Issues. Overview (/project/<slug>) holds the name and the description,
+// bar, and under it tabs, each a page of its own address: Overview, Activity and Issues. Overview (/project/<slug>) holds the name and the brief (lists/Brief.tsx),
 // both edited where they are, and its Properties as a row of chips: its status, its team, and its start and target
 // dates, Linear's "Apr 21st → Target date", each opening Linear's date picker. A target date passed shows red. Issues
 // (/project/<slug>/issues) holds its issues by status, with the same Filter and Display as the Issues tabs, and a
 // group's + files a new issue in the project. Under the description, its milestones, Linear's: in their order, which
 // you drag, each with its diamond, name, description, target date and how far along it is, the current one yellow.
 // Over the description, as Linear's, its latest update, or a box to write the first; Activity (/project/<slug>/activity)
-// holds Linear's composer, prefilled with the draft the pm agent left when it judged the project At risk or Off track
+// holds Linear's composer, prefilled with the draft the po agent left when it judged the project At risk or Off track
 // (the server's updates.ts), and every update and change, newest first, by month.
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -14,7 +14,6 @@ import { useParams } from "react-router";
 import { post, reason } from "../api/http";
 import { usePage } from "../api/page";
 import { Go } from "../app/nav";
-import { Description } from "../editor/Description";
 import { Bar } from "../frame/Bar";
 import { projectStatusMenu, PROJECT_STATUS_NAMES, teamPicker } from "../issues/menus";
 import { Title } from "../issues/IssueView";
@@ -24,6 +23,7 @@ import { GLYPH, HealthIcon, MilestoneIcon, ProjectStatusIcon } from "../ui/icons
 import { openMenu, toggled } from "../ui/menu";
 import { keyOf } from "../lib/keys";
 import { toast } from "../ui/toast";
+import { Brief } from "./Brief";
 import { Listing, Tools, type ListData } from "./parts";
 import { useList } from "./useList";
 
@@ -156,8 +156,7 @@ const ProjectOverview = observer(function ProjectOverview({ slug }: { slug: stri
               <ProjectChips p={pr} set={(field, value) => setProject(slug, field, value)} />
             </div>
             <LatestUpdate slug={slug} activity={data!.activity} />
-            <h3>Description</h3>
-            <Description body={pr.body} html={pr.body_html} save={(t) => setProject(slug, "body", t)} />
+            <Brief body={pr.body} html={pr.body_html} drafter="The PO" save={(t) => setProject(slug, "body", t)} />
             <Milestones slug={slug} list={data!.milestones} />
           </div>
         )}
@@ -202,7 +201,7 @@ function changeText(e: Entry): string {
 }
 
 // Linear's composer on Activity: the health chip, the text, the progress since the last update, and Post update. A draft
-// the pm agent wrote fills it.
+// the po agent wrote fills it.
 function Composer({ slug, data }: { slug: string; data: ProjectData }) {
   const draft = data.activity.find((e) => e.kind === "draft");
   const [health, setHealth] = useState(draft?.health ?? "on_track");
@@ -227,7 +226,7 @@ function Composer({ slug, data }: { slug: string; data: ProjectData }) {
           onClick={(e) => { if (!toggled(e.currentTarget)) openMenu({ anchor: e.currentTarget, items: () => HEALTHS.map(([h, label]) => ({ icon: <HealthIcon health={h} />, label, current: h === health, run: () => setHealth(h) })) }); }}>
           <HealthIcon health={health} />{HEALTHS.find(([h]) => h === health)?.[1]}
         </button>
-        {draft && <span className="muted draft-tag">Draft by pm, {draft.at_short}</span>}
+        {draft && <span className="muted draft-tag">Draft by po, {draft.at_short}</span>}
       </div>
       <textarea className="update-text" placeholder="Write a project update…" value={body} rows={4}
         onChange={(e) => setBody(e.target.value)}
