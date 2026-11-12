@@ -8,6 +8,7 @@ import * as auto from "./auto.ts";
 import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
 import { ISSUES_DIR } from "./config.ts";
+import * as events from "./events.ts";
 import * as fields from "./fields.ts";
 import * as store from "./issues.ts";
 import { byRank, CLOSED, type Issue } from "./issues.ts";
@@ -664,6 +665,31 @@ const named = async (milestones: projects.Milestone[] = []): Promise<views.Named
 export async function teamPage(slug: string) {
   const t = await loadTeam(slug);
   return { team: { slug: t.slug, title: t.title, state: t.state, body: t.body, body_html: toHtml(t.body) } };
+}
+
+// An agent's page (/agent/<name>): who it is, its chats with no issue, the one at work first and then the one that moved
+// last, each by its subject, and for a role of the company the events it owns, newest first, with each topic's last
+// gate: "i also need to be able to jump to any session/agent chat to check and learn how is it doing" (the user, 12 Nov).
+const TOPICS: Record<string, string> = { po: "project:", "team-lead": "team:", "chief-of-staff": "company" };
+export async function agentPage(name: string) {
+  const agent = roster.find(name);
+  if (!agent) throw new HttpError(404, `No agent ${name} in ~/.claude/agents.`);
+  const all = await store.shown();
+  await readNames();
+  const table = sessions.refresh(), unread = inbox.unreadSessions();
+  const moved = (h: Held) => Math.max(h.chat ? chats.movedAt(h.chat) : 0, (table.get(h.session)?.moved ?? 0) * 1000);
+  const mine = held(all).filter((h) => !h.issue && h.chat?.agent === name)
+    .sort((a, b) => Number(turns.working(b.session)) - Number(turns.working(a.session)) || moved(b) - moved(a));
+  const prefix = TOPICS[name];
+  const owned = prefix ? (await events.list(0, "", 1000)).filter((e) => e.topic.startsWith(prefix)).slice(-50).reverse() : [];
+  const gates = prefix ? (await events.cursors()).filter((c) => c.topic.startsWith(prefix)) : [];
+  return {
+    name, description: agent.description, inbox: agent.inbox ?? "all",
+    chats: mine.map((h) => ({ session: h.session, title: chatTitle(h.chat!), subject: chats.subjectOf(h.chat!), working: turns.working(h.session),
+      unread: unread.has(h.session), moved_short: moved(h) ? shortDate(new Date(moved(h)).toISOString()) : "" })),
+    events: owned.map((e) => ({ ...e, subject: subjectTitle(e.topic.split(":")[1] ?? "company"), at_short: shortDate(e.at) })),
+    gates: gates.map((g) => ({ ...g, subject: subjectTitle(g.topic.split(":")[1] ?? "company") })),
+  };
 }
 
 export async function teamsPage() {

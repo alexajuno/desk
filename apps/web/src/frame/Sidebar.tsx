@@ -203,8 +203,11 @@ export const Sidebar = observer(function Sidebar() {
           const open = !folded.has(`agent:${agent}`);
           return (
             <div key={agent} className="nav-team-group">
+              {/* Its name opens its page; the rest of the row folds its chats */}
               <button className="nav-team" type="button" aria-expanded={open} onClick={() => toggle(`agent:${agent}`)} title={`${agent}'s chats`}>
-                {GLYPH.chat}<span className="nav-title">{agent}</span>{TRIANGLE}
+                {GLYPH.chat}
+                <Go className="nav-agent" to={`/agent/${agent}`} onClick={(e) => e.stopPropagation()} title={`Open ${agent}'s page`}>{agent}</Go>
+                {TRIANGLE}
               </button>
               {open && rows.map((c) => chatRow(c, false, true))}
             </div>
