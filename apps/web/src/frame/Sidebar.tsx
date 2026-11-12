@@ -91,13 +91,6 @@ export function chatKey(e: KeyboardEvent): boolean {
   return true;
 }
 
-// The agents' chats, by agent, in the order of their newest.
-function byAgent(rows: ChatRow[]): Map<string, ChatRow[]> {
-  const out = new Map<string, ChatRow[]>();
-  for (const c of rows) if (c.agent) out.set(c.agent, [...(out.get(c.agent) ?? []), c]);
-  return out;
-}
-
 // The sections folded by a click on their label, as Linear's sidebar sections fold, kept in localStorage.sideFolded.
 function useFolded(): [Set<string>, (name: string) => void] {
   const [folded, setFolded] = useState<Set<string>>(() => new Set(JSON.parse(localStorage.sideFolded ?? "[]")));
@@ -132,16 +125,18 @@ export const Sidebar = observer(function Sidebar() {
   // working. "i mark it auto til done already so i don't have to care about that chat in progress" (the user, 1 Nov): at
   // each stop Auto waits on, the icon goes and the dot comes. It shows no dot of its own while it works: its issue's In
   // progress icon says so ("not necessary", the user, 25 Oct). One with an issue opens the issue, where its chat docks,
-  // and goes by the issue's title.
-  const chatRow = (c: ChatRow, pinned: boolean, sub = false) => {
+  // and goes by the issue's title. An agent's chat with no issue goes by its subject, with the agent's name as a faint tag
+  // after it, in Chats like any other chat ("just list the sessions like normal chats pls", the user, 12 Nov).
+  const chatRow = (c: ChatRow, pinned: boolean) => {
     const unread = issues.inbox.get(c.session)?.read === null;
     return (
-      <Go key={c.session} className={`nav-item${sub ? " nav-sub" : ""}${c.issue ? at(`/issue/${c.issue.slug}`) : ""}${at(`/sessions/${c.session}`)}`}
+      <Go key={c.session} className={`nav-item${c.issue ? at(`/issue/${c.issue.slug}`) : ""}${at(`/sessions/${c.session}`)}`}
         to={c.issue ? `/issue/${c.issue.slug}` : `/sessions/${c.session}`} data-chat={c.session}
         title={c.auto ? "Auto: goes on without you" : c.working ? "Working" : unread ? "Said something you have not read" : c.title}
         onContextMenu={(e) => { e.preventDefault(); chatMenu(c, pinned, { x: e.clientX, y: e.clientY }); }}>
         {c.issue ? <StateIcon state={issues.bySlug.get(c.issue.slug)?.state ?? c.issue.state} /> : <Ring />}
         <span className="nav-title">{c.title}</span>
+        {c.agent && <span className="nav-agent-tag">{c.agent}</span>}
         {c.auto ? <span className="auto-on" aria-label="Auto">{GLYPH.auto}</span>
           : !c.working && unread && <span className="unread" aria-label="Unread" />}
       </Go>
@@ -200,25 +195,7 @@ export const Sidebar = observer(function Sidebar() {
       <Go className={`nav-item${at("/events")}`} to="/events" title="Events: what the company's agents are told">
         {GLYPH.steps}Events
       </Go>
-      {/* The agents' chats with no issue, under each agent, the one that moved last first: "agent chats grouped and titled
-          by role" (the issue "Make the company of agents visible in desk", 12 Nov). Each folds as a team does. */}
-      {d && byAgent(d.chats).size > 0 && <Fold name="Agents" folded={folded} toggle={toggle}>
-        {[...byAgent(d.chats)].map(([agent, rows]) => {
-          const open = !folded.has(`agent:${agent}`);
-          return (
-            <div key={agent} className="nav-team-group">
-              {/* Its name opens its page; the rest of the row folds its chats */}
-              <button className="nav-team" type="button" aria-expanded={open} onClick={() => toggle(`agent:${agent}`)} title={`${agent}'s chats`}>
-                {GLYPH.chat}
-                <Go className="nav-agent" to={`/agent/${agent}`} onClick={(e) => e.stopPropagation()} title={`Open ${agent}'s page`}>{agent}</Go>
-                {TRIANGLE}
-              </button>
-              {open && rows.map((c) => chatRow(c, false, true))}
-            </div>
-          );
-        })}
-      </Fold>}
-      {d && d.chats.some((c) => !c.agent) && <Fold name="Chats" folded={folded} toggle={toggle}>{d.chats.filter((c) => !c.agent).map((c) => chatRow(c, false))}</Fold>}
+      {d && d.chats.length > 0 && <Fold name="Chats" folded={folded} toggle={toggle}>{d.chats.map((c) => chatRow(c, false))}</Fold>}
       {/* The foot stays at the sidebar's bottom while the chats scroll under it ("sticky to the bottom", the user, 28
           Oct), holding the Help menu's ?. It shows only on a phone, which has no window bar to hold the ? (phone.css). */}
       <div className="side-foot">
