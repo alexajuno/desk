@@ -1817,5 +1817,5 @@ button.nav-team[aria-expanded="false"] > svg:last-child { transform: none; }
 .agent-page .agent-empty { padding: 4px 16px; }
 .agent-page .agent-line { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-page .agent-gate .title { flex: none; max-width: 40%; }
-.nav-team .nav-agent { flex: 1; min-width: 0; color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-team .nav-agent { flex: 1; min-width: 0; text-align: left; color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-team .nav-agent:hover { text-decoration: underline; }

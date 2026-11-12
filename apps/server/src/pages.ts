@@ -689,7 +689,7 @@ export async function agentPage(name: string) {
     name, description: agent.description, inbox: agent.inbox ?? "all",
     chats: mine.map((h) => ({ session: h.session, title: chatTitle(h.chat!), subject: chats.subjectOf(h.chat!), working: turns.working(h.session),
       unread: unread.has(h.session), moved_short: moved(h) ? shortDate(new Date(moved(h)).toISOString()) : "" })),
-    events: owned.map((e) => ({ ...e, subject: subjectTitle(e.topic.split(":")[1] ?? "company"), at_short: shortDate(e.at) })),
+    events: owned.map((e) => ({ ...e, line: e.line.replace(/ \(https?:[^)]*\)/g, ""), subject: subjectTitle(e.topic.split(":")[1] ?? "company"), at_short: shortDate(e.at) })),
     gates: gates.map((g) => ({ ...g, subject: subjectTitle(g.topic.split(":")[1] ?? "company") })),
   };
 }
