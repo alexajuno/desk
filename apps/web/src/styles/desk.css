@@ -1770,7 +1770,8 @@ button.set-pick svg { color: var(--text-3); }
 .brief p.brief-none { color: var(--text-3); }
 .brief-sec { margin-top: 16px; }
 .brief-sec h4 { margin: 0 0 2px; font: 500 13px/20px var(--font); color: var(--text-1); }
-.brief-sec .body { min-height: 0; margin: 0; font-size: 14px; line-height: 22px; }
+.brief-sec .description.ProseMirror { min-height: 0; margin: 0; }
+.brief-sec .body { font-size: 14px; line-height: 22px; }
 .brief-sec .body > :first-child { margin-top: 0; } .brief-sec .body > :last-child { margin-bottom: 0; }
 .brief-sec.unset .body { color: var(--text-4); }
 .update-text { display: block; width: 100%; box-sizing: border-box; margin: 12px 0 8px; padding: 0; border: 0; background: none; resize: vertical;
