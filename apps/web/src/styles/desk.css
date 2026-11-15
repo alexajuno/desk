@@ -1005,6 +1005,22 @@ button.primary:disabled, button.primary:disabled:hover { background: var(--btn-p
    chat pill, which sits just above the bar and drew over its last row, and Auto switch's box always shown, since it is a
    setting rather than a value to filter by, as the mockup the user picked drew it (2 Nov). */
 .menu.profiles { z-index: 16; width: 300px; } .menu.profiles li .check { visibility: visible; }
+/* Every Claude Code session on the machine, from the window bar's Pool item (frame/poolSessions.tsx): over the corner's
+   chat pill as seat's profiles are, a row of 44px per session as a menu row with a second line, its memory and age as
+   a menu row's shortcuts, Close a small ghost button, and its labels as small pills in the second line. */
+.menu.pool-sessions { z-index: 16; width: 480px; }
+.menu.pool-sessions ul { max-height: min(480px, 60vh); overflow: auto; padding-top: 4px; }
+.menu.pool-sessions li.heading span { margin-left: 6px; color: var(--text-4); font-variant-numeric: tabular-nums; }
+.menu.pool-sessions li.pool-session { height: 44px; cursor: default; }
+.menu.pool-sessions li.pool-session:not(.outside) { cursor: pointer; }
+.menu.pool-sessions li.pool-session:not(.outside):hover { background: var(--bg-pop-on); }
+.menu.pool-sessions li .name { min-width: 0; }
+.menu.pool-sessions li .name small { white-space: nowrap; }
+.menu.pool-sessions li .name small.pills { display: flex; gap: 4px; align-items: center; overflow: hidden; }
+.menu.pool-sessions li .shortcut { flex: none; font-variant-numeric: tabular-nums; }
+.menu.pool-sessions li .shortcut.age { min-width: 40px; }
+.pool-label { flex: none; display: inline-flex; align-items: center; height: 16px; padding: 0 5px; border: 0.5px solid var(--border-2);
+              border-radius: 9999px; font-size: 11px; line-height: 1; color: var(--text-3); }
 
 /* Linear's command menu, as O then T, P and I open it, measured on linear.app on 2026-10-21 (an issue page, dark and light,
    at 2x): 720px wide, centred, 106px down an 815px window (taken as 13vh: not checked at another height), with no

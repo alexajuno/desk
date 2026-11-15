@@ -6,8 +6,8 @@
 // (pool.ts), then seat's, its live profile by name and that profile's own numbers, each after its grey word, a plan's
 // 5-hour and Week or api's credits left ("A", the user, 2 Nov, on three mockups, over every profile's numbers and one
 // number each). seat's item opens the profiles, each with its numbers, to make one live, and Auto switch, seat's own
-// switching; pool's opens nothing, so it is no button. Neither has a drop-down icon, which made the numbers look like
-// the choice ("there is no dropdown right?", the user, 15 Nov). desk asks the server again each minute while the page
+// switching; pool's opens every Claude Code session on the machine (poolSessions.tsx). Neither has a drop-down icon,
+// which made the numbers look like the choice ("there is no dropdown right?", the user, 15 Nov). desk asks the server again each minute while the page
 // is shown, and the server reads seat at most each half minute (seat.ts there). A phone has no bar (phone.css): its
 // model menu shows the live profile and pool's room (sessions/models.ts).
 import { observer } from "mobx-react-lite";
@@ -16,6 +16,7 @@ import { Gauge } from "../sessions/Dock";
 import { openMenu, toggled, type MenuItem } from "../ui/menu";
 import { HelpButton } from "./help";
 import { pools, readings, type Pool } from "./pool";
+import { openSessions } from "./poolSessions";
 import { dollars, meters, seats, type Profile, type Window } from "./seat";
 
 export const StatusBar = observer(function StatusBar() {
@@ -36,10 +37,10 @@ export const StatusBar = observer(function StatusBar() {
     <div className="status-bar">
       <HelpButton />
       {pools.pool && (
-        <span className="status-item">
+        <button className="status-item" type="button" title="Every Claude Code session on this machine" onClick={(e) => void openSessions(e.currentTarget)}>
           <span className="name">Pool</span>
           {pools.old ? <NoReading at={pools.at} /> : <Room p={pools.pool} />}
-        </span>
+        </button>
       )}
       {live && (
         <button className="status-item" type="button" title="Switch profile" onClick={(e) => openProfiles(e.currentTarget)}>
