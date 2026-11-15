@@ -57,6 +57,9 @@
   .composer-foot:has(.start-in) .runs .effort { display: none; }
   /* and Manual or Auto waits for its first message, where Auto is picked in its chip (Dock.tsx, Mode) */
   .composer-foot:has(.start-in) .mode { display: none; }
+  /* A chat's labels, the icon alone: the foot is full, and the label menu lists them (Dock.tsx, Labels). */
+  .composer-foot .labels > span { display: none; }
+  .composer-foot .labels { width: 28px; padding: 0; justify-content: center; border-radius: 50%; }
   /* The context and the week stay in the model menu: with them the foot ran 465px in its 359 at 412 wide (31 Oct). */
   .composer-foot .used { display: none; }
   /* A phone's Chrome shows a notification only from a service worker, which desk has not; the line offering them

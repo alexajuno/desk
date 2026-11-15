@@ -73,6 +73,7 @@ export interface Chat {
   automation: string | null; // the automation whose run it was, while desk ran automations (until 11 Nov)
   deleted: string | null; // when the user deleted it: out of sight
   threads?: string[] | null; // the Slack and mail threads it follows (the server's chats.ts), whose Claude's drafts open in its box (sessions/YourReply.tsx)
+  labels?: Record<string, string> | null; // the labels the user or its agent put on it, for the pool's rules (sessions/labels.ts)
 }
 
 // A row of the Inbox (the server's inbox.ts): what a session last did for you, or an issue in Triage with no chat to
