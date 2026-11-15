@@ -26,6 +26,7 @@ import { closeViewer, openNearest, openPicture, stepViewer, viewerOpen } from ".
 import { commentKey, dropPick } from "../sessions/Changes";
 import { arrange, detailsKey, Dock, focusComposer, newSession, openSession } from "../sessions/Dock";
 import { ease, glide, jump, letGo, LINE } from "../sessions/glide";
+import { stepMessage } from "../sessions/ChatNav";
 import { showChat, toggleHalf } from "../sessions/Half";
 import { Catcher } from "../search/catcher";
 import { openSearch, search, SearchHost } from "../search/SearchBox";
@@ -224,6 +225,11 @@ function onKeyDown(e: KeyboardEvent) {
   if (chatKey(e)) { e.preventDefault(); return; }
   // ] on an issue's chat in the middle: its details, under its head.
   if (detailsKey(e)) { e.preventDefault(); return; }
+  // } and {, vim's next and previous paragraph: the chat to your next or previous message (ChatNav.tsx).
+  if (e.key === "{" || e.key === "}") {
+    const view = chatView();
+    if (view) { stepMessage(view, e.key === "}" ? 1 : -1); e.preventDefault(); return; }
+  }
 
   const focused = focusedRow();
   // Linear's Shift ↑ ↓: the selection grows from the row in focus, a row at a time.
