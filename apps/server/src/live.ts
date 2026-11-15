@@ -288,7 +288,6 @@ function content(m: Sent): hosted.Content {
 // one when you cancelled it: "300k is kinda a hard cap without caring what's going on" (the user, 30 Oct). This one stays, as
 // the budget plan leans on it; a break in the work compacts a chat as its turn ends instead (compact.ts).
 const AWAY = 3600; // seconds since the chat's last turn ended
-const FRONT_DOOR = "chief-of-staff"; // the agent a new chat's first words go to, when they name none
 const OVER = 100_000; // tokens a chat holds for coming back to compact it
 
 // Only a message you type, between turns: not a command of your own, nor one sent to the turn running now.
@@ -306,20 +305,20 @@ export async function send(id: string, sent: Sent): Promise<{ queued: boolean }>
   if (switches(m.text ?? "")) throw new Error("/clear starts a new session, which this chat can’t follow: start a new chat instead.");
   m.text = uploads.attach(id, m.text ?? "", files);
   // A new chat's first message: @name as its first words makes it that agent's (chats.ts, becomeAgent), and the chip
-  // set to Chat makes it bare (becomeBare). With neither, the words go to the chief of staff, the company's front door
-  // ("communicate through one agent only", the user, 12 Nov): it routes work down to a team lead. @desk keeps desk's
-  // own agent, which works in a folder the user picked too, and a /command stays where it is typed.
+  // set to Chat makes it bare (becomeBare). With neither, the words go to a plain chat too ("move to plain chat",
+  // the user, 15 Nov, once he retired the chief of staff and the company of agents). @desk keeps desk's own agent,
+  // which works in a folder the user picked too, and a /command stays where it is typed.
   const chat = chats.agentChatOf(id), fresh = chat && chats.empty(chat);
   const tag = fresh ? /^@([\w.-]+)(?:\s|$)/.exec(m.text.trim()) : null;
-  const door = fresh && !tag && !chat.cwd && m.as !== "chat" && !m.text.trim().startsWith("/");
-  const agent = tag ? (tag[1] === "desk" ? null : roster.find(tag[1])) : door ? roster.find(FRONT_DOOR) : null;
+  const plain = fresh && !tag && !chat.cwd && !m.text.trim().startsWith("/");
+  const agent = tag && tag[1] !== "desk" ? roster.find(tag[1]) : null;
   if (agent) {
     await chats.becomeAgent(chat!, agent, content(m));
     moved([id]);
     return { queued: false };
   }
   if (fresh) await chats.pickFirst(chat!, m.text);
-  if (fresh && m.as === "chat") {
+  if (fresh && (m.as === "chat" || plain)) {
     await chats.becomeBare(chat!, content(m));
     moved([id]);
     return { queued: false };
