@@ -115,9 +115,6 @@ const isDir = (path: string) => existsSync(path) && statSync(path).isDirectory()
 
 async function apply(i: Issue, fields: Record<string, string | null>) {
   if (fields.state === "planning") fields.state = "running"; // the name the In progress state had before 15 Oct
-  // In review left on 15 Nov: a chat started before then still ends its turns on it, with its lands, which counts as
-  // they always meant, the issue staying In progress.
-  if (fields.state === "review") delete fields.state;
   for (const [name, allowed] of [["priority", store.PRIORITIES], ["state", store.STATES]] as const)
     if (name in fields && !allowed.includes(fields[name] as string)) throw new HttpError(422, `${name} must be one of: ${allowed.join(", ")}`);
   if (fields.state === "landing" && i.state !== "landing") throw new HttpError(422, "Only Approve lands an issue: the user presses it in desk.");
