@@ -34,7 +34,7 @@ Where they disagree, `desk-ui` beats `linear-ui`, and `apps/web/src/styles/desk.
 
 - There is one search, a box over the page you are on, with a tab per kind and Chats first, not Linear's search page (`search/SearchBox.tsx`): "wanna search for sessions, usually the most" (the user, 1 Nov).
 - An issue's project and milestone are links, not pickers, and Shift P and Shift M change them: "honestly i never edit project" (the user, 29 Oct). An empty one still opens its picker.
-- An issue's action row, over Properties, adds Open chat, and ends in the step (Start, Go, Approve), the one primary button (`Actions` in `issues/IssueView.tsx`).
+- An issue's action row, over Properties, adds Open chat, and ends in the step (Start, Approve), the one primary button (`Actions` in `issues/IssueView.tsx`).
 - An issue has no "7 / 187" walker: "i find myself not using that at all" (the user, 28 Oct). The user walks issues through the Inbox.
 - I is Open chat, a key Linear doesn't have.
 - Where no top bar names an issue's parents, as in a chat's details or the Inbox, a line over its title does (`.issue-parents`).
