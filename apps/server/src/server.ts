@@ -4,7 +4,6 @@
 import v8 from "node:v8";
 import { runInNewContext } from "node:vm";
 import { create } from "./app.ts";
-import * as auto from "./auto.ts";
 import * as chats from "./chats.ts";
 import { CONNECT, PORT, TEST } from "./config.ts";
 import * as db from "./db.ts";
@@ -48,7 +47,6 @@ await inbox.load();
 await web.build();
 const app = await create();
 await sync.start();
-auto.start(); // Auto says next for the user as a turn ends
 await wakes.start(); // a followed thread's new messages wake its chat, each minute, on a test desk's made-up ones too
 // Once a host's code lands, a host of it starts beside the older one, at once, so that no new chat waits for its start
 // (1 Nov: "i start a new chat from ctrl shift o and there was a few seconds delay"); the older one quits once it holds

@@ -25,7 +25,6 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { WebSocket } from "ws";
 import * as agents from "./agents.ts";
-import * as auto from "./auto.ts";
 import * as chats from "./chats.ts";
 import { HOME } from "./config.ts";
 import * as hosted from "./hosted.ts";
@@ -66,7 +65,6 @@ interface Meta {
   chat: boolean;
   agent: string | null; // the agent a chat is with
   bare: boolean; // a chat with no agent and no desk prompt (chats.ts)
-  auto: boolean; // Auto in its composer, rather than Manual (chats.ts, setAuto)
   picked: boolean; // a new chat's folder, picked in its composer (chats.ts, startIn)
   runs: models.Shown & { fresh: boolean; picking: boolean }; // the model and effort, for the composer's chip; fresh: the first message can still pick them (chats.ts, canPick); picking: it will (picksFirst)
   usage: ReturnType<typeof models.outright>; // the context, the 5 hours and the week, shown outright in the composer
@@ -85,7 +83,7 @@ export async function meta(id: string): Promise<Meta> {
   const cwd = (chat && (!row.cwd || row.kind === "host") ? chats.runsIn(chat) : row.cwd ?? transcript.cwdOf(id)) ?? "";
   const { chatTitleOf, titleOf } = await import("./sessions.ts");
   return {
-    id, cwd, folder: tilde(cwd), chat: Boolean(chat), agent: chat?.agent ?? null, bare: Boolean(chat?.bare), auto: Boolean(chat?.auto),
+    id, cwd, folder: tilde(cwd), chat: Boolean(chat), agent: chat?.agent ?? null, bare: Boolean(chat?.bare),
     picked: Boolean(chat?.cwd && !chat.issue && !chat.agent && !chat.bare), // a bound chat's cwd is its issue's folder
     // A bare chat by the title the sidebar's Chats give it, not by the name desk started its session with; any chat by
     // the user's own title.
@@ -279,24 +277,6 @@ function content(m: Sent): hosted.Content {
     ...(m.text.trim() ? [{ type: "text", text: m.text }] : [])];
 }
 
-// Coming back to a long chat compacts it before your message, so that your message and every reply after it re-read a
-// short context rather than the whole conversation (the user, 28 Oct, on the issue "Compact a desk chat when you come
-// back after an hour or it passes 300k"). After an hour away the prompt cache, which desk's sessions keep for an hour,
-// has expired, and the whole context would be written to it again anyway. Until 30 Oct any message to a chat over 300k
-// compacted it too, which put a compaction of about 76 s in front of a message just typed, and asked again on the next
-// one when you cancelled it: "300k is kinda a hard cap without caring what's going on" (the user, 30 Oct). This one stays, as
-// the budget plan leans on it; a break in the work compacts a chat as its turn ends instead (compact.ts).
-const AWAY = 3600; // seconds since the chat's last turn ended
-const OVER = 100_000; // tokens a chat holds for coming back to compact it
-
-// Only a message you type, between turns: not a command of your own, nor one sent to the turn running now.
-function compactsFirst(id: string, m: Sent): boolean {
-  if (m.now || turns.working(id) || /^\/[\w:-]+(\s|$)/.test(m.text.trim())) return false;
-  const ended = turns.ended(id);
-  if (ended === null || Date.now() / 1000 - ended <= AWAY) return false;
-  return (models.context(id)?.tokens ?? 0) > OVER;
-}
-
 // Send the user's message. A session still at work in Claude Code's daemon, from before the panel, takes no message
 // mid-turn: the message waits here until its turn ends, then the host takes the session in with it.
 export async function send(id: string, sent: Sent): Promise<{ queued: boolean }> {
@@ -318,13 +298,6 @@ export async function send(id: string, sent: Sent): Promise<{ queued: boolean }>
     }
     moved([id]);
     return { queued: false };
-  }
-  if (compactsFirst(id, m)) {
-    try {
-      await agents.tell(id, "/compact"); // the host's inbox reads it first, then the message below
-    } catch (error) {
-      if (!(error instanceof agents.Busy)) throw error; // still busy in the daemon: the message waits below, uncompacted
-    }
   }
   try {
     await agents.tell(id, content(m), m.uuid, m.now, true);
@@ -367,7 +340,6 @@ export async function withdraw(id: string, uuid: string): Promise<boolean> {
 }
 
 export async function interrupt(id: string) {
-  auto.stop(id); // Stop stops Auto too: the turn waits for the user
   if (await hosted.holds(id)) return void (await hosted.interrupt(id));
   const row = await agents.liveRow(id, true);
   if (row.status === "busy") throw new Error("This turn runs outside desk's panel, so stop it where it runs.");

@@ -4,7 +4,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import * as agents from "./agents.ts";
-import * as auto from "./auto.ts";
 import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
 import { ISSUES_DIR } from "./config.ts";
@@ -95,29 +94,12 @@ export function nextMove(all: Map<string, Issue>): number | null {
   return at.length ? Math.min(...at) + 1 : null;
 }
 
-// When the issue was last saved, in seconds: when it last moved, as into In progress, or changed since.
-const savedAt = (i: Issue) => Number(i.updated) || 0;
-
-// Whether the session's turn ended since the issue was last saved, as when it moved to In progress: it is not working,
-// and a turn of it ended after that. So a message desk is still handing over, as Go's, ends nothing, and an issue you
-// move to In progress yourself stays there until the turn after.
-function turnEnded(i: Issue): boolean {
-  const session = sessionOf(i);
-  if (!session || working(i)) return false;
-  return (turns.ended(session) ?? 0) > savedAt(i);
-}
-
-// What an issue in review holds: a review from before 19 Oct held a result.
-export const reviewOf = (i: Issue) => i.review_of ?? "result";
-
-// desk moves an issue's state here, from its session. In progress means the session works: once its turn ends, it is
-// your move, and the issue shows In review, holding what the session said it handed you with its call (api.ts), or a
-// reply when it said nothing; "in progress means the agent in progress, and when sth is ready to be reviewed, even just
-// the plan, it should change to be in in review" (the user, 19 Oct). Your reply, or Go, moves it back to In progress,
-// as one in Waiting. Landing moves on only by its session's call, to Done or back to review: desk reads no file to
-// tell ("when agent changes sth, it calls api, not edit file and desk fetches from file later", 19 Oct). Whether a
-// process still holds the chat never counts (18 Oct: "we should write code in the way we don't care"): its next
-// message resumes it.
+// desk moves an issue's state here, from its session's turns. In progress stays while the session works and while it
+// waits on you, whose turn its chat's unread dot shows: In review left on 15 Nov ("currently the `in review` status is
+// doing that job redundantly imo", the user). Waiting is for something outside desk, and the session's next turn, on
+// your message or a wake, moves the issue back to In progress. Landing moves on only by Approve, or its session's call,
+// to Done or back to In progress. Whether a process still holds the chat never counts (18 Oct: "we should write code in
+// the way we don't care"): its next message resumes it.
 // Returns the issues as they stand after: those given, which may be the ones desk keeps for every reader (issues.ts,
 // shown) and so are never changed here, or read again when it moved one.
 export async function advance(all: Map<string, Issue>): Promise<Map<string, Issue>> {
@@ -125,15 +107,9 @@ export async function advance(all: Map<string, Issue>): Promise<Map<string, Issu
   const move = async (i: Issue, changes: Partial<Issue>) => { moved = (await store.move({ ...i }, changes)) || moved; };
   for (const i of all.values()) {
     const session = sessionOf(i); // its own chat's: another issue's turns move it no more (29 Oct)
-    if (i.state === "running" && turnEnded(i)) {
-      await move(i, { state: "review", review_of: "reply" });
-    } else if (i.state === "waiting" && session && i.waiting_since) {
+    if (i.state === "waiting" && session && i.waiting_since) {
       const wrote = turns.prompted(session);
       if (wrote && wrote > iso(i.waiting_since)) await move(i, { state: "running" });
-    } else if (i.state === "review" && session) {
-      // A review from before 19 Oct has no review_since: it moves back once its session works again.
-      const wrote = turns.prompted(session);
-      if (i.review_since ? wrote !== null && wrote > iso(i.review_since) : working(i)) await move(i, { state: "running" });
     }
   }
   return moved ? store.shown() : all;
@@ -160,7 +136,7 @@ function held(all: Map<string, Issue>): Held[] {
 }
 
 // The states whose session's reply the Inbox listed before it went by sessions: their last reply starts unread.
-const LISTED = new Set(["triage", "running", "review"]);
+const LISTED = new Set(["triage", "running"]);
 
 // The read a reply's row starts with as the inbox table first fills, from when the user last read the session before
 // it (seen.json; a chat with one of the user's agents, or a bare one, kept it in its own file until 19 Oct, and began
@@ -177,13 +153,7 @@ function readBefore(h: Held, replied: number, marks: ReturnType<typeof inbox.bef
 // on 19 Oct a Triage issue was settled as dropped, and its session's last word reached nowhere.
 function replyWhy(i: Issue): string {
   switch (i.state) {
-    case "review": {
-      const of = reviewOf(i);
-      if (of === "plan") return "plan ready";
-      if (of === "question") return "asks you";
-      if (of === "reply") return "chat replied";
-      return "check it";
-    }
+    case "running": return land.approvable(i) ? "check it" : "chat replied";
     case "done": return i.landed ? "landed" : "done";
     case "dropped": return "dropped";
     case "backlog": return "parked";
@@ -194,17 +164,15 @@ function replyWhy(i: Issue): string {
 
 // What each reason for being in the Inbox reads as, in a row's second line, after "Session".
 const NOTICES: Record<string, string> = {
-  "chat replied": "replied: your turn in its chat", "waiting for you": "is waiting for you", "plan ready": "wrote its plan: read it, then press Go",
+  "chat replied": "replied: your turn in its chat", "waiting for you": "is waiting for you",
   "no chat": "has no chat: set its status on its page",
-  "asks you": "asks you something: answer in its chat", "landing stuck": "stopped before the work landed",
+  "landing stuck": "stopped before the work landed",
   "check it": "finished: read its report, then press Approve",
   landed: "landed the work: the issue is done", done: "replied: the issue is done", dropped: "replied: the issue was dropped",
   parked: "replied: the issue is in the backlog",
   "agent replied": "replied", "agent wrote": "wrote to you",
 };
 
-// The reasons a row holds something to decide on, Go or Approve, rather than something to answer.
-const REVIEWED = new Set(["plan ready", "check it"]);
 
 const saysOf = (why: string, i: Issue | null) => (why === "waiting" ? `replied: the issue waits on ${i?.waiting_on || "someone"}` : NOTICES[why] ?? why);
 
@@ -233,7 +201,7 @@ export async function notifications(given: Map<string, Issue>, keep = ""): Promi
     if (i?.state === "landing") { // and no further: a landing session works, asks and replies on its way to Done
       if (landingStuck(i, asks)) why = "landing stuck";
     } else if (asks.has(h.session)) why = "waiting for you";
-    else if (replied && !auto.quiet(h.session, h.chat, i)) { // no row while Auto carries on: it reads the steps for you
+    else if (replied) {
       why = i ? replyWhy(i) : turns.prompted(h.session) ? "agent replied" : "agent wrote";
       waits = false;
       // A turn a script's message started, of an agent whose news goes up its chain or that said it needs nothing of
@@ -251,7 +219,7 @@ export async function notifications(given: Map<string, Issue>, keep = ""): Promi
     if (!why && !news) continue;
     const want: inbox.Want = {
       id: h.session, slug: i?.slug ?? h.chat!.id, issue: Boolean(i), session: h.session, title: i ? i.title : chatTitle(h.chat!),
-      agent: i ? null : h.chat!.agent ?? null, why, says: saysOf(why, i), kind: i?.state === "review" && REVIEWED.has(why) ? "review" : "needs",
+      agent: i ? null : h.chat!.agent ?? null, why, says: saysOf(why, i), kind: why === "check it" ? "review" : "needs",
       waits, at: waits ? null : replied, looked: live_.watching(h.session) ? now : turns.prompted(h.session) ?? 0,
       seed: marks && !waits ? readBefore(h, replied!, marks) : null, source: null, who: null,
     };
@@ -307,7 +275,7 @@ function whatOf(n: notices.Notice) {
 // A chat's row, which for desk's agent chat is its issue's, carrying the newest message of the threads it follows,
 // newer than its own last word: "chinhdt in #imagenhub: still failing on flux-dev", by the chat's verdict once the
 // message woke it (wakes.ts), now popping up and later waiting unread, as the thread's own row did; one it noted
-// leaves the row as it was. It stays a review row while Go or Approve waits, only its second line taking the news; a
+// leaves the row as it was. It stays a review row while Approve waits, only its second line taking the news; a
 // question or a landing stuck it never covers (the desk issue "A chat from a Slack message, mail or event starts with
 // its context", 3 Nov). The title and the read stay the chat's: you read the news by opening the chat. Its time is
 // when it reached you, once the chat judged it, as the message may have waited out a long turn: newer than the chat's
@@ -360,9 +328,8 @@ export async function threadPage(thread: string) {
   return { thread, messages, me: await threads.myName(thread) };
 }
 
-// The sidebar's Pinned and Chats, each session with its issue's state, whether it works now, and whether Auto carries it
-// on without you (auto.ts, quiet), as it keeps it out of the Inbox; the app adds whether it said something you have not
-// read, from the Inbox's rows ("just literally list all sessions with status icon related
+// The sidebar's Pinned and Chats, each session with its issue's state and whether it works now; the app adds whether it
+// said something you have not read, from the Inbox's rows ("just literally list all sessions with status icon related
 // to their issue if there is", the user, 19 Oct). Pinned holds the sessions the user pinned, in the order pinned (pins.ts).
 // Chats holds the rest still in hand, the one you opened last first (never by moved: 12 Nov, "chats are jumping"), with no cap: an issue's session while the issue is
 // open, and any other chat, its issue parked, done or dropped or none, for a day after it last moved, or while it works
@@ -370,7 +337,7 @@ export async function threadPage(thread: string) {
 // user, 19 Oct): the newest 8 of any kind dropped a quiet issue in progress. "it drops the issue instantly, but i still
 // wanna read the report of chatting a bit longer" (the user, 21 Oct): a closed issue's chat left at once. A chat
 // nobody wrote in has nothing to show. Older ones are in the corner's history.
-const IN_HAND = new Set(["triage", "running", "waiting", "review", "landing"]);
+const IN_HAND = new Set(["triage", "running", "waiting", "landing"]);
 const DAY = 24 * 3600 * 1000;
 
 function chatsNow(all: Map<string, Issue>) {
@@ -383,7 +350,7 @@ function chatsNow(all: Map<string, Issue>) {
   const shown = held(all).filter((h) => table.has(h.session));
   const row = (h: Held) => ({
     session: h.session, title: h.issue?.title ?? chatTitle(h.chat!), issue: h.issue && { slug: h.issue.slug, state: h.issue.state },
-    working: turns.working(h.session), auto: auto.quiet(h.session, h.chat, h.issue),
+    working: turns.working(h.session),
     // An agent's chat, with no issue, carries its agent's name, which the sidebar shows as a tag after its title
     ...(!h.issue && h.chat?.agent ? { agent: h.chat.agent } : {}),
   });
@@ -404,7 +371,6 @@ export function issueJson(i: Issue) {
     slug: i.slug, title: i.title, state: i.state, priority: i.priority, parent: i.parent, team: i.team, project: i.project, milestone: i.milestone, due: i.due, folder: i.folder,
     link: i.link, session: sessionOf(i), waiting_on: i.waiting_on, waiting_since: i.waiting_since,
     waiting_since_short: shortDate(i.waiting_since), waited: i.state === "waiting" ? waited(i.waiting_since) : "",
-    review_of: i.state === "review" ? reviewOf(i) : null,
     created: i.created, created_short: shortDate(i.created),
   };
 }
@@ -435,7 +401,7 @@ export function splitResult(text: string): [string, string] | null {
 type Button = { label: string; action?: string; chat?: boolean; disabled?: boolean; title?: string } | null;
 
 // An issue's next step: its one button, in the row over its Properties, and what the step's tooltip says of where it
-// stands. Only Start, Go and Approve are clicks; everything else is said in the issue's chat, which Open chat brings up.
+// stands. Only Start and Approve are clicks; everything else is said in the issue's chat, which Open chat brings up.
 export function step(i: Issue, asks: Set<string>): { text: string; button: Button } {
   const chat = { label: "Open chat", chat: true };
   const start = { label: "Start", action: "start" };
@@ -448,6 +414,7 @@ export function step(i: Issue, asks: Set<string>): { text: string; button: Butto
   if (i.state === "running") {
     if (!sessionOf(i)) return { text: "In progress, outside desk", button: null };
     if (working(i)) return { text: "Working", button: chat };
+    if (land.approvable(i)) return { text: "Every step done: press Approve", button: { label: "Approve", action: "approve" } };
     return { text: "Your turn", button: chat };
   }
   if (i.state === "waiting") {
@@ -456,15 +423,6 @@ export function step(i: Issue, asks: Set<string>): { text: string; button: Butto
     // One filed straight into Waiting, by another session or by hand, has no session yet: it starts one as Backlog does
     // (22 Oct: "it has no session, then i can't start a session binded to it").
     return { text: `Waiting on ${i.waiting_on || "someone"} since ${since}`, button: sessionOf(i) ? chat : start };
-  }
-  if (i.state === "review") {
-    // Approve lands a hand-over, and only one: on a plan the button says go, and on a reply, such as a step reported,
-    // it opens the chat (28 Oct: a step's Approve told the session to land its work mid-step).
-    const of = reviewOf(i);
-    if (of === "plan") return { text: "Plan ready: press Go, or reply in its chat", button: { label: "Go", action: "go" } };
-    if (of === "question") return { text: "Asks you something: answer in its chat", button: chat };
-    if (of === "reply") return { text: "Replied: your turn in its chat", button: chat };
-    return { text: "In review", button: { label: "Approve", action: "approve" } };
   }
   if (i.state === "done" && i.landed) {
     // The session's own words on where it landed: the commit, or the pull request.
@@ -489,10 +447,9 @@ export async function issuePageJson(all: Map<string, Issue>, slug: string) {
   const everyTeam = await teams.loadAll(), everyProject = await projects.loadAll();
   const team = i.team ? everyTeam.get(i.team) ?? null : null;
   const project = i.project ? everyProject.get(i.project) ?? null : null;
-  // The chat shows an older chat's card wherever it sent it, in review or after, and the plan the same way, its text
-  // folded under Details as the card's write-up is.
-  const of = i.state === "review" ? reviewOf(i) : null;
-  const reviewing = of === "result";
+  // The chat shows an older chat's card wherever it sent it, and the plan the same way, its text folded under Details
+  // as the card's write-up is. Reviewing: Approve shows, with the steps it runs.
+  const reviewing = land.approvable(i) && !working(i);
   const split = (text: string) => (splitResult(text) ?? [text, ""]).map((part) => toHtml(part, `/issue/${slug}/f/`));
   const card = result && splitResult(result) ? split(result) : null;
   const plan = store.section(i, "Plan");

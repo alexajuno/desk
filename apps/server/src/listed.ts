@@ -3,7 +3,7 @@
 import * as chats from "./chats.ts";
 import * as store from "./issues.ts";
 
-// When, in ms, each issue's list last changed. Kept in memory, as Auto's marks are: a desk that restarted during the turn
+// When, in ms, each issue's list last changed. Kept in memory: a desk that restarted during the turn
 // has forgotten, and at worst tells the chat once when it had no need to.
 const moved = new Map<string, number>();
 

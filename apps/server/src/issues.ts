@@ -23,12 +23,12 @@ export const drafts = (slug: string) => join(tmpdir(), "desk-drafts", slug);
 // Linear's priority levels, most urgent first.
 export const PRIORITIES = ["urgent", "high", "medium", "low", "none"];
 // The states (desk/issues.py, in git history, said why each exists).
-export const STATES = ["triage", "backlog", "running", "waiting", "review", "landing", "done", "dropped"];
-// What an issue in review holds for you, as its session said when its turn ended, or desk read from what the turn
-// wrote: a plan to say go to, a question to answer, work to approve, or a reply in its chat.
-export const REVIEWS = ["plan", "question", "result", "reply"];
+// In review left on 15 Nov: an issue stays In progress while its chat talks with you, whose unread dot says it is your
+// turn, and Waiting is only for something outside desk ("maybe we don't have in review status anymore. in progress
+// only. because no one reviews this change", "always in in progress status", the user, 15 Nov).
+export const STATES = ["triage", "backlog", "running", "waiting", "landing", "done", "dropped"];
 export const STATE_NAMES: Record<string, string> = {
-  triage: "Triage", backlog: "Backlog", running: "In progress", waiting: "Waiting", review: "In review",
+  triage: "Triage", backlog: "Backlog", running: "In progress", waiting: "Waiting",
   landing: "Landing", done: "Done", dropped: "Dropped",
 };
 export const PRIORITY_NAMES: Record<string, string> = { urgent: "Urgent", high: "High", medium: "Medium", low: "Low", none: "No priority" };
@@ -52,8 +52,6 @@ export interface Issue {
   plan_steps: string | null; // its steps as JSON, with no drawings: the steps table's rows, which save writes back (steps.ts)
   waiting_on: string | null; // in waiting, who or what it waits on, such as "QA on #570"
   waiting_since: string | null;
-  review_of: string | null; // in review, one of REVIEWS; none in a review from before 19 Oct, which held a result
-  review_since: string | null;
   updated: string | null; // when it was last saved, in epoch seconds
   created: string;
   deleted_at: string | null; // when its delete took it out of sight, with its sub-issues (trash); null while it is not
@@ -62,7 +60,7 @@ export interface Issue {
 
 // The issues table's columns besides the slug and the body.
 const FIELDS = ["title", "priority", "state", "parent", "team", "project", "milestone", "due", "folder", "link", "landing", "landed",
-  "lands", "waiting_on", "waiting_since", "review_of", "review_since", "updated", "created", "deleted_at"] as const;
+  "lands", "waiting_on", "waiting_since", "updated", "created", "deleted_at"] as const;
 
 export const now = (d = new Date()) => {
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -71,7 +69,7 @@ export const now = (d = new Date()) => {
 
 export function blank(slug: string, title: string): Issue {
   return { slug, title, priority: "none", state: "backlog", parent: null, team: null, project: null, milestone: null, due: null, folder: null, link: null,
-    landing: null, landed: null, lands: null, plan_steps: null, waiting_on: null, waiting_since: null, review_of: null, review_since: null,
+    landing: null, landed: null, lands: null, plan_steps: null, waiting_on: null, waiting_since: null,
     updated: null, created: now(), deleted_at: null, body: "" };
 }
 
@@ -266,12 +264,9 @@ async function upsert(tx: Db, i: Row) {
 }
 
 async function put(tx: Db, i: Row) {
-  // The wait's note belongs to the wait: one that ends drops it, so a later wait starts afresh. So do the review's,
-  // Landing's, and Done's word on where the work landed, which a parent waiting on its sub-issues keeps (landedState).
+  // The wait's note belongs to the wait: one that ends drops it, so a later wait starts afresh. So do Landing's, and Done's word on where the work landed, which a parent waiting on its sub-issues keeps (landedState).
   if (i.state !== "waiting") i.waiting_on = i.waiting_since = null;
   else if (!i.waiting_since) i.waiting_since = now();
-  if (i.state !== "review") i.review_of = i.review_since = null;
-  else if (!i.review_since) i.review_since = now();
   if (i.state !== "landing") i.landing = null;
   else if (!i.landing) i.landing = now();
   if (i.state !== "done" && i.state !== "waiting") i.landed = null;

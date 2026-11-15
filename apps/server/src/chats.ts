@@ -45,7 +45,6 @@ export interface Chat {
   cwd?: string;
   agent?: string; // the agent the chat is with, by name; none for desk's own
   bare?: boolean; // a Chat: no agent and no desk prompt
-  auto?: boolean; // Auto in its composer: desk says next for the user as a turn ends (auto.ts)
   named?: string; // the title the user gave it, or its automation's, over Claude Code's
   from?: string; // the script whose message started it (push)
   automation?: string; // the automation whose run it was, by slug, while desk ran automations (until 11 Nov)
@@ -143,22 +142,22 @@ const now = () => store.now();
 
 // --- the table -------------------------------------------------------------------------------------------------------
 
-const COLUMNS = ["id", "kind", "title", "created", "updated", "session", "issue", "folder", "cwd", "agent", "bare", "auto", "named", "from", "automation", "threads", "unsubscribed", "seen", "deleted", "noted", "labels"] as const;
+const COLUMNS = ["id", "kind", "title", "created", "updated", "session", "issue", "folder", "cwd", "agent", "bare", "named", "from", "automation", "threads", "unsubscribed", "seen", "deleted", "noted", "labels"] as const;
 
 const UPSERT = `insert into chats (${COLUMNS.map((c) => `"${c}"`).join(", ")})
   values (${COLUMNS.map((_, n) => `$${n + 1}`).join(", ")})
   on conflict (id) do update set ${COLUMNS.slice(1).map((c) => `"${c}" = excluded."${c}"`).join(", ")}`;
 
 async function put(tx: Db, chat: Chat) {
-  const value = (c: (typeof COLUMNS)[number]) => (c === "bare" || c === "auto" ? Boolean(chat[c]) : c === "threads" || c === "unsubscribed" ? (chat[c]?.length ? chat[c] : null) : (chat[c] ?? null));
+  const value = (c: (typeof COLUMNS)[number]) => (c === "bare" ? Boolean(chat[c]) : c === "threads" || c === "unsubscribed" ? (chat[c]?.length ? chat[c] : null) : (chat[c] ?? null));
   await tx.query(UPSERT, COLUMNS.map(value));
 }
 
 // The chat a row holds, with the fields it leaves empty left out.
 function chatOf(row: Record<string, unknown>): Chat {
-  const { bare, auto, ...columns } = row;
+  const { bare, auto: _, ...columns } = row; // auto: Auto in the composer, which left on 15 Nov
   const chat = Object.fromEntries(Object.entries(columns).filter(([, v]) => v !== null)) as unknown as Chat;
-  return { ...chat, ...(bare ? { bare: true } : {}), ...(auto ? { auto: true } : {}) };
+  return { ...chat, ...(bare ? { bare: true } : {}) };
 }
 
 // Write the chat, and what more writes with it, as one write. The chat is kept before it commits, so the frame the apps
@@ -643,24 +642,12 @@ export async function rename(session: string, title: string) {
   await save(chat);
 }
 
-// Manual or Auto, the chip in the composer of desk's own chat: in Auto desk says next for the user as a turn ends on a
-// step, and go on a plan (auto.ts). "sometimes i want the agent to just keep going completely automated" (the user,
-// 29 Oct). A chat with an agent, or a bare one, works no issue, so it has no mode.
-export async function setAuto(session: string, auto: boolean) {
-  const chat = agentChatOf(session);
-  if (!chat) throw new NoChat("No such chat");
-  if (chat.agent || chat.bare) throw new NoChat("Only desk's own chat runs Manual or Auto: this one works no issue.");
-  if (auto) chat.auto = true;
-  else delete chat.auto;
-  await save(chat);
-}
-
 // The title the user gave the session's chat, if any.
 export const namedOf = (session: string) => ofSession(session)?.named ?? "";
 
 // The states of an issue being worked: its chat shows though deleted, and Delete is refused, since the issue's questions
 // and its review reach you through it. Drop the issue instead.
-export const AT_WORK = new Set(["running", "waiting", "review", "landing"]);
+export const AT_WORK = new Set(["running", "waiting", "landing"]);
 
 export class AtWork extends Error {}
 
@@ -677,7 +664,7 @@ export async function remove(session: string, deleted: boolean, dropped?: string
   // An older chat on an issue at work, which its newest replaced, lets the issue go, as bind's does, so that it can leave
   // the sidebar; the issue's own chat can't be deleted from under it.
   if (deleted && i && AT_WORK.has(i.state) && sessionOfIssue(i.slug) !== session) delete chat.issue;
-  else if (deleted && i && AT_WORK.has(i.state)) throw new AtWork(`Its issue is ${{ running: "in progress", review: "in review" }[i.state] ?? i.state}: drop the issue instead.`);
+  else if (deleted && i && AT_WORK.has(i.state)) throw new AtWork(`Its issue is ${{ running: "in progress" }[i.state] ?? i.state}: drop the issue instead.`);
   let moves = false;
   if (deleted) {
     chat.deleted = now();

@@ -91,8 +91,8 @@ export const issuesOf = (issues: Map<string, Issue>, slug: string) => [...issues
 // (linear.app/docs/project-milestones). A started issue counts a quarter, as Linear's project graph counts one in
 // progress ("a 1/4 modifier for any in-progress issues", linear.app/docs/project-graph); a dropped one leaves the count,
 // as a canceled one leaves Linear's scope. In desk an issue is started while its session works it or it waits on
-// someone or on you: In progress, Waiting, In review and Landing.
-export const STARTED = new Set(["running", "waiting", "review", "landing"]);
+// someone: In progress, Waiting and Landing.
+export const STARTED = new Set(["running", "waiting", "landing"]);
 export function progress(issues: Issue[]): number {
   const counted = issues.filter((i) => i.state !== "dropped");
   if (!counted.length) return 0;

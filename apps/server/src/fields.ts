@@ -27,7 +27,7 @@ export interface Field { name: string; type: Type; values: Value[] }
 export type Row = Record<string, string | number | null>;
 
 // Each kind's fields, by name with their type, in the order the box suggests them; a chat's issue's after its own.
-const ISSUE: Record<string, Type> = { state: "set", review_of: "set", priority: "set", team: "set", project: "set", milestone: "set",
+const ISSUE: Record<string, Type> = { state: "set", priority: "set", team: "set", project: "set", milestone: "set",
   parent: "set", folder: "set", due: "date", created: "date" };
 const its = <T>(of: Record<string, T>) => Object.fromEntries(Object.entries(of).map(([name, v]) => [`issue.${name}`, v]));
 export const TYPES: Record<Kind, Record<string, Type>> = {
@@ -39,12 +39,11 @@ export const TYPES: Record<Kind, Record<string, Type>> = {
 };
 
 const CHAT_STATES: Record<string, string> = { working: "Working", waiting: "Waiting for you", open: "Open", closed: "Closed" };
-const REVIEW_NAMES: Record<string, string> = { plan: "Plan", question: "Question", result: "Result", reply: "Reply" };
 
 const word = (v: string | null | undefined) => v || "none";
 
 export const issueRow = (i: Issue): Row => ({
-  state: i.state, review_of: i.state === "review" ? word(i.review_of) : "none", priority: i.priority, team: word(i.team), project: word(i.project),
+  state: i.state, priority: i.priority, team: word(i.team), project: word(i.project),
   milestone: word(i.milestone), parent: word(i.parent), folder: folderName(i.folder), due: i.due, created: i.created,
 });
 
@@ -83,7 +82,6 @@ export async function fields(): Promise<Record<Kind, Field[]>> {
 
   const issueValues: Record<string, Value[]> = {
     state: set("state", named(store.STATES, store.STATE_NAMES, (v) => `state-${v}`), false),
-    review_of: set("review_of", named(store.REVIEWS, REVIEW_NAMES, () => null)),
     priority: set("priority", named(store.PRIORITIES, store.PRIORITY_NAMES, (v) => `priority-${v}`), false),
     team: set("team", byTeam),
     project: set("project", byProject),

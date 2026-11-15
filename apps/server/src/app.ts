@@ -803,37 +803,18 @@ export async function create(): Promise<FastifyInstance> {
     return back(reply, i.slug, `Trusted ${agents.workdir(i)}. Press Start again.`);
   });
 
-  // Go, on a plan in review: the issue's session carries it out, as "go" said in its chat tells it to, and the issue is
-  // In progress again. From the Inbox you stay in the Inbox, as after Approve.
-  app.post("/issue/:slug/go", async (req: Req, reply) => {
-    const slug = req.params.slug, i = await store.load(slug);
-    const fromInbox = field(req, "src") === "inbox";
-    const before = fromInbox ? (await pages.notifications(await store.loadAll(), slug)).map((n) => n.slug) : []; // with the one open
-    const stay = (message: string | null = null) => back(reply, slug, message, false, fromInbox);
-    if (i.state !== "review" || !chats.sessionOfIssue(slug)) return stay("Only a plan in review can be told to go.");
-    try {
-      await agents.say(i, "go");
-    } catch (error) {
-      return stay((error as Error).message);
-    }
-    await store.move(i, { state: "running" });
-    return fromInbox ? onward(reply, before, slug, `Go: ${i.title}`) : back(reply, slug);
-  });
-
-  // Approve, the gate. When the issue's session said how its work lands (land.ts, Lands), desk runs those steps itself,
-  // the ones you left ticked, and the issue is done with no turn of the session's: "approve means just mark the issue
-  // done instead of another round of agent" (the user, 22 Oct). A step that fails wakes the session with its output, to
-  // land the work itself, such as by resolving a rebase onto main that conflicts. A session that never said lands the
-  // work by its repo's rules, and the issue shows Landing until the session says, through the API, that it landed. With
-  // nothing to land, no repo or no session, it is done at once. A session in a worktree desk made cannot merge, so desk
-  // merges for it. Either way, an issue with a sub-issue still open waits on it instead of Done (issues.ts,
-  // landedState). From the Inbox you stay in the Inbox: the next notification opens.
+  // Approve, the gate, which shows once the issue's steps are all done and its session said how the work lands (land.ts,
+  // approvable): desk runs those steps itself, the ones you left ticked, and the issue is done with no turn of the
+  // session's: "approve means just mark the issue done instead of another round of agent" (the user, 22 Oct). A step
+  // that fails wakes the session with its output, to land the work itself, such as by resolving a rebase onto main that
+  // conflicts. With nothing to land it is done at once. Either way, an issue with a sub-issue still open waits on it
+  // instead of Done (issues.ts, landedState). From the Inbox you stay in the Inbox: the next notification opens.
   app.post("/issue/:slug/approve", async (req: Req, reply) => {
     const slug = req.params.slug, i = await store.load(slug);
     const fromInbox = field(req, "src") === "inbox";
     const before = fromInbox ? (await pages.notifications(await store.loadAll(), slug)).map((n) => n.slug) : []; // with the one open
     const stay = (message: string | null = null, trust = false) => back(reply, slug, message, trust, fromInbox);
-    if (i.state !== "review") return stay("Only an issue in review can be approved.");
+    if (!land.approvable(i)) return stay("Approve waits until every step is done and the session said how the work lands.");
     // A test desk runs no landing step and wakes no session to land it: either would land the work in the user's real
     // repos. The issue moves as Approve would move it, so the button can be tested.
     if (TEST) {
@@ -841,56 +822,29 @@ export async function create(): Promise<FastifyInstance> {
       return fromInbox ? onward(reply, before, slug, `Approved on a test desk: ${i.title}`) : back(reply, slug);
     }
     let message = `Approved: ${i.title}`;
-    const lands = land.landsOf(i);
-    if (lands) {
-      // The steps you unticked, by their place: "1,3".
-      const skip = new Set(field(req, "skip").split(",").filter(Boolean).map(Number));
-      if (!(await store.move(i, { state: "landing", landing: store.now() }))) return stay("Someone else moved the issue meanwhile.");
-      const { ran, ok, restart } = await land.runSteps(i, lands.steps, skip);
-      if (ok) {
-        const last = ran.filter((r) => !r.skipped).at(-1);
-        const landed = lands.landed || last?.output.split("\n").at(-1) || (last ? "steps ran" : "nothing to land");
-        const pr = landed.match(api.PULL);
-        await store.move(i, { ...(await store.landedState(i)), landed, ...(pr && !i.link && { link: pr[0] }) });
-        message = `Landed: ${i.title}` + restart();
-      } else if (chats.sessionOfIssue(slug)) {
-        try {
-          await agents.landFailed(i, store.folder(slug), land.told(ran));
-          message = `A step failed, so the session lands it: ${i.title}` + restart();
-        } catch (error) {
-          await store.move(i, { state: "review", review_of: "result" });
-          return stay(`A step failed, and ${(error as Error).message}` + restart());
-        }
-      } else {
-        await store.move(i, { state: "review", review_of: "result" });
-        return stay(`A step failed: ${ran.find((r) => r.code)?.step}` + restart());
+    const lands = land.landsOf(i)!;
+    // The steps you unticked, by their place: "1,3".
+    const skip = new Set(field(req, "skip").split(",").filter(Boolean).map(Number));
+    if (!(await store.move(i, { state: "landing", landing: store.now() }))) return stay("Someone else moved the issue meanwhile.");
+    const { ran, ok, restart } = await land.runSteps(i, lands.steps, skip);
+    if (ok) {
+      const last = ran.filter((r) => !r.skipped).at(-1);
+      const landed = lands.landed || last?.output.split("\n").at(-1) || (last ? "steps ran" : "nothing to land");
+      const pr = landed.match(api.PULL);
+      await store.move(i, { ...(await store.landedState(i)), landed, ...(pr && !i.link && { link: pr[0] }) });
+      message = `Landed: ${i.title}` + restart();
+    } else if (chats.sessionOfIssue(slug)) {
+      try {
+        await agents.landFailed(i, store.folder(slug), land.told(ran));
+        message = `A step failed, so the session lands it: ${i.title}` + restart();
+      } catch (error) {
+        await store.move(i, { state: "running" });
+        return stay(`A step failed, and ${(error as Error).message}` + restart());
       }
-      return fromInbox ? onward(reply, before, slug, message) : back(reply, slug);
+    } else {
+      await store.move(i, { state: "running" });
+      return stay(`A step failed: ${ran.find((r) => r.code)?.step}` + restart());
     }
-    const chatted = Boolean(chats.sessionOfIssue(slug));
-    try {
-      if (chatted && (await land.worktree(i))) {
-        message = await land.merge(i);
-        Object.assign(i, await store.landedState(i));
-      } else if (chatted && (await land.repo(i))) {
-        await agents.land(i, store.folder(slug));
-        i.state = "landing";
-        i.landing = store.now();
-        message = `Landing: ${i.title}`;
-      } else Object.assign(i, await store.landedState(i));
-    } catch (error) {
-      if (error instanceof land.MainMoved) {
-        try {
-          await agents.say(i, `Approved, but ${error.message} Rebase onto it, resolve the conflicts, check the work again, then hand it over again: a fresh last report with the steps that land it.`);
-        } catch (failed) {
-          return stay(`${error.message} ${(failed as Error).message}`);
-        }
-        i.state = "running";
-        message = `${error.message} The session rebases it: ${i.title}`;
-      } else return stay((error as Error).message, error instanceof agents.TrustError);
-    }
-    await store.save(i);
-    // On the issue's page its status says what happens next, Landing or Done.
     return fromInbox ? onward(reply, before, slug, message) : back(reply, slug);
   });
 
@@ -974,19 +928,6 @@ export async function create(): Promise<FastifyInstance> {
       throw new HttpError(422, (error as Error).message);
     }
     return { ok: true };
-  });
-  // The chip by the model's: Manual, or Auto, in which desk says next for the user as a turn ends (chats.ts, setAuto).
-  app.post("/api/live/:id/auto", async (req: Req) => {
-    mustBePage(req);
-    const { auto } = (req.body ?? {}) as unknown as { auto?: unknown };
-    if (typeof auto !== "boolean") throw new HttpError(422, 'Send "auto": true or false.');
-    try {
-      await chats.setAuto(sessionOf(req), auto);
-    } catch (error) {
-      if (!(error instanceof chats.NoChat)) throw error;
-      throw new HttpError(422, error.message);
-    }
-    return { ok: true }; // the write tells the apps
   });
   // A chat's own title, typed in its head or in the sidebar's menu; an empty one gives it back Claude Code's.
   app.post("/api/live/:id/title", async (req: Req) => {

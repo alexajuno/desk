@@ -77,8 +77,6 @@ const PLAN_IS = "Issue: {title}\nYour plan is the Plan section of the issue's do
 
 export const GO_PROMPT = `The user said go on this issue: do its next step, as below, and no more while you are talking it through. A go settles no piece still open and answers no question you asked: write the next piece on its step, and keep an open question in that step's report.\n\n${PLAN_IS}\n\n${STEPS}\n\n${WORK}`;
 
-export const LAND_PROMPT = `The user approved your work in desk: land it now, as this repo's own rules say: merge it, or push it and open a pull request, as they direct. When they say nothing, fast-forward the branch the checkout is on to your work. If that branch moved since you began, rebase onto it, check the work again and land it, with no second review. Then clean up as the rules say, such as removing your worktree and branch.\n\n${LANDED}`;
-
 // Approve ran the steps the session gave, and one failed (land.ts, runSteps).
 export const STEPS_FAILED = `The user approved your work in desk, and desk ran the steps you gave to land it, but one failed:\n\n{ran}\n\nLand it now yourself, from where the steps stopped, as this repo's own rules say. If your branch does not rebase cleanly onto the branch it lands on, rebase it by hand, resolve the conflicts, check the work again and land it, with no second review. Then do the steps left, but never one marked skipped: the user unticked it on purpose, so leave what it would have done as it is.\n\n${LANDED}`;
 

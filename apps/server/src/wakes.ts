@@ -12,7 +12,7 @@
 //      state; a turn that ends with none counts as later, the firewall's own rule when torn (prompts.ts, WAKE).
 //
 // A thread's message is not the user's: the host counts no message in a <…> block as their prompt (host.ts, said), so
-// the user's last look, the issue's state (pages.ts, advance) and Auto (auto.ts) stay where they were, and the chat's
+// the user's last look, and the issue's state (pages.ts, advance) stay where they were, and the chat's
 // row keeps its own last word to the user through the wake's turn (own), the news on it only by the verdict.
 //
 // Each wake keeps what its turn cost, in Claude Code's own count, to learn whether a fixed rule could skip the noted

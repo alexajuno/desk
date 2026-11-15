@@ -36,7 +36,7 @@ const ISSUE_OPTIONS = {
 // list, beside its properties.
 const { done: _done, ...OPEN_OPTIONS } = ISSUE_OPTIONS;
 const { layout: _layout, ...PROJECT_OPTIONS } = ISSUE_OPTIONS;
-export const ACTIVE = ["running", "waiting", "review", "landing"];
+export const ACTIVE = ["running", "waiting", "landing"];
 
 // Each page opens as it looked before views: All issues (the Backlog until 17 Oct) by priority with sub-issues under
 // their parent; a project's Issues by status, flat, with its done issues. A team's Issues are these same tabs, on its
@@ -67,7 +67,7 @@ const OPTION_NAMES: Record<string, string> = { layout: "Layout", group: "Groupin
 const DONE_DAYS: Record<string, number | null> = { none: 0, day: 1, week: 7, month: 30, all: null };
 const NEWEST_FIRST = new Set(["created", "updated", "moved"]); // Linear's "Last created" and "Last updated"
 // Linear's status order in a list: "closest to done → farthest from done, followed by completed and canceled issues".
-const BY_STATUS = ["landing", "review", "waiting", "running", "backlog", "triage", "done", "dropped"];
+const BY_STATUS = ["landing", "waiting", "running", "backlog", "triage", "done", "dropped"];
 
 export interface View {
   page: string;

@@ -16,7 +16,7 @@ import * as store from "./issues.ts";
 import type { Issue } from "./issues.ts";
 import * as hosted from "./hosted.ts";
 import { run, sleep, which } from "./proc.ts";
-import { fill, FIRST, GO_FIRST, GO_PROMPT, LAND_PROMPT, ON_ISSUE, PLAN_OF, STEPS_FAILED, TOLD } from "./prompts.ts";
+import { fill, FIRST, GO_FIRST, GO_PROMPT, ON_ISSUE, PLAN_OF, STEPS_FAILED, TOLD } from "./prompts.ts";
 
 export async function git(cwd: string, ...args: string[]): Promise<string | null> {
   try {
@@ -170,8 +170,6 @@ async function chatOf(i: Issue): Promise<string> {
 
 // The desk agent starts an issue that already has a chat: the same chat carries out the plan.
 export const go = async (i: Issue, folder: string) => tell(await chatOf(i), goPrompt(i, folder));
-// Approve: the issue's own chat lands its work by the repo's rules.
-export const land = async (i: Issue, folder: string) => tell(await chatOf(i), fill(LAND_PROMPT, paths(i, folder)));
 // Approve ran the steps the chat gave, and one failed: the chat lands the work itself, from there.
 export const landFailed = async (i: Issue, folder: string, ran: string) => tell(await chatOf(i), fill(STEPS_FAILED, { ...paths(i, folder), ran }));
 // Give the issue's chat one message, as the user would.

@@ -4,13 +4,14 @@
 //     GET    /api/issues?q=&state=      list and search issues
 //     GET    /api/issues/<slug>         one issue, with its body and files
 //     POST   /api/issues                create one: title, body, priority, state, parent, team, project, milestone, due, folder
-//     PATCH  /api/issues/<slug>         set any of those fields; its session also says what its turn hands you (review_of)
-//                                       and where its work landed (landed), or with its last report, the steps Approve
-//                                       runs to land it (lands); a body sets the sections it holds
+//     PATCH  /api/issues/<slug>         set any of those fields; its session also says where its work landed (landed),
+//                                       or with its last report, the steps Approve runs to land it (lands); a body sets
+//                                       the sections it holds
 //     GET    /api/issues/<slug>/sections/<name>   one section of the issue's document, as Markdown
 //     PUT    /api/issues/<slug>/sections/<name>   write it, the Markdown as the request's body; empty takes it out
 //     GET    /api/issues/<slug>/steps/<place>     one step's diagram and decisions, as Markdown; 1.2 is the first's second
-//     PUT    /api/issues/<slug>/steps/<place>     write them: its d2 blocks the diagram, the rest its decisions
+//     PUT    /api/issues/<slug>/steps/<place>     write them: its d2 blocks the diagram, the rest its decisions; with
+//                                                  ?done=<commit> (or ?done alone) it also ticks the step done and starts the next
 //     POST   /api/issues/<slug>/start   write its plan, then start its own session in the background
 //     POST   /api/issues/<slug>/work    the agent chat works it itself: the chat becomes the issue's session, taking
 //                                       over one that sits idle
@@ -48,14 +49,13 @@ import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import * as agents from "./agents.ts";
-import * as auto from "./auto.ts";
 import * as chats from "./chats.ts";
-import * as compact from "./compact.ts";
 import { HOME, TEST } from "./config.ts";
 import * as db from "./db.ts";
 import * as store from "./issues.ts";
 import { byRank, type Issue } from "./issues.ts";
 import * as periods from "./periods.ts";
+import * as land from "./land.ts";
 import * as pool from "./pool.ts";
 import * as stacks from "./stacks.ts";
 import { HttpError } from "./pages.ts";
@@ -82,7 +82,6 @@ export function asJson(i: Issue, full = false) {
     session: chats.sessionOfIssue(i.slug), created: i.created, url: `/issue/${i.slug}`, // its chat's session
   };
   if (i.state === "waiting") Object.assign(data, { waiting_on: i.waiting_on, waiting_since: i.waiting_since });
-  if (i.state === "review") Object.assign(data, { review_of: i.review_of ?? "result", review_since: i.review_since });
   if (i.state === "done" && i.landed) data.landed = i.landed;
   if (i.lands) data.lands = JSON.parse(i.lands);
   if (i.plan_steps) data.plan_steps = briefSteps(JSON.parse(i.plan_steps));
@@ -95,7 +94,7 @@ async function loadIssue(slug: string): Promise<Issue> {
   return store.load(slug);
 }
 
-const FIELDS = ["title", "body", "priority", "state", "parent", "team", "project", "milestone", "due", "folder", "waiting_on", "review_of", "landed"];
+const FIELDS = ["title", "body", "priority", "state", "parent", "team", "project", "milestone", "due", "folder", "waiting_on", "landed"];
 export const PULL = /https:\/\/github\.com\/\S+\/pull\/\d+/;
 
 // The fields the body sends, as pydantic read them: strings or null, the rest left out.
@@ -116,30 +115,16 @@ const isDir = (path: string) => existsSync(path) && statSync(path).isDirectory()
 
 async function apply(i: Issue, fields: Record<string, string | null>) {
   if (fields.state === "planning") fields.state = "running"; // the name the In progress state had before 15 Oct
-  // A Triage issue is the user's move until they settle it, so its chat's end-of-turn review leaves it in Triage: In
-  // review is for work already accepted ("keep them in triage", the user, 19 Oct).
-  if (i.state === "triage" && fields.state === "review") {
-    delete fields.state;
-    delete fields.review_of;
-  }
-  for (const [name, allowed] of [["priority", store.PRIORITIES], ["state", store.STATES], ["review_of", store.REVIEWS]] as const)
+  // In review left on 15 Nov: a chat started before then still ends its turns on it, with its lands, which counts as
+  // they always meant, the issue staying In progress.
+  if (fields.state === "review") delete fields.state;
+  for (const [name, allowed] of [["priority", store.PRIORITIES], ["state", store.STATES]] as const)
     if (name in fields && !allowed.includes(fields[name] as string)) throw new HttpError(422, `${name} must be one of: ${allowed.join(", ")}`);
   if (fields.state === "landing" && i.state !== "landing") throw new HttpError(422, "Only Approve lands an issue: the user presses it in desk.");
   if (fields.waiting_on && (fields.state ?? i.state) !== "waiting")
     throw new HttpError(422, 'waiting_on is for an issue in waiting: send "state": "waiting" with it');
-  if (fields.review_of && (fields.state ?? i.state) !== "review")
-    throw new HttpError(422, 'review_of is for an issue in review: send "state": "review" with it');
   if (fields.landed && (fields.state ?? i.state) !== "done")
     throw new HttpError(422, 'landed is for an issue done: send "state": "done" with it');
-  // A session that ends its turn says what it hands you, and its review starts then, even when the issue was in review
-  // already: your reply after it is what moves the issue back to In progress (pages.ts, advance). Sent with no
-  // review_of, it holds a reply: desk reads nothing from the files the turn wrote ("when agent changes sth, it calls
-  // api, not edit file and desk fetches from file later", the user, 19 Oct).
-  if (fields.state === "review" || fields.review_of) {
-    i.review_since = null;
-    if (!fields.review_of) fields.review_of = "reply";
-    auto.called(i.slug); // the session's own call, which Auto answers as its turn ends
-  }
   // A session that landed its work says where, which Done shows: the commit, or the pull request, which becomes the
   // issue's link.
   const pr = fields.landed?.match(PULL);
@@ -183,39 +168,10 @@ async function apply(i: Issue, fields: Record<string, string | null>) {
   for (const [name, value] of Object.entries(fields)) target[name] = ["parent", "team", "project", "milestone", "due", "folder", "waiting_on", "landed"].includes(name) ? value || null : value;
 }
 
-// A result is the last report, which Approve answers, so every step is done by then. A step still todo is usually one
-// the session listed for the approval itself, which is the user's button, not a step: without this the turn would end
-// on a reply, and the issue would show no Approve ("there is no button... the last step in the plan is approval
-// itself", the user, 8 Nov).
-function unfinished(list: unknown[], reviewOf: string | null) {
-  if (reviewOf !== "result") return;
-  const open: string[] = [];
-  const walk = (steps: unknown[]) => {
-    for (const s of steps as { title?: string; state?: string; kids?: unknown[] }[]) {
-      if (s?.state !== "done") open.push(`"${s?.title ?? "?"}" (${s?.state ?? "todo"})`);
-      if (Array.isArray(s?.kids)) walk(s.kids);
-    }
-  };
-  walk(list);
-  if (open.length)
-    throw new HttpError(422, `A result is your last step's report, so every step must be done first. Still open: ${open.join(", ")}. Tick each done, or take it out of the list if it is not work: Approve is the user's button, not a step. Send the whole list again with this call.`);
-}
-
-// Every issue lists its steps from its chat's first reply, one step or twenty, so a turn that hands the user anything
-// holds them: the list it sends, or the one desk keeps. A question can come at any point. Triage has no work yet, which
-// apply says by leaving review_of out, and the page's status menu goes through its own route (app.ts, checked).
-function mustList(i: Issue, fields: Record<string, string | null>, body: unknown) {
-  if (!fields.review_of || fields.review_of === "question") return;
-  const sent = (body as { plan_steps?: unknown } | null)?.plan_steps;
-  const list: unknown = sent === undefined ? JSON.parse(i.plan_steps ?? "null") : sent;
-  if (Array.isArray(list) && list.length) return unfinished(list, fields.review_of);
-  throw new HttpError(422, `Every issue lists its steps before a turn ends on ${fields.review_of}: send them with this call, as "plan_steps": [{"title": "<a few words>", "state": "done"}], one step or twenty. Only "review_of": "question" goes without them.`);
-}
-
-// How the work lands, which a session sends with its hand-over, and Approve runs (land.ts, Lands): {"steps": [<bash
-// commands>], "landed": <where it will have landed>}, or null to take it back. A hand-over with nothing to land is done
-// at once, as Approve would leave it, since Approve would only press Done for you: "i just wanna remove that manual step
-// when we both know that it's done" (the user, 30 Oct).
+// How the work lands, which a session sends with its last step's report, and Approve runs once every step is done
+// (land.ts, approvable): {"steps": [<bash commands>], "landed": <where it will have landed>}, or null to take it back.
+// Nothing to land, with every step done, is done at once, as Approve would leave it, since Approve would only press Done
+// for you: "i just wanna remove that manual step when we both know that it's done" (the user, 30 Oct).
 async function applyLands(i: Issue, body: unknown) {
   if (!body || typeof body !== "object" || !("lands" in body)) return;
   const lands = (body as { lands: unknown }).lands;
@@ -228,11 +184,11 @@ async function applyLands(i: Issue, body: unknown) {
   const { steps, landed } = lands as { steps?: unknown; landed?: unknown };
   if (!Array.isArray(steps) || !steps.every((s) => typeof s === "string") || (landed !== undefined && landed !== null && typeof landed !== "string"))
     throw new HttpError(422, shape);
-  if (i.state !== "review") throw new HttpError(422, 'lands goes with the hand-over: send "state": "review", "review_of": "result" with it');
+  if (i.state !== "running") throw new HttpError(422, `lands is for an issue in progress, and ${i.slug} is ${i.state}.`);
   const kept = (steps as string[]).map((s) => s.trim()).filter(Boolean);
   const where = typeof landed === "string" ? landed.trim() : "";
   i.lands = JSON.stringify({ steps: kept, ...(where && { landed: where }) });
-  if (kept.length || i.review_of !== "result") return;
+  if (kept.length || !land.allDone(JSON.parse(i.plan_steps ?? "null"))) return;
   Object.assign(i, await store.landedState(i), { landed: where || "nothing to land" });
   const pr = where.match(PULL);
   if (pr && !i.link) i.link = pr[0];
@@ -357,6 +313,40 @@ function stepAt(i: Issue, place: string): { steps: PlanStep[]; step: PlanStep } 
   return { steps, step: step! };
 }
 
+// The tick a step's report carries, so that a step costs its session one call (15 Nov: a fifth of a working chat's
+// tokens went to calls that only told desk something): ?done=<commit> marks it done, ?waiting=<commit> marks its code
+// done while its stack's check runs (stacks.ts), each with its commit, or with none for a step that changed no code.
+function tickOf(query: Record<string, string | undefined>): { state: "done" | "waiting"; commit?: string } | null {
+  for (const state of ["done", "waiting"] as const) {
+    const commit = query[state];
+    if (commit !== undefined) return { state, ...(commit.trim() ? { commit: commit.trim() } : {}) };
+  }
+  return null;
+}
+
+// The list with the step at place ticked, and the next step still to do started, as a session would send them whole: a
+// parent whose last sub-step it was is done with it.
+function ticked(steps: PlanStep[], place: string, tick: { state: "done" | "waiting"; commit?: string }): PlanStep[] {
+  const list: PlanStep[] = JSON.parse(stepRows.json(steps));
+  const flat: { step: PlanStep; parents: PlanStep[] }[] = [];
+  const walk = (level: PlanStep[], parents: PlanStep[]) => level.forEach((s) => { flat.push({ step: s, parents }); walk(s.kids ?? [], [...parents, s]); });
+  walk(list, []);
+  const at = place.split(".").map(Number);
+  let level = list, step: PlanStep | undefined;
+  for (const n of at) { step = level[n - 1]; level = step?.kids ?? []; }
+  step!.state = tick.state;
+  if (tick.commit) step!.commit = tick.commit;
+  const mine = flat.find((f) => f.step === step)!;
+  for (const parent of [...mine.parents].reverse())
+    if ((parent.kids ?? []).every((k) => k.state === "done")) parent.state = "done";
+  const next = flat.slice(flat.indexOf(mine) + 1).find((f) => f.step.state === "todo" && !f.step.kids?.length);
+  if (next && !flat.some((f) => f.step.state === "running" && !f.step.kids?.length)) {
+    next.step.state = "running";
+    for (const parent of next.parents) if (parent.state === "todo") parent.state = "running";
+  }
+  return list;
+}
+
 async function teamJson(t: Team, full = false) {
   const mine = teams.issuesOf(await store.loadAll(), t.slug);
   const data: Record<string, unknown> = { slug: t.slug, title: t.title, state: t.state, created: t.created, url: `/team/${t.slug}`,
@@ -446,7 +436,7 @@ export const baseOf = (req: FastifyRequest) => `${req.protocol}://${req.headers.
 
 type Req = FastifyRequest<{ Params: { slug: string }; Querystring: Record<string, string> }>;
 type SectionReq = FastifyRequest<{ Params: { slug: string; name: string } }>;
-type StepReq = FastifyRequest<{ Params: { slug: string; place: string } }>;
+type StepReq = FastifyRequest<{ Params: { slug: string; place: string }; Querystring: Record<string, string | undefined> }>;
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
 // The chat filing its own issue in Triage: the one whose id the call sends, or, when it sends none, the one whose
@@ -472,7 +462,7 @@ async function holds(chat: chats.Chat, other = ""): Promise<boolean> {
 }
 
 export function routes(app: FastifyInstance) {
-  // Open issues unless state says otherwise (state=all, or a list such as state=running,review), in the backlog's
+  // Open issues unless state says otherwise (state=all, or a list such as state=running,waiting), in the backlog's
   // order; with q, the ones desk's search finds, best match first; team= keeps one team's, project= one project's.
   app.get("/api/issues", async (req: Req) => {
     const { q = "", state = "", project = "" } = req.query;
@@ -503,14 +493,11 @@ export function routes(app: FastifyInstance) {
 
   // closed: the issues Settings > Workflow's automations closed with it, when there are any.
   app.patch("/api/issues/:slug", async (req: Req) => {
-    const i = await loadIssue(req.params.slug), fields = given(req.body, FIELDS), before = i.plan_steps;
-    const asked = given(req.body, ["compact"]).compact; // what the chat's own break keeps in focus
+    const i = await loadIssue(req.params.slug), fields = given(req.body, FIELDS);
     await apply(i, fields);
-    mustList(i, fields, req.body);
+    await applyPlanSteps(i, req.body); // before lands, which reads whether every step is done
     await applyLands(i, req.body);
-    await applyPlanSteps(i, req.body);
     const closed = await store.save(i);
-    compact.noted(i, before, asked ?? undefined); // a break, for its chat to compact as this turn ends
     return { ...asJson(i, true), ...(closed.length ? { closed } : {}) };
   });
 
@@ -568,12 +555,14 @@ export function routes(app: FastifyInstance) {
       step.drawn = Boolean(sent.trim()) || undefined;
       i.plan_steps = stepRows.json(steps);
       listed.changed(i.slug);
+      const tick = tickOf(req.query);
+      if (tick) await applyPlanSteps(i, { plan_steps: ticked(steps, req.params.place, tick) });
       await db.write(async (tx) => {
         await stepRows.draw(tx, i.slug, req.params.place, sent);
         return store.saveIn(tx, i);
       });
       const drawn = written ? written.parts.reduce((n, p) => n + (p.pictures?.length ?? 0), 0) : pictures.length;
-      return { ...asJson(i), step: req.params.place, step_title: step.title, diagram: drawn > 0, pictures: drawn,
+      return { ...asJson(i), step: req.params.place, step_title: step.title, ...(tick && { ticked: tick.state }), diagram: drawn > 0, pictures: drawn,
         parts: written?.parts.length ?? 0, said: Boolean(said) };
     });
   });
@@ -736,10 +725,8 @@ export function routes(app: FastifyInstance) {
     const slug = req.params.slug, i = await loadIssue(slug);
     const body = (req.body ?? {}) as Record<string, unknown>;
     const plan = str(body.plan), chat = str(body.chat), had = chats.sessionOfIssue(slug);
-    // A session that has only planned it shows In review, holding the plan, once its turn ended.
-    const planned = i.state === "running" || (i.state === "review" && (i.review_of ?? "result") !== "result");
-    if (!(i.state === "backlog" || (i.state === "waiting" && !had) || (planned && had)))
-      throw new HttpError(409, `${slug} is ${i.state}; only a backlog issue, a waiting one with no session, or one in progress or in review that its session has only planned, can start.`);
+    if (!(i.state === "backlog" || (i.state === "waiting" && !had) || (i.state === "running" && had)))
+      throw new HttpError(409, `${slug} is ${i.state}; only a backlog issue, a waiting one with no session, or one in progress that its session has only planned, can start.`);
     if (plan.trim()) {
       store.setSection(i, "Plan", plan);
       await store.save(i);
@@ -772,8 +759,8 @@ export function routes(app: FastifyInstance) {
     const slug = req.params.slug, i = await loadIssue(slug);
     const id = str(((req.body ?? {}) as Record<string, unknown>).chat);
     if (!id) throw new HttpError(422, "chat is required", [{ type: "missing", loc: ["body", "chat"], msg: "Field required", input: req.body ?? null }]);
-    if (!["triage", "backlog", "running", "waiting", "review"].includes(i.state))
-      throw new HttpError(409, `${slug} is ${i.state}; only an issue in triage, the backlog, in progress, waiting or in review can be worked.`);
+    if (!["triage", "backlog", "running", "waiting"].includes(i.state))
+      throw new HttpError(409, `${slug} is ${i.state}; only an issue in triage, the backlog, in progress or waiting can be worked.`);
     if (!chats.exists(id)) throw new HttpError(404, "No such chat");
     const chat = chats.load(id);
     if ((await holds(chat, slug)) && (await store.load(chat.issue!)).state !== "triage")
@@ -807,8 +794,8 @@ export function routes(app: FastifyInstance) {
     const slug = req.params.slug, i = await loadIssue(slug);
     const body = (req.body ?? {}) as Record<string, unknown>, message = str(body.message).trim(), from = str(body.from);
     if (!message) throw new HttpError(422, "message is required: what the issue's chat should know and do", [{ type: "missing", loc: ["body", "message"], msg: "Field required", input: req.body ?? null }]);
-    if (!["triage", "backlog", "running", "waiting", "review"].includes(i.state))
-      throw new HttpError(409, `${slug} is ${i.state}; only an issue in triage, the backlog, in progress, waiting or in review takes work.`);
+    if (!["triage", "backlog", "running", "waiting"].includes(i.state))
+      throw new HttpError(409, `${slug} is ${i.state}; only an issue in triage, the backlog, in progress or waiting takes work.`);
     if (from && !chats.exists(from)) throw new HttpError(404, `No such chat: ${from}`);
     const sender = from ? chats.load(from) : null;
     if (sender?.issue === slug) throw new HttpError(409, `${from} works ${slug} itself: carry on there.`);

@@ -1,40 +1,20 @@
 // Landing approved work (ported from desk/land.py, whose docstring, in git history, tells the whole story).
 //
-// Approve runs the steps the issue's session gave with its last report (runSteps), or hands the work to the session, which
-// lands it as its repo's rules say. One thing stays here for the sessions desk started in a worktree of its own
-// (`claude -w`), as it did until 15 Oct: Claude Code locks such a session's git to its worktree, so desk merges for it
-// (merge), rebasing on the way when main moved. A branch is tested on a test desk of its own (pool.ts), never in the
-// checkout desk runs from, so nothing here switches a checkout off main.
-import { existsSync } from "node:fs";
+// Approve runs the steps the issue's session gave with its last report (runSteps); a step that fails hands the work to
+// the session, which lands it as its repo's rules say. Until 15 Nov desk also merged for the sessions it started in a
+// worktree of its own (`claude -w`, before 15 Oct), and woke a session that gave no steps to land it: Approve now shows
+// only once the steps came (approvable). A branch is tested on a test desk of its own (pool.ts), never in the checkout
+// desk runs from, so nothing here switches a checkout off main.
 import { resolve } from "node:path";
 import * as agents from "./agents.ts";
-import * as chats from "./chats.ts";
 import { REPO } from "./config.ts";
 import type { Issue } from "./issues.ts";
 import { run } from "./proc.ts";
 
-// Landing cannot go on; the message says why and is shown on the issue page.
-export class Blocked extends Error {}
-// main moved after the branch began, and the branch does not rebase onto it cleanly.
-export class MainMoved extends Blocked {}
-
 const git = agents.git;
 
 // The git repo the issue's folder is in, if any.
-export const repo = (i: Issue) => git(agents.workdir(i), "rev-parse", "--show-toplevel");
-
-// The worktree desk made for the issue's session with `claude -w`, and its branch, if it has one.
-export async function worktree(i: Issue): Promise<[string, string] | null> {
-  const row = await agents.liveRow(chats.sessionOfIssue(i.slug));
-  const guesses = [row.cwd, resolve(agents.workdir(i), ".claude", "worktrees", `desk-${i.slug.slice(0, 40)}`)];
-  for (const guess of guesses) {
-    if (guess && existsSync(guess) && guess.includes("/.claude/worktrees/")) {
-      const branch = await git(guess, "branch", "--show-current");
-      if (branch) return [guess, branch];
-    }
-  }
-  return null;
-}
+const repo = (i: Issue) => git(agents.workdir(i), "rev-parse", "--show-toplevel");
 
 // A JSON column's value; null for none, or one broken by hand.
 function parsed(text: string | null): Record<string, unknown> | null {
@@ -59,6 +39,21 @@ export interface Lands { steps: string[]; landed?: string }
 export function landsOf(i: Issue): Lands | null {
   const data = parsed(i.lands);
   return data && Array.isArray(data.steps) ? (data as unknown as Lands) : null;
+}
+
+// Whether Approve shows on the issue: it is In progress, every step is done, and its session said how the work lands.
+// With In review gone (15 Nov), the steps say the work is finished, not a state the session set as its turn ended.
+export function approvable(i: Issue): boolean {
+  if (i.state !== "running" || !landsOf(i)) return false;
+  return allDone(JSON.parse(i.plan_steps ?? "null"));
+}
+
+// Whether the list holds steps and every one is done, its sub-steps too.
+export function allDone(steps: unknown): boolean {
+  if (!Array.isArray(steps) || !steps.length) return false;
+  const done = (list: { state?: string; kids?: unknown[] }[]): boolean =>
+    list.every((s) => s?.state === "done" && done(Array.isArray(s.kids) ? (s.kids as typeof list) : []));
+  return done(steps);
 }
 
 // A step may push or call GitHub, but one that hangs must not hold Approve forever.
@@ -95,31 +90,6 @@ export function told(ran: Step[]): string {
     const tail = r.output.split("\n").slice(-40).join("\n");
     return `- \`${r.step}\`: failed, exit ${r.code}${tail ? `:\n\n\`\`\`\n${tail}\n\`\`\`` : ""}`;
   }).join("\n");
-}
-
-// Fast-forward the branch of a session in a desk-made worktree into the folder's checkout, rebasing it first when the
-// checkout's branch moved, and clean up; returns a message.
-export async function merge(i: Issue): Promise<string> {
-  const found = await worktree(i), top = await repo(i);
-  if (!found || !top) return "No worktree branch to merge, so nothing was merged.";
-  const [tree, branch] = found;
-  if (await git(tree, "status", "--porcelain")) throw new Blocked(`${branch} has uncommitted changes in its worktree. Ask the session to commit them.`);
-  // Detached by hand, the fast-forward would move HEAD and not main, and the branch is deleted below.
-  const target = await git(top, "branch", "--show-current");
-  if (!target) throw new Blocked(`${top} is not on a branch, so there is nothing to merge into. Put it back on main first.`);
-  const moved = (await run(["git", "merge-base", "--is-ancestor", target, branch], { cwd: top })).code === 1;
-  if (moved && (await run(["git", "rebase", target], { cwd: tree })).code) {
-    await run(["git", "rebase", "--abort"], { cwd: tree });
-    throw new MainMoved(`${target} moved after ${branch} began, and ${branch} does not rebase onto it cleanly.`);
-  }
-  const r = await run(["git", "merge", "--ff-only", branch], { cwd: top });
-  if (r.code) throw new Blocked((r.stderr || r.stdout).trim() || "git merge failed");
-  const row = await agents.liveRow(chats.sessionOfIssue(i.slug));
-  if (row.id) await run(["claude", "stop", row.id], { timeout: 30 }).catch(() => {});
-  // Claude Code locks the worktree while its session lives, and a stopped session may leave the lock: -f -f.
-  await run(["git", "worktree", "remove", "-f", "-f", tree], { cwd: top });
-  await run(["git", "branch", "-d", branch], { cwd: top });
-  return `Merged ${branch} into ${target}${moved ? ", rebased onto it first" : ""}.` + restartIfDesk(top);
 }
 
 // Merging desk's own repo changes the code this process runs. Under systemd (Restart=always) exit after the response and

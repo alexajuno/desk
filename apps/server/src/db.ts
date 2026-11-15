@@ -66,7 +66,7 @@ create table if not exists issues (
   lands text, -- JSON: the steps Approve runs to land the work, which its session gave with its last report (land.ts, Lands)
   waiting_on text,
   waiting_since text,
-  review_of text,
+  review_of text, -- unused since In review left on 15 Nov, kept for the branches from before that read it
   review_since text,
   created text not null,
   body text not null default '',
@@ -136,7 +136,7 @@ create table if not exists chats ( -- desk's chats (chats.ts): each a session, a
   cwd text,
   agent text,
   bare boolean not null default false,
-  auto boolean not null default false, -- Auto in its composer: desk says next for the user as a turn ends (auto.ts)
+  auto boolean not null default false, -- unused since Auto left the composer on 15 Nov
   named text,
   "from" text,
   automation text,
@@ -288,7 +288,7 @@ create table if not exists inbox ( -- the Inbox's rows (inbox.ts): what each ses
   agent text, -- the agent of a chat with no issue
   why text not null, -- what happened, as pages.ts names it
   says text not null, -- the row's second line, after who
-  kind text not null, -- review: Go or Approve decides it; needs: anything else
+  kind text not null, -- review: Approve decides it; needs: anything else
   waits boolean not null, -- it stays listed, read or not, until answered: a question, a landing stuck, an issue to settle
   at double precision not null, -- when it happened, in seconds
   read double precision, -- when you read it, in seconds; null while unread
@@ -344,6 +344,7 @@ export async function open(): Promise<Db> {
   opened.exec("pragma journal_mode = wal; pragma synchronous = normal; pragma busy_timeout = 5000; pragma case_sensitive_like = true;");
   opened.exec(SCHEMA);
   added(opened);
+  opened.exec("update issues set state = 'running' where state = 'review'"); // In review left on 15 Nov (issues.ts, STATES)
   opened.exec(triggers(opened));
   opened.exec("delete from changed;"); // what a write cut short by a crash noted
   db = opened;
