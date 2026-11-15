@@ -1,14 +1,14 @@
 // desk's vocabulary, as the server's issues.ts defines it.
-export type State = "triage" | "backlog" | "running" | "waiting" | "review" | "landing" | "done" | "dropped";
+export type State = "triage" | "backlog" | "running" | "waiting" | "landing" | "done" | "dropped";
 export type Priority = "urgent" | "high" | "medium" | "low" | "none";
 
-export const STATES: State[] = ["triage", "backlog", "running", "waiting", "review", "landing", "done", "dropped"];
+export const STATES: State[] = ["triage", "backlog", "running", "waiting", "landing", "done", "dropped"];
 export const PRIORITIES: Priority[] = ["urgent", "high", "medium", "low", "none"];
 export const CLOSED: State[] = ["done", "dropped"];
 
 export const STATE_NAMES: Record<State, string> = {
   triage: "Triage", backlog: "Backlog", running: "In progress", waiting: "Waiting",
-  review: "In review", landing: "Landing", done: "Done", dropped: "Dropped",
+  landing: "Landing", done: "Done", dropped: "Dropped",
 };
 export const PRIORITY_NAMES: Record<Priority, string> = {
   urgent: "Urgent", high: "High", medium: "Medium", low: "Low", none: "No priority",
@@ -47,7 +47,6 @@ export interface IssueRow {
   waiting_since: string | null;
   waiting_since_short: string;
   waited: string;
-  review_of: "plan" | "question" | "result" | "reply" | null; // in review, what it holds for you
   created: string;
   created_short: string;
 }

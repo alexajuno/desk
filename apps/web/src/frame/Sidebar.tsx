@@ -36,7 +36,7 @@ function teamMenu(slug: string, at: { x: number; y: number }) {
 }
 
 // The states of an issue being worked, whose chat has no Delete: the server's chats.ts, AT_WORK.
-const AT_WORK = new Set<State>(["running", "waiting", "review", "landing"]);
+const AT_WORK = new Set<State>(["running", "waiting", "landing"]);
 
 // A row's actions, which its right-click menu and its keys share: Pin or Unpin, and for a chat with no issue, Rename,
 // typed over its title. An empty one gives it back Claude Code's. Then Delete, for a chat whose issue is not being
@@ -121,10 +121,9 @@ export const Sidebar = observer(function Sidebar() {
   const d = frame.data;
   const at = (path: string) => (here === path ? " here" : "");
   const [folded, toggle] = useFolded();
-  // A session's row: its issue's state, or a ring for a chat with no issue, then on the right the composer's Auto icon
-  // while Auto carries the chat on without you, or else the Inbox's dot while its row there is unread and the chat is not
-  // working. "i mark it auto til done already so i don't have to care about that chat in progress" (the user, 1 Nov): at
-  // each stop Auto waits on, the icon goes and the dot comes. It shows no dot of its own while it works: its issue's In
+  // A session's row: its issue's state, or a ring for a chat with no issue, then on the right the Inbox's dot while its
+  // row there is unread and the chat is not working, which says it is your turn since In review left (15 Nov:
+  // "currently the `in review` status is doing that job redundantly imo"). It shows no dot of its own while it works: its issue's In
   // progress icon says so ("not necessary", the user, 25 Oct). One with an issue opens the issue, where its chat docks,
   // and goes by the issue's title. An agent's chat with no issue goes by its title, with the agent's name as a faint tag
   // after it, in Chats like any other chat ("just list the sessions like normal chats pls", the user, 12 Nov).
@@ -133,13 +132,12 @@ export const Sidebar = observer(function Sidebar() {
     return (
       <Go key={c.session} className={`nav-item${c.issue ? at(`/issue/${c.issue.slug}`) : ""}${at(`/sessions/${c.session}`)}`}
         to={c.issue ? `/issue/${c.issue.slug}` : `/sessions/${c.session}`} data-chat={c.session}
-        title={c.auto ? "Auto: goes on without you" : c.working ? "Working" : unread ? "Said something you have not read" : c.title}
+        title={c.working ? "Working" : unread ? "Said something you have not read" : c.title}
         onContextMenu={(e) => { e.preventDefault(); chatMenu(c, pinned, { x: e.clientX, y: e.clientY }); }}>
         {c.issue ? <StateIcon state={issues.bySlug.get(c.issue.slug)?.state ?? c.issue.state} /> : <Ring />}
         <span className="nav-title">{c.title}</span>
         {c.agent && <span className="nav-agent-tag">{c.agent}</span>}
-        {c.auto ? <span className="auto-on" aria-label="Auto">{GLYPH.auto}</span>
-          : !c.working && unread && <span className="unread" aria-label="Unread" />}
+        {!c.working && unread && <span className="unread" aria-label="Unread" />}
       </Go>
     );
   };

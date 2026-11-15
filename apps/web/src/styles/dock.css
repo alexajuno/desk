@@ -540,10 +540,7 @@ button.cmd-more:hover { background: none; color: var(--text-2); }
 .used > span { display: flex; align-items: center; gap: 5px; height: 28px; padding: 0 6px; border-radius: 6px; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; cursor: default; }
 .used > span:hover { background: var(--bg-icon-hover); color: var(--text-1); }
 .used .word { margin-right: 2px; color: var(--text-4); }
-.start-in .glyph, .stashed .glyph, .mode .glyph { width: 14px; height: 14px; }
-/* Auto, lit: the chat runs on by itself, seen at a glance (Dock.tsx, Mode) */
-.mode.on { color: var(--text-1); }
-.mode.on .glyph { color: var(--accent); }
+.start-in .glyph, .stashed .glyph { width: 14px; height: 14px; }
 .start-in, .stashed { flex: 0 1 auto; min-width: 0; }
 .start-in > span, .stashed > span { overflow: hidden; text-overflow: ellipsis; }
 .stashed { max-width: 240px; } /* the stash's first line, which Ctrl S brings back */

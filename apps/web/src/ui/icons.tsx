@@ -3,7 +3,7 @@
 import { useId, type ReactNode } from "react";
 import type { Priority, State } from "../lib/desk";
 
-const FILL: Record<string, number> = { backlog: 0, running: 0.5, review: 0.75, landing: 0.9 };
+const FILL: Record<string, number> = { backlog: 0, running: 0.5, landing: 0.9 };
 
 // A step's "todo" (issues/Steps.tsx) is Linear's Todo: the empty circle, solid, in the backlog's grey.
 export function StateIcon({ state }: { state: State | "todo" }) {
@@ -199,9 +199,6 @@ export const GLYPH = {
   pin: glyph(<path d="M9.75 2.25l4 4-1.6.55-2.65 2.65.45 3.05-1.1 1.1L2.4 7.15l1.1-1.1 3.05.45L9.2 3.85zM5.35 10.65 2.25 13.75" />),
   clock: glyph(<><circle cx="8" cy="8" r="5.75" /><path d="M8 5v3.25l2 1.25" /></>),
   circle: glyph(<circle cx="8" cy="8" r="5.75" />), // an issue, before Open issue…'s box
-  // The composer's Manual and Auto (sessions/Dock.tsx, Mode): a play that stops at a bar, and a fast-forward, desk's own.
-  manual: glyph(<><path d="M4 3.5v9l6-4.5z" /><path d="M12.5 3.5v9" /></>),
-  auto: glyph(<><path d="M2 3.5v9l6-4.5z" /><path d="M8 3.5v9l6-4.5z" /></>),
   // A chat message's Copy, and the tick it shows once copied, drawn as claude.ai's (1 Nov).
   copy: glyph(<><rect x="5.75" y="5.75" width="8" height="8" rx="1.75" /><path d="M10.25 5.75V4A1.75 1.75 0 0 0 8.5 2.25H4A1.75 1.75 0 0 0 2.25 4v4.5c0 .97.78 1.75 1.75 1.75h1.75" /></>),
   check: glyph(<path d="M3.5 8.25l3 3 6-6.5" />),

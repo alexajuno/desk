@@ -6,9 +6,9 @@ import { makeAutoObservable, observableRef } from "mobx";
 import type { State } from "../lib/desk";
 import { onReload } from "./ui";
 
-// A session as the sidebar lists it. auto: Auto carries it on without you; a desk from before 1 Nov leaves it out.
+// A session as the sidebar lists it.
 export interface ChatRow {
-  session: string; title: string; issue: { slug: string; state: State } | null; working: boolean; auto?: boolean;
+  session: string; title: string; issue: { slug: string; state: State } | null; working: boolean;
   agent?: string; // an agent's chat with no issue: its agent
 }
 

@@ -26,7 +26,6 @@ interface Settings {
   chat_pick: boolean;
   stash_back_on_send: boolean;
   test_slots: number;
-  compact_over: number;
   command_details: boolean;
 }
 
@@ -49,8 +48,6 @@ export const SETTINGS = [
   { page: "preferences", section: "Sessions", id: "chat_effort", title: "Effort", about: "How hard a new chat or issue session thinks before it answers" },
   { page: "preferences", section: "Sessions", id: "test_slots", title: "Test desks at once",
     about: "How many sessions may test a branch at once, each on its own copy of your data, while more than 4 GB of memory is free" },
-  { page: "preferences", section: "Sessions", id: "compact_over", title: "Compact a chat over",
-    about: "A chat this long compacts as a turn ends on a step done, or when it marks a break itself. Type the size in thousands of tokens, such as 300, or 0 to never compact" },
   { page: "preferences", section: "Sessions", id: "command_details", title: "Show command details",
     about: "A chat opens the steps its agent took, with each command and what it printed. Off, they fold to one line, such as “Ran 2 commands”, until you click it" },
   { page: "workflow", section: "Auto-close automations", id: "parent_auto_close", title: "Auto-close parent issues",
@@ -214,11 +211,6 @@ function Sessions() {
           {shown.test_slots}
           {CHEVRON_DOWN}
         </button>
-      </Row>
-      <Row id="compact_over">
-        <TextField id="compact_over" value={String(shown.compact_over / 1000)} clean={(typed) => typed.replace(/\D/g, "")}
-          save={async (typed) => { await change({ compact_over: Number(typed) * 1000 }); return true; }} />
-        <span className="set-unit">{shown.compact_over === 0 ? "never" : "k tokens"}</span>
       </Row>
       <Row id="command_details">
         <Switch id="command_details" on={shown.command_details} change={(on) => change({ command_details: on })} />

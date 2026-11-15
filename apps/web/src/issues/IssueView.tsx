@@ -54,12 +54,12 @@ export interface IssuePageData {
   result: string; // an older issue's Result, as Markdown, or ""
   result_html: string;
   card: [string, string] | null; // that Result drawn, its card and its write-up, when it has a "### Details"
-  reviewing: boolean; // in review, holding work to approve rather than a plan or a question
+  reviewing: boolean; // every step done and its session said how the work lands: Approve shows
   session_kind: string | null;
   live: string;
   step: { text: string; button: StepButton | null };
   landed: string | null; // in done, where its session said the work landed
-  lands: { steps: string[]; landed?: string } | null; // in review, the steps Approve runs, as its session gave them
+  lands: { steps: string[]; landed?: string } | null; // while Approve shows, the steps it runs, as its session gave them
   plan_steps: PlanStep[] | null; // its steps, which its session sets and ticks
 }
 
@@ -102,13 +102,13 @@ export function useStep(data: IssuePageData, inInbox = false) {
   const steps = data.lands?.steps ?? null;
   const [skip, setSkip] = landSkip(p.slug, steps);
 
-  // A form route of the old pages: Start, Go, Approve, Trust folder. What its redirect says shows as a toast.
+  // A form route of the old pages: Start, Approve, Trust folder. What its redirect says shows as a toast.
   // From the Inbox, Approve moves on as Linear does: the next notification opens, and a toast says what happened
   // (app.ts, onward).
   async function act(action: string) {
     const slug = p.slug;
-    if (action === "approve" || action === "go") {
-      ui.paint(slug, "state", action === "go" ? "running" : "landing");
+    if (action === "approve") {
+      ui.paint(slug, "state", "landing");
       setTrustFor(null);
     }
     if (action === "start") ui.paint(slug, "state", "running");
@@ -149,9 +149,9 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
           {parents && data.trail.length > 0 && <Parents trail={data.trail} />}
           <Title title={p.title} save={(t) => setField(p.slug, "title", t)} />
           <Chips p={p} team={data.team} project={data.project} milestone={data.milestone} />
-          {/* In review, what Approve runs comes first, right under the title. The last step's report, in the chat, says
+          {/* Once every step is done, what Approve runs comes first, right under the title. The last step's report, in the chat, says
               what the work is; an older issue's Result stays below, with its document. */}
-          {p.state === "review" && data.reviewing && steps && (
+          {data.reviewing && steps && (
             <div className="review">
               <div className="section-label" style={{ marginTop: 0 }}>Review</div>
               <Lands steps={steps} skip={skip} setSkip={setSkip} />
@@ -159,7 +159,7 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
             </div>
           )}
           {/* The screens it changed, before beside after, which its review shows too; none when it changed none. */}
-          {!(p.state === "review" && data.reviewing && steps) && data.screens.length > 0 && (
+          {!(data.reviewing && steps) && data.screens.length > 0 && (
             <section className="sec" data-sec="screens">
               <div className="section-label sec-head"><Fold />Screens</div>
               <div className="sec-body"><Screens slug={p.slug} screens={data.screens} /></div>

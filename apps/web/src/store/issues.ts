@@ -22,8 +22,6 @@ export interface Issue {
   landed: string | null; // in done, where its session said the work landed
   waiting_on: string | null;
   waiting_since: string | null;
-  review_of: string | null;
-  review_since: string | null;
   created: string;
 }
 
@@ -87,7 +85,7 @@ export interface InboxRow {
   agent: string | null; // the agent of a chat with no issue
   why: string;
   says: string; // the second line, after who
-  kind: "needs" | "review"; // review: Go or Approve decides it
+  kind: "needs" | "review"; // review: Approve decides it
   waits: boolean; // listed, read or not, until answered
   at: number; // when it happened, in seconds
   read: number | null; // when you read it, in seconds; null while unread
