@@ -124,10 +124,13 @@ export async function sessions(): Promise<Sessions | null> {
   const { chatTitleOf, titleOf } = await import("./sessions.ts");
   const hosted = await import("./hosted.ts");
   const turns = await import("./turns.ts");
+  const issues = await import("./issues.ts");
   const asks = await turns.asking();
   const shown = async (p: Omit<PoolSession, "lease"> & { labels: Record<string, string>; leased: boolean }): Promise<Session> => {
     const session = p.labels.chat ?? null, chat = session ? chatOfSession(session) : null;
-    const title = chat ? chatTitleOf(session!) || chat.named || chat.title : session ? titleOf(session) : "";
+    // An issue's chat goes by its issue's title, as the sidebar names it (sessions.ts, shown).
+    const issue = chat?.issue ? await issues.load(chat.issue).catch(() => null) : null;
+    const title = issue?.title || (chat ? chatTitleOf(session!) || chat.named || chat.title : session ? titleOf(session) : "");
     const state: State = !chat ? null : asks.has(session!) ? "asks" : turns.working(session!) ? "working" : "idle";
     return { pid: p.pid, title: title || p.labels.agent || p.labels.kind || "Claude Code", session: chat ? session : null,
       closable: Boolean(session && (await hosted.holds(session))), leased: p.leased, labels: p.labels, memory: round(p.memory / GB),
