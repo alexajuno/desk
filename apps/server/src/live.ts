@@ -277,6 +277,23 @@ function content(m: Sent): hosted.Content {
     ...(m.text.trim() ? [{ type: "text", text: m.text }] : [])];
 }
 
+// A chat idle a while compacts before your next message, so that your message and every reply after it re-read a short
+// context rather than the whole conversation: "i still want auto compaction from desk. just that if the session is idle
+// after a while. that's the simplified rule" (the user, 15 Nov), the one rule left once compacting at a break went that
+// day. After an hour away the prompt cache, which desk's sessions keep for an hour, has expired, and the whole context
+// would be written to it again anyway. Until 30 Oct any message to a chat over 300k compacted it too, which put a
+// compaction of about 76 s in front of a message just typed: "300k is kinda a hard cap without caring what's going on".
+const AWAY = 3600; // seconds since the chat's last turn ended
+const OVER = 100_000; // tokens a chat holds for coming back to compact it
+
+// Only a message you type, between turns: not a command of your own, nor one sent to the turn running now.
+function compactsFirst(id: string, m: Sent): boolean {
+  if (m.now || turns.working(id) || /^\/[\w:-]+(\s|$)/.test(m.text.trim())) return false;
+  const ended = turns.ended(id);
+  if (ended === null || Date.now() / 1000 - ended <= AWAY) return false;
+  return (models.context(id)?.tokens ?? 0) > OVER;
+}
+
 // Send the user's message. A session still at work in Claude Code's daemon, from before the panel, takes no message
 // mid-turn: the message waits here until its turn ends, then the host takes the session in with it.
 export async function send(id: string, sent: Sent): Promise<{ queued: boolean }> {
@@ -298,6 +315,13 @@ export async function send(id: string, sent: Sent): Promise<{ queued: boolean }>
     }
     moved([id]);
     return { queued: false };
+  }
+  if (compactsFirst(id, m)) {
+    try {
+      await agents.tell(id, "/compact"); // the host's inbox reads it first, then the message below
+    } catch (error) {
+      if (!(error instanceof agents.Busy)) throw error; // still busy in the daemon: the message waits below, uncompacted
+    }
   }
   try {
     await agents.tell(id, content(m), m.uuid, m.now, true);
