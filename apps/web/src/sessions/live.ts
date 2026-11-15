@@ -22,6 +22,7 @@ export interface Item {
   error?: boolean;
   images?: number;
   files?: string[]; // the names of the files attached by path
+  compact?: boolean; // a compaction's note, which the rail marks (ChatNav.tsx)
   sends?: string[]; // a message's: the other messages Claude Code read with it, as one, by the uuids they were sent with
   came?: Came; // what came in, which a chat desk started from it opens on
 }

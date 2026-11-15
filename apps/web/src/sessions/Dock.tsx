@@ -27,6 +27,7 @@ import { isDrawn, placeOf, StepParts, type PlanStep, stepOpenNow, stepTitled } f
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { CameCard, RepliedLine } from "./Came";
+import { ChatRail, FROM, marksOf, NavPill, yoursIn } from "./ChatNav";
 import { ComposerInput, type ComposerBox } from "./ComposerInput";
 import { anyCommit } from "./Changes";
 import { rising } from "./glide";
@@ -163,6 +164,9 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
   // Not following it, which the Jump to latest pill says, "fresh" once words came below, which its dot says.
   const [away, setAway] = useState<false | "quiet" | "fresh">(false);
   const m = s.meta;
+  // Your messages, for the rail on a long chat's right edge, or the pill above a phone's composer (ChatNav.tsx).
+  const marks = useMemo(() => marksOf(s.items), [s.items]);
+  const nav = yoursIn(marks) >= FROM ? (phone.matches ? "pill" : "rail") : null;
   // The chat in the middle, rather than the Inbox's pane showing the same chat.
   const docked = dock.center && dock.session === id;
   const page = chatPage.get(), here = m?.issue && page?.issue.slug === m.issue.slug ? page : null;
@@ -268,6 +272,7 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
                 {away === "fresh" && <span className="view-dot" />}
               </button>
             )}
+            {nav === "pill" && <NavPill view={scroller} marks={marks} />}
             {here && half !== "steps" && <StepsLine steps={here.plan_steps ?? []} />}
             <Running s={s} />
             {here && <LandsCard data={here} inInbox={!docked} />}
@@ -276,6 +281,7 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
             <Composer s={s} />
           </div>
         </div>
+        {nav === "rail" && <ChatRail view={scroller} marks={marks} />}
       </div>
       {half && <Half session={id} view={half} issue={here && { slug: here.issue.slug }} list={half === "steps" && here ? <ChatSteps s={s} here={here} /> : null} />}
     </div>
@@ -502,7 +508,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     <>
       {rows.map((r, n) => {
         // One typed mid-turn is in the transcript once Claude takes it in, at its next step: by then it's sent, not queued.
-        if (r.kind === "you") return <You key={r.item.key} text={r.item.text ?? ""} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at} />;
+        if (r.kind === "you") return <You key={r.item.key} at={r.item.key} text={r.item.text ?? ""} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at} />;
         if (r.kind === "text") return <Reply key={r.item.key} at={r.item.key} text={r.item.text ?? ""} when={r.item.at} />;
         if (r.kind === "came") return r.item.came ? <CameCard key={r.item.key} came={r.item.came} at={r.item.at} reply={(thread) => replyTo(s.id, thread)} /> : null;
         if (r.kind === "replied") return <RepliedLine key={r.key} reply={r.reply} />;
@@ -621,13 +627,13 @@ const StepSent = observer(function StepSent({ at, session, step, top, num, lates
 
 const LONG = 600; // characters past which a message shows its first lines only, as claude.ai shows a long paste
 
-function You({ text, thumbs, files, when, queued, lost, onSend, onSendNow }: { text: string; thumbs?: string[]; files?: string[]; when?: number;
+function You({ at, text, thumbs, files, when, queued, lost, onSend, onSendNow }: { at?: string; text: string; thumbs?: string[]; files?: string[]; when?: number;
   queued?: boolean; lost?: boolean; onSend?: () => void; onSendNow?: () => void }) {
   const [all, setAll] = useState(false);
   const [big, setBig] = useState<string | null>(null);
   const long = text.length > LONG && !all;
   return (
-    <div className={`you${queued || lost ? " queued" : ""}`}>
+    <div className={`you${queued || lost ? " queued" : ""}`} data-at={at}>
       <div className={`you-bubble${long ? " folded" : ""}`}>
         {thumbs?.length ? (
           <span className="you-thumbs">
