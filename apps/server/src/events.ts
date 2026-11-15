@@ -61,9 +61,3 @@ export async function list(after = 0, topic = "", limit = 200): Promise<Event[]>
     topic ? [after, topic] : [after]);
   return r.rows.map((e) => ({ ...e, id: Number(e.id) }));
 }
-
-// The newest events, newest first, for the Events page (pages.ts, eventsPage).
-export async function recent(limit = 500): Promise<Event[]> {
-  const r = await sql().query<Event>(`select id, at, topic, kind, ref, line from events order by id desc limit ${Math.min(limit, 2000)}`);
-  return r.rows.map((e) => ({ ...e, id: Number(e.id) }));
-}

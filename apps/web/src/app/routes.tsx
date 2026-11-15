@@ -3,7 +3,6 @@ import { useEffect, type ReactNode } from "react";
 import { createBrowserRouter, type LoaderFunctionArgs, Navigate, useLocation, useParams } from "react-router";
 import { prime } from "../api/page";
 import { AgentPage } from "../agents/AgentPage";
-import { EventsPage } from "../events/EventsPage";
 import { Frame } from "../frame/Frame";
 import { IssuePage } from "../issues/IssuePage";
 import { FilePage } from "../files/FilePage";
@@ -83,7 +82,6 @@ export const router = createBrowserRouter(
     { path: "/project/:slug/activity", element: <ProjectPage tab="activity" />, loader: at(({ params }) => `/api/page/project/${params.slug}`) },
     { path: "/project/:slug/issues", element: <ProjectPage tab="issues" />,
       loader: at(({ params, request }) => listUrl(`/project/${params.slug}/issues`, `/api/page/project/${params.slug}`, search(request))) },
-    { path: "/events", element: <EventsPage />, loader: at(() => "/api/page/events") },
     { path: "/agent/:name", element: <AgentPage />, loader: at(({ params }) => `/api/page/agent/${params.name}`) },
     { path: "/teams", element: <TeamsPage />, loader: at(() => "/api/page/teams") },
     { path: "/team/:slug", element: <Moved><TeamPage /></Moved>, loader: at(({ params }) => `/api/page/team/${params.slug}`) },

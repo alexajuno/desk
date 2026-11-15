@@ -1816,7 +1816,4 @@ button.nav-team[aria-expanded="false"] > svg:last-child { transform: none; }
 .agent-page .agent-head { font-size: 12px; font-weight: 500; color: var(--text-3); margin: 0; padding: 18px 16px 6px; }
 .agent-page .agent-empty { padding: 4px 16px; }
 .agent-page .agent-line { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The Events page (events/EventsPage.tsx) reuses the agent page's rows; its filter bar sits over them as the Inbox's does. */
-.events-filters { padding: 4px 16px 8px; }
-.events-filters .filter-bar { margin: 0; }
 .nav-item .nav-agent-tag { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; font-size: 11px; color: var(--text-4); }

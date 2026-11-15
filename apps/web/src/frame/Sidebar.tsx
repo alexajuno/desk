@@ -191,10 +191,6 @@ export const Sidebar = observer(function Sidebar() {
       {/* The sessions you pinned, then every other one still in hand, the newest first, with no cap (pages.ts's
           chatsNow). Older ones are in the corner's history. */}
       {d && d.pinned.length > 0 && <Fold name="Pinned" folded={folded} toggle={toggle}>{d.pinned.map((c) => chatRow(c, true))}</Fold>}
-      {/* The company's event log, every team's and role's on one page (events/EventsPage.tsx). */}
-      <Go className={`nav-item${at("/events")}`} to="/events" title="Events: what the company's agents are told">
-        {GLYPH.steps}Events
-      </Go>
       {d && d.chats.length > 0 && <Fold name="Chats" folded={folded} toggle={toggle}>{d.chats.map((c) => chatRow(c, false))}</Fold>}
       {/* The foot stays at the sidebar's bottom while the chats scroll under it ("sticky to the bottom", the user, 28
           Oct), holding the Help menu's ?. It shows only on a phone, which has no window bar to hold the ? (phone.css). */}
