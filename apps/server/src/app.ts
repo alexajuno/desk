@@ -988,11 +988,11 @@ export async function create(): Promise<FastifyInstance> {
     if (typeof on !== "boolean") throw new HttpError(422, "Send whether seat switches on its own, as {\"on\": true}.");
     return seat.auto(on);
   });
-  // pool's room for the status bar: free memory above its floor, leases in use and free, the line, the brake
-  // (poolstatus.ts); null when pool is down.
-  app.get("/api/pool", async () => poolstatus.room());
-  // Every Claude Code session on the machine, desk's and not, running or in pool's line, for the status bar's list
-  // (poolstatus.ts, sessions); null when pool is down. Close ends one desk's host holds, from desk's page alone: its next
+  // pool's room for the status bar, its line and brake, and a dot for each session it holds (poolstatus.ts, bar); null
+  // when pool is down.
+  app.get("/api/pool", async () => poolstatus.bar());
+  // Every Claude Code session on the machine, desk's and not, running or in pool's line, and the checks pool's pods
+  // run, for the status bar's list (poolstatus.ts, sessions); null when pool is down. Close ends one desk's host holds, from desk's page alone: its next
   // message starts it again.
   app.get("/api/pool/sessions", async () => poolstatus.sessions());
   app.post("/api/pool/sessions/:id/close", async (req: Req) => {
