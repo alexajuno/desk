@@ -146,7 +146,7 @@ create table if not exists chats ( -- desk's chats (chats.ts): each a session, a
   deleted text, -- when the user deleted it: out of sight, its row and transcript kept
   noted double precision -- when its agent said its last turn needs nothing of the user (chats.ts, noted)
 );
--- The company's event log (an events table) left on 15 Nov: nothing writes or reads it, and a copy of it that exists is left as it is.
+-- The events table, an event log nothing writes or reads now: a copy of it that exists is left as it is.
 drop table if exists event_cursors; -- each topic's last event its owner was woken with, which left with desk's gate on 12 Nov
 drop table if exists tabs; -- the tabs desk's Chrome held for each session, which left desk on 8 Nov
 drop table if exists automations; -- what desk's automations last did, which left desk on 11 Nov for systemd's timers

@@ -16,9 +16,8 @@ const keyOf = (row: InboxRow) => `${row.id}:${row.at}`;
 
 const FRESH = 15 * 60;
 
-// Whether a new unread row pops up. Only the chief of staff's did ("turn off notification as promised in the original
-// design", the user, 12 Nov), and it left with the company of agents on 15 Nov, so none does: a session's, a Slack
-// thread's or a mail's row never popped up, and the rest wait unread, counted in the sidebar.
+// Whether a new unread row pops up: none does ("turn off notification as promised in the original design", the user,
+// 12 Nov). Every row waits unread, counted in the sidebar.
 function popsUp(_row: InboxRow, _watched: boolean) {
   return false;
 }
