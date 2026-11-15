@@ -23,6 +23,7 @@ import * as periods from "./periods.ts";
 import * as pins from "./pins.ts";
 import * as reviews from "./reviews.ts";
 import * as seat from "./seat.ts";
+import * as hosted from "./hosted.ts";
 import * as poolstatus from "./poolstatus.ts";
 import * as projects from "./projects.ts";
 import { HttpError } from "./pages.ts";
@@ -397,6 +398,18 @@ export async function create(): Promise<FastifyInstance> {
     const moved = from ? ` It left the chat “${from.named || from.title}”, which followed it until now: a thread is one chat’s.` : "";
     return { thread, follows: chat.threads, says: `This chat follows ${thread} now.${moved} The thread as it stands, oldest first, is under text.`,
       text: threads.asText(await threads.whole(thread)) };
+  });
+  // A chat's labels for the pool's rules (chats.ts, setLabels), by the chat's id or its session's: from its composer's
+  // chip, or from its agent, which knows its session as $DESK_SESSION (the desk skill, "Labels").
+  app.patch("/api/chats/:id/labels", async (req: Req) => {
+    try {
+      const chat = await chats.setLabels(req.params.id, ((req.body ?? {}) as { labels?: unknown }).labels);
+      return { chat: chat.id, labels: chat.labels ?? {} };
+    } catch (error) {
+      if (error instanceof chats.NoChat) throw new HttpError(404, error.message);
+      if (error instanceof chats.BadLabel) throw new HttpError(422, error.message);
+      throw error;
+    }
   });
   // An agent's word on the turn a script's message started: needs, an Inbox row; or not, none (chats.ts, noted).
   app.post("/api/chats/:id/inbox", async (req: Req) => {
@@ -1037,6 +1050,16 @@ export async function create(): Promise<FastifyInstance> {
   // pool's room for the status bar: free memory above its floor, leases in use and free, the line, the brake
   // (poolstatus.ts); null when pool is down.
   app.get("/api/pool", async () => poolstatus.room());
+  // Every Claude Code session on the machine, desk's and not, running or in pool's line, for the status bar's list
+  // (poolstatus.ts, sessions); null when pool is down. Close ends one desk's host holds, from desk's page alone: its next
+  // message starts it again.
+  app.get("/api/pool/sessions", async () => poolstatus.sessions());
+  app.post("/api/pool/sessions/:id/close", async (req: Req) => {
+    mustBePage(req);
+    if (!(await hosted.holds(req.params.id))) throw new HttpError(404, "desk's host holds no such session.");
+    await hosted.close(req.params.id);
+    return { ok: true };
+  });
   app.get("/api/live/:id/files", async (req: Req) => live.files(sessionOf(req), req.query.q ?? ""));
   app.get("/api/live/:id/commands", async (req: Req) => live.commands(sessionOf(req)));
   // What one of the session's subagents did, by the Agent call that started it: its steps, for that step's fold.
