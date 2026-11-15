@@ -882,14 +882,8 @@ export async function create(): Promise<FastifyInstance> {
   });
 
   // --- sessions: the corner's history, and New session
-  // New session: an agent chat, opened in the panel.
-  app.post("/sessions/new", async (req) => {
-    try {
-      return { id: (await sessions.newSession(api.baseOf(req))).session };
-    } catch (error) {
-      throw new HttpError(502, (error as Error).message);
-    }
-  });
+  // New session: a new chat, opened in the panel, whose session starts with its first message.
+  app.post("/sessions/new", async () => ({ id: (await sessions.newSession()).session }));
 
   // --- the session panel (live.ts): its socket, and what it sends. Only desk's own page may write into a session.
   const sessionOf = (req: Req) => {
@@ -944,8 +938,8 @@ export async function create(): Promise<FastifyInstance> {
     }
     return { ok: true };
   });
-  // A new chat's folder, picked in its composer before its first message: its session starts again there. Gives the
-  // chat's head and chips what they show now.
+  // A new chat's folder, picked in its composer before its first message: its session starts there. Gives the chat's
+  // head and chips what they show now.
   app.post("/api/live/:id/folder", async (req: Req) => {
     mustBePage(req);
     const body = (req.body ?? {}) as { folder?: unknown }, typed = String(body.folder ?? "").trim();
@@ -953,11 +947,7 @@ export async function create(): Promise<FastifyInstance> {
     if (!typed || !isDir(path)) throw new HttpError(422, `No folder ${typed}.`);
     const chat = chats.agentChatOf(sessionOf(req));
     if (!chat || !chats.empty(chat)) throw new HttpError(409, "Only a new chat's folder is picked, before its first message.");
-    try {
-      await chats.startIn(chat, path, true);
-    } catch (error) {
-      throw new HttpError(502, (error as Error).message);
-    }
+    await chats.startIn(chat, path);
     return live.meta(chat.session);
   });
   app.post("/api/live/:id/model", async (req: Req) => {

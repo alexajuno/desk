@@ -252,7 +252,7 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
             {!s.loaded ? <p className="convo-empty">Connecting…</p>
               : quiet(s) ? <p className="convo-empty">{m?.agent ? `Talk to ${m.agent}.`
                 : m?.chat && m.issue ? "This issue's chat. Write to carry the issue on: it starts from the issue's document."
-                : m?.bare || m?.chat ? `Just Claude, as claude runs in a terminal ${startsIn(s) === "~" ? "from your home folder" : `in ${startsIn(s)}`}: no issue and no desk instructions. Start with @desk to work it as an issue, or @ and a name to talk to an agent.`
+                : m?.bare || m?.chat ? `Just Claude, as claude runs in a terminal ${startsIn(s) === "~" ? "from your home folder" : `in ${startsIn(s)}`}: no issue and no desk instructions. Start with @ and a name to talk to an agent; /desk files an issue.`
                 : "Nothing said yet."}</p>
               : null}
             <StepSide.Provider value={side}>
@@ -1528,7 +1528,7 @@ const HalfButton = observer(function HalfButton({ id, view }: { id: string; view
   );
 });
 
-// A new desk chat that nobody has written in yet: its first message makes it plain, or @desk's, or an agent's.
+// A new desk chat that nobody has written in yet: its first message makes it plain, or an agent's.
 const fresh = (s: LiveSession) => Boolean(s.meta?.chat && !s.meta.agent && !s.meta.bare && !s.meta.issue) && quiet(s);
 
 // The folder the chat runs in: a new chat's is the home folder, until one is picked.

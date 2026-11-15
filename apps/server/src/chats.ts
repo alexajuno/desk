@@ -287,19 +287,16 @@ export async function hostOptions(chat: Chat, cwd = runsIn(chat)): Promise<hoste
     append: await agentPrompt(chat, BASE) };
 }
 
-// Start a chat's session in the host, idle until the user writes in its panel. Given an issue in Triage and a first
-// message, the chat starts bound to the issue and works on the
-// message at once.
-export async function newChat(base: string, start?: { issue: Issue; message: string }): Promise<Chat> {
-  const chat: Chat = { id: newId(), kind: "panel", title: start?.issue.title ?? "New chat", created: now(), session: "",
-    ...(start && { issue: start.issue.slug, folder: DATA_DIR }) }; // where bind() leaves a chat whose issue has no folder
-  const s = settings.load(), runs = { model: s.chat_model, effort: s.chat_effort };
-  const row = await hosted.start({ cwd: DATA_DIR, title: `desk chat ${stamp()}`, ...OPTIONS, ...runs, append: await agentPrompt(chat, base),
-    ...(start ? { message: start.message } : {}) });
-  chat.session = row.id;
-  // The chat keeps what it started on when Preferences change later. One waiting for its first message keeps nothing yet
-  // while Haiku picks: no pick is what the chip shows as Auto model, and one the user makes stands (pickFirst).
-  if (start || !s.chat_pick) await models.keep(row.id, runs);
+// A new chat, with no session running: its first message starts one, as what the message makes it (live.ts, send),
+// under the id it has from now. Until 15 Nov it started desk's agent at once, idle, which a plain first message then
+// closed to start a bare one, so each new chat took two of the pool's leases.
+export async function newChat(): Promise<Chat> {
+  const chat: Chat = { id: newId(), kind: "panel", title: "New chat", created: now(), session: randomUUID() };
+  // The chat keeps Preferences' model and effort when they change later. One waiting for its first message keeps
+  // nothing yet while Haiku picks: no pick is what the chip shows as Auto model, and one the user makes stands
+  // (pickFirst).
+  const s = settings.load();
+  if (!s.chat_pick) await models.keep(chat.session, { model: s.chat_model, effort: s.chat_effort });
   await save(chat);
   return chat;
 }
@@ -444,31 +441,34 @@ export async function agentChat(agent: Agent | null, message?: hosted.Content, m
 // @name as the first words of a new chat: the chat, which nobody has written in yet, becomes the agent's. It runs from
 // the home folder, or from the one picked in its composer (startIn).
 export const becomeAgent = (chat: Chat, agent: Agent, message: hosted.Content) =>
-  restartAs(chat, { agent: agent.name, title: agent.name, cwd: chat.cwd ?? HOME }, agentRuns(agent), `${agent.name} ${stamp()}`, message);
+  startAs(chat, { agent: agent.name, title: agent.name, cwd: chat.cwd ?? HOME }, agentRuns(agent), `${agent.name} ${stamp()}`, message);
 
-// The composer's chip set to Chat when the first message is sent: the chat becomes bare, on the model and effort
-// picked for it so far, in the folder picked for it, or the home folder.
+// Any other first message of a new chat: the chat becomes bare, on the model and effort picked for it so far, in the
+// folder picked for it, or the home folder.
 export const becomeBare = (chat: Chat, message: hosted.Content) =>
-  restartAs(chat, { bare: true, cwd: chat.cwd ?? HOME }, runsOn(chat), `chat ${stamp()}`, message);
+  startAs(chat, { bare: true, cwd: chat.cwd ?? HOME }, runsOn(chat), `chat ${stamp()}`, message);
 
-// The composer's folder chip, before the first message: the new chat's session starts again in the folder, idle, and
-// the chat runs there whatever its first message makes it. The folder it starts in anyway, the home folder for a Chat
-// and DESK_DATA for desk's agent, is no pick. "allowing me to select the dir in the beginning" (the user, 19 Oct).
-export const startIn = (chat: Chat, folder: string, bare: boolean) =>
-  restartAs(chat, { cwd: same(folder, bare ? HOME : DATA_DIR) ? undefined : folder }, runsOn(chat), `desk chat ${stamp()}`);
+// The composer's folder chip, before the first message: the chat runs there whatever its first message makes it, and
+// nothing starts until then. The home folder, where it runs anyway, is no pick. "allowing me to select the dir in the
+// beginning" (the user, 19 Oct).
+export async function startIn(chat: Chat, folder: string) {
+  if (same(folder, HOME)) delete chat.cwd;
+  else chat.cwd = folder;
+  await save(chat);
+}
 
-// A new chat's session starts again as what it became, with the message as typed, so the panel finds it in the
-// transcript, or idle with none. When that session will not start, the chat stays as it was. The user's own act starts
-// it, a message or the folder chip, which the pool lets start at once (hosted.ts, start): until 15 Nov it leased as an
-// issue's work, and a new chat waited in the pool's line behind memory.
-async function restartAs(chat: Chat, became: Partial<Chat>, runs: models.Pick, title: string, message?: hosted.Content) {
+// A new chat's first message starts its session as what the message made it, with the message as typed, so the panel
+// finds it in the transcript. When that session will not start, the chat stays as it was. It is the user's own message,
+// which the pool lets start at once (hosted.ts, start): until 15 Nov it leased as an issue's work, and a new chat waited
+// in the pool's line behind memory. A new chat from before 15 Nov holds desk's agent idle, which closes first.
+async function startAs(chat: Chat, became: Partial<Chat>, runs: models.Pick, title: string, message: hosted.Content) {
   if (await hosted.holds(chat.session)) {
     await hosted.close(chat.session).catch(() => {});
   }
   const was = { ...chat };
   Object.assign(chat, became);
   try {
-    await hosted.start({ ...(await hostOptions(chat)), ...runs, title, ...(message ? { message } : {}) }, true);
+    await hosted.start({ ...(await hostOptions(chat)), ...runs, title, message }, true);
   } catch (error) {
     Object.assign(chat, was);
     throw error;
