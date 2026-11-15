@@ -44,8 +44,7 @@ class Dock {
   center = false; // a chat holds the middle now
   details = false; // its issue's details dropped open under its head; each chat comes with them folded
   pill = saved.pill ?? false; // the chat you left, at the bottom right
-  // the chats whose right half is open, and on which view; the web app has no Browser, which only Electron drew, and
-  // the native window draws now (apps/native)
+  // the chats whose right half is open, and on which view; desk has no Browser since 8 Nov, so a saved one is dropped
   halves: Record<string, Half> = Object.fromEntries(Object.entries(Object.fromEntries(Object.entries(saved.halves ?? {}).map(([id, half]) => [id, (half as string) === "step" ? "steps" : half]))).filter(([, half]) => (half as string) !== "browser"));
   chatWidth = saved.chatWidth ?? CHAT.start; // the chat's width in px while its right half is open, which gets the rest
   reading: Record<string, Reading> = {}; // the step part being read in each chat, whose diagram its list shows

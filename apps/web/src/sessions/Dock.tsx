@@ -1496,10 +1496,9 @@ const Composer = observer(function Composer({ s }: { s: LiveSession }) {
 });
 
 // The terminal in the chat's head: the chat's right half on its terminal, open or hidden (Half.tsx), lit while the half
-// shows it. It is the only place it is, as the half has no head of its own ("yeah A", 1 Nov). The Browser, Claude's
-// tabs, is the native window's alone (apps/native).
-// Before them, in an issue's chat with steps, its steps (StepsHalf.tsx), lit too on a step's diagram, which it leaves for
-// the list, then, once a step has sent its commit, its Changes: the two you read, then the two Claude drives. The diagram
+// shows it. It is the only place it is, as the half has no head of its own ("yeah A", 1 Nov).
+// Before it, in an issue's chat with steps, its steps (StepsHalf.tsx), lit too on a step's diagram, which it leaves for
+// the list, then, once a step has sent its commit, its Changes: the two you read, then the one Claude drives. The diagram
 // has no button: the head is full ("the header in chat interface looks kinda tight", 28 Oct), and it opens from its step.
 // Each tooltip names its view and key, open or not, the lit button saying it shows ("just 'diagram' is enough when
 // it's showed", the user, 4 Nov).

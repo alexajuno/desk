@@ -1,5 +1,5 @@
 // Hyprland, for what desk does with windows: bring forward the browser window showing a page, when one of desk's
-// desktop notifications is clicked, and tell where desk's own window is (native.ts). Sessions open in desk's panel; until 17 Oct they opened in floating kitty windows
+// desktop notifications is clicked. Sessions open in desk's panel; until 17 Oct they opened in floating kitty windows
 // this module made.
 import * as agents from "./agents.ts";
 import { run, sleep, which } from "./proc.ts";
@@ -34,9 +34,4 @@ export async function raiseTitled(title: string): Promise<boolean> {
     await sleep(100);
   }
   return false;
-}
-
-// The workspace a process's window is on, by name, or null while Hyprland has none of its.
-export async function workspaceOf(pid: number): Promise<string | null> {
-  return (await clients()).find((c) => c.pid === pid)?.workspace.name ?? null;
 }
