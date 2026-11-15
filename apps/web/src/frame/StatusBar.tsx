@@ -1,13 +1,15 @@
 // The bar along the window's bottom, as VS Code's status bar (1 Nov: "a bottom status bar like vs code"): the Help
 // menu's ? at its left end, where Linear keeps its Help button ("A. proceed", the user, 2 Nov, on two mockups, over the
 // bar under the page only, which hid the ? with the sidebar), and what holds for the whole account rather than one
-// chat, at its right end. It shows seat's live profile by name, then that profile's
-// own numbers, each after its grey word: a plan's 5-hour and Week, or api's credits left ("A", the user, 2 Nov, on
-// three mockups, over every profile's numbers and one number each). The name opens the profiles, each with its numbers,
-// to make one live, and Auto switch, seat's own switching. desk asks the server again each minute while the page is
-// shown, and the server reads seat at most each half minute (seat.ts there). Left of them are pool's numbers, the room
-// for more sessions (pool.ts). A phone has no bar (phone.css): its model menu shows the live profile and pool's room
-// (sessions/models.ts).
+// chat, at its right end, one item per integration, each its name and then its statuses ("for each integration, there
+// should be a single component and just statuses in it", the user, 15 Nov): pool's, the room for more sessions
+// (pool.ts), then seat's, its live profile by name and that profile's own numbers, each after its grey word, a plan's
+// 5-hour and Week or api's credits left ("A", the user, 2 Nov, on three mockups, over every profile's numbers and one
+// number each). seat's item opens the profiles, each with its numbers, to make one live, and Auto switch, seat's own
+// switching; pool's opens nothing, so it is no button. Neither has a drop-down icon, which made the numbers look like
+// the choice ("there is no dropdown right?", the user, 15 Nov). desk asks the server again each minute while the page
+// is shown, and the server reads seat at most each half minute (seat.ts there). A phone has no bar (phone.css): its
+// model menu shows the live profile and pool's room (sessions/models.ts).
 import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
 import { Gauge } from "../sessions/Dock";
@@ -33,15 +35,17 @@ export const StatusBar = observer(function StatusBar() {
   return (
     <div className="status-bar">
       <HelpButton />
-      {pools.pool && <span className="used pool">{pools.old ? <NoReading at={pools.at} /> : <Room p={pools.pool} />}</span>}
-      {live && (
-        <span className="used">
-          <button className="profile" type="button" title="Switch profile" onClick={(e) => openProfiles(e.currentTarget)}>
-            {live.name}
-            <svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg>
-          </button>
-          <Numbers p={live} />
+      {pools.pool && (
+        <span className="status-item">
+          <span className="name">Pool</span>
+          {pools.old ? <NoReading at={pools.at} /> : <Room p={pools.pool} />}
         </span>
+      )}
+      {live && (
+        <button className="status-item" type="button" title="Switch profile" onClick={(e) => openProfiles(e.currentTarget)}>
+          <span className="name">{live.name}</span>
+          <Numbers p={live} />
+        </button>
       )}
     </div>
   );
@@ -55,7 +59,7 @@ function Room({ p }: { p: Pool }) {
 // Reads have failed for a while, so the last numbers are no longer true: say so, with when they were last read.
 function NoReading({ at }: { at: number }) {
   const time = new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  return <Gauge word="Pool" text="no reading" title={`Pool · not answering since ${time}; the last numbers are too old to show`} />;
+  return <span title={`Pool · not answering since ${time}; the last numbers are too old to show`}>no reading</span>;
 }
 
 // A profile's own numbers, each a ring after its grey word.
@@ -63,14 +67,15 @@ function Numbers({ p }: { p: Profile }) {
   return <>{meters(p).map((m) => <Gauge key={m.word} word={m.word} percent={m.percent} text={m.text} title={`${m.word} · ${m.about}`} />)}</>;
 }
 
-// The same numbers in a line, for a profile's row in the menu: "5-hour 67% · Week 59%", "$64 of $100 left".
+// The same numbers in a line, for a profile's row in the menu: "5-hour 67% · Week 59%", "$64 of $100 left", leaving
+// out any seat has no number for, as the bar does.
 function summary(p: Profile): string {
   if (p.kind === "api") {
     const c = p.credits;
-    return !c ? "Credits –" : c.out ? "Credits out" : `${dollars(c.budget - c.spent)} of ${dollars(c.budget)} left`;
+    return !c ? "" : c.out ? "Credits out" : `${dollars(c.budget - c.spent)} of ${dollars(c.budget)} left`;
   }
-  const limit = (word: string, w: Window | null) => `${word} ${w ? `${w.percent}%` : "–"}`;
-  return `${limit("5-hour", p.five_hour)} · ${limit("Week", p.week)}`;
+  const limit = (word: string, w: Window | null) => (w ? [`${word} ${w.percent}%`] : []);
+  return [...limit("5-hour", p.five_hour), ...limit("Week", p.week)].join(" · ");
 }
 
 // The profiles, the live one ticked, each picked to make it live; then Auto switch, once seat says whether it is on.
@@ -83,7 +88,7 @@ function openProfiles(anchor: HTMLElement) {
       const seat = seats.seat;
       if (!seat) return [];
       const items: MenuItem[] = seat.profiles.map((p) => ({
-        label: p.name, hint: summary(p), current: p.active, group: 0, heading: "Profile",
+        label: p.name, hint: summary(p) || undefined, current: p.active, group: 0, heading: "Profile",
         run: () => p.active || seats.use(p.name),
       }));
       const auto = seat.auto;

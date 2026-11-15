@@ -648,16 +648,19 @@ button.nav-fold:hover { background: none; color: var(--text-1); }
 :root { --status-bar-h: 32px; }
 .status-bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: flex-end;
               height: var(--status-bar-h); padding: 0 9px; box-sizing: border-box; }
-.status-bar .used > span { height: 24px; }
 /* The Help menu's ? at the bar's left end, 10px in, where Linear's Help button sits ("A. proceed", the user, 2 Nov) */
 .status-bar .help-open { margin: 0 auto 0 1px; }
-/* seat's live profile by name, before its own numbers ("A", the user, 2 Nov): a quiet chip, filled only under the mouse,
-   in the numbers' height, its name a step brighter than them. Linear has no such bar, so nothing here is measured. */
-.status-bar button.profile { gap: 4px; height: 24px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); }
-.status-bar button.profile:hover { background: var(--bg-icon-hover); color: var(--text-1); }
-.status-bar button.profile svg { color: var(--text-4); }
-/* pool's numbers, left of seat's: the same grey words and rings, a gap wider than their own between the two. */
-.status-bar .used.pool { margin-right: 12px; }
+/* One item per integration, pool's then seat's ("for each integration, there should be a single component and just
+   statuses in it", the user, 15 Nov): a quiet chip with a hairline edge, so it reads as one piece with no mouse on it,
+   its name a step brighter than its statuses, each a grey word and its number. Only seat's is a button, filled under
+   the mouse; neither has a drop-down icon. Linear has no such bar, so nothing here is measured. */
+.status-bar .status-item { display: flex; align-items: center; gap: 10px; height: 24px; margin-left: 6px; padding: 0 9px; box-sizing: border-box;
+                           border: 0.5px solid var(--border-2); border-radius: 6px; background: transparent; font: inherit; font-size: 12px;
+                           color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: default; }
+.status-bar button.status-item:hover { background: var(--bg-icon-hover); }
+.status-bar .status-item .name { font-weight: 500; color: var(--text-2); }
+.status-bar .status-item > span:not(.name) { display: flex; align-items: center; gap: 5px; }
+.status-bar .status-item .word { color: var(--text-4); }
 .bar { display: flex; align-items: center; gap: 8px; height: 44px; flex: none; padding: 0 16px; border-bottom: 1px solid var(--border-1);
        font-weight: 500; color: var(--text-2); }
 .bar a { text-decoration: none; color: var(--text-3); } .bar a:hover { color: var(--text-1); }

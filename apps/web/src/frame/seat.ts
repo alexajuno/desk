@@ -78,21 +78,22 @@ export function resets(iso: string): string {
 export interface Meter {
   word: string;
   percent: number; // used, for its ring
-  text: string; // "96%", "$64 left", or a dash for a meter seat could not read
+  text: string; // "96%", "$64 left"
   about: string; // when it resets, or what is spent
 }
 
-// A profile's own numbers: a plan's 5-hour and Week, or api's credits, each after its word. The bar draws them as rings
+// A profile's own numbers: a plan's 5-hour and Week, or api's credits, each after its word, leaving out any seat has no
+// number for ("if 5 hour % is empty, it needs not to be displayed at all", the user, 15 Nov). The bar draws them as rings
 // and the phone's model menu as lines, so the two always say the same.
 export function meters(p: Profile): Meter[] {
   if (p.kind === "api") {
     const c = p.credits;
-    if (!c) return [{ word: "Credits", percent: 0, text: "–", about: "seat has not counted them" }];
+    if (!c) return [];
     return [{ word: "Credits", percent: spent(c), text: c.out ? "out" : `${dollars(c.budget - c.spent)} left`,
       about: c.out ? "the API said they are gone" : `$${c.spent.toFixed(2)} of ${dollars(c.budget)} spent` }];
   }
-  const limit = (word: string, w: Window | null): Meter => w
-    ? { word, percent: w.percent, text: `${w.percent}%`, about: w.resets ? `resets ${resets(w.resets)}` : "not started" }
-    : { word, percent: 0, text: "–", about: "seat has no number for it" };
-  return [limit("5-hour", p.five_hour), limit("Week", p.week)];
+  const limit = (word: string, w: Window | null): Meter[] => w
+    ? [{ word, percent: w.percent, text: `${w.percent}%`, about: w.resets ? `resets ${resets(w.resets)}` : "not started" }]
+    : [];
+  return [...limit("5-hour", p.five_hour), ...limit("Week", p.week)];
 }

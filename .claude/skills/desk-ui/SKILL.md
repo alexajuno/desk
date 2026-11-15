@@ -18,6 +18,7 @@ Where they disagree, `desk-ui` beats `linear-ui`, and `apps/web/src/styles/desk.
 ## The window
 
 - A bar runs along the whole window's bottom, under the sidebar and the page (`frame/StatusBar.tsx`). Linear has none: "a bottom status bar like vs code" (the user, 1 Nov). It holds the ? at its left, where Linear keeps Help, and what holds for the whole account at its right. Your pick, 2 Nov, over a bar under the page only, which hid the ? with the sidebar.
+- The bar's right end holds one item per integration (pool, seat), each a chip with its name and then its statuses: "for each integration, there should be a single component and just statuses in it" (the user, 15 Nov). A new integration joins as one more item, never as loose numbers. An item that opens something is a button with no drop-down icon, and a number the integration has no reading for is left out, not shown as a dash.
 - Place anything pinned to the window's bottom from `var(--status-bar-h)`, never from 0 or 8px. It is 0 on a phone.
 - Show a status as one notice where it is always seen, never as a list among the rows around it.
 - A toast sits at the bottom right: "bottom right corner" (the user, 29 Oct). It rises above a composer it would cover (`ui/toast.tsx`), so anything new pinned there must clear both.
