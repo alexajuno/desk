@@ -548,18 +548,16 @@ export function resultOf(session: string, tool: string): string | null {
   return null;
 }
 
-// The last `limit` items of the session's conversation, and where its transcript was read to.
-export function items(session: string, limit = 400): [Item[], string | null, number] {
+// The session's whole conversation, and where its transcript was read to. Whole, so that every message you typed is
+// there to jump back to: until 15 Nov it was the last 400 items, tool calls and results included, which showed only 5
+// to 20 of the 28 to 120 messages typed in the 8 biggest chats ("i think just send all", the user, 15 Nov). The biggest
+// came to 4,659 items, 5.7 MB as JSON; the transcript was read whole either way.
+export function items(session: string): [Item[], string | null, number] {
   const path = pathOf(session);
   if (!path) return [[], null, 0];
   const [entries, to] = read(path, 0);
   // Each once: Claude Code writes some entries again after a compaction, under the same uuid (seen 19 Oct: a queued
   // watch event and a compact boundary), as the live panel already takes them (live.ts, fresh).
   const keys = new Set<string>();
-  const all = entries.flatMap(itemsOf).filter((i) => !keys.has(i.key) && keys.add(i.key));
-  // A tool's result belongs to its step: keep the results whose steps are kept.
-  let kept = all.slice(-limit);
-  const steps = new Set(kept.filter((i) => i.t === "tool").map((i) => i.id));
-  kept = kept.filter((i) => i.t !== "result" || steps.has(i.id));
-  return [kept, path, to];
+  return [entries.flatMap(itemsOf).filter((i) => !keys.has(i.key) && keys.add(i.key)), path, to];
 }
