@@ -39,7 +39,6 @@ import * as terminal from "./terminal.ts";
 import * as transcript from "./transcript.ts";
 import * as updates from "./updates.ts";
 import * as turns from "./turns.ts";
-import * as events from "./events.ts";
 import * as wakes from "./wakes.ts";
 import * as web from "./web.ts";
 import * as window from "./window.ts";
@@ -508,7 +507,7 @@ export async function create(): Promise<FastifyInstance> {
   app.post("/api/logins", async (req: Req) => {
     if (!TEST) throw new HttpError(403, "Only a test desk takes a made-up login.");
     const b = (req.body ?? {}) as { source?: string; ended?: boolean; why?: string };
-    const source = b.source === "mail" ? "mail" : b.source === "jira" ? "jira" : "slack";
+    const source = b.source === "mail" ? "mail" : "slack";
     if (b.ended === false) await logins.holds(source);
     else await logins.end(source, typeof b.why === "string" && b.why ? b.why : "made up, on a test desk");
     return { ended: logins.of(source) };
@@ -528,11 +527,6 @@ export async function create(): Promise<FastifyInstance> {
     }
   });
   // The wakes of the last days and what they cost, summed by day, by chat and by verdict (wakes.ts, report).
-  // The company's event log (events.ts): its events after an id, of one topic or all.
-  app.get("/api/events", async (req: Req) => {
-    const { after, topic, limit } = req.query;
-    return { events: await events.list(Number(after ?? 0) || 0, topic ?? "", Number(limit ?? 200) || 200) };
-  });
   app.get("/api/wakes", async (req: Req) => {
     const days = Number((req.query as { days?: string }).days ?? 7);
     if (!Number.isFinite(days) || days <= 0) throw new HttpError(400, "days is a number of days back, such as 7.");

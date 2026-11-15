@@ -1,6 +1,5 @@
 // An agent's page (/agent/<name>), which its row under the sidebar's Agents opens: its chats, the one at work first, then
-// the one that moved last, each opening its chat; and for a role of the company, the events it owns and what the gate
-// last said on each of its subjects (the server's events.ts). "i also need to be able to jump to any session/agent chat
+// the one that moved last, each opening its chat. "i also need to be able to jump to any session/agent chat
 // to check and learn how is it doing" (the user, 12 Nov).
 import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
@@ -15,7 +14,6 @@ interface AgentData {
   description: string;
   inbox: "all" | "none" | "needs";
   chats: { session: string; title: string; subject: string | null; working: boolean; unread: boolean; moved_short: string }[];
-  events: { id: number; at_short: string; subject: string; kind: string; line: string }[];
 }
 
 const INBOX: Record<AgentData["inbox"], string> = {
@@ -51,19 +49,6 @@ const Agent = observer(function Agent({ name }: { name: string }) {
               </Go>
             ))}
             {!data.chats.length && <p className="muted agent-empty">No chats yet.</p>}
-            {data.events.length > 0 && (
-              <>
-                <h2 className="agent-head">Events</h2>
-                {data.events.map((e) => (
-                  <div key={e.id} className="item project-row agent-event" title={e.line}>
-                    <span className="pill">{e.subject}</span>
-                    <span className="agent-line">{e.line}</span>
-                    <span className="spacer" />
-                    <span className="date">{e.at_short}</span>
-                  </div>
-                ))}
-              </>
-            )}
           </div>
         )}
       </div>
