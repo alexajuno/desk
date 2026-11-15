@@ -458,7 +458,9 @@ export const startIn = (chat: Chat, folder: string, bare: boolean) =>
   restartAs(chat, { cwd: same(folder, bare ? HOME : DATA_DIR) ? undefined : folder }, runsOn(chat), `desk chat ${stamp()}`);
 
 // A new chat's session starts again as what it became, with the message as typed, so the panel finds it in the
-// transcript, or idle with none. When that session will not start, the chat stays as it was.
+// transcript, or idle with none. When that session will not start, the chat stays as it was. The user's own act starts
+// it, a message or the folder chip, which the pool lets start at once (hosted.ts, start): until 15 Nov it leased as an
+// issue's work, and a new chat waited in the pool's line behind memory.
 async function restartAs(chat: Chat, became: Partial<Chat>, runs: models.Pick, title: string, message?: hosted.Content) {
   if (await hosted.holds(chat.session)) {
     await hosted.close(chat.session).catch(() => {});
@@ -466,7 +468,7 @@ async function restartAs(chat: Chat, became: Partial<Chat>, runs: models.Pick, t
   const was = { ...chat };
   Object.assign(chat, became);
   try {
-    await hosted.start({ ...(await hostOptions(chat)), ...runs, title, ...(message ? { message } : {}) });
+    await hosted.start({ ...(await hostOptions(chat)), ...runs, title, ...(message ? { message } : {}) }, true);
   } catch (error) {
     Object.assign(chat, was);
     throw error;
