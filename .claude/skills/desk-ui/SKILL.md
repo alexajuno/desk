@@ -57,6 +57,7 @@ Where they disagree, `desk-ui` beats `linear-ui`, and `apps/web/src/styles/desk.
 - The composer's chip is claude.ai's, the model and then its effort dimmer with no "·" (`.runs .effort`), and the menu has one Effort row that opens the efforts. The effort goes first when the bar is narrow (a container under 480px, a new chat on a phone), so the chip never pushes Send out. Your pick, 8 Nov, after the first try took the effort off the chip: "effort should still be in the composer bar", "claude.ai still shows the effort" (the user, 8 Nov).
 - An issue's steps are a view of the right half, with one line above the composer saying what is being worked on while they are closed (`sessions/StepsHalf.tsx`): "this gonna expand the plan card a lot, so the card can't be above the composer anymore" (the user, 5 Nov). The line only says and has no frame, since what opens the half goes in the head.
 - A chat lets go of its end only when you scroll up, since a chat opened cold grows as its pictures load. Then it shows Jump to latest (`.jump-latest`). Your pick, 31 Oct.
+- A chat with 5 or more of your messages has ChatGPT's table of contents: a rail on its right edge, left of the scrollbar's room, a bar per message, the one being read dark, listing them while the mouse is on it, and `{` `}` step through them (`sessions/ChatNav.tsx`). A compaction is a gap on the rail and a line in the list. The app gets a chat whole, never its last few hundred items, so every message is there to jump to: "i think just send all" (the user, 15 Nov).
 - Each message has claude.ai's Copy under it and its time beside it, since Linear has neither (`CopyMessage`, `.msg-time`).
 - The threads a chat follows are listed in its issue's details, each with a switch that stops it waking the chat (`issues/Threads.tsx`), not on the thread's card: "it's likely would be in the session's title dropdown" (the user, 5 Nov). Closing the issue switches them off.
 - Claude's own commands are drawn in the chat as a terminal shows them, not copied into the right half (`Command` in `sessions/Dock.tsx`). Your pick, 31 Oct.
@@ -82,6 +83,7 @@ Up to 640px (`styles/phone.css`). Linear's phone app is native, so none of this 
 - Buttons beside a text box keep its focus, with `onMouseDown` preventDefault as on `.composer-foot`. Otherwise the tap takes focus and the layout moves before the click lands. Test with `tap()` while typing, since a mouse click shows none of it.
 - Under 770px the Inbox shows its list or its open row, chosen by the kind of pane open (the `:has()` list in `desk.css`). A new kind of pane joins that list. After touching the phone layout, walk every way into a chat at 412px: an Inbox row, the drawer, an issue's Open chat, an automation's run, an address, New chat, and the pill.
 - Above the tabs sits a left chat's pill (`frame/Corner.tsx`). Check the foot of any new pane with that pill showing, so it doesn't cover a send button.
+- A long chat's rail is a "14 of 41" pill above the composer on the phone, with Jump to latest moved to its left, which opens your messages as a sheet with Find (`NavPill` in `sessions/ChatNav.tsx`).
 
 ## Checking
 
