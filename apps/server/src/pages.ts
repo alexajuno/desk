@@ -412,9 +412,9 @@ export function step(i: Issue, asks: Set<string>): { text: string; button: Butto
     return { text: "Landing stopped", button: chat };
   }
   if (i.state === "running") {
-    if (!sessionOf(i)) return { text: "In progress, outside desk", button: null };
     if (working(i)) return { text: "Working", button: chat };
     if (land.approvable(i)) return { text: "Every step done: press Approve", button: { label: "Approve", action: "approve" } };
+    if (!sessionOf(i)) return { text: "In progress, outside desk", button: null };
     return { text: "Your turn", button: chat };
   }
   if (i.state === "waiting") {
