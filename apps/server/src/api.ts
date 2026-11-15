@@ -554,6 +554,9 @@ export function routes(app: FastifyInstance) {
       listed.changed(i.slug);
       const tick = tickOf(req.query);
       if (tick) await applyPlanSteps(i, { plan_steps: ticked(steps, req.params.place, tick) });
+      // Nothing to land, sent before the last step was ticked: that tick finishes the issue, as the lands call would have.
+      const lands = land.landsOf(i);
+      if (tick && lands && !lands.steps.length && land.approvable(i)) Object.assign(i, await store.landedState(i), { landed: lands.landed || "nothing to land" });
       await db.write(async (tx) => {
         await stepRows.draw(tx, i.slug, req.params.place, sent);
         return store.saveIn(tx, i);
