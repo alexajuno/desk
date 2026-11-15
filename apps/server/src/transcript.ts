@@ -388,6 +388,16 @@ function notice(text: string): Item | null {
 
 const noted = (key: string, note: Item): Item[] => (note.text ? [{ ...note, key }] : []);
 
+// A script's message (PUSH), sent at once or while a turn ran: an automation's run as the card of what came in, any
+// other as who sent it. Null for anything else. Until 15 Nov one sent while a turn ran was drawn as the user's message,
+// its <desk-push> tag and all.
+function pushed(key: string, content: string, at: number): Item[] | null {
+  const push = PUSH.exec(content);
+  if (!push) return null;
+  const run = runCame(content, at);
+  return [run ? { t: "came", key: `${key}:came`, came: run, at } : { t: "note", key, text: `Sent by ${push[1]}` }];
+}
+
 // A slash command Claude Code ran itself, such as /model sonnet, with what it printed, from the transcript's
 // system/local_command (Claude Code 2.1.285); null for any other event.
 export function commandRun(e: Entry): { command: string; args: string; said: string } | null {
@@ -411,7 +421,7 @@ function entryItems(e: Entry): Item[] {
     const came = threadCame(e.attachment.prompt, at);
     if (came && !typed(e.attachment.prompt)) return [{ t: "came", key: `${uuid}:came`, came, at }]; // a wake read mid-turn
     const note = notice(e.attachment.prompt);
-    return note !== null ? noted(uuid, note) : [{ ...you(uuid, e.attachment.prompt, at), queued: true }];
+    return note !== null ? noted(uuid, note) : pushed(uuid, e.attachment.prompt, at) ?? [{ ...you(uuid, e.attachment.prompt, at), queued: true }];
   }
   if (e.type === "system" && e.subtype === "compact_boundary") return [{ t: "note", key: uuid, text: "Compacted the conversation", compact: true }];
   // A slash command's output, which the transcript records after the command (Claude Code 2.1.285). The host's stream
@@ -434,11 +444,8 @@ function entryItems(e: Entry): Item[] {
     if (typeof content === "string") {
       const note = notice(content);
       if (note !== null) return noted(uuid, note);
-      const push = PUSH.exec(content);
-      if (push) {
-        const run = runCame(content, at);
-        return [run ? { t: "came", key: `${uuid}:came`, came: run, at } : { t: "note", key: uuid, text: `Sent by ${push[1]}` }];
-      }
+      const push = pushed(uuid, content, at);
+      if (push) return push;
       const text = typed(content);
       if (text === "[Request interrupted by user]") return [{ t: "note", key: uuid, text: "Stopped" }];
       const came = threadCame(content, at);
