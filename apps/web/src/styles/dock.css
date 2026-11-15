@@ -401,10 +401,10 @@ button.msg-copy:hover { background: var(--btn-ghost-hover); color: var(--text-1)
 .you-bubble.brought { border-radius: 14px; } /* a message of yours jumped to keeps its bubble's corners */
 
 /* A long chat's way back to your messages (ChatNav.tsx), as ChatGPT's table of contents: a rail on the chat's right
-   edge, a bar per message, the one being read longer and in the text's colour, those above it a step brighter than
-   those below; your messages listed beside it while the mouse is on it, as a menu. Mockups on the issue "Jump back to
-   my earlier messages in a long chat", 15 Nov. */
-.chat-nav { position: absolute; right: 6px; top: 50%; z-index: 3; transform: translateY(-50%); display: flex; align-items: center; gap: 6px; }
+   edge, left of its scrollbar's room (ChatRail sets its right), a bar per message, the one being read longer and in the
+   text's colour, those above it a step stronger than those below; your messages listed beside it while the mouse is on
+   it, as a menu. Mockups on the issue "Jump back to my earlier messages in a long chat", 15 Nov. */
+.chat-nav { position: absolute; right: 0; top: 50%; z-index: 3; transform: translateY(-50%); display: flex; align-items: center; gap: 6px; }
 .chat-rail { display: flex; flex-direction: column; align-items: flex-end; padding: 6px 4px; }
 .chat-rail.cut-top { mask-image: linear-gradient(to bottom, transparent, var(--text-1) 32px); }
 .chat-rail.cut-bottom { mask-image: linear-gradient(to top, transparent, var(--text-1) 32px); }
@@ -420,7 +420,7 @@ button.msg-copy:hover { background: var(--btn-ghost-hover); color: var(--text-1)
                       font: 500 12px var(--font); color: var(--text-2); }
 .chat-nav-list-head .count, .chat-nav-sheet-head .count { color: var(--text-3); font-weight: 450; }
 .chat-nav-list-head .keys { margin-left: auto; color: var(--text-4); font-weight: 450; }
-.menu.chat-nav-list ul { max-height: min(60vh, 520px); overflow-y: auto; }
+.menu.chat-nav-list ul { max-height: min(60vh, 520px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent; }
 .menu.chat-nav-list li { gap: 8px; height: 30px; }
 .menu.chat-nav-list li:not(.on):not(.chat-nav-compact):hover { background: var(--btn-ghost-hover); }
 .chat-nav-num { flex: none; min-width: 18px; text-align: right; font: 450 12px var(--font); color: var(--text-4); font-variant-numeric: tabular-nums; }

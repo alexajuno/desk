@@ -112,10 +112,13 @@ export function ChatRail({ view, marks }: { view: RefObject<HTMLDivElement | nul
     else shut.current = window.setTimeout(() => setOpen(false), 150);
   };
   useEffect(() => () => clearTimeout(shut.current), []);
+  // Its height, and its place left of the scrollbar's room, which the chat keeps (dock.css, .dock-scroll): 15 to 16px
+  // where scrollbars take room, as Chrome's do on Linux, none where they lie over the page.
   const [room, setRoom] = useState(0);
+  const [gutter, setGutter] = useState(0);
   useLayoutEffect(() => {
     const el = view.current!;
-    const size = new ResizeObserver(() => setRoom(el.clientHeight / 2));
+    const size = new ResizeObserver(() => { setRoom(el.clientHeight / 2); setGutter(el.offsetWidth - el.clientWidth); });
     size.observe(el);
     return () => size.disconnect();
   }, [view]);
@@ -128,7 +131,7 @@ export function ChatRail({ view, marks }: { view: RefObject<HTMLDivElement | nul
   const cut = `${from > 0 ? " cut-top" : ""}${from + fit < marks.length ? " cut-bottom" : ""}`;
   const go = (key: string) => { setOpen(false); jumpTo(view.current!, key); };
   return (
-    <div className="chat-nav" onMouseEnter={() => hold(true)} onMouseLeave={() => hold(false)}>
+    <div className="chat-nav" style={{ right: gutter }} onMouseEnter={() => hold(true)} onMouseLeave={() => hold(false)}>
       {open && <NavList marks={marks} at={at} go={go} />}
       <div className={`chat-rail${cut}`} style={{ "--pitch": `${pitch}px` } as CSSProperties}>
         {shown.map((m) => m.compact
@@ -208,7 +211,7 @@ function NavSheet({ marks, at, close, go }: { marks: Mark[]; at: string | null; 
         </div>
         <label className="chat-nav-find">
           {GLYPH.search}
-          <input type="text" placeholder="Find a message" value={find} onChange={(e) => setFind(e.target.value)} />
+          <input type="text" placeholder="Find a message" value={find} onChange={(e) => { setFind(e.target.value); list.current?.scrollTo(0, 0); }} />
         </label>
         <ul ref={list}>
           {shown.map((m) => <Row key={m.key} m={m} on={m.key === at} go={go} />)}

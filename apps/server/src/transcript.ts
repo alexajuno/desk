@@ -423,7 +423,7 @@ function entryItems(e: Entry): Item[] {
     const note = notice(e.attachment.prompt);
     return note !== null ? noted(uuid, note) : pushed(uuid, e.attachment.prompt, at) ?? [{ ...you(uuid, e.attachment.prompt, at), queued: true }];
   }
-  if (e.type === "system" && e.subtype === "compact_boundary") return [{ t: "note", key: uuid, text: "Compacted the conversation", compact: true }];
+  if (e.type === "system" && e.subtype === "compact_boundary") return [{ t: "note", key: uuid, text: "Compacted the conversation", compact: true, at }];
   // A slash command's output, which the transcript records after the command (Claude Code 2.1.285). The host's stream
   // sends it as a reply of its own, local_command_run on it, and no command: drawn, it came above the command, which
   // reached the panel from the transcript a moment later (20 Oct).
