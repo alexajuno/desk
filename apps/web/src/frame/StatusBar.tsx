@@ -2,33 +2,34 @@
 // menu's ? at its left end, where Linear keeps its Help button ("A. proceed", the user, 2 Nov, on two mockups, over the
 // bar under the page only, which hid the ? with the sidebar), and what holds for the whole account rather than one
 // chat, at its right end, one item per integration, each its name and then its statuses ("for each integration, there
-// should be a single component and just statuses in it", the user, 15 Nov): pool's, the room for more sessions
-// (pool.ts), then seat's, its live profile by name and that profile's own numbers, each after its grey word, a plan's
+// should be a single component and just statuses in it", the user, 15 Nov): pool's, a dot for each session it holds and
+// the room for more (pool.ts; "less wordings and more visual indicator", the user, 15 Nov), then seat's, its live profile by name and that profile's own numbers, each after its grey word, a plan's
 // 5-hour and Week or api's credits left ("A", the user, 2 Nov, on three mockups, over every profile's numbers and one
 // number each). seat's item opens the profiles, each with its numbers, to make one live, and Auto switch, seat's own
 // switching; pool's opens every Claude Code session on the machine (poolSessions.tsx). Neither has a drop-down icon,
-// which made the numbers look like the choice ("there is no dropdown right?", the user, 15 Nov). desk asks the server again each minute while the page
-// is shown, and the server reads seat at most each half minute (seat.ts there). A phone has no bar (phone.css): its
+// which made the numbers look like the choice ("there is no dropdown right?", the user, 15 Nov). desk asks the server for
+// seat's numbers each minute while the page is shown, and the server reads seat at most each half minute (seat.ts
+// there); pool's every 15 s, so that its dots follow the turns. A phone has no bar (phone.css): its
 // model menu shows the live profile and pool's room (sessions/models.ts).
 import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
 import { Gauge } from "../sessions/Dock";
 import { openMenu, toggled, type MenuItem } from "../ui/menu";
 import { HelpButton } from "./help";
-import { pools, readings, type Pool } from "./pool";
+import { pools, room, type Dot, type Pool } from "./pool";
 import { openSessions } from "./poolSessions";
 import { dollars, meters, seats, type Profile, type Window } from "./seat";
 
 export const StatusBar = observer(function StatusBar() {
   useEffect(() => {
-    const load = () => {
-      if (document.visibilityState === "visible") void Promise.all([seats.load(), pools.load()]);
-    };
+    const shown = () => document.visibilityState === "visible";
+    const load = () => void (shown() && Promise.all([seats.load(), pools.load()]));
     load();
-    const every = setInterval(load, 60_000);
+    const every = setInterval(() => shown() && void seats.load(), 60_000), often = setInterval(() => shown() && void pools.load(), 15_000);
     document.addEventListener("visibilitychange", load);
     return () => {
       clearInterval(every);
+      clearInterval(often);
       document.removeEventListener("visibilitychange", load);
     };
   }, []);
@@ -52,9 +53,20 @@ export const StatusBar = observer(function StatusBar() {
   );
 });
 
-// pool's numbers: each after its grey word, a ring where the number is a part of a whole.
+// pool's statuses: a dot for each session it holds, as its chat's dot, working first, then each one in its line as a
+// ring; then the room, amber while a session waits for it and red while the brake is on.
+const ORDER: Dot[] = ["working", "asks", "idle", "other", "waiting"];
+const SAID: Record<Dot, string> = { working: "working", asks: "waiting for you", idle: "idle", other: "not desk’s", waiting: "waiting for room" };
+
 function Room({ p }: { p: Pool }) {
-  return <>{readings(p).map((r) => <Gauge key={r.word} word={r.word} percent={r.percent} text={r.text} title={`${r.word} · ${r.about}`} />)}</>;
+  const r = room(p), dots = ORDER.flatMap((d) => Array.from({ length: p.dots[d] }, () => d));
+  const said = ORDER.filter((d) => p.dots[d]).map((d) => `${p.dots[d]} ${SAID[d]}`).join(" · ");
+  return (
+    <>
+      {dots.length > 0 && <span className="pool-dots" title={said}>{dots.map((d, i) => <i key={i} className={`live-dot ${d}`} />)}</span>}
+      <span className={`pool-room ${r.tone}`} title={r.about}>{r.text}</span>
+    </>
+  );
 }
 
 // Reads have failed for a while, so the last numbers are no longer true: say so, with when they were last read.

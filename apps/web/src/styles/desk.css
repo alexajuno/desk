@@ -659,6 +659,12 @@ button.nav-fold:hover { background: none; color: var(--text-1); }
 .status-bar .status-item .name { font-weight: 500; color: var(--text-2); }
 .status-bar .status-item > span:not(.name) { display: flex; align-items: center; gap: 5px; }
 .status-bar .status-item .word { color: var(--text-4); }
+/* pool's statuses (StatusBar.tsx, Room): its chat dots drawn at 6px, one per session, then the room, amber while a
+   session waits for it and red while the brake is on (the user's pick of a mockup, 15 Nov). */
+.status-bar .status-item > span.pool-dots { gap: 3px; }
+.pool-dots .live-dot { width: 6px; height: 6px; }
+.status-bar .status-item .pool-room.low { color: var(--warning); }
+.status-bar .status-item .pool-room.brake { color: var(--danger); }
 .bar { display: flex; align-items: center; gap: 8px; height: 44px; flex: none; padding: 0 16px; border-bottom: 1px solid var(--border-1);
        font-weight: 500; color: var(--text-2); }
 .bar a { text-decoration: none; color: var(--text-3); } .bar a:hover { color: var(--text-1); }
