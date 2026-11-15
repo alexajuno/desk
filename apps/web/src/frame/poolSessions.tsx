@@ -81,7 +81,9 @@ const List = observer(function List({ first }: { first: Sessions | null }) {
     return true;
   };
   const leased = now.running.filter((s) => s.leased);
-  const chats = leased.filter((s) => s.labels.kind === "chat"), agents = leased.filter((s) => s.labels.kind !== "chat");
+  // An agent's chat carries desk's agent label (secretary, journal...); every other is a chat or an issue's, which the
+  // user talks to, whatever its kind: an issue's chat resumed on the issue is kind=issue.
+  const chats = leased.filter((s) => !s.labels.agent), agents = leased.filter((s) => s.labels.agent);
   const outside = now.running.filter((s) => !s.leased);
   const p = pools.pool, r = p && room(p);
   return (
@@ -97,7 +99,7 @@ const List = observer(function List({ first }: { first: Sessions | null }) {
       <ul>
         {now.waiting.length > 0 && <li className="heading waiting">Waiting<span>{now.waiting.length}</span></li>}
         {now.waiting.map((s, i) => <Row key={`w${i}`} s={s} close={close} />)}
-        <Group name="Your chats" list={chats} close={close} />
+        <Group name="Chats" list={chats} close={close} />
         <Group name="Agents" list={agents} close={close} />
         {now.checks.length > 0 && <li className="heading">Checks<span>{now.checks.length}</span></li>}
         {now.checks.map((c) => (
