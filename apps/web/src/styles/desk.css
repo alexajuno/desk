@@ -1009,22 +1009,32 @@ button.primary:disabled, button.primary:disabled:hover { background: var(--btn-p
    chat pill, which sits just above the bar and drew over its last row, and Auto switch's box always shown, since it is a
    setting rather than a value to filter by, as the mockup the user picked drew it (2 Nov). */
 .menu.profiles { z-index: 16; width: 300px; } .menu.profiles li .check { visibility: visible; }
-/* Every Claude Code session on the machine, from the window bar's Pool item (frame/poolSessions.tsx): over the corner's
-   chat pill as seat's profiles are, a row of 44px per session as a menu row with a second line, its memory and age as
-   a menu row's shortcuts, Close a small ghost button, and its labels as small pills in the second line. */
+/* Every Claude Code session on the machine, from the window bar's Pool item (frame/poolSessions.tsx), as the user picked
+   it on mockup 3 (15 Nov): over the corner's chat pill as seat's profiles are, the room on a row of its own over a
+   hairline, then a menu row of 32px per session, its chat's dot, its title cut short, then how long it has been idle
+   and its memory, as a menu row's shortcuts are; the × shows on the row under the mouse. */
 .menu.pool-sessions { z-index: 16; width: 480px; }
 .menu.pool-sessions ul { max-height: min(480px, 60vh); overflow: auto; padding-top: 4px; }
+.menu.pool-sessions ul.pool-room-head { padding: 4px; border-bottom: 0.5px solid var(--border-pop); }
+.menu.pool-sessions li.pool-room-row { height: 36px; cursor: default; }
+.menu.pool-sessions li.pool-room-row .name { font-weight: 500; color: var(--text-2); }
+.menu.pool-sessions .pool-room { font-weight: 500; color: var(--text-1); font-variant-numeric: tabular-nums; }
+.menu.pool-sessions .pool-room.low { color: var(--warning); }
+.menu.pool-sessions .pool-room.brake { color: var(--danger); }
 .menu.pool-sessions li.heading span { margin-left: 6px; color: var(--text-4); font-variant-numeric: tabular-nums; }
-.menu.pool-sessions li.pool-session { height: 44px; cursor: default; }
+.menu.pool-sessions li.heading.waiting, .menu.pool-sessions li.heading.waiting span { color: var(--warning); }
+.menu.pool-sessions li.pool-session { cursor: default; }
 .menu.pool-sessions li.pool-session:not(.outside) { cursor: pointer; }
 .menu.pool-sessions li.pool-session:not(.outside):hover { background: var(--bg-pop-on); }
-.menu.pool-sessions li .name { min-width: 0; }
-.menu.pool-sessions li .name small { white-space: nowrap; }
-.menu.pool-sessions li .name small.pills { display: flex; gap: 4px; align-items: center; overflow: hidden; }
-.menu.pool-sessions li .shortcut { flex: none; font-variant-numeric: tabular-nums; }
-.menu.pool-sessions li .shortcut.age { min-width: 40px; }
-.pool-label { flex: none; display: inline-flex; align-items: center; height: 16px; padding: 0 5px; border: 0.5px solid var(--border-2);
-              border-radius: 9999px; font-size: 11px; line-height: 1; color: var(--text-3); }
+.menu.pool-sessions li.pool-session .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu.pool-sessions li.pool-session .name .dim { color: var(--text-3); }
+.menu.pool-sessions .pool-age { flex: none; font-size: 12px; color: var(--text-4); font-variant-numeric: tabular-nums; }
+.menu.pool-sessions .pool-gb { flex: none; min-width: 48px; text-align: right; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.menu.pool-sessions .pool-gb.needs { color: var(--warning); }
+.menu.pool-sessions .pool-close { flex: none; display: none; place-items: center; width: 22px; height: 22px; margin: 0 -4px 0 -2px; padding: 0;
+                                  border: 0; border-radius: 5px; background: transparent; color: var(--text-3); }
+.menu.pool-sessions li.pool-session:hover .pool-close { display: grid; }
+.menu.pool-sessions .pool-close:hover { background: var(--bg-icon-hover); color: var(--text-1); }
 
 /* Linear's command menu, as O then T, P and I open it, measured on linear.app on 2026-10-21 (an issue page, dark and light,
    at 2x): 720px wide, centred, 106px down an 815px window (taken as 13vh: not checked at another height), with no
