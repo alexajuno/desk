@@ -125,7 +125,7 @@ export const Sidebar = observer(function Sidebar() {
   // working. "i mark it auto til done already so i don't have to care about that chat in progress" (the user, 1 Nov): at
   // each stop Auto waits on, the icon goes and the dot comes. It shows no dot of its own while it works: its issue's In
   // progress icon says so ("not necessary", the user, 25 Oct). One with an issue opens the issue, where its chat docks,
-  // and goes by the issue's title. An agent's chat with no issue goes by its subject, with the agent's name as a faint tag
+  // and goes by the issue's title. An agent's chat with no issue goes by its title, with the agent's name as a faint tag
   // after it, in Chats like any other chat ("just list the sessions like normal chats pls", the user, 12 Nov).
   const chatRow = (c: ChatRow, pinned: boolean) => {
     const unread = issues.inbox.get(c.session)?.read === null;

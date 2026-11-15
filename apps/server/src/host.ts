@@ -141,8 +141,8 @@ export interface StartOptions {
   settings?: Record<string, unknown>;
   message?: Content;
   // What the pool leases it room as (bin/pool-run): the desk team its work is for, its kind (an agent's name, or issue or
-  // chat), whose learned cost it is held to, and its priority: user (the user's own message started it), chief, lead,
-  // issue or background.
+  // chat), whose learned cost it is held to, and its priority: user (the user's own message started it), issue or
+  // background.
   lease?: { team: string; kind: string; priority: string };
   // On a test desk, the id the session runs as in Claude Code (transcript.ts, forkOf), resumed, or with fork, forked
   // from the session's own transcript, which stays as it was.

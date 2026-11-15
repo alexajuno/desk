@@ -32,7 +32,6 @@ import * as threads from "./threads.ts";
 import * as turns from "./turns.ts";
 import * as wakes from "./wakes.ts";
 import * as web from "./web.ts";
-import * as retitle from "./retitle.ts";
 
 await db.open();
 // Postgres is the record, with no file written out beside it: once, the old issue.md, team.md, project.md, plan.md and result.md go.
@@ -40,8 +39,6 @@ const gone = await store.leaveFiles();
 if (gone) console.log(`desk removed ${gone} files its database now holds`);
 await chats.readIn();
 await chats.unsubscribeClosed(); // once: the threads of the issues already closed stop waking their chats
-const retitled = await retitle.oldCompanyWatch(); // once: the chats titled "From company-watch"
-if (retitled) console.log(`desk retitled ${retitled} chats company-watch opened`);
 const renamed = await store.renameAll(); // once: after the chats, which follow their issues
 if (renamed) console.log(`desk gave ${renamed} issues the slug their title makes now`);
 await settings.open();

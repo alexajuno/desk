@@ -13,7 +13,7 @@ interface AgentData {
   name: string;
   description: string;
   inbox: "all" | "none" | "needs";
-  chats: { session: string; title: string; subject: string | null; working: boolean; unread: boolean; moved_short: string }[];
+  chats: { session: string; title: string; working: boolean; unread: boolean; moved_short: string }[];
 }
 
 const INBOX: Record<AgentData["inbox"], string> = {

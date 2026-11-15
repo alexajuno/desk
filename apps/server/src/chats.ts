@@ -10,7 +10,7 @@
 //
 // A chat is a row of the chats table, which the app holds (db.ts): "you should find whatever represent state, should
 // be in db" (the user, 19 Oct). Until then it was a JSON file in DESK_DATA/chats/.
-import { closeSync, existsSync, openSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { randomBytes, randomUUID } from "node:crypto";
 import * as agents from "./agents.ts";
@@ -477,24 +477,12 @@ async function restartAs(chat: Chat, became: Partial<Chat>, runs: models.Pick, t
 
 // A script's message for the user (POST /api/agents/<name>/say): a new chat with the agent, whose first turn passes it
 // on. The panel shows the message only as who sent it (transcript.ts, PUSH); the agent's reply is what the user reads.
-// A sender naming a subject, as company-watch's "po · charge-byok", has one chat with the agent on it, for good: each
-// message goes into it rather than a new one, since a PO on one project is one conversation ("a lot of \"From
-// company-watch\" chat title", the user, 12 Nov). It compacts first once it holds more than Settings' compact_over:
-// "as long as we compact the context window after a certain amount of time, that's enough to save the token" (12 Nov).
 export async function push(agent: Agent, text: string, from: string): Promise<Chat> {
   const who = from.replace(/["<>\n]/g, " ").trim().slice(0, 60) || "a script";
   let message = `<desk-push from="${who}">\n${text.trim()}\n</desk-push>\n\n${who} sent this for the user. desk opens a chat with you for it: your ` +
     "reply is the first thing the user reads, and they may answer you there. Tell them what matters in it, briefly.";
-  const same = SUBJECT.test(who) ? onSubject(agent.name, who) : null;
-  const id = same?.id ?? newId();
+  const id = newId();
   if (agent.inbox === "needs") message += fill(NEEDS, { id, port: String(PORT) });
-  if (same) {
-    const over = settings.load().compact_over;
-    const tokens = await hosted.context(same.session).then((c) => c.tokens, () => 0);
-    if (over > 0 && tokens > over) await agents.tell(same.session, "/compact").catch((error) => { if (!(error instanceof agents.Busy)) throw error; });
-    await agents.tell(same.session, message);
-    return same;
-  }
   return agentChat(agent, message, { id, from: who });
 }
 
@@ -512,38 +500,6 @@ export async function noted(id: string, needs: boolean): Promise<Chat> {
   else chat.noted = Date.now() / 1000;
   await save(chat);
   return chat;
-}
-
-const SUBJECT = /^[^·]+ · .+$/; // "<role> · <subject>"
-
-// The agent's chat from this sender, the newest the user has not deleted, or null.
-function onSubject(agent: string, from: string): Chat | null {
-  return [...all().values()].filter((c) => c.agent === agent && c.from === from && !c.deleted && !c.issue)
-    .sort((a, b) => b.created.localeCompare(a.created))[0] ?? null;
-}
-
-// What an agent's chat is about, as its sender named it: "charge-byok" from "po · charge-byok", or from "po charge-byok"
-// as company-watch sent it on its first day. A company-watch chat from before then, sent as plain "company-watch", says it
-// in its first message ("You are woken for the project charge-byok (…)"), read once.
-export function subjectOf(chat: Chat): string | null {
-  const from = chat.from ?? "";
-  if (SUBJECT.test(from)) return from.split(" · ").slice(1).join(" · ").trim();
-  if (chat.agent && from.startsWith(`${chat.agent} `)) return from.slice(chat.agent.length + 1).trim();
-  if (from !== "company-watch") return null;
-  if (!subjects.has(chat.id)) subjects.set(chat.id, wokenFor(chat.session));
-  return subjects.get(chat.id)!;
-}
-
-const subjects = new Map<string, string | null>();
-
-function wokenFor(session: string): string | null {
-  const path = transcripts.find(session);
-  if (!path) return null;
-  const buf = Buffer.alloc(4000), fd = openSync(path, "r");
-  const head = buf.subarray(0, readSync(fd, buf, 0, buf.length, 0)).toString("utf8");
-  closeSync(fd);
-  const found = /You are woken for (the project (\S+)|the team (\S+)|the company)/.exec(head);
-  return found ? found[2] ?? found[3] ?? "company" : null;
 }
 
 // desk's agent chat on something that came in, started on its message, which files its issue in Triage from its first

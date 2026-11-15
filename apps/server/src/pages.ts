@@ -210,18 +210,8 @@ const saysOf = (why: string, i: Issue | null) => (why === "waiting" ? `replied: 
 
 // An agent's or a bare chat's title: Claude Code's own, or the user's first words, or who sent it the message it began
 // with.
-// An agent's chat on a subject goes by the subject, the project's or team's title ("po · charge-byok" is "Charge BYOK"),
-// under its agent in the sidebar and with its agent's name under it in the Inbox.
-const chatTitle = (chat: chats.Chat) => subjectTitle(chats.subjectOf(chat))
-  || sessions.chatTitleOf(chat.session) || (chat.from ? `From ${chat.from}` : chat.agent ?? "New chat");
-
-// The projects' and teams' titles by slug, as the pages that title chats read them last.
-let titled = new Map<string, string>();
-async function readNames() {
-  const [p, t] = await Promise.all([projects.loadAll(), teams.loadAll()]);
-  titled = new Map([...[...t.values()].map((x) => [x.slug, x.title] as const), ...[...p.values()].map((x) => [x.slug, x.title] as const)]);
-}
-const subjectTitle = (s: string | null) => (!s ? "" : s === "company" ? "The company" : titled.get(s) ?? s);
+const chatTitle = (chat: chats.Chat) =>
+  sessions.chatTitleOf(chat.session) || (chat.from ? `From ${chat.from}` : chat.agent ?? "New chat");
 
 // The Inbox (inbox.ts): a row for each session that did something for you, whatever its issue's state: "inbox is now
 // somewhat when a session needs my attention rather than issue based anymore" (the user, 19 Oct). It waits on you while
@@ -231,7 +221,6 @@ const subjectTitle = (s: string | null) => (!s ? "" : s === "company" ? "The com
 export async function notifications(given: Map<string, Issue>, keep = ""): Promise<inbox.Row[]> {
   const all = await advance(given);
   const asks = await asking();
-  await readNames();
   const marks = inbox.filling() ? inbox.before() : null, now = Date.now() / 1000;
   const wanted: inbox.Want[] = [];
   const shownThreads = new Map((await notices.threads()).map((n) => [n.thread, n]));
@@ -254,7 +243,7 @@ export async function notifications(given: Map<string, Issue>, keep = ""): Promi
     const follows = h.chat ? chats.follows(h.chat, all) : [];
     for (const thread of follows) followed.add(thread);
     // A chat of an agent whose front matter says `desk-inbox: none` never makes a row, whoever started its turn, you
-    // included: it stays under Agents ("dont send to inbox on team lead and po/pm agents msg", the user, 12 Nov).
+    // included: it stays in its chat.
     if (!i && h.chat?.agent && roster.find(h.chat.agent)?.inbox === "none") continue;
     // When each reached you: once the chat judged it, as one that came during a turn waited for its end (wakes.ts)
     const reached = (n: notices.Notice) => Math.max(n.at, answered.get(n.wake ?? "") ?? 0);
@@ -395,8 +384,8 @@ function chatsNow(all: Map<string, Issue>) {
   const row = (h: Held) => ({
     session: h.session, title: h.issue?.title ?? chatTitle(h.chat!), issue: h.issue && { slug: h.issue.slug, state: h.issue.state },
     working: turns.working(h.session), auto: auto.quiet(h.session, h.chat, h.issue),
-    // An agent's chat, with no issue, sits under its agent in the sidebar's Agents, by what it is about (chats.ts, subjectOf)
-    ...(!h.issue && h.chat?.agent ? { agent: h.chat.agent, subject: chats.subjectOf(h.chat) } : {}),
+    // An agent's chat, with no issue, carries its agent's name, which the sidebar shows as a tag after its title
+    ...(!h.issue && h.chat?.agent ? { agent: h.chat.agent } : {}),
   });
   const bySession = new Map(shown.map((h) => [h.session, h]));
   const pinned = pins.all().filter((s) => bySession.has(s)), unread = inbox.unreadSessions();
@@ -672,19 +661,18 @@ export async function teamPage(slug: string) {
 }
 
 // An agent's page (/agent/<name>): who it is, its chats with no issue, the one at work first and then the one that moved
-// last, each by its subject: "i also need to be able to jump to any session/agent chat to check and learn how is it doing" (the user, 12 Nov).
+// last: "i also need to be able to jump to any session/agent chat to check and learn how is it doing" (the user, 12 Nov).
 export async function agentPage(name: string) {
   const agent = roster.find(name);
   if (!agent) throw new HttpError(404, `No agent ${name} in ~/.claude/agents.`);
   const all = await store.shown();
-  await readNames();
   const table = sessions.refresh(), unread = inbox.unreadSessions();
   const moved = (h: Held) => Math.max(h.chat ? chats.movedAt(h.chat) : 0, (table.get(h.session)?.moved ?? 0) * 1000);
   const mine = held(all).filter((h) => !h.issue && h.chat?.agent === name)
     .sort((a, b) => Number(turns.working(b.session)) - Number(turns.working(a.session)) || moved(b) - moved(a));
   return {
     name, description: agent.description, inbox: agent.inbox ?? "all",
-    chats: mine.map((h) => ({ session: h.session, title: chatTitle(h.chat!), subject: chats.subjectOf(h.chat!), working: turns.working(h.session),
+    chats: mine.map((h) => ({ session: h.session, title: chatTitle(h.chat!), working: turns.working(h.session),
       unread: unread.has(h.session), moved_short: moved(h) ? shortDate(new Date(moved(h)).toISOString()) : "" })),
   };
 }
