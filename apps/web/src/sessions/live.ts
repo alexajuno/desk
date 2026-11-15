@@ -124,7 +124,6 @@ export class LiveSession {
   status: Status | null = null;
   partial: Block[] = [];
   pending: Pending[] = []; // sent, and not yet in the transcript
-  startAs: "issue" | "chat" = localStorage.startAs === "chat" ? "chat" : "issue"; // a new desk chat's chip: what its first message makes it, as last picked in this browser
   connected = false;
   loaded = false;
   private ws: WebSocket | null = null;
@@ -139,7 +138,7 @@ export class LiveSession {
     makeObservable(this, {
       items: observableShallow, meta: observableRef, working: observable, since: observable, asks: observableRef, tasks: observableRef,
       status: observableRef, partial: observable,
-      pending: observable, startAs: observable, connected: observable, loaded: observable, apply: action, sending: action, sent: action, took: action, shows: action,
+      pending: observable, connected: observable, loaded: observable, apply: action, sending: action, sent: action, took: action, shows: action,
       lose: action,
     });
   }
@@ -308,7 +307,7 @@ export class LiveSession {
     const images = attached.filter((a) => a.url).map(({ media_type, data }) => ({ media_type, data }));
     const files = attached.filter((a) => !a.url).map(({ name, data }) => ({ name, data }));
     const res = await postJson(`/api/live/${this.id}/send`, { text, images, ...(files.length ? { files } : {}), uuid: p.key,
-      ...(this.startAs === "chat" ? { as: "chat" } : {}), ...(now ? { now: true } : {}) });
+      ...(now ? { now: true } : {}) });
     this.sent(p, res.ok);
     if (!res.ok) toast(await reason(res));
     else if ((await res.json()).queued) toast("It's still working in the background: your message goes in when this turn ends.");
@@ -381,7 +380,7 @@ export class LiveSession {
     const was = this.meta;
     if (was) this.shows({ ...was, folder, picked: true });
     this.moving = this.moving.then(async () => {
-      const res = await postJson(`/api/live/${this.id}/folder`, { folder, ...(this.startAs === "chat" ? { as: "chat" } : {}) });
+      const res = await postJson(`/api/live/${this.id}/folder`, { folder });
       if (res.ok) return this.shows(await res.json());
       if (was) this.shows(was);
       toast(await reason(res));

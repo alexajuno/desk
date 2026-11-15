@@ -267,7 +267,6 @@ export interface Sent {
   images?: { media_type: string; data: string }[];
   files?: uploads.Upload[]; // attached files Claude takes by path (uploads.ts)
   uuid?: string; // the panel's, to take it back while it waits
-  as?: "chat"; // a new chat's chip set to Chat
   now?: boolean; // Ctrl+Enter: Claude reads it at once, as Claude Code's send now
 }
 
@@ -304,21 +303,21 @@ export async function send(id: string, sent: Sent): Promise<{ queued: boolean }>
   const { files = [], ...m } = sent;
   if (switches(m.text ?? "")) throw new Error("/clear starts a new session, which this chat can’t follow: start a new chat instead.");
   m.text = uploads.attach(id, m.text ?? "", files);
-  // A new chat's first message: @name as its first words makes it that agent's (chats.ts, becomeAgent), and the chip
-  // set to Chat makes it bare (becomeBare). With neither, the words go to a plain chat too ("move to plain chat",
-  // the user, 15 Nov, once he retired the chief of staff and the company of agents). @desk keeps desk's own agent,
-  // which works in a folder the user picked too, and a /command stays where it is typed.
+  // A new chat's first message: @name as its first words makes it that agent's (chats.ts, becomeAgent), and @desk keeps
+  // desk's own agent, which files the talk as an issue and works it. With neither it is a plain chat, a bare Claude
+  // (becomeBare): "i wanna remove the issue/chat toggle flow. instead, if i wanna trigger desk's workflow (issue), i just
+  // wanna use `@desk` agent" (the user, 15 Nov). A /command stays where it is typed.
   const chat = chats.agentChatOf(id), fresh = chat && chats.empty(chat);
   const tag = fresh ? /^@([\w.-]+)(?:\s|$)/.exec(m.text.trim()) : null;
-  const plain = fresh && !tag && !chat.cwd && !m.text.trim().startsWith("/");
   const agent = tag && tag[1] !== "desk" ? roster.find(tag[1]) : null;
+  const plain = fresh && !agent && tag?.[1] !== "desk" && !m.text.trim().startsWith("/");
   if (agent) {
     await chats.becomeAgent(chat!, agent, content(m));
     moved([id]);
     return { queued: false };
   }
   if (fresh) await chats.pickFirst(chat!, m.text);
-  if (fresh && (m.as === "chat" || plain)) {
+  if (plain) {
     await chats.becomeBare(chat!, content(m));
     moved([id]);
     return { queued: false };

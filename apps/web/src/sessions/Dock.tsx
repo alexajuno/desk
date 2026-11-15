@@ -252,8 +252,7 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
             {!s.loaded ? <p className="convo-empty">Connecting…</p>
               : quiet(s) ? <p className="convo-empty">{m?.agent ? `Talk to ${m.agent}.`
                 : m?.chat && m.issue ? "This issue's chat. Write to carry the issue on: it starts from the issue's document."
-                : m?.bare || (m?.chat && s.startAs === "chat") ? `Just Claude, as claude runs in a terminal ${startsIn(s) === "~" ? "from your home folder" : `in ${startsIn(s)}`}: no issue and no desk instructions.`
-                : m?.chat ? "Say what you need: a plain chat. Start with @ and a name to talk to an agent, @desk for desk's own."
+                : m?.bare || m?.chat ? `Just Claude, as claude runs in a terminal ${startsIn(s) === "~" ? "from your home folder" : `in ${startsIn(s)}`}: no issue and no desk instructions. Start with @desk to work it as an issue, or @ and a name to talk to an agent.`
                 : "Nothing said yet."}</p>
               : null}
             <StepSide.Provider value={side}>
@@ -1426,10 +1425,7 @@ const Composer = observer(function Composer({ s }: { s: LiveSession }) {
           onChange={(next, caret) => { setText(next); void complete(tokenAt(next, caret)); }}
           onKey={(e) => {
             const el = box.current!;
-            if (e.key === "Tab" && e.shiftKey && fresh(s)) {
-              e.preventDefault(); // Claude Code's key for its modes, here the chip's two
-              flipStartAs(s);
-            } else if (e.key === "Tab" && e.shiftKey && moded(s)) {
+            if (e.key === "Tab" && e.shiftKey && moded(s)) {
               e.preventDefault(); // once the chat has begun, Manual or Auto
               void s.setAuto(!s.meta?.auto);
             } else if (picks.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
@@ -1476,7 +1472,6 @@ const Composer = observer(function Composer({ s }: { s: LiveSession }) {
           {GLYPH.plus}
           <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files) void attach(e.target.files); e.target.value = ""; }} />
         </label>
-        {fresh(s) && <StartAs s={s} />}
         {fresh(s) && <StartIn s={s} />}
         {stash && (
           <button className="runs stashed" type="button" title={`${text.trim() || attached.length ? "Swap with the stash" : "Bring back the stash"}  Ctrl S`} onClick={swapStash}>
@@ -1533,39 +1528,13 @@ const HalfButton = observer(function HalfButton({ id, view }: { id: string; view
   );
 });
 
-// A new desk chat that nobody has written in yet, whose chip still picks what it becomes.
+// A new desk chat that nobody has written in yet: its first message makes it plain, or @desk's, or an agent's.
 const fresh = (s: LiveSession) => Boolean(s.meta?.chat && !s.meta.agent && !s.meta.bare && !s.meta.issue) && quiet(s);
 
-// The chip by +, until the first message: what the chat becomes. Issue is desk's agent, which files the talk in Triage
-// and works it; Chat is a bare Claude, which the sidebar lists under Chats (chats.ts, becomeBare).
-const START_AS = {
-  issue: { label: "Issue", icon: GLYPH.triage, sub: "lands in Triage" },
-  chat: { label: "Chat", icon: GLYPH.chat, sub: "just talk, lands in Chats" },
-} as const;
+// The folder the chat runs in: a new chat's is the home folder, until one is picked.
+const startsIn = (s: LiveSession) => (fresh(s) && !s.meta?.picked ? "~" : s.meta?.folder ?? "");
 
-// A pick sticks: the next new chat starts on it (live.ts).
-const pickStartAs = (s: LiveSession, k: "issue" | "chat") => runInAction(() => { s.startAs = k; localStorage.startAs = k; });
-
-// Shift Tab in the composer: the chip's other choice.
-const flipStartAs = (s: LiveSession) => pickStartAs(s, s.startAs === "issue" ? "chat" : "issue");
-
-const StartAs = observer(function StartAs({ s }: { s: LiveSession }) {
-  const now = START_AS[s.startAs];
-  const items = () => (["issue", "chat"] as const).map((k) => ({ ...START_AS[k], group: 1, heading: "This chat becomes", current: k === s.startAs,
-    run: () => pickStartAs(s, k) }));
-  return (
-    <button className="runs start-as" type="button" title="What this chat becomes  Shift Tab"
-      onClick={(e) => { if (!toggled(e.currentTarget)) openMenu({ anchor: e.currentTarget, items }); }}>
-      {now.icon}{now.label}
-      <svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg>
-    </button>
-  );
-});
-
-// The folder the chat runs in: a Chat's is the home folder and desk's agent's its data folder, until one is picked.
-const startsIn = (s: LiveSession) => (fresh(s) && !s.meta?.picked && s.startAs === "chat" ? "~" : s.meta?.folder ?? "");
-
-// The chip by Issue and Chat, until the first message: the folder the chat runs in, picked as an issue's is.
+// The chip by +, until the first message: the folder the chat runs in, picked as an issue's is.
 const StartIn = observer(function StartIn({ s }: { s: LiveSession }) {
   const now = startsIn(s);
   return (
@@ -1581,12 +1550,11 @@ const StartIn = observer(function StartIn({ s }: { s: LiveSession }) {
 });
 
 // desk's own chat, which works an issue or files one: the chats with an agent, and bare ones, have no mode.
-const moded = (s: LiveSession) => Boolean(s.meta?.chat && !s.meta.agent && !s.meta.bare && (s.meta.issue || (fresh(s) && s.startAs === "issue")));
+const moded = (s: LiveSession) => Boolean(s.meta?.chat && !s.meta.agent && !s.meta.bare && s.meta.issue);
 
 // The chip by the model's: Manual stops after each step for the user, and in Auto desk says next for them as a turn
 // ends on a step, and go on a plan (the server's auto.ts). "i want modes, adjustable in composer, similar to claude
-// code's modes" (the user, 29 Oct); the user picked this chip, always there, from three mockups. Shift Tab flips it
-// once the chat has begun: before, it flips Issue and Chat.
+// code's modes" (the user, 29 Oct); the user picked this chip, always there, from three mockups. Shift Tab flips it.
 const MODES = {
   manual: { label: "Manual", icon: GLYPH.manual, sub: "stops after each step for you" },
   auto: { label: "Auto", icon: GLYPH.auto, sub: "desk says next and go for you" },
