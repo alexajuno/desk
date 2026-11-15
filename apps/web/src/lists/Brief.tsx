@@ -1,4 +1,4 @@
-// A team's or a project's brief, as the company handbook has it: Why, Now and the rest of its sections, each text
+// A team's or a project's brief: Why, Now and the rest of its sections, each text
 // editable where it shows, with a plain "Draft" mark while the user has not confirmed it and a Confirm button that
 // removes the draft line. What follows the brief in the description (a team's Notes) stays one editable document under
 // it. The page holds one description; this cuts it (brief.ts) and saves the whole again, from the body as it stands.
@@ -8,10 +8,9 @@ import { joinBrief, splitBrief, type Brief as Parts } from "./brief";
 
 const NOT_SET = "Not set.";
 
-export function Brief({ body, html, drafter, save }: {
+export function Brief({ body, html, save }: {
   body: string;
   html: string;
-  drafter: string; // who writes the brief when there is none: "The chief of staff", "The PO"
   save: (text: string) => Promise<unknown>;
 }) {
   const latest = useRef(body);
@@ -29,7 +28,7 @@ export function Brief({ body, html, drafter, save }: {
     return (
       <div className="brief">
         <div className="brief-head"><h3>Brief</h3></div>
-        <p className="brief-none">{drafter} has not written a brief yet.</p>
+        <p className="brief-none">No brief yet.</p>
         <h3>Description</h3>
         <Description body={body} html={html} save={(t) => save(t)} />
       </div>

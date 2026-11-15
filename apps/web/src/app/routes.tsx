@@ -73,7 +73,7 @@ function ToTeamIssues() {
 // has them, kept current over the sync socket.
 export const router = createBrowserRouter(
   [{ element: <Frame />, errorElement: <Crashed />, HydrateFallback: Booting, loader: rowsIn, shouldRevalidate: () => false, children: [
-    // desk opens on the Inbox, the one door to the chief of staff; All issues is a click away, on E.
+    // desk opens on the Inbox; All issues is a click away, on E.
     { path: "/", element: <Navigate to="/inbox" replace /> },
     ...["", ...TABS].map(tabRoute),
     { path: "/backlog", element: <ToIssues /> },

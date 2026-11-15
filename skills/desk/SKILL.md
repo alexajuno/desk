@@ -113,7 +113,7 @@ curl -s "http://127.0.0.1:8790/api/projects/<slug>/milestones/<id>" -X DELETE
 curl -s "http://127.0.0.1:8790/api/issues/<issue>" -X PATCH --json '{"milestone": "Warn callers"}'
 ```
 
-A project's updates are Linear's: a `health`, `on_track`, `at_risk` or `off_track`, and a few lines on what moved, what is next and any risk. The project's PO writes them (`~/projects/muse/claude/agents/po.md`), woken by muse's subscriber on desk's event log as the project moves (below), and it posts the On track updates itself and leaves the At risk and Off track ones as drafts for the user, who chose this on 21 Oct ("i don't want to manually write"). The user posts those from the project's Activity; desk keeps no reminder of its own. Any chat but a PO's posts an update with `"draft": true`, and without it only when the user tells you to. A team has updates too, its team lead's, with the same fields at `/api/teams/<slug>/updates`, shown on the team's page. Reading a project gives its `health`; its activity lists its updates, its draft and the changes to it:
+A project's updates are Linear's: a `health`, `on_track`, `at_risk` or `off_track`, and a few lines on what moved, what is next and any risk. A chat leaves an update as a draft for the user, who posts it from the project's Activity; desk keeps no reminder of its own (the user, 21 Oct: "i don't want to manually write"). A chat posts an update with `"draft": true`, and without it only when the user tells you to. A team has updates too, with the same fields at `/api/teams/<slug>/updates`, shown on the team's page. Reading a project gives its `health`; its activity lists its updates, its draft and the changes to it:
 
 ```bash
 curl -s "http://127.0.0.1:8790/api/projects/<slug>/updates"
@@ -121,10 +121,9 @@ curl -s "http://127.0.0.1:8790/api/projects/<slug>/updates" --json '{"health": "
 curl -s "http://127.0.0.1:8790/api/teams/<slug>/updates" --json '{"health": "on_track", "body": "...", "draft": true}'
 ```
 
-The company of agents (`~/projects/muse/company/handbook.md`) hears from desk's event log: each change one of its agents owns is an event, written with the change (an issue filed or moved, for its project's PO, else its team's lead; a project created, moved or come to 100%; a team created, archived or its brief changed, for the chief of staff). desk only records them; muse's subscriber reads them and wakes the owner, as a say from `"<role> · <subject>"`, which goes into that agent's one chat on the subject. An agent's `desk-inbox` front matter says how its turns reach the Inbox: `none`, never on their own (a PO's, a team lead's, whose news goes up the chain); `needs`, only when the turn says so (the chief of staff's), by the call its message names. Read the log with:
+An agent's `desk-inbox` front matter says how its turns reach the Inbox: `none`, never on their own; `needs`, only when the turn says so, by the call its message names:
 
 ```bash
-curl -s "http://127.0.0.1:8790/api/events?after=0&topic=project:<slug>"
 curl -s "http://127.0.0.1:8790/api/chats/<chat id>/inbox" --json '{"needs": false}'
 ```
 
@@ -152,12 +151,6 @@ Each chat works one issue, and hands the rest on ("each guy handles one thing an
 
 ```bash
 curl -s "http://127.0.0.1:8790/api/issues/<slug>/chat" --json '{"message": "The user, 29 Oct: \"do all the portal side at once\". The api side is #749 and #751.", "from": "<chat id>"}'
-```
-
-The company's roles answer an issue's session with `/say`, so that the user need not go to each chat and say go ("i shouldn't have to go to each session and say go like that", the user, 12 Nov). Only the chief of staff, a team lead and a PO use it, and `from` says which: `chief-of-staff` (or `chief-of-staff · <subject>`), `team-lead · <team>` or `po · <project>`; anything else is a 422 naming the three forms. A team lead may answer only an issue of its own team, a PO only an issue of its own project, else 403; the chief of staff may answer any. The message reaches the issue's session as a `<desk-push>` from that role, which the chat shows as from the chief of staff, the team lead of that team or the PO of that project, at once or after the session's turn (the reply's `taken`). Unlike `/chat` it starts no chat (an issue with no session answers 409), it works for an issue in triage, the backlog, in progress, waiting or in review (409 once done or dropped), and it never changes the issue's state: a review issue stays in review until its session sets its own state. A chief of staff's message carries the user's words and their date; a lead's or PO's is an answer or a note that the session weighs against the pick the user approved, and the session still asks the user for money, scope, a new direction, outside people and deleted data. desk logs the sender as the actor. `/chat` stays for a chat handing work on.
-
-```bash
-curl -s "http://127.0.0.1:8790/api/issues/<slug>/say" --json '{"message": "The user, 12 Nov: \"go\". The pick is approved; carry on.", "from": "chief-of-staff"}'
 ```
 
 Then work it in the chat, as desk's prompt says: judge how much plan it needs by what a wrong guess costs, say your call in one line, and send its steps from your first reply, one step or twenty. When you go on, carry them out, with no "go". When you talk first, build each piece with the user, one at a time, and put on its step what the talk settles, growing as the user asks, as the design-doc skill says, and the Plan with Done when and Decide alone once the shape is settled: such an issue stops at every step, each ending your turn on its report on `"review_of": "reply"`, until the user says "just do it", and it builds a settled piece as soon as the user says so, with nothing waiting for a whole plan. Hand the work over with your last step's report, which marks each line of Done when ✓, ✗ or ? and writes no Result. End that turn on `"review_of": "result"`, with the steps that land the work by the repo's rules, which the user's Approve on the issue's page runs with no turn of yours. The chat's head has an Approve too, and the user may instead approve in the chat in their own words, such as "land it", run those steps yourself and say where it landed, as below:

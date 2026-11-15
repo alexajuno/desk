@@ -253,8 +253,8 @@ export async function notifications(given: Map<string, Issue>, keep = ""): Promi
     }
     const follows = h.chat ? chats.follows(h.chat, all) : [];
     for (const thread of follows) followed.add(thread);
-    // A team lead's or PO's chat never makes a row, whoever started its turn, you included: "dont send to inbox on team lead
-    // and po/pm agents msg", "but all issues and CoS comes" (the user, 12 Nov). It stays under Agents, in the event log.
+    // A chat of an agent whose front matter says `desk-inbox: none` never makes a row, whoever started its turn, you
+    // included: it stays under Agents ("dont send to inbox on team lead and po/pm agents msg", the user, 12 Nov).
     if (!i && h.chat?.agent && roster.find(h.chat.agent)?.inbox === "none") continue;
     // When each reached you: once the chat judged it, as one that came during a turn waited for its end (wakes.ts)
     const reached = (n: notices.Notice) => Math.max(n.at, answered.get(n.wake ?? "") ?? 0);
@@ -287,10 +287,7 @@ export async function notifications(given: Map<string, Issue>, keep = ""): Promi
         kind: "needs", waits: true, at: parseLocal(i.created).getTime() / 1000, looked: 0, seed: null, source: null, who: null });
   for (const n of shownThreads.values()) if (!followed.has(n.thread)) wanted.push(threadRow(n));
   for (const l of logins.all()) wanted.push(loginRow(l));
-  // The chief of staff is one row, its newest: each message from a lead opens a chat of its own with it, and the rest stay
-  // under Agents ("maybe just CoS to inbox is enough", the user, 12 Nov).
-  const chief = wanted.filter((w) => !w.issue && w.agent === "chief-of-staff").sort((a, b) => Number(b.waits) - Number(a.waits) || (b.at ?? 0) - (a.at ?? 0))[0]; // one waiting on you first
-  await inbox.take(wanted.filter((w) => w.issue || w.agent !== "chief-of-staff" || w === chief));
+  await inbox.take(wanted);
   return inbox.listed(keep);
 }
 

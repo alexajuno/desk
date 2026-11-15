@@ -14,8 +14,6 @@
 //     POST   /api/issues/<slug>/start   write its plan, then start its own session in the background
 //     POST   /api/issues/<slug>/work    the agent chat works it itself: the chat becomes the issue's session, taking
 //                                       over one that sits idle
-//     POST   /api/issues/<slug>/say     the chief of staff, a team lead or a PO answers the issue's session: message, from
-//                                       ("chief-of-staff", "team-lead · <team>", "po · <project>"); changes nothing in the issue (says.ts)
 //     POST   /api/issues/<slug>/test    a test desk for its branch, {"branch": ...}: its address, or its place in line
 //                                       (pool.ts); 8790 keeps running main
 //     DELETE /api/issues/<slug>/test    give it back, or leave the line, handing the desk to the next in line
@@ -59,7 +57,6 @@ import * as store from "./issues.ts";
 import { byRank, type Issue } from "./issues.ts";
 import * as periods from "./periods.ts";
 import * as pool from "./pool.ts";
-import * as says from "./says.ts";
 import * as stacks from "./stacks.ts";
 import { HttpError } from "./pages.ts";
 import * as updates from "./updates.ts";
@@ -626,7 +623,7 @@ export function routes(app: FastifyInstance) {
 
   app.get("/api/teams/:slug", async (req: Req) => teamJson(await loadTeam(req.params.slug), true));
 
-  // A team's updates, as a project's: its team lead posts them, or leaves a draft for the user (updates.ts, teamKey).
+  // A team's updates, as a project's: posted, or left as a draft for the user (updates.ts, teamKey).
   app.get("/api/teams/:slug/updates", async (req: Req) => updates.activityOf(updates.teamKey((await loadTeam(req.params.slug)).slug)));
   app.post("/api/teams/:slug/updates", async (req: Req, reply) => {
     const t = await loadTeam(req.params.slug);
@@ -828,19 +825,6 @@ export function routes(app: FastifyInstance) {
       await store.save(i);
     }
     return { chat: handed.chat.id, session: handed.chat.session, started: handed.started, url: `/issue/${slug}` };
-  });
-
-  // The company's roles answer an issue's session, so that the user need not (says.ts): no chat is started, and the
-  // issue's state stays as it is.
-  app.post("/api/issues/:slug/say", async (req: Req) => {
-    const slug = req.params.slug, i = await loadIssue(slug);
-    const body = (req.body ?? {}) as Record<string, unknown>, message = str(body.message).trim();
-    if (!message) throw new HttpError(422, "message is required", [{ type: "missing", loc: ["body", "message"], msg: "Field required", input: req.body ?? null }]);
-    const role = says.role(str(body.from));
-    says.allow(role, i);
-    if (!["triage", "backlog", "running", "waiting", "review"].includes(i.state))
-      throw new HttpError(409, `${slug} is ${i.state}; only an issue in triage, the backlog, in progress, waiting or in review can be answered.`);
-    return says.say(i, role, message);
   });
 
   // A test desk for the issue's branch: desk runs it from its worktree on a port of its own, on a fresh copy of the

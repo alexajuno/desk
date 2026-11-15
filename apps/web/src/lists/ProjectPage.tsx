@@ -156,7 +156,7 @@ const ProjectOverview = observer(function ProjectOverview({ slug }: { slug: stri
               <ProjectChips p={pr} set={(field, value) => setProject(slug, field, value)} />
             </div>
             <LatestUpdate slug={slug} activity={data!.activity} />
-            <Brief body={pr.body} html={pr.body_html} drafter="The PO" save={(t) => setProject(slug, "body", t)} />
+            <Brief body={pr.body} html={pr.body_html} save={(t) => setProject(slug, "body", t)} />
             <Milestones slug={slug} list={data!.milestones} />
           </div>
         )}

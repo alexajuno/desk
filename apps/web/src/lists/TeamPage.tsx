@@ -19,7 +19,7 @@ import { toast } from "../ui/toast";
 
 interface TeamData {
   team: { slug: string; title: string; state: "active" | "archived"; body: string; body_html: string };
-  // its team lead's updates, newest first, its draft among them (the server's updates.ts, teamKey)
+  // its updates, newest first, its draft among them (the server's updates.ts, teamKey)
   updates?: { id: string; kind: "update" | "draft"; health: string | null; at_short: string; body_html: string }[];
 }
 
@@ -86,9 +86,9 @@ const TeamOverview = observer(function TeamOverview({ slug }: { slug: string }) 
                 <TextField id="team-identifier" value={pr.slug} clean={identifier} save={(t) => setIdentifier(pr.slug, t)} />
               </Row>
             </Section>
-            <Brief body={pr.body} html={pr.body_html} drafter="The chief of staff" save={(t) => setTeam(pr.slug, "body", t)} />
+            <Brief body={pr.body} html={pr.body_html} save={(t) => setTeam(pr.slug, "body", t)} />
             {data.updates && data.updates.length > 0 && (
-              <Section title="Updates" about="What its team lead posted, newest first">
+              <Section title="Updates" about="What was posted, newest first">
                 {data.updates.map((u) => (
                   <li key={u.id} className="set-body team-update">
                     <UpdateHead e={u} />

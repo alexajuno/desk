@@ -1,4 +1,4 @@
-// A team's or a project's brief, as the company handbook has it: the description opens on `###` sections (a team's Why,
+// A team's or a project's brief: the description opens on `###` sections (a team's Why,
 // Now, Can sleep and Share; a project's Why, Now, Done when and Out of scope), then a line in italics saying whether the
 // user confirmed it ("*Confirmed by the user on 2026-11-12.*", "*Draft: the user has not confirmed this brief.*"), then
 // whatever else the document holds (a team's Notes and Approved picks). splitBrief cuts the body at the first section

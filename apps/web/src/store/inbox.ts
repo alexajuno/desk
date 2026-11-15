@@ -2,7 +2,7 @@
 // desk tab has the focus, where the count shows it. The tabs share the rows they last had in localStorage.inboxNotified
 // as "<id>:<at>" keys, so one event notifies once; the rows a tab finds when it opens are not news.
 //
-// Only the chief of staff's row pops up (popsUp); the rest wait unread, counted in the sidebar.
+// No row pops up now (popsUp): they wait unread, counted in the sidebar.
 import { reaction } from "mobx";
 import { post } from "../api/http";
 import { issues, type InboxRow } from "./issues";
@@ -16,11 +16,11 @@ const keyOf = (row: InboxRow) => `${row.id}:${row.at}`;
 
 const FRESH = 15 * 60;
 
-// Whether a new unread row pops up: only the chief of staff's reaches the user ("turn off notification as promised in the
-// original design", the user, 12 Nov). The server lists its row only while its last turn needs the user (needs: true), so
-// a row of any other chat, a session's, a Slack thread's or a mail's, never pops up, whatever the focus.
-function popsUp(row: InboxRow, watched: boolean) {
-  return row.agent === "chief-of-staff" && !row.source && !row.issue && !watched;
+// Whether a new unread row pops up. Only the chief of staff's did ("turn off notification as promised in the original
+// design", the user, 12 Nov), and it left with the company of agents on 15 Nov, so none does: a session's, a Slack
+// thread's or a mail's row never popped up, and the rest wait unread, counted in the sidebar.
+function popsUp(_row: InboxRow, _watched: boolean) {
+  return false;
 }
 
 let mine: Set<string> | null = null; // the unread rows this tab last had

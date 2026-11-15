@@ -14,9 +14,8 @@ export interface Agent {
   description: string; // its first sentence, for the composer's list
   model?: string; // none for "inherit"
   effort?: Effort; // which `claude --agent` leaves out, so desk passes it, as bin/coach does
-  // How a turn the user did not ask for reaches the Inbox, by `desk-inbox` in its front matter: none, never, as a PO's
-  // or a team lead's, whose news goes up the chain; needs, only when the turn says it needs the user, as the chief of
-  // staff's; all of them otherwise. "as a founder, i could only sometimes get down and see a small part of it" (12 Nov).
+  // How a turn the user did not ask for reaches the Inbox, by `desk-inbox` in its front matter: none, never; needs,
+  // only when the turn says it needs the user; all of them otherwise. "as a founder, i could only sometimes get down and see a small part of it" (12 Nov).
   inbox?: "none" | "needs";
 }
 

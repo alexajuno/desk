@@ -3,14 +3,13 @@
 // the changes to its status, dates, team and milestones between them, as Linear's Updates tab did. Every write here
 // goes through db.write into the activity table, which the app holds.
 //
-// A project's PO writes its updates (~/projects/muse/claude/agents/po.md, which replaced the pm agent on 12 Nov): muse's
-// subscriber wakes it as its project moves (desk's events.ts), and it posts the On track ones and leaves the others as drafts for the user
-// to post here. So desk keeps no reminder of its own: Linear's weekly one, which started a chat that drafted the update,
-// went on 21 Oct ("then remove this flow right? pm handles this already", the user).
+// A project's updates are the user's, or a chat's, left as a draft for the user to post here (the PO that wrote them
+// left with the company of agents on 15 Nov). So desk keeps no reminder of its own: Linear's weekly one, which started a
+// chat that drafted the update, went on 21 Oct ("then remove this flow right? pm handles this already", the user).
 //
-// A team has updates too, from its team lead, kept in the same table under the key team:<slug> (teamKey), with no
-// progress, since a team never finishes: "an update feed on teams, as projects have" (the desk issue "Make the company
-// of agents visible in desk").
+// A team has updates too, kept in the same table under the key team:<slug> (teamKey), with no progress, since a team
+// never finishes: "an update feed on teams, as projects have" (the desk issue "Make the company of agents visible in
+// desk").
 import { randomUUID } from "node:crypto";
 import * as db from "./db.ts";
 import { sql, type Db } from "./db.ts";

@@ -237,8 +237,9 @@ export async function holds(id: string | null | undefined): Promise<HostRow | nu
 const at = (id: string) => where.get(id) ?? socketOf(current());
 
 // What the pool leases a session's room as (host.ts, lease): the team of its chat's issue, its agent or what it is, and
-// its priority: the user's own message first, then the chief of staff, a team lead, an issue's work, and the rest
-// (a PO, a thread's or a script's message) last. A team lead's chat names no team yet: it leases as none.
+// its priority: the user's own message first, then an agent named chief-of-staff ("chief", the pool's guaranteed slot)
+// or team-lead ("lead"), an issue's work, and the rest (a thread's or a script's message) last. The company's roles left on
+// 15 Nov, so no agent has those names now and the first two classes stay empty. A chat with no team leases as none.
 async function leaseOf(o: StartOptions, byUser: boolean): Promise<NonNullable<StartOptions["lease"]>> {
   const chat = o.id ? (await import("./chats.ts")).chatOfSession(o.id) : null;
   const issue = chat?.issue ? await (await import("./issues.ts")).load(chat.issue).catch(() => null) : null;
