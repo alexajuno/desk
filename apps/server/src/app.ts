@@ -22,6 +22,7 @@ import * as pages from "./pages.ts";
 import * as periods from "./periods.ts";
 import * as pins from "./pins.ts";
 import * as reviews from "./reviews.ts";
+import * as comments from "./comments.ts";
 import * as seat from "./seat.ts";
 import * as hosted from "./hosted.ts";
 import * as poolstatus from "./poolstatus.ts";
@@ -337,6 +338,16 @@ export async function create(): Promise<FastifyInstance> {
     await reviews.see(req.params.slug, commit);
     return { ok: true };
   });
+  // The user's comments on a step's diff lines (comments.ts): a new thread, its words while pending, Submit review, a
+  // reply, resolve. What goes to the session comes back as message, which the page sends into the chat as the user's.
+  const page = (req: FastifyRequest, what: string) => { if (!fromPage(req)) throw new HttpError(403, `Only desk’s page ${what}.`); };
+  const body = (req: FastifyRequest) => (req.body ?? {}) as Record<string, unknown>;
+  app.post("/api/page/issue/:slug/comments", async (req: Req) => { page(req, "comments on a diff"); return comments.start(req.params.slug, body(req)); });
+  app.post("/api/page/issue/:slug/review", async (req: Req) => { page(req, "sends a review"); return comments.submit(req.params.slug, body(req).body); });
+  app.patch("/api/page/comments/:id", async (req: Req) => { page(req, "edits a comment"); return comments.edit(req.params.id, body(req).body); });
+  app.delete("/api/page/comments/:id", async (req: Req) => { page(req, "drops a comment"); await comments.drop(req.params.id); return { ok: true }; });
+  app.post("/api/page/threads/:id/reply", async (req: Req) => { page(req, "replies on a thread"); return comments.yours(req.params.id, body(req).body); });
+  app.post("/api/page/threads/:id/resolve", async (req: Req) => { page(req, "resolves a thread"); return comments.resolve(req.params.id, body(req).on !== false); });
   app.get("/api/page/issue/:slug/changes/file", async (req: Req) => pages.changedFilePage(req.params.slug, req.query.commit ?? "", req.query.path ?? ""));
   app.get("/api/page/issues", async (req) => pages.issuesPage("", rawQuery(req)));
   app.get("/api/page/issues/:tab", async (req: Req) => {

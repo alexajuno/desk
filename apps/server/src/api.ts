@@ -12,6 +12,9 @@
 //     GET    /api/issues/<slug>/steps/<place>     one step's diagram and decisions, as Markdown; 1.2 is the first's second
 //     PUT    /api/issues/<slug>/steps/<place>     write them: its d2 blocks the diagram, the rest its decisions; with
 //                                                  ?done=<commit> (or ?done alone) it also ticks the step done and starts the next
+//     GET    /api/issues/<slug>/comments        the threads on its steps' diff lines, each with its comments (comments.ts)
+//     POST   /api/issues/<slug>/comments/<thread>   its session's answer on a thread: body, and resolve with fixed_in once
+//                                                  a step fixed it
 //     POST   /api/issues/<slug>/start   write its plan, then start its own session in the background
 //     POST   /api/issues/<slug>/test    a test desk for its branch, {"branch": ...}: its address, or its place in line
 //                                       (pool.ts); 8790 keeps running main
@@ -48,6 +51,7 @@ import { join } from "node:path";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import * as agents from "./agents.ts";
 import * as chats from "./chats.ts";
+import * as comments from "./comments.ts";
 import { HOME, TEST } from "./config.ts";
 import * as db from "./db.ts";
 import * as store from "./issues.ts";
@@ -530,6 +534,17 @@ export function routes(app: FastifyInstance) {
   // One step's diagram and decisions, which its session draws as it works the step: only that step's diagram shows in
   // the chat while it runs, never the whole plan ("diagrams and bla bla belongs to each step, and while working on a
   // step, we just have diagram on that step", the user, 27 Oct).
+  // The threads on the issue's diff lines, and the session's answer on one, which shows under the user's comment in
+  // Changes and in the chat where the call was made (comments.ts).
+  app.get("/api/issues/:slug/comments", async (req: FastifyRequest<{ Params: { slug: string } }>) => {
+    await loadIssue(req.params.slug);
+    return comments.list(req.params.slug);
+  });
+  app.post("/api/issues/:slug/comments/:thread", async (req: FastifyRequest<{ Params: { slug: string; thread: string } }>) => {
+    await loadIssue(req.params.slug);
+    return comments.answer(req.params.slug, req.params.thread, (req.body ?? {}) as Record<string, unknown>);
+  });
+
   app.get("/api/issues/:slug/steps/:place", async (req: StepReq, reply) => {
     const { step } = stepAt(await loadIssue(req.params.slug), req.params.place);
     const text = await stepRows.drawingAt(req.params.slug, req.params.place);

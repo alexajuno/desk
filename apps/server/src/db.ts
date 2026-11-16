@@ -44,6 +44,8 @@ const HELD: Record<string, { key: string; hidden: string[]; live?: string }> = {
   chats: { key: "id", hidden: ["folder", "cwd", "seen"] }, // threads: shown since 3 Nov, for Claude's draft on one (YourReply.tsx)
   inbox: { key: "id", hidden: [] },
   replies: { key: "id", hidden: [] },
+  diff_threads: { key: "id", hidden: [] }, // comments.ts: the threads on a step's diff lines, and what is said on them
+  diff_comments: { key: "id", hidden: [] },
 };
 
 // A column declared json holds JSON text, given back parsed; one declared boolean holds 1 or 0, given back as true or
@@ -279,6 +281,35 @@ create table if not exists replies ( -- each reply to a thread as the user (repl
   link text not null default '', -- opens it in Slack or Gmail, once sent
   error text not null default '' -- why Slack or Gmail refused it
 );
+-- The threads on a step's diff lines, as GitHub's review threads (comments.ts): each held by the step's commit, which
+-- never changes, so a thread stays on its lines for good. Its comments are the user's and the session's words on it.
+create table if not exists diff_threads (
+  id text primary key, -- t-<random>, which the review's message names, for the session to answer on
+  issue text not null,
+  place text not null, -- the step's place in the list when the thread was made: 2.1
+  "commit" text not null, -- the step's commit, whose diff it sits on
+  path text not null,
+  start_side text not null, -- old or new: the side of the pick's first line, a deleted line's old, any other's new
+  start_line integer not null, -- its number on that side
+  side text not null, -- and its last line's, under which the thread shows
+  line integer not null,
+  quote text not null default '', -- the picked lines as a diff block's lines, as the message quotes them
+  created double precision not null,
+  resolved double precision, -- when it was resolved, null while open
+  resolved_by text, -- you or claude
+  fixed_in text -- the step that fixed it, when the session resolved it
+);
+create index if not exists diff_threads_issue on diff_threads (issue);
+create table if not exists diff_comments ( -- each comment on a thread, the user's or the session's
+  id text primary key, -- c-<random>
+  thread text not null,
+  author text not null, -- you or claude
+  body text not null,
+  at double precision not null, -- when it was written
+  sent double precision, -- when it went to the session; null while pending in the user's review
+  review text -- the review it went in, one id for all of a Submit review
+);
+create index if not exists diff_comments_thread on diff_comments (thread);
 create table if not exists inbox ( -- the Inbox's rows (inbox.ts): what each session last did for you, and each issue to settle
   id text primary key, -- the session's id, or the slug of an issue in Triage with no session
   slug text not null, -- what the row opens: the issue's slug, or the id of a chat with no issue
