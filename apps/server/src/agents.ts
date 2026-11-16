@@ -16,7 +16,7 @@ import * as store from "./issues.ts";
 import type { Issue } from "./issues.ts";
 import * as hosted from "./hosted.ts";
 import { run, sleep, which } from "./proc.ts";
-import { fill, FIRST, GO_FIRST, GO_PROMPT, ON_ISSUE, PLAN_OF, STEPS_FAILED, TOLD } from "./prompts.ts";
+import { fill, FIRST, GO_FIRST, GO_PROMPT, ON_ISSUE, PLAN_OF, STEPS_FAILED, TOLD, working } from "./prompts.ts";
 
 export async function git(cwd: string, ...args: string[]): Promise<string | null> {
   try {
@@ -153,7 +153,7 @@ const firstPrompt = (i: Issue, folder: string, chat = "") =>
 
 // Start: the issue's chat works out its own first move; its session id.
 export const start = (i: Issue, folder: string) => newSession(i, firstPrompt(i, folder));
-const goPrompt = (i: Issue, folder: string) => fill(GO_PROMPT, paths(i, folder));
+const goPrompt = (i: Issue, folder: string) => fill(GO_PROMPT, { ...paths(i, folder), working: working(paths(i, folder)) });
 // Start the issue's chat straight on its written plan; its session id.
 export const runPlan = (i: Issue, folder: string) => {
   const p = paths(i, folder);

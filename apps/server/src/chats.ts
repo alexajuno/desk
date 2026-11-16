@@ -23,7 +23,7 @@ import type { Issue } from "./issues.ts";
 import * as models from "./models.ts";
 import * as pick from "./pick.ts";
 import { run, sleep } from "./proc.ts";
-import { fill, HANDED, HANDED_ON, HANDED_TODO, HANDED_TOLD, HANDED_WHERE, JUDGE, MOVED, NOT_MOVED, ON_ISSUE, PLAN_RULES, PROMPT, WINDOW_RULES, WORK } from "./prompts.ts";
+import { fill, HANDED, HANDED_ON, HANDED_TODO, HANDED_TOLD, HANDED_WHERE, MOVED, NOT_MOVED, ON_ISSUE, PROMPT, WINDOW_RULES, working } from "./prompts.ts";
 import type { Agent } from "./roster.ts";
 import * as settings from "./settings.ts";
 import type { Effort } from "./settings.ts";
@@ -250,12 +250,10 @@ export async function agentPrompt(chat: Chat, base: string): Promise<string> {
   const reference = readFileSync(SKILL, "utf8").replace(/^---\n[\s\S]*?\n---\n/, "").replaceAll(SKILL_BASE, base);
   const slug = chat.issue;
   const folder = slug && (await store.exists(slug)) ? store.folder(slug) : "~/.local/share/desk/issues/<slug>"; // a Triage chat has no issue when its prompt is written
-  const work = fill(WORK, { dir: folder, drafts: store.drafts(slug || "<slug>"), base, slug: slug || "<slug>" });
   const rules = Object.fromEntries(Object.entries(WINDOW_RULES).map(([k, v]) => [k, fill(v, { base })]));
+  const rules_of_work = slug ? working({ base, slug, drafts: store.drafts(slug), dir: folder }) : working({ base }); // skills/desk/working.md
   // A chat may run for days, and Claude Code gives it the date.
-  const plan_rules = fill(PLAN_RULES, { base, drafts: store.drafts(slug || "<slug>"), slug: slug || "<slug>" }); // its steps' call
-  let prompt = fill(PROMPT, { today: "the date your environment gives", day: "15 Oct", reference, chat: chat.id, plan_rules, work,
-    judge: JUDGE, ...rules });
+  let prompt = fill(PROMPT, { today: "the date your environment gives", day: "15 Oct", reference, chat: chat.id, working: rules_of_work, ...rules });
   if (slug) prompt += `\n\nThis chat works the issue /issue/${slug}, in ${chat.folder}.`;
   // The chat it took the issue on from, by a handoff or when that chat went on to other work: its conversation is there.
   const before = chat.from && exists(chat.from) ? all().get(chat.from)! : null, path = before && transcripts.pathOf(before.session);
