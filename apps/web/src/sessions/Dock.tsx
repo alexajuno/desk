@@ -199,9 +199,12 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
     if (beside.current) followParts(el, id);
   };
   // The pill takes the chat to its end. It jumps there, as a step's jump to its message
-  // does (StepsHalf.tsx), and leaves the keys on the conversation as the pill goes.
+  // does (StepsHalf.tsx), and leaves the keys on the conversation as the pill goes. The messages sent so far count as
+  // read from then on, so follow keeps to the end: holding at the last one, it would call the pill back at once, as
+  // the pill's going shrinks the foot.
   const toEnd = () => {
     const el = scroller.current!;
+    heldAtOpen.current = asked(el).length;
     stuck.current = true;
     setAway(false);
     el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
