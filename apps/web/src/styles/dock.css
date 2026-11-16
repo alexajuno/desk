@@ -758,8 +758,9 @@ button.steps-row-fold:hover { background: var(--btn-ghost-hover); color: var(--t
   .session-view, .convo > *, .ask, .running, .running-dot, .live-dot.working, .spark { animation: none; }
   html.one-screen .session-split > .half, html.one-screen .session-split[data-back] > .session-view > :not(.dock-head) { animation: none; }
 }
-/* Inline code, in a message and in the composer alike: one fill (--code-bg), a shade off what is around it, no edge. */
-.you-bubble code, .reply code, .context-body code, .composer-input code { font: 12.5px/1.5 var(--mono); padding: 1px 5px; border-radius: 5px; border: 1px solid transparent; background: var(--code-bg); color: var(--text-1); }
+/* Inline code, in a message and in the composer alike: one fill (--code-bg), a shade off what is around it, no edge,
+   and 2px of room either side, so that a letter right after it does not touch its box. */
+.you-bubble code, .reply code, .context-body code, .composer-input code { font: 12.5px/1.5 var(--mono); padding: 1px 5px; margin: 0 2px; border-radius: 5px; border: 1px solid transparent; background: var(--code-bg); color: var(--text-1); }
 .reply pre code { border: 0; background: none; }
 
 /* A step's number, as 2.1, before its title in the list, the line above the composer and the chat's card. */
