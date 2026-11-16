@@ -487,6 +487,7 @@ export function routes(app: FastifyInstance) {
     const chat = fields.state === "triage" || sent ? await filer(req.body, fields.title!) : null;
     const i = store.blank(await store.newSlug(fields.title!), fields.title!);
     await apply(i, fields);
+    await applyPlanSteps(i, req.body); // a chat sends its steps from its first reply, which files its issue
     if (chat && i.state === "running" && !isDir(agents.workdir(i)))
       throw new HttpError(422, `${i.folder} is no folder: find the issue's with /api/folders?q=<name>.`);
     if (chat) {
