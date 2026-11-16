@@ -91,6 +91,22 @@ const SMILE = <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke
 const CHAT = <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path fillRule="evenodd" clipRule="evenodd" d="M11.869 11.52c.946-.767 1.631-1.956 1.631-3.77s-.685-3.003-1.631-3.77C10.879 3.178 9.486 2.75 8 2.75c-1.694 0-3.065.44-3.985 1.213-.88.74-1.515 1.918-1.515 3.787 0 1.104.255 1.96.641 2.622.541.81.224 1.65.119 1.906-.073.177-.16.344-.219.455l-.03.057a7 7 0 0 0-.136.268c.242.18.563.217 1.1.078a7 7 0 0 0 .893-.32l.027-.01c.124-.052.29-.12.438-.17.08-.027.21-.067.36-.092.09-.014.365-.057.695.03A7.3 7.3 0 0 0 8 12.75c1.486 0 2.88-.428 3.869-1.23m-5.852 2.507A8.8 8.8 0 0 0 8 14.25c3.501 0 7-2.005 7-6.5s-3.499-6.5-7-6.5c-3.866 0-7 2.005-7 6.5 0 1.372.326 2.512.878 3.434.168.222.003.535-.19.901-.3.565-.665 1.257.02 1.942 1.215 1.215 2.864.534 3.739.173.289-.119.493-.203.57-.173" /></svg>;
 const SEND = <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" /></svg>;
 
+// What the open thread puts in the Inbox's top bar (InboxPage, ThreadCrumb and ThreadTools): what it is beside its
+// name, and Open in Slack or Gmail at the bar's right, where an issue's actions sit, so that it never scrolls away ("the
+// top bar ... is not sticky, which scrolling down to bottom and i can't click", the user, 16 Nov).
+const bar = observable.box<{ thread: string; kind: string; out: string; app: string } | null>(null, { deep: false });
+
+export const ThreadCrumb = observer(function ThreadCrumb({ thread }: { thread: string }) {
+  const b = bar.get();
+  return b?.thread === thread ? <span className="inbox-kind">{b.kind}</span> : null;
+});
+
+export const ThreadTools = observer(function ThreadTools({ thread }: { thread: string }) {
+  const b = bar.get();
+  if (b?.thread !== thread || !b.out) return null;
+  return <button type="button" className="thread-out" title={`Open in ${b.app}`} onClick={() => window.open(b.out, "_blank", "noopener")}>{OUT}Open in {b.app}</button>;
+});
+
 // The chat each thread started from this tab, by thread, until its row says so itself.
 const started = observable.map<string, string>();
 
@@ -260,8 +276,8 @@ function opening(all: Message[], seen: number | null): { first: string; context:
   return { first: all[i].id, context: context >= 0 ? all[context].id : null };
 }
 
-// The thread itself, its head holding Open in Slack or Gmail: what's new, under the line folding the
-// rest, which opens it whole. The pane sits at its foot, by the box, as a chat does, and what opens above keeps the
+// The thread itself, what it is and Open in Slack or Gmail in the Inbox's top bar: what's new, under the line folding
+// the rest, which opens it whole. The pane sits at its foot, by the box, as a chat does, and what opens above keeps the
 // messages where they were.
 function ThreadBody({ row, page: { data, reload }, seen }: { row: InboxRow; page: { data: Page | null; reload: () => unknown }; seen: number | null }) {
   // Your reactions as you clicked them, shown until the thread is read again with them
@@ -285,6 +301,15 @@ function ThreadBody({ row, page: { data, reload }, seen }: { row: InboxRow; page
     if (pane && below.current !== null) pane.scrollTop = pane.scrollHeight - below.current;
     below.current = null;
   }, [whole]);
+  // The bar's part: what it is, and its newest link (a reply of yours a test desk kept has none)
+  const kind = last ? kindOf(last, all[0], row.slug) : "";
+  const out = [...all].reverse().find((n) => n.link)?.link ?? "", app = last?.source === "mail" ? "Gmail" : "Slack";
+  useEffect(() => {
+    if (!kind) return;
+    const mine = { thread: row.slug, kind, out, app };
+    runInAction(() => bar.set(mine));
+    return () => runInAction(() => { if (bar.get() === mine) bar.set(null); });
+  }, [row.slug, kind, out, app]);
   // Why it reached you: its newest ask that needs you, though a later reply came after it, else its newest message's
   const judged = [...all].reverse().find((n) => n.verdict === "now") ?? [...all].reverse().find((n) => n.verdict === "later");
   if (!last || !open) return <div className="thread-view" />;
@@ -299,8 +324,6 @@ function ThreadBody({ row, page: { data, reload }, seen }: { row: InboxRow; page
   // A reply in a thread of a DM's, among the DM's own messages, says so; a channel's thread is all one thread
   const dm = row.slug.split(":").length === 2;
   const why = judged ? RULED[judged.why] ?? judged.why : "";
-  const slackThread = row.slug.startsWith("slack:");
-  const out = [...all].reverse().find((n) => n.link)?.link; // a reply of yours a test desk kept has none
   const reactionsOf = (n: Message) => clicked.get(n.id) ?? n.reactions;
   // Yours on the message, added or taken back: on Slack's pill, its quick bar and its picker alike
   const react = async (n: Message, name: string, image?: string) => {
@@ -315,14 +338,6 @@ function ThreadBody({ row, page: { data, reload }, seen }: { row: InboxRow; page
   };
   return (
     <div className="thread-view foot" ref={view}>
-      <div className="thread-head">
-        <div className="thread-name">
-          {slackThread && <span className="thread-mark">{slackMark(16)}</span>}
-          <span className="thread-place">{row.title}</span><span className="thread-kind">{kindOf(last, all[0], row.slug)}</span>
-        </div>
-        {out && <button type="button" className="thread-out" onClick={() => window.open(out, "_blank", "noopener")}>
-          {OUT}Open in {last.source === "mail" ? "Gmail" : "Slack"}</button>}
-      </div>
       {folded > 0 && (
         <div className="thread-fold"><button type="button" title="Show the whole thread" onClick={unfold}>
           {folded} earlier message{folded === 1 ? "" : "s"}</button></div>

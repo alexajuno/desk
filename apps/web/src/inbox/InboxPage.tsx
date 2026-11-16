@@ -36,7 +36,7 @@ import { GLYPH, StateIcon } from "../ui/icons";
 import { toggled } from "../ui/menu";
 import { DISPLAY_ICON, FILTER_ICON, inboxMenu, MORE_ICON, rowHref, UNREADS_ICON } from "./actions";
 import { listing } from "./listing";
-import { badgeOf, chatOf, initial, startedOn, ThreadView } from "./Thread";
+import { badgeOf, chatOf, initial, startedOn, ThreadCrumb, ThreadTools, ThreadView } from "./Thread";
 
 // A due date's notifications (the server's pages.ts), which no session sent.
 const DEADLINE = new Set(["due soon", "overdue"]);
@@ -145,9 +145,10 @@ export const InboxPage = observer(function InboxPage() {
               {listView.displayOpen && <DisplayPanel view={view} />}
             </span>
           </span>
-          {(p || chat || thread) && <><span className="sep">›</span><span className="inbox-crumb">{p ? p.title : thread ? thread.title : chat!.agent ? `${chat!.agent}: ${chat!.title}` : chat!.title}</span></>}
+          {(p || chat || thread) && <><span className="sep">›</span><span className="inbox-crumb">{p ? p.title : thread ? thread.title : chat!.agent ? `${chat!.agent}: ${chat!.title}` : chat!.title}</span>
+            {thread && <ThreadCrumb thread={thread.slug} />}</>}
         </>}
-        tools={p && (
+        tools={thread ? <ThreadTools thread={thread.slug} /> : p && (
           <>
             {/* An issue's chat open here has no head of its own: its Go or Approve sits here, as in the chat's head. */}
             {talk && open?.issue.slug === i && <HeadStep data={open} inInbox />}

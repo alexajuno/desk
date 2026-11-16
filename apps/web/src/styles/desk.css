@@ -1198,6 +1198,8 @@ button.inbox-tool.on { background: var(--btn-ghost-on); color: var(--text-1); }
 .side-collapsed .bar .inbox-head { width: calc(var(--inbox-list) - 36px); }
 .bar:has(.inbox-head) .sep { display: none; }
 .bar .inbox-crumb { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* What an open Slack or mail thread is, after its name (inbox/Thread.tsx, ThreadCrumb): DM · Slack, your thread · Slack */
+.bar .inbox-kind { flex: none; color: var(--text-3); white-space: nowrap; }
 /* The open notification is the issue's page, laid out by its own width, not the window's. Under 820px, where
    Linear's drops its Properties column (between an 817 and an 827px pane, measured), the properties move to a
    row of chips under the title: Linear's, 24px pills 6px apart, filled with the raised surface. */
@@ -1258,11 +1260,10 @@ button.thread-out { flex: none; gap: 6px; }
 .thread-text { margin-top: 2px; font: 450 14px/22px var(--font); color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .thread-text strong { font-weight: 500; color: var(--text-1); }
 /* A Slack thread's pane (inbox/Thread.tsx), mockup 5 of step 1.8, "yeah, looks fine. proceed" (the user, 3 Nov): Slack's
-   mark before its name, and on each Slack row's badge; under the mouse a message is lit, with a bar of four quick
+   mark on each Slack row's badge; under the mouse a message is lit, with a bar of four quick
    reactions and the picker at its top right; under its words its files as cards and its reactions as pills, the emoji
    and how many, yours with an accent edge, then a pill that opens the picker. Slack's own pane does the same; Linear's
    comments have a reaction pill much like it. */
-.thread-mark { flex: none; display: flex; align-self: center; }
 .inbox-row .badge svg { display: block; }
 .thread-view .thread-msg { position: relative; margin: -6px -8px; padding: 6px 8px; border-radius: 8px; }
 .thread-view .thread-msg:hover { background: var(--bg-hover); }
@@ -1302,7 +1303,6 @@ button.react img { width: 16px; height: 16px; object-fit: contain; }
    raised knob in a hairline track, the other dimmed, as a segmented control's (the user, 16 Nov: "icon only. as a toggle
    style", picked from the mockups on the desk issue "Inbox Slack pane"). Once you wrote to Claude, the chat opens on a
    card of the thread instead (dock.css, .came). */
-.thread-head .thread-out + .thread-out { margin-left: -6px; }
 .reply-mode { flex: none; display: inline-flex; gap: 2px; padding: 2px; border-radius: 9999px; background: var(--bg-hover);
               box-shadow: inset 0 0 0 0.5px var(--ring-btn); }
 .reply-mode button { display: grid; place-items: center; width: 26px; height: 24px; padding: 0; border: 0; border-radius: 9999px;
@@ -1322,6 +1322,7 @@ button.react img { width: 16px; height: 16px; object-fit: contain; }
    hairline that opens it whole (inbox/Thread.tsx, opening; the user, 16 Nov: "probably i just need to see the current
    msg"). The line on why it reached you sits above the first new message, as Slack's New line does. */
 .thread-pane > .thread-view.foot { justify-content: flex-end; }
+.thread-view.foot > :first-child { margin-top: 0; }
 .thread-fold { display: flex; align-items: center; gap: 10px; margin-top: 24px; }
 .thread-fold::before, .thread-fold::after { content: ""; flex: 1; border-top: 0.5px solid var(--border-2); }
 .thread-fold button { flex: none; height: 24px; border-color: var(--border-2); background: var(--bg-raised); color: var(--text-3); }
