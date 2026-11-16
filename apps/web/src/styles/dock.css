@@ -263,7 +263,7 @@ table.diff tr.diff-thread > td { padding: 6px 12px 8px 48px; font: 450 13px/19px
 .thread-comment + .thread-comment { border-top: 0.5px solid var(--border-1); }
 .thread-av { flex: none; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; font: 600 10px/20px var(--font); text-align: center;
              background: var(--accent); color: var(--on-accent); }
-.thread-av.claude { background: var(--bg-active); color: var(--text-1); }
+.thread-av-claude { background: var(--bg-active); color: var(--text-1); }
 .thread-comment-body { flex: 1; min-width: 0; }
 .thread-who { display: flex; align-items: center; gap: 6px; height: 18px; font: 500 12px var(--font); color: var(--text-1); }
 .thread-when { font-weight: 450; color: var(--text-4); }
@@ -336,7 +336,7 @@ table.diff .diff-gap-line { padding: 0 60px 0 12px; text-align: center; white-sp
 /* Comments on a diff's lines in the chat (sessions/ReviewCards.tsx): your review on the right, in your message's place,
    and Claude's answers on the left, each a card with a row per thread, which opens it in Changes. */
 .review-card { width: 85%; box-sizing: border-box; border: 0.5px solid var(--border-2); border-radius: 14px; background: var(--bg-raised); overflow: hidden; }
-.review-card.claude { width: 100%; border-radius: 10px; background: transparent; }
+.review-card-claude { width: 100%; border-radius: 10px; background: transparent; }
 .review-card-head { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-bottom: 0.5px solid var(--border-2);
                     font: 500 13px var(--font); color: var(--text-1); }
 .review-card-n { margin-left: auto; font-weight: 450; font-size: 12px; color: var(--text-3); }

@@ -102,7 +102,7 @@ const CommentItem = observer(function CommentItem({ c }: { c: DiffComment }) {
   const pending = c.sent == null;
   return (
     <div className="thread-comment">
-      <span className={`thread-av ${c.author}`}>{c.author === "claude" ? "C" : "Y"}</span>
+      <span className={`thread-av thread-av-${c.author}`}>{c.author === "claude" ? "C" : "Y"}</span>
       <div className="thread-comment-body">
         <div className="thread-who">
           {c.author === "claude" ? "Claude" : "You"}

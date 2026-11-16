@@ -44,7 +44,7 @@ const shortWhere = (where: string) => where.slice(where.lastIndexOf("/") + 1);
 export function YourComments({ said, slug }: { said: Said; slug: string | null }) {
   const head = said.head ?? (said.items[0].reply ? "Reply on a thread" : "Comment on a diff");
   return (
-    <div className="review-card yours">
+    <div className="review-card review-card-yours">
       <div className="review-card-head">{head.replace(/, \d+ comments?$/, "")}{said.head && <span className="review-card-n">{said.items.length} comment{said.items.length === 1 ? "" : "s"}</span>}</div>
       {said.overall && <div className="review-card-row">{said.overall}</div>}
       {said.items.map((it) => (
@@ -68,7 +68,7 @@ export function answeredBy(tool: Item, result: Item | undefined, slug: string | 
 // Claude's side: its answers, each under where it sits, as its Changes shows them; resolved ones say so.
 export const ClaudeAnswers = observer(function ClaudeAnswers({ threads, at, slug }: { threads: string[]; at: number | undefined; slug: string }) {
   return (
-    <div className="review-card claude">
+    <div className="review-card review-card-claude">
       <div className="review-card-head">Answered on the lines<span className="review-card-n">{threads.length} thread{threads.length === 1 ? "" : "s"}</span></div>
       {threads.map((id) => {
         const t = issues.diffThreads.get(id);
