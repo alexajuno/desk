@@ -133,8 +133,8 @@ function onKeyDown(e: KeyboardEvent) {
   if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyS" && toggleHalf("steps")) { e.preventDefault(); return; }
   if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyG" && toggleHalf("changes")) { e.preventDefault(); return; }
   if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyL" && showChat()) { e.preventDefault(); return; }
-  // Ctrl End and Ctrl Home, as in Claude Code: the chat to its end or its start, from its composer too. At the end it
-  // follows the reply again, as the chat does while you stay at its bottom (Dock).
+  // Ctrl End and Ctrl Home, as in Claude Code: the chat to its end or its start, from its composer too. A reply still
+  // coming grows on below it, as it does under the message that asked for it (Dock).
   const view = e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && (e.key === "End" || e.key === "Home") && chatView();
   if (view) { jump(view, e.key === "End" ? view.scrollHeight : 0); e.preventDefault(); return; }
   // Linear's Ctrl ⇧ 1-9: the team in that place under Your teams. The key, not the character, which Shift makes "!".
@@ -193,7 +193,7 @@ function onKeyDown(e: KeyboardEvent) {
   if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === "KeyU" && markAllKey()) { e.preventDefault(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
 
-  // Vim's Shift G: the chat to its end, where it follows the reply again, as Ctrl End; G alone starts G then a key.
+  // Vim's Shift G: the chat to its end, as Ctrl End; G alone starts G then a key.
   const end = key === "g" && e.shiftKey && chatView();
   if (end) { gPressed = 0; jump(end, end.scrollHeight); return; }
   if (gPressed && Date.now() - gPressed < 1500) {

@@ -146,6 +146,9 @@ const Dot = observer(function Dot({ s }: { s: LiveSession }) {
 });
 
 // Nothing said in the chat yet, by either side.
+// The messages a reply answers: yours, sent rather than queued behind the reply, and those that came from a thread.
+const asked = (view: HTMLElement) => [...view.querySelectorAll<HTMLElement>(".convo > .you:not(.queued), .convo > .came")];
+const SAID_MARGIN = 16; // where a jump leaves your message, under the view's top (dock.css, scroll-margin-top)
 const quiet = (s: LiveSession) => !s.items.length && !s.pending.length && !s.working;
 
 // A chat as the middle shows it; the Inbox draws one in its right pane too.
@@ -191,10 +194,11 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
     else if (el.scrollHeight - el.scrollTop - el.clientHeight < 80) stuck.current = true;
     else if (el.scrollTop < lastTop.current) stuck.current = false;
     lastTop.current = el.scrollTop;
-    setAway((a) => (stuck.current ? false : a || "quiet"));
+    const end = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    setAway((a) => (stuck.current && end ? false : a || "quiet"));
     if (beside.current) followParts(el, id);
   };
-  // The pill takes the chat back to its end, which it follows again. It jumps there, as a step's jump to its message
+  // The pill takes the chat to its end. It jumps there, as a step's jump to its message
   // does (StepsHalf.tsx), and leaves the keys on the conversation as the pill goes.
   const toEnd = () => {
     const el = scroller.current!;
@@ -203,20 +207,36 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
     el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
     el.focus({ preventScroll: true });
   };
-  const streamed = s.partial.reduce((n, b) => n + b.text.length, 0);
+  // A reply is read from its top, from the message that asked for it ("we gotta read the response msg from where we last
+  // seen it right? which is the msg user just typed", the user, 16 Nov): the view follows the words coming only until
+  // the last message you sent, or that came from a thread, since the chat opened reaches its top, and leaves the rest
+  // below, which the pill, Ctrl End and Shift G go to. What the chat held as it opened it follows to the end, its
+  // pictures loading included.
+  const heldAtOpen = useRef<number | null>(null); // how many such messages the chat held as it loaded
   useLayoutEffect(() => {
-    if (stuck.current && !rising(scroller.current!)) scroller.current!.scrollTo({ top: scroller.current!.scrollHeight });
-  }, [s.items.length, streamed, s.pending.length, s.asks.length, s.working, s.loaded]);
+    if (s.loaded && heldAtOpen.current === null) heldAtOpen.current = asked(scroller.current!).length;
+  }, [s.loaded]);
+  const follow = () => {
+    const el = scroller.current!;
+    if (!stuck.current || rising(el)) return;
+    const end = el.scrollHeight - el.clientHeight, all = asked(el);
+    const from = heldAtOpen.current !== null && all.length > heldAtOpen.current ? all.at(-1)! : null;
+    const top = from ? from.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - SAID_MARGIN : end;
+    if (top < end) setAway("fresh");
+    el.scrollTo({ top: Math.max(el.scrollTop, Math.min(end, top)) });
+  };
+  const streamed = s.partial.reduce((n, b) => n + b.text.length, 0);
+  useLayoutEffect(follow, [s.items.length, streamed, s.pending.length, s.asks.length, s.working, s.loaded]);
   useEffect(() => {
     if (!stuck.current) setAway((a) => a && "fresh");
   }, [s.items.length, streamed]);
   // A reply that streams grows the conversation, and a composer that grows or a question card that comes grows the
-  // foot over its end: either way the view keeps to the bottom while it was there. The view itself changes size only
+  // foot over its end: either way the view follows it while it was at the bottom, as far as follow goes. The view itself changes size only
   // with the window.
   useEffect(() => {
     const el = scroller.current!;
     const keep = new ResizeObserver(() => {
-      if (stuck.current && !rising(el)) el.scrollTo({ top: el.scrollHeight });
+      follow();
       if (beside.current) followParts(el, id);
     });
     keep.observe(el);
