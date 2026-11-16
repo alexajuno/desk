@@ -501,10 +501,18 @@ export function routes(app: FastifyInstance) {
   // closed: the issues Settings > Workflow's automations closed with it, when there are any.
   app.patch("/api/issues/:slug", async (req: Req) => {
     const i = await loadIssue(req.params.slug), fields = given(req.body, FIELDS);
+    const triage = i.state === "triage";
     await apply(i, fields);
+    // Accepted: a Triage issue given its folder and "running" moves its chat into that folder, as POST /work did
+    // until 16 Nov, so that the folder's CLAUDE.md, rules and skills load in the same session.
+    const accepted = triage && i.state === "running";
+    if (accepted && (!i.folder || !isDir(agents.workdir(i))))
+      throw new HttpError(422, 'Send its folder with "state": "running", the folder its chat moves into (find it with /api/folders?q=<name>).');
     await applyPlanSteps(i, req.body); // before lands, which reads whether every step is done
     await applyLands(i, req.body);
     const closed = await store.save(i);
+    const chat = accepted ? chats.found(chats.sessionOfIssue(i.slug) ?? "") : null; // by its new slug, after a rename
+    if (chat) await chats.bind(chat, i, baseOf(req));
     return { ...asJson(i, true), ...(closed.length ? { closed } : {}) };
   });
 
