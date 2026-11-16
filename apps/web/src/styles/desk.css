@@ -1424,7 +1424,7 @@ button.thread-out.on { background: var(--bg-active); color: var(--text-1); }
    Create issue button. Linear's backdrop is lch(0 0 0 / 0.25) in its light theme and 0.4 in dark (measured on
    2026-10-18, on its Create project modal). */
 .creator { position: fixed; inset: 0; z-index: 25; background: var(--overlay); }
-.creator ~ .menu { z-index: 26; }
+body:has(.creator) > .menu { z-index: 26; } /* menus portal to <body>, outside the frame that holds the panel */
 .create-panel { position: absolute; top: 13vh; left: 50%; transform: translateX(-50%); width: min(750px, calc(100vw - 32px));
                 box-sizing: border-box; display: flex; flex-direction: column; margin: 0; padding: 13px;
                 background: var(--bg-pop); border: 0.5px solid var(--border-pop); border-radius: 21px; box-shadow: var(--shadow-pop); }
