@@ -523,10 +523,10 @@ const CommentBox = observer(function CommentBox({ at, place, lines }: { at: File
           </div>
           <div className="composer-foot" onMouseDown={(e) => e.preventDefault()}>
             <span className="spacer" />
-            <button type="button" className="thread-btn" disabled={!text.trim()} onClick={() => void keep(true)}>
+            <button type="button" disabled={!text.trim()} onClick={() => void keep(true)}>
               Send now <span className="thread-key">Ctrl Enter</span>
             </button>
-            <button type="button" className="thread-btn primary" disabled={!text.trim()} onClick={() => void keep(false)}>
+            <button type="button" className="primary" disabled={!text.trim()} onClick={() => void keep(false)}>
               Add to review <span className="thread-key">Enter</span>
             </button>
           </div>

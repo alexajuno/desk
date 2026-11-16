@@ -137,7 +137,7 @@ const ThreadFoot = observer(function ThreadFoot({ t }: { t: DiffThread }) {
           if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void reply(); }
           else if (e.key === "Escape") { e.stopPropagation(); (e.target as HTMLElement).blur(); }
         }} />
-      <button type="button" className="thread-btn"
+      <button type="button"
         onClick={() => {
           runInAction(() => unfolded.delete(t.id));
           void ask(`/api/page/threads/${t.id}/resolve`, { on: !resolved });
@@ -191,8 +191,8 @@ const ReviewBox = observer(function ReviewBox({ slug, pending, close }: { slug: 
         })}
       </div>
       <div className="review-box-foot">
-        <button type="button" className="thread-btn" onClick={close}>Cancel</button>
-        <button type="button" className="thread-btn primary" disabled={going} onClick={() => void submit()}>
+        <button type="button" onClick={close}>Cancel</button>
+        <button type="button" className="primary" disabled={going} onClick={() => void submit()}>
           Send to Claude <span className="thread-key">Ctrl Enter</span>
         </button>
       </div>
