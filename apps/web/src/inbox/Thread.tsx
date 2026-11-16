@@ -316,6 +316,8 @@ function ThreadBody({ row, page: { data, reload }, seen }: { row: InboxRow; page
   const from = all.findIndex((n) => n.id === open.first); // gone from the thread, it shows whole
   const shown = whole || from < 0 ? all : all.filter((n, k) => k >= from || n.id === open.context);
   const folded = all.length - shown.length;
+  // The line on why it reached you sits above the message it is about when it shows, else above the first new one
+  const whyAt = judged && shown.includes(judged) ? judged.id : from < 0 ? shown[0].id : open.first;
   const unfold = () => {
     const pane = view.current?.closest<HTMLElement>(".inbox-open");
     if (pane) below.current = pane.scrollHeight - pane.scrollTop;
@@ -349,7 +351,7 @@ function ThreadBody({ row, page: { data, reload }, seen }: { row: InboxRow; page
           const reactions = reactionsOf(n);
           return (
             <Fragment key={n.id}>
-              {judged && n.id === (from < 0 ? shown[0].id : open.first) && (
+              {judged && n.id === whyAt && (
                 <div className="thread-why">
                   <span className="why-tag">{judged.verdict === "now" ? "Now" : "Later"}</span>
                   <span className="why-text">{why || (judged.verdict === "now" ? "needs you" : "can wait")}</span>
