@@ -1,6 +1,6 @@
 // desk's agent (ported from desk/chats.py): a Claude Code session with desk's own skills, which files issues and works them itself,
 // in desk's session panel. It starts in DESK_DATA and reaches desk through curl to its API. Work on an issue
-// is done in the chat: the chat binds itself to the issue (POST /api/issues/<slug>/work), which makes the chat's session
+// is done in the chat: the chat files its issue with its id or its session's (POST /api/issues), which makes the chat's session
 // the issue's session, and desk then moves the chat into the issue's folder, so that Claude Code loads that folder's
 // CLAUDE.md, rules, skills, agents and settings.
 //

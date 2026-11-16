@@ -13,8 +13,6 @@
 //     PUT    /api/issues/<slug>/steps/<place>     write them: its d2 blocks the diagram, the rest its decisions; with
 //                                                  ?done=<commit> (or ?done alone) it also ticks the step done and starts the next
 //     POST   /api/issues/<slug>/start   write its plan, then start its own session in the background
-//     POST   /api/issues/<slug>/work    the agent chat works it itself: the chat becomes the issue's session, taking
-//                                       over one that sits idle
 //     POST   /api/issues/<slug>/test    a test desk for its branch, {"branch": ...}: its address, or its place in line
 //                                       (pool.ts); 8790 keeps running main
 //     DELETE /api/issues/<slug>/test    give it back, or leave the line, handing the desk to the next in line
@@ -72,7 +70,6 @@ import * as stepRows from "./steps.ts";
 import type { PlanStep } from "./steps.ts";
 import * as teams from "./teams.ts";
 import type { Team } from "./teams.ts";
-import * as transcripts from "./transcript.ts";
 
 const OPEN = store.STATES.filter((s) => s !== "done" && s !== "dropped");
 
@@ -764,44 +761,6 @@ export function routes(app: FastifyInstance) {
     i.state = "running";
     await store.save(i);
     return asJson(i);
-  });
-
-  // The agent chat works this issue itself: the chat's session becomes the issue's session, the chat moves into the
-  // issue's folder (a window chat once its turn ends), and the issue shows In progress. A chat's own issue in Triage
-  // with no folder binds where the chat runs and stays in Triage. A chat that binds to another issue leaves its Triage
-  // one behind as a duplicate of it, dropped. An issue whose session sits idle or stopped is taken over, and the reply
-  // names that session and its transcript, for what the document lacks; only one working or asking now keeps it (26
-  // Oct: "we should allowing new session to be binded", after a brief written on 22 Oct held one).
-  // A chat that works another issue, past Triage, is refused: it hands the work on instead (POST .../chat, 29 Oct).
-  app.post("/api/issues/:slug/work", async (req: Req) => {
-    const slug = req.params.slug, i = await loadIssue(slug);
-    const id = str(((req.body ?? {}) as Record<string, unknown>).chat);
-    if (!id) throw new HttpError(422, "chat is required", [{ type: "missing", loc: ["body", "chat"], msg: "Field required", input: req.body ?? null }]);
-    if (!["triage", "backlog", "running", "waiting"].includes(i.state))
-      throw new HttpError(409, `${slug} is ${i.state}; only an issue in triage, the backlog, in progress or waiting can be worked.`);
-    if (!chats.exists(id)) throw new HttpError(404, "No such chat");
-    const chat = chats.load(id);
-    if ((await holds(chat, slug)) && (await store.load(chat.issue!)).state !== "triage")
-      throw new HttpError(409, `${id} works ${chat.issue}, and a chat works one issue. Hand ${slug} its work instead: POST ` +
-        `/api/issues/${slug}/chat with {"message": "<what its chat should know and do>", "from": "${id}"}.`);
-    const had = chats.sessionOfIssue(slug), previous = had && had !== chat.session ? had : null;
-    if (previous) {
-      const row = await agents.liveRow(previous, true);
-      if (row.status === "busy" || row.status === "waiting" || row.state === "blocked")
-        throw new HttpError(409, `${slug}'s session is ${row.status === "busy" ? "working on a turn" : "waiting on a question"} now; wait until it is done, or talk to it on its page.`);
-    }
-    const triage = i.state === "triage" && !i.folder;
-    if (!triage && (!i.folder || !isDir(agents.workdir(i))))
-      throw new HttpError(422, "Set the issue's folder first (PATCH folder; find it with /api/folders?q=<name>).");
-    i.state = triage ? "triage" : "running";
-    const was = chat.issue;
-    await chats.bind(chat, i, baseOf(req), previous); // the issue, its chat and the chat it had, as one write
-    if (was && was !== slug && (await store.exists(was))) {
-      const old = await store.load(was);
-      if (old.state === "triage") await store.move(old, { state: "dropped", link: `/issue/${slug}` });
-    }
-    if (!previous) return asJson(i);
-    return { ...asJson(i), previous: { session: previous, transcript: transcripts.pathOf(previous) } };
   });
 
   // Hand work on to the issue's chat: a chat that finds work in another issue tells that issue's chat, rather than
