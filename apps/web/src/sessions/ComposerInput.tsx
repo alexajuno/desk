@@ -148,8 +148,35 @@ function skillMarks(doc: PMNode, known: Set<string> | null) {
 const Lines = Extension.create<{ known: () => Set<string> | null }>({
   name: "composerLines",
   addOptions: () => ({ known: () => null }),
+  // Code's end is two caret places at one place in the document, inside its box and past it, told apart by the code
+  // mark the caret carries; the browser's own arrow skips one of them, so ← and → step through both, as in Slack.
   addKeyboardShortcuts() {
-    return { "Shift-Enter": () => this.editor.commands.splitBlock() };
+    const inCode = (state: EditorState) => (state.storedMarks ?? state.selection.$head.marks()).some((m) => m.type.name === "code");
+    const atCodeEnd = (state: EditorState) => {
+      const { empty, $head } = state.selection;
+      return empty && !!$head.nodeBefore && isCode($head.nodeBefore) && !($head.nodeAfter && isCode($head.nodeAfter));
+    };
+    return {
+      "Shift-Enter": () => this.editor.commands.splitBlock(),
+      ArrowLeft: ({ editor }) => {
+        const { state, view } = editor;
+        if (!atCodeEnd(state) || inCode(state)) return false;
+        view.dispatch(state.tr.setStoredMarks([state.schema.marks.code.create()]));
+        return true;
+      },
+      ArrowRight: ({ editor }) => {
+        const { state, view } = editor;
+        if (atCodeEnd(state) && inCode(state)) return view.dispatch(state.tr.setStoredMarks([])), true;
+        const { empty, $head } = state.selection;
+        const after = $head.nodeAfter;
+        if (!empty || !after || !isCode(after) || after.nodeSize !== 1) return false;
+        const end = state.doc.resolve($head.pos + 1);
+        if (end.nodeAfter && isCode(end.nodeAfter)) return false;
+        const tr = state.tr.setSelection(Selection.near(end));
+        view.dispatch(tr.setStoredMarks([state.schema.marks.code.create()]));
+        return true;
+      },
+    };
   },
   addProseMirrorPlugins() {
     const known = this.options.known;
