@@ -773,8 +773,8 @@ export function routes(app: FastifyInstance) {
     if (!message) throw new HttpError(422, "message is required: what the issue's chat should know and do", [{ type: "missing", loc: ["body", "message"], msg: "Field required", input: req.body ?? null }]);
     if (!["triage", "backlog", "running", "waiting"].includes(i.state))
       throw new HttpError(409, `${slug} is ${i.state}; only an issue in triage, the backlog, in progress or waiting takes work.`);
-    if (from && !chats.exists(from)) throw new HttpError(404, `No such chat: ${from}`);
-    const sender = from ? chats.load(from) : null;
+    const sender = from ? chats.found(from) : null; // by its id, or its session's, $DESK_SESSION
+    if (from && !sender) throw new HttpError(404, `No such chat: ${from}`);
     if (sender?.issue === slug) throw new HttpError(409, `${from} works ${slug} itself: carry on there.`);
     if (!chats.ofIssue(slug) && (!i.folder || !isDir(agents.workdir(i))))
       throw new HttpError(422, "Set the issue's folder first (PATCH folder; find it with /api/folders?q=<name>).");
