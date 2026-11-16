@@ -178,8 +178,13 @@ async function applyLands(i: Issue, body: unknown) {
   const { steps, landed } = lands as { steps?: unknown; landed?: unknown };
   if (!Array.isArray(steps) || !steps.every((s) => typeof s === "string") || (landed !== undefined && landed !== null && typeof landed !== "string"))
     throw new HttpError(422, shape);
-  if (i.state !== "running") throw new HttpError(422, `lands is for an issue in progress, and ${i.slug} is ${i.state}.`);
   const kept = (steps as string[]).map((s) => s.trim()).filter(Boolean);
+  // A question answered in Triage is done, not dropped: its chat ends it with nothing to land once its steps are, with no
+  // accept first (the user, 16 Nov: "maybe just fix it automatically"). Work to land is accepted first, in its folder.
+  const answered = i.state === "triage" && !kept.length && land.allDone(JSON.parse(i.plan_steps ?? "null"));
+  if (i.state === "triage" && !answered)
+    throw new HttpError(422, `${i.slug} is in Triage: an answered question ends on "lands": {"steps": []} once every step is done; work to land is accepted first, with its folder and "state": "running".`);
+  if (i.state !== "running" && !answered) throw new HttpError(422, `lands is for an issue in progress, and ${i.slug} is ${i.state}.`);
   const where = typeof landed === "string" ? landed.trim() : "";
   i.lands = JSON.stringify({ steps: kept, ...(where && { landed: where }) });
   if (kept.length || !land.allDone(JSON.parse(i.plan_steps ?? "null"))) return;
