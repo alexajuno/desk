@@ -98,7 +98,7 @@ The rest of desk's API is in files of their own, beside this one: read the one y
 
 - [threads.md](threads.md): a chat's Slack and mail threads, drafting a reply in the user's box, and the wakes a thread's new messages bring.
 - [stack.md](stack.md): a repo's stack, where a repo with `.claude/desk-stack.json` runs its checks (`/check`).
-- [more.md](more.md): closing settings and the other settings, teams, projects, their milestones and updates, agents and automations and the Inbox, a chat's terminal, a chat's labels, and what wakes cost.
+- [more.md](more.md): closing settings and the other settings, teams, projects, their milestones and updates, agents and automations and the Inbox, a chat's labels, and what wakes cost.
 
 ## Work an issue
 

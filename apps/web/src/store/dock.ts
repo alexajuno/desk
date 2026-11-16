@@ -11,7 +11,7 @@
 //
 // Beside it, the chat in the middle may open its right half ("i want terminal on the right half side similar to claude
 // code. i'm imagining later on claude will drive both my chrome instance and terminal in the sidebar", the user, 31
-// Oct): its terminal, which Claude drives, its issue's steps, or its issue's Changes, each step's diff,
+// Oct): its issue's steps, or its issue's Changes, each step's diff (the terminal went on 16 Nov),
 // each a view of the half (sessions/Half.tsx). Which chats have it open, on which view, and how wide it is, are remembered
 // in this browser. A step's diagram shows there, under its row in the list, the diagram of the part being read beside its
 // text when it is written as parts ("text equals to voice on the left and diagrams equals to video on the right", the
@@ -21,9 +21,8 @@ import { action, computed, makeObservable, observable } from "mobx";
 import { oneScreen } from "../frame/oneScreen";
 
 export type Layout = "page" | "chat";
-// What the right half beside it shows: the chat's terminal, its issue's
-// steps (sessions/StepsHalf.tsx), or its issue's changes, each step's diff (sessions/Changes.tsx).
-export type Half = "terminal" | "steps" | "changes";
+// What the right half beside it shows: its issue's steps (sessions/StepsHalf.tsx), or its issue's changes, each step's diff (sessions/Changes.tsx).
+export type Half = "steps" | "changes";
 // The step part being read in a chat: the step, by its title, and the part's place in it, from 0.
 export type Reading = { title: string; part: number };
 
@@ -44,8 +43,9 @@ class Dock {
   center = false; // a chat holds the middle now
   details = false; // its issue's details dropped open under its head; each chat comes with them folded
   pill = saved.pill ?? false; // the chat you left, at the bottom right
-  // the chats whose right half is open, and on which view; desk has no Browser since 8 Nov, so a saved one is dropped
-  halves: Record<string, Half> = Object.fromEntries(Object.entries(Object.fromEntries(Object.entries(saved.halves ?? {}).map(([id, half]) => [id, (half as string) === "step" ? "steps" : half]))).filter(([, half]) => (half as string) !== "browser"));
+  // the chats whose right half is open, and on which view; desk has no Browser since 8 Nov and no Terminal since 16 Nov,
+  // so a saved one is dropped
+  halves: Record<string, Half> = Object.fromEntries(Object.entries(Object.fromEntries(Object.entries(saved.halves ?? {}).map(([id, half]) => [id, (half as string) === "step" ? "steps" : half]))).filter(([, half]) => (half as string) !== "browser" && (half as string) !== "terminal"));
   chatWidth = saved.chatWidth ?? CHAT.start; // the chat's width in px while its right half is open, which gets the rest
   reading: Record<string, Reading> = {}; // the step part being read in each chat, whose diagram its list shows
   picked: Record<string, { title: string | null; on: string | null }> = {}; // the row you opened or closed in each chat's list, and the step being worked on then

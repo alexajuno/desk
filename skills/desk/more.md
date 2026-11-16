@@ -69,17 +69,6 @@ curl -s "http://127.0.0.1:8790/api/wakes?days=7"
 ```
 
 
-## A chat's terminal
-
-Each desk chat has a terminal of its own, in the right half of its screen, which the user opens with the terminal button beside Attach or Ctrl \` and types in: a tmux session named after the chat's id, on the interactive-terminal skill's server, `tmux -L agent`. It starts only when the user or you open it, in the chat's folder with the user's shell, and ends when that shell exits. When the user should watch something run or take it over, such as a dev server, a REPL, a login or a prompt for a code, run it there rather than in your Bash tool ("agent can either drive it or i type it", the user, 31 Oct): start it, which opens it beside the chat on the user's screen, then type into it with that skill's `tt`, by the chat's id. The reply's `started` is false when it ran already: read its screen first, since the user may be typing in it. Never `tt start` or `tt stop` it.
-
-```bash
-curl -s "http://127.0.0.1:8790/api/chats/<chat id>/terminal" -X POST
-~/.claude/skills/interactive-terminal/scripts/tt send <chat id> 'pnpm dev'
-~/.claude/skills/interactive-terminal/scripts/tt read <chat id>
-```
-
-
 ## A chat's labels
 
 Each session desk starts asks the pool (`~/projects/pool`) for room on the machine, carrying labels: facts desk gives it, `kind` (an agent's name, issue or chat), `by=user` when the user's own message started it, `agent`, `issue`, `team` and `chat`, its session, and the labels the user or you put on its chat. pool.json's rules match the labels to say whether the session waits for memory, its place in line and the room kept for it (the pool's README); with no rules, only `by=user` goes at once. Label your own chat when the user asks ("or agent to tags it", the user, 15 Nov), by your session's id, `$DESK_SESSION`, or a chat's id; a value null takes one away. A name or value is up to 63 letters, digits, dashes, underscores and dots, starting and ending with a letter or digit, and desk refuses its own names. A session already running takes the change at the pool's next look, and the next start carries it.

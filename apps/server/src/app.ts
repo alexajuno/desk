@@ -37,7 +37,6 @@ import * as replies from "./replies.ts";
 import * as threads from "./threads.ts";
 import { tailnetName } from "./tailnet.ts";
 import * as teams from "./teams.ts";
-import * as terminal from "./terminal.ts";
 import * as transcript from "./transcript.ts";
 import * as updates from "./updates.ts";
 import * as turns from "./turns.ts";
@@ -976,8 +975,6 @@ export async function create(): Promise<FastifyInstance> {
     let answer: { dropped?: string };
     try {
       answer = await chats.remove(sessionOf(req), deleted !== false, typeof dropped === "string" ? dropped : undefined);
-      // its terminal ends with it, and Undo leaves it ended
-      if (deleted !== false) void terminal.stop(terminal.nameOf(sessionOf(req))).catch((error) => console.error("ending a terminal", error));
     } catch (error) {
       if (error instanceof chats.NoChat) throw new HttpError(404, error.message);
       if (error instanceof chats.AtWork) throw new HttpError(409, error.message);
@@ -1045,47 +1042,6 @@ export async function create(): Promise<FastifyInstance> {
     return reply.header("cache-control", "private, max-age=86400").type(img.media_type).send(Buffer.from(img.data, "base64"));
   });
   app.get("/api/live/:id/context", async (req: Req) => models.context(sessionOf(req)));
-  // The chat's terminal (terminal.ts): the page starts it, and draws it over the WebSocket, ?cols=&rows= its size.
-  app.post("/api/live/:id/terminal", async (req: Req) => {
-    mustBePage(req);
-    try {
-      const { name, cwd } = await terminal.of(sessionOf(req));
-      return await terminal.start(name, cwd);
-    } catch (error) {
-      if (error instanceof terminal.NoTerminal) throw new HttpError(404, error.message);
-      throw error;
-    }
-  });
-  // Claude's end of it, by the chat's id: the session starts as the page would start it, and every app opens it beside
-  // the chat, for the user to watch Claude type into it with tt ("when i or the agent triggers it", 31 Oct).
-  app.post("/api/chats/:id/terminal", async (req: Req) => {
-    if (!chats.exists(req.params.id)) throw new HttpError(404, "No such chat");
-    const chat = chats.load(req.params.id);
-    try {
-      const { name, cwd } = await terminal.of(chat.session);
-      const started = await terminal.start(name, cwd);
-      sync.showTerminal(chat.session);
-      return started;
-    } catch (error) {
-      if (error instanceof terminal.NoTerminal) throw new HttpError(404, error.message);
-      throw error;
-    }
-  });
-  app.get("/api/live/:id/terminal/screen", {
-    websocket: true,
-    preValidation: async (req, reply) => {
-      if (!fromDesk(req) || !live.SESSION_ID.test((req.params as { id: string }).id)) await reply.code(403).send();
-    },
-  }, (socket, req) => {
-    const q = req.query as Record<string, string | undefined>;
-    let name: string;
-    try {
-      name = terminal.nameOf((req.params as { id: string }).id);
-    } catch (error) {
-      return socket.close(4404, (error as Error).message);
-    }
-    void terminal.attach(socket, name, Number(q.cols), Number(q.rows));
-  });
 
   // --- the app's live sync; a WebSocket is not bound by CORS, so another site could otherwise read every issue
   app.get("/api/sync", {

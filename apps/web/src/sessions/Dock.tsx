@@ -322,8 +322,7 @@ const ChatSteps = observer(function ChatSteps({ s, here }: { s: LiveSession; her
 
 // The chat's head: the sidebar's toggle while it is hidden, as a page's top bar has, then its issue's status and
 // title, with a ⌄ that drops the issue's details open under the head (IssueDetails), and at its right the buttons that
-// open the half beside it, the issue's steps, its Changes, the terminal and, in desk's app, the globe (1 Nov: "since terminal and
-// browser are opened in right sidebar, so having these icons in composer doesn't sound valid"), then the issue's next step, Go
+// open the half beside it, the issue's steps and its Changes, then the issue's next step, Go
 // or Approve (1 Nov: "the approve button is not there, but i have to tab to issue"); the Inbox, which shows a
 // chat without its head, has its own. Where its work stands is in its steps
 // (StepsHalf.tsx). A chat with no issue is renamed in its title, and shows its folder, which only an issue's Properties would
@@ -350,7 +349,6 @@ const ChatHead = observer(function ChatHead({ s, docked }: { s: LiveSession; doc
           <ChatButton id={s.id} />
           {here && Boolean(here.plan_steps?.length) && <HalfButton id={s.id} view="steps" />}
           {here && anyCommit(here.plan_steps) && <HalfButton id={s.id} view="changes" />}
-          <HalfButton id={s.id} view="terminal" />
         </span>
       )}
       {here && docked && <HeadStep data={here} />}
@@ -1536,17 +1534,15 @@ const Composer = observer(function Composer({ s }: { s: LiveSession }) {
   );
 });
 
-// The terminal in the chat's head: the chat's right half on its terminal, open or hidden (Half.tsx), lit while the half
-// shows it. It is the only place it is, as the half has no head of its own ("yeah A", 1 Nov).
-// Before it, in an issue's chat with steps, its steps (StepsHalf.tsx), lit too on a step's diagram, which it leaves for
-// the list, then, once a step has sent its commit, its Changes: the two you read, then the one Claude drives. The diagram
+// The half's buttons in the chat's head, the only place they are, as the half has no head of its own ("yeah A", 1 Nov):
+// in an issue's chat with steps, its steps (StepsHalf.tsx), lit too on a step's diagram, which it leaves for
+// the list, then, once a step has sent its commit, its Changes. The diagram
 // has no button: the head is full ("the header in chat interface looks kinda tight", 28 Oct), and it opens from its step.
 // Each tooltip names its view and key, open or not, the lit button saying it shows ("just 'diagram' is enough when
 // it's showed", the user, 4 Nov).
 const HALF_BUTTONS = {
   steps: { icon: GLYPH.steps, label: "Steps", key: "Ctrl ⇧ S" },
   changes: { icon: GLYPH.changes, label: "Changes", key: "Ctrl ⇧ G" },
-  terminal: { icon: GLYPH.terminal, label: "Terminal", key: "Ctrl `" },
 } as const;
 
 // Chat, first of the half's buttons while the half takes the chat's place (frame/oneScreen.ts): lit while the chat is

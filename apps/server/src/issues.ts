@@ -329,8 +329,8 @@ export async function saveIn(tx: Db, i: Issue): Promise<string[]> {
 const turning: ((tx: Db, slugs: string[], closed: boolean) => Promise<void>)[] = [];
 export const onTurn = (told: (tx: Db, slugs: string[], closed: boolean) => Promise<void>) => turning.push(told);
 
-// What ends with an open issue as it comes to Done or Dropped, by any path, told the issues that closed: a chat's
-// terminal (terminal.ts). Told in the write, before it commits.
+// What ends with an open issue as it comes to Done or Dropped, by any path, told the issues that closed: its chats'
+// sessions (app.ts). Told in the write, before it commits.
 const closing: ((slugs: string[]) => void)[] = [];
 export const onClose = (told: (slugs: string[]) => void) => closing.push(told);
 

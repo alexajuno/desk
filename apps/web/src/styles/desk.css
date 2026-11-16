@@ -404,8 +404,7 @@
 
 /* Paper, the user's own theme (~/projects/muse/setup/theme, 8 Nov 2026): "Sunday afternoon at my desk", light wood, a
    lamp's warm orange, a black laptop. Its eight ramps are the palette; the roles read them as its roles.json says, and
-   the component tokens follow the roles. No shadows: a raised thing is a step lighter. Panels have 10px corners. The
-   terminal's sixteen colours are kitty's Paper ones (~/.config/kitty/*-theme.auto.conf). */
+   the component tokens follow the roles. No shadows: a raised thing is a step lighter. Panels have 10px corners. */
 :root[data-palette=paper] {
   --paper-50: #f9f5ed; --paper-100: #f3eee3; --paper-200: #eae2d4; --paper-300: #dbd1c1; --paper-400: #bbaf9f; --paper-500: #978a7b; --paper-600: #75695d; --paper-700: #5e5349; --paper-800: #443b34; --paper-900: #2e2723; --paper-950: #1d1815;
   --clay-50: #fef3e7; --clay-100: #fde7d0; --clay-200: #f9d1aa; --clay-300: #f0b280; --clay-400: #de8c59; --clay-500: #cc6f46; --clay-600: #a64f2d; --clay-700: #8d4128; --clay-800: #6b301e; --clay-900: #4e2116; --clay-950: #33160f;
@@ -471,8 +470,6 @@
   --switch-knob: var(--on-fill);            /* in dark, on-accent's near-black on the grey off track: APCA 26, white 76 */
   --project-started: var(--warning);
   --project-completed: var(--info);
-  --term-0: var(--paper-800); --term-1: var(--brick-400); --term-2: var(--moss-400); --term-3: var(--honey-400); --term-4: var(--denim-400); --term-5: var(--plum-400); --term-6: var(--sea-400); --term-7: var(--paper-300);
-  --term-8: var(--paper-500); --term-9: var(--brick-300); --term-10: var(--moss-300); --term-11: var(--honey-300); --term-12: var(--denim-300); --term-13: var(--plum-300); --term-14: var(--sea-300); --term-15: var(--paper-100);
 }
 
 /* Paper, dark only: what the light block below does not set again, so it would carry into light */
@@ -543,8 +540,6 @@
   --diff-remove: var(--brick-100);
   --overlay: color-mix(in srgb, var(--paper-950) 25%, transparent);
   color-scheme: light;
-  --term-0: var(--paper-800); --term-1: var(--brick-700); --term-2: var(--moss-700); --term-3: var(--honey-700); --term-4: var(--denim-700); --term-5: var(--plum-700); --term-6: var(--sea-700); --term-7: var(--paper-600);
-  --term-8: var(--paper-500); --term-9: var(--brick-600); --term-10: var(--moss-600); --term-11: var(--honey-600); --term-12: var(--denim-600); --term-13: var(--plum-600); --term-14: var(--sea-600); --term-15: var(--paper-400);
 }
 
 html { background: var(--bg-app); scroll-behavior: smooth; }
