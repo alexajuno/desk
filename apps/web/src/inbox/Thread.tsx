@@ -1,9 +1,10 @@
 // The thread a Slack thread's, DM's or mail thread's Inbox row opens on the right (the server's
 // notices.ts and pages.ts, threadRow): what came in from Slack or Gmail that the firewall let through, now or later
-// (the desk issue "desk as my notification center", 2 Nov; its row is InboxPage.tsx's ThreadRow). It lists the thread's
-// messages, oldest first, under the firewall's line on why it reached you, with Open in Slack or Gmail. A Slack thread
-// is read whole from Slack, your own messages too, with their reactions and files (the server's threads.ts, pane); a
-// mail thread is what desk got of it.
+// (the desk issue "desk as my notification center", 2 Nov; its row is InboxPage.tsx's ThreadRow). It opens on what's
+// new since you last opened it, under the message that answers, the firewall's line on why it reached you between, and
+// folds the rest of the thread into one line that opens it whole (opening; the desk issue "Inbox Slack pane: open on
+// what's new", 16 Nov). A Slack thread is read whole from Slack, your own messages too, with their reactions and files
+// (the server's threads.ts, pane); a mail thread is what desk got of it.
 //
 // A Slack message shows its reactions as pills, the emoji and how many, yours with an accent edge, and its files as
 // cards, by name, kind and size, with Open in Slack and no preview ("a lot of messages i have to react and reply within
@@ -29,7 +30,7 @@
 // what to do (LoginView), picked from two mockups over a strip above the Inbox's list, which the phone hides.
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { postJson, reason } from "../api/http";
 import { usePage } from "../api/page";
 import { SessionView } from "../sessions/Dock";
@@ -38,7 +39,7 @@ import { closeMenu, openMenu } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { slackMark } from "../ui/icons";
 import { charOf, emojiGroups } from "./emoji";
-import { whereTo, type Message, type Reaction, type Where } from "./where";
+import { threadOf, whereTo, type Message, type Reaction, type Where } from "./where";
 
 
 const ENVELOPE = <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><rect x="1.75" y="3.25" width="12.5" height="9.5" rx="1.5" /><path d="M2.25 4l5.75 4.5L13.75 4" /></svg>;
@@ -115,10 +116,11 @@ const ThreadPane = observer(function ThreadPane({ row }: { row: InboxRow }) {
   const sent = [...issues.replies.values()].filter((r) => r.thread === row.slug && (r.state === "sent" || r.state === "kept")).length;
   const page = usePage<Page>(`/api/page/thread?id=${encodeURIComponent(row.slug)}`, `${row.at}:${sent}`);
   const [asking, setAsking] = useState(false);
+  const [seen] = useState(() => row.read); // when you last opened the row, before this opening reads it again
   const all = page.data?.messages ?? [];
   return (
     <div className="thread-pane">
-      <ThreadBody row={row} page={page} asking={asking} ask={() => setAsking((a) => !a)} />
+      <ThreadBody row={row} page={page} seen={seen} asking={asking} ask={() => setAsking((a) => !a)} />
       <div className="dock-foot">
         {asking ? <AskBox row={row} back={() => setAsking(false)} />
           : all.length > 0 && <YourBox row={row} to={whereTo(row.slug, all)} />}
@@ -263,16 +265,57 @@ function AskBox({ row, back }: { row: InboxRow; back: () => void }) {
   );
 }
 
-// The thread itself, its head holding Ask Claude, then Open in Slack or Gmail.
-function ThreadBody({ row, page: { data, reload }, asking, ask }: { row: InboxRow; page: { data: Page | null; reload: () => unknown }; asking: boolean; ask: () => void }) {
+// Where the pane opens: the first message that came after you last saw the thread, when you last opened its row or,
+// with the row never read, last wrote in it, else its newest; and above it the message it answers, for a reply in a
+// thread the one the thread hangs on, else the one before it. The rest folds into one line ("probably i just need to
+// see the current msg", the user, 16 Nov).
+function opening(all: Message[], seen: number | null): { first: string; context: string | null } {
+  const since = seen ?? Math.max(0, ...all.filter((m) => m.mine).map((m) => m.at));
+  let i = all.findIndex((m) => m.at > since);
+  if (i < 0) i = all.length - 1;
+  const hangs = threadOf(all[i]), root = hangs ? all.findIndex((m) => m.id.endsWith(`:${hangs}`)) : -1;
+  const context = root >= 0 && root < i ? root : i - 1;
+  return { first: all[i].id, context: context >= 0 ? all[context].id : null };
+}
+
+// The thread itself, its head holding Ask Claude, then Open in Slack or Gmail: what's new, under the line folding the
+// rest, which opens it whole. The pane sits at its foot, by the box, as a chat does, and what opens above keeps the
+// messages where they were.
+function ThreadBody({ row, page: { data, reload }, seen, asking, ask }: { row: InboxRow; page: { data: Page | null; reload: () => unknown }; seen: number | null; asking: boolean; ask: () => void }) {
   // Your reactions as you clicked them, shown until the thread is read again with them
   const [clicked, setClicked] = useState<Map<string, Reaction[]>>(() => new Map());
   useEffect(() => setClicked(new Map()), [data]);
   const all = data?.messages ?? [];
   const last = all[all.length - 1];
+  // Where it opened, taken from its first read and kept while it is open: what comes in later, your replies too, shows
+  // under it
+  const opened = useRef<ReturnType<typeof opening> | null>(null);
+  if (!opened.current && all.length) opened.current = opening(all, seen);
+  const open = opened.current;
+  const [whole, setWhole] = useState(false);
+  const view = useRef<HTMLDivElement>(null);
+  const below = useRef<number | null>(null); // how far the pane's foot was below what it showed, as the fold opened
+  useLayoutEffect(() => { // opened, from the top of what it shows, the pane keeping no scroll of the row before
+    if (open) view.current?.closest<HTMLElement>(".inbox-open")?.scrollTo(0, 0);
+  }, [Boolean(open)]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const pane = view.current?.closest<HTMLElement>(".inbox-open");
+    if (pane && below.current !== null) pane.scrollTop = pane.scrollHeight - below.current;
+    below.current = null;
+  }, [whole]);
   // Why it reached you: its newest ask that needs you, though a later reply came after it, else its newest message's
   const judged = [...all].reverse().find((n) => n.verdict === "now") ?? [...all].reverse().find((n) => n.verdict === "later");
-  if (!last) return <div className="thread-view" />;
+  if (!last || !open) return <div className="thread-view" />;
+  const from = all.findIndex((n) => n.id === open.first); // gone from the thread, it shows whole
+  const shown = whole || from < 0 ? all : all.filter((n, k) => k >= from || n.id === open.context);
+  const folded = all.length - shown.length;
+  const unfold = () => {
+    const pane = view.current?.closest<HTMLElement>(".inbox-open");
+    if (pane) below.current = pane.scrollHeight - pane.scrollTop;
+    setWhole(true);
+  };
+  // A reply in a thread of a DM's, among the DM's own messages, says so; a channel's thread is all one thread
+  const dm = row.slug.split(":").length === 2;
   const why = judged ? RULED[judged.why] ?? judged.why : "";
   const slackThread = row.slug.startsWith("slack:");
   const out = [...all].reverse().find((n) => n.link)?.link; // a reply of yours a test desk kept has none
@@ -289,7 +332,7 @@ function ThreadBody({ row, page: { data, reload }, asking, ask }: { row: InboxRo
     void reload();
   };
   return (
-    <div className="thread-view">
+    <div className="thread-view foot" ref={view}>
       <div className="thread-head">
         <div className="thread-name">
           {slackThread && <span className="thread-mark">{slackMark(16)}</span>}
@@ -299,52 +342,58 @@ function ThreadBody({ row, page: { data, reload }, asking, ask }: { row: InboxRo
         {out && <button type="button" className="thread-out" onClick={() => window.open(out, "_blank", "noopener")}>
           {OUT}Open in {last.source === "mail" ? "Gmail" : "Slack"}</button>}
       </div>
-      {judged && (
-        <div className="thread-why">
-          <span className="why-tag">{judged.verdict === "now" ? "Now" : "Later"}</span>
-          <span className="why-text">{why || (judged.verdict === "now" ? "needs you" : "can wait")}</span>
-          <span className="why-by">{RULED[judged.why] ? "by rule" : "by Claude"}</span>
-        </div>
+      {folded > 0 && (
+        <div className="thread-fold"><button type="button" title="Show the whole thread" onClick={unfold}>
+          {folded} earlier message{folded === 1 ? "" : "s"}</button></div>
       )}
       <div className="thread-msgs">
-        {all.map((n) => {
+        {shown.map((n) => {
           const [first, ...rest] = n.text.split("\n");
           const reacts = n.source === "slack" && n.id.startsWith("slack:"); // a reply only desk has yet takes none
           const reactions = reactionsOf(n);
           return (
-            <div className="thread-msg" key={n.id}>
-              {reacts && (
-                <div className="react-bar">
-                  {QUICK.map((q) => <button key={q} type="button" title={`:${q}:`} onClick={() => void react(n, q)}>{charOf(q)}</button>)}
-                  <button type="button" className="more" title="Add reaction" onClick={(e) => pickEmoji(e.currentTarget, (name, image) => void react(n, name, image))}>{SMILE_PLUS}</button>
+            <Fragment key={n.id}>
+              {judged && n.id === (from < 0 ? shown[0].id : open.first) && (
+                <div className="thread-why">
+                  <span className="why-tag">{judged.verdict === "now" ? "Now" : "Later"}</span>
+                  <span className="why-text">{why || (judged.verdict === "now" ? "needs you" : "can wait")}</span>
+                  <span className="why-by">{RULED[judged.why] ? "by rule" : "by Claude"}</span>
                 </div>
               )}
-              <span className={`thread-avatar${n.mine ? " me" : ""}`}>{initial(n.mine && data?.me ? data.me : n.who)}</span>
-              <div className="thread-body">
-                <div className="thread-meta"><span className="thread-who">{n.who}</span><span className="thread-at">{when(n.at)}{n.desk && (n.link ? " · from desk" : " · kept, a test desk sends nothing")}</span></div>
-                {n.source === "mail"
-                  ? <div className="thread-text"><strong>{first}</strong>{rest.length > 0 && <>{"\n"}{rest.join("\n")}</>}</div>
-                  : n.text && <div className="thread-text">{n.text}</div>}
-                {n.files.map((f, i) => (
-                  <div className="file-card" key={i}>
-                    {FILE}<span className="file-name">{f.name}</span>
-                    <span className="file-meta">{[f.kind, sizeOf(f.size)].filter(Boolean).join(" · ")}</span>
-                    {f.link && <button type="button" className="thread-out" onClick={() => window.open(f.link, "_blank", "noopener")}>{OUT}Open in Slack</button>}
-                  </div>
-                ))}
-                {reacts && reactions.length > 0 && (
-                  <div className="reacts">
-                    {reactions.map((r) => (
-                      <button key={r.name} type="button" className={`react${r.mine ? " mine" : ""}`} title={`:${r.name}:`} onClick={() => void react(n, r.name)}>
-                        {r.image ? <img src={r.image} alt={`:${r.name}:`} /> : <span className="react-emoji">{charOf(r.name) ?? `:${r.name}:`}</span>}
-                        <span>{r.count}</span>
-                      </button>
-                    ))}
-                    <button type="button" className="react add" title="Add reaction" onClick={(e) => pickEmoji(e.currentTarget, (name, image) => void react(n, name, image))}>{SMILE_PLUS}</button>
+              <div className="thread-msg">
+                {reacts && (
+                  <div className="react-bar">
+                    {QUICK.map((q) => <button key={q} type="button" title={`:${q}:`} onClick={() => void react(n, q)}>{charOf(q)}</button>)}
+                    <button type="button" className="more" title="Add reaction" onClick={(e) => pickEmoji(e.currentTarget, (name, image) => void react(n, name, image))}>{SMILE_PLUS}</button>
                   </div>
                 )}
+                <span className={`thread-avatar${n.mine ? " me" : ""}`}>{initial(n.mine && data?.me ? data.me : n.who)}</span>
+                <div className="thread-body">
+                  <div className="thread-meta"><span className="thread-who">{n.who}</span><span className="thread-at">{when(n.at)}{dm && threadOf(n) && " · in a thread"}{n.desk && (n.link ? " · from desk" : " · kept, a test desk sends nothing")}</span></div>
+                  {n.source === "mail"
+                    ? <div className="thread-text"><strong>{first}</strong>{rest.length > 0 && <>{"\n"}{rest.join("\n")}</>}</div>
+                    : n.text && <div className="thread-text">{n.text}</div>}
+                  {n.files.map((f, i) => (
+                    <div className="file-card" key={i}>
+                      {FILE}<span className="file-name">{f.name}</span>
+                      <span className="file-meta">{[f.kind, sizeOf(f.size)].filter(Boolean).join(" · ")}</span>
+                      {f.link && <button type="button" className="thread-out" onClick={() => window.open(f.link, "_blank", "noopener")}>{OUT}Open in Slack</button>}
+                    </div>
+                  ))}
+                  {reacts && reactions.length > 0 && (
+                    <div className="reacts">
+                      {reactions.map((r) => (
+                        <button key={r.name} type="button" className={`react${r.mine ? " mine" : ""}`} title={`:${r.name}:`} onClick={() => void react(n, r.name)}>
+                          {r.image ? <img src={r.image} alt={`:${r.name}:`} /> : <span className="react-emoji">{charOf(r.name) ?? `:${r.name}:`}</span>}
+                          <span>{r.count}</span>
+                        </button>
+                      ))}
+                      <button type="button" className="react add" title="Add reaction" onClick={(e) => pickEmoji(e.currentTarget, (name, image) => void react(n, name, image))}>{SMILE_PLUS}</button>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
+            </Fragment>
           );
         })}
       </div>

@@ -1313,6 +1313,15 @@ button.thread-out.on { background: var(--bg-active); color: var(--text-1); }
 .reply-refused { margin-top: 6px; font: 450 12px var(--font); color: var(--text-error); overflow-wrap: anywhere; }
 .thread-pane { display: flex; flex-direction: column; min-height: 100%; }
 .thread-pane > .thread-view { flex: 1 0 auto; }
+/* A thread opens on what's new, at the pane's foot by the box, as a chat sits, the rest folded into one pill on a
+   hairline that opens it whole (inbox/Thread.tsx, opening; the user, 16 Nov: "probably i just need to see the current
+   msg"). The line on why it reached you sits above the first new message, as Slack's New line does. */
+.thread-pane > .thread-view.foot { justify-content: flex-end; }
+.thread-fold { display: flex; align-items: center; gap: 10px; margin-top: 24px; }
+.thread-fold::before, .thread-fold::after { content: ""; flex: 1; border-top: 0.5px solid var(--border-2); }
+.thread-fold button { flex: none; height: 24px; border-color: var(--border-2); background: var(--bg-raised); color: var(--text-3); }
+.thread-fold button:hover { background: var(--bg-active); color: var(--text-1); }
+.thread-msgs > .thread-why { margin-top: 0; }
 /* The Inbox's pane ends where the corner's pills begin (sessions.css, .corner): a composer there sits clear above them. */
 .inbox-open .composer { margin-bottom: 30px; }
 /* A thread's reply waiting for your Send, above its chat's composer, as a question card sits (dock.css, .ask), picked
