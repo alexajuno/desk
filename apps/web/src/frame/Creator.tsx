@@ -15,6 +15,7 @@ import { fieldIcon, GLYPH } from "../ui/icons";
 import { closeMenu, menus, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { reloadPages, ui, type CreatorPreset } from "../store/ui";
+import { showChat } from "../sessions/Half";
 
 const BLANK = { title: "", body: "", state: "backlog", priority: "none", parent: "", parentTitle: "", team: "", teamTitle: "", project: "", projectTitle: "" };
 type Draft = typeof BLANK;
@@ -84,6 +85,8 @@ function Creator({ preset }: { preset: CreatorPreset }) {
       if (k === "Escape") st.escDown = true;
       if (menus.current || e.isComposing || st.composing) return;
       if (k === "Escape") close();
+      // Ctrl ⇧ L leaves the panel for the chat, keeping the draft as Esc does (Half.tsx, showChat).
+      else if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyL") { close(); showChat(); e.preventDefault(); }
       else if (k === "Enter" && (e.ctrlKey || e.metaKey)) submit();
       else if (k === "Enter" && e.target === title.current) body.current?.focus();
       else if (k === "Tab") {

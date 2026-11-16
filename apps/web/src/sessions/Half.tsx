@@ -11,6 +11,8 @@
 import { observer } from "mobx-react-lite";
 import { useCallback, type PointerEvent, type ReactNode } from "react";
 import { dock, type Half as View } from "../store/dock";
+import { issues } from "../store/issues";
+import { openSession } from "./Dock";
 import { toast } from "../ui/toast";
 import { live } from "./live";
 import { ChangesHalf } from "./Changes";
@@ -77,10 +79,20 @@ export function toggleHalf(view: View): boolean {
 }
 
 // Ctrl ⇧ L, the head's Chat button: hides the half, so that the chat shows again and the reply box takes the cursor.
-// With no half open it just puts the cursor in the reply box. False only where no chat is in the middle.
+// With no half open it just puts the cursor in the reply box. Where no chat is in the middle, as on a new issue's page
+// or a team's, it opens one: the open issue's chat, else the chat you left; an issue with neither says so. False only
+// where there is no chat to go to, so that the key goes on to your browser.
 export function showChat(): boolean {
-  if (!dock.center || !dock.session) return false;
-  if (dock.halves[dock.session]) dock.setHalf(dock.session, null, true);
-  focusComposer();
+  if (dock.center && dock.session) {
+    if (dock.halves[dock.session]) dock.setHalf(dock.session, null, true);
+    focusComposer();
+    return true;
+  }
+  const issue = /^\/issue\/([^/]+)$/.exec(location.pathname)?.[1];
+  const slug = issue ? decodeURIComponent(issue) : null;
+  const session = (slug && issues.sessionOf(slug)) || dock.session;
+  if (session) openSession(session, undefined, true);
+  else if (slug) toast("This issue has no session yet.");
+  else return false;
   return true;
 }

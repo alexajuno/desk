@@ -43,15 +43,15 @@ import { EFFORTS, effortName, loadModels, runsMenu, tokens, warm, type Runs as R
 
 // The chat that takes the cursor: the one openSession opened. It takes it as it comes on screen, which a view transition
 // can make a frame or more after the address changes, or at once when it is there already (SessionView says where).
-const wantsFocus = observable.box<string | null>(null);
+const wantsFocus = observable.box<{ id: string; type: boolean } | null>(null);
 
 // Open a session's chat in the middle: its issue's page when it has one, which shows the chat with the issue in its
 // head. It opens to read, unless nothing is said in it yet ("unless i open an empty chat, don't focus on composer", the user,
-// 21 Oct).
-export function openSession(id: string, slug?: string | null) {
+// 21 Oct). type: in its composer all the same, as Ctrl ⇧ L asks (Half.tsx, showChat).
+export function openSession(id: string, slug?: string | null, type = false) {
   slug ??= issues.issueOf(id);
   go(slug ? `/issue/${slug}` : `/sessions/${id}`);
-  runInAction(() => wantsFocus.set(id));
+  runInAction(() => wantsFocus.set({ id, type }));
 }
 
 // I, as vim's insert: the cursor back into the composer of the chat in the middle, or of the one the Inbox shows. False
@@ -251,7 +251,8 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
   // The chat openSession opened takes the cursor once it knows whether anything is said in it: an empty one in its
   // composer, any other in its conversation, to read first, where Space scrolls it and Enter goes into the composer
   // (Frame). Only in the middle: the Inbox's pane showing the same chat is on its way out.
-  const take = wantsFocus.get() === id && s.loaded ? (quiet(s) ? "type" : "read") : null;
+  const wants = wantsFocus.get();
+  const take = wants?.id === id && s.loaded ? (wants.type || quiet(s) ? "type" : "read") : null;
   useEffect(() => {
     const el = scroller.current!;
     if (!take || !el.closest(".dock")) return;
