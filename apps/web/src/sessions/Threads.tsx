@@ -75,7 +75,7 @@ export const ThreadRow = observer(function ThreadRow({ t }: { t: DiffThread }) {
   if (t.resolved != null && !unfolded.has(t.id)) {
     const first = comments[0]?.body ?? "";
     return (
-      <tr className="diff-thread">
+      <tr className="diff-thread" data-thread={t.id}>
         <td colSpan={2}>
           <button type="button" className="thread-resolved" onClick={() => runInAction(() => unfolded.add(t.id))}>
             {GLYPH.check}
@@ -87,7 +87,7 @@ export const ThreadRow = observer(function ThreadRow({ t }: { t: DiffThread }) {
     );
   }
   return (
-    <tr className="diff-thread">
+    <tr className="diff-thread" data-thread={t.id}>
       <td colSpan={2}>
         <div className="thread-card">
           {comments.map((c) => <CommentItem key={c.id} c={c} />)}

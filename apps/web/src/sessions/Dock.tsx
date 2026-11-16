@@ -35,6 +35,7 @@ import { clock, sent, whole } from "./time";
 import { Half } from "./Half";
 import { followParts } from "./StepHalf";
 import { StepsHalf, StepsLine } from "./StepsHalf";
+import { answeredBy, ClaudeAnswers, saidOf, YourComments } from "./ReviewCards";
 import { replyTo, YourReply } from "./YourReply";
 import { labelled, labelMenu, labelsOf } from "./labels";
 import { live, renameChat, useLive, type Ask, type Attachment, type Block, type Item, type LiveSession, type Status, type Task } from "./live";
@@ -365,7 +366,8 @@ type Row =
   | { kind: "replied"; key: string; reply: SentReply }
   | { kind: "steps"; key: string; items: Item[] }
   | { kind: "sent"; key: string; section: Section }
-  | { kind: "step"; key: string; place: string; title: string | null };
+  | { kind: "step"; key: string; place: string; title: string | null }
+  | { kind: "answers"; key: string; threads: string[]; at?: number };
 
 // What a session's command sent of its issue's document: the sections it PUT at their address, once it ran and desk
 // took them (a refusal answers with its "detail", api.ts).
@@ -400,6 +402,14 @@ function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, 
     const bash = item.t === "tool" && item.name === "Bash";
     const sent = bash ? sentBy(item, results.get(item.id!), slug) : [];
     const drew = bash ? stepsSentBy(item, results.get(item.id!), slug) : [];
+    // The session's answers on diff threads, one card for those in a row, as Changes shows them (ReviewCards.tsx).
+    const answered = bash ? answeredBy(item, results.get(item.id!), slug) : null;
+    if (answered) {
+      const last = rows[rows.length - 1];
+      if (last?.kind === "answers") { if (!last.threads.includes(answered)) last.threads.push(answered); }
+      else rows.push({ kind: "answers", key: `${item.key}:answers`, threads: [answered], at: item.at });
+      continue;
+    }
     if (sent.length || drew.length) {
       for (const section of sent) rows.push({ kind: "sent", key: `${item.key}:${section}`, section });
       for (const { place, title } of drew) rows.push({ kind: "step", key: `${item.key}:step:${place}`, place, title });
@@ -508,6 +518,8 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     <>
       {rows.map((r, n) => {
         // One typed mid-turn is in the transcript once Claude takes it in, at its next step: by then it's sent, not queued.
+        if (r.kind === "you" && saidOf(r.item.text ?? "")) return <div key={r.item.key} className="you" data-at={r.item.key}><YourComments said={saidOf(r.item.text ?? "")!} slug={slug} /></div>;
+        if (r.kind === "answers") return slug ? <ClaudeAnswers key={r.key} threads={r.threads} at={r.at} slug={slug} /> : null;
         if (r.kind === "you") return <You key={r.item.key} at={r.item.key} text={r.item.text ?? ""} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at} />;
         if (r.kind === "text") return <Reply key={r.item.key} at={r.item.key} text={r.item.text ?? ""} when={r.item.at} />;
         if (r.kind === "came") return r.item.came ? <CameCard key={r.item.key} came={r.item.came} at={r.item.at} reply={(thread) => replyTo(s.id, thread)} /> : null;

@@ -333,6 +333,20 @@ table.diff .diff-gap-line { padding: 0 60px 0 12px; text-align: center; white-sp
 .you-bubble { max-width: 85%; box-sizing: border-box; padding: 7px 11px; border-radius: 14px; background: var(--bg-raised);
               font: 450 14px/21px var(--font); color: var(--text-1); white-space: pre-wrap; overflow-wrap: anywhere;
               border: 1px solid transparent; transition: color 0.3s, background-color 0.3s, border-color 0.3s; }
+/* Comments on a diff's lines in the chat (sessions/ReviewCards.tsx): your review on the right, in your message's place,
+   and Claude's answers on the left, each a card with a row per thread, which opens it in Changes. */
+.review-card { width: 85%; box-sizing: border-box; border: 0.5px solid var(--border-2); border-radius: 14px; background: var(--bg-raised); overflow: hidden; }
+.review-card.claude { width: 100%; border-radius: 10px; background: transparent; }
+.review-card-head { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-bottom: 0.5px solid var(--border-2);
+                    font: 500 13px var(--font); color: var(--text-1); }
+.review-card-n { margin-left: auto; font-weight: 450; font-size: 12px; color: var(--text-3); }
+.review-card-row { display: block; width: 100%; height: auto; padding: 7px 12px; border: 0; border-radius: 0; background: transparent; text-align: left;
+                   font: 450 13px/19px var(--font); color: var(--text-1); white-space: pre-wrap; overflow-wrap: anywhere; }
+.review-card-row + .review-card-row { border-top: 0.5px solid var(--border-1); }
+button.review-card-row:hover:not(:disabled) { background: var(--bg-hover); }
+.review-card-at { display: block; margin-bottom: 1px; font: 400 11.5px var(--mono); color: var(--accent-text); }
+.review-card-resolved { display: flex; align-items: center; gap: 4px; margin-top: 3px; font: 450 12px var(--font); color: var(--text-3); }
+.review-card-resolved .glyph { width: 12px; height: 12px; color: var(--accent); }
 .you-thumbs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
 .you-thumbs img { max-width: 160px; max-height: 120px; border-radius: 8px; cursor: zoom-in; display: block; object-fit: cover; }
 .lightbox { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background: var(--overlay); backdrop-filter: blur(2px); cursor: zoom-out; outline: none; }

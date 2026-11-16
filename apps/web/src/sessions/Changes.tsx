@@ -156,6 +156,20 @@ const chosen = observable.map<string, string>({}, { deep: false });
 // The file list beside the cards, which Linear's Files pill shows and hides.
 const listed = observable.box(true);
 
+// A thread's lines in Changes, from its card in the chat: the half opens on its step, and the thread scrolls into view,
+// opened if it was resolved (Threads.tsx).
+export function showThread(slug: string, place: string, thread: string) {
+  if (!dock.session) return;
+  runInAction(() => { if (place) chosen.set(slug, place); dock.setHalf(dock.session!, "changes", true); });
+  let tries = 0;
+  const look = () => {
+    const row = document.querySelector<HTMLElement>(`.changes [data-thread="${thread}"]`);
+    if (row) { row.scrollIntoView({ block: "center" }); row.querySelector<HTMLElement>(".thread-resolved")?.click(); }
+    else if (++tries < 20) setTimeout(look, 100);
+  };
+  requestAnimationFrame(look);
+}
+
 function viewOf(slug: string, steps: StepDiff[], since: WholeDiff | null): string {
   const pick = chosen.get(slug);
   if (pick === "all" || (pick === "since" && since) || steps.some((s) => s.place === pick)) return pick!;
