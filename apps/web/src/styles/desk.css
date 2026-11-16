@@ -657,10 +657,11 @@ button.nav-fold:hover { background: none; color: var(--text-1); }
 .status-bar .status-item .word { color: var(--text-4); }
 /* pool's statuses (StatusBar.tsx, Room): its chat dots drawn at 6px, one per session, then the room, amber while a
    session waits for it and red while the brake is on (the user's pick of a mockup, 15 Nov). A working dot holds still
-   here, in its plain colour: at 6px the breathing was hard to see ("just pure normal color", the user, 16 Nov). */
+   here and in the sessions card it opens (poolSessions.tsx), in its plain colour ("just pure normal color", "just need
+   the color is enough", the user, 16 Nov). */
 .status-bar .status-item > span.pool-dots { gap: 3px; }
 .pool-dots .live-dot { width: 6px; height: 6px; }
-.pool-dots .live-dot.working { animation: none; }
+.pool-dots .live-dot.working, .pool-sessions .live-dot.working { animation: none; }
 .status-bar .status-item .pool-room.low { color: var(--warning); }
 .status-bar .status-item .pool-room.brake { color: var(--danger); }
 .bar { display: flex; align-items: center; gap: 8px; height: 44px; flex: none; padding: 0 16px; border-bottom: 1px solid var(--border-1);
