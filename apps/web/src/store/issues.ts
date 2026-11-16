@@ -74,10 +74,10 @@ export interface Chat {
   labels?: Record<string, string> | null; // the labels the user or its agent put on it, for the pool's rules (sessions/labels.ts)
 }
 
-// A row of the Inbox (the server's inbox.ts): what a session last did for you, or an issue in Triage with no chat to
-// settle, and whether you read it. The sidebar's count, the Inbox's list and each dot all read these.
+// A row of the Inbox (the server's inbox.ts): what a session last did for you, or a thread or
+// a deadline, and whether you read it. The sidebar's count, the Inbox's list and each dot all read these.
 export interface InboxRow {
-  id: string; // the session's id, or the slug of an issue in Triage with no session
+  id: string; // the session's id, or a row's own key
   slug: string; // what the row opens: the issue's slug, or the id of a chat with no issue
   issue: boolean; // whether slug names an issue
   session: string | null;

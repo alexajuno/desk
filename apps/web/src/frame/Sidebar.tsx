@@ -41,7 +41,7 @@ const AT_WORK = new Set<State>(["running", "waiting", "landing"]);
 // A row's actions, which its right-click menu and its keys share: Pin or Unpin, and for a chat with no issue, Rename,
 // typed over its title. An empty one gives it back Claude Code's. Then Delete, for a chat whose issue is not being
 // worked: it goes out of sight, and its files stay ("removing out of sight is better", the user, 25 Oct). A chat's
-// Triage issue is dropped with it.
+// issue still in the backlog is dropped with it.
 type At = Pick<MenuOptions, "anchor" | "x" | "y">;
 function chatActions(c: ChatRow, pinned: boolean) {
   const isChat = [...issues.chats.values()].some((chat) => chat.session === c.session);

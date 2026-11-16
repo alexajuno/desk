@@ -53,14 +53,13 @@ function query(v: View): string {
 
 // The Notification type, by what a row asks of you, as Linear's are Assignments, Comments and replies, and Reminders
 // and deadlines.
-const TYPES: Record<string, string> = { deadline: "Reminders and deadlines", result: "Results", question: "Questions", reply: "Replies", triage: "Triage", stuck: "Landing stuck",
+const TYPES: Record<string, string> = { deadline: "Reminders and deadlines", result: "Results", question: "Questions", reply: "Replies", stuck: "Landing stuck",
   now: "Messages that need you", later: "Messages that wait" };
 function typeOf(r: InboxRow): string {
   const why = r.why;
   if (r.source && (why === "now" || why === "later")) return why; // a thread's message, on its own row or its chat's
   if (why === "check it") return "result";
   if (why === "waiting for you") return "question";
-  if (why === "no chat") return "triage";
   if (why === "due soon" || why === "overdue") return "deadline";
   return why === "landing stuck" ? "stuck" : "reply";
 }

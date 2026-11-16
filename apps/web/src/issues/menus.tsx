@@ -30,10 +30,10 @@ export function waitingMenu(slug: string, current: string, where: Where) {
 }
 
 // Linear numbers priority 0 for none, then 1 urgent to 4 low; statuses count from 1. Landing is not offered: only
-// Approve sets it; nor is Triage: only a chat files one.
+// Approve sets it.
 export function valueMenu(field: Field, current: string, where: Where, choose: (v: string) => unknown) {
   const values: string[] = field === "priority" ? ["none", "urgent", "high", "medium", "low"]
-    : STATES.filter((s) => s !== "landing" && s !== "triage");
+    : STATES.filter((s) => s !== "landing");
   const num = (v: string) => values.indexOf(v) + (field === "priority" ? 0 : 1);
   openMenu({
     ...where, filter: "keys", kbd: field === "state" ? "S" : field === "priority" ? "P" : undefined,

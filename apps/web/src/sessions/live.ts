@@ -425,7 +425,7 @@ export async function renameChat(id: string, title: string) {
 }
 
 // A chat's Delete, which takes it out of sight and keeps its files (the server's chats.ts, remove), and its toast's Undo,
-// which hands back the Triage issue the delete dropped, for desk to put back.
+// which hands back the backlog issue the delete dropped, for desk to put back.
 export async function deleteChat(id: string, deleted = true, dropped?: string): Promise<boolean> {
   const res = await postJson(`/api/live/${id}/delete`, { deleted, dropped });
   if (!res.ok) toast(await reason(res));

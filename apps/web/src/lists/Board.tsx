@@ -29,7 +29,6 @@ const folderPath = (name: string) => (name === "none" ? "" : /^[~/]/.test(name) 
 function dropOf(group: string, value: string): { run: (slug: string, at: { x: number; y: number }) => Promise<unknown> } | { refuse: string } {
   if (group === "status") {
     if (value === "landing") return { refuse: "Only Approve lands an issue." };
-    if (value === "triage") return { refuse: "Only a chat files an issue in Triage." };
     return { run: async (slug, at) => { await setField(slug, "state", value); if (value === "waiting") waitingMenu(slug, "", at); } };
   }
   if (group === "priority") return { run: (slug) => setField(slug, "priority", value) };

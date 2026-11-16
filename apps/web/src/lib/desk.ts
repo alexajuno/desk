@@ -1,13 +1,13 @@
 // desk's vocabulary, as the server's issues.ts defines it.
-export type State = "triage" | "backlog" | "running" | "waiting" | "landing" | "done" | "dropped";
+export type State = "backlog" | "running" | "waiting" | "landing" | "done" | "dropped";
 export type Priority = "urgent" | "high" | "medium" | "low" | "none";
 
-export const STATES: State[] = ["triage", "backlog", "running", "waiting", "landing", "done", "dropped"];
+export const STATES: State[] = ["backlog", "running", "waiting", "landing", "done", "dropped"];
 export const PRIORITIES: Priority[] = ["urgent", "high", "medium", "low", "none"];
 export const CLOSED: State[] = ["done", "dropped"];
 
 export const STATE_NAMES: Record<State, string> = {
-  triage: "Triage", backlog: "Backlog", running: "In progress", waiting: "Waiting",
+  backlog: "Backlog", running: "In progress", waiting: "Waiting",
   landing: "Landing", done: "Done", dropped: "Dropped",
 };
 export const PRIORITY_NAMES: Record<Priority, string> = {
