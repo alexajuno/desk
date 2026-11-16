@@ -316,6 +316,10 @@ function ThreadBody({ row, page: { data, reload }, seen }: { row: InboxRow; page
   const from = all.findIndex((n) => n.id === open.first); // gone from the thread, it shows whole
   const shown = whole || from < 0 ? all : all.filter((n, k) => k >= from || n.id === open.context);
   const folded = all.length - shown.length;
+  // The fold sits where the messages it hides are: between the message answered and the new ones when some fell
+  // between them, as a thread's first message and its newest reply, else above all
+  const ctx = shown.length > 1 && from > 0 ? all.findIndex((n) => n.id === open.context) : -1;
+  const foldAt = ctx >= 0 && ctx < from - 1 ? open.first : shown[0].id;
   // The line on why it reached you sits above the message it is about when it shows, else above the first new one
   const whyAt = judged && shown.includes(judged) ? judged.id : from < 0 ? shown[0].id : open.first;
   const unfold = () => {
@@ -340,10 +344,6 @@ function ThreadBody({ row, page: { data, reload }, seen }: { row: InboxRow; page
   };
   return (
     <div className="thread-view foot" ref={view}>
-      {folded > 0 && (
-        <div className="thread-fold"><button type="button" title="Show the whole thread" onClick={unfold}>
-          {folded} earlier message{folded === 1 ? "" : "s"}</button></div>
-      )}
       <div className="thread-msgs">
         {shown.map((n) => {
           const [first, ...rest] = n.text.split("\n");
@@ -351,6 +351,10 @@ function ThreadBody({ row, page: { data, reload }, seen }: { row: InboxRow; page
           const reactions = reactionsOf(n);
           return (
             <Fragment key={n.id}>
+              {folded > 0 && n.id === foldAt && (
+                <div className="thread-fold"><button type="button" title="Show the whole thread" onClick={unfold}>
+                  {folded} earlier message{folded === 1 ? "" : "s"}</button></div>
+              )}
               {judged && n.id === whyAt && (
                 <div className="thread-why">
                   <span className="why-tag">{judged.verdict === "now" ? "Now" : "Later"}</span>

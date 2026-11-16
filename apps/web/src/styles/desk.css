@@ -1320,10 +1320,11 @@ button.react img { width: 16px; height: 16px; object-fit: contain; }
 .thread-pane > .thread-view { flex: 1 0 auto; }
 /* A thread opens on what's new, at the pane's foot by the box, as a chat sits, the rest folded into one pill on a
    hairline that opens it whole (inbox/Thread.tsx, opening; the user, 16 Nov: "probably i just need to see the current
-   msg"). The line on why it reached you sits above the message it is about, else above the first new one. */
+   msg"). The fold sits where what it hides is, above all or between a thread's first message and its new replies; the
+   line on why it reached you sits above the message it is about, else above the first new one. */
 .thread-pane > .thread-view.foot { justify-content: flex-end; }
-.thread-view.foot > :first-child { margin-top: 0; }
-.thread-fold { display: flex; align-items: center; gap: 10px; margin-top: 24px; }
+.thread-view.foot > .thread-msgs { margin-top: 0; }
+.thread-fold { display: flex; align-items: center; gap: 10px; }
 .thread-fold::before, .thread-fold::after { content: ""; flex: 1; border-top: 0.5px solid var(--border-2); }
 .thread-fold button { flex: none; height: 24px; border-color: var(--border-2); background: var(--bg-raised); color: var(--text-3); }
 .thread-fold button:hover { background: var(--bg-active); color: var(--text-1); }
