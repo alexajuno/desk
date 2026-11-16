@@ -55,7 +55,7 @@ function told(changes: db.Change[], after: number) {
 }
 
 // --- a tab still on the app from before the log (19 Oct), which reads issues as GET /api/issues lists them, and the
-// Inbox's count, Triage and the teams, as it calls them projects, from the frame (pages.ts, framePage): until it reloads.
+// Inbox's count, Triage (empty since 16 Nov) and the teams, as it calls them projects, from the frame (pages.ts, framePage): until it reloads.
 
 const legacy = new Set<WebSocket>();
 

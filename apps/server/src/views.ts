@@ -67,7 +67,7 @@ const OPTION_NAMES: Record<string, string> = { layout: "Layout", group: "Groupin
 const DONE_DAYS: Record<string, number | null> = { none: 0, day: 1, week: 7, month: 30, all: null };
 const NEWEST_FIRST = new Set(["created", "updated", "moved"]); // Linear's "Last created" and "Last updated"
 // Linear's status order in a list: "closest to done → farthest from done, followed by completed and canceled issues".
-const BY_STATUS = ["landing", "waiting", "running", "backlog", "triage", "done", "dropped"];
+const BY_STATUS = ["landing", "waiting", "running", "backlog", "done", "dropped"];
 
 export interface View {
   page: string;
@@ -250,12 +250,10 @@ export function build(view: View, pageIssues: Issue[], everyone: Map<string, Iss
   };
   const days = DONE_DAYS[view.done ?? "none"];
   const now = Date.now() / 1000;
-  // Done and dropped issues come back by Completed issues, or when a status filter asks for them by name. A chat's
-  // issue in Triage stays out, as Linear keeps Triage apart: its chat comes up in the Inbox. A filter may ask for it.
+  // Done and dropped issues come back by Completed issues, or when a status filter asks for them by name.
   const [negate, wanted] = view.filters.get("status") ?? [true, []];
-  const asked = new Set(negate ? [] : ["done", "dropped", "triage"].filter((s) => wanted.includes(s)));
-  const base = pageIssues.filter((i) => (i.state !== "triage" || asked.has("triage"))
-    && (!store.CLOSED.has(i.state) || asked.has(i.state) || days === null || (days && now - updated(i.slug) < days * 86400)));
+  const asked = new Set(negate ? [] : ["done", "dropped"].filter((s) => wanted.includes(s)));
+  const base = pageIssues.filter((i) => (!store.CLOSED.has(i.state) || asked.has(i.state) || days === null || (days && now - updated(i.slug) < days * 86400)));
 
   let kept = base.filter((i) => matches(view, (name) => value(i, name)));
   const hidden = base.length - kept.length;
@@ -305,8 +303,7 @@ export function build(view: View, pageIssues: Issue[], everyone: Map<string, Iss
   } else if (view.group === "folder") {
     order = [...[...new Set(pageIssues.map((i) => value(i, "folder")))].filter((v) => v !== "none").sort(), "none"];
   } else if (view.group === "none") order = [""];
-  // Triage's group shows only when a filter asks for it, as its issues do.
-  else order = ({ status: (holds ?? store.STATES).filter((s) => s !== "triage" || asked.has("triage")), priority: store.PRIORITIES } as Record<string, string[]>)[view.group];
+  else order = ({ status: holds ?? store.STATES, priority: store.PRIORITIES } as Record<string, string[]>)[view.group];
 
   const count = (rows: Issue[]): number => rows.reduce((n, i) => n + 1 + count(kids.get(i.slug) ?? []), 0);
 

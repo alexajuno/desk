@@ -2,7 +2,7 @@
 // chat with Claude on it, which carries the thread whole, and only the user sees ("a layer in desk handles noti
 // filtering, that only when sth worth notified about that it pops up and carry it on with me", the user, 2 Nov; the
 // desk issue "desk as my notification center"). It is desk's agent chat, named after the thread, which files its issue
-// in Triage from its first reply, its Context quoting the message, then the user (3 Nov; chats.ts, cameIn); the row
+// in the backlog from its first reply, its Context quoting the message, then the user (3 Nov; chats.ts, cameIn); the row
 // opens on it from then on. The chat follows the thread, with no end, and any other thread it attaches (idOf, below).
 // One started before 3 Nov is a bare Chat, and stays one.
 //

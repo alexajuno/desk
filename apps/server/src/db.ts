@@ -311,7 +311,7 @@ create table if not exists diff_comments ( -- each comment on a thread, the user
 );
 create index if not exists diff_comments_thread on diff_comments (thread);
 create table if not exists inbox ( -- the Inbox's rows (inbox.ts): what each session last did for you, and each issue to settle
-  id text primary key, -- the session's id, or the slug of an issue in Triage with no session
+  id text primary key, -- the session's id, or a row's own key
   slug text not null, -- what the row opens: the issue's slug, or the id of a chat with no issue
   issue boolean not null, -- whether slug names an issue
   session text,
@@ -376,6 +376,7 @@ export async function open(): Promise<Db> {
   opened.exec(SCHEMA);
   added(opened);
   opened.exec("update issues set state = 'running' where state = 'review'"); // In review left on 15 Nov (issues.ts, STATES)
+  opened.exec("update issues set state = 'backlog' where state = 'triage'"); // and Triage on 16 Nov
   opened.exec(triggers(opened));
   opened.exec("delete from changed;"); // what a write cut short by a crash noted
   db = opened;

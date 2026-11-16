@@ -116,6 +116,7 @@ const isDir = (path: string) => existsSync(path) && statSync(path).isDirectory()
 
 async function apply(i: Issue, fields: Record<string, string | null>) {
   if (fields.state === "planning") fields.state = "running"; // the name the In progress state had before 15 Oct
+  if (fields.state === "triage") fields.state = "backlog"; // Triage left on 16 Nov, for a chat still sending it
   for (const [name, allowed] of [["priority", store.PRIORITIES], ["state", store.STATES]] as const)
     if (name in fields && !allowed.includes(fields[name] as string)) throw new HttpError(422, `${name} must be one of: ${allowed.join(", ")}`);
   if (fields.state === "landing" && i.state !== "landing") throw new HttpError(422, "Only Approve lands an issue: the user presses it in desk.");
@@ -183,11 +184,12 @@ async function applyLands(i: Issue, body: unknown) {
   if (!Array.isArray(steps) || !steps.every((s) => typeof s === "string") || (landed !== undefined && landed !== null && typeof landed !== "string"))
     throw new HttpError(422, shape);
   const kept = (steps as string[]).map((s) => s.trim()).filter(Boolean);
-  // A question answered in Triage is done, not dropped: its chat ends it with nothing to land once its steps are, with no
-  // accept first (the user, 16 Nov: "maybe just fix it automatically"). Work to land is accepted first, in its folder.
-  const answered = i.state === "triage" && !kept.length && land.allDone(JSON.parse(i.plan_steps ?? "null"));
-  if (i.state === "triage" && !answered)
-    throw new HttpError(422, `${i.slug} is in Triage: an answered question ends on "lands": {"steps": []} once every step is done; work to land is accepted first, with its folder and "state": "running".`);
+  // A question a chat answered while its issue was still in the backlog is done, not dropped: its chat ends it with
+  // nothing to land once its steps are, with no accept first (the user, 16 Nov: "maybe just fix it automatically"). Work
+  // to land is accepted first, in its folder.
+  const answered = i.state === "backlog" && !kept.length && land.allDone(JSON.parse(i.plan_steps ?? "null"));
+  if (i.state === "backlog" && !answered)
+    throw new HttpError(422, `${i.slug} is in the backlog: an answered question ends on "lands": {"steps": []} once every step is done; work to land is accepted first, with its folder and "state": "running".`);
   if (i.state !== "running" && !answered) throw new HttpError(422, `lands is for an issue in progress, and ${i.slug} is ${i.state}.`);
   const where = typeof landed === "string" ? landed.trim() : "";
   i.lands = JSON.stringify({ steps: kept, ...(where && { landed: where }) });
@@ -442,7 +444,7 @@ type SectionReq = FastifyRequest<{ Params: { slug: string; name: string } }>;
 type StepReq = FastifyRequest<{ Params: { slug: string; place: string }; Querystring: Record<string, string | undefined> }>;
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
-// The chat filing its own issue in Triage: the one whose id the call sends, or, when it sends none, the one whose
+// The chat filing its own issue: the one whose id the call sends, or, when it sends none, the one whose
 // transcript holds the call. A chat whose own issue is still open files any other in the backlog.
 async function filer(body: unknown, title: string): Promise<chats.Chat | null> {
   const id = str(((body ?? {}) as Record<string, unknown>).chat);
@@ -455,8 +457,7 @@ async function filer(body: unknown, title: string): Promise<chats.Chat | null> {
   return chat;
 }
 
-// A chat works its one issue: it leaves that issue only while it is in Triage, the chat's own until the talk settles it,
-// or dropped, with nothing left in it ("each guy handles one thing and communicate and tell the others to handle the
+// A chat works its one issue: it leaves that issue only once it is dropped, with nothing left in it ("each guy handles one thing and communicate and tell the others to handle the
 // rest", the user, 29 Oct). Until then one chat worked issue after issue, and each it left still named it (29 Oct:
 // IGH-314's portal issue, In review, showed the done cap issue in its chat's head).
 async function holds(chat: chats.Chat, other = ""): Promise<boolean> {
@@ -484,16 +485,19 @@ export function routes(app: FastifyInstance) {
     if (!(fields.title ?? "").trim()) throw new HttpError(422, "title is required");
     // A chat files its own issue, sending its id or its session's ($DESK_SESSION), and desk binds the two in that one
     // call rather than trusting the chat with a second (17 Oct: one filed "Teammates in desk" and never bound it, so
-    // the issue had no chat to settle it with): in Triage, where the chat runs, or In progress in its folder, which the
-    // chat moves into. Since 16 Nov this is the only way a chat takes an issue: POST /work left, and /desk in any chat
+    // the issue had no chat to settle it with): in the backlog, where the chat runs, or In progress in its folder, which
+    // the chat moves into. Triage, where a chat's issue waited until 16 Nov, is the backlog now ("there is nothing really
+    // special about the triage status", the user). Since 16 Nov this is the only way a chat takes an issue: POST /work left, and /desk in any chat
     // files and attaches as desk's agent did ("replace whatever desk needs to set things up with /desk skill").
     // Finding a chat that sent no id can take a moment, so desk does it before it picks the slug.
     const sent = str(((req.body ?? {}) as Record<string, unknown>).chat);
-    if (sent && fields.state !== "triage" && fields.state !== "running")
-      throw new HttpError(422, 'chat attaches a chat to its own issue, filed in triage or running: park other work with no chat, and hand it on with POST /api/issues/<slug>/chat');
+    const legacy = (req.body as Record<string, unknown> | null)?.state === "triage"; // an older chat, which may send no id
+    if (legacy) fields.state = "backlog";
+    if (sent && fields.state && fields.state !== "backlog" && fields.state !== "running")
+      throw new HttpError(422, 'chat attaches a chat to its own issue, filed in the backlog or running: park other work with no chat, and hand it on with POST /api/issues/<slug>/chat');
     if (sent && fields.state === "running" && !fields.folder)
       throw new HttpError(422, "An issue filed running needs its folder, which its chat moves into (find it with /api/folders?q=<name>).");
-    const chat = fields.state === "triage" || sent ? await filer(req.body, fields.title!) : null;
+    const chat = legacy || sent ? await filer(req.body, fields.title!) : null;
     const i = store.blank(await store.newSlug(fields.title!), fields.title!);
     await apply(i, fields);
     await applyPlanSteps(i, req.body); // a chat sends its steps from its first reply, which files its issue
@@ -508,11 +512,11 @@ export function routes(app: FastifyInstance) {
   // closed: the issues Settings > Workflow's automations closed with it, when there are any.
   app.patch("/api/issues/:slug", async (req: Req) => {
     const i = await loadIssue(req.params.slug), fields = given(req.body, FIELDS);
-    const triage = i.state === "triage";
+    const parked = i.state === "backlog" && !!chats.sessionOfIssue(i.slug);
     await apply(i, fields);
-    // Accepted: a Triage issue given its folder and "running" moves its chat into that folder, as POST /work did
-    // until 16 Nov, so that the folder's CLAUDE.md, rules and skills load in the same session.
-    const accepted = triage && i.state === "running";
+    // Accepted: a chat's issue in the backlog given its folder and "running" moves its chat into that folder, as POST
+    // /work did until 16 Nov, so that the folder's CLAUDE.md, rules and skills load in the same session.
+    const accepted = parked && i.state === "running";
     if (accepted && (!i.folder || !isDir(agents.workdir(i))))
       throw new HttpError(422, 'Send its folder with "state": "running", the folder its chat moves into (find it with /api/folders?q=<name>).');
     await applyPlanSteps(i, req.body); // before lands, which reads whether every step is done
@@ -792,8 +796,8 @@ export function routes(app: FastifyInstance) {
     const slug = req.params.slug, i = await loadIssue(slug);
     const body = (req.body ?? {}) as Record<string, unknown>, message = str(body.message).trim(), from = str(body.from);
     if (!message) throw new HttpError(422, "message is required: what the issue's chat should know and do", [{ type: "missing", loc: ["body", "message"], msg: "Field required", input: req.body ?? null }]);
-    if (!["triage", "backlog", "running", "waiting"].includes(i.state))
-      throw new HttpError(409, `${slug} is ${i.state}; only an issue in triage, the backlog, in progress or waiting takes work.`);
+    if (!["backlog", "running", "waiting"].includes(i.state))
+      throw new HttpError(409, `${slug} is ${i.state}; only an issue in the backlog, in progress or waiting takes work.`);
     const sender = from ? chats.found(from) : null; // by its id, or its session's, $DESK_SESSION
     if (from && !sender) throw new HttpError(404, `No such chat: ${from}`);
     if (sender?.issue === slug) throw new HttpError(409, `${from} works ${slug} itself: carry on there.`);

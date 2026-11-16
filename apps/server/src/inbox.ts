@@ -1,5 +1,5 @@
 // The Inbox's rows, in the inbox table, which the app holds as it holds the issues (db.ts, HELD): one for each session
-// that replied or asks you something, one for each issue in Triage with no chat, and one for each Slack thread, DM or
+// that replied or asks you something, and one for each Slack thread, DM or
 // mail thread holding a notice the firewall let through (notices.ts). "if we do it properly, this
 // problem won't happen" (the user, 19 Oct, of the Inbox's count saying 2 over a list of one, then flipping back): the
 // sidebar's count, the Inbox's list and each row's dot are all worked out in the app from these same rows, and no
@@ -19,7 +19,7 @@ import * as db from "./db.ts";
 import { sql } from "./db.ts";
 
 export interface Row {
-  id: string; // the session's id, or the slug of an issue in Triage with no session
+  id: string; // the session's id, or a row's own key
   slug: string; // what the row opens: the issue's slug, or the id of a chat with no issue
   issue: boolean;
   session: string | null;

@@ -213,8 +213,8 @@ export function transcript(id: string): string {
 }
 
 // The chat becomes the issue's session: the issue, as the caller set it, and the chat are saved as one write. desk
-// moves the chat into the issue's folder once its turn ends. An issue in Triage has no folder yet, so the chat stays
-// where it runs.
+// moves the chat into the issue's folder once its turn ends. An issue the chat files in the backlog has no folder yet, so the
+// chat stays where it runs.
 // The issue's earlier session, which the chat takes over, lets the issue go too when it is a chat of its own. The chat
 // working the issue holds its threads, so it takes those of the issue's chats before it.
 export async function bind(chat: Chat, i: Issue, base: string, previous: string | null = null) {
@@ -249,7 +249,7 @@ export async function bind(chat: Chat, i: Issue, base: string, previous: string 
 export async function agentPrompt(chat: Chat, base: string): Promise<string> {
   const reference = readFileSync(SKILL, "utf8").replace(/^---\n[\s\S]*?\n---\n/, "").replaceAll(SKILL_BASE, base);
   const slug = chat.issue;
-  const folder = slug && (await store.exists(slug)) ? store.folder(slug) : "~/.local/share/desk/issues/<slug>"; // a Triage chat has no issue when its prompt is written
+  const folder = slug && (await store.exists(slug)) ? store.folder(slug) : "~/.local/share/desk/issues/<slug>"; // a new chat has no issue when its prompt is written
   const rules = Object.fromEntries(Object.entries(WINDOW_RULES).map(([k, v]) => [k, fill(v, { base })]));
   const rules_of_work = slug ? working({ base, slug, drafts: store.drafts(slug), dir: folder }) : working({ base }); // skills/desk/working.md
   // A chat may run for days, and Claude Code gives it the date.
@@ -509,7 +509,7 @@ export async function noted(id: string, needs: boolean): Promise<Chat> {
   return chat;
 }
 
-// desk's agent chat on something that came in, started on its message, which files its issue in Triage from its first
+// desk's agent chat on something that came in, started on its message, which files its issue in the backlog from its first
 // reply, its Context quoting the message: "it's just a normal chat. but i want instead, it starts with the context of
 // that msg/email/event, then we'll create issue in desk" (the user, 3 Nov). Until then a thread's row and an automation
 // with no agent started a bare Chat, which did real work with no issue to show for it.
@@ -659,8 +659,8 @@ export class AtWork extends Error {}
 // Delete in a chat's menu, or its Undo: the chat goes out of sight, from the sidebar, the Inbox and the corner's history
 // (pages.ts, sessions.ts), and comes back. Its row and its transcript stay. "some chats were started for testing and not
 // meant to be displayed... maybe we don't need to clean up locally but just removing out of sight is better" (the user,
-// 25 Oct). A chat's issue in Triage is the chat's own, so it is dropped with it, and named in the answer: Undo sends it
-// back as dropped, and puts it back in Triage if it is still dropped. Nothing is kept for it ("we just need a button of
+// 25 Oct). A chat's issue still in the backlog is the chat's own, so it is dropped with it, and named in the answer: Undo
+// sends it back as dropped, and puts it back in the backlog if it is still dropped. Nothing is kept for it ("we just need a button of
 // reverse, no new column pls", the user, 8 Nov).
 export async function remove(session: string, deleted: boolean, dropped?: string): Promise<{ dropped?: string }> {
   const chat = agentChatOf(session);
@@ -673,14 +673,14 @@ export async function remove(session: string, deleted: boolean, dropped?: string
   let moves = false;
   if (deleted) {
     chat.deleted = now();
-    if (i?.state === "triage") {
+    if (i?.state === "backlog") {
       i.state = "dropped";
       moves = true;
     }
   } else {
     delete chat.deleted;
     if (i && dropped === i.slug && i.state === "dropped") {
-      i.state = "triage";
+      i.state = "backlog";
       moves = true;
     }
   }

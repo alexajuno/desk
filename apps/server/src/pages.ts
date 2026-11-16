@@ -136,7 +136,7 @@ function held(all: Map<string, Issue>): Held[] {
 }
 
 // The states whose session's reply the Inbox listed before it went by sessions: their last reply starts unread.
-const LISTED = new Set(["triage", "running"]);
+const LISTED = new Set(["running"]);
 
 // The read a reply's row starts with as the inbox table first fills, from when the user last read the session before
 // it (seen.json; a chat with one of the user's agents, or a bare one, kept it in its own file until 19 Oct, and began
@@ -150,13 +150,13 @@ function readBefore(h: Held, replied: number, marks: ReturnType<typeof inbox.bef
 }
 
 // What a session's unread reply reads as, by where its issue stands. An issue closed while you were away tells you so:
-// on 19 Oct a Triage issue was settled as dropped, and its session's last word reached nowhere.
+// on 19 Oct a chat's new issue was settled as dropped, and its session's last word reached nowhere.
 function replyWhy(i: Issue): string {
   switch (i.state) {
     case "running": return land.approvable(i) ? "check it" : "chat replied";
     case "done": return i.landed ? "landed" : "done";
     case "dropped": return "dropped";
-    case "backlog": return "parked";
+    case "backlog": return "chat replied"; // a chat's own issue starts there, since Triage left on 16 Nov
     case "waiting": return "waiting";
     default: return "chat replied";
   }
@@ -165,7 +165,6 @@ function replyWhy(i: Issue): string {
 // What each reason for being in the Inbox reads as, in a row's second line, after "Session".
 const NOTICES: Record<string, string> = {
   "chat replied": "replied: your turn in its chat", "waiting for you": "is waiting for you",
-  "no chat": "has no chat: set its status on its page",
   "landing stuck": "stopped before the work landed",
   "check it": "finished: read its report, then press Approve",
   landed: "landed the work: the issue is done", done: "replied: the issue is done", dropped: "replied: the issue was dropped",
@@ -184,7 +183,7 @@ const chatTitle = (chat: chats.Chat) =>
 // The Inbox (inbox.ts): a row for each session that did something for you, whatever its issue's state: "inbox is now
 // somewhat when a session needs my attention rather than issue based anymore" (the user, 19 Oct). It waits on you while
 // the session asks to allow a tool, or stopped short of landing, and else says the session's last reply, by where its
-// issue stands now. An issue in Triage with no chat is the one row with no session. What each row says now goes to the
+// issue stands now. What each row says now goes to the
 // table, and the rows the Inbox lists come back, newest first, with the one open now (keep).
 export async function notifications(given: Map<string, Issue>, keep = ""): Promise<inbox.Row[]> {
   const all = await advance(given);
@@ -238,10 +237,6 @@ export async function notifications(given: Map<string, Issue>, keep = ""): Promi
       says: late ? `Overdue since ${periods.label(i.due)}` : today ? "Due today" : "Due tomorrow", kind: "needs", waits: false,
       at: late ? at(1) : at(-1), looked: 0, seed: null, source: null, who: null });
   }
-  for (const i of all.values())
-    if (i.state === "triage" && !sessionOf(i))
-      wanted.push({ id: i.slug, slug: i.slug, issue: true, session: null, title: i.title, agent: null, why: "no chat", says: saysOf("no chat", i),
-        kind: "needs", waits: true, at: parseLocal(i.created).getTime() / 1000, looked: 0, seed: null, source: null, who: null });
   for (const n of shownThreads.values()) if (!followed.has(n.thread)) wanted.push(threadRow(n));
   for (const l of logins.all()) wanted.push(loginRow(l));
   await inbox.take(wanted);
@@ -337,7 +332,7 @@ export async function threadPage(thread: string) {
 // user, 19 Oct): the newest 8 of any kind dropped a quiet issue in progress. "it drops the issue instantly, but i still
 // wanna read the report of chatting a bit longer" (the user, 21 Oct): a closed issue's chat left at once. A chat
 // nobody wrote in has nothing to show. Older ones are in the corner's history.
-const IN_HAND = new Set(["triage", "running", "waiting", "landing"]);
+const IN_HAND = new Set(["running", "waiting", "landing"]);
 const DAY = 24 * 3600 * 1000;
 
 function chatsNow(all: Map<string, Issue>) {
@@ -406,7 +401,6 @@ export function step(i: Issue, asks: Set<string>): { text: string; button: Butto
   const chat = { label: "Open chat", chat: true };
   const start = { label: "Start", action: "start" };
   if (i.state === "backlog") return { text: "Backlog", button: sessionOf(i) ? chat : start };
-  if (i.state === "triage") return { text: "Triage", button: chat };
   if (i.state === "landing") {
     if (!landingStuck(i, asks)) return { text: "Landing", button: { label: "Landing…", disabled: true } };
     return { text: "Landing stopped", button: chat };
@@ -509,7 +503,7 @@ export async function framePage(old = false, all?: Map<string, Issue>) {
     live: Object.fromEntries([...all.values()].filter((i) => sessionOf(i) && !CLOSED.has(i.state)).map((i) => [i.slug, talkOf(i)])),
     ...(old ? {
       inbox: inbox.unreadCount(),
-      triage: [...all.values()].filter((i) => i.state === "triage").sort(byRank).map((i) => ({ ...issueJson(i), now: talkOf(i) })),
+      triage: [], // Triage left on 16 Nov
       projects: [...(await teams.loadAll()).values()].filter((t) => t.state === "active").sort(byCreated).map((t) => ({ slug: t.slug, title: t.title })),
     } : {}),
   };

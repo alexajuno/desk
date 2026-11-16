@@ -26,9 +26,9 @@ export const PRIORITIES = ["urgent", "high", "medium", "low", "none"];
 // In review left on 15 Nov: an issue stays In progress while its chat talks with you, whose unread dot says it is your
 // turn, and Waiting is only for something outside desk ("maybe we don't have in review status anymore. in progress
 // only. because no one reviews this change", "always in in progress status", the user, 15 Nov).
-export const STATES = ["triage", "backlog", "running", "waiting", "landing", "done", "dropped"];
+export const STATES = ["backlog", "running", "waiting", "landing", "done", "dropped"];
 export const STATE_NAMES: Record<string, string> = {
-  triage: "Triage", backlog: "Backlog", running: "In progress", waiting: "Waiting",
+  backlog: "Backlog", running: "In progress", waiting: "Waiting",
   landing: "Landing", done: "Done", dropped: "Dropped",
 };
 export const PRIORITY_NAMES: Record<string, string> = { urgent: "Urgent", high: "High", medium: "Medium", low: "Low", none: "No priority" };
