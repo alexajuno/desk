@@ -79,3 +79,11 @@
   .plan-step { flex-wrap: wrap; height: auto; min-height: 32px; padding-top: 6px; padding-bottom: 6px; }
   .plan-step-note { order: 1; flex: 0 0 100%; max-width: none; padding-left: 23px; white-space: normal; }
 }
+
+/* An open thread's bar (inbox/Thread.tsx, ThreadCrumb and ThreadTools) keeps room for its name: what it is goes, and
+   Open in Slack is its icon alone, as Linear's controls are, the words in its tooltip. */
+@media (max-width: 640px) {
+  .bar .inbox-kind { display: none; }
+  .bar button.thread-out { width: 28px; padding: 0; justify-content: center; }
+  .bar button.thread-out > span { display: none; }
+}

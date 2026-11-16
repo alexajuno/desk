@@ -104,7 +104,7 @@ export const ThreadCrumb = observer(function ThreadCrumb({ thread }: { thread: s
 export const ThreadTools = observer(function ThreadTools({ thread }: { thread: string }) {
   const b = bar.get();
   if (b?.thread !== thread || !b.out) return null;
-  return <button type="button" className="thread-out" title={`Open in ${b.app}`} onClick={() => window.open(b.out, "_blank", "noopener")}>{OUT}Open in {b.app}</button>;
+  return <button type="button" className="thread-out" title={`Open in ${b.app}`} onClick={() => window.open(b.out, "_blank", "noopener")}>{OUT}<span>Open in {b.app}</span></button>;
 });
 
 // The chat each thread started from this tab, by thread, until its row says so itself.
