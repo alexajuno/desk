@@ -4,9 +4,10 @@
 // under it could tint the code but never drop the backticks or change its font. What the box holds is still the text
 // it sends: its lines, with `code` in backticks; and the composer's completion, stash and ↑ count in that text.
 import { Extension } from "@tiptap/core";
+import { Code } from "@tiptap/extension-code";
 import { Placeholder } from "@tiptap/extensions";
 import { Slice, type Fragment, type Node as PMNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey, Selection } from "@tiptap/pm/state";
+import { type EditorState, Plugin, PluginKey, Selection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -14,10 +15,13 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } fro
 
 // Lines and inline code, and nothing else: Enter sends, Shift Enter starts a new line, and **, _ and # stay as typed.
 const kit = StarterKit.configure({
-  blockquote: false, bold: false, bulletList: false, codeBlock: false, dropcursor: false, gapcursor: false, hardBreak: false,
+  blockquote: false, bold: false, bulletList: false, code: false, codeBlock: false, dropcursor: false, gapcursor: false, hardBreak: false,
   heading: false, horizontalRule: false, italic: false, listItem: false, listKeymap: false, link: false, orderedList: false,
   strike: false, underline: false, trailingNode: false,
 });
+
+// Code ends at its closing backtick: what is typed after it is plain, as in Slack, never more code.
+const code = Code.extend({ inclusive: false });
 
 const CODE = /`([^`\n]+)`/g;
 const isCode = (n: PMNode) => n.marks.some((m) => m.type.name === "code");
@@ -101,6 +105,23 @@ function posOf(doc: PMNode, at: number): number {
 // composer shows one, its / at half strength; not inside code.
 const SLASHED = /(^|\s)\/([\w:-]+(?:\.[\w:-]+)*)(?![\w/])/g;
 const skills = new PluginKey<DecorationSet>("composerSkills");
+const exit = new PluginKey("composerCodeExit");
+
+// A caret just past code, as after its closing backtick, would sit in the code's own text in the page, and so be drawn
+// inside its box, when no text follows the code on its line. A mark of no width there gives the browser a place
+// outside the box to put it (ProseMirror puts a caret after a widget on its left).
+function exitMark(state: EditorState) {
+  const { empty, $head } = state.selection;
+  if (!empty || !$head.nodeBefore || !isCode($head.nodeBefore) || ($head.nodeAfter && isCode($head.nodeAfter))) return null;
+  if ((state.storedMarks ?? $head.marks()).some((m) => m.type.name === "code")) return null;
+  const at = $head.pos;
+  return DecorationSet.create(state.doc, [Decoration.widget(at, () => {
+    const el = document.createElement("img");
+    el.className = "ProseMirror-separator";
+    el.alt = "";
+    return el;
+  }, { side: -1, key: "exit" })]);
+}
 
 function skillMarks(doc: PMNode, known: Set<string> | null) {
   if (!known?.size) return DecorationSet.empty;
@@ -139,7 +160,7 @@ const Lines = Extension.create<{ known: () => Set<string> | null }>({
         apply: (tr, old, _, state) => (tr.docChanged || tr.getMeta(skills) ? skillMarks(state.doc, known()) : old),
       },
       props: { decorations: (state) => skills.getState(state) },
-    })];
+    }), new Plugin({ key: exit, props: { decorations: exitMark } })];
   },
 });
 
@@ -167,7 +188,7 @@ export function ComposerInput({ value, onChange, known, placeholder, onKey, onFi
   now.current = { onChange, onKey, onFiles, known, placeholder };
 
   const editor = useEditor({
-    extensions: [kit, Placeholder.configure({ placeholder: () => now.current.placeholder }), Lines.configure({ known: () => now.current.known })],
+    extensions: [kit, code, Placeholder.configure({ placeholder: () => now.current.placeholder }), Lines.configure({ known: () => now.current.known })],
     content: toDoc(value),
     shouldRerenderOnTransaction: false,
     editorProps: {
