@@ -5,7 +5,9 @@
 // sessions grouped, those waiting for room first, each a line with its chat's dot, its title, how long it has been idle
 // and its memory, and the why in tooltips. The list opens whole, once read, and is read again every few seconds while
 // it is open. A click on one of desk's opens its chat; its × ends one desk's host holds, which its next message starts
-// again.
+// again. A closed row keeps its place, greyed, saying Closing… then Closed, until the list closes: dropped at once, the
+// list shrank from its top, as it hangs from the bar, and slid the next session's × under the mouse (desk issue
+// "Closing a session looks weird with pool integration", 16 Nov).
 import { observer } from "mobx-react-lite";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { postJson, reason } from "../api/http";
@@ -60,8 +62,12 @@ export async function openSessions(anchor: HTMLElement) {
   openMenu({ anchor, className: "pool-sessions", items: () => [], render: () => <List first={first} /> });
 }
 
+type Phase = "closing" | "closed";
+interface Gone { s: Session; phase: Phase; at: number } // at: its place in its group when it was closed
+
 const List = observer(function List({ first }: { first: Sessions | null }) {
   const [now, setNow] = useState(first);
+  const [gone, setGone] = useState<ReadonlyMap<string, Gone>>(new Map()); // by session
   useEffect(() => {
     const every = setInterval(() => void read().then(setNow), EVERY);
     return () => clearInterval(every);
@@ -69,22 +75,42 @@ const List = observer(function List({ first }: { first: Sessions | null }) {
   // The menu places itself as it opens and on a resize (ui/menu.tsx): a list that grew or shrank is placed again.
   useLayoutEffect(() => void dispatchEvent(new Event("resize")), [now]);
   if (!now) return <ul><li className="empty">Pool isn’t answering</li></ul>;
-  // desk answers once the process has ended, which takes a few seconds (the server's hosted.ts, close).
-  const close = async (s: Session): Promise<boolean> => {
-    const res = await postJson(`/api/pool/sessions/${encodeURIComponent(s.session!)}/close`);
-    if (!res.ok) {
-      toast(await reason(res));
-      return false;
-    }
-    toast(`Closed “${s.title}”: its next message starts it again`);
-    setNow(await read());
-    return true;
-  };
-  const leased = now.running.filter((s) => s.leased);
   // An agent's chat carries desk's agent label (secretary, journal...); every other is a chat or an issue's, which the
   // user talks to, whatever its kind: an issue's chat resumed on the issue is kind=issue.
-  const chats = leased.filter((s) => !s.labels.agent), agents = leased.filter((s) => s.labels.agent);
-  const outside = now.running.filter((s) => !s.leased);
+  const isAgent = (s: Session) => Boolean(s.labels.agent);
+  // desk answers once the process has ended, which takes a few seconds (the server's hosted.ts, close).
+  const close = async (s: Session) => {
+    const id = s.session!, group = now.running.filter((x) => x.leased && isAgent(x) === isAgent(s));
+    const mark = (phase: Phase | null) => setGone((g) => {
+      const next = new Map(g);
+      if (phase) next.set(id, { s, phase, at: g.get(id)?.at ?? group.indexOf(s) });
+      else next.delete(id);
+      return next;
+    });
+    mark("closing");
+    const res = await postJson(`/api/pool/sessions/${encodeURIComponent(id)}/close`);
+    if (!res.ok) {
+      mark(null);
+      toast(await reason(res));
+      return;
+    }
+    mark("closed");
+    setNow(await read());
+  };
+  // A closed session's process may still be listed a moment, its lease given back: shown once, as its closed row.
+  const dying = new Set([...gone.values()].flatMap((g) => (g.s.pid === null ? [] : [g.s.pid])));
+  const running = now.running.filter((s) => !(s.session && gone.has(s.session)) && !(s.pid !== null && dying.has(s.pid)));
+  const leased = running.filter((s) => s.leased);
+  const keep = (list: Session[], agent: boolean): Row[] => {
+    const rows: Row[] = list.map((s) => ({ s }));
+    for (const g of [...gone.values()].filter((g) => isAgent(g.s) === agent).sort((a, b) => a.at - b.at))
+      rows.splice(Math.min(g.at, rows.length), 0, { s: g.s, phase: g.phase });
+    return rows;
+  };
+  const chats = keep(leased.filter((s) => !isAgent(s)), false), agents = keep(leased.filter(isAgent), true);
+  // desk's own short helpers (gate.ts's spare, a one-shot `claude -p`) come and go in seconds, each a line of the same
+  // unit, which flickered a second line in while a session closed: one line a unit, counted.
+  const outside = merge(running.filter((s) => !s.leased));
   const p = pools.pool, r = p && room(p);
   return (
     <>
@@ -98,7 +124,7 @@ const List = observer(function List({ first }: { first: Sessions | null }) {
       )}
       <ul>
         {now.waiting.length > 0 && <li className="heading waiting">Waiting<span>{now.waiting.length}</span></li>}
-        {now.waiting.map((s, i) => <Row key={`w${i}`} s={s} close={close} />)}
+        {now.waiting.map((s, i) => <Line key={`w${i}`} row={{ s }} close={close} />)}
         <Group name="Chats" list={chats} close={close} />
         <Group name="Agents" list={agents} close={close} />
         {now.checks.length > 0 && <li className="heading">Checks<span>{now.checks.length}</span></li>}
@@ -116,39 +142,56 @@ const List = observer(function List({ first }: { first: Sessions | null }) {
   );
 });
 
-function Group({ name, list, close }: { name: string; list: Session[]; close: (s: Session) => Promise<boolean> }) {
+interface Row { s: Session; phase?: Phase; count?: number }
+
+// Rows of the same unit outside the pool as one, its memory summed and its count after its name.
+function merge(list: Session[]): Row[] {
+  const by = new Map<string, Row>();
+  for (const s of list) {
+    const key = s.where ?? `${s.pid}`, row = by.get(key);
+    if (row) by.set(key, { s: { ...row.s, memory: row.s.memory + s.memory }, count: (row.count ?? 1) + 1 });
+    else by.set(key, { s });
+  }
+  return [...by.values()];
+}
+
+function Group({ name, list, close }: { name: string; list: Row[]; close: (s: Session) => void }) {
   if (!list.length) return null;
+  const live = list.filter((r) => !r.phase).reduce((n, r) => n + (r.count ?? 1), 0);
   return (
     <>
-      <li className="heading">{name}<span>{list.length}</span></li>
-      {list.map((s, i) => <Row key={`${s.pid ?? i}`} s={s} close={close} />)}
+      <li className="heading">{name}<span>{live}</span></li>
+      {list.map((r, i) => <Line key={r.s.session ?? r.s.where ?? `${r.s.pid ?? i}`} row={r} close={close} />)}
     </>
   );
 }
 
 // A session on one line: its chat's dot (a hollow one in the line or outside the pool), its title, how long it has been
 // idle or has waited, and its memory, or in the line what it needs, in amber. Its labels, its command and pool's reason
-// are in its tooltip; × on the row under the mouse ends one desk's host holds.
-function Row({ s, close }: { s: Session; close: (s: Session) => Promise<boolean> }) {
-  const [closing, setClosing] = useState(false);
+// are in its tooltip; × on the row under the mouse ends one desk's host holds, and the row then says Closing… and Closed
+// in place of its age, greyed, with a hollow dot.
+function Line({ row, close }: { row: Row; close: (s: Session) => void }) {
+  const { s, phase, count } = row;
   const waits = s.needs !== undefined;
-  const dot = waits ? "waiting" : !s.leased ? "outside" : s.state ?? "";
+  const dot = phase || waits ? (waits ? "waiting" : "outside") : !s.leased ? "outside" : s.state ?? "";
   const labels = Object.entries(s.labels).filter(([k]) => k !== "chat").map(([k, v]) => `${k}=${v}`).join(" · "); // chat: the session's id
-  const tip = waits ? [`Needs ${s.needs!.toFixed(1)} GB to start`, s.why] : s.session ? ["Open its chat", labels] : [s.where, s.command, labels];
+  const tip = phase ? ["Closed: its next message starts it again", "Open its chat"] : waits ? [`Needs ${s.needs!.toFixed(1)} GB to start`, s.why]
+    : s.session ? ["Open its chat", labels] : [s.where, count ? `${count} processes` : s.command, labels];
   const open = () => {
     if (!s.session) return;
     closeMenu();
     openSession(s.session);
   };
   return (
-    <li className={`pool-session${s.session ? "" : " outside"}`} onClick={open} title={tip.filter(Boolean).join("\n")}>
+    <li className={`pool-session${s.session ? "" : " outside"}${phase ? " gone" : ""}`} onClick={open} title={tip.filter(Boolean).join("\n")}>
       <i className={`live-dot ${dot}`} />
-      <span className="name">{s.leased ? s.title : s.where ?? s.title}</span>
-      {(waits || s.state === "idle") && <span className="pool-age">{age(waits ? s.started : s.since ?? s.started)}</span>}
-      <span className={`pool-gb${waits ? " needs" : ""}`}>{(waits ? s.needs! : s.memory).toFixed(1)} GB</span>
-      {s.closable && (
-        <button className="pool-close" type="button" title="Close its process; its next message starts it again" disabled={closing}
-          onClick={(e) => { e.stopPropagation(); setClosing(true); void close(s).then((closed) => closed || setClosing(false)); }}>
+      <span className="name">{s.leased ? s.title : s.where ?? s.title}{count && <span className="dim"> ×{count}</span>}</span>
+      {phase ? <span className="pool-age">{phase === "closing" ? "Closing…" : "Closed"}</span>
+        : (waits || s.state === "idle") && <span className="pool-age">{age(waits ? s.started : s.since ?? s.started)}</span>}
+      <span className={`pool-gb${waits ? " needs" : ""}`}>{phase === "closed" ? "–" : `${(waits ? s.needs! : s.memory).toFixed(1)} GB`}</span>
+      {s.closable && !phase && (
+        <button className="pool-close" type="button" title="Close its process; its next message starts it again"
+          onClick={(e) => { e.stopPropagation(); void close(s); }}>
           {CROSS}
         </button>
       )}
