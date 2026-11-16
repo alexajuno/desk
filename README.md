@@ -1,5 +1,3 @@
 # desk
 
-desk is claude.ai + linear.app: your work is kept as issues, as in Linear, and you work through each one with a Claude Code agent, as you would in Claude.
-
-It runs on your own machine, as a web app.
+desk is a personal workflow designed for preserving human understanding first and project management when working with AI agents.
