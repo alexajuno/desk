@@ -169,8 +169,9 @@ export function refresh(): Map<string, TableRow> {
       let row = table.get(sid);
       const born = (stat.birthtimeMs || stat.mtimeMs) / 1000;
       if (row && row.born === undefined) [row.born, changed] = [born, true]; // a row from before born was kept
-      if (row && row.read_to === stat.size) continue;
-      if (!row || stat.size < row.read_to) { // new, or written anew
+      if (row && row.path === path && row.read_to === stat.size) continue;
+      // new, written anew, or moved with its chat to another folder's transcripts, where the cached path no longer is
+      if (!row || row.path !== path || stat.size < row.read_to) {
         row = { id: sid, path, read_to: 0, born };
         table.set(sid, row);
       }
