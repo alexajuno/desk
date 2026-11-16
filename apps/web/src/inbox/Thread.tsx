@@ -12,12 +12,11 @@
 // a bar of four quick reactions and the picker does the same, as you in Slack (the server's threads.ts, react): only
 // your click sends it. The pane shows the change at once and reads the thread again behind it.
 //
-// The box under it is yours: what you write there posts to Slack as you on Enter, or on Ctrl Enter sends from Gmail,
-// since a mail runs long, and shows in the thread at once (YourBox; the server's replies.ts, yours): "we have to make
-// the reply cheap enough, mechanically i suppose?" (the user, 3 Nov; mockup 5 of step 1.8). Its foot says where it
-// goes. Ask Claude in the head opens Claude's box in its place, and Esc brings yours back: what you write there starts
-// a chat with Claude on the thread, which only you see (the server's threads.ts: "pops up and carry it on with me", the
-// user, 2 Nov). From then on the row opens on that chat, which opens on a card of the thread as Claude read it,
+// The box under it sends where the toggle in its foot says (ReplyBox). Yours: what you write posts to Slack as you on
+// Enter, or on Ctrl Enter sends from Gmail, since a mail runs long, and shows in the thread at once (the server's
+// replies.ts, yours): "we have to make the reply cheap enough, mechanically i suppose?" (the user, 3 Nov; mockup 5 of
+// step 1.8). Claude's: what you write starts a chat with Claude on the thread, which only you see (the server's
+// threads.ts: "pops up and carry it on with me", the user, 2 Nov). From then on the row opens on that chat, which opens on a card of the thread as Claude read it,
 // wherever it is opened (sessions/Came.tsx, 3 Nov): the whole thread shows only before you wrote. The chat follows the
 // thread, so the thread's row leaves the Inbox for the chat's, which carries its news (the server's pages.ts,
 // withNews), and the pane goes with it.
@@ -43,6 +42,7 @@ import { threadOf, whereTo, type Message, type Reaction, type Where } from "./wh
 
 
 const ENVELOPE = <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><rect x="1.75" y="3.25" width="12.5" height="9.5" rx="1.5" /><path d="M2.25 4l5.75 4.5L13.75 4" /></svg>;
+const ENVELOPE_14 = <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"><rect x="1.75" y="3.25" width="12.5" height="9.5" rx="1.5" /><path d="M2.25 4l5.75 4.5L13.75 4" /></svg>;
 const OUT = <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3" /></svg>;
 
 const SMILE_PLUS = <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M13.6 7.2A5.75 5.75 0 1 1 8.8 2.3" /><path d="M5.75 9.5c.5.8 1.3 1.25 2.25 1.25s1.75-.45 2.25-1.25" /><path d="M6 6.5h.01M10 6.5h.01" strokeWidth="1.8" /><path d="M12.5 1.5v4M10.5 3.5h4" /></svg>;
@@ -111,20 +111,16 @@ export const ThreadView = observer(function ThreadView({ row }: { row: InboxRow 
 interface Page { messages: Message[]; me?: string }
 
 // The thread, asked of desk each time its row moves, or a reply you sent goes into it (the app holds no notices), and
-// under it your box, or Claude's while you ask it.
+// under it the box.
 const ThreadPane = observer(function ThreadPane({ row }: { row: InboxRow }) {
   const sent = [...issues.replies.values()].filter((r) => r.thread === row.slug && (r.state === "sent" || r.state === "kept")).length;
   const page = usePage<Page>(`/api/page/thread?id=${encodeURIComponent(row.slug)}`, `${row.at}:${sent}`);
-  const [asking, setAsking] = useState(false);
   const [seen] = useState(() => row.read); // when you last opened the row, before this opening reads it again
   const all = page.data?.messages ?? [];
   return (
     <div className="thread-pane">
-      <ThreadBody row={row} page={page} seen={seen} asking={asking} ask={() => setAsking((a) => !a)} />
-      <div className="dock-foot">
-        {asking ? <AskBox row={row} back={() => setAsking(false)} />
-          : all.length > 0 && <YourBox row={row} to={whereTo(row.slug, all)} />}
-      </div>
+      <ThreadBody row={row} page={page} seen={seen} />
+      <div className="dock-foot">{all.length > 0 && <ReplyBox row={row} to={whereTo(row.slug, all)} />}</div>
     </div>
   );
 });
@@ -156,19 +152,42 @@ function LoginView({ row }: { row: InboxRow }) {
   );
 }
 
-// Your box, under the thread: Enter posts to Slack as you, Shift Enter makes a new line; a mail's Enter makes a new line
-// and Ctrl Enter sends it from Gmail. What you sent shows in the thread at once, as from desk until Slack's copy is
-// read; a refusal keeps your text, with the reason under it, to send again.
-function YourBox({ row, to }: { row: InboxRow; to: Where }) {
+// The box under the thread, which sends where its toggle says: to Slack or Gmail as you, or to Claude, whose chat on
+// the thread only you see ("maybe just need icon only. as a toggle style", the user, 16 Nov, over two tabs with words).
+// The toggle sits in the box's foot, so it stays in reach however far the thread scrolls ("the top bar on either
+// choosing to reply within desk or using claude is not sticky", the user, 16 Nov). Tab flips it and the placeholder
+// says where the text goes, which stays as you wrote it when you flip.
+//
+// Yours: Enter posts to Slack, Shift Enter makes a new line; a mail's Enter makes a new line and Ctrl Enter sends it
+// from Gmail. What you sent shows in the thread at once, as from desk until Slack's copy is read; a refusal keeps your
+// text, with the reason under it, to send again. Claude's: Enter starts the chat, and the pane turns to it.
+function ReplyBox({ row, to }: { row: InboxRow; to: Where }) {
   const [text, setText] = useState("");
+  const [claude, setClaude] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
   const mail = to.source === "mail";
+  const flip = (on: boolean) => {
+    setClaude(on);
+    setRefused("");
+    requestAnimationFrame(() => box.current?.focus());
+  };
   const send = async () => {
     if (!text.trim() || busy) return;
     setBusy(true);
     setRefused("");
+    if (claude) {
+      const res = await postJson("/api/threads/chat", { thread: row.slug, text });
+      if (!res.ok) {
+        toast(await reason(res));
+        setBusy(false);
+        return;
+      }
+      const { session } = (await res.json()) as { session: string };
+      runInAction(() => started.set(row.slug, session));
+      return;
+    }
     const res = await postJson(`/api/threads/${encodeURIComponent(row.slug)}/send`, { text, whom: to.whom });
     setBusy(false);
     if (!res.ok) {
@@ -188,14 +207,19 @@ function YourBox({ row, to }: { row: InboxRow; to: Where }) {
       el?.setSelectionRange(at + emoji.length, at + emoji.length);
     });
   };
+  const yours = mail ? "Reply from Gmail, as you" : "Reply in Slack, as you";
   return (
     <div className="composer">
       <div className="composer-text">
-        <textarea ref={box} rows={1} value={text} spellCheck={false} disabled={busy} placeholder={to.placeholder}
+        <textarea ref={box} rows={1} value={text} spellCheck={false} disabled={busy}
+          placeholder={claude ? "Ask Claude about it: draft a reply, file it, look into it" : to.placeholder}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return; // a Vietnamese or other IME word still being typed
-            if (e.key === "Enter" && (mail ? e.ctrlKey || e.metaKey : !e.shiftKey)) {
+            if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+              e.preventDefault();
+              flip(!claude);
+            } else if (e.key === "Enter" && (mail && !claude ? e.ctrlKey || e.metaKey : !e.shiftKey)) {
               e.preventDefault();
               void send();
             } else if (e.key === "Escape") {
@@ -207,59 +231,17 @@ function YourBox({ row, to }: { row: InboxRow; to: Where }) {
       </div>
       {refused && <div className="reply-refused">{refused}</div>}
       <div className="composer-foot" onMouseDown={(e) => e.preventDefault()}>
-        <span className="reply-to">{mail ? ENVELOPE : slackMark(12)}<span>{to.chip}</span></span>
-        {!mail && <button className="emoji" type="button" title="Emoji" onClick={(e) => pickEmoji(e.currentTarget, put)}>{SMILE}</button>}
+        <span className="reply-mode" role="group" aria-label="Send to">
+          <button type="button" className={claude ? "" : "on"} aria-pressed={!claude} title={`${yours}  Tab`} onClick={() => flip(false)}>
+            {mail ? ENVELOPE_14 : slackMark(14)}</button>
+          <button type="button" className={claude ? "on" : ""} aria-pressed={claude} title="Ask Claude, only you see it  Tab" onClick={() => flip(true)}>
+            {CHAT}</button>
+        </span>
+        {!mail && !claude && <button className="emoji" type="button" title="Emoji" onClick={(e) => pickEmoji(e.currentTarget, put)}>{SMILE}</button>}
         <span className="spacer" />
-        <button className="send" type="button" title={mail ? "Send from Gmail  Ctrl Enter" : "Send to Slack  Enter"} disabled={!text.trim() || busy}
+        <button className="send" type="button" disabled={!text.trim() || busy}
+          title={claude ? "Ask Claude  Enter" : mail ? "Send from Gmail  Ctrl Enter" : "Send to Slack  Enter"}
           onClick={() => void send()}>{SEND}</button>
-      </div>
-    </div>
-  );
-}
-
-// Claude's box, in yours' place while you ask it: what you write starts a chat on the thread, which only you see, and
-// the pane turns to it. Esc brings your box back.
-function AskBox({ row, back }: { row: InboxRow; back: () => void }) {
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const box = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => { // once the click on Ask Claude is done with the focus
-    const f = requestAnimationFrame(() => box.current?.focus());
-    return () => cancelAnimationFrame(f);
-  }, []);
-  const send = async () => {
-    if (!text.trim() || busy) return;
-    setBusy(true);
-    const res = await postJson("/api/threads/chat", { thread: row.slug, text });
-    if (!res.ok) {
-      toast(await reason(res));
-      setBusy(false);
-      return;
-    }
-    const { session } = (await res.json()) as { session: string };
-    runInAction(() => started.set(row.slug, session));
-  };
-  return (
-    <div className="composer">
-      <div className="composer-text">
-        <textarea ref={box} rows={1} value={text} spellCheck={false} disabled={busy} placeholder="Ask Claude about it: draft a reply, file it, look into it"
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing) return;
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              void send();
-            } else if (e.key === "Escape") {
-              e.preventDefault();
-              e.stopPropagation(); // your box again, not the frame's Esc
-              back();
-            }
-          }} />
-      </div>
-      <div className="composer-foot" onMouseDown={(e) => e.preventDefault()}>
-        <span className="reply-to">{CHAT}<span>Claude, only you see it</span></span>
-        <span className="spacer" />
-        <button className="send" type="button" title="Ask Claude  Enter" disabled={!text.trim() || busy} onClick={() => void send()}>{SEND}</button>
       </div>
     </div>
   );
@@ -278,10 +260,10 @@ function opening(all: Message[], seen: number | null): { first: string; context:
   return { first: all[i].id, context: context >= 0 ? all[context].id : null };
 }
 
-// The thread itself, its head holding Ask Claude, then Open in Slack or Gmail: what's new, under the line folding the
+// The thread itself, its head holding Open in Slack or Gmail: what's new, under the line folding the
 // rest, which opens it whole. The pane sits at its foot, by the box, as a chat does, and what opens above keeps the
 // messages where they were.
-function ThreadBody({ row, page: { data, reload }, seen, asking, ask }: { row: InboxRow; page: { data: Page | null; reload: () => unknown }; seen: number | null; asking: boolean; ask: () => void }) {
+function ThreadBody({ row, page: { data, reload }, seen }: { row: InboxRow; page: { data: Page | null; reload: () => unknown }; seen: number | null }) {
   // Your reactions as you clicked them, shown until the thread is read again with them
   const [clicked, setClicked] = useState<Map<string, Reaction[]>>(() => new Map());
   useEffect(() => setClicked(new Map()), [data]);
@@ -338,7 +320,6 @@ function ThreadBody({ row, page: { data, reload }, seen, asking, ask }: { row: I
           {slackThread && <span className="thread-mark">{slackMark(16)}</span>}
           <span className="thread-place">{row.title}</span><span className="thread-kind">{kindOf(last, all[0], row.slug)}</span>
         </div>
-        <button type="button" className={`thread-out${asking ? " on" : ""}`} title={asking ? "Back to your reply  Esc" : "Ask Claude about it"} onClick={ask}>{CHAT}Ask Claude</button>
         {out && <button type="button" className="thread-out" onClick={() => window.open(out, "_blank", "noopener")}>
           {OUT}Open in {last.source === "mail" ? "Gmail" : "Slack"}</button>}
       </div>

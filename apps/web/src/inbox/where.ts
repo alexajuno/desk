@@ -31,7 +31,6 @@ export const threadOf = (m: Message) => m.link.match(/[?&]thread_ts=(\d+\.\d+)/)
 
 export interface Where {
   source: "slack" | "mail";
-  chip: string; // the pane's box's foot: "#imagenhub, in minhnt’s thread", "DM with chinhdt"
   whom: string; // after "Reply as you" and "You replied": "in #imagenhub, in minhnt’s thread", "to chinhdt"
   placeholder: string;
 }
@@ -41,10 +40,10 @@ export interface Where {
 export function whereTo(thread: string, all: Message[]): Where {
   const last = all[all.length - 1], root = all[0], source = last.source;
   const them = [...all].reverse().find((n) => !n.mine)?.who ?? last.who;
-  if (source === "mail") return { source, chip: `to ${them}`, whom: `to ${them}`, placeholder: `Reply to ${them}, as you` };
-  if (last.place === "DM") return { source, chip: `DM with ${them}`, whom: `to ${them}`, placeholder: `Reply to ${them}, as you` };
-  if (last.place.startsWith("group DM")) return { source, chip: last.place.replace(/^g/, "G"), whom: `in the ${last.place}`, placeholder: "Reply in the group DM, as you" };
-  if (thread.split(":").length !== 3) return { source, chip: last.place, whom: `in ${last.place}`, placeholder: `Reply in ${last.place}, as you` };
+  if (source === "mail") return { source, whom: `to ${them}`, placeholder: `Reply to ${them}, as you` };
+  if (last.place === "DM") return { source, whom: `to ${them}`, placeholder: `Reply to ${them}, as you` };
+  if (last.place.startsWith("group DM")) return { source, whom: `in the ${last.place}`, placeholder: "Reply in the group DM, as you" };
+  if (thread.split(":").length !== 3) return { source, whom: `in ${last.place}`, placeholder: `Reply in ${last.place}, as you` };
   const whose = root.mine ? "your" : `${root.who}’s`;
-  return { source, chip: `${last.place}, in ${whose} thread`, whom: `in ${last.place}, in ${whose} thread`, placeholder: `Reply in ${whose} thread, as you` };
+  return { source, whom: `in ${last.place}, in ${whose} thread`, placeholder: `Reply in ${whose} thread, as you` };
 }

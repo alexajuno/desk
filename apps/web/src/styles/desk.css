@@ -1297,16 +1297,21 @@ button.react img { width: 16px; height: 16px; object-fit: contain; }
 .emoji-grid button:hover { background: var(--bg-pop-on); }
 .emoji-grid img { width: 20px; height: 20px; object-fit: contain; }
 .emoji-none { padding: 12px 4px; font: 450 13px var(--font); color: var(--text-3); }
-/* Under a thread no chat is on yet, the chat's composer (dock.css), stuck to the pane's foot, yours: its foot says where
-   your reply goes, with Slack's mark or the mail's envelope, then the emoji picker and send (mockup 5 of step 1.8).
-   Ask Claude, in the head beside Open in Slack, puts Claude's box in its place, lit while it is there; once you wrote
-   to Claude, the chat opens on a card of the thread instead (dock.css, .came). */
+/* Under a thread no chat is on yet, the chat's composer (dock.css), stuck to the pane's foot, which sends where the
+   toggle in its foot says: Slack's mark or the mail's envelope for you, the chat bubble for Claude, the picked one a
+   raised knob in a hairline track, the other dimmed, as a segmented control's (the user, 16 Nov: "icon only. as a toggle
+   style", picked from the mockups on the desk issue "Inbox Slack pane"). Once you wrote to Claude, the chat opens on a
+   card of the thread instead (dock.css, .came). */
 .thread-head .thread-out + .thread-out { margin-left: -6px; }
-button.thread-out.on { background: var(--bg-active); color: var(--text-1); }
-.reply-to { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 6px; min-width: 0; height: 28px; padding: 0 8px 0 6px; border-radius: 6px;
-            font: 450 12px var(--font); color: var(--text-3); white-space: nowrap; }
-.reply-to > svg { flex: none; }
-.reply-to > span { overflow: hidden; text-overflow: ellipsis; }
+.reply-mode { flex: none; display: inline-flex; gap: 2px; padding: 2px; border-radius: 9999px; background: var(--bg-hover);
+              box-shadow: inset 0 0 0 0.5px var(--ring-btn); }
+.reply-mode button { display: grid; place-items: center; width: 26px; height: 24px; padding: 0; border: 0; border-radius: 9999px;
+                     background: none; color: var(--text-4); }
+.reply-mode button:hover { background: none; color: var(--text-2); }
+.reply-mode button svg { display: block; }
+.reply-mode button:not(.on) svg { filter: grayscale(1); opacity: 0.55; }
+.reply-mode button:not(.on):hover svg { opacity: 0.85; }
+.reply-mode button.on, .reply-mode button.on:hover { background: var(--btn); color: var(--text-1); box-shadow: 0 0 0 0.5px var(--ring-btn), var(--shadow-panel); }
 .composer-foot button.emoji { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%;
                               background: none; color: var(--text-3); }
 .composer-foot button.emoji:hover { background: var(--bg-icon-hover); color: var(--text-1); }
