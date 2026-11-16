@@ -247,8 +247,15 @@ export async function bind(chat: Chat, i: Issue, base: string, previous: string 
 // The agent's system prompt, given when the chat's session starts and when desk moves it, since Claude Code keeps the
 // one it was started with.
 export async function agentPrompt(chat: Chat, base: string): Promise<string> {
-  const reference = readFileSync(SKILL, "utf8").replace(/^---\n[\s\S]*?\n---\n/, "").replaceAll(SKILL_BASE, base);
   const slug = chat.issue;
+  // Only the calls nearly every chat makes, since every chat writes its prompt to the cache before it does anything: the
+  // threads' and the stack's files only where they apply, and the rest (more.md) when a chat needs it. Work an issue is
+  // for /desk, and this prompt says it already.
+  const file = (name: string) => readFileSync(join(SKILL, "..", name), "utf8").replace(/^---\n[\s\S]*?\n---\n/, "");
+  const parts = [file("SKILL.md").split(/^## Work an issue$/m)[0].trimEnd()];
+  if (chat.threads?.length) parts.push(file("threads.md").replace(/^# desk: /m, "## "));
+  if (chat.folder && existsSync(join(chat.folder.replace(/^~/, HOME), ".claude", "desk-stack.json"))) parts.push(file("stack.md").replace(/^# desk: /m, "## "));
+  const reference = parts.join("\n\n").replace(/\]\((\w+\.md)\)/g, (_, f) => `](${join(SKILL, "..", f)})`).replaceAll(SKILL_BASE, base);
   const folder = slug && (await store.exists(slug)) ? store.folder(slug) : "~/.local/share/desk/issues/<slug>"; // a new chat has no issue when its prompt is written
   const rules = Object.fromEntries(Object.entries(WINDOW_RULES).map(([k, v]) => [k, fill(v, { base })]));
   const rules_of_work = slug ? working({ base, slug, drafts: store.drafts(slug), dir: folder }) : working({ base }); // skills/desk/working.md

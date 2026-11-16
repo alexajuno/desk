@@ -76,68 +76,29 @@ curl -s "http://127.0.0.1:8790/api/issues/<slug>/steps/1.2?done=e6beaae" -X PUT 
 curl -s "http://127.0.0.1:8790/api/issues/<slug>/steps/1.2"
 ```
 
-Closing an issue (done or dropped) can close others with it, by the user's Settings › Workflows & automations, as Linear's do: `sub_issue_auto_close` (on unless the user turned it off) closes its open sub-issues the same way, and `parent_auto_close` closes its parent once its last sub-issue is closed. The reply then lists them as `closed`. Approve closes none: an approved issue with a sub-issue still open moves to Waiting on its sub-issues instead of Done, and its last sub-issue to close closes it. So an issue whose work was to split itself into sub-issues ends on its last step's report, as any other, and Approve is safe on it. Read the settings, or change one only when the user asks:
-
-```bash
-curl -s "http://127.0.0.1:8790/api/settings"
-curl -s "http://127.0.0.1:8790/api/settings" -X PATCH --json '{"parent_auto_close": true}'
-```
-
-The same settings hold `chat_model` and `chat_effort`, the model (an alias such as `opus` or `sonnet`) and the effort (`low`, `medium`, `high`, `xhigh` or `max`) a new desk chat starts on, from Settings › Preferences. `chat_pick`, on unless the user turned it off, has Haiku pick them instead from a chat's first message, with those two as its fallback; an agent's chat keeps the agent's own. `GET /api/picks` (`?days=30` by default) lists each pick with the model and effort the chat stands on now and its dollars at list price, and sums them by rule, for when the user asks what the picks save.
-
-Teams have a `title`, a `body` (their description) and a `state`, active or archived, never done. Their `slug` is their identifier, as Linear's: changing it, as `"slug": "site"`, moves the team to a new address, with its issues and projects, and its old slugs, listed as `aliases`, still name it everywhere a team is named. List the active ones (`?state=archived` or `?state=all` for others), read one with its issues, create one, archive one, or change its identifier; put an issue in one with `"team": "<slug>"` as above, and list a team's issues with `/api/issues?team=<slug>&state=all`. Its page is `http://127.0.0.1:8790/team/<slug>`:
-
-```bash
-curl -s "http://127.0.0.1:8790/api/teams"
-curl -s "http://127.0.0.1:8790/api/teams/<slug>"
-curl -s "http://127.0.0.1:8790/api/teams" --json '{"title": "Site", "body": "Ongoing: the site, one piece at a time."}'
-curl -s "http://127.0.0.1:8790/api/teams/<slug>" -X PATCH --json '{"state": "archived"}'
-curl -s "http://127.0.0.1:8790/api/teams/<slug>" -X PATCH --json '{"slug": "site"}'
-```
-
-Projects are Linear's: they finish. Each has a `title`, a `body`, a `team`, a `status` (`backlog`, `planned`, `started` (In Progress), `completed` or `canceled`, moved by hand when the user says so), and a `start` and `target` date, each a day or a vaguer period as Linear's: `2026-11-08`, `2026-11`, `2026-Q4`, `2026-H2` or `2026` (desk also reads `Nov 8`, `May 2027`, `Q4`, `20/05/2027`). List them (`?status=started`, `?team=<slug>`), each with its `progress` in percent; read one with its issues; create one; or change one. Put an issue in one with `"project": "<slug>"`, and list its issues with `/api/issues?project=<slug>&state=all`. Its page is `http://127.0.0.1:8790/project/<slug>`:
-
-```bash
-curl -s "http://127.0.0.1:8790/api/projects"
-curl -s "http://127.0.0.1:8790/api/projects/<slug>"
-curl -s "http://127.0.0.1:8790/api/projects" --json '{"title": "Retire POST /run/sync", "team": "imagenhub", "status": "started", "target": "2026-11-22", "body": "Move every caller off it, then turn it off."}'
-curl -s "http://127.0.0.1:8790/api/projects/<slug>" -X PATCH --json '{"status": "completed"}'
-```
-
-A project's milestones are its stages, Linear's, in an order: each has a `title`, a `body` and an optional `target` date, and shows how far along its issues are. Reading a project lists them with their `id`, `progress` and which is `current`. Add one (it goes last), change one or move it (`position`, from 0), or delete one; put an issue in one with `"milestone": "<id or title>"`, which must be its project's:
-
-```bash
-curl -s "http://127.0.0.1:8790/api/projects/<slug>/milestones" --json '{"title": "Warn callers", "target": "2026-10-24"}'
-curl -s "http://127.0.0.1:8790/api/projects/<slug>/milestones/<id>" -X PATCH --json '{"position": 0}'
-curl -s "http://127.0.0.1:8790/api/projects/<slug>/milestones/<id>" -X DELETE
-curl -s "http://127.0.0.1:8790/api/issues/<issue>" -X PATCH --json '{"milestone": "Warn callers"}'
-```
-
-A project's updates are Linear's: a `health`, `on_track`, `at_risk` or `off_track`, and a few lines on what moved, what is next and any risk. A chat leaves an update as a draft for the user, who posts it from the project's Activity; desk keeps no reminder of its own (the user, 21 Oct: "i don't want to manually write"). A chat posts an update with `"draft": true`, and without it only when the user tells you to. A team has updates too, with the same fields at `/api/teams/<slug>/updates`, shown on the team's page. Reading a project gives its `health`; its activity lists its updates, its draft and the changes to it:
-
-```bash
-curl -s "http://127.0.0.1:8790/api/projects/<slug>/updates"
-curl -s "http://127.0.0.1:8790/api/projects/<slug>/updates" --json '{"health": "at_risk", "body": "Warn callers is done. Teeinblue waits on genai-api #687 before it moves.", "draft": true}'
-curl -s "http://127.0.0.1:8790/api/teams/<slug>/updates" --json '{"health": "on_track", "body": "...", "draft": true}'
-```
-
-An agent's `desk-inbox` front matter says how its turns reach the Inbox: `none`, never on their own; `needs`, only when the turn says so, by the call its message names:
-
-```bash
-curl -s "http://127.0.0.1:8790/api/chats/<chat id>/inbox" --json '{"needs": false}'
-```
-
-desk runs nothing on a schedule: since 11 Nov a run at a time or on a condition is the machine's, a systemd user timer ("schedule and running scripts, it's the machine's role right? so automation will be removed off desk entirely", the user). A script brings its result to the user through one of their agents (`GET /api/agents`): desk starts a chat with the agent, which opens on the message, as `<desk-push from="...">`, and its reply waits in the Inbox, unless the agent’s `desk-inbox` front matter says otherwise: `none` keeps its turns out of the Inbox, and `needs` puts the message’s own line at its end, naming `POST /api/chats/<chat id>/inbox` with `{"needs": true|false}`, so that its reply makes an Inbox row only when it says true (a turn with no call counts as true). `from` names the sender. `~/projects/muse/bin/agent-run` runs a check and sends what it printed this way, skipping the run when it prints nothing; the sre and journal timers (`agent-*.timer`) use it. When the user asks for a new one, or to be told when something happens, read the automation skill first:
-
-```bash
-curl -s "http://127.0.0.1:8790/api/agents/secretary/say" --json '{"message": "Three mails need a reply today: ...", "from": "bin/mail-daily"}'
-```
-
 Find the folder for an issue among the user's repos, by name:
 
 ```bash
 curl -s "http://127.0.0.1:8790/api/folders?q=site"
 ```
+
+
+Each chat works one issue, and hands the rest on ("each guy handles one thing and communicate and tell the others to handle the rest", the user, 29 Oct). When the talk turns up work that belongs to another issue, a new one you file or an open one, send it to that issue's chat: desk gives the message to the issue's chat, which takes it at once or after its turn, or starts a chat in the issue's folder when it has none, which works on it as working.md says. Write the message for that chat: the user's words that ask for it, quoted and dated, and what this chat settled; `from`, this chat's id or `$DESK_SESSION`, gives it this chat's whole conversation for the rest. The reply says whether a chat was `started`:
+
+```bash
+curl -s "http://127.0.0.1:8790/api/issues/<slug>/chat" --json '{"message": "The user, 29 Oct: \"do all the portal side at once\". The api side is #749 and #751.", "from": "'"$DESK_SESSION"'"}'
+```
+A chat can also start another issue's own chat, as Start on its page does: desk starts it in the issue's folder. Send a plan when you have one: Direction (what to do, and which way), Done when, and What you may decide alone. With none, `--json '{}'`, its chat judges how much plan the issue needs and lists its steps. Only a backlog issue, a waiting one with no chat, or one in progress whose chat has only planned it, can start. If the call answers 409 "Workspace not trusted", tell the user to press Trust folder on the issue's page, then start again.
+
+```bash
+curl -s "http://127.0.0.1:8790/api/issues/<slug>/start" --json '{"plan": "Direction:\n\n- Send the user back to the page they came from after login.\n\nDone when: logging in from /pricing lands on /pricing.\n\nWhat you may decide alone: where the return address is kept."}'
+```
+
+The rest of desk's API is in files of their own, beside this one: read the one you need before its first call.
+
+- [threads.md](threads.md): a chat's Slack and mail threads, drafting a reply in the user's box, and the wakes a thread's new messages bring.
+- [stack.md](stack.md): a repo's stack, where a repo with `.claude/desk-stack.json` runs its checks (`/check`).
+- [more.md](more.md): closing settings and the other settings, teams, projects, their milestones and updates, agents and automations and the Inbox, a chat's terminal, a chat's labels, and what wakes cost.
 
 ## Work an issue
 
@@ -154,12 +115,6 @@ curl -s "http://127.0.0.1:8790/api/issues" --json '{"title": "Fix the login redi
 curl -s "http://127.0.0.1:8790/api/issues/<slug>" -X PATCH --json '{"folder": "~/projects/site", "state": "running"}'
 ```
 
-Each chat works one issue, and hands the rest on ("each guy handles one thing and communicate and tell the others to handle the rest", the user, 29 Oct). When the talk turns up work that belongs to another issue, a new one you file or an open one, send it to that issue's chat: desk gives the message to the issue's chat, which takes it at once or after its turn, or starts a chat in the issue's folder when it has none, which works on it as working.md says. Write the message for that chat: the user's words that ask for it, quoted and dated, and what this chat settled; `from`, this chat's id or `$DESK_SESSION`, gives it this chat's whole conversation for the rest. The reply says whether a chat was `started`:
-
-```bash
-curl -s "http://127.0.0.1:8790/api/issues/<slug>/chat" --json '{"message": "The user, 29 Oct: \"do all the portal side at once\". The api side is #749 and #751.", "from": "'"$DESK_SESSION"'"}'
-```
-
 Then work it in the chat, as working.md says: judge how much plan it needs by what a wrong guess costs, say your call in one line, and send its steps from your first reply, one step or twenty. When you go on, carry them out, with no "go". When you talk first, build each piece with the user, one at a time, and put on its step what the talk settles, growing as the user asks, as the design-doc skill says, and the Plan with Done when and Decide alone once the shape is settled: such an issue stops at every step, each ending your turn on its report, until the user says "just do it" or "keep going", and it builds a settled piece as soon as the user says so, with nothing waiting for a whole plan. Hand the work over with your last step's report, which marks each line of Done when ✓, ✗ or ? and writes no Result. Send with it the steps that land the work by the repo's rules, which the user's Approve on the issue's page, shown once every step is done, runs with no turn of yours. The chat's head has an Approve too, and the user may instead approve in the chat in their own words, such as "land it", run those steps yourself and say where it landed, as below:
 
 ```bash
@@ -170,65 +125,4 @@ curl -s "http://127.0.0.1:8790/api/issues/<slug>" -X PATCH --json '{"lands": {"s
 
 ```bash
 curl -s "http://127.0.0.1:8790/api/issues/<slug>" -X PATCH --json '{"state": "done", "landed": "fe1aca7 on main"}'
-```
-
-A chat can also start another issue's own chat, as Start on its page does: desk starts it in the issue's folder. Send a plan when you have one: Direction (what to do, and which way), Done when, and What you may decide alone. With none, `--json '{}'`, its chat judges how much plan the issue needs and lists its steps. Only a backlog issue, a waiting one with no chat, or one in progress whose chat has only planned it, can start. If the call answers 409 "Workspace not trusted", tell the user to press Trust folder on the issue's page, then start again.
-
-```bash
-curl -s "http://127.0.0.1:8790/api/issues/<slug>/start" --json '{"plan": "Direction:\n\n- Send the user back to the page they came from after login.\n\nDone when: logging in from /pricing lands on /pricing.\n\nWhat you may decide alone: where the return address is kept."}'
-```
-
-## A chat's threads
-
-A desk chat started from a Slack thread's, a DM's or a mail thread's Inbox row follows that thread: desk attached it as the chat started, and the chat's first message holds it, in a `<desk-thread>` block. A chat follows the threads attached to it with no end, past the 14 days desk keeps their messages. When the user names another thread about the same work ("minhnt opened another thread about it, follow that too"), or you find one, attach it to your chat, by its Slack link, desk's Gmail link to one of its mails, or desk's id for it: `slack:<channel>:<ts>` for a channel's thread, `slack:<channel>` for a DM or a group DM, `mail:<Gmail's thread id>`. The reply gives the thread whole, under `text`, and the threads the chat follows. A thread is one chat's: attaching it moves it from the chat that followed it, which the reply's `says` names. The chat working an issue holds its threads, so a chat that takes an issue over takes them too. A DM is followed only while the chat's issue is open, since a DM has no end. desk refuses a Slack channel the user is not in, since it hears only theirs: tell the user. Let a thread go only when the user says so; its next message reaches a row of its own again. The switch on a thread in the issue’s details, under the chat title’s ⌄, is the user’s: off keeps it attached and holds its new messages back, with no wake, until on gives them to you as one. An issue coming to Done or Dropped switches off all its threads, and reopening it switches them on: so while the work still waits on a message in one of them, set the issue to Waiting, not Done. Read one again as it stands with `GET /api/threads/<id>`.
-
-```bash
-curl -s "http://127.0.0.1:8790/api/chats/<chat id>/threads" --json '{"thread": "https://ownego.slack.com/archives/C0123ABCD/p1730612345678900"}'
-curl -s "http://127.0.0.1:8790/api/chats/<chat id>/threads" -X DELETE --json '{"thread": "slack:C0123ABCD:1730612345.678900"}'
-```
-
-The user answers a thread themselves, in their box above the composer, which Reply on the thread's card in the chat opens. Draft a reply only when they ask you for one: write it whole, as it would go out (Slack's markup, or a mail's plain text with its greeting and sign-off), to a file, and put it in their box, the text as the request's body. It opens there tagged Claude's draft, aimed at that thread: they may edit it, and only their Enter posts it, as them. A newer one you put replaces it. Say in a line that it is in their box, not the reply again. desk refuses a draft on a thread no chat follows, and one in a turn a thread's new message started (below), since the user asked for none. You have no call that sends, and never post, send or react in Slack or Gmail by any other way.
-
-```bash
-curl -s "http://127.0.0.1:8790/api/threads/<id>/draft" -X PUT --data-binary @/tmp/reply.txt
-```
-
-Each new message in a thread your chat follows comes to you rather than to desk's firewall: desk gathers a minute of them, the user's own left out, and gives them to you in a `<desk-thread wake="…">` block, once your turn ends if you are at work. The user has not seen it. Read it against your work, and end that turn on the call the block names, and leave the issue's state as it is: a thread's message is not the user's. `now` makes the issue's row unread and pops it up, for someone who needs the user today; `later` makes it unread, with no pop-up; `noted` leaves the row as it was, for a message with nothing for the user. When torn, pick later; a turn with no call counts as later. `why` is the row's line after who wrote where; leave it out to show the message itself.
-
-```bash
-curl -s "http://127.0.0.1:8790/api/wakes/<wake id>" --json '{"verdict": "now", "why": "flux-dev fails too, which the plan left out"}'
-```
-
-desk keeps what each wake's turn cost, in Claude Code's own count, at list price: when the user asks what following threads costs, read it for them. `GET /api/wakes` gives the last 7 days' wakes (`?days=30` for more), each with its verdict, its line, its dollars and the tokens it read, and their sums by day, by chat and by verdict, `per_wake` the average. Beside each wake a gate, Haiku reading the same messages with the issue's document, says wake or skip, in the shadow: the chat still wakes. Its `gate` part sets the two against each other: `pairs` counts each answer of the gate with each verdict of yours, `saved` the wakes a skip would have spared (you noted them), `missed` those it would have lost (you called them now), with what its checks cost and took.
-
-```bash
-curl -s "http://127.0.0.1:8790/api/wakes?days=7"
-```
-
-## A chat's terminal
-
-Each desk chat has a terminal of its own, in the right half of its screen, which the user opens with the terminal button beside Attach or Ctrl \` and types in: a tmux session named after the chat's id, on the interactive-terminal skill's server, `tmux -L agent`. It starts only when the user or you open it, in the chat's folder with the user's shell, and ends when that shell exits. When the user should watch something run or take it over, such as a dev server, a REPL, a login or a prompt for a code, run it there rather than in your Bash tool ("agent can either drive it or i type it", the user, 31 Oct): start it, which opens it beside the chat on the user's screen, then type into it with that skill's `tt`, by the chat's id. The reply's `started` is false when it ran already: read its screen first, since the user may be typing in it. Never `tt start` or `tt stop` it.
-
-```bash
-curl -s "http://127.0.0.1:8790/api/chats/<chat id>/terminal" -X POST
-~/.claude/skills/interactive-terminal/scripts/tt send <chat id> 'pnpm dev'
-~/.claude/skills/interactive-terminal/scripts/tt read <chat id>
-```
-
-## A repo's stack
-
-A repo whose main checkout holds `.claude/desk-stack.json`, such as genai-api, has one stack, where its checks run: an issue's session codes in a worktree with nothing installed and runs no check there, and as each step's code is committed asks desk for a check of the worktree, which runs in the main checkout, one at a time, while the session codes the next step ("while coding, the agent should only do the coding", the user, 9 Nov; "if it just keeps coding and checks come back later and edit back later would be faster", the user, 11 Nov). The file names the checks: genai-api's are Pint, which fixes what it can, PHPStan and the TIA tests. desk checks the worktree's code as it stands when the check starts, uncommitted files included, behind any check before it on the same stack, then messages the chat which commit it checked, what passed and what failed, with the failures' lines and the whole output's path, at once or after your turn; files a check changed, such as Pint's fixes, are back in the worktree, for you to commit, or in a patch the message names when you edited those lines since. So once the answer says checking or queued, tick the step you committed `waiting`, with `?waiting=<commit>` on its report's call, and go on to the next one, never waiting on the result ("maybe step 1 can be marked as in wait status", the user, 11 Nov). Asking again while your check waits changes nothing, since it reads your newest code; asking while it runs puts one more after it. When the result comes, tick done the waiting steps whose commits it covers; a failure is fixed under the step it belongs to, as a sub-step with its own commit, which asks for a check again. Only when nothing is left to code and a check is still out, end your turn on '{"state": "waiting", "waiting_on": "<the stack>’s stack"}', and the result wakes you; your last report waits until every step is done. DELETE leaves the line, or stops a check that runs. `GET /api/stacks` shows who runs and who waits. Meanwhile desk's session host refuses, in that repo, the tools the file's `refuse` lists (genai-api's: composer, sail, pint, pest, phpunit, paratest, phpstan, artisan) and docker on its stack, and in the main checkout any edit or git command that changes its files, unless git ignores the file (`apps/server/src/guard.ts`): a refusal says why, and is never a reason to run the tool another way.
-
-```bash
-curl -s "http://127.0.0.1:8790/api/issues/<slug>/check" --json '{"worktree": "<the worktree’s folder>"}'
-curl -s "http://127.0.0.1:8790/api/issues/<slug>/check" -X DELETE
-curl -s "http://127.0.0.1:8790/api/stacks"
-```
-
-## A chat's labels
-
-Each session desk starts asks the pool (`~/projects/pool`) for room on the machine, carrying labels: facts desk gives it, `kind` (an agent's name, issue or chat), `by=user` when the user's own message started it, `agent`, `issue`, `team` and `chat`, its session, and the labels the user or you put on its chat. pool.json's rules match the labels to say whether the session waits for memory, its place in line and the room kept for it (the pool's README); with no rules, only `by=user` goes at once. Label your own chat when the user asks ("or agent to tags it", the user, 15 Nov), by your session's id, `$DESK_SESSION`, or a chat's id; a value null takes one away. A name or value is up to 63 letters, digits, dashes, underscores and dots, starting and ending with a letter or digit, and desk refuses its own names. A session already running takes the change at the pool's next look, and the next start carries it.
-
-```bash
-curl -s "http://127.0.0.1:8790/api/chats/$DESK_SESSION/labels" -X PATCH --json '{"labels": {"heavy": "yes", "tier": null}}'
 ```
