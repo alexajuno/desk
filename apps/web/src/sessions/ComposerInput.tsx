@@ -120,7 +120,7 @@ function exitMark(state: EditorState) {
     el.className = "ProseMirror-separator";
     el.alt = "";
     return el;
-  }, { side: -1, key: "exit" })]);
+  }, { side: -1, marks: [], key: "exit" })]);
 }
 
 function skillMarks(doc: PMNode, known: Set<string> | null) {
