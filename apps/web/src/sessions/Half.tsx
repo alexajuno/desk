@@ -5,7 +5,7 @@
 // open it on their view, switch it to theirs, and hide it ("we have two duplicated sections: the
 // terminal and browser icons and then, on right sidebar, we have terminal and browser chips", the user, 1 Nov, then
 // "yeah A" on two mockups, over the half's tabs with one button in the head). Where the dock can't give the chat 480px and the half 780px, and on a phone, it takes the chat's place, under
-// the chat's head, and the head's Chat button brings the chat back (frame/oneScreen.ts).
+// the chat's head, and the lit button of its view, or Ctrl ⇧ L, brings the chat back (frame/oneScreen.ts).
 import { observer } from "mobx-react-lite";
 import { useCallback, type PointerEvent, type ReactNode } from "react";
 import { dock, type Half as View } from "../store/dock";
@@ -74,7 +74,7 @@ export function toggleHalf(view: View): boolean {
   return true;
 }
 
-// Ctrl ⇧ L, the head's Chat button: hides the half, so that the chat shows again and the reply box takes the cursor.
+// Ctrl ⇧ L: hides the half, so that the chat shows again and the reply box takes the cursor.
 // With no half open it just puts the cursor in the reply box. Where no chat is in the middle, as on a new issue's page
 // or a team's, it opens one: the open issue's chat, else the chat you left; an issue with neither says so. False only
 // where there is no chat to go to, so that the key goes on to your browser.
