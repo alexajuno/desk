@@ -447,10 +447,11 @@ function asSlack(text: string) {
     })).join("");
 }
 
-// The reply posted as the user: in the thread, or a DM's straight in the DM. The user's Send on its card in desk said so
-// (replies.ts). Its link.
-export async function post(id: string, text: string): Promise<string> {
-  const [, channel, ts] = id.split(":");
+// The reply posted as the user: in the thread, or a DM's straight in the DM, or into the DM's thread its box said (into,
+// its ts), since a DM is one row and one id. The user's Send on its card in desk said so (replies.ts). Its link.
+export async function post(id: string, text: string, into = ""): Promise<string> {
+  const [, channel, own] = id.split(":");
+  const ts = own || (/^\d+\.\d+$/.test(into) ? into : "");
   if (!login) await signIn();
   if (text.includes("@")) await thread(id); // names its people, for their mentions, after a restart too
   const r = await call("chat.postMessage", { channel, text: asSlack(text), ...(ts ? { thread_ts: ts } : {}) });

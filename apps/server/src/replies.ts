@@ -33,9 +33,9 @@ const LONG = 20_000; // characters: Slack takes 40,000, and a reply this long is
 const asReply = (r: Record<string, unknown>): Reply => ({ ...(r as unknown as Reply), at: Number(r.at), sent: r.sent == null ? null : Number(r.sent) });
 const now = () => Date.now() / 1000;
 
-// Where the reply goes, as the box's head says it: in #imagenhub, in minhnt's thread; to chinhdt; in the group DM with a, b;
-// to Talent team <talent@…>, which Gmail names, or on a test desk the mail's sender.
-async function whomOf(thread: string, shown: notices.Notice[]): Promise<string> {
+// Where the reply goes, as the box's head says it: in #imagenhub, in minhnt's thread; to chinhdt; to chinhdt, in their
+// DM's thread; in the group DM with a, b; to Talent team <talent@…>, which Gmail names, or on a test desk the mail's sender.
+async function whomOf(thread: string, shown: notices.Notice[], into = ""): Promise<string> {
   const newest = shown[shown.length - 1];
   if (newest.source === "mail") {
     if (CONNECT) {
@@ -47,11 +47,14 @@ async function whomOf(thread: string, shown: notices.Notice[]): Promise<string> 
     }
     return `to ${newest.who}`;
   }
-  if (newest.place === "DM") return `to ${newest.who}`;
-  if (newest.place.startsWith("group DM")) return `in the ${newest.place}`;
   const [, channel, ts] = thread.split(":");
-  const root = shown.find((n) => n.id === `slack:${channel}:${ts}`);
-  return `in ${newest.place}, in ${root ? `${root.who}'s` : "the"} thread`;
+  const inThread = (started: string) => {
+    const root = shown.find((n) => n.id === `slack:${channel}:${started}`);
+    return `in ${root ? `${root.who}'s` : "the"} thread`;
+  };
+  const to = newest.place === "DM" ? `to ${newest.who}` : newest.place.startsWith("group DM") ? `in the ${newest.place}` : "";
+  if (to) return into && !ts ? `${to}, ${inThread(into)}` : to;
+  return `in ${newest.place}, ${inThread(ts)}`;
 }
 
 // Where a thread's replies go: its notices', or once desk pruned them (notices.ts, KEEP_DAYS), its id's.
@@ -77,9 +80,9 @@ export async function draft(thread: string, text: string): Promise<Reply> {
 }
 
 // The user's Enter or Send on Claude's draft, with the text as they left it in the box: posted to Slack or sent from
-// Gmail as them. One alone goes, though they press it twice. A refusal leaves the draft in the box, saying why, to send
-// again.
-export async function send(id: string, text: string): Promise<Reply> {
+// Gmail as them, into the DM's thread its box said (into, as yours takes it). One alone goes, though they press it twice.
+// A refusal leaves the draft in the box, saying why, to send again.
+export async function send(id: string, text: string, into = ""): Promise<Reply> {
   const body = bodyOf(text);
   const taken = await db.write(async (tx) =>
     (await tx.query<Record<string, unknown>>("update replies set state = 'sending', text = $2, error = '' where id = $1 and state in ('draft', 'failed') returning *", [id, body])).rows[0]);
@@ -88,10 +91,12 @@ export async function send(id: string, text: string): Promise<Reply> {
     throw new HttpError(r ? 409 : 404, !r ? "No such reply." : r.state === "sending" ? "It is on its way." : "It went already.");
   }
   const reply = asReply(taken);
-  const done = await deliver(reply.source, reply.thread, body);
+  const done = await deliver(reply.source, reply.thread, body, into);
+  const shown = into ? await notices.ofThread(reply.thread) : [];
+  const whom = shown.length ? await whomOf(reply.thread, shown, into) : reply.whom;
   return db.write(async (tx) => asReply((await tx.query<Record<string, unknown>>(
-    "update replies set state = $2, link = $3, error = $4, sent = $5 where id = $1 returning *",
-    [id, done.state, done.link, done.error, done.state === "failed" ? null : now()])).rows[0]));
+    "update replies set state = $2, link = $3, error = $4, sent = $5, whom = $6 where id = $1 returning *",
+    [id, done.state, done.link, done.error, done.state === "failed" ? null : now(), whom])).rows[0]));
 }
 
 // The reply's text as it goes: its line ends Unix's, its ends trimmed, and not empty or past what a reply runs to.
@@ -103,12 +108,12 @@ function bodyOf(text: string) {
 }
 
 // Posted to Slack or sent from Gmail as the user, or on a test desk kept; a refusal says why.
-async function deliver(source: Reply["source"], thread: string, body: string): Promise<Pick<Reply, "state" | "link" | "error">> {
+async function deliver(source: Reply["source"], thread: string, body: string, into = ""): Promise<Pick<Reply, "state" | "link" | "error">> {
   let done: Pick<Reply, "state" | "link" | "error">;
   if (!CONNECT) done = { state: "kept", link: "", error: "" };
   else {
     try {
-      done = { state: "sent", link: source === "slack" ? await slack.post(thread, body) : await mail.send(thread, body), error: "" };
+      done = { state: "sent", link: source === "slack" ? await slack.post(thread, body, into) : await mail.send(thread, body), error: "" };
     } catch (e) {
       done = { state: "failed", link: "", error: (e as Error).message };
     }
@@ -124,13 +129,15 @@ async function deliver(source: Reply["source"], thread: string, body: string): P
 //
 // A thread a chat follows is answered from its cards in the chat too, after desk pruned its notices (notices.ts,
 // KEEP_DAYS): then its source is its id's, and where it went is what the box said, as the page read it from the thread.
-export async function yours(thread: string, text: string, said = ""): Promise<Reply> {
+// A DM's or group DM's reply goes into the thread the box said (into, its ts), which the box reads from the DM's newest
+// message, since desk keeps one row a DM and its notices no thread (inbox/where.ts, whereTo).
+export async function yours(thread: string, text: string, said = "", into = ""): Promise<Reply> {
   const body = bodyOf(text);
   const shown = await notices.ofThread(thread);
   const source = sourceOf(thread, shown);
-  const done = await deliver(source, thread, body);
+  const done = await deliver(source, thread, body, into);
   if (done.state === "failed") throw new HttpError(502, `${source === "mail" ? "Gmail" : "Slack"} refused it: ${done.error}`);
-  const whom = shown.length ? await whomOf(thread, shown) : said.slice(0, 200);
+  const whom = shown.length ? await whomOf(thread, shown, into) : said.slice(0, 200);
   return db.write(async (tx) => asReply((await tx.query<Record<string, unknown>>(
     `insert into replies (id, thread, source, text, whom, state, at, sent, link) values ($1, $2, $3, $4, $5, $6, $7, $7, $8) returning *`,
     [`reply-${randomUUID().slice(0, 8)}`, thread, source, body, whom, done.state, now(), done.link])).rows[0]));

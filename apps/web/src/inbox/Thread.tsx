@@ -204,7 +204,7 @@ function ReplyBox({ row, to }: { row: InboxRow; to: Where }) {
       runInAction(() => started.set(row.slug, session));
       return;
     }
-    const res = await postJson(`/api/threads/${encodeURIComponent(row.slug)}/send`, { text, whom: to.whom });
+    const res = await postJson(`/api/threads/${encodeURIComponent(row.slug)}/send`, { text, whom: to.whom, in: to.in });
     setBusy(false);
     if (!res.ok) {
       setRefused(await reason(res));

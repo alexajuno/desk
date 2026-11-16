@@ -128,8 +128,8 @@ function Box({ session, thread, asked, draft, more }: { session: string; thread:
     setBusy(true);
     setRefused("");
     const res = draft
-      ? await postJson(`/api/replies/${draft.id}/send`, { text })
-      : await postJson(`/api/threads/${encodeURIComponent(thread)}/send`, { text, whom: to?.whom ?? "" });
+      ? await postJson(`/api/replies/${draft.id}/send`, { text, in: to?.in })
+      : await postJson(`/api/threads/${encodeURIComponent(thread)}/send`, { text, whom: to?.whom ?? "", in: to?.in });
     setBusy(false);
     if (!res.ok) return refuse(await reason(res));
     const { state, error } = (await res.json()) as { state: Reply["state"]; error?: string };
