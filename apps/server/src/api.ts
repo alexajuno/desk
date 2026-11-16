@@ -441,8 +441,8 @@ const str = (v: unknown) => (typeof v === "string" ? v : "");
 async function filer(body: unknown, title: string): Promise<chats.Chat | null> {
   const id = str(((body ?? {}) as Record<string, unknown>).chat);
   if (!id) return chats.filing(title);
-  if (!chats.exists(id)) throw new HttpError(404, "No such chat");
-  const chat = chats.load(id);
+  const chat = chats.found(id);
+  if (!chat) throw new HttpError(404, `No such chat: ${id}. Send the chat's id, or its session's, $DESK_SESSION.`);
   if (await holds(chat))
     throw new HttpError(409, `${id} already works its own issue, ${chat.issue}, and a chat works one issue: file this one in the backlog, ` +
       `then hand it to a chat of its own with POST /api/issues/<its slug>/chat.`);
@@ -476,12 +476,22 @@ export function routes(app: FastifyInstance) {
   app.post("/api/issues", async (req, reply) => {
     const fields = given(req.body, FIELDS);
     if (!(fields.title ?? "").trim()) throw new HttpError(422, "title is required");
-    // A chat files its own issue in Triage, sending its id, and desk binds the two in that one call rather than trusting
-    // the chat with a second (17 Oct: one filed "Teammates in desk" and never bound it, so the issue had no chat to
-    // settle it with). Finding a chat that sent no id can take a moment, so desk does it before it picks the slug.
-    const chat = fields.state === "triage" ? await filer(req.body, fields.title!) : null;
+    // A chat files its own issue, sending its id or its session's ($DESK_SESSION), and desk binds the two in that one
+    // call rather than trusting the chat with a second (17 Oct: one filed "Teammates in desk" and never bound it, so
+    // the issue had no chat to settle it with): in Triage, where the chat runs, or In progress in its folder, which the
+    // chat moves into. Since 16 Nov this is the only way a chat takes an issue: POST /work left, and /desk in any chat
+    // files and attaches as desk's agent did ("replace whatever desk needs to set things up with /desk skill").
+    // Finding a chat that sent no id can take a moment, so desk does it before it picks the slug.
+    const sent = str(((req.body ?? {}) as Record<string, unknown>).chat);
+    if (sent && fields.state !== "triage" && fields.state !== "running")
+      throw new HttpError(422, 'chat attaches a chat to its own issue, filed in triage or running: park other work with no chat, and hand it on with POST /api/issues/<slug>/chat');
+    if (sent && fields.state === "running" && !fields.folder)
+      throw new HttpError(422, "An issue filed running needs its folder, which its chat moves into (find it with /api/folders?q=<name>).");
+    const chat = fields.state === "triage" || sent ? await filer(req.body, fields.title!) : null;
     const i = store.blank(await store.newSlug(fields.title!), fields.title!);
     await apply(i, fields);
+    if (chat && i.state === "running" && !isDir(agents.workdir(i)))
+      throw new HttpError(422, `${i.folder} is no folder: find the issue's with /api/folders?q=<name>.`);
     if (chat) {
       await chats.bind(chat, i, baseOf(req)); // the issue and its chat, as one write
     } else await store.save(i);
