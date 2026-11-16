@@ -2,7 +2,9 @@
 # process after the merge and Restart=always brings it back. Node runs the server's TypeScript as it is; main.ts installs
 # packages and server.ts builds the app whenever the commit checked out needs it.
 #
-#   cp ~/projects/desk/desk.service ~/.config/systemd/user/desk.service
+# Installed as a link to this file, so the unit systemd runs is the one on main (until 16 Nov it was a copy):
+#
+#   ln -sf ~/projects/desk/desk.service ~/.config/systemd/user/desk.service
 #   systemctl --user daemon-reload && systemctl --user enable --now desk
 [Unit]
 Description=desk, the issue workspace on 127.0.0.1:8790
