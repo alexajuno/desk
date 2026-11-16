@@ -110,11 +110,39 @@ export interface Reply {
   error: string;
 }
 
+// A thread on a step's diff lines and its comments (the server's comments.ts): the lines on the step's commit, by side
+// and number, and the user's and the session's words on them, a comment of the user's pending until its review goes.
+export interface DiffThread {
+  id: string;
+  issue: string;
+  place: string;
+  commit: string;
+  path: string;
+  start_side: "old" | "new";
+  start_line: number;
+  side: "old" | "new";
+  line: number;
+  quote: string;
+  created: number;
+  resolved: number | null;
+  resolved_by: "you" | "claude" | null;
+  fixed_in: string | null;
+}
+export interface DiffComment {
+  id: string;
+  thread: string;
+  author: "you" | "claude";
+  body: string;
+  at: number;
+  sent: number | null;
+  review: string | null;
+}
+
 // One change from desk's log: the row as it is now, or null once deleted. kind is its table.
 interface Change { seq: number; kind: string; key: string; row: Record<string, unknown> | null }
 
 export type SyncMessage =
-  | { type: "snapshot"; log: string; seq: number; rows: { issues: Issue[]; teams?: Team[]; projects?: Project[]; milestones?: Milestone[]; chats?: Chat[]; inbox?: InboxRow[]; replies?: Reply[] } }
+  | { type: "snapshot"; log: string; seq: number; rows: { issues: Issue[]; teams?: Team[]; projects?: Project[]; milestones?: Milestone[]; chats?: Chat[]; inbox?: InboxRow[]; replies?: Reply[]; diff_threads?: DiffThread[]; diff_comments?: DiffComment[] } }
   | { type: "changes"; after: number; changes: Change[] }
   | { type: "files"; slugs: string[] };
 
@@ -129,6 +157,8 @@ export class IssueStore {
   chats = observable.map<string, Chat>(); // by id
   inbox = observable.map<string, InboxRow>(); // by id
   replies = observable.map<string, Reply>(); // by id
+  diffThreads = observable.map<string, DiffThread>(); // by id
+  diffComments = observable.map<string, DiffComment>(); // by id
   files = observable.map<string, number>(); // slug: how many times its other files changed (a plan, a result)
   connected = false;
   log = ""; // the name of desk's log these rows follow
@@ -153,12 +183,15 @@ export class IssueStore {
       this.chats.replace((message.rows.chats ?? []).map((c) => [c.id, c])); // none from a desk before the table
       this.inbox.replace((message.rows.inbox ?? []).map((r) => [r.id, r]));
       this.replies.replace((message.rows.replies ?? []).map((r) => [r.id, r]));
+      this.diffThreads.replace((message.rows.diff_threads ?? []).map((t) => [t.id, t]));
+      this.diffComments.replace((message.rows.diff_comments ?? []).map((c) => [c.id, c]));
       this.log = message.log;
       this.seq = message.seq;
       return true;
     }
     if (message.after !== this.seq) return false;
-    const tables: Record<string, Map<string, unknown>> = { issues: this.bySlug, teams: this.teams, projects: this.projects, milestones: this.milestones, chats: this.chats, inbox: this.inbox, replies: this.replies };
+    const tables: Record<string, Map<string, unknown>> = { issues: this.bySlug, teams: this.teams, projects: this.projects, milestones: this.milestones, chats: this.chats, inbox: this.inbox, replies: this.replies,
+      diff_threads: this.diffThreads, diff_comments: this.diffComments };
     for (const c of message.changes) {
       const table = tables[c.kind]; // a table this app does not hold yet is a newer desk's
       if (table && c.row) table.set(c.key, c.row);

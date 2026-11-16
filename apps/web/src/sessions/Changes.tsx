@@ -14,7 +14,7 @@ import { dock } from "../store/dock";
 import { GLYPH } from "../ui/icons";
 import { openMenu, toggled, type MenuItem } from "../ui/menu";
 import { toast } from "../ui/toast";
-import { live } from "./live";
+import { ask, ReviewBar, ThreadRow, threadsOn, toSession } from "./Threads";
 
 type Line = [kind: " " | "+" | "-", old: number | null, now: number | null, text: string];
 // A file's length is how many lines it has at the step's commit (changes.ts), there when its hidden lines can open.
@@ -92,12 +92,16 @@ export function dropPick(): boolean {
   return true;
 }
 
-// Lines of a diff quoted for the chat, with their step, file and line numbers, as the steps rule tells a session to read
-// them (prompts.ts): "Step 2.1, apps/server/src/api.ts:222", then the lines in a diff block.
-function quoted(place: string, path: string, lines: Line[]) {
-  const no = ([kind, old, now]: Line) => (kind === "-" ? old : now);
-  const [from, to] = [no(lines[0]), no(lines[lines.length - 1])];
-  return `${place ? `Step ${place}, ` : ""}${path}:${from === to ? from : `${from}-${to}`}\n\`\`\`diff\n${lines.map((l) => l[0] + l[3]).join("\n")}\n\`\`\`\n`;
+// Where a line sits, by side and number, as a thread is held (the server's comments.ts): a deleted line by its old
+// number, any other by its new. A thread shows under the line it ends on.
+const sideOf = ([kind, old, now]: Line) => (kind === "-" ? `old:${old}` : `new:${now}`);
+
+// The picked lines as a thread holds them: its first and last line by side and number, and the lines as a diff block's,
+// which the message quotes to the session ("Step 2.1, apps/server/src/api.ts:222", then the diff block, prompts.ts).
+function pickOf(place: string, at: FileAt, lines: Line[]) {
+  const [s0, n0] = sideOf(lines[0]).split(":"), [s1, n1] = sideOf(lines[lines.length - 1]).split(":");
+  return { place, commit: at.commit, path: at.path, start_side: s0, start_line: Number(n0), side: s1, line: Number(n1),
+    quote: lines.map((l) => l[0] + l[3]).join("\n") };
 }
 
 const rowAt = (target: EventTarget) => (target as Element).closest<HTMLTableRowElement>("tr[data-key]");
@@ -194,6 +198,7 @@ export const ChangesHalf = observer(function ChangesHalf({ slug }: { slug: strin
         <button type="button" className="changes-pill round" title="Previous step" onClick={() => walk(-1)}>{GLYPH.up}</button>
         <button type="button" className="changes-pill round" title="Next step" onClick={() => walk(1)}>{GLYPH.down}</button>
         <span className="changes-bar-at">
+          <ReviewBar slug={slug} />
           <span className="changes-reviewed" title="Files ticked Reviewed">{done} / {shown.files.length} reviewed</span>
           <Counts added={shown.added} deleted={shown.deleted} />
         </span>
@@ -274,6 +279,7 @@ const FileCard = observer(function FileCard({ f, place, at, reviewed }: { f: Who
   const slash = f.path.lastIndexOf("/");
   const rows = rowsOf(f, at, runs);
   const p = picked.get(), lit = p && p.place === place && p.path === f.path ? litOf(p, rows) : null;
+  const threads = threadsOn(at.slug, at.commit, f.path);
   return (
     <div className="change-file" data-path={f.path}>
       <div className="change-file-head">
@@ -306,7 +312,8 @@ const FileCard = observer(function FileCard({ f, place, at, reviewed }: { f: Who
                 : (
                   <Fragment key={r.key}>
                     <LineRow r={r} picked={Boolean(lit && n >= lit[0] && n <= lit[1])} />
-                    {lit && n === lit[1] && !p!.drag && <CommentBox quote={quoted(place, f.path, rows.slice(lit[0], lit[1] + 1).flatMap((l) => (l.t === "line" ? [l.line] : [])))} />}
+                    {(threads.get(sideOf(r.line)) ?? []).map((t) => <ThreadRow key={t.id} t={t} />)}
+                    {lit && n === lit[1] && !p!.drag && <CommentBox at={at} place={place} lines={rows.slice(lit[0], lit[1] + 1).flatMap((l) => (l.t === "line" ? [l.line] : []))} />}
                   </Fragment>
                 ))}
             </tbody>
@@ -474,17 +481,19 @@ function LineRow({ r: { key, line: [kind, old, now, text], stretch, open }, pick
 }
 
 // The box under the picked lines: desk's own reply box, where GitHub opens its comment box (the user's pick of three
-// mockups, 28 Oct). Its send puts the lines, quoted, and the words under them into the chat in the middle, to the
-// issue's session, as any message: "whatever i comment in the code, i'll get a reply in the same chat" (28 Oct).
-const CommentBox = observer(function CommentBox({ quote }: { quote: string }) {
+// mockups, 28 Oct). Enter adds the comment to your review, where it waits on its lines, Pending, until Submit review
+// sends them all as one message; Ctrl Enter sends it to the session at once, as the box did before threads (desk issue
+// "Comments stay on their diff lines, as GitHub's threads", step 2, 16 Nov). Either way it stays on its lines.
+const CommentBox = observer(function CommentBox({ at, place, lines }: { at: FileAt; place: string; lines: Line[] }) {
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => box.current?.focus({ preventScroll: true }), []);
   const text = words.get();
-  async function send() {
-    if (!text.trim() || !dock.session) return;
-    if (!(await live(dock.session).send(quote + text.trim(), []))) return;
+  async function keep(send: boolean) {
+    if (!text.trim()) return;
+    const r = await ask<{ message: string | null }>(`/api/page/issue/${at.slug}/comments`, { ...pickOf(place, at, lines), body: text.trim(), send });
+    if (!r) return;
     dropPick();
-    toast("Sent to the chat");
+    if (send && (await toSession(r.message))) toast("Sent to the chat");
   }
   return (
     <tr className="diff-comment">
@@ -494,14 +503,17 @@ const CommentBox = observer(function CommentBox({ quote }: { quote: string }) {
             <textarea ref={box} rows={1} spellCheck={false} placeholder="Leave a comment…" value={text}
               onChange={(e) => runInAction(() => words.set(e.target.value))}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); }
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void keep(e.ctrlKey || e.metaKey); }
                 else if (e.key === "Escape") { e.stopPropagation(); dropPick(); } // before Frame's Esc, which only leaves the box
               }} />
           </div>
-          <div className="composer-foot">
+          <div className="composer-foot" onMouseDown={(e) => e.preventDefault()}>
             <span className="spacer" />
-            <button className="send" type="button" title="Send  Enter" disabled={!text.trim()} onClick={() => void send()}>
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" /></svg>
+            <button type="button" className="thread-btn" disabled={!text.trim()} onClick={() => void keep(true)}>
+              Send now <span className="thread-key">Ctrl Enter</span>
+            </button>
+            <button type="button" className="thread-btn primary" disabled={!text.trim()} onClick={() => void keep(false)}>
+              Add to review <span className="thread-key">Enter</span>
             </button>
           </div>
         </div>
