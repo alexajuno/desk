@@ -47,6 +47,22 @@ import * as window from "./window.ts";
 
 type Req = FastifyRequest<{ Params: Record<string, string>; Querystring: Record<string, string>; Body: Record<string, string> | undefined }>;
 
+// An issue that closes, Done or Dropped by any path (Approve, the state menu, a session's own call, a parent's
+// automation), closes its chats' sessions at once rather than idle for 5 minutes (host.ts, IDLE_CLOSE), so the pool
+// takes their lease back now: "after approval, the resource isn't released right away" (the user, 16 Nov), and "the
+// rule might need to be broader? when status change too, not just the approve button" (the user, 16 Nov), on a Dropped
+// issue whose session still ran. Their transcripts stay, and a message to a chat starts it again. One at work or asking
+// keeps its turn, such as a session dropping its own issue as a duplicate mid-turn, and closes once idle. Not awaited:
+// told inside the write, and the host answers once the process ends, 15 s at most.
+store.onClose((slugs) => {
+  for (const chat of slugs.flatMap(chats.allOfIssue)) {
+    void (async () => {
+      const row = await hosted.holds(chat.session);
+      if (row && !row.working && !row.asks) await hosted.close(row.id);
+    })().catch((error) => console.error("closing a closed issue's session", error));
+  }
+});
+
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
 
 // Python's urlencode: each key and value quoted as quote_plus quotes them.
@@ -815,15 +831,6 @@ export async function create(): Promise<FastifyInstance> {
     return back(reply, i.slug, `Trusted ${agents.workdir(i)}. Press Start again.`);
   });
 
-  // Landed, the issue's session closes at once rather than idle for 5 minutes (host.ts, IDLE_CLOSE), so the pool takes
-  // its lease back now: "after a session is done ... after approval, the resource isn't released right away" (the user,
-  // 16 Nov). Its transcript stays, and a message to its chat starts it again. One at work or asking, because the user
-  // wrote to it after its last report, keeps its turn. Not awaited: the host answers once the process ends, 15 s at most.
-  const closeLanded = async (slug: string) => {
-    const row = await hosted.holds(chats.sessionOfIssue(slug));
-    if (row && !row.working && !row.asks) await hosted.close(row.id).catch(() => {});
-  };
-
   // Approve, the gate, which shows once the issue's steps are all done and its session said how the work lands (land.ts,
   // approvable): desk runs those steps itself, the ones you left ticked, and the issue is done with no turn of the
   // session's: "approve means just mark the issue done instead of another round of agent" (the user, 22 Oct). A step
@@ -840,7 +847,6 @@ export async function create(): Promise<FastifyInstance> {
     // repos. The issue moves as Approve would move it, so the button can be tested.
     if (TEST) {
       await store.move(i, { ...(await store.landedState(i)), landed: "nothing ran, on a test desk" });
-      void closeLanded(slug);
       return fromInbox ? onward(reply, before, slug, `Approved on a test desk: ${i.title}`) : back(reply, slug);
     }
     let message = `Approved: ${i.title}`;
@@ -854,7 +860,6 @@ export async function create(): Promise<FastifyInstance> {
       const landed = lands.landed || last?.output.split("\n").at(-1) || (last ? "steps ran" : "nothing to land");
       const pr = landed.match(api.PULL);
       await store.move(i, { ...(await store.landedState(i)), landed, ...(pr && !i.link && { link: pr[0] }) });
-      void closeLanded(slug);
       message = `Landed: ${i.title}` + restart();
     } else if (chats.sessionOfIssue(slug)) {
       try {
