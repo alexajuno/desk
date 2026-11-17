@@ -11,14 +11,14 @@ import { CHATS_ICON, INBOX_ICON, ISSUES_ICON } from "../ui/icons";
 
 export const Sidebar = observer(function Sidebar() {
   const here = deskPath(useLocation().pathname);
-  const under = (path: string) => (here === path || here.startsWith(`${path}/`) ? " here" : "");
+  const under = (...paths: string[]) => (paths.some((p) => here === p || here.startsWith(`${p}/`)) ? " here" : "");
   return (
     <aside className="side rail">
       <Go className={`nav-item${under("/inbox")}`} to="/inbox" title="Inbox  G then I" aria-label="Inbox">
         {INBOX_ICON}{issues.unread.length > 0 && <span className="count">{issues.unread.length}</span>}
       </Go>
       <Go className={`nav-item${under("/issues")}`} to="/issues" title="Issues  G then E" aria-label="Issues">{ISSUES_ICON}</Go>
-      <Go className={`nav-item${under("/chats")}`} to="/chats" title="Chats  G then C" aria-label="Chats">{CHATS_ICON}</Go>
+      <Go className={`nav-item${under("/chats", "/sessions")}`} to="/chats" title="Chats  G then C" aria-label="Chats">{CHATS_ICON}</Go>
     </aside>
   );
 });

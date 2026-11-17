@@ -16,7 +16,7 @@ export const Tabs = observer(function Tabs() {
         {INBOX_ICON}Inbox{issues.unread.length > 0 && <span className="count">{issues.unread.length}</span>}
       </Go>
       <Go className={`tab${at("/issues")}`} to="/issues">{ISSUES_ICON}Issues</Go>
-      <Go className={`tab${at("/chats")}`} to="/chats">{CHATS_ICON}Chats</Go>
+      <Go className={`tab${at("/chats", "/sessions")}`} to="/chats">{CHATS_ICON}Chats</Go>
       <button className="tab" type="button" onClick={() => newSession()}>{GLYPH.chat}New chat</button>
     </nav>
   );
