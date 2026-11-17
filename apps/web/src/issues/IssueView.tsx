@@ -22,6 +22,7 @@ import { teamPath } from "../frame/open";
 import { actionsMenu, fieldMenu, folderMenu, milestoneMenu, projectPicker, teamPicker, waitingMenu } from "./menus";
 import { datePicker } from "../ui/datepicker";
 import { DueChip } from "./Tree";
+import { tagMenu } from "./tags";
 import { painted } from "./painted";
 import { Tree } from "./Tree";
 import { Steps, type PlanStep } from "./Steps";
@@ -402,6 +403,20 @@ const Chips = observer(function Chips({ p, team, project, milestone }: { p: Issu
           <span>Milestone</span>
         </button>
       ))}
+      {Object.entries(p.tags ?? {}).map(([k, v]) => (
+        <button key={k} className="field-chip tag-pick" type="button" data-slug={p.slug} title="Change tags"
+          onClick={(e) => { if (!toggled(e.currentTarget)) tagMenu(p.slug, e.currentTarget); }}>
+          {GLYPH.label}
+          <span>{k}:{v}</span>
+        </button>
+      ))}
+      {!Object.keys(p.tags ?? {}).length && (
+        <button className="field-chip tag-pick unset" type="button" data-slug={p.slug} title="Add tags"
+          onClick={(e) => { if (!toggled(e.currentTarget)) tagMenu(p.slug, e.currentTarget); }}>
+          {GLYPH.label}
+          <span>Tags</span>
+        </button>
+      )}
       {p.due && (
         <button className="field-chip due-pick" type="button" data-slug={p.slug} title="Change due date  Shift D"
           onClick={(e) => { if (!toggled(e.currentTarget)) datePicker({ anchor: e.currentTarget, title: "Due date", current: p.due, kinds: ["day"], set: (t) => setField(p.slug, "due", t ?? "") }); }}>

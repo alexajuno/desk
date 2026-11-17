@@ -16,6 +16,7 @@ export interface Issue {
   project: string | null;
   milestone: string | null;
   due: string | null;
+  tags: Record<string, string> | null; // the server's tags.ts
   folder: string | null;
   link: string | null;
   landing: string | null;

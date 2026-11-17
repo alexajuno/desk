@@ -36,6 +36,7 @@ import * as sync from "./sync.ts";
 import * as replies from "./replies.ts";
 import * as threads from "./threads.ts";
 import { tailnetName } from "./tailnet.ts";
+import * as tags from "./tags.ts";
 import * as teams from "./teams.ts";
 import * as transcript from "./transcript.ts";
 import * as updates from "./updates.ts";
@@ -174,7 +175,8 @@ async function checked(i: store.Issue, name: string, given: string): Promise<str
     if (value === i.slug || (value && store.descendants(await store.loadAll(), i.slug).includes(value)))
       throw new HttpError(422, "An issue cannot sit under itself or its own sub-issue.");
     if (value && !(await store.exists(value))) throw new HttpError(422, `No issue ${value}.`);
-  } else throw new HttpError(422, `No field ${name}.`);
+  } else if (name === "tag") tags.changed(i.tags, tags.changesOf(given)); // key:value sets one, key: takes it away
+  else throw new HttpError(422, `No field ${name}.`);
   return value;
 }
 
@@ -188,9 +190,12 @@ async function setFields(slugs: string[], name: string, given: string): Promise<
   const closed = new Set<string>(), moved: Record<string, string> = {};
   for (const slug of slugs) {
     const i = await store.load(slug); // as it is now: an earlier one's automations may have closed it
-    (i as unknown as Record<string, string | null>)[name] = await checked(i, name, given);
+    if (name === "tag") i.tags = tags.changed(i.tags, tags.changesOf(given));
+    else (i as unknown as Record<string, string | null>)[name] = await checked(i, name, given);
     // An issue with no team takes its project's, as a Linear issue is in one of its project's teams.
     if (name === "project" && i.project && !i.team) i.team = (await projects.load(i.project)).team;
+    // A team or a project is the tag that replaces it (tags.ts).
+    if (name === "team" || name === "project") i.tags = tags.changed(i.tags, { project: i.team, epic: i.project });
     for (const other of await store.save(i)) closed.add(other);
     if (i.slug !== slug) moved[slug] = i.slug;
   }

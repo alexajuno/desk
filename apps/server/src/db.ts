@@ -61,6 +61,7 @@ create table if not exists issues (
   project text, -- Linear's, since 20 Oct (projects.ts), as its team is what its project was before
   milestone text,
   due text, -- a day, 2026-11-08: its due date, Linear's
+  tags json, -- {key: value}, as {"project": "muse"} (tags.ts)
   folder text,
   link text,
   landing text,
@@ -358,11 +359,21 @@ create trigger ${table}_changed after update on ${table} when ${columns.map((c) 
 const ADDED: [table: string, column: string, kind: string][] = [
   ["chats", "noted", "double precision"],
   ["chats", "labels", "json"],
+  ["issues", "tags", "json"],
 ];
+// Run once, as its column is added: what fills it from the columns it replaces.
+const FILLED: Record<string, string> = {
+  // An issue's team and its Linear project become its tags, project:<team> and epic:<project> (tags.ts).
+  "issues.tags": `update issues set tags = nullif((select json_group_object(k, v) from (select 'project' k, team v where team is not null
+    union all select 'epic', project where project is not null)), '{}')`,
+};
 function added(d: DatabaseSync) {
   for (const [table, column, kind] of ADDED) {
     const has = d.prepare(`select 1 from pragma_table_info('${table}') where name = ?`).get(column);
-    if (!has) d.exec(`alter table ${table} add column ${column} ${kind}`);
+    if (has) continue;
+    d.exec(`alter table ${table} add column ${column} ${kind}`);
+    const fill = FILLED[`${table}.${column}`];
+    if (fill) d.exec(fill);
   }
 }
 
