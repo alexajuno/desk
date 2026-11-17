@@ -4,17 +4,21 @@
 // An issue in progress or landing shows here, by its session ("now that the chats section display all issues, feel like
 // we don't need the in progress section anymore", the user, 19 Oct); the rest stay in Issues.
 import { observer } from "mobx-react-lite";
-import { useEffect } from "react";
+import { Fragment, useEffect } from "react";
 import { deskPath, go, Go } from "../app/nav";
 import { Bar } from "../frame/Bar";
-import type { State } from "../lib/desk";
+import { CLOSED, type State } from "../lib/desk";
 import { keyOf } from "../lib/keys";
 import { deleteChat, pinChat, renameChat } from "../sessions/live";
 import { frame, type ChatRow } from "../store/frame";
 import { issues } from "../store/issues";
-import { GLYPH, Ring, StateIcon } from "../ui/icons";
-import { openMenu, type MenuOptions } from "../ui/menu";
+import { DueChip } from "../issues/Tree";
+import { fieldMenu } from "../issues/menus";
+import { GLYPH, PrioIcon, Ring, StateIcon, TRIANGLE } from "../ui/icons";
+import { openMenu, toggled, type MenuOptions } from "../ui/menu";
 import { toast } from "../ui/toast";
+import { ui } from "../store/ui";
+import { useFolded } from "./parts";
 
 // The states of an issue being worked, whose chat has no Delete: the server's chats.ts, AT_WORK.
 const AT_WORK = new Set<State>(["running", "waiting", "landing"]);
@@ -50,11 +54,11 @@ function chatMenu(c: ChatRow, pinned: boolean, at: At) {
   ] });
 }
 
-// The keys of the chat under the mouse, as Linear's keys act on the row under it: P pins or unpins it, R renames it,
-// Delete deletes it ("del key", the user, 25 Oct), as do Backspace, as on an Inbox row, and Linear's Ctrl Delete.
-// A key the chat has no action for says why, rather than falling through to the page.
+// The keys of the chat in focus, from J and K or the mouse, as Linear's keys act on the row in focus: P pins or unpins
+// it, R renames it, Delete deletes it ("del key", the user, 25 Oct), as do Backspace, as on an Inbox row, and Linear's
+// Ctrl Delete. A key the chat has no action for says why, rather than falling through to the page.
 export function chatKey(e: KeyboardEvent): boolean {
-  const row = document.querySelector<HTMLElement>("[data-chat]:hover"), d = frame.data;
+  const row = document.querySelector<HTMLElement>(".item.focus[data-chat]"), d = frame.data;
   const c = row && d && (d.pinned.find((p) => p.session === row.dataset.chat) ?? d.chats.find((p) => p.session === row.dataset.chat));
   if (!c || e.altKey || e.shiftKey) return false;
   const k = keyOf(e), ctrl = e.ctrlKey || e.metaKey;
@@ -72,49 +76,71 @@ export function chatKey(e: KeyboardEvent): boolean {
   return true;
 }
 
-// A chat's row: its issue's state, or a ring for a chat with no issue, its title, an agent's name as a faint tag after
-// it, then on the right the Inbox's dot while its row there is unread and the chat is not working, which says it is your
-// turn (15 Nov: "currently the `in review` status is doing that job redundantly imo"). One with an issue opens the issue,
-// where its chat docks, and goes by the issue's title.
+// A chat's row is an issue's row, as the Issues list draws it ("i though this would be literally the same as issue
+// page?", the user, 17 Nov): its issue's priority and status, whose menus its icons open, the title, the due date, then
+// at the right end the Inbox's dot while its row there is unread and the chat is not working, which says it is your
+// turn, and the day it began. A chat with no issue keeps the priority's place empty and shows a ring for its status,
+// with its agent's name as a faint tag after its title. One with an issue opens the issue, where its chat docks. J, K
+// and the mouse put it in focus, and Enter opens it (Frame.tsx).
 const ChatItem = observer(function ChatItem({ c, pinned }: { c: ChatRow; pinned: boolean }) {
   const unread = issues.inbox.get(c.session)?.read === null;
+  const i = c.issue ? issues.bySlug.get(c.issue.slug) : undefined, state = i?.state ?? c.issue?.state;
+  const icon = (field: "priority" | "state", value: string) => (e: React.MouseEvent) => {
+    e.preventDefault(); // the row is a link
+    if (c.issue && !toggled(e.currentTarget)) fieldMenu(c.issue.slug, field, value, { anchor: e.currentTarget });
+  };
   return (
     <li>
-      <Go className="item chat-item" to={c.issue ? `/issue/${c.issue.slug}` : `/sessions/${c.session}`} data-chat={c.session}
-        title={c.working ? "Working" : unread ? "Said something you have not read" : undefined}
-        onContextMenu={(e) => { e.preventDefault(); chatMenu(c, pinned, { x: e.clientX, y: e.clientY }); }}>
-        <span className="icon">{c.issue ? <StateIcon state={issues.bySlug.get(c.issue.slug)?.state ?? c.issue.state} /> : <Ring />}</span>
+      <Go className={`item chat-item${ui.focused === c.session ? " focus" : ""}`} to={c.issue ? `/issue/${c.issue.slug}` : `/sessions/${c.session}`}
+        data-chat={c.session} data-key={c.session} onMouseMove={() => { if (ui.focused !== c.session) ui.focus(c.session, true); }}
+        onContextMenu={(e) => { e.preventDefault(); ui.focus(c.session); chatMenu(c, pinned, { x: e.clientX, y: e.clientY }); }}>
+        {c.issue
+          ? <span className="icon" title="Change priority" onClick={icon("priority", i?.priority ?? "none")}><PrioIcon level={i?.priority ?? "none"} /></span>
+          : <span className="icon blank" />}
+        {state
+          ? <span className="icon" title="Change status" onClick={icon("state", state)}><StateIcon state={state} /></span>
+          : <span className="icon blank"><Ring /></span>}
         <span className="title">{c.title}</span>
         {c.agent && <span className="agent-tag">{c.agent}</span>}
+        {i?.due && <DueChip due={i.due} closed={CLOSED.includes(i.state)} />}
         <span className="spacer" />
-        {!c.working && unread && <span className="unread" aria-label="Unread" />}
+        {!c.working && unread && <span className="unread" title="Said something you have not read" />}
+        {c.created_short && <span className="date">{c.created_short}</span>}
       </Go>
     </li>
   );
 });
 
-function Section({ name, rows, pinned }: { name: string; rows: ChatRow[]; pinned: boolean }) {
-  if (!rows.length) return null;
-  return (
-    <>
-      <div className="group">{name}<span className="count">{rows.length}</span></div>
-      <ul className="tree">{rows.map((c) => <ChatItem key={c.session} c={c} pinned={pinned} />)}</ul>
-    </>
-  );
-}
-
+// The rows, under Linear's group headers only once something is pinned: Pinned, then Recent, each folding as an Issues
+// group does. With nothing pinned the list stands alone, since a header would only repeat the page's name.
 export const ChatsPage = observer(function ChatsPage() {
   useEffect(() => { document.title = "Chats · desk"; }, []);
   const d = frame.data;
+  const groups = d ? [{ value: "pinned", label: "Pinned", rows: d.pinned }, { value: "recent", label: "Recent", rows: d.chats }].filter((g) => g.rows.length) : [];
+  const { shut, toggle } = useFolded("/chats", groups.map((g) => g.value));
+  const headed = Boolean(d?.pinned.length);
   return (
     <>
       <Bar crumb={<span className="bar-title">Chats</span>} />
       <div className="scroll">
-        <div className="issue-list chats-list">
-          {d && <Section name="Pinned" rows={d.pinned} pinned />}
-          {d && <Section name="Chats" rows={d.chats} pinned={false} />}
-          {d && !d.pinned.length && !d.chats.length && <p className="muted list-empty">No chats in hand.</p>}
-        </div>
+        <div className="page"><div className="issue-list">
+          {groups.map((g) => {
+            const folded = headed && shut.includes(g.value);
+            return (
+              <Fragment key={g.value}>
+                {headed && (
+                  <div className={`group${folded ? " collapsed" : ""}`} data-group={g.value}>
+                    <button className="group-toggle" type="button" aria-label="Collapse group" aria-expanded={!folded}
+                      onClick={(e) => toggle(g.value, e.altKey, e.currentTarget)}>{TRIANGLE}</button>
+                    {g.label}<span className="count">{g.rows.length}</span>
+                  </div>
+                )}
+                <ul className="tree">{g.rows.map((c) => <ChatItem key={c.session} c={c} pinned={g.value === "pinned"} />)}</ul>
+              </Fragment>
+            );
+          })}
+          {d && !groups.length && <p className="muted list-empty">No chats in hand.</p>}
+        </div></div>
       </div>
     </>
   );

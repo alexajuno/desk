@@ -9,6 +9,7 @@ import { onReload } from "./ui";
 // A session as the sidebar lists it.
 export interface ChatRow {
   session: string; title: string; issue: { slug: string; state: State } | null; working: boolean;
+  created_short?: string; // when it began
   agent?: string; // an agent's chat with no issue: its agent
 }
 

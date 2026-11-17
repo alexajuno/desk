@@ -149,7 +149,7 @@ function onKeyDown(e: KeyboardEvent) {
     const step = keyOf(e) === "Enter" && [...document.querySelectorAll<HTMLButtonElement>(".issue-acts .step:not(:disabled), .chat-acts .step:not(:disabled), .land-card .step:not(:disabled)")]
       .find((b) => b.checkVisibility());
     if (step) { step.click(); e.preventDefault(); }
-    // Ctrl ⌫ on the sidebar's chat under the mouse deletes it, not the issue in focus or open.
+    // Ctrl ⌫ on the chat in focus, on Chats, deletes it, not the issue open.
     else if (chatKey(e)) e.preventDefault();
     // Out of its composer, which keeps Ctrl U and Ctrl D its own (Dock).
     else if ((key === "d" || key === "u") && halfPage(key === "d" ? 1 : -1)) e.preventDefault();
@@ -187,7 +187,7 @@ function onKeyDown(e: KeyboardEvent) {
     return;
   }
   if (key === "o" && !e.shiftKey) { oPressed = Date.now(); return; }
-  // P, R and Delete on the sidebar's chat under the mouse pin, rename and delete it, before any row in focus.
+  // P, R and Delete on the chat in focus, on Chats, pin, rename and delete it.
   if (chatKey(e)) { e.preventDefault(); return; }
   // ] on an issue's chat in the middle: its details, under its head.
   if (detailsKey(e)) { e.preventDefault(); return; }
