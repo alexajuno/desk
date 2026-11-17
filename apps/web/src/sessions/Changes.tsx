@@ -7,18 +7,18 @@
 // deleted, and the counts in green and red.
 import { compareStructural, observable, reaction, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { usePage } from "../api/page";
 import type { PlanStep } from "../issues/Steps";
 import { dock } from "../store/dock";
-import { GLYPH } from "../ui/icons";
+import { CHEVRON, GLYPH } from "../ui/icons";
 import { openMenu, toggled, type MenuItem } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { ask, ReviewBar, ThreadRow, threadsOn, toSession } from "./Threads";
 
 type Line = [kind: " " | "+" | "-", old: number | null, now: number | null, text: string];
 // A file's length is how many lines it has at the step's commit (changes.ts), there when its hidden lines can open.
-type FileDiff = { path: string; was?: string; blob?: string; added: number; deleted: number; binary?: true; cut?: true; length?: number; hunks: { header: string; lines: Line[] }[] };
+type FileDiff = { path: string; was?: string; blob?: string; gone?: true; added: number; deleted: number; binary?: true; cut?: true; length?: number; hunks: { header: string; lines: Line[] }[] };
 export type StepDiff = { place: string; title: string; state: PlanStep["state"]; note?: string; commit: string; added: number; deleted: number; files: FileDiff[] };
 
 // A file with more changed lines than this starts folded, so one big file doesn't bury the rest.
@@ -29,9 +29,8 @@ const MORE_LINES = 20;
 // pnpm-lock.yaml, has 3,799 (step 1.3, 4 Nov).
 const WHOLE_LINES = 5000;
 
-// The whole branch's diff, each file once with the places of the steps that touched it (changes.ts, wholeOf).
-type WholeFile = FileDiff & { steps?: string[] };
-type WholeDiff = { base: string; commit: string; added: number; deleted: number; files: WholeFile[] };
+// The whole branch's diff, each file once (changes.ts, wholeOf).
+type WholeDiff = { base: string; commit: string; added: number; deleted: number; files: FileDiff[] };
 
 // What the page reads: each step's diff, the whole branch's, what changed since the commit the page asks with (since),
 // the newest commit Changes last showed (seen), and the files ticked Reviewed, each as path and blob joined by a NUL.
@@ -174,7 +173,7 @@ function viewOf(slug: string, steps: StepDiff[], since: WholeDiff | null): strin
 
 // The half on the Changes, as Linear's Diff view (step 1, 11 Nov: "oh, linear's design looks rather beautiful. clone
 // their"): a bar of pills, Files, the step filter and its arrows, and how much it changed at its right; then the file
-// list beside the files' cards, scrolling under it. "between steps, the same file can be changed... in the end, it's
+// tree beside the files' cards, each scrolling by itself. "between steps, the same file can be changed... in the end, it's
 // still require to read the whole code change" (the user, 11 Nov), so All steps shows each file once.
 export const ChangesHalf = observer(function ChangesHalf({ slug }: { slug: string }) {
   const data = useChanges(slug);
@@ -190,8 +189,9 @@ export const ChangesHalf = observer(function ChangesHalf({ slug }: { slug: strin
   if (!steps.length || !whole) return <div className="changes-half"><p className="convo-empty">No step has sent its commit yet.</p></div>;
   const view = viewOf(slug, steps, since), step = steps.find((s) => s.place === view);
   const branch = view === "since" ? since! : whole;
-  const shown = step ? { place: step.place, commit: step.commit, files: step.files as WholeFile[], added: step.added, deleted: step.deleted }
+  const shown = step ? { place: step.place, commit: step.commit, files: step.files, added: step.added, deleted: step.deleted }
     : { place: "", commit: branch.commit, files: branch.files, added: branch.added, deleted: branch.deleted };
+  const tree = treeOf(shown.files), files = filesOf(tree); // the cards in the tree's order, so the two read alike
   const done = shown.files.filter((f) => isReviewed(slug, f, reviewed)).length;
   const walk = (by: 1 | -1) => {
     const all = ["all", ...(since ? ["since"] : []), ...steps.map((s) => s.place)], at = all.indexOf(view);
@@ -213,11 +213,11 @@ export const ChangesHalf = observer(function ChangesHalf({ slug }: { slug: strin
           <Counts added={shown.added} deleted={shown.deleted} />
         </span>
       </div>
-      <div className="changes-half-scroll">
-        <div className="changes-body">
-          {listed.get() && <FileList files={shown.files} done={(f) => isReviewed(slug, f, reviewed)} />}
+      <div className="changes-body">
+        {listed.get() && <FileTree key={`${shown.commit}:${shown.place}`} tree={tree} done={(f) => isReviewed(slug, f, reviewed)} />}
+        <div className="changes-half-scroll">
           <div className="changes" data-place={shown.place}>
-            {shown.files.map((f) => (
+            {files.map((f) => (
               <FileCard key={`${shown.commit}:${f.path}`} f={f} place={shown.place} at={{ slug, commit: shown.commit, path: f.path }}
                 reviewed={isReviewed(slug, f, reviewed)} />
             ))}
@@ -237,49 +237,138 @@ const StepFilter = observer(function StepFilter({ slug, steps, since, view, step
   const items = (): MenuItem[] => [
     { label: "All steps", hint: `${steps.length} ${steps.length === 1 ? "step" : "steps"}`, current: view === "all", run: () => pick("all"), group: 0 },
     ...(since ? [{ label: "Since you last looked", hint: `${after} ${after === 1 ? "step" : "steps"}`, current: view === "since", run: () => pick("since"), group: 0 }] : []),
-    ...steps.map((s) => ({ label: `${s.place}  ${s.title}`, hint: `+${s.added} −${s.deleted}`, current: view === s.place,
+    ...steps.map((s) => ({ label: s.title, hint: `+${s.added} −${s.deleted}`, current: view === s.place,
       run: () => pick(s.place), group: 1, heading: "Steps" })),
   ];
   return (
     <button type="button" className="changes-pill changes-step-pick" title="Pick a step"
       onClick={(e) => { if (!toggled(e.currentTarget)) openMenu({ anchor: e.currentTarget, items, className: "changes-steps" }); }}>
       {GLYPH.commit}
-      {step ? <><span className="change-place">{step.place}</span><span className="changes-pill-title">{step.title}</span></>
+      {step ? <span className="changes-pill-title">{step.title}</span>
         : view === "since" ? <>Since you last looked<span className="changes-pill-n">{after}</span></>
         : <>All steps<span className="changes-pill-n">{steps.length}</span></>}
     </button>
   );
 });
 
-// The files beside the cards, as Linear's list under its Files pill: a filter box, then each file's name and folder; a
-// click brings its card into view.
-const FileList = observer(function FileList({ files, done }: { files: FileDiff[]; done: (f: FileDiff) => boolean }) {
-  const [query, setQuery] = useState(""), [at, setAt] = useState<string | null>(null);
-  const q = query.trim().toLowerCase();
-  const go = (path: string) => {
-    setAt(path);
-    document.querySelector(`.changes .change-file[data-path="${CSS.escape(path)}"]`)?.scrollIntoView({ block: "start" });
+// The files beside the cards as a tree of their folders, as an editor's file tree is: "currently diff are not organized
+// in dir tree. looks at it, it's a total mess" (the user). A folder holding one folder and no file shares its row, so the
+// tree is no deeper than the branch; a plain line runs down an open folder, not the Steps tab's elbows, which on every
+// row of a long list would be noise ("plain line is good", the user). A folder whose files are all ticked Reviewed folds
+// until clicked, so what is left to read stays open. The file whose card is being read is lit, and its folder while
+// folded; a click brings a card into view.
+type Folder = { name: string; path: string; folders: Folder[]; files: FileDiff[] };
+const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true }) || (a < b ? -1 : a > b ? 1 : 0);
+
+// Folders first, then files, each by name.
+function treeOf(files: FileDiff[]): Folder {
+  const root: Folder = { name: "", path: "", folders: [], files: [] };
+  for (const f of files) {
+    const parts = f.path.split("/");
+    let at = root;
+    for (let n = 1; n < parts.length; n++) {
+      const path = parts.slice(0, n).join("/");
+      let next = at.folders.find((d) => d.path === path);
+      if (!next) at.folders.push((next = { name: parts[n - 1], path, folders: [], files: [] }));
+      at = next;
+    }
+    at.files.push(f);
+  }
+  const tidy = (d: Folder): Folder => {
+    while (d !== root && !d.files.length && d.folders.length === 1) d = { ...d.folders[0], name: `${d.name}/${d.folders[0].name}` };
+    return { ...d, folders: d.folders.map(tidy).sort((a, b) => byName(a.name, b.name)),
+      files: [...d.files].sort((a, b) => byName(baseName(a.path), baseName(b.path))) };
   };
-  return (
-    <nav className="changes-files" aria-label="Files">
-      <label className="changes-filter">{GLYPH.search}<input type="text" placeholder="Filter files…" value={query} spellCheck={false}
-        onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setQuery(""); (e.target as HTMLElement).blur(); } }} /></label>
-      {files.filter((f) => !q || f.path.toLowerCase().includes(q)).map((f) => {
-        const slash = f.path.lastIndexOf("/");
+  return tidy(root);
+}
+
+const filesOf = (d: Folder): FileDiff[] => [...d.folders.flatMap(filesOf), ...d.files];
+
+const FileTree = observer(function FileTree({ tree, done }: { tree: Folder; done: (f: FileDiff) => boolean }) {
+  const [query, setQuery] = useState(""), [at, setAt] = useState<string | null>(null);
+  const [folds, setFolds] = useState<Record<string, boolean>>({}); // folded by a click, true, or opened, false
+  const nav = useRef<HTMLElement>(null), list = useRef<HTMLDivElement>(null), chose = useRef<string | null>(null);
+  const q = query.trim().toLowerCase();
+  const shown = q ? treeOf(filesOf(tree).filter((f) => f.path.toLowerCase().includes(q))) : tree;
+  // The card being read is the last whose top has passed the top of the cards' view; once they can scroll no further,
+  // the one a click brought into view, which may never reach the top.
+  useEffect(() => {
+    const box = nav.current?.parentElement?.querySelector<HTMLElement>(".changes-half-scroll");
+    if (!box) return;
+    let frame = 0;
+    const follow = () => {
+      frame = 0;
+      const top = box.getBoundingClientRect().top + 40, end = box.scrollTop + box.clientHeight >= box.scrollHeight - 2;
+      let path: string | null = null;
+      for (const card of box.querySelectorAll<HTMLElement>(".changes > .change-file")) {
+        if (path && card.getBoundingClientRect().top > top) break;
+        path = card.dataset.path!;
+      }
+      if (end && chose.current) path = chose.current;
+      else chose.current = null;
+      setAt(path);
+    };
+    const on = () => { frame ||= requestAnimationFrame(follow); };
+    follow();
+    box.addEventListener("scroll", on, { passive: true });
+    return () => { box.removeEventListener("scroll", on); cancelAnimationFrame(frame); };
+  }, [tree]);
+  // The lit row stays in view of the list, which scrolls by itself.
+  useEffect(() => {
+    const box = list.current, row = box?.querySelector<HTMLElement>(".changes-tree-row.on");
+    if (!box || !row) return;
+    const b = box.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (r.top < b.top) box.scrollTop -= b.top - r.top + 8;
+    else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom + 8;
+  }, [at]);
+  const go = (path: string) => {
+    chose.current = path;
+    setAt(path);
+    nav.current?.parentElement?.querySelector(`.changes .change-file[data-path="${CSS.escape(path)}"]`)?.scrollIntoView({ block: "start" });
+  };
+  const rows = (d: Folder): ReactNode => (
+    <ul className="changes-tree">
+      {d.folders.map((sub) => {
+        const all = filesOf(sub), read = all.every(done);
+        const open = Boolean(q) || !(folds[sub.path] ?? read);
+        const lit = !open && all.some((f) => f.path === at);
         return (
-          <button key={f.path} type="button" className={`changes-file-row${at === f.path ? " on" : ""}${done(f) ? " reviewed" : ""}`} title={f.path} onClick={() => go(f.path)}>
-            {done(f) ? GLYPH.check : GLYPH.file}<span className="changes-file-name">{f.path.slice(slash + 1)}</span><span className="changes-file-dir">{f.path.slice(0, slash + 1)}</span>
-          </button>
+          <li key={sub.path}>
+            <button type="button" className={`changes-tree-row folder${open ? " open" : ""}${read ? " reviewed" : ""}${lit ? " on" : ""}`}
+              aria-expanded={open} title={sub.path} onClick={() => setFolds({ ...folds, [sub.path]: open })}>
+              <span className="changes-tree-icon">{CHEVRON}</span>
+              <span className="changes-tree-name">{sub.name}</span>
+              {!open && (read ? <span className="changes-tree-end read" title="All reviewed">{GLYPH.check}</span>
+                : <span className="changes-tree-end">{all.length}</span>)}
+            </button>
+            {open && rows(sub)}
+          </li>
         );
       })}
+      {d.files.map((f) => (
+        <li key={f.path}>
+          <button type="button" className={`changes-tree-row${at === f.path ? " on" : ""}${done(f) ? " reviewed" : ""}${f.gone ? " gone" : ""}`}
+            title={f.gone ? `${f.path}, deleted` : f.path} onClick={() => go(f.path)}>
+            <span className="changes-tree-icon">{done(f) ? GLYPH.check : GLYPH.file}</span>
+            <span className="changes-tree-name">{baseName(f.path)}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <nav ref={nav} className="changes-files" aria-label="Files">
+      <label className="changes-filter">{GLYPH.search}<input type="text" placeholder="Filter files…" value={query} spellCheck={false}
+        onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setQuery(""); (e.target as HTMLElement).blur(); } }} /></label>
+      <div ref={list} className="changes-tree-scroll">{rows(shown)}</div>
     </nav>
   );
 });
 
-// A file's card, as Linear's: its icon, name and folder, in All steps the steps that touched it, how much it changed,
-// then its lines.
+// A file's card, as Linear's: its icon, name and folder, how much it changed, then its lines.
 // Reviewed, as Linear's, folds the file, and unticking opens it again; a file ticked starts folded.
-const FileCard = observer(function FileCard({ f, place, at, reviewed }: { f: WholeFile; place: string; at: FileAt; reviewed: boolean }) {
+const FileCard = observer(function FileCard({ f, place, at, reviewed }: { f: FileDiff; place: string; at: FileAt; reviewed: boolean }) {
   const [open, setOpen] = useState(!reviewed && f.added + f.deleted <= OPEN_LINES);
   const runs = f.length && !f.cut ? hiddenRuns(f, f.length) : null; // none to open with no length, or past the cut
   // Whole file, on a file that hides lines and is short enough to draw at once: lit while none is hidden, by it or by
@@ -297,7 +386,6 @@ const FileCard = observer(function FileCard({ f, place, at, reviewed }: { f: Who
           {GLYPH.file}
           <span className="change-file-name">{f.path.slice(slash + 1)}</span>
           <span className="change-file-dir">{f.was ? `from ${f.was}` : f.path.slice(0, slash + 1)}</span>
-          {!place && f.steps && f.steps.length > 0 && <span className="change-file-steps" title="The steps that changed it">{f.steps.join(" · ")}</span>}
           <Counts added={f.added} deleted={f.deleted} />
         </button>
         <label className="change-reviewed" title={reviewed ? "Reviewed: untick when it needs reading again" : "Tick once you have read it"}>

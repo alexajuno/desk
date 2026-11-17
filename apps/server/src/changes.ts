@@ -12,15 +12,14 @@ export type Hunk = { header: string; lines: Line[] };
 // A file's length is how many lines it has at the step's commit, which the page needs to open the lines its hunks leave
 // out (fileAt): none for a binary file, an empty one or one the step deleted.
 // Its blob is git's id for the file as the diff leaves it, which changes whenever its text does, so a file the user ticked
-// Reviewed unticks once a later step changes it again; a deleted file has none.
-export type FileDiff = { path: string; was?: string; blob?: string; added: number; deleted: number; binary?: true; cut?: true; length?: number; hunks: Hunk[] };
+// Reviewed unticks once a later step changes it again; a deleted file has none, and is gone.
+export type FileDiff = { path: string; was?: string; blob?: string; gone?: true; added: number; deleted: number; binary?: true; cut?: true; length?: number; hunks: Hunk[] };
 export type StepDiff = { place: string; title: string; state: PlanStep["state"]; note?: string; commit: string; added: number; deleted: number; files: FileDiff[] };
 // The whole branch's diff, as Linear's Diff view and GitHub's Files changed show a pull request: from where the first step's
-// branch left main to the last step's commit, each file once with what it ends up as, however many steps touched it, and
-// the places of those steps. "between steps, the same file can be changed... in the end, it's still require to read the
-// whole code change" (the user, 11 Nov).
-export type WholeFile = FileDiff & { steps: string[] };
-export type WholeDiff = { base: string; commit: string; added: number; deleted: number; files: WholeFile[] };
+// branch left main to the last step's commit, each file once with what it ends up as, however many steps touched it.
+// "between steps, the same file can be changed... in the end, it's still require to read the whole code change" (the
+// user, 11 Nov).
+export type WholeDiff = { base: string; commit: string; added: number; deleted: number; files: FileDiff[] };
 
 // A file's hunks stop past this many lines, marked cut, so one generated file can't swamp the page.
 const MOST_LINES = 3000;
@@ -58,8 +57,7 @@ export async function wholeOf(i: Issue, steps: StepDiff[], since?: string): Prom
     for (const s of list) { if (s.commit) return s; const k = find(s.kids ?? []); if (k) return k; }
   })(all);
   const commit = steps[steps.length - 1].commit, base = since ?? first?.base ?? `${steps[0].commit}^`;
-  const files = (await between(agents.workdir(i), base, commit)).map((f) => ({ ...f,
-    steps: steps.slice(after).filter((s) => s.files.some((g) => g.path === f.path || g.path === f.was || g.was === f.path)).map((s) => s.place) }));
+  const files = await between(agents.workdir(i), base, commit);
   return { base, commit, added: sum(files, "added"), deleted: sum(files, "deleted"), files };
 }
 
@@ -129,6 +127,7 @@ export function parse(text: string): FileDiff[] {
     else if (!hunk && line.startsWith("rename to ")) file.path = line.slice(10);
     else if (!hunk && line.startsWith("+++ ") && line !== "+++ /dev/null") file.path = line.slice(6);
     else if (!hunk && line.startsWith("Binary files ")) file.binary = true;
+    else if (!hunk && line.startsWith("deleted file mode ")) file.gone = true;
     else if (!hunk && line.startsWith("index ")) {
       const blob = /^index [0-9a-f]+\.\.([0-9a-f]+)/.exec(line)?.[1];
       if (blob && !/^0+$/.test(blob)) file.blob = blob;

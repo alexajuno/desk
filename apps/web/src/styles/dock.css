@@ -150,32 +150,40 @@ button.changes-step-pick { flex: 0 1 auto; min-width: 0; max-width: 340px; }
 .changes-bar-at .diff-counts { font-size: 12px; }
 .changes-reviewed { white-space: nowrap; }
 .menu.changes-steps { width: 380px; }
-.changes-half-scroll { flex: 1; min-height: 0; overflow-y: auto; }
-.changes-body { display: flex; align-items: flex-start; gap: 12px; padding: 4px 20px 20px; }
-/* Linear's file list: a filter box, then a 28px row a file, its name and its folder in the dimmest grey, held in view
-   while the cards scroll, and left out under 700px wide. */
-.changes-files { flex: none; width: 236px; position: sticky; top: 4px; display: flex; flex-direction: column; gap: 1px; font: 450 12px var(--font); }
-.changes-filter { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; margin-bottom: 6px; border-radius: 6px;
+/* The file tree beside the cards, each scrolling by itself, so a long tree's foot can be reached while the cards stay. */
+.changes-body { flex: 1; min-height: 0; display: flex; gap: 12px; padding-left: 20px; }
+.changes-half-scroll { flex: 1; min-width: 0; overflow-y: auto; padding: 4px 20px 20px 0; }
+/* The file tree (FileTree): a filter box, then a 28px row a folder or a file, a plain line down an open folder from under
+   its chevron. Left out under 700px wide. */
+.changes-files { flex: none; width: 236px; min-height: 0; display: flex; flex-direction: column; padding: 4px 0 20px; font: 450 12px var(--font); }
+.changes-filter { flex: none; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; margin-bottom: 6px; border-radius: 6px;
                   box-shadow: 0 0 0 0.5px var(--border-2); color: var(--text-4); }
 .changes-filter input { flex: 1; min-width: 0; height: 26px; padding: 0; border: 0; background: transparent; font: inherit; color: var(--text-1); outline: none; }
-button.changes-file-row { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent;
-                          font: inherit; color: var(--text-1); text-align: left; white-space: nowrap; min-width: 0; }
-button.changes-file-row:hover { background: var(--bg-hover); }
-button.changes-file-row.on { background: var(--bg-active); }
-.changes-file-row .glyph { flex: none; color: var(--text-3); }
-.changes-file-row.reviewed .glyph { color: var(--accent); }
-.changes-file-row.reviewed .changes-file-name { color: var(--text-3); }
-.changes-file-name { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; }
-.changes-file-dir { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-4); }
+.changes-tree-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.changes-tree { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
+.changes-tree .changes-tree { margin: 1px 0 0 13px; border-left: 1px solid var(--border-2); }
+button.changes-tree-row { display: flex; align-items: center; gap: 6px; width: 100%; height: 28px; padding: 0 8px 0 6px; border: 0; border-radius: 6px;
+                          background: transparent; font: inherit; color: var(--text-1); text-align: left; white-space: nowrap; min-width: 0; }
+.changes-tree .changes-tree button.changes-tree-row { border-radius: 0 6px 6px 0; }
+button.changes-tree-row:hover { background: var(--bg-hover); }
+button.changes-tree-row.on { background: var(--bg-active); }
+.changes-tree-icon { flex: none; display: grid; place-items: center; width: 16px; height: 16px; color: var(--text-3); }
+.changes-tree-row.folder .changes-tree-icon { color: var(--text-4); }
+.changes-tree-row.folder .chev { transition: transform 0.15s ease; }
+.changes-tree-row.folder.open .chev { transform: rotate(90deg); }
+.changes-tree-row.folder .changes-tree-name { color: var(--text-2); }
+.changes-tree-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.changes-tree-end { flex: none; display: grid; color: var(--text-4); }
+.changes-tree-end.read, .changes-tree-row.reviewed:not(.folder) .changes-tree-icon { color: var(--accent); }
+.changes-tree-row.reviewed .changes-tree-name { color: var(--text-3); }
+.changes-tree-row.gone .changes-tree-name { color: var(--text-3); text-decoration: line-through; text-decoration-color: var(--text-4); }
 @container changes (max-width: 700px) { .changes-files { display: none; } }
 /* The files' cards, each one framed, one under another. */
 .changes { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-.change-place { flex: none; font: 400 12px var(--mono); color: var(--text-4); }
 .change-file { border: 0.5px solid var(--border-2); border-radius: 8px; background: var(--bg-panel); overflow: hidden; scroll-margin-top: 4px; }
 .change-file-head { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; border: 0; border-radius: 0;
                     background: transparent; text-align: left; color: var(--text-2); }
 .change-file-head .glyph { flex: none; color: var(--text-3); }
-.change-file-steps { flex: none; font: 400 11px var(--mono); color: var(--text-4); }
 /* a file: its name, then its folder in the quiet grey, as Linear's file rows are (11px, measured 28 Oct) */
 .change-file-head { height: 36px; padding: 0; font: 450 12px var(--font); background: var(--bg-raised); }
 .change-file.open > .change-file-head, .change-file:has(> table, > .change-quiet) > .change-file-head { border-bottom: 0.5px solid var(--border-2); }
