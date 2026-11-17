@@ -9,10 +9,10 @@ import { markInputRule } from "@tiptap/core";
 import { Code as TiptapCode } from "@tiptap/extension-code";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 
-const BOUNDARY = [" ", "\t", "(", '"', "'", "[", "￼", "-", "/"];
+const BOUNDARY = [" ", "\t", "(", '"', "'", "[", "\uFFFC", "-", "/"];
 
 // `code` ending at the caret, after a boundary or the line's start.
-const CLOSED = /(?:^|[ \t("'[￼\-/])(`(?! )([^`\r\n\f]*[^`\s])`)$/;
+const CLOSED = /(?:^|[ \t("'[\uFFFC\-/])(`(?! )([^`\r\n\f]*[^`\s])`)$/;
 
 export const Code = TiptapCode.extend({
   addInputRules() {
@@ -36,11 +36,12 @@ export const Code = TiptapCode.extend({
           // The opening backtick typed before text whose closing one is already there: the text becomes code, the
           // closing backtick goes, and the opening one is never inserted.
           handleTextInput(view, from, to, text) {
-            const { state } = view, { $from } = state.selection;
-            if (text !== "`" || from !== to || $from.parent.type.spec.code || code.isInSet(state.storedMarks ?? $from.marks())) return false;
-            const before = $from.parentOffset ? $from.parent.textBetween($from.parentOffset - 1, $from.parentOffset, undefined, "￼") : "";
+            // `from`, not the selection, which lags the caret by a selectionchange when keys come in a burst.
+            const { state } = view, $from = state.doc.resolve(from);
+            if (text !== "`" || from !== to || $from.parent.type.spec.code || code.isInSet($from.marks())) return false;
+            const before = $from.parentOffset ? $from.parent.textBetween($from.parentOffset - 1, $from.parentOffset, undefined, "\uFFFC") : "";
             if (before && !BOUNDARY.includes(before)) return false;
-            const after = $from.parent.textBetween($from.parentOffset, $from.parent.content.size, "\n", "￼");
+            const after = $from.parent.textBetween($from.parentOffset, $from.parent.content.size, "\n", "\uFFFC");
             const close = after.indexOf("`"), inner = after.slice(0, close);
             if (close <= 0 || /[\r\n\f]/.test(inner) || /\s$/.test(inner)) return false;
             const end = from + close;
