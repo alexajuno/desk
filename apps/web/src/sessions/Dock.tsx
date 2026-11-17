@@ -847,6 +847,8 @@ const Steps = observer(function Steps({ s, items, running, live: isLive, details
   const [opened, setOpened] = useState<boolean | null>(null); // what a click chose, which outlasts the setting
   const open = opened ?? details;
   const setOpen = (to: boolean) => setOpened(to);
+  // A shut fold still shows its subagents, as Claude Code always shows an Agent block.
+  const agents = items.filter((i) => i.t === "tool" && (i.name === "Agent" || i.name === "Task"));
   const want = opening.get(), asked = Boolean(want) && items.some((i) => i.id === want);
   useEffect(() => { if (asked) setOpened(true); }, [asked]);
   const failed = items.some((i) => i.t === "tool" && s.results.get(i.id!)?.error);
@@ -862,6 +864,11 @@ const Steps = observer(function Steps({ s, items, running, live: isLive, details
       </button>
       {!open && isLive && (now || pendingTool) && (
         <p className="steps-now">{now ? (now.kind === "thinking" ? "Thinking" : now.name ?? "Tool") : `${pendingTool!.name} ${pendingTool!.summary ?? ""}`}</p>
+      )}
+      {!open && agents.length > 0 && (
+        <div className="steps-list">
+          {agents.map((i) => <AgentStep key={i.key} s={s} item={i} result={s.results.get(i.id!)} />)}
+        </div>
       )}
       {open && (
         <div className="steps-list">
