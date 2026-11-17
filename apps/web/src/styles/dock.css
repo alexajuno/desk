@@ -720,6 +720,8 @@ button.agent-more:hover { background: none; color: var(--text-2); }
 .steps-rows .steps-rows > li { position: relative; padding-left: 10px; }
 .steps-rows .steps-rows > li::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; border-left: 1px solid var(--border-3); }
 .steps-rows .steps-rows > li:last-child::before { display: none; }
+.steps-rows .steps-rows > li.steps-lead::after { display: none; }
+.steps-lead > .steps-held { margin: 2px 8px 8px 31px; }
 .steps-rows .steps-rows > li::after { content: ""; position: absolute; left: 0; top: 0; width: 14px; height: 13px; border-left: 1px solid var(--border-3);
   border-bottom: 1px solid var(--border-3); border-bottom-left-radius: 6px; }
 .steps-row { display: flex; align-items: flex-start; gap: 9px; padding: 0 8px 0 0; border-radius: 6px; }

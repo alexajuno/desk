@@ -10,7 +10,7 @@
 // the part, above its steps. A commit opens the Changes. The line only says, since what opens the tab is in the chat's
 // head ("having these icons in composer doesn't sound valid", 1 Nov).
 import { observer } from "mobx-react-lite";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { dock } from "../store/dock";
 import { CHEVRON, StateIcon } from "../ui/icons";
 import { isDrawn, isHere, StepOpen, stepNow, stepOpenNow, type PlanStep } from "../issues/Steps";
@@ -45,8 +45,9 @@ export const StepsHalf = observer(function StepsHalf({ session, steps }: { sessi
 // now: the step being worked on that holds something to read; open: the row open under its title.
 type Rows = { session: string; now: string | null; open: string | null };
 
-function StepsRows({ steps, ...rows }: Rows & { steps: PlanStep[] }) {
-  return <ul className="steps-rows">{steps.map((s, n) => <StepsRow key={n} s={s} {...rows} />)}</ul>;
+// lead: what the part these steps are under holds, first in the tree, so that its line runs on from the part's circle.
+function StepsRows({ steps, lead, ...rows }: Rows & { steps: PlanStep[]; lead?: ReactNode }) {
+  return <ul className="steps-rows">{lead && <li className="steps-lead">{lead}</li>}{steps.map((s, n) => <StepsRow key={n} s={s} {...rows} />)}</ul>;
 }
 
 const holds = (s: PlanStep, title: string | null): boolean => (s.kids ?? []).some((k) => k.title === title || holds(k, title));
@@ -81,8 +82,8 @@ function StepsRow({ s, ...rows }: Rows & { s: PlanStep }) {
           </span>
         )}
       </div>
-      {held && <div ref={opened}><Held s={s} session={session} /></div>}
-      {kids.length > 0 && open && <StepsRows steps={kids} {...rows} />}
+      {held && !kids.length && <div ref={opened}><Held s={s} session={session} /></div>}
+      {kids.length > 0 && open && <StepsRows steps={kids} lead={held && <Held s={s} session={session} />} {...rows} />}
     </li>
   );
 }
