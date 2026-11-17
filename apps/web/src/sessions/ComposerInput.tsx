@@ -6,12 +6,12 @@
 import { Extension } from "@tiptap/core";
 import { Placeholder } from "@tiptap/extensions";
 import { Slice, type Fragment, type Node as PMNode } from "@tiptap/pm/model";
-import { type EditorState, Plugin, PluginKey, Selection } from "@tiptap/pm/state";
+import { Plugin, PluginKey, Selection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
-import { Code } from "../editor/code";
+import { Code, pasteInCode } from "../editor/code";
 
 // Lines and inline code, and nothing else: Enter sends, Shift Enter starts a new line, and **, _ and # stay as typed.
 const kit = StarterKit.configure({
@@ -19,9 +19,6 @@ const kit = StarterKit.configure({
   heading: false, horizontalRule: false, italic: false, listItem: false, listKeymap: false, link: false, orderedList: false,
   strike: false, underline: false, trailingNode: false,
 });
-
-// Code ends at its closing backtick: what is typed after it is plain, as in Slack, never more code.
-const code = Code.extend({ inclusive: false });
 
 const CODE = /`([^`\n]+)`/g;
 const isCode = (n: PMNode) => n.marks.some((m) => m.type.name === "code");
@@ -105,24 +102,6 @@ function posOf(doc: PMNode, at: number): number {
 // composer shows one, its / at half strength; not inside code.
 const SLASHED = /(^|\s)\/([\w:-]+(?:\.[\w:-]+)*)(?![\w/])/g;
 const skills = new PluginKey<DecorationSet>("composerSkills");
-const exit = new PluginKey("composerCodeExit");
-
-// A caret just past code, as after its closing backtick, would sit in the code's own text in the page, and so be drawn
-// inside its box, when no text follows the code on its line. A mark of no width there gives the browser a place
-// outside the box to put it (ProseMirror puts a caret after a widget on its left).
-function exitMark(state: EditorState) {
-  const { empty, $head } = state.selection;
-  if (!empty || !$head.nodeBefore || !isCode($head.nodeBefore) || ($head.nodeAfter && isCode($head.nodeAfter))) return null;
-  if ((state.storedMarks ?? $head.marks()).some((m) => m.type.name === "code")) return null;
-  const at = $head.pos;
-  return DecorationSet.create(state.doc, [Decoration.widget(at, () => {
-    const el = document.createElement("img");
-    el.className = "ProseMirror-separator";
-    el.alt = "";
-    return el;
-  }, { side: -1, marks: [], key: "exit" })]);
-}
-
 function skillMarks(doc: PMNode, known: Set<string> | null) {
   if (!known?.size) return DecorationSet.empty;
   const found: Decoration[] = [];
@@ -148,35 +127,8 @@ function skillMarks(doc: PMNode, known: Set<string> | null) {
 const Lines = Extension.create<{ known: () => Set<string> | null }>({
   name: "composerLines",
   addOptions: () => ({ known: () => null }),
-  // Code's end is two caret places at one place in the document, inside its box and past it, told apart by the code
-  // mark the caret carries; the browser's own arrow skips one of them, so ← and → step through both, as in Slack.
   addKeyboardShortcuts() {
-    const inCode = (state: EditorState) => (state.storedMarks ?? state.selection.$head.marks()).some((m) => m.type.name === "code");
-    const atCodeEnd = (state: EditorState) => {
-      const { empty, $head } = state.selection;
-      return empty && !!$head.nodeBefore && isCode($head.nodeBefore) && !($head.nodeAfter && isCode($head.nodeAfter));
-    };
-    return {
-      "Shift-Enter": () => this.editor.commands.splitBlock(),
-      ArrowLeft: ({ editor }) => {
-        const { state, view } = editor;
-        if (!atCodeEnd(state) || inCode(state)) return false;
-        view.dispatch(state.tr.setStoredMarks([state.schema.marks.code.create()]));
-        return true;
-      },
-      ArrowRight: ({ editor }) => {
-        const { state, view } = editor;
-        if (atCodeEnd(state) && inCode(state)) return view.dispatch(state.tr.setStoredMarks([])), true;
-        const { empty, $head } = state.selection;
-        const after = $head.nodeAfter;
-        if (!empty || !after || !isCode(after) || after.nodeSize !== 1) return false;
-        const end = state.doc.resolve($head.pos + 1);
-        if (end.nodeAfter && isCode(end.nodeAfter)) return false;
-        const tr = state.tr.setSelection(Selection.near(end));
-        view.dispatch(tr.setStoredMarks([state.schema.marks.code.create()]));
-        return true;
-      },
-    };
+    return { "Shift-Enter": () => this.editor.commands.splitBlock() };
   },
   addProseMirrorPlugins() {
     const known = this.options.known;
@@ -187,7 +139,7 @@ const Lines = Extension.create<{ known: () => Set<string> | null }>({
         apply: (tr, old, _, state) => (tr.docChanged || tr.getMeta(skills) ? skillMarks(state.doc, known()) : old),
       },
       props: { decorations: (state) => skills.getState(state) },
-    }), new Plugin({ key: exit, props: { decorations: exitMark } })];
+    })];
   },
 });
 
@@ -215,7 +167,7 @@ export function ComposerInput({ value, onChange, known, placeholder, onKey, onFi
   now.current = { onChange, onKey, onFiles, known, placeholder };
 
   const editor = useEditor({
-    extensions: [kit, code, Placeholder.configure({ placeholder: () => now.current.placeholder }), Lines.configure({ known: () => now.current.known })],
+    extensions: [kit, Code, Placeholder.configure({ placeholder: () => now.current.placeholder }), Lines.configure({ known: () => now.current.known })],
     content: toDoc(value),
     shouldRerenderOnTransaction: false,
     editorProps: {
@@ -233,6 +185,7 @@ export function ComposerInput({ value, onChange, known, placeholder, onKey, onFi
         if (files.length) return now.current.onFiles(files), true;
         const text = e.clipboardData?.getData("text/plain");
         if (!text) return false;
+        if (pasteInCode(view, text)) return true;
         const doc = view.state.schema.nodeFromJSON(toDoc(text.replace(/\r\n?/g, "\n")));
         view.dispatch(view.state.tr.replaceSelection(new Slice(doc.content, 1, 1)).scrollIntoView());
         return true;

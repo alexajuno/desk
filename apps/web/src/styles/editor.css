@@ -5,6 +5,16 @@
 .description p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--text-3); pointer-events: none; }
 .description .ProseMirror-selectednode { outline: 2px solid var(--accent); border-radius: 4px; }
 
+/* The caret at a code box's edge, drawn by editor/code.ts in place of the browser's, inside the box or outside it, as
+   Linear's style sheet draws it. */
+.ProseMirror.no-cursor { caret-color: transparent; }
+.ProseMirror:focus .fake-cursor { position: relative; z-index: 1; }
+.ProseMirror:focus .fake-cursor::after {
+  content: ""; position: absolute; inset-inline-start: 0; top: 50%; transform: translateY(-50%); height: calc(1lh - .15em);
+  border-left: 1px solid; animation: fake-cursor-blink 1s infinite;
+}
+@keyframes fake-cursor-blink { 0%, 49% { border-color: currentColor; } 50%, 100% { border-color: transparent; } }
+
 /* Sections fold from render.ts's triangle in the gutter (desk.css .sec-toggle). */
 .description .fold-head { position: relative; }
 .description .fold-head:hover .sec-toggle { color: var(--text-2); }
