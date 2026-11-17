@@ -289,7 +289,7 @@ function fakeCursor() {
       },
       handleKeyDown(view, e) {
         if (!(view.state.selection instanceof TextSelection)) return false;
-        syncCaret(view);
+        syncSelection(view);
         const code = view.state.schema.marks.code;
         switch (e.key) {
           case "`": return onBacktick(view, e, code);
@@ -308,13 +308,14 @@ function fakeCursor() {
   });
 }
 
-// The browser moved the caret for the last key, and ProseMirror reads that move at the selectionchange after it, which
-// can come after this key when keys come fast, as a held arrow's do: read it now, or this key acts on the old place.
-function syncCaret(view: EditorView) {
-  const dom = view.dom.ownerDocument.getSelection();
-  if (!dom?.focusNode || !dom.isCollapsed || !view.dom.contains(dom.focusNode)) return;
-  const pos = view.posAtDOM(dom.focusNode, dom.focusOffset);
-  if (pos !== view.state.selection.head) view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos)));
+// The browser moved the caret or the selection for the last key, and ProseMirror reads that at the selectionchange
+// after it, which can come after this key when keys come fast, as a held arrow's do: read it now, or this key acts on
+// the old place.
+function syncSelection(view: EditorView) {
+  const dom = view.dom.ownerDocument.getSelection(), { selection } = view.state;
+  if (!dom?.anchorNode || !dom.focusNode || !view.dom.contains(dom.anchorNode) || !view.dom.contains(dom.focusNode)) return;
+  const anchor = view.posAtDOM(dom.anchorNode, dom.anchorOffset), head = view.posAtDOM(dom.focusNode, dom.focusOffset);
+  if (anchor !== selection.anchor || head !== selection.head) view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, anchor, head)));
 }
 
 // A mouse button held down: the caret is the mouse's, not drawn.
