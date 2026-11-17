@@ -149,10 +149,10 @@ export const Sidebar = observer(function Sidebar() {
         <svg viewBox="0 0 16 16"><path d="M2 9h3l1 2h4l1-2h3M3 3h10l1 6v4H2V9z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" /></svg>
         Inbox{issues.unread.length > 0 && <span className="count">{issues.unread.length}</span>}
       </Go>
-      {/* Linear's My issues: every issue, of any team, with its All issues, Active and Backlog tabs. */}
+      {/* Issues: every issue, with its All issues, Active and Backlog tabs ("rename `My issues` to just `Issues`", the user, 17 Nov). */}
       <Go className={`nav-item${here === "/issues" || here.startsWith("/issues/") ? " here" : ""}`} to="/issues" title={ISSUES_TIP}>
         {ISSUES_ICON}
-        My issues
+        Issues
       </Go>
       <Fold name="Your teams" folded={folded} toggle={toggle}>
         {issues.activeTeams.map((t) => {
