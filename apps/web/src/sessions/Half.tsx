@@ -1,86 +1,69 @@
-// The right half beside the chat in the middle (store/dock.ts), each a view of it: what you read beside the chat, its issue's steps, each step's
-// diagram under its row (StepsHalf.tsx), or its issue's Changes, each step's diff (Changes.tsx). It runs the window's full height beside the chat, and
-// takes all the room the chat leaves, the chat a 480px column until its left edge is dragged ("ok. A", 2 Nov), so a
-// wider window widens only the half. It has no head of its own: the buttons in the chat's head, and Ctrl ⇧ S and Ctrl ⇧ G
-// open it on their view, switch it to theirs, and hide it ("we have two duplicated sections: the
-// terminal and browser icons and then, on right sidebar, we have terminal and browser chips", the user, 1 Nov, then
-// "yeah A" on two mockups, over the half's tabs with one button in the head). Where the dock can't give the chat 480px and the half 780px, and on a phone, it takes the chat's place, under
-// the chat's head, and the lit button of its view, or Ctrl ⇧ L, brings the chat back (frame/oneScreen.ts).
+// A tab of an issue's chat, in the chat's place under its head (store/dock.ts): its steps, each step's diagram under its
+// row (StepsHalf.tsx), its Changes, each step's diff (Changes.tsx), or the issue's page (IssueView.tsx). The head's
+// buttons pick it (Dock.tsx, ChatHead), and so do their keys: 1 to 4 out of a text box, as Linear's project page has
+// for its tabs, and Ctrl ⇧ L, Ctrl ⇧ S and Ctrl ⇧ G from the composer too.
 import { observer } from "mobx-react-lite";
-import { useCallback, type PointerEvent, type ReactNode } from "react";
-import { dock, type Half as View } from "../store/dock";
+import type { ReactNode } from "react";
+import { dock, type Tab } from "../store/dock";
 import { issues } from "../store/issues";
+import { IssueView, type IssuePageData } from "../issues/IssueView";
 import { openSession } from "./Dock";
 import { toast } from "../ui/toast";
-import { live } from "./live";
 import { ChangesHalf } from "./Changes";
 
-// The chat's issue, for its Changes.
-type Issue = { slug: string } | null;
-
-// Each view the half can show: its name and what draws it.
-const VIEWS: Record<View, { label: string; draw: (session: string, hide: () => void, issue: Issue, list: ReactNode) => ReactNode }> = {
-  steps: { label: "Steps", draw: (_, __, ___, list) => list },
-  changes: { label: "Changes", draw: (_, __, issue) => issue && <ChangesHalf slug={issue.slug} /> },
-};
+// The tabs in their order in the head, which their number keys follow; null is the chat.
+export const TABS = [null, "steps", "changes", "issue"] as const satisfies readonly (Tab | null)[];
 
 // list: the issue's steps as Dock.tsx draws them, which alone knows where each was sent in the chat.
-export const Half = observer(function Half({ session, view, issue = null, list = null }: { session: string; view: View; issue?: Issue; list?: ReactNode }) {
-  const hide = useCallback(() => dock.setHalf(session, null), [session]);
+export const Half = observer(function Half({ tab, here, list }: { tab: Tab; here: IssuePageData; list: ReactNode }) {
   return (
-    <section className="half" aria-label={VIEWS[view].label}>
-      <div className="half-grip" onPointerDown={drag} title="Drag to resize" />
-      {VIEWS[view].draw(session, hide, issue, list)}
+    <section className="half" aria-label={tab[0].toUpperCase() + tab.slice(1)}>
+      {tab === "steps" ? list ?? <p className="convo-empty">No steps yet.</p>
+        : tab === "changes" ? <ChangesHalf slug={here.issue.slug} />
+        : <div className="scroll"><IssueView data={here} inChat /></div>}
     </section>
   );
 });
 
-// Dragging the half's left edge: the chat ends where the pointer is, leaving the half at least its min-width (dock.css).
-function drag(e: PointerEvent<HTMLDivElement>) {
-  const grip = e.currentTarget, whole = grip.closest(".session-split")!.getBoundingClientRect();
-  const most = whole.width - parseFloat(getComputedStyle(grip.parentElement!).minWidth);
-  grip.setPointerCapture(e.pointerId);
-  document.documentElement.classList.add("half-dragging");
-  const move = (m: globalThis.PointerEvent) => dock.setChatWidth(Math.min(most, m.clientX - whole.left));
-  const end = () => {
-    grip.removeEventListener("pointermove", move);
-    document.documentElement.classList.remove("half-dragging");
-  };
-  grip.addEventListener("pointermove", move);
-  grip.addEventListener("lostpointercapture", end, { once: true });
-  e.preventDefault();
-}
-
-// The reply box takes the cursor once the half has gone: where the half takes the chat's place (frame/oneScreen.ts) the
-// box is display: none until React has removed the half, and a focus before that does nothing.
+// The reply box takes the cursor once the tab has gone: until React has drawn the chat again, the box is display: none,
+// and a focus then does nothing.
 function focusComposer() {
   const focus = () => document.querySelector<HTMLElement>(".dock .composer-input")?.focus();
   focus();
   requestAnimationFrame(focus);
 }
 
-// Ctrl ⇧ S, and Ctrl ⇧ G, VS Code's for its changes: the half of the chat in the middle open on its
-// issue's steps or its Changes, or hidden when it shows that one, the reply box taking the cursor back.
-// False when no chat is there, and for the steps and the Changes where their button is not in the chat's head (Dock.tsx), so that the key goes on
-// to your browser.
-export function toggleHalf(view: View): boolean {
-  if (!dock.center || !dock.session) return false;
-  if ((view === "steps" || view === "changes") && !document.querySelector(`.dock .half-btn.half-${view}`)) return false;
-  if (!live(dock.session).meta?.chat) return (toast(`Only a desk chat has a ${view}.`), true);
-  const open = dock.halves[dock.session] === view;
-  const inside = document.activeElement?.closest(".half");
-  dock.setHalf(dock.session, open ? null : view, true);
-  if (open && inside) focusComposer();
+// The chat in the middle, while its head shows the tabs, as an issue's chat's does.
+const tabbed = () => (dock.center && dock.session && document.querySelector(".dock .head-tabs") ? dock.session : null);
+
+// 1 to 4: the tab at that place, the chat taking the keys back for its scroll. False where there are no tabs, so that
+// the key goes on.
+export function tabKey(n: number): boolean {
+  const session = tabbed(), tab = TABS[n - 1];
+  if (!session || tab === undefined) return false;
+  dock.setTab(session, tab);
+  if (!tab) requestAnimationFrame(() => document.querySelector<HTMLElement>(".dock .dock-scroll")?.focus({ preventScroll: true }));
   return true;
 }
 
-// Ctrl ⇧ L: hides the half, so that the chat shows again and the reply box takes the cursor.
-// With no half open it just puts the cursor in the reply box. Where no chat is in the middle, as on a new issue's page
-// or the Issues list, it opens one: the open issue's chat, else the chat you left; an issue with neither says so. False only
-// where there is no chat to go to, so that the key goes on to your browser.
+// Ctrl ⇧ S, and Ctrl ⇧ G, VS Code's for its changes: the chat in the middle on its issue's steps or its Changes, or
+// back on the chat from that tab, the reply box taking the cursor. False where there are no tabs, so that the key goes
+// on to your browser.
+export function toggleTab(tab: Tab): boolean {
+  const session = tabbed();
+  if (!session) return false;
+  const open = dock.tabs[session] === tab;
+  dock.setTab(session, open ? null : tab);
+  if (open) focusComposer();
+  return true;
+}
+
+// Ctrl ⇧ L: the chat's own tab, the reply box taking the cursor. Where no chat is in the middle, as on a new issue's
+// page or the Issues list, it opens one: the open issue's chat, else the chat you left; an issue with neither says so.
+// False only where there is no chat to go to, so that the key goes on to your browser.
 export function showChat(): boolean {
   if (dock.center && dock.session) {
-    if (dock.halves[dock.session]) dock.setHalf(dock.session, null, true);
+    if (dock.tabs[dock.session]) dock.setTab(dock.session, null);
     focusComposer();
     return true;
   }

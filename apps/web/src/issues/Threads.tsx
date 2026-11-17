@@ -1,7 +1,7 @@
-// The threads an issue's chat follows, in its details under the chat title's ⌄, each with a switch: off stops its new
+// The threads an issue's chat follows, on the chat's Issue tab (IssueView), each with a switch: off stops its new
 // messages waking the chat, which keeps the thread, and on gives the chat those that waited, as one (the server's chats.ts,
 // setSubscribed; "it's more like, toggle to unsubscribe", "it's likely would be in the session's title dropdown", the
-// user, 5 Nov, on a thread that kept waking a chat whose job was done). Read each time the details open, and after each
+// user, 5 Nov, on a thread that kept waking a chat whose job was done). Read each time the tab opens, and after each
 // switch, so that its count of waiting messages holds.
 import { useCallback, useEffect, useState } from "react";
 import { jiraMark, slackMark } from "../ui/icons";
@@ -34,8 +34,8 @@ export function Threads({ slug }: { slug: string }) {
   };
   if (!list.length) return null;
   return (
-    <div className="details-threads">
-      <div className="details-label">Threads</div>
+    <section className="sec details-threads">
+      <div className="section-label">Threads</div>
       {list.map((t) => (
         <div className="details-thread" key={t.id}>
           <span className="details-thread-icon">{t.source === "mail" ? ENVELOPE : t.source === "jira" ? jiraMark(12) : slackMark(12)}</span>
@@ -47,6 +47,6 @@ export function Threads({ slug }: { slug: string }) {
           </label>
         </div>
       ))}
-    </div>
+    </section>
   );
 }

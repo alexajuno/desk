@@ -1,38 +1,9 @@
-// What a step holds, under its row in the list of the chat's right half (StepsHalf.tsx): its diagram and its decisions.
-// A step written as parts has its text read in the chat, and shows here the diagram of the part being read, which follows
-// the chat's scroll ("text equals to voice on the left and diagrams equals to video on the right", the user, 3 Nov; "A" on
-// two mockups, over each part's diagram beside its text in a wider chat), with its parts as pills, a click on one bringing
-// its text into view in the chat, to skip what you know ("i'll try to skip whichever part i felt like i understood").
-// Until 5 Nov it was a view of its own that took the list's place ("click into a step shows the diagram, but there is no
-// button back. and i don't think it's a good choice either", the user).
-import { observer } from "mobx-react-lite";
+// What a step with no parts holds, under its row in the chat's steps (StepsHalf.tsx): its diagram and its decisions; a
+// step written as parts shows them all there, as an issue's page does (issues/Steps.tsx, StepOpen). Until 5 Nov it was a
+// view of its own that took the list's place ("click into a step shows the diagram, but there is no button back. and i
+// don't think it's a good choice either", the user).
 import { useLayoutEffect, useRef, useState } from "react";
-import { dock, type Reading } from "../store/dock";
-import { partTitle, type PlanStep, type StepPart } from "../issues/Steps";
-import { listed, reveal } from "./ChatNav";
-
-// A pill's name: a part's title up to its colon, as "The basics" of "The basics: what a step holds", else all of it.
-const short = (p: StepPart) => partTitle(p).split(/:\s/)[0];
-
-export const StepBeside = observer(function StepBeside({ session, step }: { session: string; step: PlanStep }) {
-  const parts = step.parts ?? [], reading = dock.reading[session];
-  const now = step.title === reading?.title ? Math.min(reading.part, parts.length - 1) : 0, part = parts[now];
-  return (
-    <div className="step-half">
-      <div className="step-half-pills" role="tablist">
-        {parts.map((p, n) => (
-          <button key={n} type="button" role="tab" aria-selected={n === now} className={`step-half-pill${n === now ? " on" : ""}`} title={partTitle(p)}
-            onClick={() => bringPart(session, { title: step.title, part: n })}>
-            <span className="step-part-n">{n + 1}</span><span className="step-half-pill-name">{short(p)}</span>
-          </button>
-        ))}
-      </div>
-      <h3 className="step-half-title">{partTitle(part)}</h3>
-      {part.diagram_html ? <Pictures all={parts.map((p) => p.diagram_html)} now={now} />
-        : <p className="step-half-none">This part has no diagram.</p>}
-    </div>
-  );
-});
+import { type PlanStep } from "../issues/Steps";
 
 // A step with no parts: its diagram, then its decisions.
 export function StepHeld({ s }: { s: PlanStep }) {
@@ -44,8 +15,8 @@ export function StepHeld({ s }: { s: PlanStep }) {
   );
 }
 
-// A part's pictures, fitted to the half's width, side by side while their words still read, else one under the other, and
-// never past the size d2 drew them: a picture larger than the room ran off the half, and each came at its own scale ("the
+// A part's pictures, fitted to the list's width, side by side while their words still read, else one under the other, and
+// never past the size d2 drew them: a picture larger than the room ran off the list, and each came at its own scale ("the
 // diagram was immediately hard to be seen. the sizes are varied", the user, 3 Nov). Only the width fits, as a tall picture
 // scrolls with the list: a cap on its height took the words of 878 real pictures from 12px to 9px ("it's genuinely small",
 // the user, 5 Nov). The parts of a step share one scale, the smallest any of them needs, so that their words keep one size
@@ -107,28 +78,4 @@ function fit({ pics }: { pics: Size[] }, room: number): Fit {
   const column = (room - EDGE) / Math.max(...pics.map((p) => p.w));
   const best = row >= Math.min(READS, column) ? { scale: row, dir: "row" as const } : { scale: column, dir: "column" as const };
   return { ...best, scale: Math.max(0.05, Math.min(1, best.scale)) };
-}
-
-// A part picked in the list: its text at the top of the chat, and its diagram here, held against that scroll.
-function bringPart(session: string, reading: Reading) {
-  dock.read(session, reading, true);
-  const view = document.querySelector<HTMLElement>(".dock .dock-scroll"), at = view && listed.get(view)?.steps.get(reading.title);
-  if (!view || !at) return;
-  reveal(view, at, () => view.querySelector<HTMLElement>(`.step-sent[data-step="${CSS.escape(reading.title)}"] .step-part[data-part="${reading.part}"]`),
-    (part) => part.scrollIntoView({ block: "start", behavior: "instant" }));
-}
-
-// The part being read in the chat, from its scroll: in a step on screen, the last part whose title is above the reading
-// line, two fifths down the view, where the eye reads as it scrolls. Off any step, the part read last stays.
-export function followParts(view: HTMLElement, session: string) {
-  const box = view.getBoundingClientRect(), line = box.top + box.height * 0.4;
-  let found: Reading | null = null;
-  for (const step of view.querySelectorAll<HTMLElement>(".step-sent[data-step]")) {
-    const at = step.getBoundingClientRect();
-    if (at.bottom < box.top || at.top > box.bottom) continue;
-    for (const part of step.querySelectorAll<HTMLElement>(".step-part[data-part]")) {
-      if (part.getBoundingClientRect().top <= line) found = { title: step.dataset.step!, part: Number(part.dataset.part) };
-    }
-  }
-  if (found) dock.read(session, found);
 }

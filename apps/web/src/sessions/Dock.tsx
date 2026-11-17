@@ -1,13 +1,13 @@
 // A session's chat, in the middle of the screen, drawn as claude.ai draws a chat: replies stream in as Markdown, tool
 // steps fold under one line, questions come as buttons, and the composer queues a message while Claude works (Enter)
 // or stops it (Ctrl C). A chat opens to read, with desk's keys, unless nothing is said in it yet; I or Enter goes into
-// the composer and Esc leaves it, as vim's modes. An issue's chat shows its steps in its right half, and one line of them above the composer (StepsHalf.tsx)
-// (store/dock.ts says where each stands). Its right half, beside it, holds what Claude drives, its terminal and its
-// browser, and what you read beside the chat, a step's diagram and the issue's Changes (Half.tsx). A chat that follows a Slack or mail thread has
-// your box to it above the composer, which Reply on the thread's card opens (YourReply.tsx).
+// the composer and Esc leaves it, as vim's modes. An issue's chat has tabs in its head, its steps, its Changes and the
+// issue, each in the chat's place (Half.tsx), and one line of its steps above the composer (StepsHalf.tsx); store/dock.ts
+// says where each stands. A chat that follows a Slack or mail thread has your box to it above the composer, which Reply
+// on the thread's card opens (YourReply.tsx).
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
-import { createContext, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from "react";
+import { createContext, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { postJson, reason } from "../api/http";
@@ -15,25 +15,22 @@ import { go } from "../app/nav";
 import { splashUp, useSplash } from "../app/splash";
 import { markdown } from "../lib/markdown";
 import { seenPage, usePage } from "../api/page";
-import { HeadStatus, IssueDetails, Lands, Screens, StepButtons, Title, useStep, type IssuePageData } from "../issues/IssueView";
+import { HeadStatus, Lands, Screens, StepButtons, Title, useStep, type IssuePageData } from "../issues/IssueView";
 import { useLive as useIssueLive } from "../issues/useLive";
 import { folderMenu } from "../issues/menus";
 import { toClipboard } from "../issues/actions";
-import { dock, type Layout } from "../store/dock";
+import { dock, type Layout, type Tab } from "../store/dock";
 import { issues, type Reply as SentReply } from "../store/issues";
-import { oneScreen } from "../frame/oneScreen";
-import { CHEVRON, GLYPH, StateIcon } from "../ui/icons";
-import { isDrawn, placeOf, StepParts, type PlanStep, stepOpenNow, stepTitled } from "../issues/Steps";
+import { CHEVRON, GLYPH, ISSUES_ICON, StateIcon } from "../ui/icons";
+import { isDrawn, placeOf, StepParts, type PlanStep, stepOpenNow } from "../issues/Steps";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { CameCard, RepliedLine } from "./Came";
 import { ChatRail, FROM, listed, marksOf, NavPill, reveal, yoursIn } from "./ChatNav";
 import { ComposerInput, type ComposerBox } from "./ComposerInput";
-import { anyCommit } from "./Changes";
 import { rising } from "./glide";
 import { clock, sent, whole } from "./time";
-import { Half } from "./Half";
-import { followParts } from "./StepHalf";
+import { Half, TABS } from "./Half";
 import { StepsHalf, StepsLine } from "./StepsHalf";
 import { answeredBy, ClaudeAnswers, saidOf, YourComments } from "./ReviewCards";
 import { replyTo, YourReply } from "./YourReply";
@@ -99,19 +96,6 @@ export function arrange(session: string | null) {
   move(dock.layoutAfter(session), () => dock.arrange(session));
 }
 
-// Whether the chat in the middle is an issue's, whose details it can show.
-const hasIssue = () => dock.center && chatPage.get()?.issue.session === dock.session;
-
-// ] on an issue's chat in the middle while you read it, as [ the sidebar: its issue's details drop open under its head,
-// or fold. Its page is no view of it since 1 Nov: its step is in the head, its details drop open under it, and its Plan
-// is drawn in the chat ("for content, it's all in the chat huh", the user); its Changes are in the right half
-// since 4 Nov (Half.tsx), so Tab, 1 and 2, which walked the chat's views, have nothing to do.
-export function detailsKey(e: KeyboardEvent): boolean {
-  if (e.ctrlKey || e.metaKey || e.altKey || !hasIssue() || e.key !== "]") return false;
-  dock.setDetails(!dock.details);
-  return true;
-}
-
 export const Dock = observer(function Dock() {
   const id = dock.center ? dock.session : null;
   useLayoutEffect(() => {
@@ -160,11 +144,9 @@ const SAID_MARGIN = 16; // where a jump leaves your message, under the view's to
 const quiet = (s: LiveSession) => !s.items.length && !s.pending.length && !s.working;
 
 // A chat as the middle shows it; the Inbox draws one in its right pane too.
-// Whether a step can show what it holds in the list in the chat's right half, as only the chat in the middle can, and not
-// on a phone, where the half would take the chat's place; and which step shows there now (StepsHalf.tsx), whose diagram the
-// chat then leaves out, as one fact goes once. Any other draws its own where it was sent.
+// Whether a step sent opens its row in the chat's steps (StepsHalf.tsx), as only the chat in the middle has them.
 const phone = matchMedia("(max-width: 640px)");
-const StepSide = createContext<{ can: boolean; open: string | null }>({ can: false, open: null });
+const StepSide = createContext<{ can: boolean }>({ can: false });
 
 // Your box to a thread the chat follows sits over its composer, once Reply on its card, or Claude's draft, opened it
 // (YourReply.tsx).
@@ -184,15 +166,9 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
   // The chat in the middle, rather than the Inbox's pane showing the same chat.
   const docked = dock.center && dock.session === id;
   const page = chatPage.get(), here = m?.issue && page?.issue.slug === m.issue.slug ? page : null;
-  // The chat in the middle may have its right half open beside it, which its steps need its issue's steps for, and its
-  // Changes a step's commit.
-  const opened = docked && m?.chat ? dock.halves[id] : undefined;
-  const half = (opened === "changes" && !anyCommit(here?.plan_steps)) || (opened === "steps" && !here?.plan_steps?.length) ? undefined : opened;
-  const stepsHere = here?.plan_steps ?? [];
-  const inHalf = half === "steps" && !phone.matches ? dock.rowOpen(id, stepOpenNow(stepsHere)) : null;
-  const side = { can: Boolean(docked && m?.chat && !phone.matches), open: inHalf };
-  const beside = useRef(false); // the list follows the part being read as the chat scrolls or grows
-  beside.current = Boolean(inHalf && stepTitled(stepsHere, inHalf)?.parts?.length);
+  // The chat in the middle, an issue's, may be on another of its tabs, which then takes the chat's place (Half.tsx).
+  const tab = docked && m?.chat && here ? dock.tabs[id] : undefined;
+  const side = { can: Boolean(docked && m?.chat) };
 
   // Only the reader scrolling up lets go of the end, and coming back near it takes it again. A chat opened cold grows
   // as its pictures load, between a scroll to its end and that scroll's own event, which then finds it far from the
@@ -206,7 +182,6 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
     lastTop.current = el.scrollTop;
     const end = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
     setAway((a) => (stuck.current && end ? false : a || "quiet"));
-    if (beside.current) followParts(el, id);
   };
   // The pill takes the chat to its end. It jumps there, as a step's jump to its message
   // does (StepsHalf.tsx), and leaves the keys on the conversation as the pill goes. The messages sent so far count as
@@ -249,10 +224,7 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
   // with the window.
   useEffect(() => {
     const el = scroller.current!;
-    const keep = new ResizeObserver(() => {
-      follow();
-      if (beside.current) followParts(el, id);
-    });
+    const keep = new ResizeObserver(follow);
     keep.observe(el);
     keep.observe(el.firstElementChild!); // the conversation itself, as words stream and steps unfold
     keep.observe(el.lastElementChild!); // the foot: the composer and any question card
@@ -272,22 +244,12 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
     runInAction(() => wantsFocus.set(null));
   }, [take]);
 
-  // Where the half takes the chat's place (frame/oneScreen.ts), the half slides in from the right as it opens and the
-  // chat from the left as it closes: the chat's own slide is told by the half having just closed, and ends with it.
-  const [back, setBack] = useState(false), had = useRef(Boolean(half));
-  useLayoutEffect(() => {
-    if (had.current && !half && oneScreen()) setBack(true);
-    had.current = Boolean(half);
-  }, [half]);
-
   // The composer lies over the conversation's end, as claude.ai's does: the foot sticks to the bottom of the view, and
-  // the conversation runs on behind it (dock.css). The chat in the middle may have its right half open beside it, the
-  // chat then as wide as you dragged it (--chat-w), the half all the rest.
+  // the conversation runs on behind it (dock.css). Another tab hides the chat under its head, which keeps its place.
   return (
-    <div className="session-split" data-back={back || undefined} style={half ? ({ "--chat-w": `${dock.chatWidth}px` } as CSSProperties) : undefined}>
-      <div className="session-view" onAnimationEnd={(e) => e.animationName === "chat-back" && setBack(false)}>
+    <div className="session-split">
+      <div className="session-view">
         <ChatHead s={s} docked={docked} />
-        {here && docked && dock.details && <IssueDetails data={here} />}
         <div className="dock-scroll" ref={scrollRef} onScroll={onScroll} tabIndex={-1}>
           <div className="convo">
             {!s.loaded ? <p className="convo-empty">Connecting…</p>
@@ -311,7 +273,7 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
               </button>
             )}
             {nav === "pill" && <NavPill view={scroller} marks={marks} />}
-            {here && half !== "steps" && <StepsLine steps={here.plan_steps ?? []} />}
+            {here && <StepsLine steps={here.plan_steps ?? []} />}
             <Running s={s} />
             {here && <LandsCard data={here} inInbox={!docked} />}
             {s.asks.map((a) => <AskCard key={a.id} s={s} ask={a} />)}
@@ -321,24 +283,15 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
         </div>
         {nav === "rail" && <ChatRail view={scroller} marks={marks} />}
       </div>
-      {half && <Half session={id} view={half} issue={here && { slug: here.issue.slug }} list={half === "steps" && here ? <ChatSteps s={s} here={here} /> : null} />}
+      {tab && here && <Half tab={tab} here={here} list={tab === "steps" && here.plan_steps?.length ? <StepsHalf session={id} steps={here.plan_steps} /> : null} />}
     </div>
   );
 });
 
-// The issue's steps in the right half (StepsHalf.tsx), each drawn one bringing its latest send in the chat.
-const ChatSteps = observer(function ChatSteps({ s, here }: { s: LiveSession; here: IssuePageData }) {
-  const sends = s.results.size, steps = here.plan_steps ?? [];
-  const sent = useMemo(() => stepSends(s, here.issue.slug, steps), [s.items, sends, here.issue.slug, here.plan_steps]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <StepsHalf session={s.id} steps={steps} sent={sent} />;
-});
 
-// The chat's head: the sidebar's toggle while it is hidden, as a page's top bar has, then its issue's status and
-// title, with a ⌄ that drops the issue's details open under the head (IssueDetails), and at its right the buttons that
-// open the half beside it, the issue's steps and its Changes, then the issue's next step, Go
-// or Approve (1 Nov: "the approve button is not there, but i have to tab to issue"); the Inbox, which shows a
-// chat without its head, has its own. Where its work stands is in its steps
-// (StepsHalf.tsx). A chat with no issue is renamed in its title, and shows its folder, which only an issue's Properties would
+// The chat's head: its issue's status and title, and at its right the issue's tabs (TabButton), then the issue's next
+// step, Go or Approve (1 Nov: "the approve button is not there, but i have to tab to issue"); the Inbox, which shows a
+// chat without its head, has its own. Where its work stands is in its steps (StepsHalf.tsx). A chat with no issue is renamed in its title, and shows its folder, which only an issue's Properties would
 // show otherwise. Whether the chat works shows in the chat itself, its Working… line and its stop button (28 Oct: "the
 // header in chat interface looks kinda tight").
 const ChatHead = observer(function ChatHead({ s, docked }: { s: LiveSession; docked: boolean }) {
@@ -351,15 +304,10 @@ const ChatHead = observer(function ChatHead({ s, docked }: { s: LiveSession; doc
         {m?.chat && !m.issue ? <Title line title={m.title} save={(t) => renameChat(s.id, t)} />
           : <span>{m?.issue?.title ?? m?.title ?? ""}</span>}
         {!m?.issue && startsIn(s) && <span className="dock-folder" title={startsIn(s)}>{startsIn(s)}</span>}
-        {here && docked && (
-          <button className={`head-details${dock.details ? " open" : ""}`} type="button" aria-expanded={dock.details}
-            title={dock.details ? "Hide the issue's details  ]" : "The issue's details  ]"} onClick={() => dock.setDetails(!dock.details)}>{CHEVRON}</button>
-        )}
       </div>
-      {m?.chat && docked && (
-        <span className="head-halves">
-          {here && Boolean(here.plan_steps?.length) && <HalfButton id={s.id} view="steps" />}
-          {here && anyCommit(here.plan_steps) && <HalfButton id={s.id} view="changes" />}
+      {m?.chat && docked && here && (
+        <span className="head-tabs" role="tablist" aria-label="Views">
+          {TABS.map((tab) => <TabButton key={tab ?? "chat"} id={s.id} tab={tab} />)}
         </span>
       )}
       {here && docked && <HeadStep data={here} />}
@@ -507,14 +455,6 @@ const ContextFold = observer(function ContextFold({ page }: { page: IssuePageDat
   );
 });
 
-// Where each step's latest send is in the chat (its data-at), by the step's title, for its row in the list to bring into
-// view.
-function stepSends(s: LiveSession, slug: string, steps: PlanStep[]): Map<string, string> {
-  const sent = new Map<string, string>();
-  for (const r of rowsOf(s.items, s.results, slug)) if (r.kind === "step") sent.set(stepNamed(steps, r)?.title ?? r.title ?? `Step ${r.place}`, r.key);
-  return sent;
-}
-
 const Conversation = observer(function Conversation({ s, page, slug }: { s: LiveSession; page: IssuePageData | null; slug: string | null }) {
   const details = usePage<{ command_details: boolean }>("/api/settings").data?.command_details ?? true;
   const sends = s.results.size; // a send shows as what it sent once desk's answer to it is in
@@ -535,7 +475,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
   const newestStep = newest?.kind === "step" ? stepNamed(steps, newest) : null;
   const newestKey = newest && newestStep && isDrawn(newestStep) ? newest.key : null;
   useEffect(() => {
-    if (newestKey && newestStep && side.can) dock.showStep(s.id, newestKey, newestStep.title, stepOpenNow(steps), Boolean(newestStep.parts?.length));
+    if (newestKey && newestStep && side.can) dock.showStep(s.id, newestKey, newestStep.title, stepOpenNow(steps));
   }, [s.id, newestKey, side.can]); // eslint-disable-line react-hooks/exhaustive-deps
   // A reply streaming now: its words show as they come, its tool calls join the last fold.
   const liveSteps = s.partial.filter((b) => b.kind === "tool_use" || b.kind === "thinking");
@@ -576,7 +516,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     if (r.kind === "sent") return <Sent key={r.key} at={r.key} page={page} section={r.section} latest={n === latest[r.section]} />;
     if (r.kind === "step") {
       const step = stepNamed(steps, r);
-      return <StepSent key={r.key} at={r.key} session={s.id} step={step} top={steps[Number(r.place.split(".")[0]) - 1]?.title ?? null} num={placeOf(steps, step)} latest={latestStep.get(step?.title ?? r.place) === n} />;
+      return <StepSent key={r.key} at={r.key} step={step} top={steps[Number(r.place.split(".")[0]) - 1]?.title ?? null} num={placeOf(steps, step)} latest={latestStep.get(step?.title ?? r.place) === n} />;
     }
     if (r.kind === "note") {
       const agent = r.item.id ? s.items.find((i) => i.t === "tool" && i.id === r.item.id && (i.name === "Agent" || i.name === "Task")) : undefined;
@@ -670,22 +610,19 @@ function stepNamed(steps: PlanStep[], r: { place: string; title: string | null }
 
 // A step's diagram and its decisions under it, where its session sent them, as the step stands now: the latest send of
 // each step drawn, an earlier one a line, since desk keeps only the step's latest. The list of steps brings
-// it here, the one place a step is read in its chat. A step written as parts shows them, read from the top down, each
-// part's diagram in the list beside it while its row is open, which follows the part being read (StepHalf.tsx).
-const StepSent = observer(function StepSent({ at, session, step, top, num, latest }: { at: string; session: string; step: PlanStep | null; top: string | null; num: string | null; latest: boolean }) {
-  const side = useContext(StepSide), reading = dock.reading[session];
+// it here, the one place a step is read in its chat, its parts read from the top down. The result is read here, in the
+// chat; the steps' tab only tracks progress ("send the result directly within the chat so i don't have to open the steps
+// tab", the user, 11 Nov).
+const StepSent = observer(function StepSent({ at, step, top, num, latest }: { at: string; step: PlanStep | null; top: string | null; num: string | null; latest: boolean }) {
   const name = step?.title ?? "A step";
-  // The result is read here, in the chat; the list beside it only tracks progress ("send the result directly within the
-  // chat so i don't have to open the steps tab", the user, 11 Nov). It opens a step there only to follow its diagram.
-  const inHalf = false;
-  if (!latest || !step || !isDrawn(step) || (inHalf && !step.parts?.length)) {
-    return <p className="sent-line" data-at={at}>{GLYPH.file}{num && <span className="step-sent-num">{num}</span>}<span>{name}</span><span className="sent-when">{!latest ? "an earlier diagram, sent" : inHalf ? "beside the chat" : "sent"}</span></p>;
+  if (!latest || !step || !isDrawn(step)) {
+    return <p className="sent-line" data-at={at}>{GLYPH.file}{num && <span className="step-sent-num">{num}</span>}<span>{name}</span><span className="sent-when">{!latest ? "an earlier diagram, sent" : "sent"}</span></p>;
   }
   return (
-    <div className="sent step-sent" data-at={at} data-step={inHalf ? step.title : undefined}>
+    <div className="sent step-sent" data-at={at}>
       <div className="sent-head"><StateIcon state={step.state} />{num && <span className="step-sent-num">{num}</span>}<span>{name}</span>{top && top !== name && <span className="step-sent-where">{top}</span>}</div>
       {step.parts?.length ? (
-        <StepParts parts={step.parts} said={step.said_html} beside={inHalf} now={reading?.title === step.title ? reading.part : undefined} body="reply body" />
+        <StepParts parts={step.parts} said={step.said_html} body="reply body" />
       ) : (
         <>
           {step.diagram_html && <div className="reply body sent-body" dangerouslySetInnerHTML={{ __html: step.diagram_html }} />}
@@ -1666,23 +1603,21 @@ const Composer = observer(function Composer({ s }: { s: LiveSession }) {
   );
 });
 
-// The half's buttons in the chat's head, the only place they are, as the half has no head of its own ("yeah A", 1 Nov):
-// in an issue's chat with steps, its steps (StepsHalf.tsx), lit too on a step's diagram, which it leaves for
-// the list, then, once a step has sent its commit, its Changes. The diagram
-// has no button: the head is full ("the header in chat interface looks kinda tight", 28 Oct), and it opens from its step.
-// Each tooltip names its view and key, open or not, the lit button saying it shows ("just 'diagram' is enough when
-// it's showed", the user, 4 Nov).
-const HALF_BUTTONS = {
-  steps: { icon: GLYPH.steps, label: "Steps", key: "Ctrl ⇧ S" },
-  changes: { icon: GLYPH.changes, label: "Changes", key: "Ctrl ⇧ G" },
+// An issue's chat's tabs, icons in its head with their keys in their tooltips, the one shown lit: its own icon in the
+// chat, the steps', the Changes', and the sidebar's Issues icon for the issue ("icons like curently only, and give it
+// shortcuts probably", "we don't clone linear for this one though", the user, 17 Nov, over Linear's pills under the head).
+const TAB_BUTTONS = {
+  chat: { icon: GLYPH.chat, label: "Chat", keys: "1 or Ctrl ⇧ L" },
+  steps: { icon: GLYPH.steps, label: "Steps", keys: "2 or Ctrl ⇧ S" },
+  changes: { icon: GLYPH.changes, label: "Changes", keys: "3 or Ctrl ⇧ G" },
+  issue: { icon: ISSUES_ICON, label: "Issue", keys: "4" },
 } as const;
 
-const HalfButton = observer(function HalfButton({ id, view }: { id: string; view: keyof typeof HALF_BUTTONS }) {
-  const now = dock.halves[id], { icon, label, key } = HALF_BUTTONS[view];
-  const open = now === view;
+const TabButton = observer(function TabButton({ id, tab }: { id: string; tab: Tab | null }) {
+  const on = (dock.tabs[id] ?? null) === tab, { icon, label, keys } = TAB_BUTTONS[tab ?? "chat"];
   return (
-    <button className={`dock-btn half-btn half-${view}${open ? " on" : ""}`} type="button" title={`${label}${key && `  ${key}`}`}
-      aria-pressed={open} onClick={() => dock.setHalf(id, now === view ? null : view, true)}>{icon}</button>
+    <button className={`dock-btn half-btn half-${tab ?? "chat"}${on ? " on" : ""}`} type="button" role="tab" title={`${label}  ${keys}`}
+      aria-selected={on} onClick={() => dock.setTab(id, tab)}>{icon}</button>
   );
 });
 

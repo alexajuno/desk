@@ -1,38 +1,28 @@
 // Where a session's chat stands (the plan of "Chat in the center, the issue on the side"): whatever you work on takes
 // the middle of the screen. An issue with a chat opens as that chat, alone in the middle
 // ("all could be on a single screen", the user, 28 Oct: the plan of "Chat, plan and issue on one screen", which took
-// the sheet over the chat away; the Plan tab went on 31 Oct, for the steps, a view of the right half since 5 Nov, the Issue tab on 1 Nov,
-// for the step's button in the head and the details under it, and the Changes tab on 4 Nov, for the right half). Any
-// other page takes the middle, and the chat you left waits as a pill at the bottom right.
+// the sheet over the chat away). Any other page takes the middle, and the chat you left waits as a pill at the bottom
+// right.
 //
 //   issue page, no chat ── Plan · Start · I ──▶ chat
 //
 // The chat you left is remembered in this browser.
 //
-// Beside it, the chat in the middle may open its right half ("i want terminal on the right half side similar to claude
-// code. i'm imagining later on claude will drive both my chrome instance and terminal in the sidebar", the user, 31
-// Oct): its issue's steps, or its issue's Changes, each step's diff (the terminal went on 16 Nov),
-// each a view of the half (sessions/Half.tsx). Which chats have it open, on which view, and how wide it is, are remembered
-// in this browser. A step's diagram shows there, under its row in the list, the diagram of the part being read beside its
-// text when it is written as parts ("text equals to voice on the left and diagrams equals to video on the right", the
-// user, 3 Nov; sessions/StepHalf.tsx), and so do the Changes, beside the chat that explains them ("wanna bring the changes tab to the
-// right sidebar similar to diagrams and browser and all other things", the user, 4 Nov).
+// An issue's chat has tabs, icons at its head's right with a key each: the chat, its issue's steps, its Changes, each
+// step's diff, and the issue itself, one at a time in the chat's place (sessions/Half.tsx). They took the place of a right
+// half beside the chat, and of the issue's details dropped open under its head: "tab switching between chat and steps
+// and changes and i also wanna move issue detail there to be a tab", "a single header bar is enough already" (the user,
+// 17 Nov). Which tab each chat shows is remembered in this browser.
 import { action, computed, makeObservable, observable } from "mobx";
-import { oneScreen } from "../frame/oneScreen";
 
 export type Layout = "page" | "chat";
-// What the right half beside it shows: its issue's steps (sessions/StepsHalf.tsx), or its issue's changes, each step's diff (sessions/Changes.tsx).
-export type Half = "steps" | "changes";
-// The step part being read in a chat: the step, by its title, and the part's place in it, from 0.
-export type Reading = { title: string; part: number };
-
-// The chat's width while its right half is open beside it, a column, the half taking all the rest ("ok. A", 2 Nov, on
-// three mockups, over a Widen button and the page over the whole window), and the least a drag on the half's edge leaves it.
-export const CHAT = { start: 480, min: 360 };
+// A tab of an issue's chat other than the chat itself: its steps (sessions/StepsHalf.tsx), its changes, each step's diff
+// (sessions/Changes.tsx), or the issue's page (issues/IssueView.tsx).
+export type Tab = "steps" | "changes" | "issue";
 
 const saved = (() => {
   try {
-    return JSON.parse(localStorage.dock ?? "{}") as { session?: string; pill?: boolean; halves?: Record<string, Half>; chatWidth?: number; stepsShown?: string[] };
+    return JSON.parse(localStorage.dock ?? "{}") as { session?: string; pill?: boolean; tabs?: Record<string, Tab>; stepsShown?: string[] };
   } catch {
     return {};
   }
@@ -41,37 +31,29 @@ const saved = (() => {
 class Dock {
   session: string | null = saved.session ?? null; // the chat in the middle, or the one you left
   center = false; // a chat holds the middle now
-  details = false; // its issue's details dropped open under its head; each chat comes with them folded
   pill = saved.pill ?? false; // the chat you left, at the bottom right
-  // the chats whose right half is open, and on which view; desk has no Browser since 8 Nov and no Terminal since 16 Nov,
-  // so a saved one is dropped
-  halves: Record<string, Half> = Object.fromEntries(Object.entries(Object.fromEntries(Object.entries(saved.halves ?? {}).map(([id, half]) => [id, (half as string) === "step" ? "steps" : half]))).filter(([, half]) => (half as string) !== "browser" && (half as string) !== "terminal"));
-  chatWidth = saved.chatWidth ?? CHAT.start; // the chat's width in px while its right half is open, which gets the rest
-  reading: Record<string, Reading> = {}; // the step part being read in each chat, whose diagram its list shows
+  tabs: Record<string, Tab> = saved.tabs ?? {}; // the chats on a tab other than the chat, and which
   picked: Record<string, { title: string | null; on: string | null }> = {}; // the row you opened or closed in each chat's list, and the step being worked on then
-  private stepsShown: string[] = saved.stepsShown ?? []; // the step sends and commits that opened their chat's half
-  private held = 0; // until when a part picked in the half holds against the scroll it starts (StepHalf.tsx)
+  private stepsShown: string[] = saved.stepsShown ?? []; // the step sends that opened their row in the chat's steps
 
   constructor() {
     makeObservable(this, {
-      session: observable, center: observable, details: observable, pill: observable, halves: observable, chatWidth: observable,
-      reading: observable, picked: observable, pickRow: action, layout: computed, arrange: action, setDetails: action, dismiss: action, setHalf: action,
-      setChatWidth: action, read: action, showStep: action,
+      session: observable, center: observable, pill: observable, tabs: observable,
+      picked: observable, pickRow: action, layout: computed, arrange: action, dismiss: action, setTab: action,
+      showStep: action,
     });
   }
 
   private save() {
-    localStorage.dock = JSON.stringify({ session: this.session, pill: this.pill, halves: this.halves, chatWidth: this.chatWidth, stepsShown: this.stepsShown });
+    localStorage.dock = JSON.stringify({ session: this.session, pill: this.pill, tabs: this.tabs, stepsShown: this.stepsShown });
   }
 
   get layout(): Layout {
     return this.center ? "chat" : "page";
   }
 
-  // What the page now on screen asks for: its chat in the middle, or none. A chat that comes to the middle comes with
-  // its issue's details folded.
+  // What the page now on screen asks for: its chat in the middle, or none.
   arrange(session: string | null) {
-    if (!session || !this.center || session !== this.session) this.details = false;
     if (session) {
       this.session = session;
       this.pill = true;
@@ -85,42 +67,11 @@ class Dock {
     return session ? "chat" : "page";
   }
 
-  // Its issue's details under its head, open or folded.
-  setDetails(open: boolean) {
-    this.details = open;
-  }
-
-  // The chat's right half open on a view, or hidden. The 20 chats opened last keep theirs. One you open starts what it
-  // shows and takes the cursor as it draws (yours); one Claude opens, or one open as the page loads, leaves the cursor
-  // where you type, and only shows what runs.
-  setHalf(session: string, half: Half | null, byYou = false) {
-    const { [session]: _, ...rest } = this.halves;
-    this.halves = Object.fromEntries([...Object.entries(rest), ...(half ? [[session, half]] : [])].slice(-20));
-    this.opening = half && byYou ? session : null;
+  // The tab the chat shows, null for the chat itself. The 20 chats changed last keep theirs.
+  setTab(session: string, tab: Tab | null) {
+    const { [session]: _, ...rest } = this.tabs;
+    this.tabs = Object.fromEntries([...Object.entries(rest), ...(tab ? [[session, tab]] : [])].slice(-20));
     this.save();
-  }
-
-  private opening: string | null = null; // the chat whose half you opened, until it draws
-
-  // Whether you opened the chat's half just now, rather than Claude or the page loading; told once.
-  yours(session: string): boolean {
-    const yes = this.opening === session;
-    if (yes) this.opening = null;
-    return yes;
-  }
-
-  setChatWidth(px: number) {
-    this.chatWidth = Math.max(CHAT.min, Math.round(px));
-    this.save();
-  }
-
-  // The step part being read in the chat, as its scroll says, or as picked in its half, which then holds for a moment
-  // against the scroll that brings it into view.
-  read(session: string, reading: Reading, picked = false) {
-    if (!picked && performance.now() < this.held) return;
-    if (picked) this.held = performance.now() + 250;
-    const was = this.reading[session];
-    if (was?.title !== reading.title || was.part !== reading.part) this.reading = { ...this.reading, [session]: reading };
   }
 
   // The row open in the chat's list: the step being worked on (now), until you open or close one, or a step is sent, which
@@ -135,16 +86,12 @@ class Dock {
     this.picked = { ...this.picked, [session]: { title, on: now } };
   }
 
-  // A step sent in the chat (at, its place there), which its row in the list opens on, once for each send. One written as
-  // parts also opens a half that is hidden, as Claude's browser opens it on a tab; hidden again, it stays hidden until the
-  // next. Where the half would take the chat's place (frame/oneScreen.ts), it opens only when you press its button.
-  showStep(session: string, at: string, title: string, now: string | null, parts: boolean) {
-    if (!this.once(`${session} ${at}`)) return;
-    this.pickRow(session, title, now);
-    if (parts && !this.halves[session] && !oneScreen()) this.setHalf(session, "steps");
+  // A step sent in the chat (at, its place there), which its row in the steps opens on, once for each send.
+  showStep(session: string, at: string, title: string, now: string | null) {
+    if (this.once(`${session} ${at}`)) this.pickRow(session, title, now);
   }
 
-  // Whether this is the first time key opens its chat's half: the 50 last are kept.
+  // Whether this is the first time for key: the 50 last are kept.
   private once(key: string): boolean {
     if (this.stepsShown.includes(key)) return false;
     this.stepsShown = [...this.stepsShown, key].slice(-50);

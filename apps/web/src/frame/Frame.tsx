@@ -23,10 +23,10 @@ import { datePicker } from "../ui/datepicker";
 import { ToastHost, toast } from "../ui/toast";
 import { closeViewer, openNearest, openPicture, stepViewer, viewerOpen } from "../ui/viewer";
 import { commentKey, dropPick } from "../sessions/Changes";
-import { arrange, detailsKey, Dock, focusComposer, newSession, openSession } from "../sessions/Dock";
+import { arrange, Dock, focusComposer, newSession, openSession } from "../sessions/Dock";
 import { ease, glide, jump, letGo, LINE } from "../sessions/glide";
 import { stepMessage } from "../sessions/ChatNav";
-import { showChat, toggleHalf } from "../sessions/Half";
+import { showChat, tabKey, toggleTab } from "../sessions/Half";
 import { Catcher } from "../search/catcher";
 import { openSearch, search, SearchHost } from "../search/SearchBox";
 import { deleteReadKey, deleteRow, markAllKey, toggleRead } from "../inbox/actions";
@@ -126,9 +126,10 @@ function onKeyDown(e: KeyboardEvent) {
   // Linear's Cmd K, from a text box too: the search, with what you can do.
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.code === "KeyK") { openSearch(); e.preventDefault(); return; }
   if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.code === "KeyO") { newSession(); e.preventDefault(); return; }
-  // Ctrl ⇧ S the chat's issue's steps, beside it, and Ctrl ⇧ G, VS Code's for its changes, its issue's Changes.
-  if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyS" && toggleHalf("steps")) { e.preventDefault(); return; }
-  if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyG" && toggleHalf("changes")) { e.preventDefault(); return; }
+  // The tabs of an issue's chat, from its composer too: Ctrl ⇧ S its steps, and Ctrl ⇧ G, VS Code's for its changes, its
+  // Changes.
+  if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyS" && toggleTab("steps")) { e.preventDefault(); return; }
+  if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyG" && toggleTab("changes")) { e.preventDefault(); return; }
   if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyL" && showChat()) { e.preventDefault(); return; }
   // Ctrl End and Ctrl Home, as in Claude Code: the chat to its end or its start, from its composer too. A reply still
   // coming grows on below it, as it does under the message that asked for it (Dock).
@@ -189,8 +190,8 @@ function onKeyDown(e: KeyboardEvent) {
   if (key === "o" && !e.shiftKey) { oPressed = Date.now(); return; }
   // P, R and Delete on the chat in focus, on Chats, pin, rename and delete it.
   if (chatKey(e)) { e.preventDefault(); return; }
-  // ] on an issue's chat in the middle: its details, under its head.
-  if (detailsKey(e)) { e.preventDefault(); return; }
+  // 1 to 4: the tabs of an issue's chat, as Linear's project page has them.
+  if (/^[1-4]$/.test(e.key) && tabKey(Number(e.key))) { e.preventDefault(); return; }
   // } and {, vim's next and previous paragraph: the chat to your next or previous message (ChatNav.tsx).
   if (e.key === "{" || e.key === "}") {
     const view = chatView();

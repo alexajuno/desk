@@ -1,7 +1,7 @@
-// An issue, as its page shows it (templates/issue_view.html); the Inbox's right pane shows the same. Its actions sit in
-// a row over its Properties (Actions), and its status shows once, in Properties, where a click changes it. Open chat
-// opens the issue as its chat, in the middle, its issue in its head, and hides once the chat is open. Ctrl+Enter
-// presses the step and I opens the chat, as the buttons' tooltips say.
+// An issue, as its page shows it (templates/issue_view.html); the Inbox's right pane and its chat's Issue tab show the
+// same. Its actions sit in a row over its Properties (Actions), and its status shows once, in Properties, where a click
+// changes it. Open chat opens the issue as its chat, in the middle, its issue in its head, and hides once the chat is
+// open. Ctrl+Enter presses the step and I opens the chat, as the buttons' tooltips say.
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -10,7 +10,7 @@ import { go, Go } from "../app/nav";
 import { Threads } from "./Threads";
 import { PRIORITY_NAMES, STATE_NAMES, type Field, type IssueRow, type Priority, type State, type TreeRow } from "../lib/desk";
 import { keyOf } from "../lib/keys";
-import { fieldIcon, GLYPH, MORE_ICON, PrioIcon, StateIcon, TRIANGLE } from "../ui/icons";
+import { fieldIcon, GLYPH, PrioIcon, StateIcon, TRIANGLE } from "../ui/icons";
 import { toggled } from "../ui/menu";
 import { showFolded } from "../ui/folds";
 import { toast } from "../ui/toast";
@@ -18,7 +18,7 @@ import { reloadPages, ui } from "../store/ui";
 import { issues } from "../store/issues";
 import { copy, setField, setFolder } from "./actions";
 import { openSession } from "../sessions/Dock";
-import { actionsMenu, fieldMenu, folderMenu, waitingMenu } from "./menus";
+import { fieldMenu, folderMenu, waitingMenu } from "./menus";
 import { datePicker } from "../ui/datepicker";
 import { DueChip } from "./Tree";
 import { tagMenu } from "./tags";
@@ -133,7 +133,9 @@ export function useStep(data: IssuePageData, inInbox = false) {
 }
 
 // parents: the line of its parents over its title, where no top bar names them, as the issue's page does (IssuePage).
-export const IssueView = observer(function IssueView({ data, inInbox = false, parents = true }: { data: IssuePageData; inInbox?: boolean; parents?: boolean }) {
+// inChat: as its chat's Issue tab, which leaves out what the chat's other tabs are, its steps and Open chat, and adds the
+// threads the chat follows.
+export const IssueView = observer(function IssueView({ data, inInbox = false, parents = true, inChat = false }: { data: IssuePageData; inInbox?: boolean; parents?: boolean; inChat?: boolean }) {
   const { p, step, steps, skip, setSkip, trust, act } = useStep(data, inInbox);
 
   useLayoutEffect(() => showFolded());
@@ -163,7 +165,7 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
             </section>
           )}
           {/* Its steps, the work's map, above its document. */}
-          {data.plan_steps && data.plan_steps.length > 0 && (
+          {!inChat && data.plan_steps && data.plan_steps.length > 0 && (
             <section className="sec" data-sec="steps">
               <div className="section-label sec-head"><Fold />Steps</div>
               <div className="sec-body"><Steps steps={data.plan_steps} /></div>
@@ -182,9 +184,10 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
               <div className="sec-body"><Tree items={data.kids} /></div>
             </section>
           )}
+          {inChat && <Threads slug={p.slug} />}
         </div>
         <div className="issue-side">
-          <Actions p={p} step={step} trust={trust} act={act} />
+          <Actions p={p} step={step} trust={trust} act={act} inChat={inChat} />
           <Properties data={data} p={p} />
         </div>
       </div>
@@ -222,10 +225,10 @@ export function Screens({ slug, screens }: { slug: string; screens: Screen[] }) 
 
 // The issue's actions, in a row over its Properties, as Linear's issue has Copy issue URL and its kin: Copy link, a quiet
 // Open chat whenever the chat is not the step, and last the step, the one primary button.
-function Actions({ p, step, trust, act }: {
-  p: IssueRow; step: IssuePageData["step"]; trust: boolean; act: (action: string) => void;
+function Actions({ p, step, trust, act, inChat }: {
+  p: IssueRow; step: IssuePageData["step"]; trust: boolean; act: (action: string) => void; inChat: boolean;
 }) {
-  const session = p.session, chat = session ? () => openSession(session, p.slug) : null;
+  const session = p.session, chat = session && !inChat ? () => openSession(session, p.slug) : null;
   return (
     <div className="issue-acts">
       <button className="act" type="button" title="Copy link" onClick={() => copy(`${location.origin}/issue/${p.slug}`, "Link copied")}>{GLYPH.link}</button>
@@ -312,38 +315,6 @@ function Parents({ trail }: { trail: IssuePageData["trail"] }) {
     </div>
   );
 }
-
-// The issue's details, dropped open under its chat's head by the ⌄ beside its title, or ], pushing the chat down (the
-// user's pick from two mockups, "A", 1 Nov): its parents, its properties as chips, its sub-issues, then its session,
-// branch and date and Copy link. The rest of its page is in the chat itself.
-export const IssueDetails = observer(function IssueDetails({ data }: { data: IssuePageData }) {
-  const p = painted(data.issue);
-  return (
-    <div className="issue-details">
-      {data.trail.length > 0 && <Parents trail={data.trail} />}
-      <Chips p={p} />
-      {data.kids.length > 0 && (
-        <div className="details-kids">
-          <div className="details-label">Sub-issues{data.progress[1] > 0 && <span className="pill">{`${data.progress[0]}/${data.progress[1]} done`}</span>}</div>
-          <Tree items={data.kids} />
-        </div>
-      )}
-      <Threads slug={p.slug} />
-      <div className="details-meta">
-        {p.session && <span>Session <code>{p.session.slice(0, 8)}</code> <span className={`live ${data.live}`}>{liveWord(data, p)}</span></span>}
-        <span>Opened {p.created_short}</span>
-        {p.link && <span>Link <a href={p.link}>{p.link.split("/").pop()}</a></span>}
-        {/* Where its session said the work landed, unless that is the pull request the Link already is. */}
-        {data.landed && !(p.link && data.landed.includes(p.link)) && <span className="landed">Landed {data.landed.replace(/`/g, "")}</span>}
-        {/* and the issue's Actions, which its page has in its top bar */}
-        <span className="details-acts">
-          <button type="button" title="Copy link" onClick={() => copy(`${location.origin}/issue/${p.slug}`, "Link copied")}>{GLYPH.link}</button>
-          <button type="button" title="Actions" onClick={(e) => { if (!toggled(e.currentTarget)) actionsMenu(p, { anchor: e.currentTarget }, p.slug); }}>{MORE_ICON}</button>
-        </span>
-      </div>
-    </div>
-  );
-});
 
 const Chips = observer(function Chips({ p }: { p: IssueRow }) {
   return (

@@ -58,7 +58,7 @@
 @keyframes dock-shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
 @keyframes dock-blink { 50% { opacity: 0; } }
 
-/* its head: an issue's status and title, or a chat's title and folder, then Chat, Issue and Changes (Dock.tsx, ChatHead) */
+/* its head: an issue's status and title, or a chat's title and folder, then an issue's tabs (Dock.tsx, ChatHead) */
 .dock-head { flex: none; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px 0 14px;
              border-bottom: 1px solid var(--border-1); }
 .dock-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font: 500 13px var(--font); }
@@ -74,25 +74,7 @@
 .field-chip.head-status:hover { background: var(--btn-ghost-hover); }
 .head-status .icon { display: inline-flex; }
 .dock-folder { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 450 12px var(--font); color: var(--text-3); }
-/* the ⌄ after an issue's title, which drops its details open under the head (IssueView, IssueDetails): an icon button
-   inside a row, a 24px square with 6px corners, quiet until the mouse is on it and filled while they are open; its
-   chevron turns as the steps card's does */
-.head-details { flex: none; align-self: center; width: 24px; height: 24px; padding: 0; justify-content: center; border: 0; border-radius: 6px;
-                background: transparent; color: var(--text-3); }
-.head-details:hover { background: var(--btn-ghost-hover); color: var(--text-1); }
-.head-details.open { background: var(--bg-active); color: var(--text-1); }
-.head-details .chev { transform: rotate(90deg); transition: transform .15s; }
-.head-details.open .chev { transform: rotate(-90deg); }
-/* the details themselves, under the head and lined up with its title, pushing the chat down: its parents, its chips,
-   its sub-issues as the issue's page lists them, then its session, branch and date in the quiet grey */
-.issue-details { flex: none; display: flex; flex-direction: column; gap: 12px; max-height: 45%; overflow: auto;
-                 padding: 10px 14px 14px 41px; border-bottom: 1px solid var(--border-1); }
-.issue-details .issue-parents { margin: 0; }
-.issue-details .chips { display: flex; margin: 0; }
-.details-label { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font: 500 13px var(--font); color: var(--text-3); }
-.issue-details .tree .item { height: 32px; margin-left: -8px; padding-left: 8px; }
-.issue-details .tree .tree .item { padding-left: 10px; }
-.issue-details .tree .item .select-box { display: none; }
+/* the threads its chat follows, on its Issue tab (issues/Threads.tsx), each with its switch */
 .details-thread { display: flex; align-items: center; gap: 8px; height: 32px; }
 .details-thread-icon { flex: none; display: grid; place-items: center; width: 14px; color: var(--text-3); }
 .details-thread-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-1); }
@@ -100,17 +82,6 @@
 .details-thread-off { margin-left: auto; }
 .details-thread .switch { flex: none; margin-left: auto; }
 .details-thread-off + .switch { margin-left: 0; }
-.details-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font: 450 12px var(--font); color: var(--text-3); }
-.details-meta code, .details-meta a { color: var(--text-2); }
-/* its session's word on the session's line, not the chat's Working… line, which a bare .working is */
-.details-meta .live { display: inline; }
-.details-meta .landed { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* its Copy link and Actions: icon buttons inside a row, 24px squares with 6px corners, 4px apart */
-.details-acts { flex: none; display: flex; gap: 4px; margin-left: -8px; }
-.details-acts button { width: 24px; height: 24px; padding: 0; justify-content: center; border: 0; border-radius: 6px;
-                       background: transparent; color: var(--text-3); }
-.details-acts button:hover { background: var(--btn-ghost-hover); color: var(--text-1); }
-.details-acts svg { width: 14px; height: 14px; }
 /* the issue's next step at its right, Try then Go or Approve, filled as the issue's own row over its Properties is
    (desk.css, .issue-acts) */
 .chat-acts { flex: none; display: flex; gap: 6px; }
@@ -160,7 +131,7 @@
 .diff-added { color: var(--diff-add-text); }
 .diff-deleted { color: var(--diff-del-text); }
 
-/* The half on an issue's Changes (Changes.tsx, ChangesHalf), as Linear's Diff view: a 44px bar level with the chat's
+/* An issue's Changes, a tab of its chat (Changes.tsx, ChangesHalf), as Linear's Diff view: a 44px bar under the chat's
    head, its pills on the left (Files, the step filter, its arrows) as Linear's view tabs, how much
    the shown part changed at its right; then the file list beside the files' cards, scrolling under it. */
 .changes-half { flex: 1; min-height: 0; display: flex; flex-direction: column; container: changes / inline-size; }
@@ -182,7 +153,7 @@ button.changes-step-pick { flex: 0 1 auto; min-width: 0; max-width: 340px; }
 .changes-half-scroll { flex: 1; min-height: 0; overflow-y: auto; }
 .changes-body { display: flex; align-items: flex-start; gap: 12px; padding: 4px 20px 20px; }
 /* Linear's file list: a filter box, then a 28px row a file, its name and its folder in the dimmest grey, held in view
-   while the cards scroll, and left out of a half under 700px wide. */
+   while the cards scroll, and left out under 700px wide. */
 .changes-files { flex: none; width: 236px; position: sticky; top: 4px; display: flex; flex-direction: column; gap: 1px; font: 450 12px var(--font); }
 .changes-filter { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; margin-bottom: 6px; border-radius: 6px;
                   box-shadow: 0 0 0 0.5px var(--border-2); color: var(--text-4); }
@@ -436,9 +407,7 @@ button.msg-copy:hover { background: var(--btn-ghost-hover); color: var(--text-1)
 .step-sent .sent-body + .step-sent-said { margin-top: 12px; }
 .sent .reply.body { font-size: 14px; line-height: 22px; }
 /* A step written as parts (issues/Steps.tsx, StepParts), read from the top down, as mockup A drew it ("A", 3
-   Nov): each part its number in a small circle and its title, its text, and its diagram under it. While the chat's right
-   half shows the diagrams (StepHalf.tsx), the part being read has an accent edge and the others dim, the edge set
-   in the card's padding so the text stays where it was. */
+   Nov): each part its number in a small circle and its title, its text, and its diagram under it. */
 .step-parts { display: flex; flex-direction: column; gap: 18px; }
 .step-part-title { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; font: 500 15px/1.4 var(--font); color: var(--text-1); }
 .step-part-n { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 18px; height: 18px; border-radius: 9999px;
@@ -447,9 +416,6 @@ button.msg-copy:hover { background: var(--btn-ghost-hover); color: var(--text-1)
 .step-part-pic { margin-top: 10px; }
 .step-part-pic .d2 { margin-bottom: 0; }
 .step-part-pic .d2-row { row-gap: 12px; }
-.step-sent .step-part { margin: 0 -14px 0 -12px; padding: 2px 14px 4px 10px; border-left: 2px solid transparent; transition: opacity 0.1s, border-color 0.1s; }
-.step-sent .step-part.now { border-left-color: var(--accent); }
-.step-parts.beside:has(.now) .step-part[data-part]:not(.now) { opacity: 0.55; }
 .sent-details { margin: 10px 0 0; }
 /* the steps Approve runs, with Approve on the title line, the first thing in the chat's foot: the composer's width, its
    bottom tucked 14px under the composer's top so the two read as one block (Dock.tsx, LandsCard) */
@@ -655,8 +621,8 @@ button.agent-more:hover { background: none; color: var(--text-2); }
 .skill { color: var(--skill-text); }
 .skill-slash { opacity: 0.5; }
 .composer-foot { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
-/* Beside the right half the composer is too narrow for the model's whole name and its effort, which pushed Send past its
-   edge: the effort goes, and stays in the model's menu. */
+/* A composer under 480px is too narrow for the model's whole name and its effort, which pushed Send past its edge: the
+   effort goes, and stays in the model's menu. */
 .composer { container-type: inline-size; }
 @container (max-width: 480px) { .composer-foot .runs .effort { display: none; } }
 /* No line of key hints: each button names its keys in its tooltip, as Linear's do ("i'm familiar with it already",
@@ -729,39 +695,20 @@ button.agent-more:hover { background: none; color: var(--text-2); }
 .corner .dock-pill .dock-pill-x { flex: none; width: 24px; padding: 0; justify-content: center; opacity: 0; transition: opacity 0.1s; }
 .dock-pill:hover .dock-pill-x { opacity: 1; }
 
-/* The chat's right half (sessions/Half.tsx), beside it at the window's full height: what you read beside the chat, the issue's steps, a step's diagram or its Changes. It takes all the room the chat leaves, the chat a column of --chat-w, 480px until its edge is
-   dragged ("ok. A", 2 Nov), so a wider window widens only the half. Its left edge is a hairline, which drags. It has
-   no head: the chat's head picks and hides its view ("yeah A", 1 Nov). */
-.session-split { display: flex; height: 100%; min-height: 0; }
+/* A tab of an issue's chat other than the chat (sessions/Half.tsx), in the chat's place under the chat's head, which
+   stays; the chat keeps its place, hidden, for its own tab. */
+.session-split { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .session-split > .session-view { flex: 1; min-width: 0; }
-.session-split:has(> .half) > .session-view { flex: 0 1 var(--chat-w, 480px); min-width: 360px; } /* the chat gives way to 360 on a narrow window */
-.half { position: relative; flex: 1 1 0; min-width: 320px; min-height: 0; display: flex; flex-direction: column;
-        border-left: 0.5px solid var(--border-2); background: var(--bg-panel); }
-/* One screen at a time (frame/oneScreen.ts puts html.one-screen on where the dock can't give the chat 480px and the half
-   780px, and a phone is always so): the half takes the chat's place under the chat's head, and the lit button of its view, or Ctrl ⇧ L,
-   brings the chat back. */
-html.one-screen .session-split:has(> .half) { flex-direction: column; }
-html.one-screen .session-split:has(> .half) > .session-view { flex: none; height: auto; min-width: 0; }
-html.one-screen .session-split:has(> .half) > .session-view > :not(.dock-head) { display: none; }
-html.one-screen .session-split > .half { flex: 1; min-width: 0; border-left: 0; }
-html.one-screen .half-grip { display: none; }
-/* The slide between them: the half comes in from the right, and the chat from the left (Dock.tsx, back, set as the half
-   closes). A half switching to another view stays mounted and does not slide again. */
-html.one-screen .session-split > .half { animation: half-in 0.2s var(--dock-ease) both; }
-html.one-screen .session-split[data-back] > .session-view > :not(.dock-head) { animation: chat-back 0.2s var(--dock-ease) both; }
-@keyframes half-in { from { opacity: 0; transform: translateX(28px); } }
-@keyframes chat-back { from { opacity: 0; transform: translateX(-28px); } }
-.half-grip { position: absolute; z-index: 2; top: 0; bottom: 0; left: -4px; width: 8px; cursor: col-resize; touch-action: none; }
-.half-grip::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: var(--border-3); opacity: 0; transition: opacity 0.1s; }
-.half-grip:hover::after, .half-dragging .half-grip::after { opacity: 1; }
-.half-dragging, .half-dragging * { cursor: col-resize; user-select: none; }
-/* The steps and Changes buttons at the chat head's right (Dock.tsx, ChatHead), before the step's
-   buttons, each lit while the half shows its view, as a current control is: the only place the half is opened,
-   switched or hidden. */
-.head-halves { flex: none; display: flex; gap: 2px; }
+.session-split:has(> .half) > .session-view { flex: none; height: auto; }
+.session-split:has(> .half) > .session-view > :not(.dock-head) { display: none; }
+.half { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg-panel); }
+/* The tabs at the chat head's right (Dock.tsx, ChatHead), before the step's buttons, the one shown lit as a current
+   control is. */
+.head-tabs { flex: none; display: flex; gap: 2px; }
+.half-btn > svg { width: 16px; height: 16px; }
 .half-btn.on { background: var(--bg-active); color: var(--text-1); }
 
-/* The half on an issue's steps (StepsHalf.tsx): one list that follows the problem, a row its title with its note under it
+/* An issue's steps, a tab of its chat (StepsHalf.tsx): one list that follows the problem, a row its title with its note under it
    on a line of its own, wrapped rather than cut, its count, marks and commit at the row's end. Not measured on linear.app,
    whose sub-issues have no note: the circles and the thin line under a part are theirs, as on an issue's page. */
 .steps-half { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 8px 12px 20px; }
@@ -790,30 +737,19 @@ button.steps-row-fold:hover { background: var(--btn-ghost-hover); color: var(--t
 .steps-row-fold .chev { transition: transform 0.15s; }
 .steps-row-fold.open .chev { transform: rotate(90deg); }
 
-/* What a step holds, open under its row in the list (StepHalf.tsx): its parts as pills, as the head's view tabs, the one
-   being read filled with its number on the accent, then that part's title; or its diagram and decisions alone, its
-   pictures fitted to the half (StepHalf.tsx, Pictures). */
+/* What a step with no parts holds, open under its row in the list (StepHalf.tsx): its diagram and decisions, its
+   pictures fitted to the list's width (StepHalf.tsx, Pictures). */
 .step-half { display: flex; flex-direction: column; gap: 10px; margin: 6px 8px 10px 23px; }
-.step-half-pills { flex: none; display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 0 -6px; }
-.step-half-pill { display: flex; align-items: center; gap: 6px; height: 28px; max-width: 240px; padding: 0 10px 0 5px; border-radius: 9999px;
-                  background: transparent; font: 500 12px var(--font); color: var(--text-3); }
-.step-half-pill:hover { background: var(--btn-ghost-hover); color: var(--text-2); }
-.step-half-pill.on { background: var(--bg-tab-on); color: var(--text-1); box-shadow: 0 0 0 0.5px var(--ring-btn); }
-.step-half-pill.on .step-part-n { background: var(--accent); color: var(--on-accent); }
-.step-half-pill-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.step-half-title { flex: none; margin: 0; font: 500 13px/1.4 var(--font); color: var(--text-1); }
 .step-half-pic { overflow: hidden; display: flex; justify-content: flex-start; align-items: flex-start; }
 .body.plan-step-said.step-half-said { padding: 0; border-top: 0; }
 .step-half-pic .d2 { flex: none; margin: 0; }
 .step-half-pic .d2-row { flex-wrap: nowrap; gap: 16px; }
 .step-half-pic[data-dir="column"] .d2-row { flex-direction: column; align-items: center; }
 .step-half-pic .d2-row > .d2-pic { flex: none; max-width: none; min-width: 0; }
-.step-half-none { margin: 0; font-size: 13px; color: var(--text-4); }
 
 @media (prefers-reduced-motion: reduce) {
   .dock, .panel { transition: none; }
   .session-view, .convo > *, .ask, .running, .running-dot, .live-dot.working, .spark { animation: none; }
-  html.one-screen .session-split > .half, html.one-screen .session-split[data-back] > .session-view > :not(.dock-head) { animation: none; }
 }
 /* Inline code, in a message and in the composer alike: one fill (--code-bg), a shade off what is around it, no edge,
    and 2px of room either side, so that a letter right after it does not touch its box. */

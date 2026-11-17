@@ -1,7 +1,7 @@
 // An issue's steps, which its session sets and ticks (api.ts, PlanStep), drawn as Linear draws an issue's
 // sub-issues: a row each with the issues' own status circle, its own steps under it on a thin line, a step's note
 // and a parent's count in the quiet grey at its end, and the one being worked on filled ("similar statuses for issues i
-// suppose?", the user, 27 Oct). The issue's page shows it, and its chat a view of its right half
+// suppose?", the user, 27 Oct). The issue's page shows it, and its chat a tab of its own
 // (sessions/StepsHalf.tsx). A step its session drew opens under its row, a click away, with its diagram and its
 // decisions, or its parts: the chat shows them where they were sent ("we had all diagrams on sidebar and it can easily be viewed
 // through artifact view already", 27 Oct). The step being worked on starts open.
@@ -40,17 +40,15 @@ export function stepTitled(steps: PlanStep[], title: string): PlanStep | null {
 export const partTitle = (p: StepPart) => p.title.replace(/^\d+[.):]\s+/, "");
 
 // A step written as parts, read from the top down, as the user reads an explainer: each part its number and title,
-// its text, and its diagram under it, unless the list in the chat's right half shows the diagram of the part being read
-// beside the text (sessions/StepHalf.tsx: "text equals to voice on the left and diagrams equals to video on the right", the user,
-// 3 Nov), the part being read marked (now). Its decisions come last. body: the class its text takes where it is drawn.
-export function StepParts({ parts, said, beside = false, now, body = "body" }: { parts: StepPart[]; said?: string; beside?: boolean; now?: number; body?: string }) {
+// its text, and its diagram under it. Its decisions come last. body: the class its text takes where it is drawn.
+export function StepParts({ parts, said, body = "body" }: { parts: StepPart[]; said?: string; body?: string }) {
   return (
-    <div className={`step-parts${beside ? " beside" : ""}`}>
+    <div className="step-parts">
       {parts.map((p, n) => (
-        <section key={n} className={`step-part${beside && n === now ? " now" : ""}`} data-part={n}>
+        <section key={n} className="step-part" data-part={n}>
           <h3 className="step-part-title"><span className="step-part-n">{n + 1}</span>{partTitle(p)}</h3>
           {p.text_html && <div className={body} dangerouslySetInnerHTML={{ __html: p.text_html }} />}
-          {!beside && p.diagram_html && <div className={`${body} step-part-pic`} dangerouslySetInnerHTML={{ __html: p.diagram_html }} />}
+          {p.diagram_html && <div className={`${body} step-part-pic`} dangerouslySetInnerHTML={{ __html: p.diagram_html }} />}
         </section>
       ))}
       {said && (

@@ -1,7 +1,7 @@
-// An issue's Changes, a view of the right half beside its chat (Half.tsx): a card per build step, holding the step's
-// diff from the commit its session sent as it ticked the step (changes.ts). Until 4 Nov it took the chat's place, on a
-// tab in the chat's head, so that reading a diff hid the chat explaining it ("wanna bring the changes tab to the right
-// sidebar similar to diagrams and browser and all other things", the user, 4 Nov). "we have diff show while coding, allowing user to catches the
+// An issue's Changes, a tab of its chat (Half.tsx): a card per build step, holding the step's diff from the commit its
+// session sent as it ticked the step (changes.ts). From 4 to 17 Nov it sat beside the chat, in a right half ("wanna bring
+// the changes tab to the right sidebar similar to diagrams and browser and all other things", the user, 4 Nov), until
+// the chat's views went back to tabs in its head. "we have diff show while coding, allowing user to catches the
 // problem early" (the user, 28 Oct). The lines are drawn as Linear Diffs draws them, measured on the demo on
 // linear.app's Reviews page on 28 Oct: one number column, a tinted line with a coloured edge for what was added or
 // deleted, and the counts in green and red.
@@ -64,10 +64,6 @@ function tick(slug: string, f: FileDiff, on: boolean) {
 function see(slug: string, commit: string) {
   void fetch(`/api/page/issue/${slug}/seen`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ commit }) });
 }
-
-// Whether any of the steps carries a commit, so has a diff to show.
-export const anyCommit = (steps: (PlanStep & { commit?: string })[] | null | undefined): boolean =>
-  Boolean(steps?.some((s) => s.commit || anyCommit(s.kids)));
 
 // The commit of the last step in the list that carries one: the newest step's diff.
 export const lastCommit = (steps: (PlanStep & { commit?: string })[] | null | undefined): string | null =>
@@ -149,18 +145,18 @@ export function Counts({ added, deleted }: { added: number; deleted: number }) {
   return <span className="diff-counts"><span className="diff-added">+{added}</span><span className="diff-deleted">−{deleted}</span></span>;
 }
 
-// Which part of the branch the half shows, per issue, as Linear's Commit filter picks commits: "all", the whole branch,
+// Which part of the branch the tab shows, per issue, as Linear's Commit filter picks commits: "all", the whole branch,
 // or a step's place. Unpicked, it is the newest step while steps still run, as the one to read before saying next, and
 // the whole branch once every step is done, as the thing to approve.
 const chosen = observable.map<string, string>({}, { deep: false });
 // The file list beside the cards, which Linear's Files pill shows and hides.
 const listed = observable.box(true);
 
-// A thread's lines in Changes, from its card in the chat: the half opens on its step, and the thread scrolls into view,
+// A thread's lines in Changes, from its card in the chat: the tab opens on its step, and the thread scrolls into view,
 // opened if it was resolved (Threads.tsx).
 export function showThread(slug: string, place: string, thread: string) {
   if (!dock.session) return;
-  runInAction(() => { if (place) chosen.set(slug, place); dock.setHalf(dock.session!, "changes", true); });
+  runInAction(() => { if (place) chosen.set(slug, place); dock.setTab(dock.session!, "changes"); });
   let tries = 0;
   const look = () => {
     const row = document.querySelector<HTMLElement>(`.changes [data-thread="${thread}"]`);
