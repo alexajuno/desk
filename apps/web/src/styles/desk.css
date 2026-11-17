@@ -537,6 +537,7 @@ a.nav-label { text-decoration: none; } a.nav-label:hover, a.nav-label.here { col
 .rail-links { --rail-gap: 10px; position: relative; display: flex; flex-direction: column; gap: var(--rail-gap); }
 .rail .nav-item { width: 28px; box-sizing: border-box; padding: 0 6px; }
 .rail .nav-item.here, .rail .nav-item.here:hover { background: none; }
+.rail .nav-item.here svg { color: var(--text-1); }
 /* 4px of the page round the 28px icon, and the flare above it; it ends at the page's edge, as Sidebar.tsx draws it. */
 .rail-bridge { position: absolute; left: -6px; top: -12px; pointer-events: none;
                translate: 0 calc(var(--at) * (28px + var(--rail-gap))); transition: translate 0.18s ease; }
