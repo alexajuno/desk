@@ -11,20 +11,20 @@
 @media (max-width: 640px) {
   /* a chat's head keeps room for its title: a chat with no issue leaves its folder out (Dock.tsx, ChatHead) */
   .dock-head .dock-folder { display: none; }
-  .panel, .side-collapsed .panel, .dock, .side-collapsed .dock {
+  .panel, .dock {
     top: 0; left: 0; right: 0; bottom: var(--floor); width: auto; border: 0; border-radius: 0; box-shadow: none;
   }
 
   /* The splash (desk.css): the page's panel fills the screen above the tabs' bar, as the page will. */
-  .splash-panel, .side-collapsed .splash-panel { inset: 0 0 var(--tabs-h); border: 0; border-radius: 0; box-shadow: none; }
+  .splash-panel { inset: 0 0 var(--tabs-h); border: 0; border-radius: 0; box-shadow: none; }
   #splash::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabs-h); box-sizing: border-box;
                    border-top: 1px solid var(--border-1); background: var(--bg-panel); }
 
   /* No window bar (frame/StatusBar.tsx): the model menu shows the 5 hours and the week ("A", the user, 1 Nov). */
   :root { --status-bar-h: 0px; }
   .status-bar { display: none; }
-  /* so the Help menu's ? stays at the sidebar's foot, as before the bar (desk.css) */
-  .side-foot { display: flex; }
+  /* The tabs at the bottom take the rail's place (frame/Tabs.tsx). */
+  .rail { display: none; }
 
   .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 7; display: flex; box-sizing: border-box; height: var(--tabs-h);
           padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--border-1); background: var(--bg-panel); }

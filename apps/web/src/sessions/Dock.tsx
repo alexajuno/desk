@@ -22,8 +22,7 @@ import { toClipboard } from "../issues/actions";
 import { dock, type Layout } from "../store/dock";
 import { issues, type Reply as SentReply } from "../store/issues";
 import { oneScreen } from "../frame/oneScreen";
-import { toggleSide as toggleSidebar } from "../frame/side";
-import { CHEVRON, GLYPH, SIDE_ICON, StateIcon } from "../ui/icons";
+import { CHEVRON, GLYPH, StateIcon } from "../ui/icons";
 import { isDrawn, placeOf, StepParts, type PlanStep, stepOpenNow, stepTitled } from "../issues/Steps";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
@@ -347,7 +346,6 @@ const ChatHead = observer(function ChatHead({ s, docked }: { s: LiveSession; doc
   const page = chatPage.get(), here = m?.issue && page?.issue.slug === m.issue.slug ? page : null;
   return (
     <header className="dock-head">
-      <button className="side-icon side-toggle" type="button" title="Show sidebar  [" onClick={toggleSidebar}>{SIDE_ICON}</button>
       {here && <HeadStatus issue={here.issue} />}
       <div className="dock-title">
         {m?.chat && !m.issue ? <Title line title={m.title} save={(t) => renameChat(s.id, t)} />

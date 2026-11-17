@@ -13,9 +13,8 @@ import { frame } from "../store/frame";
 import { issues } from "../store/issues";
 import { ui } from "../store/ui";
 import { datePicker } from "../ui/datepicker";
-import { CHATS_ICON, fieldIcon, GLYPH, INBOX_ICON, ISSUES_ICON, SIDE_ICON } from "../ui/icons";
+import { CHATS_ICON, fieldIcon, GLYPH, INBOX_ICON, ISSUES_ICON } from "../ui/icons";
 import { openIssue } from "../frame/open";
-import { toggleSide } from "../frame/side";
 
 export interface Action { id: string; icon: ReactNode; label: string; hint?: string; run: () => unknown }
 export type Subject = { kind: "issue"; slug: string; title: string } | { kind: "chat"; session: string; title: string };
@@ -88,10 +87,7 @@ export function appActions(): Action[] {
     { id: "open-issue", icon: GLYPH.circle, label: "Open issue…", hint: "O then I", run: openIssue },
     { id: "go-inbox", icon: INBOX_ICON, label: "Go to inbox", hint: "G then I", run: () => go("/inbox") },
     { id: "go-issues", icon: ISSUES_ICON, label: "Go to issues", hint: "G then E", run: () => go("/issues") },
-    { id: "go-active", icon: ISSUES_ICON, label: "Go to active issues", hint: "G then A", run: () => go("/issues/active") },
-    { id: "go-backlog", icon: ISSUES_ICON, label: "Go to backlog", hint: "G then B", run: () => go("/issues/backlog") },
     { id: "go-chats", icon: CHATS_ICON, label: "Go to chats", hint: "G then C", run: () => go("/chats") },
-    { id: "sidebar", icon: SIDE_ICON, label: "Toggle sidebar", hint: "[", run: toggleSide },
     { id: "settings", icon: GLYPH.sliders, label: "Open settings", hint: "Ctrl ,", run: () => go("/settings") },
     { id: "keys", icon: GLYPH.keys, label: "Keyboard shortcuts", hint: "Ctrl /", run: () => ui.setKeys(true) },
   ];

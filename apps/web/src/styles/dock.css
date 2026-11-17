@@ -73,8 +73,6 @@
 .field-chip.head-status { flex: none; margin-left: -5px; padding: 0 5px; border-color: transparent; background: transparent; }
 .field-chip.head-status:hover { background: var(--btn-ghost-hover); }
 .head-status .icon { display: inline-flex; }
-.dock-head .side-toggle { display: none; flex: none; margin-left: -6px; }
-@media (max-width: 900px) { .dock-head .side-toggle { display: grid; } }
 .dock-folder { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 450 12px var(--font); color: var(--text-3); }
 /* the ⌄ after an issue's title, which drops its details open under the head (IssueView, IssueDetails): an icon button
    inside a row, a 24px square with 6px corners, quiet until the mouse is on it and filled while they are open; its
@@ -163,7 +161,7 @@
 .diff-deleted { color: var(--diff-del-text); }
 
 /* The half on an issue's Changes (Changes.tsx, ChangesHalf), as Linear's Diff view: a 44px bar level with the chat's
-   head, its pills on the left (Files, the step filter, its arrows) as the view tabs' (desk.css .view-bar a.tab), how much
+   head, its pills on the left (Files, the step filter, its arrows) as Linear's view tabs, how much
    the shown part changed at its right; then the file list beside the files' cards, scrolling under it. */
 .changes-half { flex: 1; min-height: 0; display: flex; flex-direction: column; container: changes / inline-size; }
 .changes-bar { flex: none; display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 20px; min-width: 0; }

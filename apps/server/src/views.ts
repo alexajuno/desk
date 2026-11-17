@@ -1,4 +1,4 @@
-// A list's view (ported from desk/views.py): Linear's Filter and Display options on desk's lists, the Issues tabs and
+// A list's view (ported from desk/views.py): Linear's Filter and Display options on desk's lists, the Issues list and
 // Sessions (linear.app/docs/filters and linear.app/docs/display-options). It says which rows the list keeps and how it
 // groups and orders them; on an issue list also which done issues come back and how sub-issues show.
 //
@@ -17,7 +17,6 @@ export interface Page {
   reverse: boolean; // offers the direction button beside Ordering
   keep: string[]; // the URL's words that are no view's
   noun: string; // what a row is, for the counts in Filter's menus
-  holds?: string[]; // the statuses its issues are in, on an Issues tab that keeps to some
 }
 
 const EMPTY = { empty: "Show empty groups" };
@@ -33,16 +32,11 @@ const ISSUE_OPTIONS = {
 };
 
 // Active and Backlog keep to their own statuses, so done issues never come back there.
-const { done: _done, ...OPEN_OPTIONS } = ISSUE_OPTIONS;
-export const ACTIVE = ["running", "waiting", "landing"];
 
 // Each page opens as it looked before views: All issues (the Backlog until 17 Oct) by priority with sub-issues under
-// their parent. The Issues tabs are Linear's: All issues, Active (being worked, or waiting on someone) and Backlog
-// (parked, not started).
+// their parent. Its Active and Backlog tabs left on 17 Nov: "i'll keep a single list of issues" (the user).
 export const PAGES: Record<string, Page> = {
   issues: { filters: ISSUE_FILTERS, options: ISSUE_OPTIONS, defaults: { layout: "list", group: "priority", order: "priority", done: "none", subs: "nested" }, switches: EMPTY, reverse: true, keep: [], noun: "issue" },
-  active: { filters: ISSUE_FILTERS, options: OPEN_OPTIONS, defaults: { layout: "list", group: "status", order: "priority", subs: "nested" }, switches: EMPTY, reverse: true, keep: [], noun: "issue", holds: ACTIVE },
-  backlog: { filters: ISSUE_FILTERS, options: OPEN_OPTIONS, defaults: { layout: "list", group: "priority", order: "priority", subs: "nested" }, switches: EMPTY, reverse: true, keep: [], noun: "issue", holds: ["backlog"] },
   // Linear's Inbox (measured on linear.app on 19 Oct): Filter's Notification type, From, Issue priority and Issue status
   // type, with desk's project tag and folder too; Display's Ordering and Show unread first; and the top
   // bar's Show unreads only. Linear's Group unreads by, Show snoozed and priority inbox have nothing to work on in desk.
@@ -235,8 +229,6 @@ const fold = (s: string) => s.toLowerCase();
 
 // The page's issues as the view shows them (views.py, build).
 export function build(view: View, pageIssues: Issue[], everyone: Map<string, Issue>): Listing {
-  const holds = spec(view).holds;
-  if (holds) pageIssues = pageIssues.filter((i) => holds.includes(i.state));
   const updatedCache = new Map<string, number>();
   const updated = (slug: string) => {
     if (!updatedCache.has(slug)) updatedCache.set(slug, store.changed(everyone.get(slug)!));
@@ -288,7 +280,7 @@ export function build(view: View, pageIssues: Issue[], everyone: Map<string, Iss
   } else if (view.group.startsWith(TAG)) {
     order = [...[...new Set(pageIssues.map((i) => value(i, view.group)))].filter((v) => v !== "none").sort(), "none"];
   } else if (view.group === "none") order = [""];
-  else order = ({ status: holds ?? store.STATES, priority: store.PRIORITIES } as Record<string, string[]>)[view.group];
+  else order = ({ status: store.STATES, priority: store.PRIORITIES } as Record<string, string[]>)[view.group];
 
   const count = (rows: Issue[]): number => rows.reduce((n, i) => n + 1 + count(kids.get(i.slug) ?? []), 0);
 
@@ -318,7 +310,7 @@ export function build(view: View, pageIssues: Issue[], everyone: Map<string, Iss
     if (name === "folder" || name.startsWith(TAG)) // the ones the list has, as Linear's menus list only those
       return ["none", ...[...new Set(base.map((i) => value(i, name)))].filter((v) => v !== "none")
         .sort((a, b) => cmp(fold(label(name, a)), fold(label(name, b))))];
-    return [...({ status: holds ?? store.STATES, priority: ["none", "urgent", "high", "medium", "low"] } as Record<string, string[]>)[name]];
+    return [...({ status: store.STATES, priority: ["none", "urgent", "high", "medium", "low"] } as Record<string, string[]>)[name]];
   };
   // Done and Dropped count all of them, since picking one brings them all back.
   const tags = [...new Set(pageIssues.flatMap((i) => Object.keys(i.tags ?? {})))].sort();

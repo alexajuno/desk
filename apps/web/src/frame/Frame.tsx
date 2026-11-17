@@ -38,7 +38,6 @@ import { noteVisit, openIssue } from "./open";
 import { chatKey } from "../lists/ChatsPage";
 import { Sidebar } from "./Sidebar";
 import { Tabs } from "./Tabs";
-import { closeSide, sideOpen, toggleSide } from "./side";
 import { dock } from "../store/dock";
 import { issues } from "../store/issues";
 import { toast as say } from "../ui/toast";
@@ -136,7 +135,6 @@ function onKeyDown(e: KeyboardEvent) {
   const view = e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && (e.key === "End" || e.key === "Home") && chatView();
   if (view) { jump(view, e.key === "End" ? view.scrollHeight : 0); e.preventDefault(); return; }
   if (e.key === "Escape" && ui.keysOpen) { ui.setKeys(false); return; }
-  if (e.key === "Escape" && sideOpen()) { closeSide(); return; } // before an issue's Esc goes back
   if (e.key === "Escape" && listView.displayOpen) { listView.setDisplay(false); return; }
   if (e.key === "Escape" && ui.selected.size && !typing(e.target)) { ui.clearSelection(); return; } // before Esc goes back
   if (e.key === "Escape" && !typing(e.target) && dropPick()) return; // lines picked in a diff, before Esc goes back
@@ -177,7 +175,7 @@ function onKeyDown(e: KeyboardEvent) {
     // Vim's G G: the chat to its start.
     if (key === "g") { const view = chatView(); if (view) jump(view, 0); return; }
     // Linear's G E, G A and G B for its Issues tabs, G I for the Inbox, and G C for Chats.
-    const to = { e: "/issues", a: "/issues/active", b: "/issues/backlog", i: "/inbox", c: "/chats" }[key];
+    const to = { e: "/issues", i: "/inbox", c: "/chats" }[key];
     if (to) go(to);
     return;
   }
@@ -289,7 +287,6 @@ function onKeyDown(e: KeyboardEvent) {
     openSearch();
     e.preventDefault();
   }
-  else if (e.key === "[") toggleSide();
   else if (e.key === "Escape") {
     if (document.querySelector(".inbox") && page()) go("/inbox");
     else if (!page() && !location.pathname.startsWith("/sessions/")) ui.focus(null); // on an issue or a chat Esc has nothing left to close, so it stays
@@ -303,9 +300,6 @@ const onBlur = () => letGo();
 function onClick(e: MouseEvent) {
   const t = e.target as Element;
   if (t.closest(".menu")) return;
-  // so Back returns to a page with it closed; the toggle that just opened it is no click outside it. Before the
-  // check below, since the router's links prevent their click's default.
-  if (sideOpen() && (t.closest(".side a") || !t.closest(".side, .side-toggle"))) closeSide();
   if (e.defaultPrevented) return;
   const hash = t.closest<HTMLAnchorElement>('a[href^="#"]');
   if (hash) unfoldTo(document.getElementById(decodeURIComponent(hash.hash.slice(1))));

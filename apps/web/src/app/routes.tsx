@@ -7,7 +7,7 @@ import { IssuePage } from "../issues/IssuePage";
 import { FilePage } from "../files/FilePage";
 import { InboxPage } from "../inbox/InboxPage";
 import { ChatsPage } from "../lists/ChatsPage";
-import { IssuesPage, TABS } from "../lists/IssuesPage";
+import { IssuesPage } from "../lists/IssuesPage";
 import { listUrl } from "../lists/useList";
 import { openSearch } from "../search/SearchBox";
 import { SettingsPage } from "../settings/SettingsPage";
@@ -35,11 +35,6 @@ function ToIssues() {
   return <Navigate to={`/issues${useLocation().search}`} replace />;
 }
 
-// An Issues tab: All issues at /issues, Active and Backlog under it.
-const tabRoute = (tab: string) => ({
-  path: tab ? `/issues/${tab}` : "/issues", element: <IssuesPage key={tab} tab={tab} />,
-  loader: at(({ request }) => listUrl(tab ? `/issues/${tab}` : "/issues", tab ? `/api/page/issues/${tab}` : "/api/page/issues", search(request))),
-});
 
 // Teams and projects left desk for tags on 17 Nov (the server's tags.ts): a link to a team's pages, or a project's, in an
 // issue's text, lists the issues its tag holds, project:<team> or epic:<project>.
@@ -54,8 +49,9 @@ export const router = createBrowserRouter(
   [{ element: <Frame />, errorElement: <Crashed />, HydrateFallback: Booting, loader: rowsIn, shouldRevalidate: () => false, children: [
     // desk opens on the Inbox; All issues is a click away, on E.
     { path: "/", element: <Navigate to="/inbox" replace /> },
-    ...["", ...TABS].map(tabRoute),
-    { path: "/backlog", element: <ToIssues /> },
+    { path: "/issues", element: <IssuesPage />, loader: at(({ request }) => listUrl("/issues", "/api/page/issues", search(request))) },
+    // The Issues tabs Active and Backlog left on 17 Nov for the one list.
+    ...["/backlog", "/issues/active", "/issues/backlog"].map((path) => ({ path, element: <ToIssues /> })),
     ...["/projects", "/project/:slug", "/project/:slug/*"].map((path) => ({ path, element: <ToTagged tag="epic" /> })),
     { path: "/agent/:name", element: <AgentPage />, loader: at(({ params }) => `/api/page/agent/${params.name}`) },
     ...["/teams", "/team/:slug", "/team/:slug/*"].map((path) => ({ path, element: <ToTagged tag="project" /> })),

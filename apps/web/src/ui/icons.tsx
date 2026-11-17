@@ -155,9 +155,6 @@ export const TRIANGLE = (
 export const PLUS = (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg>
 );
-export const SIDE_ICON = (
-  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.3"><rect x="2" y="2.75" width="12" height="10.5" rx="2.5" /><path d="M6.25 2.75v10.5" /></svg>
-);
 
 // The … of an issue's Actions, in its page's top bar and in its chat's head on Issue.
 export const MORE_ICON = (

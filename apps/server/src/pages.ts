@@ -562,12 +562,11 @@ function listingJson(listing: views.Listing, path: string, add: Record<string, u
   };
 }
 
-// The Issues tabs: All issues at /issues, Active and Backlog under it.
-export const TABS = ["active", "backlog"];
-export async function issuesPage(tab: string, query: string) {
+// The Issues page: one list of every open issue, since its Active and Backlog tabs left on 17 Nov.
+export async function issuesPage(query: string) {
   const all = await store.loadAll();
-  const listing = views.build(views.parse(tab || "issues", query), [...all.values()], all);
-  return listingJson(listing, tab ? `/issues/${tab}` : "/issues", {}, all);
+  const listing = views.build(views.parse("issues", query), [...all.values()], all);
+  return listingJson(listing, "/issues", {}, all);
 }
 
 // An agent's page (/agent/<name>): who it is, its chats with no issue, the one at work first and then the one that moved

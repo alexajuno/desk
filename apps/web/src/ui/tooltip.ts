@@ -1,6 +1,6 @@
 // Linear's tooltip, in place of the browser's, for every element with a title (measured on linear.app, 2026-10-15),
 // as desk.js draws it. A title reads "Label  Keys": two spaces, then the keys, each drawn as a cap, and "then" between
-// the keys of a sequence as a word. A title of several lines, such as the sidebar's Issues, draws a row per line, its
+// the keys of a sequence as a word. A title of several lines draws a row per line, its
 // keys lined up. The title moves into data-tip on the first hover, so the browser never shows its own; an icon-only
 // button keeps the label as its name. It shows after 450 ms, centred 8px under the element (12px under the list's
 // triangle), or above when the window has no room below, and keeps 8px inside the window. A sidebar link's shows 8px

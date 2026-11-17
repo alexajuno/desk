@@ -271,11 +271,12 @@ export async function create(): Promise<FastifyInstance> {
 
   // desk's pages are the app's: each address answers with it, and the app asks /api/page/... for the data. A team's or
   // a project's old address, from a link in an issue, is the app's too, which lists the issues of its tag (routes.tsx).
-  for (const path of ["/issues", "/issues/:tab", "/agent/:name", "/teams", "/team/:slug", "/team/:slug/*", "/projects", "/project/:slug", "/project/:slug/*", "/inbox", "/chats", "/search", "/issue/:slug", "/sessions/:id", "/settings", "/settings/:section"])
+  for (const path of ["/issues", "/agent/:name", "/teams", "/team/:slug", "/team/:slug/*", "/projects", "/project/:slug", "/project/:slug/*", "/inbox", "/chats", "/search", "/issue/:slug", "/sessions/:id", "/settings", "/settings/:section"])
     app.get(path, async (_req, reply) => web.index(reply));
   app.get("/", async (_req, reply) => reply.redirect("/inbox", 307)); // desk opens on the Inbox
-  // The Backlog listed every open issue, and became All issues on 17 Oct; /park was its name before that.
-  for (const path of ["/backlog", "/park"]) {
+  // The Backlog listed every open issue, and became All issues on 17 Oct; /park was its name before that. The Issues
+  // tabs Active and Backlog left on 17 Nov for the one list.
+  for (const path of ["/backlog", "/park", "/issues/active", "/issues/backlog"]) {
     app.get(path, async (req, reply) => {
       const query = rawQuery(req);
       return reply.redirect("/issues" + (query ? `?${query}` : ""), 301);
@@ -331,11 +332,7 @@ export async function create(): Promise<FastifyInstance> {
   app.post("/api/page/threads/:id/reply", async (req: Req) => { page(req, "replies on a thread"); return comments.yours(req.params.id, body(req).body); });
   app.post("/api/page/threads/:id/resolve", async (req: Req) => { page(req, "resolves a thread"); return comments.resolve(req.params.id, body(req).on !== false); });
   app.get("/api/page/issue/:slug/changes/file", async (req: Req) => pages.changedFilePage(req.params.slug, req.query.commit ?? "", req.query.path ?? ""));
-  app.get("/api/page/issues", async (req) => pages.issuesPage("", rawQuery(req)));
-  app.get("/api/page/issues/:tab", async (req: Req) => {
-    if (!pages.TABS.includes(req.params.tab)) throw new HttpError(404, "No such tab.");
-    return pages.issuesPage(req.params.tab, rawQuery(req));
-  });
+  app.get("/api/page/issues", async (req) => pages.issuesPage(rawQuery(req)));
   app.get("/api/page/agent/:name", async (req: Req) => pages.agentPage(req.params.name));
   app.get("/api/page/search/fields", async () => fields.fields());
   app.post("/api/page/search/log", async (req: Req) => { await searchlog.add(req.body ?? {}); return { ok: true }; });

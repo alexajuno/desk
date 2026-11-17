@@ -501,7 +501,8 @@ kbd { font: 500 11px var(--font); color: var(--text-3); border: 1px solid var(--
 /* sidebar */
 /* Linear's sidebar scrolls with a thin scrollbar whose room is always kept, its right padding 2px beside it (measured
    2026-10-19 on /team/OE/all, dark and light): the rows stay as wide with or without it. */
-:root { --side-w: 244px; }
+:root { --side-w: 52px; }
+:root:has(.settings-side) { --side-w: 244px; }  /* Settings keeps Linear's sidebar of names */
 .side { position: fixed; top: 0; left: 0; bottom: var(--status-bar-h); width: var(--side-w); box-sizing: border-box; padding: 12px 2px 12px 12px;
         overflow: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 1px;
         scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent; scrollbar-gutter: stable; }
@@ -512,7 +513,6 @@ kbd { font: 500 11px var(--font); color: var(--text-3); border: 1px solid var(--
 .side-icon.here { background: var(--bg-active); color: var(--text-1); }
 /* A sidebar button is quiet as its links are, Search too since it opens the search's box rather than a page (31 Oct) */
 button.side-icon { padding: 0; border: 0; background: none; }
-/* New issue, Linear's pencil: the one sidebar button filled, ringed like the view tabs (18 Oct), with a brighter icon */
 .nav-item { position: relative; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 9px 0 6px; border-radius: 8px; color: var(--text-3);
             font-weight: 500; text-decoration: none; white-space: nowrap; }
 .nav-item svg { width: 16px; height: 16px; color: var(--text-3); }
@@ -524,39 +524,25 @@ a.nav-label { text-decoration: none; } a.nav-label:hover, a.nav-label.here { col
 .nav-label { display: flex; align-items: center; height: 28px; padding: 12px 6px 0; font-size: 12px; font-weight: 500; color: var(--text-3); }
 .nav-title { overflow: hidden; text-overflow: ellipsis; }
 .nav-item .from { margin-left: auto; font-size: 12px; }
-/* a session Auto carries on without you: the composer's Auto icon, smaller, in the row's grey, where the dot would be */
-/* desk running a branch for a review, a row that is no link when no issue is known to have switched it */
-.nav-item.static { cursor: default; } .nav-item.static:hover { background: none; color: var(--text-3); }
 /* Linear's Help button, measured 2026-10-15: a 24px circle 10px in from the window's bottom left corner,
    level with the Agent button, its 16px question mark text-3 until hovered. desk's sits in the window's bar, at its
-   left end (2 Nov, below); the sidebar's foot keeps it only on a phone, which has no bar (phone.css), so on a wider
-   screen the foot does not show. The foot stays at the sidebar's bottom while the chats scroll under it, fading out
-   over its first 14px (28 Oct); the sidebar still scrolls as one. */
-.side-foot { position: sticky; bottom: -12px; display: none; margin: auto 0 -12px;
-             padding: 14px 0 10px; background: linear-gradient(to bottom, transparent, var(--bg-app) 14px); }
+   left end (2 Nov, below). */
 .side-icon.help-open { width: 24px; height: 24px; margin-left: -2px; background: none; }
-/* Collapsing the sidebar ([ or its toggle). On a wide window it narrows to a rail of its links' icons, each where it
-   stood, and the panel takes the room; the Inbox's count becomes a dot on its icon. At 900px and under it is hidden
-   until it opens over the page as a drawer (the media query below), whose toggle is in the top bar. */
-.side { transition: width 0.2s ease; }
-.side-collapsed { --side-w: 52px; }
-.side-collapsed .side { padding-right: 12px; scrollbar-gutter: auto; }
-.side-collapsed .side .nav-item { width: 28px; box-sizing: border-box; padding: 0 6px; }
-.side-collapsed .side .nav-item .count { position: absolute; top: 5px; right: 4px; width: 6px; height: 6px; padding: 0; border-radius: 50%;
-                                          font-size: 0; background: var(--accent); }
-.side-toggle { background: none; }
-.side .side-toggle { margin-top: auto; }
-.bar .side-toggle { display: none; flex: none; margin-left: -8px; }  /* a long title squeezed it to 20px (15 Oct) */
+/* The app's sidebar is a rail of its three links' icons, as VS Code's activity bar, always (17 Nov): each 28px square
+   where Linear's row stood, its name in a tooltip to its right (ui/tooltip.ts), the Inbox's unread count a badge on its
+   icon's corner, as VS Code's. */
+.side.rail { padding-right: 12px; overflow: visible; scrollbar-gutter: auto; }
+.rail .nav-item { width: 28px; box-sizing: border-box; padding: 0 6px; }
+.rail .nav-item .count { position: absolute; top: -3px; right: -5px; box-sizing: border-box; min-width: 15px; height: 15px; padding: 0 4px;
+                         border-radius: 9999px; background: var(--accent); font: 500 10px/15px var(--font); color: var(--on-accent); text-align: center; }
 
 /* The splash (index.html, app/splash.ts), Linear's, read from linear.app's own HTML on 25 Oct: the window's background
-   and the panel's empty outline, drawn before any script runs, in the page's theme and with the sidebar shown or hidden
-   as the page will have it. It covers the app until the page can draw whole, then fades out in 0.1s, as Linear's does.
+   and the panel's empty outline, drawn before any script runs, in the page's theme, beside the sidebar's rail. It covers the app until the page can draw whole, then fades out in 0.1s, as Linear's does.
    Linear's logo fades in at the panel's middle, in 0.4s, only once a load has taken 1s; desk's penguin does the same,
    greyed and faint as Linear's grey logo is. */
 #splash { position: fixed; inset: 0; z-index: 100; background: var(--bg-app); pointer-events: none; transition: opacity 0.1s; }
 .splash-panel { position: absolute; top: 8px; right: 8px; bottom: var(--status-bar-h); left: var(--side-w); display: grid; place-items: center;
                 background: var(--bg-panel); border: 0.5px solid var(--border-2); border-radius: var(--radius-panel); box-shadow: var(--shadow-panel); }
-@media (max-width: 900px) { .splash-panel { left: 8px; } }
 .splash-mark { opacity: 0; filter: grayscale(1); animation: splash-mark 0.4s ease-out 1s forwards; }
 @keyframes splash-mark { to { opacity: 0.4; } }
 .splashed #splash { opacity: 0; }
@@ -606,20 +592,6 @@ a.nav-label { text-decoration: none; } a.nav-label:hover, a.nav-label.here { col
    parents keep their width up to a cap (a shrink of a fraction of a pixel would already cut "Issues" to "Issu…") */
 .bar .crumb { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar a.crumb { flex-shrink: 0; max-width: 35%; }
-/* Linear's view row under the top bar of its Issues page, measured on linear.app on 18 Oct, dark and light: 43px, the
-   tabs (All issues, Active, Backlog) from its left, Filter and Display at its right end. A tab is a 28px pill, 12px at
-   weight 500, filled like a button, with a 0.5px ring and the panel's shadow; the open one is filled brighter, with the
-   ring alone. The ring sits outside the pill, so the tabs' row keeps 2px round them for it. Linear picks its rings when
-   the page loads, by the screen: 0.5px on a 2x screen, as the user's is, and 1px with fainter colours on a 1x one; these
-   are the 2x ones. */
-.view-bar { display: flex; align-items: center; gap: 4px; height: 43px; flex: none; padding: 0 10px 0 8px; }
-.view-bar .tabs { display: flex; gap: 4px; min-width: 0; overflow: hidden; padding: 2px; margin: -2px; }
-.view-bar a.tab { flex: none; display: flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 9999px;
-                  font-size: 12px; font-weight: 500; text-decoration: none; background: var(--btn); color: var(--text-3);
-                  box-shadow: 0 0 0 0.5px var(--ring-btn), var(--shadow-panel); transition: background-color 0.1s, color 0.1s; }
-.view-bar a.tab:hover { background: var(--btn-ghost-hover); color: var(--text-2); box-shadow: 0 0 0 0.5px var(--ring-btn-hover), var(--shadow-panel); }
-.view-bar a.tab.here { background: var(--bg-tab-on); color: var(--text-1); box-shadow: 0 0 0 0.5px var(--ring-btn); }
-.view-bar .right { margin-left: auto; display: flex; gap: 6px; align-items: center; }
 .scroll { flex: 1; overflow: auto; }
 .page { padding: 12px 8px 120px; }
 
@@ -1287,7 +1259,6 @@ button.react img { width: 16px; height: 16px; object-fit: contain; }
 .notify-ask span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inbox-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; height: 100%;
                font: 500 13px var(--font); color: var(--text-3); }
-@media (max-width: 900px) { .bar .inbox-head { width: calc(var(--inbox-list) - 36px); } }
 @media (max-width: 769px) {
   .inbox { grid-template-columns: minmax(0, 1fr); }
   /* the open row takes the screen when it is an issue's page, a chat (a chat row) or a Slack or mail
@@ -1296,7 +1267,7 @@ button.react img { width: 16px; height: 16px; object-fit: contain; }
   .inbox:not(:has(.inbox-open :is(.issue, .session-view, .thread-view))) .inbox-open { display: none; }
   .inbox-list { border-right: 0; }
   .bar:has(.inbox-head)::after { content: none; }
-  .bar .inbox-head, .side-collapsed .bar .inbox-head { width: auto; }
+  .bar .inbox-head { width: auto; }
   .bar .inbox-name { color: var(--text-3); }
   .inbox-tools { margin: 0; }
   .bar:has(.inbox-head) .sep { display: inline; }
@@ -1333,17 +1304,6 @@ button.react img { width: 16px; height: 16px; object-fit: contain; }
 .keys-none { margin: 0; font-size: 13px; color: var(--text-3); }
 
 @media (max-width: 900px) {
-  .side, .side-collapsed .side { width: 244px; padding-right: 2px; z-index: 9; background: var(--bg-app); box-shadow: var(--shadow-pop);
-          transform: translateX(-100%); visibility: hidden; transition: transform 0.2s ease, visibility 0s 0.2s; }
-  .side-open .side { transform: none; visibility: visible; transition: transform 0.2s ease, visibility 0s; }
-  /* the drawer's backdrop: a click on it closes the drawer (desk.js) */
-  body::after { content: ""; position: fixed; inset: 0; z-index: 8; background: var(--overlay); opacity: 0; pointer-events: none;
-                transition: opacity 0.2s ease; }
-  .side-open body::after { opacity: 1; pointer-events: auto; }
-  .side-collapsed .side .nav-item { width: auto; padding: 0 9px 0 6px; }
-  .side-collapsed .side .nav-item .count { position: static; width: auto; height: auto; margin-left: auto; font-size: 12px; background: none; }
-  .panel { left: 8px; }
-  .bar .side-toggle { display: grid; }
   .issue { grid-template-columns: 1fr; gap: 24px; }
   .issue > .issue-side { display: contents; }
   .issue-acts { order: -1; margin: 0; }
