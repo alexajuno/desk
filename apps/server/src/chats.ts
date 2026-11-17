@@ -50,7 +50,7 @@ export interface Chat {
   automation?: string; // the automation whose run it was, by slug, while desk ran automations (until 11 Nov)
   threads?: string[]; // the Slack threads, DMs and mail threads it follows (follow): the one it started on, and any attached since
   unsubscribed?: string[]; // those of its threads whose new messages wait rather than wake it (setSubscribed)
-  seen?: number; // when the user last opened it, in seconds: Chats in the sidebar sit in this order (opened, pages.ts). Until 19 Oct the Inbox's read, which its table keeps since (inbox.ts)
+  seen?: number; // when the user last opened it, in seconds; the sidebar's Chats sat in this order until 17 Nov. Until 19 Oct the Inbox's read, which its table keeps since (inbox.ts)
   deleted?: string; // when the user deleted it (remove)
   noted?: number; // when its agent said, in seconds, that the turn a script's message started needs nothing of the user (noted)
   labels?: Record<string, string>; // labels the user or an agent put on it, which the pool's rules can match (setLabels)
@@ -130,7 +130,7 @@ export function moved(session: string) {
   if (chat) lastMoved.set(chat.id, Date.now());
 }
 
-// The user opened the session's chat now: the sidebar's Chats put it first. An agent working in a chat is not that.
+// The user opened the session's chat now. An agent working in a chat is not that.
 export async function opened(session: string) {
   const chat = ofSession(session);
   if (!chat) return;
@@ -138,9 +138,6 @@ export async function opened(session: string) {
   next.seen = Date.now() / 1000;
   await save(next);
 }
-
-// When the user last opened the chat, in ms; 0 for one never opened.
-export const openedAt = (chat: Chat) => (chat.seen ?? 0) * 1000;
 
 // When the chat last moved, in ms.
 export const movedAt = (chat: Chat) => lastMoved.get(chat.id) ?? 0;
