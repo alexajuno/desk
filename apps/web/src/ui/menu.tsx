@@ -100,7 +100,7 @@ class Menus {
 export const menus = new Menus();
 // A menu opened from the command menu takes its place and its look, as Linear's swaps its list for the next one
 // (search/actions.tsx): centred, and a command menu whatever its own class.
-export const openMenu = (o: MenuOptions) => menus.open(o.center && !o.render ? { ...o, className: "command" } : o);
+export const openMenu = (o: MenuOptions) => menus.open(o.center && !o.render ? { ...o, className: "command", kbd: undefined } : o);
 export const closeMenu = () => menus.close();
 // Whether a click on this anchor only closed its own menu, so it must not open it again.
 export const toggled = (anchor: Element | null) => anchor !== null && anchor === menus.justClosed;
