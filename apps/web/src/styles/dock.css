@@ -690,7 +690,7 @@ button.agent-more:hover { background: none; color: var(--text-2); }
 .labels > span { overflow: hidden; text-overflow: ellipsis; }
 .labels .glyph { width: 14px; height: 14px; }
 .labels.none { width: 28px; padding: 0; justify-content: center; border-radius: 50%; }
-.menu.labels-menu { width: 280px; }
+.menu.labels-menu { width: 280px; } .menu.labels-menu ul { max-height: 300px; overflow: auto; }
 .send, .stop { flex: none; width: 28px; padding: 0; justify-content: center; border-radius: 50%; }
 .send { background: var(--btn-primary); color: var(--btn-primary-text); }
 .send:hover { background: var(--btn-primary-hover); }
