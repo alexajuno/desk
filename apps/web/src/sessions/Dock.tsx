@@ -22,7 +22,7 @@ import { toClipboard } from "../issues/actions";
 import { dock, type Layout, type Tab } from "../store/dock";
 import { issues, type Reply as SentReply } from "../store/issues";
 import { CHEVRON, GLYPH, ISSUES_ICON, StateIcon } from "../ui/icons";
-import { isDrawn, placeOf, StepParts, type PlanStep, stepOpenNow } from "../issues/Steps";
+import { isDrawn, StepParts, type PlanStep, stepOpenNow } from "../issues/Steps";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { CameCard, RepliedLine } from "./Came";
@@ -516,7 +516,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     if (r.kind === "sent") return <Sent key={r.key} at={r.key} page={page} section={r.section} latest={n === latest[r.section]} />;
     if (r.kind === "step") {
       const step = stepNamed(steps, r);
-      return <StepSent key={r.key} at={r.key} step={step} top={steps[Number(r.place.split(".")[0]) - 1]?.title ?? null} num={placeOf(steps, step)} latest={latestStep.get(step?.title ?? r.place) === n} />;
+      return <StepSent key={r.key} at={r.key} step={step} top={steps[Number(r.place.split(".")[0]) - 1]?.title ?? null} latest={latestStep.get(step?.title ?? r.place) === n} />;
     }
     if (r.kind === "note") {
       const agent = r.item.id ? s.items.find((i) => i.t === "tool" && i.id === r.item.id && (i.name === "Agent" || i.name === "Task")) : undefined;
@@ -613,14 +613,14 @@ function stepNamed(steps: PlanStep[], r: { place: string; title: string | null }
 // it here, the one place a step is read in its chat, its parts read from the top down. The result is read here, in the
 // chat; the steps' tab only tracks progress ("send the result directly within the chat so i don't have to open the steps
 // tab", the user, 11 Nov).
-const StepSent = observer(function StepSent({ at, step, top, num, latest }: { at: string; step: PlanStep | null; top: string | null; num: string | null; latest: boolean }) {
+const StepSent = observer(function StepSent({ at, step, top, latest }: { at: string; step: PlanStep | null; top: string | null; latest: boolean }) {
   const name = step?.title ?? "A step";
   if (!latest || !step || !isDrawn(step)) {
-    return <p className="sent-line" data-at={at}>{GLYPH.file}{num && <span className="step-sent-num">{num}</span>}<span>{name}</span><span className="sent-when">{!latest ? "an earlier diagram, sent" : "sent"}</span></p>;
+    return <p className="sent-line" data-at={at}>{GLYPH.file}<span>{name}</span><span className="sent-when">{!latest ? "an earlier diagram, sent" : "sent"}</span></p>;
   }
   return (
     <div className="sent step-sent" data-at={at}>
-      <div className="sent-head"><StateIcon state={step.state} />{num && <span className="step-sent-num">{num}</span>}<span>{name}</span>{top && top !== name && <span className="step-sent-where">{top}</span>}</div>
+      <div className="sent-head"><StateIcon state={step.state} /><span>{name}</span>{top && top !== name && <span className="step-sent-where">{top}</span>}</div>
       {step.parts?.length ? (
         <StepParts parts={step.parts} said={step.said_html} body="reply body" />
       ) : (

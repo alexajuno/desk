@@ -708,12 +708,20 @@ button.agent-more:hover { background: none; color: var(--text-2); }
 .half-btn > svg { width: 16px; height: 16px; }
 .half-btn.on { background: var(--bg-active); color: var(--text-1); }
 
-/* An issue's steps, a tab of its chat (StepsHalf.tsx): one list that follows the problem, a row its title with its note under it
-   on a line of its own, wrapped rather than cut, its count, marks and commit at the row's end. Not measured on linear.app,
-   whose sub-issues have no note: the circles and the thin line under a part are theirs, as on an issue's page. */
+/* An issue's steps, a tab of its chat (StepsHalf.tsx): a tree, each row a step's circle and title alone, a part's steps
+   under it each joined to its circle by a rounded elbow, what a step holds open under its row. Not measured on
+   linear.app, whose sub-issues have no tree: the circles are theirs, as on an issue's page. A step done is quiet, one to
+   do reads, and the one being worked on is the row filled. */
 .steps-half { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 8px 12px 20px; }
 .steps-rows { list-style: none; margin: 0; padding: 0; }
-.steps-rows .steps-rows { margin-left: 15px; padding-left: 8px; border-left: 1px solid var(--border-3); }
+.steps-half > .steps-rows > li + li { margin-top: 2px; }
+.steps-rows .steps-rows { position: relative; margin: 0 0 4px 15px; padding: 0; }
+.steps-rows .steps-rows::before { content: ""; position: absolute; left: 0; top: -6px; height: 6px; border-left: 1px solid var(--border-3); }
+.steps-rows .steps-rows > li { position: relative; padding-left: 10px; }
+.steps-rows .steps-rows > li::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; border-left: 1px solid var(--border-3); }
+.steps-rows .steps-rows > li:last-child::before { display: none; }
+.steps-rows .steps-rows > li::after { content: ""; position: absolute; left: 0; top: 0; width: 14px; height: 13px; border-left: 1px solid var(--border-3);
+  border-bottom: 1px solid var(--border-3); border-bottom-left-radius: 6px; }
 .steps-row { display: flex; align-items: flex-start; gap: 9px; padding: 0 8px 0 0; border-radius: 6px; }
 .steps-row.can:hover { background: var(--bg-hover); }
 .steps-row.here { background: var(--bg-hover); }
@@ -722,14 +730,16 @@ button.agent-more:hover { background: none; color: var(--text-2); }
 button.steps-row-main:hover { background: none; }
 .steps-row-icon { display: inline-flex; flex: none; align-items: center; height: 20px; }
 .steps-row-title { font: 450 13px/20px var(--font); color: var(--text-2); }
-.steps-row.part .steps-row-title { font-weight: 500; }
-.steps-row[data-state=todo] .steps-row-title { color: var(--text-3); }
-.steps-row-note { grid-column: 2; font: 450 12px/18px var(--font); color: var(--text-3); }
-.steps-row[data-state=todo] .steps-row-note { color: var(--text-4); }
-.steps-row.here .steps-row-title { font-weight: 500; color: var(--text-1); }
+.steps-row[data-state=done] .steps-row-title { color: var(--text-3); }
+.steps-row.part .steps-row-title { font-weight: 500; color: var(--text-2); }
+.steps-row.here .steps-row-title, .steps-row.open .steps-row-title { color: var(--text-1); }
+.steps-row.here .steps-row-title { font-weight: 500; }
+/* What a step holds, under its row: what it drew, then its note and its commit. */
+.steps-held { display: flex; flex-direction: column; gap: 8px; margin: 6px 8px 12px 31px; }
+.steps-held .step-half, .steps-held .plan-step-open { margin: 0; }
+.steps-held-note { margin: 0; max-width: 680px; white-space: pre-line; font: 450 13px/20px var(--font); color: var(--text-2); }
+.steps-held-commit { display: flex; align-items: center; gap: 4px; margin: 0; font: 450 12px/20px var(--font); color: var(--text-4); }
 .steps-row-end { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 20px; margin-top: 3px; font: 450 12px var(--font); color: var(--text-4); white-space: nowrap; }
-.steps-row-drawn { display: inline-flex; color: var(--text-3); }
-.steps-row-drawn .glyph { width: 14px; height: 14px; }
 button.steps-row-commit { height: 20px; padding: 0 4px; border: 0; border-radius: 4px; background: none; font: 450 12px var(--mono); color: var(--text-3); }
 button.steps-row-commit:hover { background: var(--btn-ghost-hover); color: var(--text-1); }
 button.steps-row-fold { display: inline-flex; width: 20px; height: 20px; padding: 0; align-items: center; justify-content: center; border: 0; border-radius: 4px; background: none; color: var(--text-4); }
@@ -756,8 +766,6 @@ button.steps-row-fold:hover { background: var(--btn-ghost-hover); color: var(--t
 .you-bubble code, .reply code, .context-body code, .composer-input code { font: 12.5px/1.5 var(--mono); padding: 1px 5px; margin: 0 2px; border-radius: 5px; border: 1px solid transparent; background: var(--code-bg); color: var(--text-1); }
 .reply pre code { border: 0; background: none; }
 
-/* A step's number, as 2.1, before its title in the list, the line above the composer and the chat's card. */
-.steps-row-num, .step-sent-num { flex: none; margin-right: 6px; font: 450 12px/20px var(--font); font-variant-numeric: tabular-nums; color: var(--text-4); }
 
 /* The review card's screens: small, one row, so the card stays short; a click opens one full size. */
 .land-card .screens { flex-direction: row; gap: 16px; overflow-x: auto; margin-bottom: 8px; }

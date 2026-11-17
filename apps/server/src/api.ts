@@ -182,7 +182,7 @@ async function applyLands(i: Issue, body: unknown) {
 // and ticks it done once the check passes ("maybe step 1 can be marked as in wait status", the user, 11 Nov).
 const STEP_STATES = ["todo", "running", "waiting", "done"];
 const SHA = /^[0-9a-f]{4,40}$/i;
-const STEP_SHAPE = 'plan_steps is a list of {"title": "<a few words>", "state": "todo", "running", "waiting" (its code done, its check not back yet) or "done", "note": "<optional, a few words>", "commit": "<optional: for a step that changes code, the commit that ends it>", "kids": [<its own steps, optional>]}, or null';
+const STEP_SHAPE = 'plan_steps is a list of {"title": "<a few words>", "state": "todo", "running", "waiting" (its code done, its check not back yet) or "done", "note": "<optional, a few words, 100 characters at most>", "commit": "<optional: for a step that changes code, the commit that ends it>", "kids": [<its own steps, optional>]}, or null';
 
 function planSteps(list: unknown, depth = 0): PlanStep[] {
   if (!Array.isArray(list)) throw new HttpError(422, STEP_SHAPE);
@@ -210,6 +210,22 @@ function planSteps(list: unknown, depth = 0): PlanStep[] {
   });
 }
 
+// A step's note is its answer in a few words, which the chat's list shows only when the step is opened: a longer one, the
+// story with the user's words, the checks and pictures, made the list a wall of text ("it's not `calm` at all", "it's a
+// total mess", the user, 17 Nov). A note a step already had stays, however long, so an older issue's list still saves.
+const NOTE_MAX = 100;
+function longNote(i: Issue, steps: PlanStep[], was: PlanStep[]) {
+  const had = new Map<string, string | undefined>();
+  const walk = (list: PlanStep[]) => list.forEach((s) => { had.set(s.title, s.note); walk(s.kids ?? []); });
+  walk(was);
+  const check = (list: PlanStep[]) => list.forEach((s) => {
+    if (s.note && s.note.length > NOTE_MAX && had.get(s.title) !== s.note)
+      throw new HttpError(422, `The note on ${JSON.stringify(s.title)} is ${s.note.length} characters: a note is the step's answer in a few words, ${NOTE_MAX} at most. Say the rest in your reply, or put it in the step's draft (PUT /api/issues/${i.slug}/steps/<place>), and send the list again with the note cut.`);
+    check(s.kids ?? []);
+  });
+  check(steps);
+}
+
 // The list comes whole with each tick, its diagrams and decisions not in it (PUT /steps/<place> sends those), so each
 // step keeps its row by its title (steps.ts, put): ticking a step never loses what it drew, nor the commit it was sent
 // once with.
@@ -231,6 +247,7 @@ async function applyPlanSteps(i: Issue, body: unknown) {
     carry(s.kids ?? []);
   });
   const steps = planSteps(list);
+  longNote(i, steps, i.plan_steps ? JSON.parse(i.plan_steps) : []);
   carry(steps);
   await fullCommits(i, steps);
   await firstBase(i, steps, kept);
