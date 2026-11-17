@@ -1,10 +1,9 @@
 // The composer's box: a small editor rather than a textarea, so that `code` typed in it shows as a sent message draws
-// it, in a mono box with no backticks, as Slack's composer turns it into code as the closing backtick goes in ("we just
+// it, in a mono box with no backticks, as Slack's composer turns it into code as a backtick closes it ("we just
 // need sth like slack", the user, 11 Nov). A textarea can only draw its own text, each letter its own width, so a layer
 // under it could tint the code but never drop the backticks or change its font. What the box holds is still the text
 // it sends: its lines, with `code` in backticks; and the composer's completion, stash and ↑ count in that text.
 import { Extension } from "@tiptap/core";
-import { Code } from "@tiptap/extension-code";
 import { Placeholder } from "@tiptap/extensions";
 import { Slice, type Fragment, type Node as PMNode } from "@tiptap/pm/model";
 import { type EditorState, Plugin, PluginKey, Selection } from "@tiptap/pm/state";
@@ -12,6 +11,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
+import { Code } from "../editor/code";
 
 // Lines and inline code, and nothing else: Enter sends, Shift Enter starts a new line, and **, _ and # stay as typed.
 const kit = StarterKit.configure({

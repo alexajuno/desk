@@ -6,6 +6,7 @@
 import { getSchema, type AnyExtension, type JSONContent } from "@tiptap/core";
 import { MarkdownManager } from "@tiptap/markdown";
 import StarterKit from "@tiptap/starter-kit";
+import { Code } from "./code.ts"; // with .ts, as scripts/check-markdown.ts runs this file in Node
 import Link from "@tiptap/extension-link";
 import Image from "@tiptap/extension-image";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
@@ -40,7 +41,8 @@ const BareLink = Link.extend({
 });
 
 export const extensions: AnyExtension[] = [
-  StarterKit.configure({ link: false, underline: false }), // underline has no Markdown but ++x++, which desk does not draw
+  StarterKit.configure({ code: false, link: false, underline: false }), // underline has no Markdown but ++x++, which desk does not draw
+  Code,
   BareLink.configure({ openOnClick: false, autolink: true, HTMLAttributes: { target: null, rel: null } }),
   Image,
   TaskList,
