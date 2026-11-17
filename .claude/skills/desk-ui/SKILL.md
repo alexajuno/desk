@@ -23,25 +23,23 @@ Where they disagree, `desk-ui` beats `linear-ui`, and `apps/web/src/styles/desk.
 - Place anything pinned to the window's bottom from `var(--status-bar-h)`, never from 0 or 8px. It is 0 on a phone.
 - Show a status as one notice where it is always seen, never as a list among the rows around it.
 - A toast sits at the bottom right: "bottom right corner" (the user, 29 Oct). It rises above a composer it would cover (`ui/toast.tsx`), so anything new pinned there must clear both.
-- The sidebar has no Workspace section: "projects are under teams already" (the user, 23 Oct). Projects is on G then P. Automations is on its address, with no row or tab: "remove automation tab" (the user, 28 Oct).
+- The sidebar has no teams, projects or Workspace section: an issue's tags took their place on 17 Nov, which the Issues list filters and groups by ("for a personal workspace, i don't think teams and projects are a good idea", the user). Automations is on its address, with no row or tab: "remove automation tab" (the user, 28 Oct).
 - Pinned and Chats fold like Linear's sidebar sections (`.nav-fold`).
 - A chat's row takes keys while the mouse is on it, which Linear's sidebar rows don't: P pins, R renames, Delete deletes, and a key with no action says why in a toast rather than reaching the issue open beside it (`chatKey` in `frame/Sidebar.tsx`).
 - A page holds the splash until it can draw whole. Anything new that waits for data holds it with `useSplash`, and must not glide or fade in under it (`splashUp`, both in `app/splash.ts`).
 - desk's plain `button` has no ring, unlike its filled controls, and hasn't been measured again since Linear's rings were found on `::after`. Measure one of Linear's and fix it when you next touch buttons.
 - Copy a Linear key from Linear's own Ctrl / panel, never from memory.
-- Linear's pieces: menus are `.menu` (`ui/menu.tsx`), the command menu `.menu.command` (`frame/open.tsx`), toasts `ui/toast.tsx`, the date picker `ui/datepicker.tsx`, a project's status icon `ProjectStatusIcon`, a link in a document `editor/links.ts`, and a name or description edited where it is shown `Title` and `Description`.
+- Linear's pieces: menus are `.menu` (`ui/menu.tsx`), the command menu `.menu.command` (`frame/open.tsx`), toasts `ui/toast.tsx`, the date picker `ui/datepicker.tsx`, the label picker as an issue's tags menu (`issues/tags.ts`), a link in a document `editor/links.ts`, and a name or description edited where it is shown `Title` and `Description`.
 
 ## The pages
 
 - There is one search, a box over the page you are on, with a tab per kind and Chats first, not Linear's search page (`search/SearchBox.tsx`): "wanna search for sessions, usually the most" (the user, 1 Nov).
-- An issue's project and milestone are links, not pickers, and Shift P and Shift M change them: "honestly i never edit project" (the user, 29 Oct). An empty one still opens its picker.
+- An issue's tags are its chips, `key:value`, each opening the tags menu, Linear's label picker: the issue's ticked, the others in use offered, `key:value` typed offered to add. The selection bar and a selected row's right-click open the same menu for every selected issue.
 - An issue's action row, over Properties, adds Open chat, and ends in the step (Start, Approve), the one primary button (`Actions` in `issues/IssueView.tsx`).
 - An issue has no "7 / 187" walker: "i find myself not using that at all" (the user, 28 Oct). The user walks issues through the Inbox.
 - I is Open chat, a key Linear doesn't have.
 - Where no top bar names an issue's parents, as in a chat's details or the Inbox, a line over its title does (`.issue-parents`).
 - Events (`/events`, `events/EventsPage.tsx`) is the company's event log on one page, newest first, each row opening the issue, project or team it is about, with Filter's Team, Role and Kind as the Inbox has them: worked out in the app (`events/listing.ts`), its words in the address (`role` and `kind` are in `WORDS` in `lists/view.ts`). Linear has no such page; the user asked for it to see what runs without opening each role: "i also need to be able to jump to any session/agent chat to check and learn how is it doing" (the user, 12 Nov).
-- A team's Identifier is its slug, in a page copied from Linear's team settings (`lists/TeamPage.tsx`).
-- A selected project's bar holds only Status and Team, since desk can't delete a project (`issues/selection.tsx`).
 - A Slack or mail thread's row in the Inbox leads with who wrote it, as Linear's person avatar does, with a badge for where (`ThreadRow` in `inbox/InboxPage.tsx`). Your pick, 2 Nov. It opens in a column the composer's width, not an issue's page (`inbox/Thread.tsx`), on what's new since you last opened it, at the column's foot by the box, the rest folded into one pill: "probably i just need to see the current msg" (the user, 16 Nov). What it is and Open in Slack sit in the Inbox's top bar, never in a head of the pane's, which would scroll away. Where the box sends, Slack or Claude, is a two-icon toggle in its foot with no words on it, Tab flipping it: "icon only. as a toggle style" (the user, 16 Nov).
 - A diagram is drawn with Linear's look in `look()` in `apps/server/src/render.ts`, once for each palette and mode, its greys taken from that theme's tokens in hex, since d2 takes no CSS variables. A new palette adds its greys there and its class to the `.d2` rule in `desk.css`.
 

@@ -25,13 +25,11 @@ An issue's fields:
 - `lands`: how the work lands, which its session sends with its last step's report, on an issue in progress, as `{"steps": ["<a bash command>", ...], "landed": "<where the work will have landed>"}`. desk shows Approve once every step is done and `lands` came. The user's Approve runs the steps, the ones they left ticked, in order in the issue's folder, with no turn of the session's, and the issue is done with `landed` (or, without one, the last line the last step printed). A step that fails wakes the session with its output to land the work itself. `"steps": []` is nothing to land, such as an answer or work already done where it belongs: with every step done, desk moves the issue to Done at once, with no Approve, as Approve would leave it (or to Waiting on its sub-issues while one is still open), with `landed` or "nothing to land" ("i just wanna remove that manual step when we both know that it's done", the user, 30 Oct)
 - `plan_steps`: an issue's steps, one step or twenty, which its session sends whole from its first reply and again when the list itself changes, a step added, renamed, split or reopened, as `[{"title": "Fix the label", "state": "running"}]`, or, one list with no Design or Build, with what it did for a step under that step, as `[{"title": "how to carry a quarter credit", "state": "running", "note": "one total", "kids": [{"title": "what Stripe rounds", "state": "done"}, {"title": "add the credit column", "state": "running"}]}]`: each step a few words, its `state` todo, running or done, its `note` optional, its own steps in `kids`, four levels at most; null takes them back. desk draws them with the issues' status circles on the issue's page, as Linear draws sub-issues, and in its chat, in a view of its right half that the Steps button in its head opens, each step's note on its own line, what the step being worked on holds open under its row, where a click on any other opens it and brings its send into view, and one line above the composer says what is being worked on. A step that changes code also carries its `commit`, the hash of the commit that ends it, sent with the tick that marks it done (`"commit": "e6beaae"`, or `?done=e6beaae` on its report's call below); desk keeps it whole, and on the step through later ticks, and refuses one the issue's repo lacks. From it desk draws the step's diff in its chat's Changes, beside the chat in its right half, a card per step, where the user picks lines by their numbers, as on GitHub, and comments on them, each comment staying on its lines as a thread that its session answers with `POST /api/issues/<slug>/comments/<thread>` (`{"body": "..."}`, with `"resolve": true` and `"fixed_in"` once a step fixed it), shown under the comment and in the chat; `GET /api/issues/<slug>/comments` lists the threads. A step that settles something also holds its own diagram and decisions, sent with the steps call below, which the list keeps by the step's title; the issue's JSON marks such a step `"drawn": true`
 - `parent`: the slug of the issue it belongs under, or null
-- `team`: the slug of the team it belongs to, or null. A team is ongoing work that is never done, such as desk itself; its issues finish, it does not. Until 20 Oct teams were called projects. It is a separate thing from `parent`, which is for sub-issues
-- `project`: the slug of the project it belongs to, or null: Linear's project, a piece of work with an outcome and a target date, which finishes. An issue is in one project at most, and keeps its team; one with no team takes its project's. For work too big for one issue, such as a migration in steps, file a project rather than an umbrella issue
-- `milestone`: one of its project's milestones, by id or title, or null
+- `tags`: what the issue is about, as `key:value` pairs, one value a key, such as `{"project": "muse", "kind": "ui"}`; a key is lowercase letters, digits, `-` and `_`, a value one word with no comma or colon. A body's `tags` sets each key it names, a value `null` taking that key away, or one tag as `"project:muse"` (`"project:"` takes it away); the others stay. `project` is the user's own projects, as `desk`, `muse` or `imagenhub`. Tags replaced Linear's teams and projects on 17 Nov ("for a personal workspace, i don't think teams and projects are a good idea", the user): `team` and `project`, sent as before, set the tags `project` and `epic`. The Issues list filters and groups by any key
 - `due`: its due date, a day, such as `2026-11-08` (desk also reads `Nov 8` or `20/05/2027`), or null. The Inbox tells the user the day before, and the day after it passes
 - `folder`: where its session works, usually a repo, such as `~/projects/desk`
 
-List the open issues, or search them by the words in their title or body, best match first. Add `&state=all` to include done and dropped ones, or pick states with a list such as `state=running,waiting`:
+List the open issues, or search them by the words in their title or body, best match first. Add `&state=all` to include done and dropped ones, or pick states with a list such as `state=running,waiting`, and `&tag=project:muse` to keep one tag's:
 
 ```bash
 curl -s "http://127.0.0.1:8790/api/issues?q=login+redirect"
@@ -58,7 +56,7 @@ curl -s "http://127.0.0.1:8790/api/issues" --json '{"title": "Login lands on the
 Set fields, sending only the ones that change; null clears a parent or a folder:
 
 ```bash
-curl -s "http://127.0.0.1:8790/api/issues/<slug>" -X PATCH --json '{"priority": "urgent", "parent": "desk"}'
+curl -s "http://127.0.0.1:8790/api/issues/<slug>" -X PATCH --json '{"priority": "urgent", "tags": {"project": "desk"}}'
 ```
 
 Write one section of the document, `Context`, `Plan` or any other, with the Markdown as the request's body: keep a draft where you like (with the Write or Edit tool, as `/tmp/desk-drafts/<slug>/plan.md`) and send it whole each time it changes. Its own headings start at `###`, since a `##` would start another section; an empty one takes the section out. GET reads it back:
@@ -98,7 +96,7 @@ The rest of desk's API is in files of their own, beside this one: read the one y
 
 - [threads.md](threads.md): a chat's Slack and mail threads, drafting a reply in the user's box, and the wakes a thread's new messages bring.
 - [stack.md](stack.md): a repo's stack, where a repo with `.claude/desk-stack.json` runs its checks (`/check`).
-- [more.md](more.md): closing settings and the other settings, teams, projects, their milestones and updates, agents and automations and the Inbox, a chat's labels, and what wakes cost.
+- [more.md](more.md): closing settings and the other settings, agents and automations and the Inbox, a chat's labels, and what wakes cost.
 
 ## Work an issue
 
