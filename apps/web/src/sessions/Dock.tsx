@@ -28,7 +28,7 @@ import { toast } from "../ui/toast";
 import { CameCard, RepliedLine } from "./Came";
 import { ChatRail, FROM, listed, marksOf, NavPill, reveal, yoursIn } from "./ChatNav";
 import { ComposerInput, type ComposerBox } from "./ComposerInput";
-import { rising } from "./glide";
+import { halt, rising } from "./glide";
 import { clock, sent, whole } from "./time";
 import { Half, TABS } from "./Half";
 import { StepsHalf, StepsLine } from "./StepsHalf";
@@ -214,6 +214,20 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
     if (top < end) setAway("fresh");
     el.scrollTo({ top: Math.max(el.scrollTop, Math.min(end, top)) });
   };
+  // A message you send takes the view down to it, wherever you were reading, since what Claude does first is read next
+  // ("after user typing a message, the screen should move down under that new msg", the user, 17 Nov); follow then
+  // holds it at your message as the reply comes. The list may not have drawn it yet, so the jump is to the end.
+  const sentKey = s.pending.at(-1)?.key;
+  const seen = useRef(new Set(s.pending.map((p) => p.key)));
+  useLayoutEffect(() => {
+    if (!sentKey || seen.current.has(sentKey)) return;
+    seen.current.add(sentKey);
+    const el = scroller.current!;
+    halt();
+    stuck.current = true;
+    setAway(false);
+    el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
+  }, [sentKey]);
   const streamed = s.partial.reduce((n, b) => n + b.text.length, 0);
   useLayoutEffect(follow, [s.items.length, streamed, s.pending.length, s.asks.length, s.working, s.loaded]);
   useEffect(() => {
