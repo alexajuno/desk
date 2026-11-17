@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { dock } from "../store/dock";
 import { CHEVRON, GLYPH, StateIcon } from "../ui/icons";
 import { isDrawn, isHere, placeOf, StepOpen, stepNow, stepOpenNow, type PlanStep } from "../issues/Steps";
+import { reveal } from "./ChatNav";
 import { StepBeside, StepHeld } from "./StepHalf";
 
 const phone = matchMedia("(max-width: 640px)"); // where the half takes the chat's place (phone.css)
@@ -25,17 +26,18 @@ function useFold(fallback: boolean): [boolean, () => void] {
   return [open, () => setMine({ fallback, open: !open })];
 }
 
-// A message of the chat's, by its data-at (Dock.tsx), and an image in it, brought into view under the chat's head, with a
-// moment's ring round it so the eye finds it. It jumps there, as Slack's jump to a message does: a smooth scroll through a
-// long chat took a second, and the ring faded on the way.
-export function bring(at: string, img?: number) {
-  const msg = document.querySelector(`.dock [data-at="${CSS.escape(at)}"]`);
-  const target = (img !== undefined && msg?.querySelectorAll("img")[img]) || msg;
-  if (!target) return;
-  target.scrollIntoView({ block: "start", behavior: "instant" });
-  target.classList.remove("brought");
-  void (target as HTMLElement).offsetWidth; // a second click rings it again
-  target.classList.add("brought");
+// A message of the chat's, by its data-at (Dock.tsx), brought into view under the chat's head, with a moment's ring round
+// it so the eye finds it. It jumps there, as Slack's jump to a message does: a smooth scroll through a long chat took a
+// second, and the ring faded on the way.
+export function bring(at: string) {
+  const view = document.querySelector<HTMLElement>(".dock .dock-scroll");
+  if (!view) return;
+  reveal(view, at, () => view.querySelector<HTMLElement>(`[data-at="${CSS.escape(at)}"]`), (target) => {
+    target.scrollIntoView({ block: "start", behavior: "instant" });
+    target.classList.remove("brought");
+    void target.offsetWidth; // a second click rings it again
+    target.classList.add("brought");
+  });
 }
 
 // What is being worked on, or else what comes next, above the composer. Nothing once every step is done.

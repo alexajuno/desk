@@ -7,6 +7,7 @@
 // picks, with their mockups, are on the issue "Jump back to my earlier messages in a long chat".
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import type { VirtuosoHandle } from "react-virtuoso";
 import { GLYPH } from "../ui/icons";
 import type { Item } from "./live";
 import { sent, whole } from "./time";
@@ -40,43 +41,83 @@ function said(i: Item): string {
   return i.files?.join(", ") ?? "";
 }
 
-// Your messages in the chat, as the chat draws them (Dock.tsx, You), each marked with its item's key.
-const drawn = (view: HTMLElement) => [...view.querySelectorAll<HTMLElement>(".convo > .you[data-at]")];
+// A chat's rows as react-virtuoso lists them, by the chat's scroller (Dock.tsx, Conversation): only the rows near the
+// view are on the page, so finding one goes by its index here, not by the page. index: each row's place by its key (a
+// message's item key, its data-at); yours: the places of your messages, in order; steps: each step's latest send's key,
+// by the step's title.
+type Listed = { list: VirtuosoHandle; index: Map<string, number>; yours: number[]; steps: Map<string, string> };
+export const listed = new WeakMap<HTMLElement, Listed>();
+
+// The element find gives, once on the page: a row out of it is scrolled to first. The list lands there in two passes,
+// on the heights it guessed and then on those it measured once drawn, so the element is taken once its row has come to
+// the view's top, or after half a second, where the chat's end keeps it lower.
+export function reveal(view: HTMLElement, key: string, find: () => HTMLElement | null, then: (el: HTMLElement) => void) {
+  const now = find();
+  if (now) return then(now);
+  const l = listed.get(view), index = l?.index.get(key);
+  if (!l || index === undefined) return;
+  l.list.scrollToIndex({ index, align: "start" });
+  let frames = 30;
+  const look = () => {
+    const el = find(), row = el?.closest<HTMLElement>("[data-index]");
+    const landed = row && Math.abs(row.getBoundingClientRect().top - view.getBoundingClientRect().top) < 2;
+    if (el && (landed || !frames)) then(el);
+    else if (frames-- > 0) requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}
+
+// Where a row's own top is under the view's top: below the gap its box keeps above it (dock.css, .convo-rows).
+const topOf = (row: HTMLElement, view: HTMLElement) => (row.firstElementChild ?? row).getBoundingClientRect().top - view.getBoundingClientRect().top;
+
+// The place of the row at a line under the view's top: the last drawn row whose top has come up to it, -1 above the
+// first.
+function rowAt(view: HTMLElement, line: number): number {
+  let at = -1;
+  for (const el of view.querySelectorAll<HTMLElement>(".convo-rows [data-index]")) {
+    if (topOf(el, view) > line) break;
+    at = Number(el.dataset.index);
+  }
+  return at;
+}
 
 // The message being read: the last of yours whose top has come up to the view's top, where a jump leaves it; at the
 // chat's end, which may not scroll far enough to bring the last one up, the last one in sight.
-function readingIn(view: HTMLElement): string | null {
-  const top = view.getBoundingClientRect().top;
+function readingIn(view: HTMLElement, marks: Mark[]): string | null {
+  const l = listed.get(view);
+  if (!l) return null;
   const end = view.scrollHeight - view.scrollTop - view.clientHeight < 4;
-  const line = end ? view.clientHeight * 0.75 : 48;
-  let at: string | null = null;
-  for (const el of drawn(view)) {
-    if (el.getBoundingClientRect().top - top > line) break;
-    at = el.dataset.at!;
-  }
-  return at ?? drawn(view)[0]?.dataset.at ?? null;
+  const at = rowAt(view, end ? view.clientHeight * 0.75 : 48);
+  const yours = marks.filter(isYours);
+  return yours.filter((m) => (l.index.get(m.key) ?? Infinity) <= at).at(-1)?.key ?? yours[0]?.key ?? null;
 }
 
 // The chat to one of your messages, under its head as a step's jump leaves one (StepsHalf.tsx, bring), its bubble ringed
 // a moment; the keys stay on the conversation.
 export function jumpTo(view: HTMLElement, key: string) {
-  const msg = view.querySelector<HTMLElement>(`.convo > .you[data-at="${CSS.escape(key)}"]`);
-  if (!msg) return;
-  msg.scrollIntoView({ block: "start", behavior: "instant" });
-  const bubble = msg.querySelector<HTMLElement>(".you-bubble") ?? msg;
-  bubble.classList.remove("brought");
-  void bubble.offsetWidth; // a second jump rings it again
-  bubble.classList.add("brought");
-  view.focus({ preventScroll: true });
+  reveal(view, key, () => view.querySelector<HTMLElement>(`.convo-rows .you[data-at="${CSS.escape(key)}"]`), (msg) => {
+    msg.scrollIntoView({ block: "start", behavior: "instant" });
+    const bubble = msg.querySelector<HTMLElement>(".you-bubble") ?? msg;
+    bubble.classList.remove("brought");
+    void bubble.offsetWidth; // a second jump rings it again
+    bubble.classList.add("brought");
+    view.focus({ preventScroll: true });
+  });
 }
 
 // } and {: the chat to the next of your messages below the view's top, or the last above it. False at either end.
 export function stepMessage(view: HTMLElement, by: 1 | -1): boolean {
-  const top = view.getBoundingClientRect().top + 16; // where a jump leaves a message (dock.css, scroll-margin-top)
-  const els = drawn(view);
-  const to = by > 0 ? els.find((el) => el.getBoundingClientRect().top - top > 4) : els.filter((el) => el.getBoundingClientRect().top - top < -4).at(-1);
-  if (to) jumpTo(view, to.dataset.at!);
-  return Boolean(to);
+  const l = listed.get(view);
+  if (!l) return false;
+  // Where a jump leaves a message (dock.css, scroll-margin-top), give or take 4px, so a short reply never skips one.
+  const line = 16, at = rowAt(view, line + 4);
+  const atTop = view.querySelector<HTMLElement>(`.convo-rows [data-index="${at}"]`);
+  const above = atTop && topOf(atTop, view) - line < -4 ? at : at - 1;
+  const to = by > 0 ? l.yours.find((n) => n > at) : l.yours.filter((n) => n <= above).at(-1);
+  if (to === undefined) return false;
+  const key = [...l.index].find(([, n]) => n === to)![0];
+  jumpTo(view, key);
+  return true;
 }
 
 // Which of your messages is being read, again on each scroll and as the conversation grows.
@@ -86,7 +127,7 @@ function useReading(view: RefObject<HTMLElement | null>, marks: Mark[]): string 
     const el = view.current;
     if (!el) return;
     let frame = 0;
-    const look = () => { frame = 0; setAt(readingIn(el)); };
+    const look = () => { frame = 0; setAt(readingIn(el, marks)); };
     const later = () => { frame ||= requestAnimationFrame(look); };
     look();
     el.addEventListener("scroll", later, { passive: true });

@@ -7,8 +7,9 @@
 // your box to it above the composer, which Reply on the thread's card opens (YourReply.tsx).
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { createContext, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import { createPortal, flushSync } from "react-dom";
+import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
 import { splashUp, useSplash } from "../app/splash";
@@ -27,7 +28,7 @@ import { isDrawn, placeOf, StepParts, type PlanStep, stepOpenNow, stepTitled } f
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { CameCard, RepliedLine } from "./Came";
-import { ChatRail, FROM, marksOf, NavPill, yoursIn } from "./ChatNav";
+import { ChatRail, FROM, listed, marksOf, NavPill, yoursIn } from "./ChatNav";
 import { ComposerInput, type ComposerBox } from "./ComposerInput";
 import { anyCommit } from "./Changes";
 import { rising } from "./glide";
@@ -146,8 +147,16 @@ const Dot = observer(function Dot({ s }: { s: LiveSession }) {
 });
 
 // Nothing said in the chat yet, by either side.
-// The messages a reply answers: yours, sent rather than queued behind the reply, and those that came from a thread.
-const asked = (view: HTMLElement) => [...view.querySelectorAll<HTMLElement>(".convo > .you:not(.queued), .convo > .came")];
+// The messages that asked something, yours and those that came from a thread: as drawn, which the rows far from the view
+// are not (Conversation), and as counted, which they all are; a queued one has asked nothing yet.
+const asked = (view: HTMLElement) => [...view.querySelectorAll<HTMLElement>(".convo .you:not(.queued), .convo .came")];
+const askedIn = (s: LiveSession) =>
+  s.items.filter((i) => i.t === "you" || (i.t === "came" && i.came)).length + s.pending.filter((p) => !p.lost && !(s.working && p.mid)).length;
+// The chat's scroller, which its rows' list scrolls (Conversation).
+const ScrollParent = createContext<HTMLElement | null>(null);
+// What the scroller holds under the conversation's rows: the conversation's own padding, and the foot.
+const below = (view: HTMLElement) =>
+  parseFloat(getComputedStyle(view.firstElementChild!).paddingBottom) + (view.lastElementChild as HTMLElement).offsetHeight;
 const SAID_MARGIN = 16; // where a jump leaves your message, under the view's top (dock.css, scroll-margin-top)
 const quiet = (s: LiveSession) => !s.items.length && !s.pending.length && !s.working;
 
@@ -163,7 +172,9 @@ const StepSide = createContext<{ can: boolean; open: string | null }>({ can: fal
 export const SessionView = observer(function SessionView({ id }: { id: string }) {
   const s = useLive(id)!;
   useSplash(!s.loaded); // desk opening on a chat shows it with its conversation, never "Connecting…"
-  const scroller = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement | null>(null);
+  const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
+  const scrollRef = useCallback((el: HTMLDivElement | null) => { scroller.current = el; setScrollEl(el); }, []);
   const stuck = useRef(true); // following the bottom, as new words come
   // Not following it, which the Jump to latest pill says, "fresh" once words came below, which its dot says.
   const [away, setAway] = useState<false | "quiet" | "fresh">(false);
@@ -204,7 +215,7 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
   // the pill's going shrinks the foot.
   const toEnd = () => {
     const el = scroller.current!;
-    heldAtOpen.current = asked(el).length;
+    heldAtOpen.current = askedIn(s);
     stuck.current = true;
     setAway(false);
     el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
@@ -217,14 +228,15 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
   // pictures loading included.
   const heldAtOpen = useRef<number | null>(null); // how many such messages the chat held as it loaded
   useLayoutEffect(() => {
-    if (s.loaded && heldAtOpen.current === null) heldAtOpen.current = asked(scroller.current!).length;
+    if (s.loaded && heldAtOpen.current === null) heldAtOpen.current = askedIn(s);
   }, [s.loaded]);
   const follow = () => {
     const el = scroller.current!;
     if (!stuck.current || rising(el)) return;
-    const end = el.scrollHeight - el.clientHeight, all = asked(el);
-    const from = heldAtOpen.current !== null && all.length > heldAtOpen.current ? all.at(-1)! : null;
-    const top = from ? from.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - SAID_MARGIN : end;
+    const end = el.scrollHeight - el.clientHeight;
+    // The newest such message is drawn while the view is near it; once it is not, the view has passed it, and stays.
+    const fresh = heldAtOpen.current !== null && askedIn(s) > heldAtOpen.current, from = fresh ? asked(el).at(-1) : undefined;
+    const top = !fresh ? end : from ? from.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - SAID_MARGIN : el.scrollTop;
     if (top < end) setAway("fresh");
     el.scrollTo({ top: Math.max(el.scrollTop, Math.min(end, top)) });
   };
@@ -277,7 +289,7 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
       <div className="session-view" onAnimationEnd={(e) => e.animationName === "chat-back" && setBack(false)}>
         <ChatHead s={s} docked={docked} />
         {here && docked && dock.details && <IssueDetails data={here} />}
-        <div className="dock-scroll" ref={scroller} onScroll={onScroll} tabIndex={-1}>
+        <div className="dock-scroll" ref={scrollRef} onScroll={onScroll} tabIndex={-1}>
           <div className="convo">
             {!s.loaded ? <p className="convo-empty">Connecting…</p>
               : quiet(s) ? <p className="convo-empty">{m?.agent ? `Talk to ${m.agent}.`
@@ -285,9 +297,11 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
                 : m?.bare || m?.chat ? `Just Claude, as claude runs in a terminal ${startsIn(s) === "~" ? "from your home folder" : `in ${startsIn(s)}`}: no issue and no desk instructions. Start with @ and a name to talk to an agent; /desk files an issue.`
                 : "Nothing said yet."}</p>
               : null}
-            <StepSide.Provider value={side}>
-              {m?.issue ? <IssueConversation s={s} slug={m.issue.slug} /> : <Conversation s={s} page={null} slug={null} />}
-            </StepSide.Provider>
+            <ScrollParent.Provider value={scrollEl}>
+              <StepSide.Provider value={side}>
+                {m?.issue ? <IssueConversation s={s} slug={m.issue.slug} /> : <Conversation s={s} page={null} slug={null} />}
+              </StepSide.Provider>
+            </ScrollParent.Provider>
           </div>
           <div className="dock-foot">
             {away && (
@@ -379,6 +393,7 @@ function pressStep(box: HTMLElement) {
 // --- the conversation ------------------------------------------------------------------------------------------------
 
 type Section = "Plan" | "Result";
+const keyOf = (r: Row) => ("item" in r ? r.item.key : r.key);
 type Row =
   | { kind: "you"; item: Item }
   | { kind: "text"; item: Item }
@@ -506,7 +521,9 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
   const details = usePage<{ command_details: boolean }>("/api/settings").data?.command_details ?? true;
   const sends = s.results.size; // a send shows as what it sent once desk's answer to it is in
   const replied = repliedIn(s.items), went = replied.map((r) => r.id).join();
-  const rows = useMemo(() => rowsOf(s.items, s.results, slug, replied), [s.items, sends, slug, went]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Only the rows that draw something, as the list wants every row to have a height.
+  const rows = useMemo(() => rowsOf(s.items, s.results, slug, replied).filter((r) => (r.kind !== "answers" || slug) && (r.kind !== "came" || r.item.came)),
+    [s.items, sends, slug, went]); // eslint-disable-line react-hooks/exhaustive-deps
   // Desk keeps only the latest plan and card, which show at their last send; an earlier send is a line.
   const latest: Record<Section, number> = { Plan: -1, Result: -1 };
   rows.forEach((r, n) => { if (r.kind === "sent") latest[r.section] = n; });
@@ -531,38 +548,61 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
   // queued since go below.
   const starts = s.pending.reduce((n, p, i) => (p.mid ? n : i + 1), 0);
   const tail = s.working && !starts; // the last fold is the reply's own, and takes its tool calls streaming now
+  // A long chat's rows are drawn only near the view, by react-virtuoso in the chat's own scroller (17 Nov: every row
+  // drawn at once made a chat of thousands slow to open and to scroll); the jumps to a row out of it go through listed.
+  // The list opens on its last row, past it by what lies under it, so at the scroller's end: lined up with the view's
+  // bottom alone it sat behind the composer, which follow took for the reader scrolling up. Only the list knows its
+  // rows' heights to open there, follow scrolling to an end it had only guessed.
+  const view = useContext(ScrollParent), list = useRef<VirtuosoHandle>(null);
+  useLayoutEffect(() => {
+    if (!view || !list.current) return;
+    listed.set(view, {
+      list: list.current,
+      index: new Map(rows.map((r, n) => [keyOf(r), n])),
+      yours: rows.flatMap((r, n) => (r.kind === "you" ? [n] : [])),
+      steps: new Map([...latestStep].map(([title, n]) => [title, keyOf(rows[n])])),
+    });
+  });
   const you = (p: (typeof s.pending)[number]) => (
     <You key={p.key} text={p.text} thumbs={p.attached.filter((a) => a.url).map((a) => a.url!)} files={p.attached.filter((a) => !a.url).map((a) => a.name)} queued={s.working && p.mid && !p.lost} lost={p.lost} onSend={() => void s.resend(p)}
       onSendNow={p === lastQueued ? () => void s.sendNow("", []) : undefined} />
   );
-  return (
-    <>
-      {rows.map((r, n) => {
-        // One typed mid-turn is in the transcript once Claude takes it in, at its next step: by then it's sent, not queued.
-        if (r.kind === "you" && saidOf(r.item.text ?? "")) return <div key={r.item.key} className="you" data-at={r.item.key}><YourComments said={saidOf(r.item.text ?? "")!} slug={slug} /></div>;
-        if (r.kind === "answers") return slug ? <ClaudeAnswers key={r.key} threads={r.threads} at={r.at} slug={slug} /> : null;
-        if (r.kind === "you") return <You key={r.item.key} at={r.item.key} text={r.item.text ?? ""} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at} />;
-        if (r.kind === "text") return <Reply key={r.item.key} at={r.item.key} text={r.item.text ?? ""} when={r.item.at} />;
-        if (r.kind === "came") return r.item.came ? <CameCard key={r.item.key} came={r.item.came} at={r.item.at} reply={(thread) => replyTo(s.id, thread)} /> : null;
-        if (r.kind === "replied") return <RepliedLine key={r.key} reply={r.reply} />;
-        if (r.kind === "sent") return <Sent key={r.key} at={r.key} page={page} section={r.section} latest={n === latest[r.section]} />;
-        if (r.kind === "step") {
-          const step = stepNamed(steps, r);
-          return <StepSent key={r.key} at={r.key} session={s.id} step={step} top={steps[Number(r.place.split(".")[0]) - 1]?.title ?? null} num={placeOf(steps, step)} latest={latestStep.get(step?.title ?? r.place) === n} />;
-        }
-        if (r.kind === "note") {
-          const agent = r.item.id ? s.items.find((i) => i.t === "tool" && i.id === r.item.id && (i.name === "Agent" || i.name === "Task")) : undefined;
-          return agent ? <AgentNote key={r.item.key} s={s} note={r.item} /> : <p key={r.item.key} className="convo-note">{r.item.text}</p>;
-        }
-        const current = tail && n === rows.length - 1;
-        return <Steps key={r.key} s={s} items={r.items} running={current ? liveSteps : []} live={current} details={details} />;
-      })}
-      {s.pending.slice(0, starts).map(you)}
-      {liveSteps.length > 0 && !(tail && last?.kind === "steps") && <Steps s={s} items={[]} running={liveSteps} live details={details} />}
-      {liveText.map((b) => <Reply key={`${b.msg}:${b.index}`} text={b.text} streaming />)}
-      {s.pending.slice(starts).map(you)}
-      {s.working && !liveText.length && !s.asks.length && <Working since={s.since} status={s.status} />}
-    </>
+  const row = (r: Row, n: number) => {
+    // One typed mid-turn is in the transcript once Claude takes it in, at its next step: by then it's sent, not queued.
+    if (r.kind === "you" && saidOf(r.item.text ?? "")) return <div key={r.item.key} className="you" data-at={r.item.key}><YourComments said={saidOf(r.item.text ?? "")!} slug={slug} /></div>;
+    if (r.kind === "answers") return <ClaudeAnswers key={r.key} threads={r.threads} at={r.at} slug={slug!} />;
+    if (r.kind === "you") return <You key={r.item.key} at={r.item.key} text={r.item.text ?? ""} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at} />;
+    if (r.kind === "text") return <Reply key={r.item.key} at={r.item.key} text={r.item.text ?? ""} when={r.item.at} />;
+    if (r.kind === "came") return <CameCard key={r.item.key} came={r.item.came!} at={r.item.at} reply={(thread) => replyTo(s.id, thread)} />;
+    if (r.kind === "replied") return <RepliedLine key={r.key} reply={r.reply} />;
+    if (r.kind === "sent") return <Sent key={r.key} at={r.key} page={page} section={r.section} latest={n === latest[r.section]} />;
+    if (r.kind === "step") {
+      const step = stepNamed(steps, r);
+      return <StepSent key={r.key} at={r.key} session={s.id} step={step} top={steps[Number(r.place.split(".")[0]) - 1]?.title ?? null} num={placeOf(steps, step)} latest={latestStep.get(step?.title ?? r.place) === n} />;
+    }
+    if (r.kind === "note") {
+      const agent = r.item.id ? s.items.find((i) => i.t === "tool" && i.id === r.item.id && (i.name === "Agent" || i.name === "Task")) : undefined;
+      return agent ? <AgentNote key={r.item.key} s={s} note={r.item} /> : <p key={r.item.key} className="convo-note">{r.item.text}</p>;
+    }
+    const current = tail && n === rows.length - 1;
+    return <Steps key={r.key} s={s} items={r.items} running={current ? liveSteps : []} live={current} details={details} />;
+  };
+  // What is still coming goes on as the list's last rows: the list keeps a row's height by its place, so a reply that
+  // lands as a row takes its streamed words' place at their height. Drawn under the list, it shrank to the list's guess
+  // for a frame as it landed, and the chat jumped up by the difference (302px, 17 Nov).
+  const coming = [
+    ...s.pending.slice(0, starts).map(you),
+    ...(liveSteps.length > 0 && !(tail && last?.kind === "steps") ? [<Steps key="live-steps" s={s} items={[]} running={liveSteps} live details={details} />] : []),
+    ...liveText.map((b) => <Reply key={`${b.msg}:${b.index}`} text={b.text} streaming />),
+    ...s.pending.slice(starts).map(you),
+    ...(s.working && !liveText.length && !s.asks.length ? [<Working key="working" since={s.since} status={s.status} />] : []),
+  ];
+  const drawn: (Row | ReactElement)[] = [...rows, ...coming];
+  return view && drawn.length > 0 && (
+    <Virtuoso ref={list} className="convo-rows" customScrollParent={view} data={drawn}
+      computeItemKey={(_, d) => (isValidElement(d) ? String(d.key) : keyOf(d))}
+      initialTopMostItemIndex={{ index: "LAST", align: "end", offset: below(view) }}
+      increaseViewportBy={800} itemContent={(n, d) => (isValidElement(d) ? d : row(d, n))} />
   );
 });
 

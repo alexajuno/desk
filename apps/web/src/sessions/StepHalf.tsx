@@ -9,6 +9,7 @@ import { observer } from "mobx-react-lite";
 import { useLayoutEffect, useRef, useState } from "react";
 import { dock, type Reading } from "../store/dock";
 import { partTitle, type PlanStep, type StepPart } from "../issues/Steps";
+import { listed, reveal } from "./ChatNav";
 
 // A pill's name: a part's title up to its colon, as "The basics" of "The basics: what a step holds", else all of it.
 const short = (p: StepPart) => partTitle(p).split(/:\s/)[0];
@@ -111,8 +112,10 @@ function fit({ pics }: { pics: Size[] }, room: number): Fit {
 // A part picked in the list: its text at the top of the chat, and its diagram here, held against that scroll.
 function bringPart(session: string, reading: Reading) {
   dock.read(session, reading, true);
-  document.querySelector(`.dock .step-sent[data-step="${CSS.escape(reading.title)}"] .step-part[data-part="${reading.part}"]`)
-    ?.scrollIntoView({ block: "start", behavior: "instant" });
+  const view = document.querySelector<HTMLElement>(".dock .dock-scroll"), at = view && listed.get(view)?.steps.get(reading.title);
+  if (!view || !at) return;
+  reveal(view, at, () => view.querySelector<HTMLElement>(`.step-sent[data-step="${CSS.escape(reading.title)}"] .step-part[data-part="${reading.part}"]`),
+    (part) => part.scrollIntoView({ block: "start", behavior: "instant" }));
 }
 
 // The part being read in the chat, from its scroll: in a step on screen, the last part whose title is above the reading
