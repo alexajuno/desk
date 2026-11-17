@@ -24,7 +24,7 @@ function inUse(): [string, string][] {
 // The menu, for an issue or a list's selection: a filter on top, the tags every one of them has ticked, each unticked
 // to take it away, then the others in use; typing key:value offers to add it, as Linear offers to create the label
 // typed. A key holds one value, so picking another value of a key an issue has replaces it.
-export function tagMenu(slugs: string[], where: Pick<MenuOptions, "anchor" | "x" | "y">) {
+export function tagMenu(slugs: string[], where: Pick<MenuOptions, "anchor" | "x" | "y" | "center" | "icon">) {
   const tagsOf = (slug: string) => Object.entries(issues.bySlug.get(slug)?.tags ?? {});
   const now = () => tagsOf(slugs[0]).filter(([k, v]) => slugs.every((slug) => issues.bySlug.get(slug)?.tags?.[k] === v));
   const change = (value: string) => (slugs.length === 1 ? setField(slugs[0], "tag", value) : setFields(slugs, "tag", value));

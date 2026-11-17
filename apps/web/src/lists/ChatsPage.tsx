@@ -23,7 +23,7 @@ const AT_WORK = new Set<State>(["running", "waiting", "landing"]);
 // typed over its title. An empty one gives it back Claude Code's. Then Delete, for a chat whose issue is not being
 // worked: it goes out of sight, and its files stay ("removing out of sight is better", the user, 25 Oct). A chat's
 // issue still in the backlog is dropped with it.
-type At = Pick<MenuOptions, "anchor" | "x" | "y">;
+type At = Pick<MenuOptions, "anchor" | "x" | "y" | "center" | "icon">;
 export function chatActions(c: ChatRow, pinned: boolean) {
   const isChat = [...issues.chats.values()].some((chat) => chat.session === c.session);
   const working = c.issue && AT_WORK.has(issues.bySlug.get(c.issue.slug)?.state ?? c.issue.state);

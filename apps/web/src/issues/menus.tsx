@@ -8,7 +8,7 @@ import { ui } from "../store/ui";
 import { copy, remove, setField } from "./actions";
 import { openSession } from "../sessions/Dock";
 
-type Where = Pick<MenuOptions, "anchor" | "x" | "y" | "onClose">;
+type Where = Pick<MenuOptions, "anchor" | "x" | "y" | "onClose" | "center" | "icon">;
 
 export function fieldMenu(slug: string, field: Field, current: string, where: Where) {
   valueMenu(field, current, where, async (v) => {

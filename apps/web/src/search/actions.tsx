@@ -32,7 +32,9 @@ export function subjectNow(): Subject | null {
   return chat ? { kind: "chat", session: chat.session, title: chat.title } : null;
 }
 
-// A menu an action opens takes the box's place, as Linear's swaps its list: an anchor at the box's top left.
+// A menu an action opens takes the box's place, as Linear's swaps its list (ui/menu.tsx, openMenu).
+const inBox = (icon: ReactNode) => ({ center: true, icon });
+// The date picker, a popover of its own, opens at the box's top left instead.
 function where() {
   let at = document.getElementById("omni-anchor");
   if (!at) {
@@ -49,12 +51,12 @@ function issueActions(slug: string): Action[] {
   const session = issues.sessionOf(slug);
   const here = (document.querySelector(".issue") as HTMLElement | null)?.dataset.slug ?? null;
   return [
-    { id: "status", icon: fieldIcon("state", i.state), label: "Change status…", hint: "S", run: () => fieldMenu(slug, "state", i.state, where()) },
-    { id: "priority", icon: fieldIcon("priority", i.priority), label: "Change priority…", hint: "P", run: () => fieldMenu(slug, "priority", i.priority, where()) },
-    { id: "tags", icon: GLYPH.label, label: "Change tags…", run: () => tagMenu([slug], where()) },
+    { id: "status", icon: fieldIcon("state", i.state), label: "Change status…", hint: "S", run: () => fieldMenu(slug, "state", i.state, inBox(fieldIcon("state", i.state))) },
+    { id: "priority", icon: fieldIcon("priority", i.priority), label: "Change priority…", hint: "P", run: () => fieldMenu(slug, "priority", i.priority, inBox(fieldIcon("priority", i.priority))) },
+    { id: "tags", icon: GLYPH.label, label: "Change tags…", run: () => tagMenu([slug], inBox(GLYPH.label)) },
     { id: "due", icon: GLYPH.calendar, label: "Set due date…", hint: "⇧ D",
       run: () => datePicker({ ...where(), title: "Due date", current: i.due, kinds: ["day"], set: (t) => setField(slug, "due", t ?? "") }) },
-    { id: "parent", icon: GLYPH.parent, label: "Set parent…", run: () => parentPicker(i.parent, slug, where(), (to) => { if (to !== (i.parent || "")) setField(slug, "parent", to); }) },
+    { id: "parent", icon: GLYPH.parent, label: "Set parent…", run: () => parentPicker(i.parent, slug, inBox(GLYPH.parent), (to) => { if (to !== (i.parent || "")) setField(slug, "parent", to); }) },
     { id: "sub", icon: GLYPH.plus, label: "Add sub-issue", run: () => ui.openCreator({ parent: slug, parentTitle: i.title }) },
     ...(session ? [{ id: "chat", icon: GLYPH.chat, label: "Open chat", hint: "I", run: () => openSession(session, slug) }] : []),
     { id: "link", icon: GLYPH.link, label: "Copy link", run: () => copy(`${location.origin}/issue/${slug}`, "Link copied") },
@@ -70,7 +72,7 @@ function chatSubjectActions(session: string): Action[] {
   const { pin, rename, remove: drop } = chatActions(c, pinned);
   return [
     { id: "pin", icon: GLYPH.pin, label: pinned ? "Unpin chat" : "Pin chat", hint: "P", run: pin },
-    ...(rename ? [{ id: "rename", icon: GLYPH.pencil, label: "Rename chat…", hint: "R", run: () => rename(where()) }] : []),
+    ...(rename ? [{ id: "rename", icon: GLYPH.pencil, label: "Rename chat…", hint: "R", run: () => rename(inBox(GLYPH.pencil)) }] : []),
     ...(drop ? [{ id: "delete", icon: GLYPH.trash, label: "Delete chat", hint: "Del", run: drop }] : []),
   ];
 }
