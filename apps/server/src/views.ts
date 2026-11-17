@@ -83,6 +83,11 @@ export interface View {
 
 const spec = (v: View) => PAGES[v.page];
 
+// An issue list's properties also include each tag key, as tag.<key> in the URL: it filters and groups as a property
+// does, its value the issue's under that key (tags.ts).
+const TAG = "tag.";
+const tagged = (page: string, name: string) => PAGES[page].noun === "issue" && name.startsWith(TAG) && name.length > TAG.length;
+
 export function defaultDisplay(v: View): boolean {
   return Object.entries(spec(v).defaults).every(([k, d]) => (v as unknown as Record<string, unknown>)[k] === d) && !v.reverse
     && ![...v.on].some((k) => spec(v).switches[k]); // a switch with its own button, as Show unreads only, is no display
@@ -99,7 +104,7 @@ function quote(value: string): string {
 // The view in words, leaving out what is the page's default.
 export function query(v: View): string {
   const parts: [string, string][] = [];
-  for (const name of Object.keys(spec(v).filters)) {
+  for (const name of [...Object.keys(spec(v).filters), ...[...v.filters.keys()].filter((n) => tagged(v.page, n))]) {
     const f = v.filters.get(name);
     if (f) parts.push([name, (f[0] ? "not:" : "") + f[1].join(",")]);
   }
@@ -135,10 +140,10 @@ export function parse(page: string, q: string): View {
   const view: View = { page, layout: s.defaults.layout ?? null, group: s.defaults.group, order: s.defaults.order, done: s.defaults.done ?? null, subs: s.defaults.subs ?? null,
     reverse: false, on: new Set(), filters: new Map() };
   for (const [name, value] of pairs(q)) {
-    if (name in s.filters) {
+    if (name in s.filters || tagged(page, name)) {
       const values = value.replace(/^not:/, "").split(",").filter(Boolean);
       if (values.length) view.filters.set(name, [value.startsWith("not:"), values]);
-    } else if (value in (s.options[name] ?? {})) (view as unknown as Record<string, string>)[name] = value;
+    } else if (value in (s.options[name] ?? {}) || (name === "group" && tagged(page, value))) (view as unknown as Record<string, string>)[name] = value;
     else if (name === "reverse" && s.reverse) view.reverse = value === "1";
     else if (name in s.switches && value === "1") view.on.add(name);
   }
@@ -162,6 +167,7 @@ export interface Listing {
   hidden: number; // rows the filters hide
   chips: { name: string; label: string; not: boolean; values: [string, string, string][] }[];
   fields: { name: string; label: string; icon: string | null; values: { value: string; label: string; icon: string | null; count: number }[] }[];
+  tags?: string[]; // on an issue list, the tag keys its issues have, which group it as Display's Grouping offers
 }
 
 // What the app needs to draw the menus and change the view (views.py, Listing.data).
@@ -174,7 +180,8 @@ export function data(l: Listing) {
   for (const k of Object.keys(s.switches)) own[k] = v.on.has(k);
   return {
     query: query(v), defaults: s.defaults, default: defaultDisplay(v), keep: s.keep, noun: s.noun,
-    display: Object.entries(s.options).map(([key, options]) => ({ key, label: OPTION_NAMES[key] ?? key, options })),
+    display: Object.entries(s.options).map(([key, options]) => ({ key, label: OPTION_NAMES[key] ?? key,
+      options: key === "group" ? { ...options, ...Object.fromEntries((l.tags ?? []).map((k) => [TAG + k, k])) } : options })),
     switches: Object.entries(s.switches).filter(([, label]) => label).map(([key, label]) => ({ key, label })), reversible: s.reverse,
     fields: l.fields, filters, ...own,
   };
@@ -183,10 +190,11 @@ export function data(l: Listing) {
 // The filter bar's chips, and each property Filter offers with its values and how many of `base` have each
 // (views.py, filtering).
 export function filtering<T>(view: View, base: T[], valueOf: (row: T, name: string) => string, labelOf: (name: string, v: string) => string,
-  iconOf: (name: string, v: string | null) => string | null, valuesOf: (name: string) => string[], countIn?: (name: string, v: string) => T[]) {
-  const chips = [...view.filters].map(([name, [negate, values]]) => ({ name, label: spec(view).filters[name], not: negate,
+  iconOf: (name: string, v: string | null) => string | null, valuesOf: (name: string) => string[], countIn?: (name: string, v: string) => T[],
+  names: Record<string, string> = spec(view).filters) {
+  const chips = [...view.filters].map(([name, [negate, values]]) => ({ name, label: names[name] ?? name, not: negate,
     values: values.map((v) => [v, labelOf(name, v), iconOf(name, v)] as [string, string, string]) }));
-  const fields = Object.entries(spec(view).filters).map(([name, title]) => {
+  const fields = Object.entries(names).map(([name, title]) => {
     const values = valuesOf(name);
     for (const v of view.filters.get(name)?.[1] ?? []) if (!values.includes(v)) values.push(v);
     return { name, label: title, icon: iconOf(name, null), values: values.map((v) => ({
@@ -215,6 +223,7 @@ export function value(i: Issue, name: string): string {
   if (name === "team") return i.team || "none";
   if (name === "project") return i.project || "none";
   if (name === "milestone") return i.milestone || "none";
+  if (name.startsWith(TAG)) return i.tags?.[name.slice(TAG.length)] ?? "none";
   return folderName(i.folder);
 }
 
@@ -224,7 +233,7 @@ export type Named = Partial<Record<string, Map<string, { title: string; created:
 export function label(name: string, v: string, named: Named): string {
   if (name === "status") return store.STATE_NAMES[v] ?? v;
   if (name === "priority") return store.PRIORITY_NAMES[v] ?? v;
-  if (v === "none") return `No ${name}`;
+  if (v === "none") return `No ${name.startsWith(TAG) ? name.slice(TAG.length) : name}`;
   return named[name]?.get(v)?.title ?? v;
 }
 
@@ -232,6 +241,7 @@ export function label(name: string, v: string, named: Named): string {
 export function icon(name: string, v: string | null): string {
   if (name === "status") return `state-${v || "backlog"}`;
   if (name === "priority") return `priority-${v || "high"}`;
+  if (name.startsWith(TAG)) return "glyph-label";
   return `glyph-${name}`;
 }
 
@@ -302,6 +312,8 @@ export function build(view: View, pageIssues: Issue[], everyone: Map<string, Iss
     order = [...[...(named.project ?? [])].sort(([, a], [, b]) => cmp(a.created, b.created)).map(([slug]) => slug).filter((s) => has.has(s)), "none"];
   } else if (view.group === "folder") {
     order = [...[...new Set(pageIssues.map((i) => value(i, "folder")))].filter((v) => v !== "none").sort(), "none"];
+  } else if (view.group.startsWith(TAG)) {
+    order = [...[...new Set(pageIssues.map((i) => value(i, view.group)))].filter((v) => v !== "none").sort(), "none"];
   } else if (view.group === "none") order = [""];
   else order = ({ status: holds ?? store.STATES, priority: store.PRIORITIES } as Record<string, string[]>)[view.group];
 
@@ -330,13 +342,16 @@ export function build(view: View, pageIssues: Issue[], everyone: Map<string, Iss
   }
 
   const valuesOf = (name: string): string[] => {
-    if (name === "team" || name === "project" || name === "folder") // the ones the list has, as Linear's menus list only those
+    if (name === "team" || name === "project" || name === "folder" || name.startsWith(TAG)) // the ones the list has, as Linear's menus list only those
       return ["none", ...[...new Set(base.map((i) => value(i, name)))].filter((v) => v !== "none")
         .sort((a, b) => cmp(fold(label(name, a, named)), fold(label(name, b, named))))];
     return [...({ status: holds ?? store.STATES, priority: ["none", "urgent", "high", "medium", "low"] } as Record<string, string[]>)[name]];
   };
   // Done and Dropped count all of them, since picking one brings them all back.
+  const tags = [...new Set(pageIssues.flatMap((i) => Object.keys(i.tags ?? {})))].sort();
+  const names = { ...spec(view).filters, ...Object.fromEntries([...tags.map((k) => TAG + k), ...view.filters.keys()].filter((n) => tagged(view.page, n))
+    .map((n) => [n, n.slice(TAG.length)])) };
   const { chips, fields } = filtering(view, base, value, (name, v) => label(name, v, named), icon, valuesOf,
-    (name, v) => (name === "status" && store.CLOSED.has(v) ? pageIssues : base));
-  return { view, groups, hidden, chips, fields };
+    (name, v) => (name === "status" && store.CLOSED.has(v) ? pageIssues : base), names);
+  return { view, groups, hidden, chips, fields, tags };
 }
