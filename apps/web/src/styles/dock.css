@@ -595,6 +595,18 @@ button.cmd-more:hover { background: none; color: var(--text-2); }
 .running-head:hover { background: var(--bg-hover); }
 .running-fold { display: inline-flex; flex: none; margin-left: auto; transform: rotate(-90deg); transition: transform .15s; }
 .running.open .running-fold { transform: rotate(90deg); }
+/* a subagent's row opens its Agent step in the chat (showAgent) */
+button.running-row { width: 100%; border: 0; border-radius: 6px; background: none; font: 450 12px var(--font); text-align: left; cursor: pointer; }
+button.running-row:hover { background: var(--bg-hover); }
+/* a subagent's Agent step shut: its latest steps under its line, dimmer and smaller, as Claude Code's ⎿ lines */
+.agent-count { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; color: var(--text-4); }
+.agent-peek { display: flex; flex-direction: column; margin: 0 0 4px 13px; padding-left: 10px; border-left: 1px solid var(--border-2); }
+.agent-peek-row { display: flex; align-items: center; gap: 8px; height: 20px; margin: 0; padding: 0 6px; font-size: 12px; color: var(--text-4); white-space: nowrap; }
+.agent-peek-row .step-name { color: var(--text-3); }
+.agent-peek-row.error .step-name { color: var(--state-waiting); }
+button.agent-more { display: block; height: 20px; margin: 0; padding: 0 6px; border: 0; background: none; font: 450 12px var(--font); color: var(--text-4);
+                    text-align: left; cursor: pointer; }
+button.agent-more:hover { background: none; color: var(--text-2); }
 .agent-none { margin: 2px 0 6px 6px; font-size: 12px; color: var(--text-4); }
 /* a subagent's words under its step or its "finished" fold: a reply a size down, in the steps' colour */
 .reply.body.agent-text { margin: 2px 0 6px; padding: 0 6px; font-size: 13px; line-height: 20px; color: var(--text-2); }

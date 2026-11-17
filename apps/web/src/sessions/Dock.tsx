@@ -28,7 +28,7 @@ import { isDrawn, placeOf, StepParts, type PlanStep, stepOpenNow, stepTitled } f
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { CameCard, RepliedLine } from "./Came";
-import { ChatRail, FROM, listed, marksOf, NavPill, yoursIn } from "./ChatNav";
+import { ChatRail, FROM, listed, marksOf, NavPill, reveal, yoursIn } from "./ChatNav";
 import { ComposerInput, type ComposerBox } from "./ComposerInput";
 import { anyCommit } from "./Changes";
 import { rising } from "./glide";
@@ -847,6 +847,8 @@ const Steps = observer(function Steps({ s, items, running, live: isLive, details
   const [opened, setOpened] = useState<boolean | null>(null); // what a click chose, which outlasts the setting
   const open = opened ?? details;
   const setOpen = (to: boolean) => setOpened(to);
+  const want = opening.get(), asked = Boolean(want) && items.some((i) => i.id === want);
+  useEffect(() => { if (asked) setOpened(true); }, [asked]);
   const failed = items.some((i) => i.t === "tool" && s.results.get(i.id!)?.error);
   const now = running[running.length - 1];
   const lastTool = [...items].reverse().find((i) => i.t === "tool");
@@ -953,7 +955,7 @@ function Thought({ text }: { text: string }) {
 
 function Step({ s, item, result }: { s: LiveSession; item: Item; result?: Item }) {
   const [open, setOpen] = useState(false);
-  const agent = item.name === "Agent" || item.name === "Task";
+  if (item.name === "Agent" || item.name === "Task") return <AgentStep s={s} item={item} result={result} />;
   return (
     <div className={`step${result?.error ? " error" : ""}${result ? "" : " busy"}`}>
       <button className="step-line" type="button" onClick={() => setOpen(!open)}>
@@ -963,24 +965,90 @@ function Step({ s, item, result }: { s: LiveSession; item: Item; result?: Item }
       {open && (
         <div className="step-detail">
           <pre>{item.input}</pre>
-          {agent ? <AgentSteps s={s} tool={item.id!} result={result} /> : result && <pre className="step-result">{result.text || "(no output)"}</pre>}
+          {result && <pre className="step-result">{result.text || "(no output)"}</pre>}
         </div>
       )}
     </div>
   );
 }
 
-// A subagent's own steps, under its Agent step, ending with its reply: read from its transcript when the step opens,
-// and again at each step it takes while it runs. Its tool result stands in only when no steps were kept; a subagent in
-// the background has none worth showing, only Claude Code's note to Claude that it started.
-const AgentSteps = observer(function AgentSteps({ s, tool, result }: { s: LiveSession; tool: string; result?: Item }) {
+// The Agent call the Running line last asked to open: its fold and its step open, and the chat brings it into view.
+const opening = observable.box<string | null>(null);
+
+// A subagent as Claude Code draws its Agent block: its latest few steps under it as it works, with how many came before,
+// and every step and its reply once opened, a click on its line or on "more"; its prompt is a click away of its own.
+const AgentStep = observer(function AgentStep({ s, item, result }: { s: LiveSession; item: Item; result?: Item }) {
+  const [open, setOpen] = useState(false);
+  const [prompt, setPrompt] = useState(false);
+  const asked = opening.get() === item.id;
+  useEffect(() => { if (asked) setOpen(true); }, [asked]);
+  const items = useAgentItems(s, item.id!);
+  const task = s.tasks.find((t) => t.tool === item.id);
+  const tools = (items ?? []).filter((i) => i.t === "tool");
+  const results = new Map((items ?? []).filter((i) => i.t === "result").map((i) => [i.id!, i]));
+  const peek = tools.slice(-PEEK);
+  const before = tools.length - peek.length;
+  const ended = Boolean(result) && !task;
+  return (
+    <div className={`step agent${result?.error ? " error" : ""}${ended ? "" : " busy"}`} data-tool={item.id}>
+      <button className="step-line" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="step-name">{task ? taskName(s, task) : agentName(item)}</span>
+        <span className="step-what">{item.summary}</span>
+        {tools.length > 0 && <span className="agent-count">{tools.length} {tools.length === 1 ? "step" : "steps"}</span>}
+      </button>
+      {open ? (
+        <div className="step-detail">
+          <button className="agent-more" type="button" onClick={() => setPrompt(!prompt)}>{prompt ? "Hide the prompt" : "Prompt"}</button>
+          {prompt && <pre>{item.input}</pre>}
+          <AgentSteps s={s} tool={item.id!} result={result} items={items} />
+        </div>
+      ) : peek.length > 0 && (
+        <div className="agent-peek">
+          {before > 0 && <button className="agent-more" type="button" onClick={() => setOpen(true)}>+{before} more {before === 1 ? "step" : "steps"}</button>}
+          {peek.map((i) => (
+            <p key={i.key} className={`agent-peek-row${results.get(i.id!)?.error ? " error" : ""}`}>
+              <span className="step-name">{i.name}</span><span className="step-what">{i.summary}</span>
+            </p>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+});
+
+// How many of a subagent's latest steps its Agent step shows shut, as Claude Code shows three.
+const PEEK = 3;
+
+// The subagent's type from its Agent call's input, once it no longer runs.
+function agentName(item: Item): string {
+  try {
+    const type = (JSON.parse(item.input ?? "{}") as { subagent_type?: string }).subagent_type;
+    return type && type !== "general-purpose" ? type : "Agent";
+  } catch {
+    return "Agent";
+  }
+}
+
+// A subagent's steps and words, from its transcript: read once its Agent step shows, and again at each step it takes
+// while it runs (its task's count, host.ts).
+function useAgentItems(s: LiveSession, tool: string, skip = false): Item[] | null {
   const task = s.tasks.find((t) => t.tool === tool);
   const [items, setItems] = useState<Item[] | null>(null);
   useEffect(() => {
+    if (skip) return;
     let gone = false;
     void fetch(`/api/live/${s.id}/agent/${tool}`).then((r) => (r.ok ? r.json() : [])).then((list: Item[]) => { if (!gone) setItems(list); });
     return () => { gone = true; };
-  }, [s.id, tool, task?.steps, Boolean(task)]);
+  }, [s.id, tool, task?.steps, Boolean(task), skip]);
+  return items;
+}
+
+// A subagent's own steps, under its Agent step, ending with its reply. Its tool result stands in only when no steps
+// were kept; a subagent in the background has none worth showing, only Claude Code's note to Claude that it started.
+const AgentSteps = observer(function AgentSteps({ s, tool, result, items: given }: { s: LiveSession; tool: string; result?: Item; items?: Item[] | null }) {
+  const task = s.tasks.find((t) => t.tool === tool);
+  const fetched = useAgentItems(s, tool, given !== undefined);
+  const items = given === undefined ? fetched : given;
   if (!items) return null;
   const results = new Map(items.filter((i) => i.t === "result").map((i) => [i.id!, i]));
   const shown = items.filter((i) => i.t === "tool" || i.t === "thinking" || i.t === "text");
@@ -1045,18 +1113,38 @@ const Running = observer(function Running({ s }: { s: LiveSession }) {
           <span className="running-fold">{CHEVRON}</span>
         </button>
       )}
-      {(!folds || open) && s.tasks.map((t) => (
-        <div key={t.id} className="running-row">
+      {(!folds || open) && s.tasks.map((t) => {
+        const body = (<>
           <span className="running-dot" aria-hidden="true" />
           <span className="running-name">{taskName(s, t)}</span>
           <span className="running-what">{t.description}</span>
           {t.doing && <span className="running-doing">{t.doing}</span>}
           <span className="running-time">{t.steps ? `${t.steps} ${t.steps === 1 ? "step" : "steps"} · ` : ""}{elapsed(t.since)}</span>
-        </div>
-      ))}
+        </>);
+        return t.kind === "local_agent" && t.tool
+          ? <button key={t.id} type="button" className="running-row" title="Show its steps" onClick={() => showAgent(s, t.tool!)}>{body}</button>
+          : <div key={t.id} className="running-row">{body}</div>;
+      })}
     </div>
   );
 });
+
+// A subagent's Agent step, opened with its fold and brought into view, from its row in the Running line: "currently in
+// desk i can't view what subagent does similar to claude code" (the user, 17 Nov), which lifts that line's "only to look
+// at" of 19 Oct for subagents.
+function showAgent(s: LiveSession, tool: string) {
+  const view = document.querySelector<HTMLElement>(".dock .dock-scroll");
+  if (!view) return;
+  runInAction(() => opening.set(tool));
+  const row = rowsOf(s.items, s.results, null).find((r): r is Extract<Row, { kind: "steps" }> => r.kind === "steps" && r.items.some((i) => i.id === tool));
+  reveal(view, row?.key ?? "", () => view.querySelector<HTMLElement>(`.step.agent[data-tool="${CSS.escape(tool)}"]`), (el) => {
+    el.scrollIntoView({ block: "start", behavior: "instant" });
+    el.classList.remove("brought");
+    void el.offsetWidth;
+    el.classList.add("brought");
+    runInAction(() => opening.set(null)); // so a second click opens it again
+  });
+}
 
 // A task by what it is: a subagent by its type, a watch by the Monitor call that started it, which Claude Code runs as a
 // background command too (tried 19 Oct).
