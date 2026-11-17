@@ -1,18 +1,17 @@
-// The search, one box for everything over the page you are on (step 1.1): the O menus' box (frame/open.tsx, desk.css's
-// .menu.command), 720px wide, 13% down the window, with no dimming (step 1.8). Under what you type, a tab per kind, each
-// with how many it found and dimmed when it found none; Tab and Shift Tab walk them, and a kind's first letter then Tab
-// goes to its tab, a for All (step 1.2). All shows a group per kind, Chats first, each its best 5 under a heading that opens its tab
-// (step 1.5); before anything is typed, each tab lists what is live (step 1.4). The server finds every kind but the
-// settings (pages.ts, searchPage), which the app finds itself (settings.ts). The arrows move, Enter opens the thing
-// where it lives, and Esc or a click outside closes the box, leaving you where you were. A filter is typed into the bar
-// as key:value, state:done, by the names each kind keeps its fields under (the server's fields.ts); Space or Enter at
-// its end turns it into a chip at the bar's start, red in a kind that has no such field, as Issues have no status, where
-// it is searched as words; Backspace right after the chips turns the last one back into text (the search issue's step
-// 1.2). As a filter is typed, a menu under it offers the fields its letters start, then the field's values, the one in
-// focus greyed after the caret; Tab takes it, Enter takes a value, the arrows move in it, Esc closes it (mockup C). The
-// chips and the words go to the server as one search, which reads the filters itself. / and the sidebar's Search open
-// it on Chats with nothing typed, the kind searched most (step 1.2). A chat's title is found here, on each key, and what
-// the server finds besides joins below it, never moving the row in focus (chats.ts).
+// The search, one box for everything over the page you are on, and Linear's Cmd K: what you can do beside what you can
+// find (actions.tsx), opened by / or Ctrl K. The O menus' box (frame/open.tsx, desk.css's .menu.command), 720px wide,
+// 13% down the window, with no dimming. One list, with no tab per kind ("omnibox should be leaner: it has no tab to
+// select", the user, 17 Nov): the actions first, then a group per kind, Chats first, each its best 5 under its heading;
+// before anything is typed, New chat and New issue over the chats that are live, or on an issue or a chat, its own
+// actions alone, under its chip. The server finds every kind but the settings (pages.ts, searchPage), which the app
+// finds itself (settings.ts). The arrows move, Enter opens the thing where it lives or runs the action, and Esc or a
+// click outside closes the box, leaving you where you were. A filter is typed into the bar as key:value, state:done, by
+// the names each kind keeps its fields under (the server's fields.ts); Space or Enter at its end turns it into a chip at
+// the bar's start; Backspace right after the chips turns the last one back into text. As a filter is typed, a menu
+// under it offers the fields its letters start, then the field's values, the one in focus greyed after the caret; Tab
+// takes it, Enter takes a value, the arrows move in it, Esc closes it. The chips and the words go to the server as one
+// search, which reads the filters itself. A chat's title is found here, on each key, and what the server finds besides
+// joins below it, never moving the row in focus (chats.ts).
 import { action, makeObservable, observable } from "mobx";
 import { observer } from "mobx-react-lite";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -28,6 +27,7 @@ import { closeMenu } from "../ui/menu";
 import { catchKeys, takeCaught } from "./catcher";
 import { catalog, findChats } from "./chats";
 import { findSettings } from "./settings";
+import { appActions, matching, subjectActions, subjectNow, type Action, type Subject } from "./actions";
 
 type Kind = "chats" | "issues" | "settings";
 const KINDS: { kind: Kind; name: string }[] = [
@@ -35,16 +35,16 @@ const KINDS: { kind: Kind; name: string }[] = [
   { kind: "issues", name: "Issues" },
   { kind: "settings", name: "Settings" },
 ];
-// The letter that, then Tab, picks a kind: its name's first, and a for All.
-const letterOf = (name: string) => name[0].toLowerCase();
 const BEST = 5; // each group's rows in All
+const ACTIONS = 8; // the actions shown over what was found
 const CHATS_WAIT = 300, WAIT = 100; // ms the keys must stop for before the server is asked
 
 // One row of the answer, as pages.ts's searchPage and settings.ts make them: its title and the line that matched are
 // HTML, the words found marked.
 interface Hit {
   found?: "browser"; // a chat's title found here, on the key
-  kind: "chat" | "issue" | "setting";
+  kind: "chat" | "issue" | "setting" | "action";
+  act?: Action; // an action's
   key: string;
   title: string;
   snippet: string;
@@ -159,18 +159,19 @@ function widthOf(text: string, box: HTMLInputElement) {
 
 // What the box opens on: Chats with nothing typed ("wanna search for sessions, usually the most", the user, 1 Nov), or
 // an old /search address's words in All (app/routes.tsx).
-interface Start { query: string; tab: Kind | "" }
+interface Start { query: string; subject: Subject | null }
 
 class Search {
   open = false;
-  start: Start = { query: "", tab: "chats" };
+  start: Start = { query: "", subject: null };
   constructor() {
     makeObservable(this, { open: observable, show: action, hide: action });
   }
   show(query?: string) {
+    const subject = query === undefined ? subjectNow() : null; // before a menu closing moves the focus
     closeMenu();
     catchKeys(); // what is typed before the box draws (catcher.tsx)
-    this.start = query === undefined ? { query: "", tab: "chats" } : { query, tab: "" };
+    this.start = { query: query ?? "", subject };
     this.open = true;
   }
   hide() {
@@ -195,6 +196,12 @@ function tellVisit() {
 
 // Where a hit opens: a chat in its issue's place, or its own.
 function openHit(h: Hit, rank: number) {
+  if (h.act) {
+    if (visit) visit.picked = { picked_kind: "action", picked: h.act.id, picked_title: h.act.label, picked_from: "browser", rank, took_ms: performance.now() - visit.opened };
+    closeSearch();
+    void h.act.run();
+    return;
+  }
   if (visit) visit.picked = { picked_kind: h.kind, picked: h.key, picked_title: h.title.replace(/<\/?mark>/g, ""),
     picked_from: h.found ?? (h.kind === "setting" ? "browser" : "server"), rank, took_ms: performance.now() - visit.opened };
   closeSearch();
@@ -210,6 +217,7 @@ function icon(h: Hit): ReactNode {
     case "chat": return h.issue ? <StateIcon state={stateOf(h.issue)} /> : <Ring />;
     case "issue": return <StateIcon state={stateOf(h.issue!)} />;
     case "setting": return GLYPH.sliders;
+    case "action": return h.act!.icon;
   }
 }
 
@@ -219,16 +227,21 @@ function where(h: Hit): string {
     case "chat": return [h.folder, h.age].filter(Boolean).join(" · ");
     case "issue": return [h.issue && "tags" in h.issue ? h.issue.tags?.project : null, h.date].filter(Boolean).join(" · ");
     case "setting": return h.section!;
+    case "action": return "";
   }
 }
 
 const many = (n: number) => n.toLocaleString("en-US");
 
+// An action's keys, as Linear's command menu draws them: each in its box, and "then" between two pressed in turn.
+const keysOf = (hint: string) => hint.split(" ").map((k, i) => (k === "then" ? <span key={i} className="then">then</span> : <kbd key={i}>{k}</kbd>));
+
 const SearchView = observer(function SearchView() {
   const start = search.start;
   const [query, setQuery] = useState(start.query);
   const [chips, setChips] = useState<Filter[]>([]);
-  const [tab, setTab] = useState<Kind | "">(start.tab);
+  const tab = "" as Kind | ""; // one list, every kind ("it has no tab to select", the user, 17 Nov)
+  const [subject, setSubject] = useState(start.subject);
   const [fields, setFields] = useState(known);
   const [answer, setAnswer] = useState<{ q: string; tab: Kind | ""; kinds: Group[] } | null>(null); // the server's latest
   const [at, setAt] = useState<string | null>(null); // the row in focus, by its key
@@ -299,8 +312,13 @@ const SearchView = observer(function SearchView() {
     return [{ kind: "chats" as const, count: Math.max(them?.count ?? 0, titled.count, hits.length), hits }, ...kinds, { ...settings, hits: listed }];
   }, [titled, answer, answered, words, filtered, tab, limit]);
 
-  const shown = (groups ?? []).filter((g) => g.hits.length);
-  const rows = shown.flatMap((g) => g.hits);
+  // Linear's command menu: the subject's actions alone until something is typed; with none, New chat and New issue over
+  // the chats; typed, the actions holding the words, then what was found.
+  const acts = filtered ? [] : words ? matching([...subjectActions(subject), ...appActions()], words).slice(0, ACTIONS)
+    : subject ? subjectActions(subject) : appActions().slice(0, 2);
+  const actRows: Hit[] = acts.map((a) => ({ kind: "action", key: `action:${a.id}`, title: a.label, snippet: "", act: a }));
+  const shown = subject && !words && !filtered ? [] : (groups ?? []).filter((g) => g.hits.length);
+  const rows = [...actRows, ...shown.flatMap((g) => g.hits)];
   const focused = rows.find((h) => h.key === at) ?? rows[0];
 
   // The menu under the caret, unless Esc closed it for this word, and its offer in focus, the first for a new word.
@@ -359,10 +377,10 @@ const SearchView = observer(function SearchView() {
     input.current?.focus();
   }
 
-  const state = useRef({ rows, focused, query, chips, chipAt, unchip, menu, litAt, takeOffer, light, shutMenu: () => {}, composing: false });
-  Object.assign(state.current, { rows, focused, query, chips, chipAt, unchip, menu, litAt, takeOffer, light, shutMenu: () => setShut(word) });
+  const dropSubject = () => setSubject(null);
+  const state = useRef({ rows, focused, query, chips, chipAt, unchip, menu, litAt, takeOffer, light, shutMenu: () => {}, composing: false, subject, dropSubject });
+  Object.assign(state.current, { rows, focused, query, chips, chipAt, unchip, menu, litAt, takeOffer, light, shutMenu: () => setShut(word), subject, dropSubject });
 
-  const walk = (step: number) => setTab((now) => KINDS[(KINDS.findIndex((k) => k.kind === now) + 1 + step + KINDS.length + 1) % (KINDS.length + 1) - 1]?.kind ?? "");
 
   useEffect(() => {
     input.current?.focus();
@@ -382,20 +400,15 @@ const SearchView = observer(function SearchView() {
       if (k === "Escape") { if (s.menu) s.shutMenu(); else closeSearch(); } // the menu first, then the box
       else if (k === " " && inBox && s.chipAt()) { /* a chip */ }
       else if (k === "Backspace" && inBox && s.chips.length && box.selectionStart === 0 && box.selectionEnd === 0) s.unchip(s.chips.length - 1);
+      // Linear's: Backspace in an empty box lets the subject go, for the app's actions.
+      else if (k === "Backspace" && inBox && s.subject && !box.value) s.dropSubject();
+      else if (k === "k" && (e.ctrlKey || e.metaKey)) closeSearch();
       else if (s.menu && (down || up)) s.light(down ? 1 : -1);
       else if (down) move(1);
       else if (up) move(-1);
       // Enter takes a value; letters that start a field may be words searched for, so there it opens the hit.
       else if (k === "Enter") { if (s.menu?.offers[s.litAt].value) s.takeOffer(s.litAt); else if (!(inBox && s.chipAt()) && s.focused) openHit(s.focused, s.rows.indexOf(s.focused)); }
       else if (k === "Tab" && !e.shiftKey && s.menu) s.takeOffer(s.litAt);
-      else if (k === "Tab") {
-        // i then Tab goes to Issues, and the i goes: it named the kind, not a thing to find. One letter never has a menu,
-        // which starts at two.
-        const typed = s.query.trim().toLowerCase();
-        const named = e.shiftKey || typed.length !== 1 ? undefined : typed === "a" ? "" : KINDS.find((n) => letterOf(n.name) === typed)?.kind;
-        if (named !== undefined) { setTab(named); retype("", 0); }
-        else walk(e.shiftKey ? -1 : 1);
-      }
       else handled = false;
       if (handled) {
         e.preventDefault();
@@ -417,10 +430,10 @@ const SearchView = observer(function SearchView() {
   useLayoutEffect(() => {
     el.current?.querySelector("li.on")?.scrollIntoView({ block: "nearest" });
   }, [focused?.key]);
-  // A new tab starts at its top.
+  // A subject let go starts the list at its top.
   useLayoutEffect(() => {
     el.current?.querySelector("ul")?.scrollTo({ top: 0 });
-  }, [tab]);
+  }, [subject]);
   // The menu under the word typed, its rows lined up with it, and kept in the window; the completion after the caret,
   // while the text fits the bar.
   useLayoutEffect(() => {
@@ -440,13 +453,19 @@ const SearchView = observer(function SearchView() {
     }
   });
 
-  const count = (kind: Kind) => groups?.find((g) => g.kind === kind)?.count;
-  const list: ReactNode[] = [];
+  const list: ReactNode[] = actRows.map((h) => (
+    <li key={h.key} className={`action${h === focused ? " on" : ""}`} onMouseMove={() => { if (h !== focused) setAt(h.key); }}
+      onMouseDown={(e) => { if (e.button === 0) openHit(h, rows.indexOf(h)); }}>
+      <span className="ic">{icon(h)}</span>
+      <span className="t">{h.act!.label}</span>
+      {h.act!.hint && <span className="keys">{keysOf(h.act!.hint)}</span>}
+    </li>
+  ));
   for (const g of shown) {
-    if (!tab) {
+    {
       const name = KINDS.find((k) => k.kind === g.kind)!.name;
       list.push(
-        <li key={`h-${g.kind}`} className="heading" onMouseDown={(e) => { if (e.button === 0) setTab(g.kind); }}>
+        <li key={`h-${g.kind}`} className="heading">
           {name}<span className="all">{g.count > g.hits.length ? `${many(g.hits.length)} of ${many(g.count)}` : many(g.count)}</span>
         </li>,
       );
@@ -485,33 +504,26 @@ const SearchView = observer(function SearchView() {
 
   return (
     <div ref={el} className="menu command search" role="dialog" aria-label="Search" onMouseDown={(e) => { if (e.target !== input.current) e.preventDefault(); }}>
+      {subject && (
+        <div className="s-subject" title="Backspace lets it go">
+          {subject.kind === "issue" ? <StateIcon state={issues.bySlug.get(subject.slug)?.state ?? "backlog"} /> : <Ring />}
+          <span>{subject.title}</span>
+        </div>
+      )}
       <div className="menu-head">
         <span className="menu-icon">{GLYPH.search}</span>
         <div className="s-bar" onMouseDown={(e) => { if (e.target === e.currentTarget) input.current?.focus(); }}>
           {chips.map(chip)}
-          <input ref={input} className="menu-filter" type="text" placeholder={chips.length ? "" : kindName ? `Search ${kindName.toLowerCase()}…` : "Search chats and issues…"} autoComplete="off" spellCheck={false}
+          <input ref={input} className="menu-filter" type="text" placeholder={chips.length ? "" : "Type a command or search…"} autoComplete="off" spellCheck={false}
             value={query} onChange={(e) => { setQuery(e.target.value); setShut(""); track(); }} onSelect={track}
             onCompositionStart={() => { state.current.composing = true; }}
             onCompositionEnd={() => { state.current.composing = false; }} />
           {rest && <span ref={ghost} className="s-ghost" aria-hidden="true">{rest}</span>}
         </div>
       </div>
-      <nav className="s-tabs" aria-label="Kind">
-        <button type="button" className={`s-tab${tab ? "" : " here"}`} title="All  A then Tab" onClick={() => setTab("")}>All</button>
-        {KINDS.map(({ kind, name }) => {
-          const n = count(kind);
-          return (
-            <button key={kind} type="button" className={`s-tab${tab === kind ? " here" : ""}${n === 0 ? " none" : ""}`} title={`${name}  ${letterOf(name).toUpperCase()} then Tab`}
-              onClick={() => setTab(kind)}>
-              {name}{!!n && <span className="n">{many(n)}</span>}
-            </button>
-          );
-        })}
-      </nav>
       <ul>{list}</ul>
       <div className="menu-foot">
         <button type="button" onClick={() => { if (focused) openHit(focused, rows.indexOf(focused)); }}><kbd>↵</kbd>Open</button>
-        <span className="keyhint"><kbd>Tab</kbd>Complete, or next kind</span>
       </div>
       {menu && createPortal(
         <div ref={menuEl} className="at-menu s-menu" role="listbox" aria-label={menu.heading} onMouseDown={(e) => e.preventDefault()}>

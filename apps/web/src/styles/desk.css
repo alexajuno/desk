@@ -987,22 +987,23 @@ button.primary:disabled, button.primary:disabled:hover { background: var(--btn-p
 .menu-foot button:hover { background: var(--bg-cmd-on); }
 .menu.command .menu-foot kbd { height: auto; min-width: 0; padding: 2px; border-radius: 4px; font-weight: 500; }
 
-/* The search (search/SearchBox.tsx), in the command menu's box as mockup A drew it (step 1.8, 31 Oct; not Linear's,
-   whose search is a page): under the box, a tab per kind as a quiet 28px pill in the box's palette, the open one filled,
-   its count dimmer, a kind with none dimmed; groups headed with their count, a heading opening its tab; a row is its
-   icon, its title, the line that matched in the keys' grey, then where and when in 12px at its right, the words found in
-   bold. The list grows to show about two groups, and shrinks with the window. */
+/* The search and Linear's Cmd K (search/SearchBox.tsx), in the command menu's box: over the input, the issue or chat
+   its actions are for, as Linear's quiet filled pill; the actions, each its icon, its name and its keys at the right as
+   Linear draws them; then groups headed with their count, a row its icon, its title, the line that matched in the keys'
+   grey, then where and when in 12px at its right, the words found in bold. The list grows to show about two groups,
+   and shrinks with the window. */
 .menu.command.search { display: flex; flex-direction: column; }
-.menu.command.search .s-tabs { display: flex; gap: 4px; padding: 6px 12px 4px; overflow-x: auto; scrollbar-width: none; }
-.s-tab { flex: none; height: 28px; padding: 0 10px; gap: 6px; border: 0; background: none; font: 500 12px var(--font); color: var(--text-tip-key); }
-.s-tab:hover { background: none; color: var(--text-tip); }
-.s-tab .n { font-weight: 450; color: var(--text-cmd-hint); }
-.s-tab.here, .s-tab.here:hover { background: var(--bg-cmd-on); color: var(--text-cmd-on); box-shadow: 0 0 0 0.5px var(--border-tip); }
-.s-tab.here .n { color: var(--text-tip-key); }
-.s-tab.none { color: var(--text-cmd-hint); }
+.menu.command.search .s-subject { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; max-width: calc(100% - 24px);
+                                  height: 22px; margin: 12px 12px 0; padding: 0 8px; box-sizing: border-box; border-radius: 6px;
+                                  background: var(--bg-cmd-on); font: 500 12px var(--font); color: var(--text-tip); }
+.menu.command.search .s-subject span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu.command.search .s-subject svg { flex: none; width: 12px; height: 12px; }
 .menu.command.search ul { max-height: min(560px, calc(87vh - 140px)); margin: 0; }
-.menu.command.search li.heading { display: flex; justify-content: space-between; cursor: pointer; }
-.menu.command.search li.heading:hover { color: var(--text-tip); }
+.menu.command.search li.heading { display: flex; justify-content: space-between; }
+.menu.command.search li.action .ic { color: var(--text-tip-key); }
+.menu.command.search li.action.on .ic { color: inherit; }
+.menu.command.search li .keys { display: flex; align-items: center; gap: 3px; margin-left: auto; padding-left: 12px; }
+.menu.command.search li .keys .then { padding: 0 3px; font-size: 12px; color: var(--text-tip-key); }
 .menu.command.search li.heading .all { font-weight: 450; color: var(--text-cmd-hint); }
 .menu.command.search li .ic { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
 .menu.command.search li .t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

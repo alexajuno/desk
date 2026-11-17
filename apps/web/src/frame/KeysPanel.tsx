@@ -8,8 +8,8 @@ import { fold } from "../lib/desk";
 import { ui } from "../store/ui";
 
 const GROUPS: [string, [string, string][]][] = [
-  ["General", [["Open search, on Chats", "/"], ["Create an issue", "C"], ["View keyboard shortcuts", "Ctrl /"], ["Close a panel or menu", "Esc"], ["Undo a delete", "Ctrl Z"]]],
-  ["Search", [["Search chats", "C then Tab"], ["Search issues", "I then Tab"], ["Search settings", "S then Tab"], ["Search all kinds", "A then Tab"], ["Next or previous kind", "Tab or Shift Tab"], ["Take the suggestion", "Tab"], ["Move in the suggestions", "↑ or ↓"], ["Turn key:value into a chip", "Space or Enter"], ["Edit the last chip", "Backspace"], ["Open the result", "Enter"], ["Close the suggestions, then the search", "Esc"]]],
+  ["General", [["Search, or run a command", "/ or Ctrl K"], ["Create an issue", "C"], ["View keyboard shortcuts", "Ctrl /"], ["Close a panel or menu", "Esc"], ["Undo a delete", "Ctrl Z"]]],
+  ["Search", [["Let the issue or chat go, for the app's commands", "Backspace"], ["Take the suggestion", "Tab"], ["Move in the suggestions", "↑ or ↓"], ["Turn key:value into a chip", "Space or Enter"], ["Edit the last chip", "Backspace"], ["Open the result", "Enter"], ["Close the suggestions, then the search", "Esc"]]],
   ["Navigation", [["Toggle left sidebar", "["], ["Go to inbox", "G then I"], ["Go to all issues", "G then E"], ["Go to active issues", "G then A"], ["Go to backlog", "G then B"], ["Go to chats", "G then C"], ["Open issue", "O then I"], ["Open parent issue", "Ctrl ⇧ ↑"], ["Open settings", "Ctrl ,"]]],
   ["List", [["Move down", "J or ↓"], ["Move up", "K or ↑"], ["Open the issue", "Enter"], ["Collapse or expand the group", "T"], ["Collapse or expand all of them", "Alt Click"], ["Filter", "F"], ["Display options", "Shift V"], ["Switch between list and board", "Ctrl B"]]],
   ["Selection", [["Select the issue", "X or Shift Click"], ["Select up or down", "Shift ↑ or Shift ↓"], ["Select all", "Ctrl A"], ["Change their status", "S"], ["Change their priority", "P"], ["Delete them", "Ctrl Delete"], ["Actions on them", "Right-click"], ["Clear the selection", "Esc"]]],
