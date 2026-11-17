@@ -1631,6 +1631,8 @@ button.set-pick svg { color: var(--text-3); }
 .agent-page .agent-empty { padding: 4px 16px; }
 /* Chats (lists/ChatsPage.tsx): an issue list's rows, an agent's name a faint tag after the title, and the Inbox row's dot
    while its row there is unread. */
+.chat-item .icon { flex: none; }
+.chat-item .title { min-width: 0; }
 .chat-item .agent-tag { flex: none; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-4); }
 .chat-item .unread { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 
