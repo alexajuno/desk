@@ -9,7 +9,7 @@ export interface CreatorPreset {
   priority?: string;
   parent?: string;
   parentTitle?: string;
-  tags?: Record<string, string>;
+  labels?: Record<string, string>;
 }
 
 class UI {

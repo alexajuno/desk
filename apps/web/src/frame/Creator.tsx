@@ -1,5 +1,5 @@
 // The new issue panel: Linear's create panel, measured on linear.app on 2026-10-14 (desk.js openCreator). A title, a
-// description, chips that open the same status, priority and parent menus as the rest of desk, the tags of the list
+// description, chips that open the same status, priority and parent menus as the rest of desk, the labels of the list
 // group whose + opened it,
 // and a Create more switch beside the Create issue button. C, the sidebar's pencil and Add sub-issue open it. Enter in
 // the title moves to the description, Ctrl+Enter creates, Esc closes, and what you typed waits in localStorage as a
@@ -18,7 +18,7 @@ import { toast } from "../ui/toast";
 import { reloadPages, ui, type CreatorPreset } from "../store/ui";
 import { showChat } from "../sessions/Half";
 
-const BLANK = { title: "", body: "", state: "backlog", priority: "none", parent: "", parentTitle: "", tags: {} as Record<string, string> };
+const BLANK = { title: "", body: "", state: "backlog", priority: "none", parent: "", parentTitle: "", labels: {} as Record<string, string> };
 type Draft = typeof BLANK;
 
 export const CreatorHost = observer(function CreatorHost() {
@@ -50,7 +50,7 @@ function Creator({ preset }: { preset: CreatorPreset }) {
     if (s.current.sending) return;
     s.current.sending = true;
     const res = await postJson("/api/issues", {
-      title: name, body: d.body, state: d.state, priority: d.priority, parent: d.parent || null, tags: d.tags,
+      title: name, body: d.body, state: d.state, priority: d.priority, parent: d.parent || null, labels: d.labels,
     });
     s.current.sending = false;
     if (!res.ok) { toast(await reason(res)); return; }
@@ -128,9 +128,9 @@ function Creator({ preset }: { preset: CreatorPreset }) {
           {chip("state", "Change status", <>{fieldIcon("state", draft.state)}<span>{nameOf("state", draft.state)}</span></>)}
           {chip("priority", "Change priority", <>{fieldIcon("priority", draft.priority)}<span>{unset.priority ? "Priority" : nameOf("priority", draft.priority)}</span></>, unset.priority)}
           {chip("parent", "Set parent", <>{GLYPH.parent}<span>{unset.parent ? "Parent" : draft.parentTitle || draft.parent}</span></>, unset.parent)}
-          {Object.entries(draft.tags ?? {}).map(([k, v]) => (
-            <button key={k} type="button" className="field-chip" title="Take this tag off"
-              onClick={() => setDraft((now) => ({ ...now, tags: Object.fromEntries(Object.entries(now.tags ?? {}).filter(([x]) => x !== k)) }))}>
+          {Object.entries(draft.labels ?? {}).map(([k, v]) => (
+            <button key={k} type="button" className="field-chip" title="Take this label off"
+              onClick={() => setDraft((now) => ({ ...now, labels: Object.fromEntries(Object.entries(now.labels ?? {}).filter(([x]) => x !== k)) }))}>
               {GLYPH.label}<span>{k}:{v}</span>
             </button>
           ))}

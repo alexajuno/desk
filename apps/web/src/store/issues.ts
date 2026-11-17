@@ -13,7 +13,7 @@ export interface Issue {
   state: State;
   parent: string | null;
   due: string | null;
-  tags: Record<string, string> | null; // the server's tags.ts
+  labels: Record<string, string> | null; // the server's labels.ts
   folder: string | null;
   link: string | null;
   landing: string | null;

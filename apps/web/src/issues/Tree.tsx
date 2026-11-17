@@ -13,7 +13,7 @@ import { ui } from "../store/ui";
 import { painted } from "./painted";
 import { actionsMenu, fieldMenu } from "./menus";
 import { SelectBox, selectionMenu, selectTo } from "./selection";
-import { tagMenu } from "./tags";
+import { hue, labelMenu } from "./labels";
 
 export const Row = observer(function Row({ issue, context = false, here = null, children }: { issue: IssueRow; context?: boolean; here?: string | null; children?: ReactNode }) {
   const p = painted(issue);
@@ -64,19 +64,11 @@ export function DueChip({ due, closed }: { due: string; closed: boolean }) {
   return <span className={`due-chip${tone}`} title={`Due ${label(due)}: ${tip}`}>{GLYPH.calendar}<span>{label(due)}</span></span>;
 }
 
-// Linear's labels on a row: a pill each, a coloured dot and the value, project:muse showing as muse with its key in the
-// tooltip, so that issues tell apart at a glance ("tags are necessary on issue display, allowing me to quickly separate
-// issues to each other", the user, 17 Nov). The dot's colour is one of Linear's label colours, picked by the label's text,
-// so a label keeps its colour everywhere. A click opens the label menu, as Linear's does.
-const HUES = 8;
-function hue(text: string): number {
-  let h = 0;
-  for (const c of text) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return h % HUES;
-}
-
-export function LabelChips({ slug, tags }: { slug: string; tags: Record<string, string> }) {
-  const all = Object.entries(tags);
+// Linear's labels on a row: a pill each, a coloured dot (labels.ts, hue) and the value, project:muse showing as muse with
+// its key in the tooltip, so that issues tell apart at a glance ("tags are necessary on issue display, allowing me to
+// quickly separate issues to each other", the user, 17 Nov). A click opens the label menu, as Linear's does.
+export function LabelChips({ slug, labels }: { slug: string; labels: Record<string, string> }) {
+  const all = Object.entries(labels);
   if (!all.length) return null;
   return (
     <span className="row-labels">
@@ -84,9 +76,9 @@ export function LabelChips({ slug, tags }: { slug: string; tags: Record<string, 
         <span key={k} className="label-chip" title={`${k}:${v}`}
           onClick={(e) => {
             e.preventDefault(); // the row is a link
-            if (!toggled(e.currentTarget)) tagMenu([slug], { anchor: e.currentTarget });
+            if (!toggled(e.currentTarget)) labelMenu([slug], { anchor: e.currentTarget });
           }}>
-          <span className={`label-dot hue-${hue(`${k}:${v}`)}`} /><span>{v}</span>
+          <span className={`label-dot ${hue(`${k}:${v}`)}`} /><span>{v}</span>
         </span>
       ))}
     </span>
@@ -101,7 +93,7 @@ export function Tree({ items, context = [], here = null }: { items: (TreeRow & {
           <Row issue={p} context={p.context || context.includes(p.slug)} here={here}>
             {p.open > 0 && <span className="pill">{`${p.open} open`}</span>}
             {p.due && <DueChip due={p.due} closed={CLOSED.includes(p.state)} />}
-            <span className="spacer" /><LabelChips slug={p.slug} tags={p.tags} /><span className="date">{p.created_short}</span>
+            <span className="spacer" /><LabelChips slug={p.slug} labels={p.labels} /><span className="date">{p.created_short}</span>
           </Row>
           {p.kids.length > 0 && <Tree items={p.kids} context={context} here={here} />}
         </li>

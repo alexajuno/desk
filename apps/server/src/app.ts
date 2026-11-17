@@ -35,7 +35,7 @@ import * as sync from "./sync.ts";
 import * as replies from "./replies.ts";
 import * as threads from "./threads.ts";
 import { tailnetName } from "./tailnet.ts";
-import * as tags from "./tags.ts";
+import * as labels from "./labels.ts";
 import * as transcript from "./transcript.ts";
 import * as turns from "./turns.ts";
 import * as wakes from "./wakes.ts";
@@ -151,7 +151,7 @@ async function checked(i: store.Issue, name: string, given: string): Promise<str
     if (value === i.slug || (value && store.descendants(await store.loadAll(), i.slug).includes(value)))
       throw new HttpError(422, "An issue cannot sit under itself or its own sub-issue.");
     if (value && !(await store.exists(value))) throw new HttpError(422, `No issue ${value}.`);
-  } else if (name === "tag") tags.changed(i.tags, tags.changesOf(given)); // key:value sets one, key: takes it away
+  } else if (name === "label" || name === "tag") labels.changed(i.labels, labels.changesOf(given)); // key:value sets one, key: takes it away; tag from a page open since before 17 Nov's rename
   else throw new HttpError(422, `No field ${name}.`);
   return value;
 }
@@ -166,7 +166,7 @@ async function setFields(slugs: string[], name: string, given: string): Promise<
   const closed = new Set<string>(), moved: Record<string, string> = {};
   for (const slug of slugs) {
     const i = await store.load(slug); // as it is now: an earlier one's automations may have closed it
-    if (name === "tag") i.tags = tags.changed(i.tags, tags.changesOf(given));
+    if (name === "label" || name === "tag") i.labels = labels.changed(i.labels, labels.changesOf(given));
     else (i as unknown as Record<string, string | null>)[name] = await checked(i, name, given);
     for (const other of await store.save(i)) closed.add(other);
     if (i.slug !== slug) moved[slug] = i.slug;
@@ -270,7 +270,7 @@ export async function create(): Promise<FastifyInstance> {
   app.get("/version", async (_req, reply) => reply.type("text/plain; charset=utf-8").send(pages.version()));
 
   // desk's pages are the app's: each address answers with it, and the app asks /api/page/... for the data. A team's or
-  // a project's old address, from a link in an issue, is the app's too, which lists the issues of its tag (routes.tsx).
+  // a project's old address, from a link in an issue, is the app's too, which lists the issues of its label (routes.tsx).
   for (const path of ["/issues", "/agent/:name", "/teams", "/team/:slug", "/team/:slug/*", "/projects", "/project/:slug", "/project/:slug/*", "/inbox", "/chats", "/search", "/issue/:slug", "/sessions/:id", "/settings", "/settings/:section"])
     app.get(path, async (_req, reply) => web.index(reply));
   app.get("/", async (_req, reply) => reply.redirect("/inbox", 307)); // desk opens on the Inbox

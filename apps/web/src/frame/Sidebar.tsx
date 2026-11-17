@@ -1,7 +1,7 @@
 // The sidebar on every page: a rail of three icons, Inbox, Issues and Chats ("we'll have only three icons on sidebar",
 // the user, 17 Nov), as VS Code's activity bar, with no toggle: "instead of expanding to an sidebar that looks empty
 // now, i think we can mirrors vscode. i mean, maybe no toggle anymore, just tooltips" (the user, 17 Nov). Each icon's
-// name and keys show in its tooltip, to its right (ui/tooltip.ts). Teams and projects left on 17 Nov for an issue's tags;
+// name and keys show in its tooltip, to its right (ui/tooltip.ts). Teams and projects left on 17 Nov for an issue's labels;
 // the chats left for their own page (lists/ChatsPage.tsx).
 //
 // The icons stand in the rail's middle, and the page reaches out to the current one (Bridge): "move them to the center

@@ -36,11 +36,11 @@ function ToIssues() {
 }
 
 
-// Teams and projects left desk for tags on 17 Nov (the server's tags.ts): a link to a team's pages, or a project's, in an
-// issue's text, lists the issues its tag holds, project:<team> or epic:<project>.
-function ToTagged({ tag }: { tag: string }) {
+// Teams and projects left desk for labels on 17 Nov (the server's labels.ts): a link to a team's pages, or a project's, in
+// an issue's text, lists the issues its label holds, project:<team> or epic:<project>.
+function ToLabelled({ label }: { label: string }) {
   const { slug = "" } = useParams();
-  return <Navigate to={slug ? `/issues?tag.${tag}=${encodeURIComponent(slug)}` : "/issues"} replace />;
+  return <Navigate to={slug ? `/issues?label.${label}=${encodeURIComponent(slug)}` : "/issues"} replace />;
 }
 
 // desk's pages, at the addresses they always had. The frame waits for desk's rows once, as desk opens; after that it
@@ -52,9 +52,9 @@ export const router = createBrowserRouter(
     { path: "/issues", element: <IssuesPage />, loader: at(({ request }) => listUrl("/issues", "/api/page/issues", search(request))) },
     // The Issues tabs Active and Backlog left on 17 Nov for the one list.
     ...["/backlog", "/issues/active", "/issues/backlog"].map((path) => ({ path, element: <ToIssues /> })),
-    ...["/projects", "/project/:slug", "/project/:slug/*"].map((path) => ({ path, element: <ToTagged tag="epic" /> })),
+    ...["/projects", "/project/:slug", "/project/:slug/*"].map((path) => ({ path, element: <ToLabelled label="epic" /> })),
     { path: "/agent/:name", element: <AgentPage />, loader: at(({ params }) => `/api/page/agent/${params.name}`) },
-    ...["/teams", "/team/:slug", "/team/:slug/*"].map((path) => ({ path, element: <ToTagged tag="project" /> })),
+    ...["/teams", "/team/:slug", "/team/:slug/*"].map((path) => ({ path, element: <ToLabelled label="project" /> })),
     { path: "/issue/:slug", element: <IssuePage />, loader: at(({ params }) => `/api/page/issue/${params.slug}`) },
     { path: "/issue/:slug/f/:name", element: <FilePage />,
       loader: at(({ params }) => `/api/page/file/${params.slug}/${encodeURIComponent(params.name ?? "")}`) },

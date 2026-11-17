@@ -21,7 +21,7 @@ import { openSession } from "../sessions/Dock";
 import { fieldMenu, folderMenu, waitingMenu } from "./menus";
 import { datePicker } from "../ui/datepicker";
 import { DueChip } from "./Tree";
-import { tagMenu } from "./tags";
+import { hue, labelMenu } from "./labels";
 import { painted } from "./painted";
 import { Tree } from "./Tree";
 import { Steps, type PlanStep } from "./Steps";
@@ -296,7 +296,7 @@ function Pick({ className, slug, field, value, title, children }: { className: s
 
 // An issue's status at the head of its chat, before its title, as an issue's row in a list starts with it: its icon
 // alone, a quiet chip filled only under the mouse, that opens the menu it opens on the issue's page. Its priority and
-// tags live in the details under the head, with P ("looks valid", the user, 28 Oct).
+// labels live in the details under the head, with P ("looks valid", the user, 28 Oct).
 export const HeadStatus = observer(function HeadStatus({ issue }: { issue: IssueRow }) {
   const p = painted(issue);
   return (
@@ -332,18 +332,18 @@ const Chips = observer(function Chips({ p }: { p: IssueRow }) {
           <span>{p.waiting_on || "Waiting on"}</span>
         </button>
       )}
-      {Object.entries(p.tags ?? {}).map(([k, v]) => (
-        <button key={k} className="field-chip tag-pick" type="button" data-slug={p.slug} title="Change tags"
-          onClick={(e) => { if (!toggled(e.currentTarget)) tagMenu([p.slug], { anchor: e.currentTarget }); }}>
-          {GLYPH.label}
+      {Object.entries(p.labels ?? {}).map(([k, v]) => (
+        <button key={k} className="field-chip label-pick" type="button" data-slug={p.slug} title="Change labels"
+          onClick={(e) => { if (!toggled(e.currentTarget)) labelMenu([p.slug], { anchor: e.currentTarget }); }}>
+          <span className={`label-dot ${hue(`${k}:${v}`)}`} />
           <span>{k}:{v}</span>
         </button>
       ))}
-      {!Object.keys(p.tags ?? {}).length && (
-        <button className="field-chip tag-pick unset" type="button" data-slug={p.slug} title="Add tags"
-          onClick={(e) => { if (!toggled(e.currentTarget)) tagMenu([p.slug], { anchor: e.currentTarget }); }}>
+      {!Object.keys(p.labels ?? {}).length && (
+        <button className="field-chip label-pick unset" type="button" data-slug={p.slug} title="Add labels"
+          onClick={(e) => { if (!toggled(e.currentTarget)) labelMenu([p.slug], { anchor: e.currentTarget }); }}>
           {GLYPH.label}
-          <span>Tags</span>
+          <span>Labels</span>
         </button>
       )}
       {p.due && (
@@ -388,11 +388,11 @@ function Properties({ data, p }: { data: IssuePageData; p: IssueRow }) {
           <div className="prop static muted">{`since ${p.waiting_since_short}${p.waited !== "today" ? ` · ${p.waited}` : ""}`}</div>
         </>
       )}
-      <div className="label">Tags</div>
-      <button className="prop tag-pick" type="button" data-slug={p.slug} title="Change tags"
-        onClick={(e) => { if (!toggled(e.currentTarget)) tagMenu([p.slug], { anchor: e.currentTarget }); }}>
+      <div className="label">Labels</div>
+      <button className="prop label-pick" type="button" data-slug={p.slug} title="Change labels"
+        onClick={(e) => { if (!toggled(e.currentTarget)) labelMenu([p.slug], { anchor: e.currentTarget }); }}>
         <span className="muted-icon">{GLYPH.label}</span>
-        <span className={Object.keys(p.tags ?? {}).length ? undefined : "muted"}>{Object.entries(p.tags ?? {}).map(([k, v]) => `${k}:${v}`).join("  ") || "Add tags"}</span>
+        <span className={Object.keys(p.labels ?? {}).length ? undefined : "muted"}>{Object.entries(p.labels ?? {}).map(([k, v]) => `${k}:${v}`).join("  ") || "Add labels"}</span>
       </button>
       <div className="label">Due date</div>
       <button className="prop due-pick" type="button" data-slug={p.slug} title="Set due date  Shift D"

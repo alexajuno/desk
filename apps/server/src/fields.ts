@@ -2,7 +2,7 @@
 // which its box takes typed as `key:value`, as state:done. They are named here alone: searchPage filters by them, and
 // the box suggests them as you type, from /api/page/search/fields ("it should be whatever filterable right, from
 // fields?", the user, 1 Nov). A field holds one of a set of values, a date or a number. A set's values come with the
-// label and icon desk shows them with, those from desk's data, such as project tags and folders, as they are now; "none" is a
+// label and icon desk shows them with, those from desk's data, such as project labels and folders, as they are now; "none" is a
 // set field left empty. Title and body stay plain words, and the fields only desk reads, such as the landing steps,
 // are left out. A chat's issue's fields are its own under `issue.`, as issue.state, since a chat has a state of its own.
 import * as store from "./issues.ts";
@@ -22,7 +22,7 @@ export interface Field { name: string; type: Type; values: Value[] }
 export type Row = Record<string, string | number | null>;
 
 // Each kind's fields, by name with their type, in the order the box suggests them; a chat's issue's after its own. An
-// issue's project is its project tag (tags.ts).
+// issue's project is its project label (labels.ts).
 const ISSUE: Record<string, Type> = { state: "set", priority: "set", project: "set", parent: "set", folder: "set", due: "date", created: "date" };
 const its = <T>(of: Record<string, T>) => Object.fromEntries(Object.entries(of).map(([name, v]) => [`issue.${name}`, v]));
 export const TYPES: Record<Kind, Record<string, Type>> = {
@@ -35,7 +35,7 @@ const CHAT_STATES: Record<string, string> = { working: "Working", waiting: "Wait
 const word = (v: string | null | undefined) => v || "none";
 
 export const issueRow = (i: Issue): Row => ({
-  state: i.state, priority: i.priority, project: word(i.tags?.project), parent: word(i.parent), folder: folderName(i.folder),
+  state: i.state, priority: i.priority, project: word(i.labels?.project), parent: word(i.parent), folder: folderName(i.folder),
   due: i.due, created: i.created,
 });
 
@@ -65,7 +65,7 @@ export async function fields(): Promise<Record<Kind, Field[]>> {
   const issueValues: Record<string, Value[]> = {
     state: set("state", named(store.STATES, store.STATE_NAMES, (v) => `state-${v}`), false),
     priority: set("priority", named(store.PRIORITIES, store.PRIORITY_NAMES, (v) => `priority-${v}`), false),
-    project: set("project", used(all.flatMap((i) => (i.tags?.project ? [i.tags.project] : [])), () => undefined, "glyph-label")),
+    project: set("project", used(all.flatMap((i) => (i.labels?.project ? [i.labels.project] : [])), () => undefined, "glyph-label")),
     parent: set("parent", used(all.flatMap((i) => (i.parent ? [i.parent] : [])), issueTitle, "glyph-parent")),
     folder: set("folder", used(all.map((i) => folderName(i.folder)), () => undefined, "glyph-folder")),
   };

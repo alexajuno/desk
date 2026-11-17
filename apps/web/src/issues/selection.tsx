@@ -4,7 +4,7 @@
 import { observer } from "mobx-react-lite";
 import { setFields, removeMany } from "./actions";
 import { parentPicker, valueMenu } from "./menus";
-import { tagMenu } from "./tags";
+import { labelMenu } from "./labels";
 import { ui } from "../store/ui";
 import { fieldIcon, GLYPH } from "../ui/icons";
 import { openMenu, toggled, type MenuItem, type MenuOptions } from "../ui/menu";
@@ -67,7 +67,7 @@ export function selectionMenu(where: Where) {
     { group: 0, icon: fieldIcon("state", shared(slugs, "state") || "backlog"), label: "Status", hint: "S", key: "s", more: true, run: () => selectionField("state", where) },
     { group: 0, icon: fieldIcon("priority", shared(slugs, "priority") || "none"), label: "Priority", hint: "P", key: "p", more: true, run: () => selectionField("priority", where) },
     { group: 0, icon: GLYPH.parent, label: "Set parent…", more: true, run: () => parentPicker(null, "", where, (to) => setFields(slugs, "parent", to)) },
-    { group: 0, icon: GLYPH.label, label: "Tags…", more: true, run: () => tagMenu(slugs, where) },
+    { group: 0, icon: GLYPH.label, label: "Labels…", more: true, run: () => labelMenu(slugs, where) },
     { group: 1, icon: GLYPH.close, label: "Clear selection", hint: "Esc", run: () => ui.clearSelection() },
     { group: 2, icon: GLYPH.trash, label: `Delete ${slugs.length} issues`, hint: "Ctrl ⌫", run: () => removeMany(slugs) },
   ];
@@ -89,7 +89,7 @@ export const SelectionBar = observer(function SelectionBar() {
       <button type="button" className="small" title="Change status  S" onClick={open((w) => selectionField("state", w))}>{fieldIcon("state", "backlog")}Status</button>
       <button type="button" className="small" title="Change priority  P" onClick={open((w) => selectionField("priority", w))}>{fieldIcon("priority", "none")}Priority</button>
       <button type="button" className="small" title="Set parent" onClick={open((w) => parentPicker(null, "", w, (to) => setFields(selection(), "parent", to)))}>{GLYPH.parent}Parent</button>
-      <button type="button" className="small" title="Tags" onClick={open((w) => tagMenu(selection(), w))}>{GLYPH.label}Tags</button>
+      <button type="button" className="small" title="Labels" onClick={open((w) => labelMenu(selection(), w))}>{GLYPH.label}Labels</button>
       <button type="button" className="small" title="Delete  Ctrl ⌫" onClick={() => removeMany(selection())}>{GLYPH.trash}Delete</button>
     </div>
   );

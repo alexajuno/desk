@@ -358,7 +358,7 @@ function chatsNow(all: Map<string, Issue>) {
 
 export function issueJson(i: Issue) {
   return {
-    slug: i.slug, title: i.title, state: i.state, priority: i.priority, parent: i.parent, due: i.due, tags: i.tags ?? {}, folder: i.folder,
+    slug: i.slug, title: i.title, state: i.state, priority: i.priority, parent: i.parent, due: i.due, labels: i.labels ?? {}, folder: i.folder,
     link: i.link, session: sessionOf(i), waiting_on: i.waiting_on, waiting_since: i.waiting_since,
     waiting_since_short: shortDate(i.waiting_since), waited: i.state === "waiting" ? waited(i.waiting_since) : "",
     created: i.created, created_short: shortDate(i.created),
@@ -532,7 +532,7 @@ export async function changedFilePage(slug: string, commit: string, path: string
 }
 
 // A list's groups, chips and view. A group's + opens the new issue panel with what the group says, where the panel can
-// take it: its priority, its tag, or Backlog, and with what the page adds (add). No add, no +.
+// take it: its priority, its label, or Backlog, and with what the page adds (add). No add, no +.
 // On a board, a card's sub-issues read as done of all, as Linear's do.
 function listingJson(listing: views.Listing, path: string, add: Record<string, unknown> | null, all?: Map<string, Issue>) {
   const v = listing.view, data = views.data(listing);
@@ -548,8 +548,8 @@ function listingJson(listing: views.Listing, path: string, add: Record<string, u
   const groups = listing.groups.map((g) => {
     let preset: unknown = null;
     if (add && v.group !== "none") {
-      const tag = v.group.startsWith("tag.") && g.value !== "none" ? { tags: { [v.group.slice(4)]: g.value } } : null;
-      const own = tag ?? ({
+      const label = views.labelKey(v.group);
+      const own = (label && g.value !== "none" ? { labels: { [label]: g.value } } : null) ?? ({
         priority: { priority: g.value }, status: g.value === "backlog" ? { state: g.value } : null,
       } as Record<string, object | null>)[v.group] ?? null;
       preset = own && { ...own, ...add };

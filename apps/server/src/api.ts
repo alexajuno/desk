@@ -3,9 +3,9 @@
 //
 //     GET    /api/issues?q=&state=      list and search issues
 //     GET    /api/issues/<slug>         one issue, with its body and files
-//     POST   /api/issues                create one: title, body, priority, state, parent, due, folder, tags ({"project": "muse"},
-//                                       a value null taking one away); team and project, as they were before tags, set
-//                                       the tags project and epic
+//     POST   /api/issues                create one: title, body, priority, state, parent, due, folder, labels ({"project": "muse"},
+//                                       a value null taking one away; tags, as they were named until 17 Nov, too); team
+//                                       and project, as they were before labels, set the labels project and epic
 //     PATCH  /api/issues/<slug>         set any of those fields; its session also says where its work landed (landed),
 //                                       or with its last report, the steps Approve runs to land it (lands); a body sets
 //                                       the sections it holds
@@ -54,13 +54,13 @@ import { find } from "./search.ts";
 import * as settings from "./settings.ts";
 import * as stepRows from "./steps.ts";
 import type { PlanStep } from "./steps.ts";
-import * as tags from "./tags.ts";
+import * as labels from "./labels.ts";
 
 const OPEN = store.STATES.filter((s) => s !== "done" && s !== "dropped");
 
 export function asJson(i: Issue, full = false) {
   const data: Record<string, unknown> = {
-    slug: i.slug, title: i.title, state: i.state, priority: i.priority, parent: i.parent, due: i.due, tags: i.tags ?? {}, folder: i.folder,
+    slug: i.slug, title: i.title, state: i.state, priority: i.priority, parent: i.parent, due: i.due, labels: i.labels ?? {}, folder: i.folder,
     session: chats.sessionOfIssue(i.slug), created: i.created, url: `/issue/${i.slug}`, // its chat's session
   };
   if (i.state === "waiting") Object.assign(data, { waiting_on: i.waiting_on, waiting_since: i.waiting_since });
@@ -127,18 +127,18 @@ async function apply(i: Issue, fields: Record<string, string | null>) {
   }
   if (fields.folder && !isDir(expand(fields.folder))) throw new HttpError(422, `No folder ${fields.folder}. Find one with GET /api/folders?q=<name>.`);
   if ("body" in fields) fields.body = store.withSections(i.body, fields.body || "");
-  // A team or a project an agent still sends is the tag that replaced it on 17 Nov (tags.ts).
+  // A team or a project an agent still sends is the label that replaced it on 17 Nov (labels.ts).
   const { team, project, ...rest } = fields;
-  if ("team" in fields) i.tags = tags.changed(i.tags, { project: team });
-  if ("project" in fields) i.tags = tags.changed(i.tags, { epic: project });
+  if ("team" in fields) i.labels = labels.changed(i.labels, { project: team });
+  if ("project" in fields) i.labels = labels.changed(i.labels, { epic: project });
   const target = i as unknown as Record<string, string | null>;
   for (const [name, value] of Object.entries(rest)) target[name] = ["parent", "due", "folder", "waiting_on", "landed"].includes(name) ? value || null : value;
 }
 
-// The tags the body sends, as tags.ts reads them.
-function applyTags(i: Issue, body: unknown) {
-  const sent = (body as Record<string, unknown> | null)?.tags;
-  if (sent !== undefined) i.tags = tags.changed(i.tags, tags.changesOf(sent));
+// The labels the body sends, as labels.ts reads them, under labels or tags, their name until 17 Nov, which agents still send.
+function applyLabels(i: Issue, body: unknown) {
+  const b = body as Record<string, unknown> | null;
+  for (const sent of [b?.tags, b?.labels]) if (sent !== undefined) i.labels = labels.changed(i.labels, labels.changesOf(sent));
 }
 
 // How the work lands, which a session sends with its last step's report, and Approve runs once every step is done
@@ -374,19 +374,19 @@ async function holds(chat: chats.Chat, other = ""): Promise<boolean> {
 
 export function routes(app: FastifyInstance) {
   // Open issues unless state says otherwise (state=all, or a list such as state=running,waiting), in the backlog's
-  // order; with q, the ones desk's search finds, best match first; tag=key:value keeps those with the tag, and team= and
-  // project=, as they were before tags, the tags project and epic.
+  // order; with q, the ones desk's search finds, best match first; label=key:value keeps those with the label (tag=, its
+  // name until 17 Nov, too), and team= and project=, as they were before labels, the labels project and epic.
   app.get("/api/issues", async (req: Req) => {
-    const { q = "", state = "", tag = "", team = "", project = "" } = req.query;
+    const { q = "", state = "", tag = "", team = "", project = "" } = req.query, label = req.query.label || tag;
     const wanted: Record<string, string> = { ...(team && { project: team }), ...(project && { epic: project }) };
-    if (tag) {
-      const t = tags.parse(tag);
-      if (!t) throw new HttpError(422, `tag is key:value, as project:muse; "${tag}" is none.`);
+    if (label) {
+      const t = labels.parse(label);
+      if (!t) throw new HttpError(422, `label is key:value, as project:muse; "${label}" is none.`);
       wanted[t[0]] = t[1];
     }
     const states = state === "all" ? store.STATES : state ? state.split(",") : OPEN;
     const issues = new Map([...(await store.loadAll())].filter(([, i]) => states.includes(i.state)
-      && Object.entries(wanted).every(([k, v]) => i.tags?.[k] === v)));
+      && Object.entries(wanted).every(([k, v]) => i.labels?.[k] === v)));
     const found = q.trim() ? find(issues, q).map((h) => h.issue) : [...issues.values()].sort(byRank);
     return found.slice(0, 50).map((i) => asJson(i));
   });
@@ -413,7 +413,7 @@ export function routes(app: FastifyInstance) {
     const chat = legacy || sent ? await filer(req.body, fields.title!) : null;
     const i = store.blank(await store.newSlug(fields.title!), fields.title!);
     await apply(i, fields);
-    applyTags(i, req.body);
+    applyLabels(i, req.body);
     await applyPlanSteps(i, req.body); // a chat sends its steps from its first reply, which files its issue
     if (chat && i.state === "running" && !isDir(agents.workdir(i)))
       throw new HttpError(422, `${i.folder} is no folder: find the issue's with /api/folders?q=<name>.`);
@@ -428,7 +428,7 @@ export function routes(app: FastifyInstance) {
     const i = await loadIssue(req.params.slug), fields = given(req.body, FIELDS);
     const parked = i.state === "backlog" && !!chats.sessionOfIssue(i.slug);
     await apply(i, fields);
-    applyTags(i, req.body);
+    applyLabels(i, req.body);
     // Accepted: a chat's issue in the backlog given its folder and "running" moves its chat into that folder, as POST
     // /work did until 16 Nov, so that the folder's CLAUDE.md, rules and skills load in the same session.
     const accepted = parked && i.state === "running";

@@ -16,7 +16,7 @@
 // The tables are the record of desk's state ("you should find whatever represent state, should be in db", the user, 19
 // Oct): issues, the Inbox, the trash, pins, each session's model, settings and the test desks. An issue lives in its row
 // alone: no file holds a copy of it ("issue.md and team.md and whatever markdown files. to db", the user, 8 Nov). Teams,
-// projects, their milestones and updates left desk for an issue's tags on 17 Nov (tags.ts): their tables, and an issue's
+// projects, their milestones and updates left desk for an issue's labels on 17 Nov (labels.ts): their tables, and an issue's
 // team, project and milestone, stay as they were then, read by nothing.
 import { randomUUID } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
@@ -58,7 +58,7 @@ create table if not exists issues (
   project text, -- Linear's, from 20 Oct to 17 Nov, as its team is what its project was before
   milestone text,
   due text, -- a day, 2026-11-08: its due date, Linear's
-  tags json, -- {key: value}, as {"project": "muse"} (tags.ts)
+  labels json, -- {key: value}, as {"project": "muse"} (labels.ts)
   folder text,
   link text,
   landing text,
@@ -356,18 +356,22 @@ create trigger ${table}_changed after update on ${table} when ${columns.map((c) 
 const ADDED: [table: string, column: string, kind: string][] = [
   ["chats", "noted", "double precision"],
   ["chats", "labels", "json"],
-  ["issues", "tags", "json"],
+  ["issues", "labels", "json"],
 ];
 // Run once, as its column is added: what fills it from the columns it replaces.
 const FILLED: Record<string, string> = {
-  // An issue's team and its Linear project become its tags, project:<team> and epic:<project> (tags.ts).
-  "issues.tags": `update issues set tags = nullif((select json_group_object(k, v) from (select 'project' k, team v where team is not null
+  // An issue's team and its Linear project become its labels, project:<team> and epic:<project> (labels.ts).
+  "issues.labels": `update issues set labels = nullif((select json_group_object(k, v) from (select 'project' k, team v where team is not null
     union all select 'epic', project where project is not null)), '{}')`,
 };
+// Columns renamed, each once: an issue's tags became its labels on 17 Nov (labels.ts), the values kept.
+const RENAMED: [table: string, from: string, to: string][] = [["issues", "tags", "labels"]];
 function added(d: DatabaseSync) {
+  const has = (table: string, column: string) => d.prepare(`select 1 from pragma_table_info('${table}') where name = ?`).get(column);
+  for (const [table, from, to] of RENAMED)
+    if (has(table, from) && !has(table, to)) d.exec(`alter table ${table} rename column ${from} to ${to}`);
   for (const [table, column, kind] of ADDED) {
-    const has = d.prepare(`select 1 from pragma_table_info('${table}') where name = ?`).get(column);
-    if (has) continue;
+    if (has(table, column)) continue;
     d.exec(`alter table ${table} add column ${column} ${kind}`);
     const fill = FILLED[`${table}.${column}`];
     if (fill) d.exec(fill);

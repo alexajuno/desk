@@ -221,11 +221,11 @@ function icon(h: Hit): ReactNode {
   }
 }
 
-// What a row says at its right (step 1.5): where and when for a chat, an issue's project tag and date, a setting's page.
+// What a row says at its right (step 1.5): where and when for a chat, an issue's project label and date, a setting's page.
 function where(h: Hit): string {
   switch (h.kind) {
     case "chat": return [h.folder, h.age].filter(Boolean).join(" · ");
-    case "issue": return [h.issue && "tags" in h.issue ? h.issue.tags?.project : null, h.date].filter(Boolean).join(" · ");
+    case "issue": return [h.issue && "labels" in h.issue ? h.issue.labels?.project : null, h.date].filter(Boolean).join(" · ");
     case "setting": return h.section!;
     case "action": return "";
   }

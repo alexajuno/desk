@@ -15,7 +15,7 @@ import { sql, type Db } from "./db.ts";
 import * as settings from "./settings.ts";
 import { slugify } from "./slug.ts";
 import * as steps from "./steps.ts";
-import type { Tags } from "./tags.ts";
+import type { Labels } from "./labels.ts";
 
 // Where a session keeps its drafts of the document's sections, which it sends through the API: scratch, not the record.
 export const drafts = (slug: string) => join(tmpdir(), "desk-drafts", slug);
@@ -41,7 +41,7 @@ export interface Issue {
   state: string;
   parent: string | null;
   due: string | null; // its due date, Linear's: a day, as 2026-11-08 (periods.ts)
-  tags: Tags | null; // tags.ts
+  labels: Labels | null; // labels.ts
   folder: string | null;
   link: string | null;
   landing: string | null; // in landing, when Approve told the session to land its work
@@ -57,7 +57,7 @@ export interface Issue {
 }
 
 // The issues table's columns besides the slug and the body.
-const FIELDS = ["title", "priority", "state", "parent", "due", "tags", "folder", "link", "landing", "landed",
+const FIELDS = ["title", "priority", "state", "parent", "due", "labels", "folder", "link", "landing", "landed",
   "lands", "waiting_on", "waiting_since", "updated", "created", "deleted_at"] as const;
 
 export const now = (d = new Date()) => {
@@ -66,7 +66,7 @@ export const now = (d = new Date()) => {
 };
 
 export function blank(slug: string, title: string): Issue {
-  return { slug, title, priority: "none", state: "backlog", parent: null, due: null, tags: null, folder: null, link: null,
+  return { slug, title, priority: "none", state: "backlog", parent: null, due: null, labels: null, folder: null, link: null,
     landing: null, landed: null, lands: null, plan_steps: null, waiting_on: null, waiting_since: null,
     updated: null, created: now(), deleted_at: null, body: "" };
 }

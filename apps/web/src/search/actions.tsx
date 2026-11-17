@@ -6,7 +6,7 @@ import { go } from "../app/nav";
 import { fold } from "../lib/desk";
 import { copy, remove, setField } from "../issues/actions";
 import { fieldMenu, parentPicker } from "../issues/menus";
-import { tagMenu } from "../issues/tags";
+import { labelMenu } from "../issues/labels";
 import { chatActions } from "../lists/ChatsPage";
 import { newSession, openSession } from "../sessions/Dock";
 import { frame } from "../store/frame";
@@ -52,7 +52,7 @@ function issueActions(slug: string): Action[] {
   return [
     { id: "status", icon: fieldIcon("state", i.state), label: "Change status…", hint: "S", run: () => fieldMenu(slug, "state", i.state, inBox(fieldIcon("state", i.state))) },
     { id: "priority", icon: fieldIcon("priority", i.priority), label: "Change priority…", hint: "P", run: () => fieldMenu(slug, "priority", i.priority, inBox(fieldIcon("priority", i.priority))) },
-    { id: "tags", icon: GLYPH.label, label: "Change tags…", run: () => tagMenu([slug], inBox(GLYPH.label)) },
+    { id: "labels", icon: GLYPH.label, label: "Change labels…", run: () => labelMenu([slug], inBox(GLYPH.label)) },
     { id: "due", icon: GLYPH.calendar, label: "Set due date…", hint: "⇧ D",
       run: () => datePicker({ ...where(), title: "Due date", current: i.due, kinds: ["day"], set: (t) => setField(slug, "due", t ?? "") }) },
     { id: "parent", icon: GLYPH.parent, label: "Set parent…", run: () => parentPicker(i.parent, slug, inBox(GLYPH.parent), (to) => { if (to !== (i.parent || "")) setField(slug, "parent", to); }) },

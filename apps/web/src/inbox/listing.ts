@@ -1,7 +1,7 @@
 // The Inbox's list, worked out in the app from the rows desk pushes (store/issues.ts), so a change draws once, at once,
 // and no copy of an older answer ever draws (21 Oct: "i clicked on an inbox item, and suddenly there is another item
 // showed underneath and disappear immediately"). Its view is the one the server's views.ts reads for the other lists,
-// its inbox page alone: Filter's Notification type, From, the project tag, Folder, Issue priority and Issue status;
+// its inbox page alone: Filter's Notification type, From, the project label, Folder, Issue priority and Issue status;
 // Display's Ordering and Show unread first; and Show unreads only. The view lives in the address (lists/view.ts).
 import { PRIORITIES, PRIORITY_NAMES, STATE_NAMES, STATES } from "../lib/desk";
 import type { Field, ViewData } from "../lists/view";
@@ -68,7 +68,7 @@ function typeOf(r: InboxRow): string {
 const folderName = (path: string | null) => (path ? path.replace(/\/+$/, "").replace(/^~\/projects\//, "") : "none");
 
 // A row's value of one of the filters, as the address writes it. A chat with no issue has no folder, team, priority or
-// status, and comes From its agent, or from "chat". Project is the issue's project tag (the server's tags.ts).
+// status, and comes From its agent, or from "chat". Project is the issue's project label (the server's labels.ts).
 function valueOf(store: IssueStore, r: InboxRow, name: string): string {
   if (name === "type") return typeOf(r);
   if (name === "from") return r.issue ? "issue" : (!r.session && r.source) || r.agent || "chat";
@@ -77,7 +77,7 @@ function valueOf(store: IssueStore, r: InboxRow, name: string): string {
   if (name === "status") return i.state;
   if (name === "priority") return i.priority;
   if (name === "folder") return folderName(i.folder);
-  return i.tags?.project ?? "none";
+  return i.labels?.project ?? "none";
 }
 
 function labelOf(store: IssueStore, name: string, v: string): string {
