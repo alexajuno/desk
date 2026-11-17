@@ -4,11 +4,10 @@
 
 :root { --dock-ease: cubic-bezier(0.2, 0.8, 0.2, 1); }
 
-.dock { position: fixed; top: 8px; right: 8px; bottom: var(--status-bar-h); left: 244px; z-index: 5; box-sizing: border-box;
+.dock { position: fixed; top: 8px; right: 8px; bottom: var(--status-bar-h); left: var(--side-w); z-index: 5; box-sizing: border-box;
         display: none; flex-direction: column; overflow: hidden;
         background: var(--bg-panel); border: 0.5px solid var(--border-2); border-radius: var(--radius-panel); box-shadow: var(--shadow-panel); }
 .dock { transition: left 0.2s ease; } /* as the panel follows the sidebar */
-.side-collapsed .dock { left: 8px; }
 .chat-center .dock { display: flex; }
 /* With a chat in the middle, its issue's page stays under it, hidden: the chat shows the issue in its head and details. */
 .chat-center .panel { display: none; }
@@ -69,14 +68,12 @@
                           background: transparent; font: 500 13px/26px var(--font); color: var(--text-1); outline: none; }
 .dock-title input.title:hover { background: var(--btn-ghost-hover); }
 .dock-title input.title:focus { background: var(--bg-hover); }
-/* the sidebar's toggle, while the sidebar is hidden, as a page's top bar has it */
 /* an issue's status before its title (IssueView, HeadStatus): its icon alone, in a quiet chip filled under the mouse,
    the icon where an issue row's starts */
 .field-chip.head-status { flex: none; margin-left: -5px; padding: 0 5px; border-color: transparent; background: transparent; }
 .field-chip.head-status:hover { background: var(--btn-ghost-hover); }
 .head-status .icon { display: inline-flex; }
 .dock-head .side-toggle { display: none; flex: none; margin-left: -6px; }
-.side-collapsed .dock-head .side-toggle { display: grid; }
 @media (max-width: 900px) { .dock-head .side-toggle { display: grid; } }
 .dock-folder { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 450 12px var(--font); color: var(--text-3); }
 /* the ⌄ after an issue's title, which drops its details open under the head (IssueView, IssueDetails): an icon button

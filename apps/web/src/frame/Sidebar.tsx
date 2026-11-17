@@ -1,156 +1,34 @@
-// The sidebar on every page (templates/base.html's aside.side), Linear's (measured on linear.app on 20 Oct): Inbox and
-// Issues, then the sessions you pinned and those still in hand, as claude.ai's Starred and Recents. Teams and projects
-// left on 17 Nov for an issue's tags ("for a personal workspace, i don't think teams and projects are a good idea", the
-// user), which the Issues list filters and groups by. Automations left desk on 11 Nov, for systemd's timers.
-// An issue in progress or landing shows in Chats, by its session ("now that the chats section display all issues, feel like we don't need the in progress
-// section anymore", the user, 19 Oct); the rest stay in Issues.
+// The sidebar on every page (templates/base.html's aside.side), Linear's (measured on linear.app on 20 Oct): three
+// links, Inbox, Issues and Chats ("we'll have only three icons on sidebar", the user, 17 Nov), so that hidden it can stay
+// as a rail of their icons. Teams and projects left on 17 Nov for an issue's tags, which the Issues list filters and
+// groups by; the chats left for their own page (lists/ChatsPage.tsx).
 import { observer } from "mobx-react-lite";
-import { useState, type ReactNode } from "react";
 import { useLocation } from "react-router";
-import { deskPath, go, Go } from "../app/nav";
-import type { State } from "../lib/desk";
-import { frame, type ChatRow } from "../store/frame";
+import { deskPath, Go } from "../app/nav";
 import { issues } from "../store/issues";
-import { ui } from "../store/ui";
-import { deleteChat, pinChat, renameChat } from "../sessions/live";
-import { GLYPH, Ring, SIDE_ICON, StateIcon, TRIANGLE } from "../ui/icons";
-import { keyOf } from "../lib/keys";
-import { openMenu, type MenuOptions } from "../ui/menu";
-import { toast } from "../ui/toast";
+import { CHATS_ICON, INBOX_ICON, ISSUES_ICON, SIDE_ICON } from "../ui/icons";
 import { HelpButton } from "./help";
 import { toggleSide } from "./side";
 
 // The links' hovers say where they go and their keys, as Linear's sidebar does; Issues' lists its tabs.
 const ISSUES_TIP = "All issues  G then E\nActive  G then A\nBacklog  G then B";
-export const ISSUES_ICON = <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"><rect x="2.25" y="4.75" width="9" height="9" rx="2" /><path d="M4.75 2.25h7c1.1 0 2 .9 2 2v7" strokeLinecap="round" /></svg>;
-
-// The states of an issue being worked, whose chat has no Delete: the server's chats.ts, AT_WORK.
-const AT_WORK = new Set<State>(["running", "waiting", "landing"]);
-
-// A row's actions, which its right-click menu and its keys share: Pin or Unpin, and for a chat with no issue, Rename,
-// typed over its title. An empty one gives it back Claude Code's. Then Delete, for a chat whose issue is not being
-// worked: it goes out of sight, and its files stay ("removing out of sight is better", the user, 25 Oct). A chat's
-// issue still in the backlog is dropped with it.
-type At = Pick<MenuOptions, "anchor" | "x" | "y">;
-function chatActions(c: ChatRow, pinned: boolean) {
-  const isChat = [...issues.chats.values()].some((chat) => chat.session === c.session);
-  const working = c.issue && AT_WORK.has(issues.bySlug.get(c.issue.slug)?.state ?? c.issue.state);
-  return {
-    pin: () => void pinChat(c.session, !pinned),
-    rename: c.issue ? null : (at: At) => openMenu({
-      ...at, filter: "input", className: "folders", query: c.title, placeholder: "Rename chat…",
-      items: () => [], empty: "Enter saves it; empty gives back its own title",
-      onEnter: (typed) => void renameChat(c.session, typed.replace(/\s+/g, " ").trim()),
-    }),
-    remove: isChat && !working ? async () => {
-      if ((await deleteChat(c.session)) && deskPath() === `/sessions/${c.session}`) go("/inbox", { replace: true });
-    } : null,
-    why: working ? "Its issue is being worked: delete the chat once that ends." : "Only a desk chat can be deleted, not an issue's own session.",
-  };
-}
-
-function chatMenu(c: ChatRow, pinned: boolean, at: At) {
-  const { pin, rename, remove } = chatActions(c, pinned);
-  openMenu({ ...at, className: "actions", items: () => [
-    { icon: GLYPH.pin, label: pinned ? "Unpin" : "Pin", hint: "P", key: "p", run: pin },
-    ...(rename ? [{ icon: GLYPH.pencil, label: "Rename…", hint: "R", key: "r", more: true, run: () => rename(at) }] : []),
-    ...(remove ? [{ group: 2, icon: GLYPH.trash, label: "Delete", hint: "Del", run: remove }] : []),
-  ] });
-}
-
-// The keys of the chat under the mouse, as Linear's keys act on the row under it: P pins or unpins it, R renames it,
-// Delete deletes it ("del key", the user, 25 Oct), as do Backspace, as on an Inbox row, and Linear's Ctrl Delete.
-// Linear's own sidebar and Agent chats take no keys (measured 25 Oct); its list rows do. A key the chat has no action
-// for says why, rather than falling through to the issue open beside it.
-export function chatKey(e: KeyboardEvent): boolean {
-  const row = document.querySelector<HTMLElement>(".side [data-chat]:hover"), d = frame.data;
-  const c = row && d && (d.pinned.find((p) => p.session === row.dataset.chat) ?? d.chats.find((p) => p.session === row.dataset.chat));
-  if (!c || e.altKey || e.shiftKey) return false;
-  const k = keyOf(e), ctrl = e.ctrlKey || e.metaKey;
-  const { pin, rename, remove, why } = chatActions(c, d!.pinned.includes(c));
-  if (!ctrl && k.toLowerCase() === "p") pin();
-  else if (!ctrl && k.toLowerCase() === "r") {
-    if (rename) rename({ anchor: row!.querySelector(".nav-title") ?? row });
-    else toast("A chat with an issue goes by the issue's title.");
-  }
-  else if (k === "Delete" || k === "Backspace") {
-    if (remove) void remove();
-    else toast(why);
-  }
-  else return false;
-  return true;
-}
-
-// The sections folded by a click on their label, as Linear's sidebar sections fold, kept in localStorage.sideFolded.
-function useFolded(): [Set<string>, (name: string) => void] {
-  const [folded, setFolded] = useState<Set<string>>(() => new Set(JSON.parse(localStorage.sideFolded ?? "[]")));
-  const toggle = (name: string) => {
-    const now = new Set(folded);
-    if (!now.delete(name)) now.add(name);
-    if (now.size) localStorage.sideFolded = JSON.stringify([...now]);
-    else delete localStorage.sideFolded;
-    setFolded(now);
-  };
-  return [folded, toggle];
-}
-
-// A section's label, Linear's sidebar section header: a click folds what is under it, and the triangle turns.
-function Fold({ name, folded, toggle, children }: { name: string; folded: Set<string>; toggle: (name: string) => void; children: ReactNode }) {
-  const open = !folded.has(name);
-  return (
-    <>
-      <button className="nav-label nav-fold" type="button" aria-expanded={open} onClick={() => toggle(name)}>{name}{TRIANGLE}</button>
-      {open && children}
-    </>
-  );
-}
 
 export const Sidebar = observer(function Sidebar() {
   const here = deskPath(useLocation().pathname);
-  const d = frame.data;
-  const at = (path: string) => (here === path ? " here" : "");
-  const [folded, toggle] = useFolded();
-  // A session's row: its issue's state, or a ring for a chat with no issue, then on the right the Inbox's dot while its
-  // row there is unread and the chat is not working, which says it is your turn since In review left (15 Nov:
-  // "currently the `in review` status is doing that job redundantly imo"). It shows no dot of its own while it works: its issue's In
-  // progress icon says so ("not necessary", the user, 25 Oct). One with an issue opens the issue, where its chat docks,
-  // and goes by the issue's title. An agent's chat with no issue goes by its title, with the agent's name as a faint tag
-  // after it, in Chats like any other chat ("just list the sessions like normal chats pls", the user, 12 Nov).
-  const chatRow = (c: ChatRow, pinned: boolean) => {
-    const unread = issues.inbox.get(c.session)?.read === null;
-    return (
-      <Go key={c.session} className={`nav-item${c.issue ? at(`/issue/${c.issue.slug}`) : ""}${at(`/sessions/${c.session}`)}`}
-        to={c.issue ? `/issue/${c.issue.slug}` : `/sessions/${c.session}`} data-chat={c.session}
-        title={c.working ? "Working" : unread ? "Said something you have not read" : c.title}
-        onContextMenu={(e) => { e.preventDefault(); chatMenu(c, pinned, { x: e.clientX, y: e.clientY }); }}>
-        {c.issue ? <StateIcon state={issues.bySlug.get(c.issue.slug)?.state ?? c.issue.state} /> : <Ring />}
-        <span className="nav-title">{c.title}</span>
-        {c.agent && <span className="nav-agent-tag">{c.agent}</span>}
-        {!c.working && unread && <span className="unread" aria-label="Unread" />}
-      </Go>
-    );
-  };
+  const under = (path: string) => (here === path || here.startsWith(`${path}/`) ? " here" : "");
   return (
     <aside className="side">
-      {/* Only the sidebar's toggle: search and New chat left on 17 Nov, for their keys, / and Ctrl ⇧ O ("search and new chat icon is not needed anymore", the user). */}
-      <div className="side-head">
-        <button className="side-icon side-toggle" type="button" title="Hide sidebar  [" onClick={toggleSide}>{SIDE_ICON}</button>
-      </div>
-      <Go className={`nav-item${at("/inbox")}`} to="/inbox" title="Inbox  G then I">
-        <svg viewBox="0 0 16 16"><path d="M2 9h3l1 2h4l1-2h3M3 3h10l1 6v4H2V9z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" /></svg>
-        Inbox{issues.unread.length > 0 && <span className="count">{issues.unread.length}</span>}
+      <Go className={`nav-item${under("/inbox")}`} to="/inbox" title="Inbox  G then I">
+        {INBOX_ICON}<span className="nav-title">Inbox</span>
+        {issues.unread.length > 0 && <span className="count">{issues.unread.length}</span>}
       </Go>
-      {/* Issues: every issue, with its All issues, Active and Backlog tabs ("rename `My issues` to just `Issues`", the user, 17 Nov). */}
-      <Go className={`nav-item${here === "/issues" || here.startsWith("/issues/") ? " here" : ""}`} to="/issues" title={ISSUES_TIP}>
-        {ISSUES_ICON}
-        Issues
-      </Go>
-      {/* The sessions you pinned, then every other one still in hand, the newest first, with no cap (pages.ts's
-          chatsNow). Older ones are in the corner's history. */}
-      {d && d.pinned.length > 0 && <Fold name="Pinned" folded={folded} toggle={toggle}>{d.pinned.map((c) => chatRow(c, true))}</Fold>}
-      {d && d.chats.length > 0 && <Fold name="Chats" folded={folded} toggle={toggle}>{d.chats.map((c) => chatRow(c, false))}</Fold>}
-      {/* The foot stays at the sidebar's bottom while the chats scroll under it ("sticky to the bottom", the user, 28
-          Oct), holding the Help menu's ?. It shows only on a phone, which has no window bar to hold the ? (phone.css). */}
+      <Go className={`nav-item${under("/issues")}`} to="/issues" title={ISSUES_TIP}>{ISSUES_ICON}<span className="nav-title">Issues</span></Go>
+      <Go className={`nav-item${under("/chats")}`} to="/chats" title="Chats  G then C">{CHATS_ICON}<span className="nav-title">Chats</span></Go>
+      {/* The toggle at the foot, under the links, where the rail keeps it too: on top it stood alone ("the current
+          collapse button looks kinda lonely on top", the user, 17 Nov). */}
+      <button className="side-icon side-toggle" type="button" onClick={toggleSide}
+        onMouseEnter={(e) => { e.currentTarget.title = `${document.documentElement.classList.contains("side-collapsed") ? "Expand" : "Collapse"} sidebar  [`; }}>{SIDE_ICON}</button>
+      {/* The foot holds the Help menu's ? only on a phone, which has no window bar to hold it (phone.css). */}
       <div className="side-foot">
         <HelpButton />
       </div>

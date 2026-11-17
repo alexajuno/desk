@@ -501,11 +501,11 @@ kbd { font: 500 11px var(--font); color: var(--text-3); border: 1px solid var(--
 /* sidebar */
 /* Linear's sidebar scrolls with a thin scrollbar whose room is always kept, its right padding 2px beside it (measured
    2026-10-19 on /team/OE/all, dark and light): the rows stay as wide with or without it. */
-.side { position: fixed; top: 0; left: 0; bottom: var(--status-bar-h); width: 244px; box-sizing: border-box; padding: 12px 2px 12px 12px;
-        overflow: auto; display: flex; flex-direction: column;
+:root { --side-w: 244px; }
+.side { position: fixed; top: 0; left: 0; bottom: var(--status-bar-h); width: var(--side-w); box-sizing: border-box; padding: 12px 2px 12px 12px;
+        overflow: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 1px;
         scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent; scrollbar-gutter: stable; }
 .side > * { flex: none; }
-.side-head { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-bottom: 12px; }
 /* Linear's sidebar icon buttons, measured 2026-10-14: a 28px circle (radius 9999px) around a 14px filled icon */
 .side-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9999px; color: var(--text-3); }
 .side-icon:hover { background: var(--bg-icon-hover); color: var(--text-1); }
@@ -513,7 +513,7 @@ kbd { font: 500 11px var(--font); color: var(--text-3); border: 1px solid var(--
 /* A sidebar button is quiet as its links are, Search too since it opens the search's box rather than a page (31 Oct) */
 button.side-icon { padding: 0; border: 0; background: none; }
 /* New issue, Linear's pencil: the one sidebar button filled, ringed like the view tabs (18 Oct), with a brighter icon */
-.nav-item { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 9px 0 6px; border-radius: 8px; color: var(--text-3);
+.nav-item { position: relative; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 9px 0 6px; border-radius: 8px; color: var(--text-3);
             font-weight: 500; text-decoration: none; white-space: nowrap; }
 .nav-item svg { width: 16px; height: 16px; color: var(--text-3); }
 .nav-item:hover { background: var(--bg-side-hover); color: var(--text-2); }
@@ -523,16 +523,7 @@ button.side-icon { padding: 0; border: 0; background: none; }
 a.nav-label { text-decoration: none; } a.nav-label:hover, a.nav-label.here { color: var(--text-1); }
 .nav-label { display: flex; align-items: center; height: 28px; padding: 12px 6px 0; font-size: 12px; font-weight: 500; color: var(--text-3); }
 .nav-title { overflow: hidden; text-overflow: ellipsis; }
-/* Linear's sidebar section header (Workspace, Your teams), measured 2026-10-19 on /team/OE/all, dark and light, at 2x:
-   the whole row a 28px button with no fill, under the mouse too; its 12px/500 label and the 16px triangle right after
-   it in --text-3, both --text-1 under the mouse; the triangle points down when open, right when folded, in 0.15s. */
-button.nav-fold { box-sizing: content-box; justify-content: flex-start; gap: 2px; border: 0; border-radius: 0; background: none; cursor: default; }
-button.nav-fold:hover { background: none; color: var(--text-1); }
-.nav-fold svg { flex: none; fill: currentColor; transform: rotate(90deg); transition: transform 0.15s; }
-.nav-fold[aria-expanded="false"] svg { transform: none; }
 .nav-item .from { margin-left: auto; font-size: 12px; }
-/* a session in Chats: the Inbox row's dot while it is unread */
-.nav-item .unread { flex: none; width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: var(--accent); }
 /* a session Auto carries on without you: the composer's Auto icon, smaller, in the row's grey, where the dot would be */
 /* desk running a branch for a review, a row that is no link when no issue is known to have switched it */
 .nav-item.static { cursor: default; } .nav-item.static:hover { background: none; color: var(--text-3); }
@@ -544,15 +535,18 @@ button.nav-fold:hover { background: none; color: var(--text-1); }
 .side-foot { position: sticky; bottom: -12px; display: none; margin: auto 0 -12px;
              padding: 14px 0 10px; background: linear-gradient(to bottom, transparent, var(--bg-app) 14px); }
 .side-icon.help-open { width: 24px; height: 24px; margin-left: -2px; background: none; }
-/* Hiding the sidebar ([ or its toggle). On a wide window it slides out and the panel takes its space; at
-   900px and under it is hidden until it opens over the page as a drawer (the media query below). The
-   toggle sits where Linear's workspace switcher does, and in the top bar while the sidebar is hidden. */
-.side { transition: transform 0.2s ease, visibility 0s; }
-.side-collapsed .side { transform: translateX(-100%); visibility: hidden; transition: transform 0.2s ease, visibility 0s 0.2s; }
+/* Collapsing the sidebar ([ or its toggle). On a wide window it narrows to a rail of its links' icons, each where it
+   stood, and the panel takes the room; the Inbox's count becomes a dot on its icon. At 900px and under it is hidden
+   until it opens over the page as a drawer (the media query below), whose toggle is in the top bar. */
+.side { transition: width 0.2s ease; }
+.side-collapsed { --side-w: 52px; }
+.side-collapsed .side { padding-right: 12px; scrollbar-gutter: auto; }
+.side-collapsed .side .nav-item { width: 28px; box-sizing: border-box; padding: 0 6px; }
+.side-collapsed .side .nav-item .count { position: absolute; top: 5px; right: 4px; width: 6px; height: 6px; padding: 0; border-radius: 50%;
+                                          font-size: 0; background: var(--accent); }
 .side-toggle { background: none; }
-.side-head .side-toggle { margin-right: auto; }
+.side .side-toggle { margin-top: auto; }
 .bar .side-toggle { display: none; flex: none; margin-left: -8px; }  /* a long title squeezed it to 20px (15 Oct) */
-.side-collapsed .bar .side-toggle { display: grid; }
 
 /* The splash (index.html, app/splash.ts), Linear's, read from linear.app's own HTML on 25 Oct: the window's background
    and the panel's empty outline, drawn before any script runs, in the page's theme and with the sidebar shown or hidden
@@ -560,19 +554,17 @@ button.nav-fold:hover { background: none; color: var(--text-1); }
    Linear's logo fades in at the panel's middle, in 0.4s, only once a load has taken 1s; desk's penguin does the same,
    greyed and faint as Linear's grey logo is. */
 #splash { position: fixed; inset: 0; z-index: 100; background: var(--bg-app); pointer-events: none; transition: opacity 0.1s; }
-.splash-panel { position: absolute; top: 8px; right: 8px; bottom: var(--status-bar-h); left: 244px; display: grid; place-items: center;
+.splash-panel { position: absolute; top: 8px; right: 8px; bottom: var(--status-bar-h); left: var(--side-w); display: grid; place-items: center;
                 background: var(--bg-panel); border: 0.5px solid var(--border-2); border-radius: var(--radius-panel); box-shadow: var(--shadow-panel); }
-.side-collapsed .splash-panel { left: 8px; }
 @media (max-width: 900px) { .splash-panel { left: 8px; } }
 .splash-mark { opacity: 0; filter: grayscale(1); animation: splash-mark 0.4s ease-out 1s forwards; }
 @keyframes splash-mark { to { opacity: 0.4; } }
 .splashed #splash { opacity: 0; }
 
 /* the inset panel and its top bar */
-.panel { position: fixed; top: 8px; right: 8px; bottom: var(--status-bar-h); left: 244px; display: flex; flex-direction: column;
+.panel { position: fixed; top: 8px; right: 8px; bottom: var(--status-bar-h); left: var(--side-w); display: flex; flex-direction: column;
          background: var(--bg-panel); border: 0.5px solid var(--border-2); border-radius: var(--radius-panel);
          box-shadow: var(--shadow-panel); overflow: hidden; transition: left 0.2s ease; }
-.side-collapsed .panel { left: 8px; }
 /* The window's bar (frame/StatusBar.tsx), as VS Code's status bar: on the window's background under the sidebar and
    the panel, which end where it starts, in the band that was the panel's 8px gap, grown to hold its 24px numbers,
    with the Help menu's ? at its left end.
@@ -1124,7 +1116,6 @@ button.inbox-tool.on { background: var(--btn-ghost-on); color: var(--text-1); }
 .inbox-filters .filter-bar { gap: 4px; min-height: 0; margin: 0; padding: 10px; border: 0.5px solid var(--border-filter-box);
                              background: var(--bg-filter-box); }
 .inbox-filters .filter-clear { display: none; }
-.side-collapsed .bar .inbox-head { width: calc(var(--inbox-list) - 36px); }
 .bar:has(.inbox-head) .sep { display: none; }
 .bar .inbox-crumb { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* What an open Slack or mail thread is, after its name (inbox/Thread.tsx, ThreadCrumb): DM · Slack, your thread · Slack */
@@ -1339,13 +1330,15 @@ button.react img { width: 16px; height: 16px; object-fit: contain; }
 .keys-none { margin: 0; font-size: 13px; color: var(--text-3); }
 
 @media (max-width: 900px) {
-  .side { z-index: 9; background: var(--bg-app); box-shadow: var(--shadow-pop);
+  .side, .side-collapsed .side { width: 244px; padding-right: 2px; z-index: 9; background: var(--bg-app); box-shadow: var(--shadow-pop);
           transform: translateX(-100%); visibility: hidden; transition: transform 0.2s ease, visibility 0s 0.2s; }
   .side-open .side { transform: none; visibility: visible; transition: transform 0.2s ease, visibility 0s; }
   /* the drawer's backdrop: a click on it closes the drawer (desk.js) */
   body::after { content: ""; position: fixed; inset: 0; z-index: 8; background: var(--overlay); opacity: 0; pointer-events: none;
                 transition: opacity 0.2s ease; }
   .side-open body::after { opacity: 1; pointer-events: auto; }
+  .side-collapsed .side .nav-item { width: auto; padding: 0 9px 0 6px; }
+  .side-collapsed .side .nav-item .count { position: static; width: auto; height: auto; margin-left: auto; font-size: 12px; background: none; }
   .panel { left: 8px; }
   .bar .side-toggle { display: grid; }
   .issue { grid-template-columns: 1fr; gap: 24px; }
@@ -1517,10 +1510,9 @@ button.set-pick svg { color: var(--text-3); }
 .tree .item:hover .select-box, .item.selected .select-box,
 :root:has(.item.selected) .tree .item .select-box { opacity: 1; }
 .item.selected .select-box { border-color: var(--accent); background: var(--accent); color: var(--on-accent); } /* as a menu's ticked box */
-.select-bar { position: fixed; bottom: calc(var(--status-bar-h) + 16px); left: calc(244px + (100vw - 252px) / 2); translate: -50% 0; z-index: 30; display: flex;
+.select-bar { position: fixed; bottom: calc(var(--status-bar-h) + 16px); left: calc(var(--side-w) + (100vw - var(--side-w) - 8px) / 2); translate: -50% 0; z-index: 30; display: flex;
               align-items: center; gap: 4px; height: 40px; padding: 0 6px 0 14px; box-sizing: border-box; background: var(--bg-pop);
               border: 0.5px solid var(--border-pop); border-radius: 10px; box-shadow: var(--shadow-pop); white-space: nowrap; }
-.side-collapsed .select-bar { left: 50%; }
 .select-count { font-weight: 500; color: var(--text-1); }
 .select-bar .select-clear { width: 24px; padding: 0; justify-content: center; }
 .select-sep { width: 0.5px; height: 20px; margin: 0 4px; background: var(--border-pop); }
@@ -1637,7 +1629,10 @@ button.set-pick svg { color: var(--text-3); }
 .agent-page .agent-about { padding: 12px 16px 4px; margin: 0; }
 .agent-page .agent-head { font-size: 12px; font-weight: 500; color: var(--text-3); margin: 0; padding: 18px 16px 6px; }
 .agent-page .agent-empty { padding: 4px 16px; }
-.nav-item .nav-agent-tag { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; font-size: 11px; color: var(--text-4); }
+/* Chats (lists/ChatsPage.tsx): an issue list's rows, an agent's name a faint tag after the title, and the Inbox row's dot
+   while its row there is unread. */
+.chat-item .agent-tag { flex: none; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-4); }
+.chat-item .unread { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 
 /* An issue's screens: before beside after, each at a size to read; a lone one (new or removed) stands alone. */
 .screens { display: flex; flex-direction: column; gap: 20px; margin-bottom: 12px; }

@@ -35,7 +35,8 @@ import { StatusBar } from "./StatusBar";
 import { CreatorHost } from "./Creator";
 import { KeysPanel } from "./KeysPanel";
 import { noteVisit, openIssue } from "./open";
-import { chatKey, Sidebar } from "./Sidebar";
+import { chatKey } from "../lists/ChatsPage";
+import { Sidebar } from "./Sidebar";
 import { Tabs } from "./Tabs";
 import { closeSide, sideOpen, toggleSide } from "./side";
 import { dock } from "../store/dock";
@@ -173,8 +174,8 @@ function onKeyDown(e: KeyboardEvent) {
     gPressed = 0;
     // Vim's G G: the chat to its start.
     if (key === "g") { const view = chatView(); if (view) jump(view, 0); return; }
-    // Linear's G E, G A and G B for its Issues tabs.
-    const to = { e: "/issues", a: "/issues/active", b: "/issues/backlog", i: "/inbox" }[key];
+    // Linear's G E, G A and G B for its Issues tabs, G I for the Inbox, and G C for Chats.
+    const to = { e: "/issues", a: "/issues/active", b: "/issues/backlog", i: "/inbox", c: "/chats" }[key];
     if (to) go(to);
     return;
   }
