@@ -24,8 +24,8 @@ Where they disagree, `desk-ui` beats `linear-ui`, and `apps/web/src/styles/desk.
 - Show a status as one notice where it is always seen, never as a list among the rows around it.
 - A toast sits at the bottom right: "bottom right corner" (the user, 29 Oct). It rises above a composer it would cover (`ui/toast.tsx`), so anything new pinned there must clear both.
 - The sidebar has no teams, projects or Workspace section: an issue's tags took their place on 17 Nov, which the Issues list filters and groups by ("for a personal workspace, i don't think teams and projects are a good idea", the user). Automations is on its address, with no row or tab: "remove automation tab" (the user, 28 Oct).
-- Pinned and Chats fold like Linear's sidebar sections (`.nav-fold`).
-- A chat's row takes keys while the mouse is on it, which Linear's sidebar rows don't: P pins, R renames, Delete deletes, and a key with no action says why in a toast rather than reaching the issue open beside it (`chatKey` in `frame/Sidebar.tsx`).
+- The sidebar is a rail of icons in its middle, and the page reaches out to the current one as a bridge: its fill and edge run round the icon and flare back into the page's edge, sliding from icon to icon (`Bridge` in `frame/Sidebar.tsx`), never Linear's filled row. "i'm imagingin about a hole connects between the sidebar and the main page" (the user, 17 Nov); your pick, over a hollow in the page's edge and an accent line on it.
+- The Chats page's row takes keys while it has the focus: P pins, R renames, Delete deletes, and a key with no action says why in a toast rather than reaching the issue open beside it (`chatKey` in `lists/ChatsPage.tsx`).
 - A page holds the splash until it can draw whole. Anything new that waits for data holds it with `useSplash`, and must not glide or fade in under it (`splashUp`, both in `app/splash.ts`).
 - desk's plain `button` has no ring, unlike its filled controls, and hasn't been measured again since Linear's rings were found on `::after`. Measure one of Linear's and fix it when you next touch buttons.
 - Copy a Linear key from Linear's own Ctrl / panel, never from memory.
