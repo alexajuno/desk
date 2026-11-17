@@ -391,8 +391,10 @@ function Properties({ data, p }: { data: IssuePageData; p: IssueRow }) {
       <div className="label">Labels</div>
       <button className="prop label-pick" type="button" data-slug={p.slug} title="Change labels"
         onClick={(e) => { if (!toggled(e.currentTarget)) labelMenu([p.slug], { anchor: e.currentTarget }); }}>
-        <span className="muted-icon">{GLYPH.label}</span>
-        <span className={Object.keys(p.labels ?? {}).length ? undefined : "muted"}>{Object.entries(p.labels ?? {}).map(([k, v]) => `${k}:${v}`).join("  ") || "Add labels"}</span>
+        {Object.keys(p.labels ?? {}).length
+          ? <span className="prop-labels">{Object.entries(p.labels ?? {}).map(([k, v]) => (
+              <span key={k} className="label-chip"><span className={`label-dot ${hue(`${k}:${v}`)}`} /><span>{k}:{v}</span></span>))}</span>
+          : <><span className="muted-icon">{GLYPH.label}</span><span className="muted">Add labels</span></>}
       </button>
       <div className="label">Due date</div>
       <button className="prop due-pick" type="button" data-slug={p.slug} title="Set due date  Shift D"

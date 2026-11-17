@@ -1601,6 +1601,8 @@ button.set-pick svg { color: var(--text-3); }
 .label-dot.hue-3 { background: #f2c94c; } .label-dot.hue-4 { background: #f2994a; } .label-dot.hue-5 { background: #eb5757; }
 .label-dot.hue-6 { background: #bb87fc; } .label-dot.hue-7 { background: #95a2b3; }
 @media (max-width: 640px) { .row-labels { display: none; } }
+/* In an issue's Properties, Linear's pills again, key:value each, wrapping. */
+.prop.label-pick { height: auto; min-height: 32px; } .prop-labels { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0; }
 .due-chip.soon .glyph { color: var(--state-waiting); }
 .due-chip.late .glyph, .due-chip.late { color: var(--late); }
 .prop.due-pick .due-chip { box-shadow: none; padding: 0; height: auto; font-size: 13px; }
