@@ -970,6 +970,8 @@ button.primary:disabled, button.primary:disabled:hover { background: var(--btn-p
 .menu.command .menu-icon { position: absolute; left: 18px; top: 18px; display: flex; color: var(--text-tip); pointer-events: none; }
 .menu.command .menu-filter { width: 100%; height: 40px !important; padding: 11px 12px 11px 36px !important; font: 400 13px var(--font) !important;
                              color: var(--text-tip); border-radius: 12px; }
+/* the S and P menus' filter, a div that takes keys, as tall as the input in the command menu's place (ui/menu.tsx) */
+.menu.command div.menu-filter { box-sizing: border-box; }
 .menu.command .menu-filter::placeholder { color: var(--text-cmd-hint); }
 .menu.command ul { box-sizing: border-box; max-height: 369px; overflow: auto; padding: 6px 9px 5px 6px; scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent; }
 .menu.command li { position: relative; isolation: isolate; height: 46px; padding: 0 12px; gap: 8px; border-radius: 0; background: none;
