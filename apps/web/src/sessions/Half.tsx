@@ -76,7 +76,7 @@ export function toggleHalf(view: View): boolean {
 
 // Ctrl ⇧ L: hides the half, so that the chat shows again and the reply box takes the cursor.
 // With no half open it just puts the cursor in the reply box. Where no chat is in the middle, as on a new issue's page
-// or a team's, it opens one: the open issue's chat, else the chat you left; an issue with neither says so. False only
+// or the Issues list, it opens one: the open issue's chat, else the chat you left; an issue with neither says so. False only
 // where there is no chat to go to, so that the key goes on to your browser.
 export function showChat(): boolean {
   if (dock.center && dock.session) {

@@ -1,13 +1,13 @@
 // The Inbox's list, worked out in the app from the rows desk pushes (store/issues.ts), so a change draws once, at once,
 // and no copy of an older answer ever draws (21 Oct: "i clicked on an inbox item, and suddenly there is another item
 // showed underneath and disappear immediately"). Its view is the one the server's views.ts reads for the other lists,
-// its inbox page alone: Filter's Notification type, From, Team, Project, Folder, Issue priority and Issue status;
+// its inbox page alone: Filter's Notification type, From, the project tag, Folder, Issue priority and Issue status;
 // Display's Ordering and Show unread first; and Show unreads only. The view lives in the address (lists/view.ts).
 import { PRIORITIES, PRIORITY_NAMES, STATE_NAMES, STATES } from "../lib/desk";
 import type { Field, ViewData } from "../lists/view";
 import type { InboxRow, IssueStore } from "../store/issues";
 
-const FILTERS: Record<string, string> = { type: "Notification type", from: "From", team: "Team", project: "Project", folder: "Folder",
+const FILTERS: Record<string, string> = { type: "Notification type", from: "From", project: "Project", folder: "Folder",
   priority: "Issue priority", status: "Issue status" };
 const ORDERS: Record<string, string> = { newest: "Newest", oldest: "Oldest", priority: "Priority" };
 const DEFAULTS = { order: "newest" };
@@ -68,7 +68,7 @@ function typeOf(r: InboxRow): string {
 const folderName = (path: string | null) => (path ? path.replace(/\/+$/, "").replace(/^~\/projects\//, "") : "none");
 
 // A row's value of one of the filters, as the address writes it. A chat with no issue has no folder, team, priority or
-// status, and comes From its agent, or from "chat".
+// status, and comes From its agent, or from "chat". Project is the issue's project tag (the server's tags.ts).
 function valueOf(store: IssueStore, r: InboxRow, name: string): string {
   if (name === "type") return typeOf(r);
   if (name === "from") return r.issue ? "issue" : (!r.session && r.source) || r.agent || "chat";
@@ -77,7 +77,7 @@ function valueOf(store: IssueStore, r: InboxRow, name: string): string {
   if (name === "status") return i.state;
   if (name === "priority") return i.priority;
   if (name === "folder") return folderName(i.folder);
-  return (name === "team" ? i.team : i.project) || "none";
+  return i.tags?.project ?? "none";
 }
 
 function labelOf(store: IssueStore, name: string, v: string): string {
@@ -86,7 +86,7 @@ function labelOf(store: IssueStore, name: string, v: string): string {
   if (name === "status") return v === "none" ? "No status" : STATE_NAMES[v as keyof typeof STATE_NAMES] ?? v;
   if (name === "priority") return PRIORITY_NAMES[v as keyof typeof PRIORITY_NAMES] ?? v;
   if (v === "none") return `No ${name}`;
-  return (name === "team" ? store.teams.get(v)?.title : name === "project" ? store.projects.get(v)?.title : null) ?? v;
+  return v;
 }
 
 // An icon's key, as lists/parts.tsx draws it: a value's, or the property's own when v is null.
@@ -94,7 +94,7 @@ function iconOf(name: string, v: string | null): string | null {
   if (v && (name === "type" || name === "from")) return null;
   if (name === "status") return v === "none" ? "glyph-none" : `state-${v || "backlog"}`;
   if (name === "priority") return `priority-${v || "high"}`;
-  return `glyph-${name}`;
+  return name === "project" ? "glyph-label" : `glyph-${name}`;
 }
 
 export interface Listing {

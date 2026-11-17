@@ -1,7 +1,7 @@
 import { makeAutoObservable, observable } from "mobx";
 import type { Priority, State } from "../lib/desk";
 
-// The rows desk syncs (the server's sync.ts and db.ts): every issue, team, project, chat and Inbox row, each as its table
+// The rows desk syncs (the server's sync.ts and db.ts): every issue, chat and Inbox row, each as its table
 // holds it, less what the app is not sent. The app works out what it shows from these, as a list and its count from the same rows, so the
 // two cannot disagree.
 
@@ -12,9 +12,6 @@ export interface Issue {
   priority: Priority;
   state: State;
   parent: string | null;
-  team: string | null;
-  project: string | null;
-  milestone: string | null;
   due: string | null;
   tags: Record<string, string> | null; // the server's tags.ts
   folder: string | null;
@@ -24,36 +21,6 @@ export interface Issue {
   waiting_on: string | null;
   waiting_since: string | null;
   created: string;
-}
-
-// A project, Linear's, which finishes (the server's projects.ts): its dates are periods (lib/periods.ts).
-export interface Project {
-  slug: string;
-  title: string;
-  team: string | null;
-  status: string; // backlog, planned, started, completed, canceled
-  start: string | null;
-  target: string | null;
-  created: string;
-}
-
-// A project's milestone (the server's projects.ts), in its project's order of sort.
-export interface Milestone {
-  id: string;
-  project: string;
-  title: string;
-  body: string;
-  target: string | null;
-  sort: number;
-  created: string;
-}
-
-export interface Team {
-  slug: string;
-  title: string;
-  state: "active" | "archived";
-  created: string;
-  aliases?: string; // the slugs it had before a rename, space-separated, which still lead to it (teams.ts)
 }
 
 // A chat (the server's chats.ts): a session desk keeps, desk's own, an agent's or a bare one, with the issue it works.
@@ -143,18 +110,14 @@ export interface DiffComment {
 interface Change { seq: number; kind: string; key: string; row: Record<string, unknown> | null }
 
 export type SyncMessage =
-  | { type: "snapshot"; log: string; seq: number; rows: { issues: Issue[]; teams?: Team[]; projects?: Project[]; milestones?: Milestone[]; chats?: Chat[]; inbox?: InboxRow[]; replies?: Reply[]; diff_threads?: DiffThread[]; diff_comments?: DiffComment[] } }
+  | { type: "snapshot"; log: string; seq: number; rows: { issues: Issue[]; chats?: Chat[]; inbox?: InboxRow[]; replies?: Reply[]; diff_threads?: DiffThread[]; diff_comments?: DiffComment[] } }
   | { type: "changes"; after: number; changes: Change[] }
   | { type: "files"; slugs: string[] };
 
-const newestFirst = (a: { created: string }, b: { created: string }) => (a.created < b.created ? 1 : a.created > b.created ? -1 : 0);
 
-// Every issue, team, project, chat, Inbox row and tab, in memory. The screen draws from here, and MobX redraws only what read a field that changed.
+// Every issue, chat, Inbox row and tab, in memory. The screen draws from here, and MobX redraws only what read a field that changed.
 export class IssueStore {
   bySlug = observable.map<string, Issue>();
-  teams = observable.map<string, Team>();
-  projects = observable.map<string, Project>();
-  milestones = observable.map<string, Milestone>();
   chats = observable.map<string, Chat>(); // by id
   inbox = observable.map<string, InboxRow>(); // by id
   replies = observable.map<string, Reply>(); // by id
@@ -178,9 +141,6 @@ export class IssueStore {
     }
     if (message.type === "snapshot") {
       this.bySlug.replace(message.rows.issues.map((i) => [i.slug, i]));
-      this.teams.replace((message.rows.teams ?? []).map((t) => [t.slug, t])); // none from a desk before teams
-      this.projects.replace((message.rows.projects ?? []).map((p) => [p.slug, p]));
-      this.milestones.replace((message.rows.milestones ?? []).map((m) => [m.id, m]));
       this.chats.replace((message.rows.chats ?? []).map((c) => [c.id, c])); // none from a desk before the table
       this.inbox.replace((message.rows.inbox ?? []).map((r) => [r.id, r]));
       this.replies.replace((message.rows.replies ?? []).map((r) => [r.id, r]));
@@ -191,7 +151,7 @@ export class IssueStore {
       return true;
     }
     if (message.after !== this.seq) return false;
-    const tables: Record<string, Map<string, unknown>> = { issues: this.bySlug, teams: this.teams, projects: this.projects, milestones: this.milestones, chats: this.chats, inbox: this.inbox, replies: this.replies,
+    const tables: Record<string, Map<string, unknown>> = { issues: this.bySlug, chats: this.chats, inbox: this.inbox, replies: this.replies,
       diff_threads: this.diffThreads, diff_comments: this.diffComments };
     for (const c of message.changes) {
       const table = tables[c.kind]; // a table this app does not hold yet is a newer desk's
@@ -234,11 +194,6 @@ export class IssueStore {
     return [...this.inbox.values()].filter((r) => r.read === null);
   }
 
-
-  // The active teams, the oldest first, as the sidebar lists them.
-  get activeTeams(): Team[] {
-    return [...this.teams.values()].filter((t) => t.state === "active").sort((a, b) => newestFirst(b, a));
-  }
 }
 
 export const issues = new IssueStore();

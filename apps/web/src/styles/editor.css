@@ -69,5 +69,5 @@
 .link-bar button:hover { color: var(--text-tip); }
 
 /* The title, a text box that looks like the heading it was. */
-.issue textarea.title, .project-overview textarea.title { display: block; width: 100%; box-sizing: border-box; resize: none; overflow: hidden; padding: 0; border: 0;
+.issue textarea.title { display: block; width: 100%; box-sizing: border-box; resize: none; overflow: hidden; padding: 0; border: 0;
                         background: none; color: var(--text-1); outline: none; }

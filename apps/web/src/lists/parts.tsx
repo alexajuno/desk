@@ -6,7 +6,7 @@ import { observer } from "mobx-react-lite";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { fold, type Priority, type State, type TreeRow } from "../lib/desk";
 import { Tree } from "../issues/Tree";
-import { GLYPH, HealthIcon, PLUS, PrioIcon, ProjectStatusIcon, StateIcon, TRIANGLE } from "../ui/icons";
+import { GLYPH, PLUS, PrioIcon, StateIcon, TRIANGLE } from "../ui/icons";
 import { closeMenu, menus, openMenu, toggled, type MenuOptions } from "../ui/menu";
 import { showTip, tipShownFor } from "../ui/tooltip";
 import { ui, type CreatorPreset } from "../store/ui";
@@ -34,10 +34,8 @@ export interface ListData {
 
 // list.html's glyph: a property's own icon, in a chip or a group header.
 function ListGlyph({ name }: { name: string }) {
-  if (name === "project") return <span style={{ color: "var(--text-3)", display: "contents" }}>{GLYPH.project}</span>;
-  if (name === "milestone") return <span style={{ color: "var(--text-3)", display: "contents" }}>{GLYPH.milestone}</span>;
   if (name === "label") return <span style={{ color: "var(--text-3)", display: "contents" }}>{GLYPH.label}</span>;
-  return name === "team" ? <span style={{ color: "var(--text-3)", display: "contents" }}>{GLYPH.team}</span> : (
+  return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" style={{ color: "var(--text-3)" }}><path d="M2 4.5c0-.83.67-1.5 1.5-1.5h3l1.5 1.5h4.5c.83 0 1.5.67 1.5 1.5v5.5c0 .83-.67 1.5-1.5 1.5h-9C2.67 13 2 12.33 2 11.5v-7z" /></svg>
   );
 }
@@ -46,15 +44,13 @@ function ListGlyph({ name }: { name: string }) {
 const CHAT_DOT: Record<string, string> = { working: "working", waiting: "asks", open: "idle", closed: "" };
 
 // An icon by the key the server's views.ts and fields.ts give it: state-running, priority-high,
-// project-started, health-at_risk, chat-working, glyph-folder. In a menu a property's glyph is desk.js's (menu = true);
+// chat-working, glyph-folder. In a menu a property's glyph is desk.js's (menu = true);
 // in the list it is list.html's.
 export function iconOf(key: string | null | undefined, menu = false): ReactNode {
   if (!key) return null;
   const [kind, ...rest] = key.split("-"), v = rest.join("-");
   if (kind === "state") return <StateIcon state={v as State} />;
   if (kind === "priority") return <PrioIcon level={v as Priority} />;
-  if (kind === "project") return <ProjectStatusIcon status={v} />;
-  if (kind === "health") return <HealthIcon health={v} />;
   if (kind === "chat") return <span className={`live-dot ${CHAT_DOT[v] ?? ""}`} />;
   return menu ? GLYPH[v as keyof typeof GLYPH] ?? null : <ListGlyph name={v} />;
 }

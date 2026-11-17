@@ -1,13 +1,12 @@
 // Linear's Issues page: the page's name in the top bar, and under it a row of three tabs, with Filter and Display at its
 // right end: All issues (every open issue, by priority unless the tab's view says otherwise), Active (being worked, or
 // waiting on someone) and Backlog (parked, not started). Each tab is a page of its own, at its own address, so each
-// keeps its own Filter, Display and Layout (lists/view.ts remembers them by path). Issues has them at /issues, every
-// issue; a team's Issues, Linear's team Issues, at /team/<slug>/all, active and backlog, its issues alone.
+// keeps its own Filter, Display and Layout (lists/view.ts remembers them by path), at /issues, /issues/active and
+// /issues/backlog.
 import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
 import { Go } from "../app/nav";
 import { Bar } from "../frame/Bar";
-import { GLYPH } from "../ui/icons";
 import { Listing, Tools, type ListData } from "./parts";
 import { useList } from "./useList";
 
@@ -26,22 +25,18 @@ for (const name of ["views", "collapsed"]) {
   if (old.length) localStorage[name] = JSON.stringify(kept);
 }
 
-// A tab's address, Issues' or a team's.
-export const issuesPath = (tab: string, team = "") => (team ? `/team/${team}/${tab || "all"}` : tab ? `/issues/${tab}` : "/issues");
-export const issuesApi = (tab: string, team = "") => (team ? `/api/page/team/${team}/issues` : "/api/page/issues") + (tab ? `/${tab}` : "");
+const issuesPath = (tab: string) => (tab ? `/issues/${tab}` : "/issues");
 
-export const IssuesPage = observer(function IssuesPage({ tab, team = "" }: { tab: string; team?: string }) {
-  const path = issuesPath(tab, team);
-  const { data } = useList<ListData & { team: { slug: string; title: string } | null }>(path, issuesApi(tab, team), (d) => d.view);
-  const title = team ? data?.team?.title : "Issues";
-  useEffect(() => { if (title) document.title = `${title} › ${NAMES[tab]} · desk`; }, [tab, title]);
+export const IssuesPage = observer(function IssuesPage({ tab }: { tab: string }) {
+  const { data } = useList<ListData>(issuesPath(tab), `/api/page/issues${tab ? `/${tab}` : ""}`, (d) => d.view);
+  useEffect(() => { document.title = `Issues › ${NAMES[tab]} · desk`; }, [tab]);
   return (
     <>
-      <Bar crumb={team ? <span className="bar-title project-crumb">{GLYPH.team}{title}</span> : <span className="bar-title">Issues</span>} />
+      <Bar crumb={<span className="bar-title">Issues</span>} />
       <div className="view-bar">
         <nav className="tabs" aria-label="Views">
           {["", ...TABS].map((t) => (
-            <Go key={t} className={`tab${t === tab ? " here" : ""}`} to={issuesPath(t, team)} aria-current={t === tab ? "page" : undefined}>{NAMES[t]}</Go>
+            <Go key={t} className={`tab${t === tab ? " here" : ""}`} to={issuesPath(t)} aria-current={t === tab ? "page" : undefined}>{NAMES[t]}</Go>
           ))}
         </nav>
         <span className="right">{data && <Tools view={data.view} />}</span>

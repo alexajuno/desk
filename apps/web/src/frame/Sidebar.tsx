@@ -1,7 +1,7 @@
-// The sidebar on every page (templates/base.html's aside.side), Linear's (measured on linear.app on 20 Oct): Inbox, My
-// issues; Your teams, each team folding open to its own Issues and Projects, as Linear's team does;
-// then the sessions you pinned and those still in hand, as claude.ai's Starred and Recents. Linear's Workspace section is left out ("projects are under teams already. and automations... honestly i
-// seldomly get into there", the user, 23 Oct): Projects stays on G then P. Automations left desk on 11 Nov, for systemd's timers.
+// The sidebar on every page (templates/base.html's aside.side), Linear's (measured on linear.app on 20 Oct): Inbox and
+// Issues, then the sessions you pinned and those still in hand, as claude.ai's Starred and Recents. Teams and projects
+// left on 17 Nov for an issue's tags ("for a personal workspace, i don't think teams and projects are a good idea", the
+// user), which the Issues list filters and groups by. Automations left desk on 11 Nov, for systemd's timers.
 // An issue in progress or landing shows in Chats, by its session ("now that the chats section display all issues, feel like we don't need the in progress
 // section anymore", the user, 19 Oct); the rest stay in Issues.
 import { observer } from "mobx-react-lite";
@@ -20,18 +20,9 @@ import { toast } from "../ui/toast";
 import { HelpButton } from "./help";
 import { toggleSide } from "./side";
 
-// The links' hovers say where they go and their keys, as Linear's sidebar does; Issues' lists its tabs, as Linear's
-// team Issues does.
+// The links' hovers say where they go and their keys, as Linear's sidebar does; Issues' lists its tabs.
 const ISSUES_TIP = "All issues  G then E\nActive  G then A\nBacklog  G then B";
 export const ISSUES_ICON = <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"><rect x="2.25" y="4.75" width="9" height="9" rx="2" /><path d="M4.75 2.25h7c1.1 0 2 .9 2 2v7" strokeLinecap="round" /></svg>;
-
-// A team's right-click: its settings page, and every team.
-function teamMenu(slug: string, at: { x: number; y: number }) {
-  openMenu({ ...at, className: "actions", items: () => [
-    { icon: GLYPH.sliders, label: "Team settings", run: () => go(`/team/${slug}`) },
-    { icon: GLYPH.team, label: "All teams", run: () => go("/teams") },
-  ] });
-}
 
 // The states of an issue being worked, whose chat has no Delete: the server's chats.ts, AT_WORK.
 const AT_WORK = new Set<State>(["running", "waiting", "landing"]);
@@ -154,31 +145,6 @@ export const Sidebar = observer(function Sidebar() {
         {ISSUES_ICON}
         Issues
       </Go>
-      <Fold name="Your teams" folded={folded} toggle={toggle}>
-        {issues.activeTeams.map((t) => {
-          const open = !folded.has(`team:${t.slug}`);
-          const under = (page: string) => (here === `/team/${t.slug}/${page}` ? " here" : "");
-          return (
-            <div key={t.slug} className="nav-team-group">
-              {/* Linear's team row: its icon and name, and a triangle that folds its pages; right-click for its settings. */}
-              <button className="nav-team" type="button" aria-expanded={open} onClick={() => toggle(`team:${t.slug}`)}
-                onContextMenu={(e) => { e.preventDefault(); teamMenu(t.slug, { x: e.clientX, y: e.clientY }); }}>
-                {GLYPH.team}<span className="nav-title">{t.title}</span>{TRIANGLE}
-              </button>
-              {open && (
-                <>
-                  <Go className={`nav-item nav-sub${["all", "active", "backlog"].some((p) => under(p)) ? " here" : ""}`} to={`/team/${t.slug}/all`} title={`${t.title}'s issues`}>
-                    {ISSUES_ICON}Issues
-                  </Go>
-                  <Go className={`nav-item nav-sub${under("projects")}`} to={`/team/${t.slug}/projects`} title={`${t.title}'s projects`}>
-                    {GLYPH.project}Projects
-                  </Go>
-                </>
-              )}
-            </div>
-          );
-        })}
-      </Fold>
       {/* The sessions you pinned, then every other one still in hand, the newest first, with no cap (pages.ts's
           chatsNow). Older ones are in the corner's history. */}
       {d && d.pinned.length > 0 && <Fold name="Pinned" folded={folded} toggle={toggle}>{d.pinned.map((c) => chatRow(c, true))}</Fold>}

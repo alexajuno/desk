@@ -2,7 +2,7 @@
 // answers every other kind (pages.ts, searchPage). A word matches where a word starts, as the server's do (search.ts):
 // a setting is found when its name, what its row says of it, its card's heading or its page's name holds every word,
 // those whose name holds them all first, then in the pages' order. Before anything is typed, every setting is listed
-// (step 1.4); a Status or Team filter leaves them all out, since a setting has neither (step 1.6).
+// (step 1.4); a Status filter leaves them all out, since a setting has none (step 1.6).
 import { SETTINGS, TITLES } from "../settings/SettingsPage";
 
 export interface SettingHit {

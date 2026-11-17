@@ -18,25 +18,21 @@ import { observer } from "mobx-react-lite";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { go } from "../app/nav";
-import { teamPath } from "../frame/open";
 import type { IssueRow } from "../lib/desk";
 import { keyOf } from "../lib/keys";
 import { CROSS, iconOf } from "../lists/parts";
 import { openSession } from "../sessions/Dock";
 import { issues } from "../store/issues";
-import { GLYPH, MilestoneIcon, ProjectStatusIcon, Ring, StateIcon } from "../ui/icons";
+import { GLYPH, Ring, StateIcon } from "../ui/icons";
 import { closeMenu } from "../ui/menu";
 import { catchKeys, takeCaught } from "./catcher";
 import { catalog, findChats } from "./chats";
 import { findSettings } from "./settings";
 
-type Kind = "chats" | "issues" | "projects" | "teams" | "milestones" | "settings";
+type Kind = "chats" | "issues" | "settings";
 const KINDS: { kind: Kind; name: string }[] = [
   { kind: "chats", name: "Chats" },
   { kind: "issues", name: "Issues" },
-  { kind: "projects", name: "Projects" },
-  { kind: "teams", name: "Teams" },
-  { kind: "milestones", name: "Milestones" },
   { kind: "settings", name: "Settings" },
 ];
 // The letter that, then Tab, picks a kind: its name's first, and a for All.
@@ -48,7 +44,7 @@ const CHATS_WAIT = 300, WAIT = 100; // ms the keys must stop for before the serv
 // HTML, the words found marked.
 interface Hit {
   found?: "browser"; // a chat's title found here, on the key
-  kind: "chat" | "issue" | "project" | "team" | "milestone" | "setting";
+  kind: "chat" | "issue" | "setting";
   key: string;
   title: string;
   snippet: string;
@@ -56,11 +52,7 @@ interface Hit {
   folder?: string;
   age?: string;
   issue?: IssueRow | Pick<IssueRow, "slug" | "state"> | null; // an issue's, or a chat's issue: only these two from the browser's list
-  team?: { slug: string; title: string } | null; // its team, or a team itself
   date?: string;
-  project?: { slug: string; title?: string; status?: string; progress?: number }; // a project, or a milestone's project
-  open?: number; // a team's open issues
-  milestone?: { id: string; target_label: string; progress: number; current: boolean };
   section?: string; // a setting's page
   path?: string; // where a setting opens
 }
@@ -76,7 +68,7 @@ let known: Fields = {}; // as the box last had them, so that it draws its chips 
 // A key's field: the lit kind's, or in All any kind's.
 const fieldOf = (fields: Fields, kind: Kind | "", key: string) =>
   (kind ? [kind] : KINDS.map((k) => k.kind)).flatMap((k) => fields[k] ?? []).find((f) => f.name === key);
-// Every kind's field of that name, the lit kind's first: state is an issue's, a chat's and a team's.
+// Every kind's field of that name, the lit kind's first: state is an issue's and a chat's.
 const fieldsNamed = (fields: Fields, kind: Kind | "", key: string) =>
   KINDS.map((k) => k.kind).sort((a, b) => Number(b === kind) - Number(a === kind)).flatMap((k) => fields[k] ?? []).filter((f) => f.name === key);
 
@@ -148,7 +140,7 @@ function menuAt(text: string, caret: number, fields: Fields, kind: Kind | ""): M
   return offers.length ? { start, typed, heading: named[0].name, offers } : null;
 }
 
-// The first of each name, in order: in All, state is Chats' before Teams'.
+// The first of each name, in order: in All, state is Chats' before Issues'.
 const first = <T,>(all: T[], name: (t: T) => string) => all.filter((t, i) => all.findIndex((u) => name(u) === name(t)) === i);
 
 // What a field's row says at its right: its first values, or the kind of value it takes.
@@ -201,16 +193,13 @@ function tellVisit() {
     body: JSON.stringify({ tab, query, ...picked, took_ms: picked.took_ms ?? performance.now() - opened, keys, server_ms: serverMs }) }).catch(() => {});
 }
 
-// Where a hit opens: a chat in its issue's place, or its own; a milestone on its project's Issues, at its group.
+// Where a hit opens: a chat in its issue's place, or its own.
 function openHit(h: Hit, rank: number) {
   if (visit) visit.picked = { picked_kind: h.kind, picked: h.key, picked_title: h.title.replace(/<\/?mark>/g, ""),
     picked_from: h.found ?? (h.kind === "setting" ? "browser" : "server"), rank, took_ms: performance.now() - visit.opened };
   closeSearch();
   if (h.kind === "chat") openSession(h.session!, h.issue?.slug);
   else if (h.kind === "issue") go(`/issue/${h.issue!.slug}`);
-  else if (h.kind === "project") go(`/project/${h.project!.slug}`);
-  else if (h.kind === "team") go(teamPath(h.team!.slug));
-  else if (h.kind === "milestone") go(`/project/${h.project!.slug}/issues?group=milestone#${encodeURIComponent(h.milestone!.id)}`);
   else go(h.path!);
 }
 
@@ -220,21 +209,15 @@ function icon(h: Hit): ReactNode {
   switch (h.kind) {
     case "chat": return h.issue ? <StateIcon state={stateOf(h.issue)} /> : <Ring />;
     case "issue": return <StateIcon state={stateOf(h.issue!)} />;
-    case "project": return <ProjectStatusIcon status={h.project!.status!} progress={h.project!.progress! / 100} />;
-    case "team": return GLYPH.team;
-    case "milestone": return <MilestoneIcon progress={h.milestone!.progress} current={h.milestone!.current} />;
     case "setting": return GLYPH.sliders;
   }
 }
 
-// What a row says at its right (step 1.5): where and when for a chat, an issue and a project, a team's open issues, a
-// milestone's project and target, a setting's page.
+// What a row says at its right (step 1.5): where and when for a chat, an issue's project tag and date, a setting's page.
 function where(h: Hit): string {
   switch (h.kind) {
     case "chat": return [h.folder, h.age].filter(Boolean).join(" · ");
-    case "issue": case "project": return [h.team?.title, h.date].filter(Boolean).join(" · ");
-    case "team": return h.open ? `${h.open} open ${h.open === 1 ? "issue" : "issues"}` : "No open issues";
-    case "milestone": return [h.project!.title, h.milestone!.target_label].filter(Boolean).join(" · ");
+    case "issue": return [h.issue && "tags" in h.issue ? h.issue.tags?.project : null, h.date].filter(Boolean).join(" · ");
     case "setting": return h.section!;
   }
 }
@@ -506,7 +489,7 @@ const SearchView = observer(function SearchView() {
         <span className="menu-icon">{GLYPH.search}</span>
         <div className="s-bar" onMouseDown={(e) => { if (e.target === e.currentTarget) input.current?.focus(); }}>
           {chips.map(chip)}
-          <input ref={input} className="menu-filter" type="text" placeholder={chips.length ? "" : kindName ? `Search ${kindName.toLowerCase()}…` : "Search chats, issues, projects…"} autoComplete="off" spellCheck={false}
+          <input ref={input} className="menu-filter" type="text" placeholder={chips.length ? "" : kindName ? `Search ${kindName.toLowerCase()}…` : "Search chats and issues…"} autoComplete="off" spellCheck={false}
             value={query} onChange={(e) => { setQuery(e.target.value); setShut(""); track(); }} onSelect={track}
             onCompositionStart={() => { state.current.composing = true; }}
             onCompositionEnd={() => { state.current.composing = false; }} />

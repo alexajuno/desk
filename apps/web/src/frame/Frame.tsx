@@ -8,11 +8,10 @@ import { useEffect, useLayoutEffect } from "react";
 import { Outlet, useLocation } from "react-router";
 import { deskPath, go } from "../app/nav";
 import { firstDrawn } from "../app/splash";
-import { follow, remove, removeMany, setField, setFields, undo, undoList } from "../issues/actions";
-import { fieldMenu, milestoneMenu, projectPicker, projectStatusMenu, teamPicker } from "../issues/menus";
-import { ofProjects, projectsStatus, projectsTeam, selectable, selectAll, selection, SelectionBar, selectionField } from "../issues/selection";
+import { follow, remove, removeMany, setField, undo, undoList } from "../issues/actions";
+import { fieldMenu } from "../issues/menus";
+import { selectable, selectAll, selection, SelectionBar, selectionField } from "../issues/selection";
 import { listView, setView } from "../lists/current";
-import { setProject } from "../lists/ProjectPage";
 import { noteAppPath, SettingsNav } from "../settings/SettingsPage";
 import { filterMenu } from "../lists/parts";
 import { type Field } from "../lib/desk";
@@ -34,10 +33,8 @@ import { deleteReadKey, deleteRow, markAllKey, toggleRead } from "../inbox/actio
 import { Corner } from "./Corner";
 import { StatusBar } from "./StatusBar";
 import { CreatorHost } from "./Creator";
-import { ProjectCreatorHost } from "./ProjectCreator";
-import { TeamCreatorHost } from "./TeamCreator";
 import { KeysPanel } from "./KeysPanel";
-import { noteVisit, openIssue, openProject, openTeam, teamPath } from "./open";
+import { noteVisit, openIssue } from "./open";
 import { chatKey, Sidebar } from "./Sidebar";
 import { Tabs } from "./Tabs";
 import { closeSide, sideOpen, toggleSide } from "./side";
@@ -96,7 +93,7 @@ function halfPage(by: 1 | -1) {
   if (view) ease(view, (by * view.clientHeight) / 2, 200);
   return Boolean(view);
 }
-// A row's key in ui.focused: an issue row's slug, or another row's own key (a team's, a session's).
+// A row's key in ui.focused: an issue row's slug, or another row's own key (a session's).
 const keyOfRow = (row: HTMLElement) => row.dataset.slug ?? row.dataset.key ?? null;
 const focusedRow = () => ui.focused
   ? document.querySelector<HTMLElement>(`.item[data-slug="${CSS.escape(ui.focused)}"], .item[data-key="${CSS.escape(ui.focused)}"]`) : null;
@@ -116,14 +113,14 @@ function moveFocus(step: number) {
   next.scrollIntoView({ block: "nearest" });
 }
 
-let gPressed = 0, nPressed = 0, oPressed = 0;
+let gPressed = 0, oPressed = 0;
 
 function onKeyDown(e: KeyboardEvent) {
   if (e.key === "Escape" && viewerOpen()) { closeViewer(); return; }
   // ← and →, or vim's h and l, walk the viewer's pictures.
   const by = ({ ArrowLeft: -1, ArrowRight: 1, h: -1, l: 1 } as Record<string, number>)[e.key];
   if (by && viewerOpen() && !e.ctrlKey && !e.metaKey && !e.altKey) { stepViewer(by); e.preventDefault(); return; }
-  if (menus.current || search.open || viewerOpen() || ui.editing || ui.creator || ui.teamCreator || ui.projectCreator !== null) return;
+  if (menus.current || search.open || viewerOpen() || ui.editing || ui.creator) return;
   // Ctrl+/ works from a text box too, and Esc closes the shortcuts from their own search box.
   if ((e.ctrlKey || e.metaKey) && e.key === "/") { ui.setKeys(!ui.keysOpen); e.preventDefault(); return; }
   if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.code === "KeyO") { newSession(); e.preventDefault(); return; }
@@ -135,14 +132,6 @@ function onKeyDown(e: KeyboardEvent) {
   // coming grows on below it, as it does under the message that asked for it (Dock).
   const view = e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && (e.key === "End" || e.key === "Home") && chatView();
   if (view) { jump(view, e.key === "End" ? view.scrollHeight : 0); e.preventDefault(); return; }
-  // Linear's Ctrl ⇧ 1-9: the team in that place under Your teams. The key, not the character, which Shift makes "!".
-  const digit = (e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && /^Digit([1-9])$/.exec(e.code);
-  if (digit) {
-    const team = issues.activeTeams[+digit[1] - 1];
-    if (team) go(teamPath(team.slug));
-    e.preventDefault();
-    return;
-  }
   if (e.key === "Escape" && ui.keysOpen) { ui.setKeys(false); return; }
   if (e.key === "Escape" && sideOpen()) { closeSide(); return; } // before an issue's Esc goes back
   if (e.key === "Escape" && listView.displayOpen) { listView.setDisplay(false); return; }
@@ -151,19 +140,6 @@ function onKeyDown(e: KeyboardEvent) {
   if (typing(e.target)) { if (e.key === "Escape") (e.target as HTMLElement).blur(); return; }
   const key = e.key.toLowerCase();
 
-  // Linear's Ctrl ⇧ M: move the issue in focus or open, or every one selected, to another team; or every project selected.
-  if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.code === "KeyM" && ofProjects()) {
-    projectsTeam({ anchor: document.querySelector(".select-bar") });
-    e.preventDefault();
-    return;
-  }
-  if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.code === "KeyM" && (ui.selected.size || target())) {
-    const slugs = ui.selected.size ? selection() : [target()!], one = slugs.length === 1 ? issues.bySlug.get(slugs[0]) : undefined;
-    const anchor = focusedRow()?.querySelector(".icon") ?? [...document.querySelectorAll(".team-pick, .select-bar")].find((el) => el.checkVisibility()) ?? null;
-    teamPicker(one?.team ?? null, { anchor }, (to) => (slugs.length === 1 ? setField(slugs[0], "team", to) : setFields(slugs, "team", to)));
-    e.preventDefault();
-    return;
-  }
   // Linear's Ctrl ⇧ ↑: the open issue's parent.
   if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key === "ArrowUp" && page()?.parent) { go(`/issue/${page()!.parent}`); e.preventDefault(); return; }
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
@@ -178,9 +154,8 @@ function onKeyDown(e: KeyboardEvent) {
     else if ((key === "d" || key === "u") && halfPage(key === "d" ? 1 : -1)) e.preventDefault();
     else if (key === "z" && undoList().length) { undo(); e.preventDefault(); }
     // Linear's Ctrl A: the whole list on screen, filtered as it is.
-    else if (key === "a" && document.querySelector(".tree .item[data-slug], .projects-row")) { selectAll(); e.preventDefault(); }
-    // desk has no way to delete a project, so a selection of them ignores it.
-    else if ((e.key === "Delete" || e.key === "Backspace") && ui.selected.size) { if (!ofProjects()) removeMany(selection()); e.preventDefault(); }
+    else if (key === "a" && document.querySelector(".tree .item[data-slug]")) { selectAll(); e.preventDefault(); }
+    else if ((e.key === "Delete" || e.key === "Backspace") && ui.selected.size) { removeMany(selection()); e.preventDefault(); }
     else if (e.key === ",") { go("/settings"); e.preventDefault(); } // the usual key for an app's settings
     // Linear's Ctrl B: the list as a board, and back.
     else if (key === "b" && listView.view?.layout) { setView({ layout: listView.view.layout === "board" ? "list" : "board" }); e.preventDefault(); }
@@ -198,24 +173,16 @@ function onKeyDown(e: KeyboardEvent) {
     gPressed = 0;
     // Vim's G G: the chat to its start.
     if (key === "g") { const view = chatView(); if (view) jump(view, 0); return; }
-    // Linear's G E, G A and G B for its Issues tabs, and G P for Projects.
-    const to = { e: "/issues", a: "/issues/active", b: "/issues/backlog", i: "/inbox", p: "/projects" }[key];
+    // Linear's G E, G A and G B for its Issues tabs.
+    const to = { e: "/issues", a: "/issues/active", b: "/issues/backlog", i: "/inbox" }[key];
     if (to) go(to);
     return;
   }
   if (key === "g") { gPressed = Date.now(); return; }
-  // Linear's N then P: a new project, in the team whose page this is.
-  if (nPressed && Date.now() - nPressed < 1500) {
-    nPressed = 0;
-    if (key === "p") { ui.setProjectCreator(/^\/team\/([\w-]+)/.exec(location.pathname)?.[1] ?? ""); e.preventDefault(); }
-    return;
-  }
-  if (key === "n") { nPressed = Date.now(); return; }
-  // Linear's O then T, P and I: a team, a project or an issue, from its command menu.
+  // Linear's O then I: an issue, from its command menu.
   if (oPressed && Date.now() - oPressed < 1500) {
     oPressed = 0;
-    const open = ({ t: openTeam, p: openProject, i: openIssue } as Record<string, () => void>)[key];
-    if (open) { open(); e.preventDefault(); }
+    if (key === "i") { openIssue(); e.preventDefault(); }
     return;
   }
   if (key === "o" && !e.shiftKey) { oPressed = Date.now(); return; }
@@ -262,10 +229,9 @@ function onKeyDown(e: KeyboardEvent) {
   else if (e.key === "Enter" && !e.shiftKey && focusComposer()) e.preventDefault(); // so the Enter is not typed in
   // C on a line of a chat's Changes picks it and opens the box under it, to comment on it in the chat (Changes.tsx).
   else if (key === "c" && !e.shiftKey && commentKey()) e.preventDefault();
-  // C files a new issue, in the team whose pages these are, as Linear's C does in a team's views.
+  // C files a new issue.
   else if (key === "c") {
-    const team = /^\/team\/([\w-]+)/.exec(location.pathname)?.[1];
-    ui.openCreator(team ? { team, teamTitle: issues.teams.get(team)?.title ?? team } : {});
+    ui.openCreator({});
     e.preventDefault();
   }
   // Linear's Inbox keys: U marks the notification read or unread, Backspace deletes it, Shift Backspace every read one.
@@ -278,24 +244,17 @@ function onKeyDown(e: KeyboardEvent) {
   else if (key === "v" && e.shiftKey && document.querySelector(".display-open")) { listView.setDisplay(!listView.displayOpen); e.preventDefault(); }
   // T folds the group under the mouse, or the focused row's.
   else if (key === "t") {
-    const groups = [...document.querySelectorAll<HTMLElement>(":is(.group, .projects-group)[data-group]")];
-    const group = document.querySelector<HTMLElement>(":is(.group, .projects-group)[data-group]:hover") ?? (focused && groups.find((g) => g.nextElementSibling?.contains(focused)));
+    const groups = [...document.querySelectorAll<HTMLElement>(".group[data-group]")];
+    const group = document.querySelector<HTMLElement>(".group[data-group]:hover") ?? (focused && groups.find((g) => g.nextElementSibling?.contains(focused)));
     group?.querySelector<HTMLElement>(".group-toggle")?.click();
   }
   // V: the diagram or image on screen, full screen; ← and →, or h and l, walk the rest (viewer.ts).
   else if (key === "v" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && openNearest()) e.preventDefault();
   // I, as vim's insert: back into the chat's composer, or, where no chat is open, the issue's chat, opened to read as its
-  // Open chat button opens it; an issue with no session says so. O is Linear's, the first key of O then T, P and I.
+  // Open chat button opens it; an issue with no session says so. O is Linear's, the first key of O then I.
   else if (key === "i") {
     if (!focusComposer() && target()) openIssueSession(target()!);
     e.preventDefault(); // so the i is not typed into the composer it lands in
-  }
-  // Linear's Shift P: the project of the issue in focus or open, or of every one selected.
-  else if (key === "p" && e.shiftKey && !ofProjects() && (ui.selected.size || target())) {
-    const slugs = ui.selected.size ? selection() : [target()!], one = slugs.length === 1 ? issues.bySlug.get(slugs[0]) : undefined;
-    const anchor = focused?.querySelector(".icon") ?? [...document.querySelectorAll(".project-pick-menu, .project-chip, .select-bar")].find((el) => el.checkVisibility()) ?? null;
-    projectPicker(one?.project ?? null, one?.team ?? null, { anchor }, (to) => (slugs.length === 1 ? setField(slugs[0], "project", to) : setFields(slugs, "project", to)));
-    e.preventDefault();
   }
   // Linear's Shift D: the due date of the issue in focus or open.
   else if (key === "d" && e.shiftKey && target()) {
@@ -304,26 +263,7 @@ function onKeyDown(e: KeyboardEvent) {
     if (anchor) datePicker({ anchor, title: "Due date", current: one?.due ?? null, kinds: ["day"], set: (t) => setField(slug, "due", t ?? "") });
     e.preventDefault();
   }
-  // Linear's Shift M: the milestone of the issue in focus or open, among its project's.
-  else if (key === "m" && e.shiftKey && target()) {
-    const slug = target()!, one = issues.bySlug.get(slug);
-    const anchor = focused?.querySelector(".icon") ?? [...document.querySelectorAll(".milestone-pick, .project-pick-menu")].find((el) => el.checkVisibility()) ?? null;
-    milestoneMenu(one?.project ?? null, one?.milestone ?? null, { anchor }, (id) => setField(slug, "milestone", id));
-    e.preventDefault();
-  }
-  // S with projects selected: the status of every one, from the menu at the row in focus, if selected, or at the bar.
-  else if (key === "s" && !e.shiftKey && ofProjects()) {
-    const at = (focused && ui.selected.has(focused.dataset.key ?? "") && focused.querySelector(".status")) || document.querySelector(".select-bar");
-    projectsStatus({ anchor: at });
-    e.preventDefault();
-  }
-  // S on a project row: its status, from the menu at its status icon, as the project's own Change status chip.
-  else if (key === "s" && !e.shiftKey && focused?.dataset.key?.startsWith("project/")) {
-    const slug = focused.dataset.key.slice("project/".length);
-    projectStatusMenu(focused.dataset.status ?? "", { anchor: focused.querySelector(".status") }, (st) => setProject(slug, "status", st));
-    e.preventDefault();
-  }
-  else if ((key === "s" || key === "p") && ui.selected.size && !ofProjects()) {
+  else if ((key === "s" || key === "p") && ui.selected.size) {
     // With a selection, S and P change every selected issue, from the menu at the row in focus or at the bar.
     const field = key === "s" ? "state" : "priority";
     const at = (focused && ui.selected.has(focused.dataset.slug ?? "") && focused.querySelector(`.icon[data-field=${field}]`))
@@ -423,8 +363,6 @@ export const Frame = observer(function Frame() {
       <KeysPanel />
       <SelectionBar />
       <CreatorHost />
-      <TeamCreatorHost />
-      <ProjectCreatorHost />
       <SearchHost />
       <MenuHost />
       <ToastHost />

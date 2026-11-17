@@ -39,11 +39,8 @@
   --btn-side: var(--bg-raised);
   --btn-side-hover: var(--bg-hover);
   --bg-tab-on: var(--bg-active);
-  --bg-chip-hover: var(--bg-hover);
   --bg-filter-box: var(--bg-raised);
   --border-filter-box: var(--border-2);
-  --project-icon: color-mix(in srgb, var(--text-3) 17.5%, transparent);
-  --bg-prop-go: var(--bg-hover);
   --btn-primary: var(--accent);
   --btn-primary-hover: var(--accent-hover);
   --btn-primary-text: var(--on-accent);
@@ -56,10 +53,6 @@
   --border-pop: var(--border-2);
   --avatar-session: var(--info);
   --shadow-keys: var(--shadow-pop);
-  --bg-modal: var(--bg-raised);
-  --border-modal: var(--border-2);
-  --rule-modal: var(--border-2);
-  --text-hint: var(--text-4);
   --bg-card: var(--bg-raised);
   --shadow-card: 0 0 0 1px var(--border-2);
   --hairline: var(--border-1);
@@ -103,19 +96,11 @@
   --state-dropped: var(--text-4);
   --state-cross: var(--bg-panel);
   --state-mark: var(--on-fill);             /* the tick on Done's disc (ui/icons.tsx) */
-  --icon-cutout: transparent;               /* Urgent's "!" and a project's tick or cross (ui/icons.tsx): Linear cuts them
-                                               out, so the page shows through; a theme gives a colour to draw them */
+  --icon-cutout: transparent;               /* Urgent's "!" (ui/icons.tsx): Linear cuts it out, so the page shows
+                                               through; a theme gives a colour to draw it */
   --prio: var(--text-3);
   --urgent: var(--danger);
-  --project-backlog: var(--text-4);
-  --project-planned: var(--text-3);
-  --project-started: var(--warning);
-  --project-completed: var(--info);
-  --project-canceled: var(--text-4);
   --late: var(--danger);
-  --health-on_track: var(--success);
-  --health-at_risk: var(--warning);
-  --health-off_track: var(--danger);
   --text-running: var(--warning);
   --text-done: var(--success);
   --text-blocked: var(--danger);
@@ -171,11 +156,8 @@
   --btn-side: lch(10.149% 0.689 272);      /* the sidebar's New issue button, and under the mouse */
   --btn-side-hover: lch(14.777% 1.075 272);
   --bg-tab-on: lch(16.706% 0.979 272);     /* the open view tab */
-  --bg-chip-hover: lch(14.006% 0.593 272); /* a project's property chip under the mouse */
   --bg-filter-box: lch(9.345% 0.85 272);   /* the box round the Inbox's filter chips, and its edge */
   --border-filter-box: lch(13.08% 1.48 272);
-  --project-icon: lch(61.803% 1.2 272 / 0.175); /* behind a project's icon, over its name */
-  --bg-prop-go: color(srgb 0.1386 0.1397 0.1429 / 0.5); /* the › after an issue's team, to the team's page */
   --btn-primary: lch(47.918% 59.303 288.421);
   --btn-primary-hover: lch(52.418% 61.103 288.421);
   --btn-primary-text: lch(100% 5 288.421);
@@ -187,11 +169,6 @@
   --avatar-session: lch(58% 45 290);       /* the Inbox's avatar for an agent's chat */
   --shadow-keys: lch(0 0 0 / 0.125) 0 3px 8px, lch(0 0 0 / 0.125) 0 2px 5px, lch(0 0 0 / 0.125) 0 1px 1px; /* the shortcuts panel */
   --overlay: lch(0 0 0 / 0.4);             /* behind a modal, measured on Linear's Create project on 2026-10-18 */
-  /* Linear's modals: the new project panel (its block below) */
-  --bg-modal: lch(9.232% 0.85 272);
-  --border-modal: lch(22.193% 1.93 272);
-  --rule-modal: lch(30.833% 1.93 272);     /* the rules over its description and its foot */
-  --text-hint: lch(39.452% 1.425 272);     /* its placeholders */
   --shadow-modal: lch(0 0 0 / 0.1) 0 4px 40px, lch(0 0 0 / 0.125) 0 3px 20px, lch(0 0 0 / 0.125) 0 3px 12px,
                   lch(0 0 0 / 0.125) 0 2px 8px, lch(0 0 0 / 0.125) 0 1px 1px;
   /* Settings' cards and switches (the Settings block below), measured on Linear's Settings on 2026-10-17 */
@@ -247,17 +224,7 @@
   --state-cross: lch(10% 0 0);
   --prio: lch(80% 1.2 272);
   --urgent: lch(66% 80 48);
-  /* a project's status icons, from linear.app's Change status menu on a project, 2026-10-20, dark */
-  --project-backlog: #f2994a;
-  --project-planned: #d7d8db;
-  --project-started: lch(80% 90 85);
-  --project-completed: lch(48% 59.31 288.43);
-  --project-canceled: #8a8f98;
   --late: lch(65.2% 73 29);                /* a target or due date passed: Linear's red, its Off track's */
-  /* a project update's health, from linear.app's health menu on 2026-10-20, dark */
-  --health-on_track: lch(67.2% 64.37 141.95);
-  --health-at_risk: lch(87.2% 90 85);
-  --health-off_track: lch(65.2% 73 29);
   --text-running: lch(80% 90 85);
   --text-done: #4cb782;
   --text-blocked: lch(66% 80 48);
@@ -316,11 +283,8 @@
   --btn-side: lch(97.94% 0.5 282);        /* sidebar: its own palette */
   --btn-side-hover: lch(94.44% 0.5 282);
   --bg-tab-on: lch(93.483% 0.5 282);
-  --bg-chip-hover: lch(92.44% 0.5 282);
   --bg-filter-box: lch(94.44% 0.5 282);
   --border-filter-box: lch(89.84% 0 282);
-  --project-icon: lch(39.176% 1.25 282 / 0.125);
-  --bg-prop-go: color(srgb 0.9412 0.9417 0.9455 / 0.5);
   --btn-primary: lch(53% 52.26 286.91);
   --btn-primary-hover: lch(47% 50.26 286.91);
   --btn-primary-text: lch(100% 5 286.91);
@@ -331,10 +295,6 @@
   --shadow-keys: var(--shadow-pop);
   --avatar-session: lch(58% 45 290);
   --overlay: lch(0% 0 0 / 0.25);          /* bgModalOverlay */
-  --bg-modal: lch(100% 0 282);
-  --border-modal: lch(91.9% 0 282);
-  --rule-modal: lch(86.5% 0 282);
-  --text-hint: lch(66% 1 282);
   --shadow-modal: var(--shadow-pop);
   --bg-card: lch(100% 0 282);             /* Settings' cards, measured in light on a team's General settings, 2026-10-25 */
   --shadow-card: lch(0 0 0 / 0.088) 0 0 0 0.5px, lch(0 0 0 / 0.02) 0 3px 6px -2px, lch(0 0 0 / 0.04) 0 1px 1px 0;
@@ -370,11 +330,6 @@
   --border-link-bar: lch(86.5% 0 282);
   --rule-link-bar: lch(90.55% 0 282);
   --state-backlog: lch(67.969% 3.577 260.65); /* the status menu's icons */
-  --project-planned: lch(67.969% 3.577 260.65); /* not measured in light: an issue's Backlog grey stands in */
-  /* a project update's health in light: desk's light yellowText, greenText and red, not measured on Linear's health menu */
-  --health-on_track: lch(50% 80 141.95);
-  --health-at_risk: lch(50% 80 85);
-  --health-off_track: lch(50% 80 29);
   --late: lch(50% 80 29);
   --state-review: lch(68% 64.37 141.95);
   --state-cross: lch(100% 0 282);          /* Linear cuts the cross out of the circle; white matches that */
@@ -468,8 +423,6 @@
   --state-cross: var(--on-fill);
   --icon-cutout: var(--on-fill);
   --switch-knob: var(--on-fill);            /* in dark, on-accent's near-black on the grey off track: APCA 26, white 76 */
-  --project-started: var(--warning);
-  --project-completed: var(--info);
 }
 
 /* Paper, dark only: what the light block below does not set again, so it would carry into light */
@@ -480,11 +433,6 @@
   --bg-pop-on: var(--paper-800);
   --bg-cmd-on: var(--paper-800);
   --btn-hover: var(--paper-800);
-  /* a project's health, a line on its own colour at a quarter: at the marks' .64 lightness the line scored APCA 32 to
-     41 on its tint; at oklch .75 .14 it scores 47 to 51, as Linear's lighter health colours score 42 to 72 */
-  --health-on_track: #9abd53;
-  --health-at_risk: #e69c3a;
-  --health-off_track: #fa8880;
 }
 
 /* Paper, light */
@@ -495,7 +443,6 @@
   --bg-raised: var(--paper-100);
   --bg-pop: var(--paper-50);
   --bg-tip: var(--paper-50);
-  --bg-modal: var(--paper-50);
   --bg-card: var(--paper-50);
   --btn: var(--paper-50);
   --btn-side: var(--paper-50);
@@ -507,8 +454,6 @@
      and still hid among the titles, the user's eye on 11 Nov; 3.1:1 on a hovered row */
   --state-done: #1f81e2;
   --state-waiting: #ac4a21;
-  --project-started: #b47308;
-  --project-completed: #1f81e2;
   --bg-app: var(--paper-100);
   --bg-panel: var(--paper-50);
   --bg-hover: var(--paper-200);
@@ -696,8 +641,8 @@ button.nav-fold:hover { background: none; color: var(--text-1); }
                 border: 0; border-radius: 9999px; background: none; color: var(--group-toggle); }
 .group-toggle:hover { background: none; color: var(--text-2); }
 .group-toggle svg { fill: currentColor; transform: rotate(90deg); transition: transform 0.15s; }
-.group.collapsed .group-toggle svg, .projects-group.collapsed .group-toggle svg { transform: none; }
-.group.collapsed + .tree, .projects-group.collapsed + .projects-rows { display: none; }
+.group.collapsed .group-toggle svg { transform: none; }
+.group.collapsed + .tree { display: none; }
 /* Linear's + at the right of a group, and of the Sub-issues label: a new issue that starts in that group, or under this issue */
 .group-add, .add-sub { width: 24px; height: 24px; padding: 0; justify-content: center; margin-left: auto; border: 0; border-radius: 6px;
                        background: none; color: var(--text-3); }
@@ -876,16 +821,6 @@ button.primary:disabled, button.primary:disabled:hover { background: var(--btn-p
 .prop .key { color: var(--text-3); min-width: 64px; }
 .prop a { color: var(--text-1); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prop a:hover { color: var(--link); }
-/* An issue's team, Linear's, measured on OE-705 on 2026-10-21 at 2x, dark and light: a row like the status's, under it,
-   and 4px after it a 28px circle in --bg-prop-go holding a 9 by 5 chevron in --text-3, turned to point right, which
-   opens the team and shows only while the mouse is on the row. Linear's rows end with their text; desk's span
-   the column, so the circle sits at its end. */
-.prop-go { display: flex; align-items: center; gap: 4px; width: calc(100% + 16px); margin: 0 -8px; }
-.prop-go .prop { flex: 1; min-width: 0; width: auto; margin: 0; }
-.prop-go .go { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9999px;
-  background: var(--bg-prop-go); opacity: 0; transition: opacity 0.1s; }
-.prop-go:hover .go, .prop-go .go:focus-visible { opacity: 1; }
-.prop-go .go svg { fill: var(--text-3); transform: rotate(-90deg); }
 .menu.folders { width: 360px; } .menu.folders ul { max-height: 300px; overflow: auto; }
 .menu li.empty { color: var(--text-3); cursor: default; }
 .folder-pick span, .waiting-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1094,8 +1029,8 @@ button.primary:disabled, button.primary:disabled:hover { background: var(--btn-p
 .s-bar .chip-part + .chip-part { border-left-color: var(--border-tip); }
 .s-bar .chip-op, .s-bar .chip-remove { color: var(--text-tip-key); }
 .s-bar button.chip-part:hover { background: var(--bg-cmd-on); color: var(--text-cmd-on); }
-.s-bar .chip.foreign, .s-bar .chip.foreign .chip-part + .chip-part { border-color: var(--health-off_track); }
-.s-bar .chip.foreign .chip-part { color: var(--health-off_track); }
+.s-bar .chip.foreign, .s-bar .chip.foreign .chip-part + .chip-part { border-color: var(--danger); }
+.s-bar .chip.foreign .chip-part { color: var(--danger); }
 /* What is typed completes to: the menu under the word, in the @ menu's look, a field's values dimmed at its right and a
    value's label after it; the completion greyed after the caret, in the bar's font. */
 .menu.command .s-bar { position: relative; }
@@ -1458,10 +1393,6 @@ body:has(.creator) > .menu { z-index: 26; } /* menus portal to <body>, outside t
 .field-chip svg { width: 14px; height: 14px; }
 .field-chip .glyph { color: var(--text-3); }
 .field-chip span { overflow: hidden; text-overflow: ellipsis; }
-/* An issue's set project or milestone is a link to it (IssueView), drawn as the chip or the row it was. */
-a.field-chip { display: inline-flex; align-items: center; white-space: nowrap; text-decoration: none; transition: background-color 0.1s, color 0.1s; }
-a.prop { text-decoration: none; }
-a.prop > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .create-panel footer { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 24px; }
 .create-panel button.primary { height: 28px; padding: 0 10px; border-radius: 9999px; }
 .switch { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3); cursor: pointer; user-select: none; }
@@ -1472,51 +1403,8 @@ a.prop > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellips
 .switch input:checked { background: var(--accent); }
 .switch input:checked::after { transform: translateX(8px); background: var(--on-accent); }
 .switch input:focus-visible, .field-chip:focus-visible, .create-panel button:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
-
-/* The new project panel, Linear's Create project modal, measured on linear.app on 2026-10-18 at 2x in a 1380x815 window,
-   dark and light: 920px wide, centred, 6vh from the window's top and bottom, so it grows with the window; 21px corners,
-   a 0.5px edge, 8px inside it top and bottom. A 52px head with the 28px close 20px from the right, then a column 26px in:
-   a 28px icon with 4px corners, the name 12px under it at 24px on 32px and 600, a 0.5px rule, the description 24px under
-   it at 15px on 24px, then an 8px gap and a 0.5px rule over the foot, whose 28px Create project button sits 20px from
-   the right, 12px from the rule and the bottom. Placeholders are fainter than --text-4. Linear's summary, property
-   chips and milestones go between the name and the rule; desk's projects have none of them, so the rule's 24px gap
-   under the name is desk's own. */
-.project-panel { top: 6vh; bottom: 6vh; width: min(920px, calc(100vw - 24px)); padding: 8px 0;
-                 background: var(--bg-modal); border-color: var(--border-modal); box-shadow: var(--shadow-modal); }
-.project-panel header { flex: none; height: 52px; padding: 0 20px 0 26px; font-size: 13px; }
-.project-panel .project-icon { flex: none; width: 28px; height: 28px; margin: 0 26px; border-radius: 4px; }
-.project-panel .project-icon svg { width: 16px; height: 16px; }
-.project-panel textarea { width: calc(100% - 52px); margin: 0 26px; }
-.project-panel textarea::placeholder { color: var(--text-hint); }
-.project-panel .create-title { flex: none; margin: 12px 26px 24px; font: 600 24px/32px var(--font); }
-.project-panel .create-body { flex: 1; min-height: 0; max-height: none; padding: 24px 0; border-top: 0.5px solid var(--rule-modal); font: 450 15px/24px var(--font); }
-.project-panel footer { margin-top: 8px; padding: 12px 20px 4px; border-top: 0.5px solid var(--rule-modal); }
-
-/* projects: the list and a project's page. The list's New project button is Linear's,
-   measured on 2026-10-18: a quiet 28px pill padded 0 10px 0 8px, with a 14px plus. */
-.bar .new-project { padding: 0 10px 0 8px; }
-.bar .new-project svg { width: 14px; height: 14px; }
-.project-row.archived { color: var(--text-3); }
-/* A project's Overview, measured on linear.app on 18 Oct (the muse project), dark and light, at 2x: a column of at most
-   805px, centred, 64px under the view row. A 36px icon with 6px corners, the project's colour at 0.175 (0.125 in light)
-   behind a 24px glyph; desk's projects have no colour, so it takes --text-3's. The name 12px under it, 24px on 32px at
-   600. Properties is a row: its heading, 13px at 500 in --text-3 on a 28px line, then 16px on its chips, 28px pills
-   padded 3px 6px with a 16px icon, 13px at 500 in --text-2, filled only under the mouse, where the label turns
-   --text-1. The Description heading is the same, 16px over the text. Linear has a summary, Resources and updates
-   between Properties and Description, which desk has not, so the 32px over Description is desk's own. */
 .project-crumb { display: flex; align-items: center; gap: 8px; }
 .project-crumb .glyph { color: var(--text-2); }
-.project-overview { max-width: 805px; margin: 64px auto 24px; padding: 0 48px 40px; }
-.project-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 6px; background: var(--project-icon); color: var(--text-2); }
-.project-icon svg { width: 24px; height: 24px; }
-.project-overview textarea.title { font: 600 24px/32px var(--font); margin: 12px 0 0; }
-.project-overview h3 { flex: none; margin: 32px 0 16px; padding: 6px 0; font: 500 13px var(--font); color: var(--text-3); }
-.project-props { display: flex; align-items: center; gap: 4px; margin-top: 20px; }
-.project-props h3 { margin: 0 12px 0 0; }
-.prop-chip { display: flex; align-items: center; gap: 8px; height: 28px; padding: 3px 6px; border: 0; border-radius: 9999px; background: none;
-             font: 500 13px var(--font); color: var(--text-2); transition: background-color 0.1s, color 0.1s; }
-.prop-chip:hover { background: var(--bg-chip-hover); color: var(--text-1); }
-.prop-chip svg { width: 16px; height: 16px; }
 
 /* Filter and Display options on an issue list (views.ts), measured on linear.app on 16 Oct: two 28px
    round buttons, ringed like the view tabs (18 Oct), the dot on Display when the list's display is not its default, a
@@ -1617,17 +1505,17 @@ button.set-pick svg { color: var(--text-3); }
 /* Selection, as Linear's lists: a selected row tinted, a 14px checkbox in the row's left gutter under the mouse, on
    every row once one is selected; and the bar of what to do with them, floating over the foot of the panel. Rows with
    no gutter (an issue's sub-issues, a project's issues) select with X and Shift-click only. */
-.tree .item, .projects-row { position: relative; }
+.tree .item { position: relative; }
 .item.selected { background: var(--bg-selected); }
 .item.selected:hover, .item.selected.focus { background: var(--bg-selected-hover); }
 .item .select-box { display: none; }
-.tree .item .select-box, .projects-row .select-box { position: absolute; left: 5px; top: 50%; translate: 0 -50%; display: grid; place-items: center; box-sizing: border-box;
+.tree .item .select-box { position: absolute; left: 5px; top: 50%; translate: 0 -50%; display: grid; place-items: center; box-sizing: border-box;
                           width: 14px; height: 14px; border: 1px solid var(--border-3); border-radius: 4px; background: var(--bg-panel);
                           color: transparent; cursor: pointer; opacity: 0; }
 .tree .tree .item .select-box { left: 1px; }
 .issue .tree .item .select-box { display: none; }
-.tree .item:hover .select-box, .projects-row:hover .select-box, .item.selected .select-box,
-:root:has(.item.selected) :is(.tree .item, .projects-row) .select-box { opacity: 1; }
+.tree .item:hover .select-box, .item.selected .select-box,
+:root:has(.item.selected) .tree .item .select-box { opacity: 1; }
 .item.selected .select-box { border-color: var(--accent); background: var(--accent); color: var(--on-accent); } /* as a menu's ticked box */
 .select-bar { position: fixed; bottom: calc(var(--status-bar-h) + 16px); left: calc(244px + (100vw - 252px) / 2); translate: -50% 0; z-index: 30; display: flex;
               align-items: center; gap: 4px; height: 40px; padding: 0 6px 0 14px; box-sizing: border-box; background: var(--bg-pop);
@@ -1729,106 +1617,9 @@ button.set-pick svg { color: var(--text-3); }
               color: var(--text-tip-key); font: 500 12px var(--font); box-shadow: none; }
 .date-clear:hover { background: var(--bg-active); color: var(--text-1); }
 
-/* Projects (lists/ProjectsPage.tsx), Linear's list of them, read off linear.app's All projects on 2026-10-20 in dark: a
-   row of column names in --text-3, then each status's group, its header 44px with the status icon, name and count, and
-   its rows 48px: the name with the project's cube, then the columns, Status last with the icon and the percent. A
-   team's list has no Team column. Measured again on 2026-10-25, dark and light, from the row's left edge: a group's
-   triangle 8px in and its status icon at 34px; a row's checkbox 11px in, under the mouse, and its cube at 36px, under
-   the Name column's label. The triangle and the checkbox are the issue lists' (.group-toggle, .select-box). */
-.projects-list { --cols: minmax(0, 1fr) 150px 150px 110px 56px 80px; padding-top: 0; }
-.projects-list.in-team { --cols: minmax(0, 1fr) 150px 110px 56px 80px; }
-.projects-cols, .projects-row { display: grid; grid-template-columns: var(--cols); align-items: center; gap: 12px; }
-.projects-cols { height: 36px; padding: 0 16px 0 36px; font: 500 12px var(--font); color: var(--text-3); }
-.projects-group { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 8px; font-weight: 500; color: var(--text-1); }
-.projects-group .count { color: var(--text-3); font-weight: 450; }
-.projects-row { height: 48px; padding: 0 16px 0 36px; }
-.projects-row .select-box { left: 11px; }
-.projects-row .name { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.projects-row .name .glyph { flex: none; color: var(--text-2); }
-.projects-row .muted, .projects-row .num { color: var(--text-2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.projects-row .late { color: var(--late); }
-.projects-row .status { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 13px; }
-/* A project's property chips (lists/ProjectPage.tsx): Linear's start → target pair, and a target date passed in red. */
-.date-chips { display: flex; align-items: center; gap: 2px; }
-.date-arrow { color: var(--text-3); font-size: 13px; }
-.prop-chip.late, .prop-chip.late:hover { color: var(--late); }
-.create-chips { margin: 0 26px 16px; flex-wrap: wrap; }
 .prop .muted-icon { display: inline-flex; color: var(--text-3); }
-/* A project's milestones, under its description (lists/ProjectPage.tsx). Linear's "+ Milestone" is measured (linear.app,
-   2026-10-20, dark: 13px/500 in --text-5, 28px); a list of them was not, as no project of the user's had one: each
-   is a 40px row of the diamond, the name over its description, the target date chip and the percent, a drag handle and
-   a ⋯ showing under the mouse. */
-.milestones { margin-top: 24px; }
-.milestone { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 8px 4px 0; margin-left: -20px; border-radius: 8px; }
-.milestone:hover { background: var(--bg-raised); }
-.milestone .handle { flex: none; width: 12px; color: var(--text-3); font-size: 11px; letter-spacing: -2px; cursor: grab; visibility: hidden; }
-.milestone:hover .handle { visibility: visible; }
-.milestone-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.milestone-title { font: 500 13px var(--font); color: var(--text-1); cursor: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.milestone-body { font: 450 12px var(--font); color: var(--text-3); cursor: text; }
-.milestone-body.empty { display: none; }
-.milestone:hover .milestone-body.empty { display: block; }
-.milestone .inline-edit { border: 0; padding: 0; background: none; outline: none; }
-.milestone.adding .inline-edit { flex: 1; }
-.milestone-progress { width: 40px; text-align: right; font-size: 12px; color: var(--text-2); }
-.milestone-more { visibility: hidden; width: 24px; padding: 0; justify-content: center; }
-.milestone:hover .milestone-more { visibility: visible; }
-.add-milestone { display: flex; align-items: center; gap: 6px; height: 28px; margin-top: 8px; padding: 0; border: 0; background: none; box-shadow: none;
-                 font: 500 13px var(--font); color: var(--text-5); }
-.add-milestone:hover { color: var(--text-3); }
-.projects-row .health { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; }
-.projects-row .health-none { color: var(--text-3); }
-/* A project's updates (lists/ProjectPage.tsx), Linear's, read off linear.app on 2026-10-20, dark: on Overview the latest
-   update, or a box to write the first, a 1px-ringed card the column's width; on Activity the composer, Comment and
-   Update and the health chip (24px pills, 12px/500, the health in its colour), the text, the progress since the last
-   update under a rule at its left, and Post update; then each month's updates and changes. */
-.update-box { display: block; margin: 24px -24px 8px; padding: 16px 24px; border: 0.5px solid var(--border-2); border-radius: 8px;
-              color: var(--text-1); text-decoration: none; transition: background-color 0.1s; }
-.update-box:hover { background: var(--bg-raised); }
-.update-box.first { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 24px; color: var(--text-2); font-weight: 500; }
-.update-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 13px; }
-.health-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px 0 4px; border: 0; border-radius: 9999px;
-               background: var(--bg-raised); font: 500 12px var(--font); box-shadow: none; }
-.health-chip.health-on_track { color: var(--health-on_track); }
-.health-chip.health-at_risk { color: var(--health-at_risk); }
-.health-chip.health-off_track { color: var(--health-off_track); }
-.update-body { font-size: 14px; line-height: 22px; }
-.update-body > :first-child { margin-top: 0; } .update-body > :last-child { margin-bottom: 0; }
-.update-draft-note { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 12px; color: var(--text-3); }
-.project-activity { max-width: 805px; margin: 48px auto 24px; padding: 0 48px 40px; }
-.composer-box { padding: 12px 16px; border: 0.5px solid var(--border-2); border-radius: 8px; background: var(--bg-raised); }
-.composer-box:focus-within { border-color: var(--accent); }
-.composer-top { display: flex; align-items: center; gap: 8px; }
-.update-kind { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 9999px; background: var(--bg-active);
-               font: 500 12px var(--font); color: var(--text-1); }
-.draft-tag { font-size: 12px; }
-/* A team's or project's brief (lists/Brief.tsx): its sections under a head with the draft mark and Confirm. The page's own
-   h3 rules (project overview) set the section label; the sections' h4 are the brief's questions, Why, Now, Share. */
-.brief h3 { display: block; margin: 32px 0 8px; padding: 0; font: 500 13px var(--font); color: var(--text-3); }
-.brief .brief-head { display: flex; align-items: center; gap: 10px; margin-top: 32px; }
-.brief .brief-head h3 { margin: 0; }
-.brief-draft { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 9999px; background: var(--bg-active);
-               font: 500 12px var(--font); color: var(--text-2); }
-.brief-head .small { margin-left: auto; }
-.brief p.brief-status, .brief p.brief-none { margin: 4px 0 0; font-size: 13px; line-height: 20px; }
-.brief p.brief-none { color: var(--text-3); }
-.brief-sec { margin-top: 16px; }
-.brief-sec h4 { margin: 0 0 2px; font: 500 13px/20px var(--font); color: var(--text-1); }
-.brief-sec .description.ProseMirror { min-height: 0; margin: 0; }
-.brief-sec .body { font-size: 14px; line-height: 22px; }
-.brief-sec .body > :first-child { margin-top: 0; } .brief-sec .body > :last-child { margin-bottom: 0; }
-.brief-sec.unset .body { color: var(--text-4); }
-.update-text { display: block; width: 100%; box-sizing: border-box; margin: 12px 0 8px; padding: 0; border: 0; background: none; resize: vertical;
-               font: 450 15px/24px var(--font); color: var(--text-1); outline: none; }
-.update-text::placeholder { color: var(--text-3); }
-.update-progress { display: flex; gap: 16px; margin: 8px 0 12px; padding-left: 12px; border-left: 2px solid var(--border-2); font-size: 13px; color: var(--text-2); }
-.update-progress span:first-child { color: var(--text-3); }
 .composer-foot { display: flex; align-items: center; gap: 8px; }
 .composer-foot .spacer { flex: 1; }
-.project-activity h2 { margin: 40px 0 16px; font: 600 18px var(--font); }
-.update-card { margin-bottom: 16px; padding: 16px; border: 0.5px solid var(--border-2); border-radius: 8px; }
-.activity-line { display: flex; align-items: center; gap: 10px; min-height: 30px; font-size: 13px; color: var(--text-2); }
-.activity-line .glyph { color: var(--text-3); }
 /* An issue's due date (issues/Tree.tsx, DueChip): Linear's calendar icon and the day, red when due today or past, orange
    within a week, grey otherwise (linear.app/docs/issue-property#due-dates). Linear's orange is desk's --state-waiting. */
 .due-chip { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px 0 6px; border-radius: 9999px;
@@ -1837,17 +1628,6 @@ button.set-pick svg { color: var(--text-3); }
 .due-chip.soon .glyph { color: var(--state-waiting); }
 .due-chip.late .glyph, .due-chip.late { color: var(--late); }
 .prop.due-pick .due-chip { box-shadow: none; padding: 0; height: auto; font-size: 13px; }
-/* The sidebar's teams (frame/Sidebar.tsx), Linear's Your teams, measured on linear.app on 2026-10-20 at 2x, dark: a team's
-   row is 28px with 9px in, its 14px icon then its name in the sidebar's quiet grey, and a dim 16px triangle right after
-   the name that turns as it folds; its pages are the sidebar's rows, 19px further in. */
-.nav-team-group { display: flex; flex-direction: column; }
-button.nav-team { display: flex; align-items: center; gap: 7px; height: 28px; padding: 0 9px; border: 0; border-radius: 8px; background: none;
-                  box-shadow: none; font: 500 13px var(--font); color: var(--text-3); cursor: default; }
-button.nav-team:hover { background: var(--bg-side-hover); color: var(--text-2); }
-button.nav-team .glyph { flex: none; width: 14px; height: 14px; color: var(--text-2); }
-button.nav-team > svg:last-child { flex: none; margin-left: -5px; fill: var(--text-5); transform: rotate(90deg); transition: transform 0.15s; }
-button.nav-team[aria-expanded="false"] > svg:last-child { transform: none; }
-.nav-item.nav-sub { margin-left: 19px; }
 
 /* The compact threshold's field: a number in thousands of tokens, with its unit beside it ("entered number", the user, 10 Nov). */
 .set-input#compact_over { width: 72px; text-align: right; }

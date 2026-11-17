@@ -36,9 +36,6 @@ export interface IssueRow {
   state: State;
   priority: Priority;
   parent: string | null;
-  team: string | null;
-  project: string | null;
-  milestone: string | null;
   due: string | null; // a day, 2026-11-08
   tags: Record<string, string>; // key: value, as project: muse (the server's tags.ts)
   folder: string | null;

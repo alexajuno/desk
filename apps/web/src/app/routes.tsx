@@ -1,5 +1,4 @@
-import { observer } from "mobx-react-lite";
-import { useEffect, type ReactNode } from "react";
+import { useEffect } from "react";
 import { createBrowserRouter, type LoaderFunctionArgs, Navigate, useLocation, useParams } from "react-router";
 import { prime } from "../api/page";
 import { AgentPage } from "../agents/AgentPage";
@@ -7,16 +6,11 @@ import { Frame } from "../frame/Frame";
 import { IssuePage } from "../issues/IssuePage";
 import { FilePage } from "../files/FilePage";
 import { InboxPage } from "../inbox/InboxPage";
-import { IssuesPage, issuesApi, issuesPath, TABS } from "../lists/IssuesPage";
-import { ProjectPage } from "../lists/ProjectPage";
-import { ProjectsPage } from "../lists/ProjectsPage";
-import { TeamPage } from "../lists/TeamPage";
-import { TeamsPage } from "../lists/TeamsPage";
+import { IssuesPage, TABS } from "../lists/IssuesPage";
 import { listUrl } from "../lists/useList";
 import { openSearch } from "../search/SearchBox";
 import { SettingsPage } from "../settings/SettingsPage";
 import { SessionFullRoute } from "../sessions/SessionFullRoute";
-import { issues } from "../store/issues";
 import { Crashed } from "./Crashed";
 import { rowsIn } from "./splash";
 
@@ -46,27 +40,11 @@ const tabRoute = (tab: string) => ({
   loader: at(({ request }) => listUrl(tab ? `/issues/${tab}` : "/issues", tab ? `/api/page/issues/${tab}` : "/api/page/issues", search(request))),
 });
 
-// A team's page under a slug it had before a rename (teams.ts, rename), as a link in an issue's text, goes on to its
-// address now, as Linear's old identifiers lead to their team; desk sends a page loaded whole there itself (app.ts).
-const Moved = observer(function Moved({ children }: { children: ReactNode }) {
+// Teams and projects left desk for tags on 17 Nov (the server's tags.ts): a link to a team's pages, or a project's, in an
+// issue's text, lists the issues its tag holds, project:<team> or epic:<project>.
+function ToTagged({ tag }: { tag: string }) {
   const { slug = "" } = useParams();
-  const { pathname, search } = useLocation();
-  const now = issues.teams.has(slug) ? null : [...issues.teams.values()].find((t) => t.aliases?.split(" ").includes(slug));
-  return now ? <Navigate to={`/team/${now.slug}${pathname.slice(`/team/${slug}`.length)}${search}`} replace /> : children;
-});
-
-// A team's Issues tabs and Projects, Linear's team pages: the same pages as desk's own, on the team alone.
-function TeamIssues({ tab }: { tab: string }) {
-  const { slug = "" } = useParams();
-  return <IssuesPage key={`${slug} ${tab}`} tab={tab} team={slug} />;
-}
-function TeamProjects() {
-  const { slug = "" } = useParams();
-  return <ProjectsPage key={slug} team={slug} />;
-}
-function ToTeamIssues() {
-  const { slug = "" } = useParams();
-  return <Navigate to={`/team/${slug}/all${useLocation().search}`} replace />;
+  return <Navigate to={slug ? `/issues?tag.${tag}=${encodeURIComponent(slug)}` : "/issues"} replace />;
 }
 
 // desk's pages, at the addresses they always had. The frame waits for desk's rows once, as desk opens; after that it
@@ -77,18 +55,9 @@ export const router = createBrowserRouter(
     { path: "/", element: <Navigate to="/inbox" replace /> },
     ...["", ...TABS].map(tabRoute),
     { path: "/backlog", element: <ToIssues /> },
-    { path: "/projects", element: <ProjectsPage />, loader: at(() => "/api/page/projects") },
-    { path: "/project/:slug", element: <ProjectPage tab="" />, loader: at(({ params }) => `/api/page/project/${params.slug}`) },
-    { path: "/project/:slug/activity", element: <ProjectPage tab="activity" />, loader: at(({ params }) => `/api/page/project/${params.slug}`) },
-    { path: "/project/:slug/issues", element: <ProjectPage tab="issues" />,
-      loader: at(({ params, request }) => listUrl(`/project/${params.slug}/issues`, `/api/page/project/${params.slug}`, search(request))) },
+    ...["/projects", "/project/:slug", "/project/:slug/*"].map((path) => ({ path, element: <ToTagged tag="epic" /> })),
     { path: "/agent/:name", element: <AgentPage />, loader: at(({ params }) => `/api/page/agent/${params.name}`) },
-    { path: "/teams", element: <TeamsPage />, loader: at(() => "/api/page/teams") },
-    { path: "/team/:slug", element: <Moved><TeamPage /></Moved>, loader: at(({ params }) => `/api/page/team/${params.slug}`) },
-    ...["", ...TABS].map((tab) => ({ path: `/team/:slug/${tab || "all"}`, element: <Moved><TeamIssues tab={tab} /></Moved>,
-      loader: at(({ params, request }) => listUrl(issuesPath(tab, params.slug), issuesApi(tab, params.slug), search(request))) })),
-    { path: "/team/:slug/issues", element: <ToTeamIssues /> },
-    { path: "/team/:slug/projects", element: <Moved><TeamProjects /></Moved>, loader: at(({ params }) => `/api/page/team/${params.slug}/projects`) },
+    ...["/teams", "/team/:slug", "/team/:slug/*"].map((path) => ({ path, element: <ToTagged tag="project" /> })),
     { path: "/issue/:slug", element: <IssuePage />, loader: at(({ params }) => `/api/page/issue/${params.slug}`) },
     { path: "/issue/:slug/f/:name", element: <FilePage />,
       loader: at(({ params }) => `/api/page/file/${params.slug}/${encodeURIComponent(params.name ?? "")}`) },

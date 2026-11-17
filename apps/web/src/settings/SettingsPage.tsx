@@ -1,8 +1,8 @@
 // Settings, as Linear's (linear.app/<workspace>/settings, measured 17 Oct): its own sidebar in place of the app's, with
 // Back to app and a list of pages, and each page a 640px column of cards, one row per setting. desk keeps what it
 // has a setting for: Preferences (the theme, how an issue's steps card starts, whether the stash comes back on the next
-// message, the model and effort a new chat starts with, and how many test desks sessions may run at once) and Workflows & automations (the two auto-close toggles). The server's settings are settings.ts. Linear keeps the auto-close toggles under each team; desk's
-// teams have no settings of their own, so they are desk's.
+// message, the model and effort a new chat starts with, and how many test desks sessions may run at once) and Workflows & automations (the two auto-close toggles). The server's settings are settings.ts. Linear keeps the auto-close toggles under each team; desk
+// has no teams, so they are desk's.
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Navigate, useLocation, useParams } from "react-router";
@@ -96,7 +96,7 @@ export function Section({ title, about, children }: { title?: string; about?: st
   );
 }
 
-// A setting's row, named as SETTINGS names it, or as it says itself: a team's settings are not in SETTINGS. A setting
+// A setting's row, named as SETTINGS names it, or as it says itself. A setting
 // opened from search comes in at #<its id>, and its row comes into view with a moment's ring, as a chat's message does
 // (.brought); the row knows, since a page's rows may come only once its settings are in.
 export function Row({ id, title = SETTING.get(id)?.title ?? id, about = SETTING.get(id)?.about, children }: {

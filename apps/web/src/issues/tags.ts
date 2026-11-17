@@ -2,9 +2,9 @@
 // labels have it (sessions/labels.ts).
 import { issues } from "../store/issues";
 import { GLYPH } from "../ui/icons";
-import { openMenu, type MenuItem } from "../ui/menu";
+import { openMenu, type MenuItem, type MenuOptions } from "../ui/menu";
 import { toast } from "../ui/toast";
-import { setField } from "./actions";
+import { setField, setFields } from "./actions";
 
 const text = ([k, v]: [string, string]) => `${k}:${v}`;
 
@@ -21,15 +21,17 @@ function inUse(): [string, string][] {
   return [...count].sort((a, b) => b[1] - a[1]).map(([t]) => t.split(/:(.*)/s).slice(0, 2) as [string, string]);
 }
 
-// The menu: a filter on top, the issue's tags ticked, each unticked to take it away, then the others in use; typing
-// key:value offers to add it, as Linear offers to create the label typed. A key holds one value, so picking another
-// value of a key the issue has replaces it.
-export function tagMenu(slug: string, anchor: Element) {
-  const now = () => Object.entries(issues.bySlug.get(slug)?.tags ?? {});
-  const set = (k: string, v: string) => setField(slug, "tag", `${k}:${v}`);
-  const unset = (k: string) => setField(slug, "tag", `${k}:`);
+// The menu, for an issue or a list's selection: a filter on top, the tags every one of them has ticked, each unticked
+// to take it away, then the others in use; typing key:value offers to add it, as Linear offers to create the label
+// typed. A key holds one value, so picking another value of a key an issue has replaces it.
+export function tagMenu(slugs: string[], where: Pick<MenuOptions, "anchor" | "x" | "y">) {
+  const tagsOf = (slug: string) => Object.entries(issues.bySlug.get(slug)?.tags ?? {});
+  const now = () => tagsOf(slugs[0]).filter(([k, v]) => slugs.every((slug) => issues.bySlug.get(slug)?.tags?.[k] === v));
+  const change = (value: string) => (slugs.length === 1 ? setField(slugs[0], "tag", value) : setFields(slugs, "tag", value));
+  const set = (k: string, v: string) => change(`${k}:${v}`);
+  const unset = (k: string) => change(`${k}:`);
   openMenu({
-    anchor, className: "labels-menu", filter: "input", placeholder: "Add a tag, as project:muse…",
+    ...where, className: "labels-menu", filter: "input", placeholder: "Add a tag, as project:muse…",
     empty: "Type key:value to add a tag",
     items: (query) => {
       const q = query.trim().toLowerCase(), typed = typedTag(query), mine = now();

@@ -10,7 +10,7 @@ import { go, Go } from "../app/nav";
 import { Threads } from "./Threads";
 import { PRIORITY_NAMES, STATE_NAMES, type Field, type IssueRow, type Priority, type State, type TreeRow } from "../lib/desk";
 import { keyOf } from "../lib/keys";
-import { fieldIcon, GLYPH, GO_CHEVRON, MORE_ICON, PrioIcon, StateIcon, TRIANGLE } from "../ui/icons";
+import { fieldIcon, GLYPH, MORE_ICON, PrioIcon, StateIcon, TRIANGLE } from "../ui/icons";
 import { toggled } from "../ui/menu";
 import { showFolded } from "../ui/folds";
 import { toast } from "../ui/toast";
@@ -18,8 +18,7 @@ import { reloadPages, ui } from "../store/ui";
 import { issues } from "../store/issues";
 import { copy, setField, setFolder } from "./actions";
 import { openSession } from "../sessions/Dock";
-import { teamPath } from "../frame/open";
-import { actionsMenu, fieldMenu, folderMenu, milestoneMenu, projectPicker, teamPicker, waitingMenu } from "./menus";
+import { actionsMenu, fieldMenu, folderMenu, waitingMenu } from "./menus";
 import { datePicker } from "../ui/datepicker";
 import { DueChip } from "./Tree";
 import { tagMenu } from "./tags";
@@ -42,9 +41,6 @@ export interface IssuePageData {
   issue: IssueRow;
   body: string;
   body_html: string;
-  team: { slug: string; title: string } | null;
-  project: { slug: string; title: string; status: string } | null;
-  milestone: string | null; // its title
   trail: { slug: string; title: string }[];
   kids: TreeRow[];
   progress: [number, number];
@@ -149,7 +145,7 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
         <div>
           {parents && data.trail.length > 0 && <Parents trail={data.trail} />}
           <Title title={p.title} save={(t) => setField(p.slug, "title", t)} />
-          <Chips p={p} team={data.team} project={data.project} milestone={data.milestone} />
+          <Chips p={p} />
           {/* Once every step is done, what Approve runs comes first, right under the title. The last step's report, in the chat, says
               what the work is; an older issue's Result stays below, with its document. */}
           {data.reviewing && steps && (
@@ -297,7 +293,7 @@ function Pick({ className, slug, field, value, title, children }: { className: s
 
 // An issue's status at the head of its chat, before its title, as an issue's row in a list starts with it: its icon
 // alone, a quiet chip filled only under the mouse, that opens the menu it opens on the issue's page. Its priority and
-// team live in the details under the head, with P and Ctrl ⇧ M ("looks valid", the user, 28 Oct).
+// tags live in the details under the head, with P ("looks valid", the user, 28 Oct).
 export const HeadStatus = observer(function HeadStatus({ issue }: { issue: IssueRow }) {
   const p = painted(issue);
   return (
@@ -307,7 +303,7 @@ export const HeadStatus = observer(function HeadStatus({ issue }: { issue: Issue
   );
 });
 
-// Its parents, the farthest first, each a link, as the issue page's crumb has them without its team and its title: the
+// Its parents, the farthest first, each a link, as the issue page's crumb has them without its title: the
 // user's pick from three mockups, on 29 Oct ("yep A").
 function Parents({ trail }: { trail: IssuePageData["trail"] }) {
   return (
@@ -325,7 +321,7 @@ export const IssueDetails = observer(function IssueDetails({ data }: { data: Iss
   return (
     <div className="issue-details">
       {data.trail.length > 0 && <Parents trail={data.trail} />}
-      <Chips p={p} team={data.team} project={data.project} milestone={data.milestone} />
+      <Chips p={p} />
       {data.kids.length > 0 && (
         <div className="details-kids">
           <div className="details-label">Sub-issues{data.progress[1] > 0 && <span className="pill">{`${data.progress[0]}/${data.progress[1]} done`}</span>}</div>
@@ -349,26 +345,12 @@ export const IssueDetails = observer(function IssueDetails({ data }: { data: Iss
   );
 });
 
-// A set project or milestone opens where it lives rather than its picker, since one is seldom changed once set ("honestly
-// i never edit project", the user, 29 Oct): Shift P and Shift M change it, as their tooltips say. A milestone opens on its
-// project's Issues, grouped by milestone, at its group (ProjectPage's ProjectIssues). An empty one opens its picker.
-const projectPath = (slug: string) => `/project/${slug}`;
-const milestonePath = (project: string, id: string) => `/project/${project}/issues?group=milestone#${encodeURIComponent(id)}`;
-const OPEN_PROJECT = "Open the project\nChange project  Shift P", OPEN_MILESTONE = "Open the milestone\nChange milestone  Shift M";
-
-// Linear's Inbox has no room for the Properties column in a pane under 820px, so it shows them as chips here
-// instead (desk.css), and so do an issue's details under its chat's head; each does what its row in the column does.
-const Chips = observer(function Chips({ p, team, project, milestone }: { p: IssueRow; team: { slug: string; title: string } | null; project: { slug: string; title: string } | null; milestone: string | null }) {
+const Chips = observer(function Chips({ p }: { p: IssueRow }) {
   return (
     <div className="chips">
       <Pick className="field-chip pick" slug={p.slug} field="state" value={p.state} title="Change status  S">
         <span className="icon" data-field="state"><StateIcon state={p.state} /></span><span className="field-label" data-field="state">{STATE_NAMES[p.state]}</span>
       </Pick>
-      <button className={`field-chip team-pick${p.team ? "" : " unset"}`} type="button" data-slug={p.slug} data-value={p.team ?? ""} title="Move to a different team  Ctrl ⇧ M"
-        onClick={(e) => { if (!toggled(e.currentTarget)) teamPicker(p.team, { anchor: e.currentTarget }, (value) => setField(p.slug, "team", value)); }}>
-        {GLYPH.team}
-        <span>{team ? team.title : "Team"}</span>
-      </button>
       <Pick className={`field-chip pick${p.priority === "none" ? " unset" : ""}`} slug={p.slug} field="priority" value={p.priority} title="Change priority  P">
         <span className="icon" data-field="priority"><PrioIcon level={p.priority} /></span><span className="field-label" data-field="priority">{p.priority === "none" ? "Priority" : PRIORITY_NAMES[p.priority]}</span>
       </Pick>
@@ -379,40 +361,16 @@ const Chips = observer(function Chips({ p, team, project, milestone }: { p: Issu
           <span>{p.waiting_on || "Waiting on"}</span>
         </button>
       )}
-      {p.project ? (
-        <Go className="field-chip project-chip" to={projectPath(p.project)} data-slug={p.slug} data-value={p.project} title={OPEN_PROJECT}>
-          {GLYPH.project}
-          <span>{project ? project.title : p.project}</span>
-        </Go>
-      ) : (
-        <button className="field-chip project-chip unset" type="button" data-slug={p.slug} data-value="" title="Set project  Shift P"
-          onClick={(e) => { if (!toggled(e.currentTarget)) projectPicker(null, p.team, { anchor: e.currentTarget }, (value) => setField(p.slug, "project", value)); }}>
-          {GLYPH.project}
-          <span>Project</span>
-        </button>
-      )}
-      {p.project && (p.milestone ? (
-        <Go className="field-chip milestone-pick" to={milestonePath(p.project, p.milestone)} data-slug={p.slug} title={OPEN_MILESTONE}>
-          {GLYPH.milestone}
-          <span>{milestone ?? "Milestone"}</span>
-        </Go>
-      ) : (
-        <button className="field-chip milestone-pick unset" type="button" data-slug={p.slug} title="Set milestone  Shift M"
-          onClick={(e) => { if (!toggled(e.currentTarget)) milestoneMenu(p.project, null, { anchor: e.currentTarget }, (id) => setField(p.slug, "milestone", id)); }}>
-          {GLYPH.milestone}
-          <span>Milestone</span>
-        </button>
-      ))}
       {Object.entries(p.tags ?? {}).map(([k, v]) => (
         <button key={k} className="field-chip tag-pick" type="button" data-slug={p.slug} title="Change tags"
-          onClick={(e) => { if (!toggled(e.currentTarget)) tagMenu(p.slug, e.currentTarget); }}>
+          onClick={(e) => { if (!toggled(e.currentTarget)) tagMenu([p.slug], { anchor: e.currentTarget }); }}>
           {GLYPH.label}
           <span>{k}:{v}</span>
         </button>
       ))}
       {!Object.keys(p.tags ?? {}).length && (
         <button className="field-chip tag-pick unset" type="button" data-slug={p.slug} title="Add tags"
-          onClick={(e) => { if (!toggled(e.currentTarget)) tagMenu(p.slug, e.currentTarget); }}>
+          onClick={(e) => { if (!toggled(e.currentTarget)) tagMenu([p.slug], { anchor: e.currentTarget }); }}>
           {GLYPH.label}
           <span>Tags</span>
         </button>
@@ -444,16 +402,6 @@ function Properties({ data, p }: { data: IssuePageData; p: IssueRow }) {
       <Pick className="prop pick" slug={p.slug} field="state" value={p.state} title="Change status  S">
         <span className="icon" data-field="state">{fieldIcon("state", p.state)}</span><span className="field-label" data-field="state">{STATE_NAMES[p.state as State]}</span>
       </Pick>
-      {/* Linear's team row, under the status (desk.css), with a › to the team while the mouse is on it. Linear's opens the
-          team's overview, which desk has not, so it opens on its issues, as O then T does. */}
-      <div className="prop-go">
-        <button className="prop team-pick" type="button" data-slug={p.slug} data-value={p.team ?? ""} title="Move to a different team  Ctrl ⇧ M"
-          onClick={(e) => { if (!toggled(e.currentTarget)) teamPicker(p.team, { anchor: e.currentTarget }, (value) => setField(p.slug, "team", value)); }}>
-          <span className="muted-icon">{GLYPH.team}</span>
-          <span className={data.team ? undefined : "muted"}>{data.team?.title ?? "Add to team"}</span>
-        </button>
-        {data.team && <Go className="go" to={teamPath(data.team.slug)} aria-label="Open the team">{GO_CHEVRON}</Go>}
-      </div>
       <Pick className="prop pick" slug={p.slug} field="priority" value={p.priority} title="Change priority  P">
         <span className="icon" data-field="priority">{fieldIcon("priority", p.priority)}</span><span className="field-label" data-field="priority">{PRIORITY_NAMES[p.priority as Priority]}</span>
       </Pick>
@@ -469,31 +417,12 @@ function Properties({ data, p }: { data: IssuePageData; p: IssueRow }) {
           <div className="prop static muted">{`since ${p.waiting_since_short}${p.waited !== "today" ? ` · ${p.waited}` : ""}`}</div>
         </>
       )}
-      <div className="label">Project</div>
-      {p.project ? (
-        <Go className="prop project-pick-menu" to={projectPath(p.project)} data-slug={p.slug} data-value={p.project} title={OPEN_PROJECT}>
-          <span className="muted-icon">{GLYPH.project}</span>
-          <span>{data.project?.title ?? p.project}</span>
-        </Go>
-      ) : (
-        <button className="prop project-pick-menu" type="button" data-slug={p.slug} data-value="" title="Set project  Shift P"
-          onClick={(e) => { if (!toggled(e.currentTarget)) projectPicker(null, p.team, { anchor: e.currentTarget }, (value) => setField(p.slug, "project", value)); }}>
-          <span className="muted-icon">{GLYPH.project}</span>
-          <span className="muted">Add to project</span>
-        </button>
-      )}
-      {p.project && (p.milestone ? (
-        <Go className="prop milestone-pick" to={milestonePath(p.project, p.milestone)} data-slug={p.slug} title={OPEN_MILESTONE}>
-          <span className="muted-icon">{GLYPH.milestone}</span>
-          <span>{data.milestone ?? "Milestone"}</span>
-        </Go>
-      ) : (
-        <button className="prop milestone-pick" type="button" data-slug={p.slug} title="Set milestone  Shift M"
-          onClick={(e) => { if (!toggled(e.currentTarget)) milestoneMenu(p.project, null, { anchor: e.currentTarget }, (id) => setField(p.slug, "milestone", id)); }}>
-          <span className="muted-icon">{GLYPH.milestone}</span>
-          <span className="muted">Add to milestone</span>
-        </button>
-      ))}
+      <div className="label">Tags</div>
+      <button className="prop tag-pick" type="button" data-slug={p.slug} title="Change tags"
+        onClick={(e) => { if (!toggled(e.currentTarget)) tagMenu([p.slug], { anchor: e.currentTarget }); }}>
+        <span className="muted-icon">{GLYPH.label}</span>
+        <span className={Object.keys(p.tags ?? {}).length ? undefined : "muted"}>{Object.entries(p.tags ?? {}).map(([k, v]) => `${k}:${v}`).join("  ") || "Add tags"}</span>
+      </button>
       <div className="label">Due date</div>
       <button className="prop due-pick" type="button" data-slug={p.slug} title="Set due date  Shift D"
         onClick={(e) => { if (!toggled(e.currentTarget)) datePicker({ anchor: e.currentTarget, title: "Due date", current: p.due, kinds: ["day"], set: (t) => setField(p.slug, "due", t ?? "") }); }}>
