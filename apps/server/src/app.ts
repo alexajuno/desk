@@ -271,7 +271,7 @@ export async function create(): Promise<FastifyInstance> {
 
   // desk's pages are the app's: each address answers with it, and the app asks /api/page/... for the data. A team's or
   // a project's old address, from a link in an issue, is the app's too, which lists the issues of its tag (routes.tsx).
-  for (const path of ["/issues", "/issues/:tab", "/agent/:name", "/teams", "/team/:slug", "/team/:slug/*", "/projects", "/project/:slug", "/project/:slug/*", "/inbox", "/search", "/issue/:slug", "/sessions/:id", "/settings", "/settings/:section"])
+  for (const path of ["/issues", "/issues/:tab", "/agent/:name", "/teams", "/team/:slug", "/team/:slug/*", "/projects", "/project/:slug", "/project/:slug/*", "/inbox", "/chats", "/search", "/issue/:slug", "/sessions/:id", "/settings", "/settings/:section"])
     app.get(path, async (_req, reply) => web.index(reply));
   app.get("/", async (_req, reply) => reply.redirect("/inbox", 307)); // desk opens on the Inbox
   // The Backlog listed every open issue, and became All issues on 17 Oct; /park was its name before that.
