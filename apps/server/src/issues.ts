@@ -12,7 +12,6 @@ import { join } from "node:path";
 import { ISSUES_DIR, PROJECTS_DIR, TEAMS_DIR } from "./config.ts";
 import * as db from "./db.ts";
 import { sql, type Db } from "./db.ts";
-import * as projects from "./projects.ts";
 import * as settings from "./settings.ts";
 import { slugify } from "./slug.ts";
 import * as steps from "./steps.ts";
@@ -41,9 +40,6 @@ export interface Issue {
   priority: string;
   state: string;
   parent: string | null;
-  team: string | null; // slug of the team the issue belongs to (teams.ts)
-  project: string | null; // slug of the project it belongs to, at most one, as in Linear (projects.ts)
-  milestone: string | null; // id of one of its project's milestones
   due: string | null; // its due date, Linear's: a day, as 2026-11-08 (periods.ts)
   tags: Tags | null; // tags.ts
   folder: string | null;
@@ -61,7 +57,7 @@ export interface Issue {
 }
 
 // The issues table's columns besides the slug and the body.
-const FIELDS = ["title", "priority", "state", "parent", "team", "project", "milestone", "due", "tags", "folder", "link", "landing", "landed",
+const FIELDS = ["title", "priority", "state", "parent", "due", "tags", "folder", "link", "landing", "landed",
   "lands", "waiting_on", "waiting_since", "updated", "created", "deleted_at"] as const;
 
 export const now = (d = new Date()) => {
@@ -70,7 +66,7 @@ export const now = (d = new Date()) => {
 };
 
 export function blank(slug: string, title: string): Issue {
-  return { slug, title, priority: "none", state: "backlog", parent: null, team: null, project: null, milestone: null, due: null, tags: null, folder: null, link: null,
+  return { slug, title, priority: "none", state: "backlog", parent: null, due: null, tags: null, folder: null, link: null,
     landing: null, landed: null, lands: null, plan_steps: null, waiting_on: null, waiting_since: null,
     updated: null, created: now(), deleted_at: null, body: "" };
 }
@@ -273,9 +269,6 @@ async function put(tx: Db, i: Row) {
   else if (!i.landing) i.landing = now();
   if (i.state !== "done" && i.state !== "waiting") i.landed = null;
   if (CLOSED.has(i.state)) i.lands = null; // landed, or thrown away
-  // A milestone is one of the issue's project's: moving the issue to another project, or out of one, drops it.
-  if (i.milestone && (await tx.query<{ project: string }>("select project from milestones where id = $1", [i.milestone])).rows[0]?.project !== i.project)
-    i.milestone = null;
   i.body = i.body.trim();
   i.updated = String(Date.now() / 1000);
   await upsert(tx, i);
@@ -452,7 +445,6 @@ async function follow(tx: Db, i: Issue): Promise<boolean> {
   for (const r of (await tx.query<{ id: number; note: string | null; body: string | null }>(
     "select id, note, body from steps where note like $1 or body like $1", [`%/issue/${from}%`])).rows)
     await tx.query("update steps set note = $2, body = $3 where id = $1", [r.id, r.note && relink(r.note), r.body && relink(r.body)]);
-  for (const r of (await linking("projects")).rows) await tx.query("update projects set body = $2 where slug = $1", [r.slug, relink(r.body)]);
   for (const told of renamed) await told(tx, from, to);
   await tx.query("update tests set slug = $2 where slug = $1", [from, to]);
   return true;

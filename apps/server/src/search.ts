@@ -1,5 +1,5 @@
-// Search (ported from desk/search.py): the issues, and the projects, teams and milestones, whose title or description
-// holds every word of the query, in any state.
+// Search (ported from desk/search.py): the issues whose title or description holds every word of the query, in any
+// state.
 // A word matches where a word starts, so "sear" finds "search" as you type but "arch" does not. Best match first: a
 // word in the title outweighs any number of words in the description, and the query as typed, in the title, outweighs
 // both. Ties go to open issues, then the backlog's order.
@@ -99,7 +99,7 @@ export function find(issues: Map<string, Issue>, query: string): Hit[] {
   return findScored(issues, query).map(([, hit]) => hit);
 }
 
-// The issues that match, best first, each with its score, so that search can sort them in with projects.
+// The issues that match, best first, each with its score.
 export function findScored(issues: Map<string, Issue>, query: string): [number, Hit][] {
   const q = patternsOf(query);
   if (!q) return [];
@@ -115,25 +115,4 @@ export function findScored(issues: Map<string, Issue>, query: string): [number, 
     const [pa, xa] = rank(a.issue), [pb, xb] = rank(b.issue);
     return pa - pb || (xa < xb ? -1 : xa > xb ? 1 : 0);
   });
-}
-
-export interface Found<T> {
-  thing: T;
-  title: string;
-  snippet: string;
-}
-
-// The things whose name (text's first) or description (its second) holds every word, scored as issues are, best first;
-// ties go to the open ones, then the newest.
-export function findThings<T extends { created: string }>(things: Iterable<T>, query: string, text: (t: T) => [string, string],
-  closed: (t: T) => boolean): [number, Found<T>][] {
-  const q = patternsOf(query);
-  if (!q) return [];
-  const found: [number, Found<T>][] = [];
-  for (const thing of things) {
-    const s = scored(...text(thing), q);
-    if (s) found.push([s.score, { thing, title: s.title, snippet: s.snippet }]);
-  }
-  const shut = (t: T) => (closed(t) ? 1 : 0);
-  return found.sort(([sa, a], [sb, b]) => sb - sa || shut(a.thing) - shut(b.thing) || b.thing.created.localeCompare(a.thing.created));
 }

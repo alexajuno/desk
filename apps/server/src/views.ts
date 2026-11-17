@@ -1,5 +1,5 @@
-// A list's view (ported from desk/views.py): Linear's Filter and Display options on desk's lists, the Issues tabs, a team's
-// page and Sessions (linear.app/docs/filters and linear.app/docs/display-options). It says which rows the list keeps and how it
+// A list's view (ported from desk/views.py): Linear's Filter and Display options on desk's lists, the Issues tabs and
+// Sessions (linear.app/docs/filters and linear.app/docs/display-options). It says which rows the list keeps and how it
 // groups and orders them; on an issue list also which done issues come back and how sub-issues show.
 //
 // A view lives in the page's query, in words: /issues?folder=muse&priority=not:low,none&group=status. Only what
@@ -21,43 +21,33 @@ export interface Page {
 }
 
 const EMPTY = { empty: "Show empty groups" };
-const ISSUE_FILTERS = { status: "Status", priority: "Priority", team: "Team", project: "Project", folder: "Folder" };
+const ISSUE_FILTERS = { status: "Status", priority: "Priority", folder: "Folder" };
 const ISSUE_OPTIONS = {
   // Linear's Layout: the list, or a board with a column per group (linear.app/docs/board-layout).
   layout: { list: "List", board: "Board" },
-  group: { none: "No grouping", status: "Status", priority: "Priority", team: "Team", project: "Project", folder: "Folder" },
+  group: { none: "No grouping", status: "Status", priority: "Priority", folder: "Folder" },
   order: { priority: "Priority", status: "Status", due: "Due date", created: "Created", updated: "Updated", title: "Title" },
   // Linear's Completed issues: how far back done and dropped issues come in.
   done: { none: "None", day: "Past day", week: "Past week", month: "Past month", all: "All" },
   subs: { nested: "Nested", rows: "Flat", hidden: "Hidden" },
 };
 
-// Active and Backlog keep to their own statuses, so done issues never come back there. A project's Issues keeps to the
-// list, beside its properties.
+// Active and Backlog keep to their own statuses, so done issues never come back there.
 const { done: _done, ...OPEN_OPTIONS } = ISSUE_OPTIONS;
-const { layout: _layout, ...PROJECT_OPTIONS } = ISSUE_OPTIONS;
 export const ACTIVE = ["running", "waiting", "landing"];
 
 // Each page opens as it looked before views: All issues (the Backlog until 17 Oct) by priority with sub-issues under
-// their parent; a project's Issues by status, flat, with its done issues. A team's Issues are these same tabs, on its
-// issues alone (pages.ts, issuesPage). The Issues tabs are Linear's: All issues, Active
-// (being worked, or waiting on someone) and Backlog (parked, not started).
+// their parent. The Issues tabs are Linear's: All issues, Active (being worked, or waiting on someone) and Backlog
+// (parked, not started).
 export const PAGES: Record<string, Page> = {
   issues: { filters: ISSUE_FILTERS, options: ISSUE_OPTIONS, defaults: { layout: "list", group: "priority", order: "priority", done: "none", subs: "nested" }, switches: EMPTY, reverse: true, keep: [], noun: "issue" },
   active: { filters: ISSUE_FILTERS, options: OPEN_OPTIONS, defaults: { layout: "list", group: "status", order: "priority", subs: "nested" }, switches: EMPTY, reverse: true, keep: [], noun: "issue", holds: ACTIVE },
   backlog: { filters: ISSUE_FILTERS, options: OPEN_OPTIONS, defaults: { layout: "list", group: "priority", order: "priority", subs: "nested" }, switches: EMPTY, reverse: true, keep: [], noun: "issue", holds: ["backlog"] },
-  // A project's Issues tab, by status, flat, with its done issues, which can also group by milestone, as Linear's
-  // (linear.app/docs/project-milestones).
-  project: {
-    filters: Object.fromEntries(Object.entries(ISSUE_FILTERS).filter(([k]) => k !== "project")),
-    options: { ...PROJECT_OPTIONS, group: { ...PROJECT_OPTIONS.group, milestone: "Milestone" } },
-    defaults: { group: "status", order: "priority", done: "all", subs: "rows" }, switches: EMPTY, reverse: true, keep: [], noun: "issue",
-  },
-  // Linear's Inbox (measured on linear.app on 19 Oct): Filter's Notification type, From, Team, Project, Issue priority
-  // and Issue status type, with desk's folder too; Display's Ordering and Show unread first; and the top
+  // Linear's Inbox (measured on linear.app on 19 Oct): Filter's Notification type, From, Issue priority and Issue status
+  // type, with desk's project tag and folder too; Display's Ordering and Show unread first; and the top
   // bar's Show unreads only. Linear's Group unreads by, Show snoozed and priority inbox have nothing to work on in desk.
   inbox: {
-    filters: { type: "Notification type", from: "From", team: "Team", project: "Project", folder: "Folder", priority: "Issue priority", status: "Issue status" },
+    filters: { type: "Notification type", from: "From", project: "Project", folder: "Folder", priority: "Issue priority", status: "Issue status" },
     options: { order: { newest: "Newest", oldest: "Oldest", priority: "Priority" } }, defaults: { order: "newest" },
     switches: { first: "Show unread first", unread: "" }, reverse: false, keep: ["i"], noun: "notification",
   },
@@ -216,25 +206,19 @@ export function folderName(path: string | null): string {
   return path.replace(/^~\/projects\//, "");
 }
 
-// The issue's value of a property, as the URL writes it; "none" for no team, project or folder.
+// The issue's value of a property, as the URL writes it; "none" for no folder or no value of a tag.
 export function value(i: Issue, name: string): string {
   if (name === "status") return i.state;
   if (name === "priority") return i.priority;
-  if (name === "team") return i.team || "none";
-  if (name === "project") return i.project || "none";
-  if (name === "milestone") return i.milestone || "none";
   if (name.startsWith(TAG)) return i.tags?.[name.slice(TAG.length)] ?? "none";
   return folderName(i.folder);
 }
 
-// The rows a property's slugs name, by property, for their titles: the teams and the projects.
-export type Named = Partial<Record<string, Map<string, { title: string; created: string; state?: string; sort?: number }>>>;
-
-export function label(name: string, v: string, named: Named): string {
+export function label(name: string, v: string): string {
   if (name === "status") return store.STATE_NAMES[v] ?? v;
   if (name === "priority") return store.PRIORITY_NAMES[v] ?? v;
   if (v === "none") return `No ${name.startsWith(TAG) ? name.slice(TAG.length) : name}`;
-  return named[name]?.get(v)?.title ?? v;
+  return v;
 }
 
 // An issue value's icon, or a property's own when v is null.
@@ -250,7 +234,7 @@ const cmp = (a: string | number, b: string | number) => (a < b ? -1 : a > b ? 1 
 const fold = (s: string) => s.toLowerCase();
 
 // The page's issues as the view shows them (views.py, build).
-export function build(view: View, pageIssues: Issue[], everyone: Map<string, Issue>, named: Named): Listing {
+export function build(view: View, pageIssues: Issue[], everyone: Map<string, Issue>): Listing {
   const holds = spec(view).holds;
   if (holds) pageIssues = pageIssues.filter((i) => holds.includes(i.state));
   const updatedCache = new Map<string, number>();
@@ -299,18 +283,7 @@ export function build(view: View, pageIssues: Issue[], everyone: Map<string, Iss
   const groupOf = (i: Issue) => (view.group === "none" ? "" : value(i, view.group));
 
   let order: string[];
-  if (view.group === "team") {
-    const active = [...(named.team ?? [])].sort(([, a], [, b]) => cmp(a.created, b.created))
-      .filter(([, t]) => t.state === "active").map(([slug]) => slug);
-    const others = [...new Set(pageIssues.map((i) => value(i, "team")))].filter((v) => !active.includes(v) && v !== "none").sort();
-    order = [...active, ...others, "none"];
-  } else if (view.group === "milestone") {
-    order = [...[...(named.milestone ?? [])].sort(([, a], [, b]) => cmp(a.sort ?? 0, b.sort ?? 0)).map(([id]) => id), "none"];
-  } else if (view.group === "project") {
-    // The projects the list has, the oldest first, as Linear's groups list a project's issues.
-    const has = new Set(pageIssues.map((i) => value(i, "project")));
-    order = [...[...(named.project ?? [])].sort(([, a], [, b]) => cmp(a.created, b.created)).map(([slug]) => slug).filter((s) => has.has(s)), "none"];
-  } else if (view.group === "folder") {
+  if (view.group === "folder") {
     order = [...[...new Set(pageIssues.map((i) => value(i, "folder")))].filter((v) => v !== "none").sort(), "none"];
   } else if (view.group.startsWith(TAG)) {
     order = [...[...new Set(pageIssues.map((i) => value(i, view.group)))].filter((v) => v !== "none").sort(), "none"];
@@ -337,21 +310,21 @@ export function build(view: View, pageIssues: Issue[], everyone: Map<string, Iss
     }
     const groupKids = new Map<string, Issue[]>();
     for (const [slug, rows] of [...kids, ...under]) groupKids.set(slug, sort(rows));
-    groups.push({ value: g, label: g ? label(view.group, g, named) : "", icon: g ? icon(view.group, g) : null,
+    groups.push({ value: g, label: g ? label(view.group, g) : "", icon: g ? icon(view.group, g) : null,
       items: sort(top), kids: groupKids, context, count: count(mine) });
   }
 
   const valuesOf = (name: string): string[] => {
-    if (name === "team" || name === "project" || name === "folder" || name.startsWith(TAG)) // the ones the list has, as Linear's menus list only those
+    if (name === "folder" || name.startsWith(TAG)) // the ones the list has, as Linear's menus list only those
       return ["none", ...[...new Set(base.map((i) => value(i, name)))].filter((v) => v !== "none")
-        .sort((a, b) => cmp(fold(label(name, a, named)), fold(label(name, b, named))))];
+        .sort((a, b) => cmp(fold(label(name, a)), fold(label(name, b))))];
     return [...({ status: holds ?? store.STATES, priority: ["none", "urgent", "high", "medium", "low"] } as Record<string, string[]>)[name]];
   };
   // Done and Dropped count all of them, since picking one brings them all back.
   const tags = [...new Set(pageIssues.flatMap((i) => Object.keys(i.tags ?? {})))].sort();
   const names = { ...spec(view).filters, ...Object.fromEntries([...tags.map((k) => TAG + k), ...view.filters.keys()].filter((n) => tagged(view.page, n))
     .map((n) => [n, n.slice(TAG.length)])) };
-  const { chips, fields } = filtering(view, base, value, (name, v) => label(name, v, named), icon, valuesOf,
+  const { chips, fields } = filtering(view, base, value, (name, v) => label(name, v), icon, valuesOf,
     (name, v) => (name === "status" && store.CLOSED.has(v) ? pageIssues : base), names);
   return { view, groups, hidden, chips, fields, tags };
 }

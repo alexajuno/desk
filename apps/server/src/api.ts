@@ -3,8 +3,9 @@
 //
 //     GET    /api/issues?q=&state=      list and search issues
 //     GET    /api/issues/<slug>         one issue, with its body and files
-//     POST   /api/issues                create one: title, body, priority, state, parent, team, project, milestone, due, folder,
-//                                       tags ({"project": "muse"}, a value null taking one away)
+//     POST   /api/issues                create one: title, body, priority, state, parent, due, folder, tags ({"project": "muse"},
+//                                       a value null taking one away); team and project, as they were before tags, set
+//                                       the tags project and epic
 //     PATCH  /api/issues/<slug>         set any of those fields; its session also says where its work landed (landed),
 //                                       or with its last report, the steps Approve runs to land it (lands); a body sets
 //                                       the sections it holds
@@ -25,28 +26,11 @@
 //     DELETE /api/issues/<slug>/check   leave the line, or stop the check that runs
 //     POST   /api/issues/<slug>/packages  composer require, remove or update in the worktree's lock, in the stack's container (stacks.ts)
 //     GET    /api/stacks                the pool's line of checks, and each repo's pods
-//     GET    /api/teams                 list teams (state=active|archived|all); /api/issues takes team=<slug>
-//     GET    /api/teams/<slug>          one team, with its description and issues
-//     POST   /api/teams                 create one: title, body
-//     PATCH  /api/teams/<slug>          set title, body, state (active or archived), or slug, its identifier, which
-//                                       moves it to a new address; its old slugs still name it, here and on its pages
-//     GET    /api/projects              list projects, Linear's, which finish (status=, team=); /api/issues takes project=
-//     GET    /api/projects/<slug>       one project, with its description and issues
-//     POST   /api/projects              create one: title, body, team, status, start, target
-//     PATCH  /api/projects/<slug>       set any of those fields
-//     POST   /api/projects/<slug>/milestones        add one, last: title, target, body
-//     PATCH  /api/projects/<slug>/milestones/<id>   set title, target, body, or its place in the order (position, from 0)
-//     DELETE /api/projects/<slug>/milestones/<id>   delete it; its issues stay in the project
-//     GET    /api/projects/<slug>/updates           its activity, newest first: updates, its draft, and changes
-//     POST   /api/projects/<slug>/updates           post an update: health, body; with "draft": true, its draft
 //     GET    /api/settings              desk's settings (settings.ts)
 //     PATCH  /api/settings              set any of them
 //     GET    /api/agents                the user's own agents, whom a chat can be with (roster.ts)
 //     POST   /api/agents/<name>/say     a script's message for the user: message, from; a new chat with the agent passes it on,
 //                                        or, from "<role> · <subject>", that agent's chat on the subject
-//     GET    /api/teams/<slug>/updates  a team's updates, newest first, its draft among them
-//     POST   /api/teams/<slug>/updates  post one: health, body; with "draft": true, its draft
-//     DELETE /api/teams/<slug>/aliases/<old slug>   let go of a slug the team had before a rename
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -62,10 +46,7 @@ import * as land from "./land.ts";
 import * as pool from "./pool.ts";
 import * as stacks from "./stacks.ts";
 import { HttpError } from "./pages.ts";
-import * as updates from "./updates.ts";
 import * as listed from "./listed.ts";
-import * as projects from "./projects.ts";
-import type { Project } from "./projects.ts";
 import * as roster from "./roster.ts";
 import { tableOfBoxes } from "./boxes.ts";
 import { DECISIONS, takeParts, takePictures } from "./render.ts";
@@ -74,14 +55,12 @@ import * as settings from "./settings.ts";
 import * as stepRows from "./steps.ts";
 import type { PlanStep } from "./steps.ts";
 import * as tags from "./tags.ts";
-import * as teams from "./teams.ts";
-import type { Team } from "./teams.ts";
 
 const OPEN = store.STATES.filter((s) => s !== "done" && s !== "dropped");
 
 export function asJson(i: Issue, full = false) {
   const data: Record<string, unknown> = {
-    slug: i.slug, title: i.title, state: i.state, priority: i.priority, parent: i.parent, team: i.team, project: i.project, milestone: i.milestone, due: i.due, tags: i.tags ?? {}, folder: i.folder,
+    slug: i.slug, title: i.title, state: i.state, priority: i.priority, parent: i.parent, due: i.due, tags: i.tags ?? {}, folder: i.folder,
     session: chats.sessionOfIssue(i.slug), created: i.created, url: `/issue/${i.slug}`, // its chat's session
   };
   if (i.state === "waiting") Object.assign(data, { waiting_on: i.waiting_on, waiting_since: i.waiting_since });
@@ -97,7 +76,7 @@ async function loadIssue(slug: string): Promise<Issue> {
   return store.load(slug);
 }
 
-const FIELDS = ["title", "body", "priority", "state", "parent", "team", "project", "milestone", "due", "folder", "waiting_on", "landed"];
+const FIELDS = ["title", "body", "priority", "state", "parent", "team", "project", "due", "folder", "waiting_on", "landed"];
 export const PULL = /https:\/\/github\.com\/\S+\/pull\/\d+/;
 
 // The fields the body sends, as pydantic read them: strings or null, the rest left out.
@@ -140,36 +119,20 @@ async function apply(i: Issue, fields: Record<string, string | null>) {
     if (!all.has(parent)) throw new HttpError(422, `No issue ${parent} to be the parent.`);
     if (parent === i.slug || store.descendants(all, i.slug).includes(parent)) throw new HttpError(422, `${parent} is ${i.slug} or under it, so it cannot be its parent.`);
   }
-  if (fields.team) fields.team = await teamNamed(fields.team);
-  if (fields.project) {
-    if (!(await projects.exists(fields.project)))
-      throw new HttpError(422, (await teams.exists(fields.project))
-        ? `${fields.project} is a team, not a project, since projects became teams on 20 Oct: send "team": "${fields.project}".`
-        : `No project ${fields.project}. List them with GET /api/projects.`);
-    // An issue with no team takes its project's, as a Linear issue is in one of its project's teams.
-    if (!fields.team && !i.team) fields.team = (await projects.load(fields.project)).team;
-  }
   // A due date is a day, as Linear's, in any form the date picker takes: 2026-11-08, Nov 8, 20/05/2027.
   if (fields.due) {
     const day = periods.parse(fields.due);
     if (!day || periods.period(day)!.kind !== "day") throw new HttpError(422, `due must be a day, such as 2026-11-08 or Nov 8; "${fields.due}" is none.`);
     fields.due = day;
   }
-  // A milestone of the issue's project, by its id or its title.
-  if (fields.milestone) {
-    const project = "project" in fields ? fields.project : i.project;
-    if (!project) throw new HttpError(422, "milestone is for an issue in a project: send \"project\" with it.");
-    const m = await projects.findMilestone(project, fields.milestone);
-    if (!m) throw new HttpError(422, `${project} has no milestone ${fields.milestone}. Its milestones: ${(await projects.milestonesOf(project)).map((x) => x.id).join(", ") || "none yet"}.`);
-    fields.milestone = m.id;
-  }
   if (fields.folder && !isDir(expand(fields.folder))) throw new HttpError(422, `No folder ${fields.folder}. Find one with GET /api/folders?q=<name>.`);
   if ("body" in fields) fields.body = store.withSections(i.body, fields.body || "");
+  // A team or a project an agent still sends is the tag that replaced it on 17 Nov (tags.ts).
+  const { team, project, ...rest } = fields;
+  if ("team" in fields) i.tags = tags.changed(i.tags, { project: team });
+  if ("project" in fields) i.tags = tags.changed(i.tags, { epic: project });
   const target = i as unknown as Record<string, string | null>;
-  for (const [name, value] of Object.entries(fields)) target[name] = ["parent", "team", "project", "milestone", "due", "folder", "waiting_on", "landed"].includes(name) ? value || null : value;
-  // A team or a project an agent still sends is the tag that replaces it (tags.ts).
-  if ("team" in fields) i.tags = tags.changed(i.tags, { project: i.team });
-  if ("project" in fields) i.tags = tags.changed(i.tags, { epic: i.project });
+  for (const [name, value] of Object.entries(rest)) target[name] = ["parent", "due", "folder", "waiting_on", "landed"].includes(name) ? value || null : value;
 }
 
 // The tags the body sends, as tags.ts reads them.
@@ -363,90 +326,6 @@ function ticked(steps: PlanStep[], place: string, tick: { state: "done" | "waiti
   return list;
 }
 
-async function teamJson(t: Team, full = false) {
-  const mine = teams.issuesOf(await store.loadAll(), t.slug);
-  const data: Record<string, unknown> = { slug: t.slug, title: t.title, state: t.state, created: t.created, url: `/team/${t.slug}`,
-    aliases: t.aliases ? t.aliases.split(" ") : [],
-    issues: mine.length, open_issues: mine.filter((i) => OPEN.includes(i.state)).length };
-  if (full) Object.assign(data, { body: t.body, issue_list: mine.map((i) => asJson(i)) });
-  return data;
-}
-
-async function loadTeam(slug: string): Promise<Team> {
-  const found = await teams.resolve(slug);
-  if (!found) throw new HttpError(404, `No team ${slug}. List them with GET /api/teams.`);
-  return teams.load(found);
-}
-
-// The team a field names, by its slug or one it had before a rename (teams.resolve).
-async function teamNamed(slug: string): Promise<string> {
-  const found = await teams.resolve(slug);
-  if (!found) throw new HttpError(422, `No team ${slug}. List them with GET /api/teams.`);
-  return found;
-}
-
-// A new identifier for a team (teams.rename), or the team as it was when the slug is its own already.
-export async function renameTeam(t: Team, slug: string): Promise<Team> {
-  try {
-    return await teams.rename(t.slug, slug.trim().toLowerCase());
-  } catch (error) {
-    if (error instanceof teams.Refused) throw new HttpError(422, error.message);
-    throw error;
-  }
-}
-
-function applyTeam(t: Team, fields: Record<string, string | null>) {
-  if ("state" in fields && !teams.STATES.includes(fields.state as string)) throw new HttpError(422, `state must be one of: ${teams.STATES.join(", ")}`);
-  if ("title" in fields && !fields.title) throw new HttpError(422, "title cannot be empty");
-  const target = t as unknown as Record<string, string | null>;
-  for (const [name, value] of Object.entries(fields)) target[name] = name === "body" ? value || "" : value;
-}
-
-const PROJECT_FIELDS = ["title", "body", "team", "status", "start", "target"];
-
-export async function projectJson(p: Project, full = false) {
-  const mine = projects.issuesOf(await store.loadAll(), p.slug);
-  const data: Record<string, unknown> = { slug: p.slug, title: p.title, team: p.team, status: p.status, start: p.start, target: p.target,
-    created: p.created, url: `/project/${p.slug}`, issues: mine.length, open_issues: mine.filter((i) => OPEN.includes(i.state)).length,
-    progress: Math.round(projects.progress(mine) * 100) };
-  const h = updates.healthOf(await updates.activityOf(p.slug));
-  data.health = { state: h.state, label: h.label, posted: h.at };
-  if (full) Object.assign(data, { body: p.body,
-    milestones: projects.milestoneProgress(await projects.milestonesOf(p.slug), mine).map(({ sort: _, created: __, project: ___, ...m }) => m),
-    issue_list: mine.map((i) => asJson(i)) });
-  return data;
-}
-
-async function loadMilestone(req: FastifyRequest<{ Params: { slug: string; id: string } }>): Promise<projects.Milestone> {
-  const m = await projects.milestone(req.params.id);
-  if (!m || m.project !== req.params.slug) throw new HttpError(404, `${req.params.slug} has no milestone ${req.params.id}. Read the project for its milestones.`);
-  return m;
-}
-
-async function loadProject(slug: string): Promise<Project> {
-  if (!(await projects.exists(slug)))
-    throw new HttpError(404, (await teams.exists(slug)) ? `${slug} is a team, not a project: GET /api/teams/${slug}.` : `No project ${slug}. List them with GET /api/projects.`);
-  return projects.load(slug);
-}
-
-// A date as Linear's date box takes it: 2026-11-08, Nov 8, May 2027, Q4, H1 2027, 2027 (periods.ts); empty for none.
-function period(name: string, typed: string | null): string | null {
-  if (!typed) return null;
-  const found = periods.parse(typed);
-  if (!found) throw new HttpError(422, `${name} must be a day, month, quarter, half-year or year, such as 2026-11-08, 2026-11, 2026-Q4, 2026-H2 or 2026; "${typed}" is none.`);
-  return found;
-}
-
-async function applyProject(p: Project, fields: Record<string, string | null>) {
-  if ("status" in fields && !projects.STATUSES.includes(fields.status as string))
-    throw new HttpError(422, `status must be one of: ${projects.STATUSES.join(", ")}`);
-  if ("title" in fields && !fields.title) throw new HttpError(422, "title cannot be empty");
-  if (fields.team) fields.team = await teamNamed(fields.team);
-  for (const name of ["start", "target"]) if (name in fields) fields[name] = period(name, fields[name]);
-  const target = p as unknown as Record<string, string | null>;
-  for (const [name, value] of Object.entries(fields)) target[name] = name === "body" ? value || "" : value || null;
-}
-
 // desk's own address as the request reached it, for the links desk writes into a chat.
 export const baseOf = (req: FastifyRequest) => `${req.protocol}://${req.headers.host ?? "127.0.0.1"}`;
 
@@ -478,13 +357,19 @@ async function holds(chat: chats.Chat, other = ""): Promise<boolean> {
 
 export function routes(app: FastifyInstance) {
   // Open issues unless state says otherwise (state=all, or a list such as state=running,waiting), in the backlog's
-  // order; with q, the ones desk's search finds, best match first; team= keeps one team's, project= one project's.
+  // order; with q, the ones desk's search finds, best match first; tag=key:value keeps those with the tag, and team= and
+  // project=, as they were before tags, the tags project and epic.
   app.get("/api/issues", async (req: Req) => {
-    const { q = "", state = "", project = "" } = req.query;
-    const team = req.query.team && ((await teams.resolve(req.query.team)) ?? req.query.team);
+    const { q = "", state = "", tag = "", team = "", project = "" } = req.query;
+    const wanted: Record<string, string> = { ...(team && { project: team }), ...(project && { epic: project }) };
+    if (tag) {
+      const t = tags.parse(tag);
+      if (!t) throw new HttpError(422, `tag is key:value, as project:muse; "${tag}" is none.`);
+      wanted[t[0]] = t[1];
+    }
     const states = state === "all" ? store.STATES : state ? state.split(",") : OPEN;
-    const issues = new Map([...(await store.loadAll())].filter(([, i]) => states.includes(i.state) && (!team || i.team === team)
-      && (!project || i.project === project)));
+    const issues = new Map([...(await store.loadAll())].filter(([, i]) => states.includes(i.state)
+      && Object.entries(wanted).every(([k, v]) => i.tags?.[k] === v)));
     const found = q.trim() ? find(issues, q).map((h) => h.issue) : [...issues.values()].sort(byRank);
     return found.slice(0, 50).map((i) => asJson(i));
   });
@@ -653,122 +538,6 @@ export function routes(app: FastifyInstance) {
     } catch (error) {
       throw new HttpError(422, (error as Error).message);
     }
-  });
-
-  // Active teams unless state=archived or state=all.
-  app.get("/api/teams", async (req: Req) => {
-    const state = req.query.state ?? "active";
-    const found = [...(await teams.loadAll()).values()].filter((t) => state === "all" || t.state === state);
-    found.sort((a, b) => (a.created < b.created ? -1 : a.created > b.created ? 1 : 0));
-    return Promise.all(found.map((t) => teamJson(t)));
-  });
-
-  app.get("/api/teams/:slug", async (req: Req) => teamJson(await loadTeam(req.params.slug), true));
-
-  // A team's updates, as a project's: posted, or left as a draft for the user (updates.ts, teamKey).
-  app.get("/api/teams/:slug/updates", async (req: Req) => updates.activityOf(updates.teamKey((await loadTeam(req.params.slug)).slug)));
-  app.post("/api/teams/:slug/updates", async (req: Req, reply) => {
-    const t = await loadTeam(req.params.slug);
-    const fields = given(req.body, ["health", "body"]), draft = ((req.body ?? {}) as Record<string, unknown>).draft === true;
-    if (!updates.HEALTHS.includes(fields.health as string)) throw new HttpError(422, `health must be one of: ${updates.HEALTHS.join(", ")}`);
-    if (!fields.body) throw new HttpError(422, "body is required: a few lines on what moved, what is next, and any risk");
-    return reply.code(201).send(await updates.post(updates.teamKey(t.slug), fields.health!, fields.body, draft));
-  });
-
-  app.post("/api/teams", async (req, reply) => {
-    const fields = given(req.body, ["title", "body", "state"]);
-    if (!(fields.title ?? "").trim()) throw new HttpError(422, "title is required");
-    const t: Team = { slug: await teams.newSlug(fields.title!), title: fields.title!, state: "active", created: store.now(), aliases: "", body: "" };
-    applyTeam(t, fields);
-    await teams.save(t);
-    return reply.code(201).send(await teamJson(t, true));
-  });
-
-  app.patch("/api/teams/:slug", async (req: Req) => {
-    const t = await loadTeam(req.params.slug);
-    const { slug, ...fields } = given(req.body, ["title", "body", "state", "slug"]);
-    applyTeam(t, fields);
-    await teams.save(t);
-    return teamJson(slug ? await renameTeam(t, slug) : t, true);
-  });
-
-  // A slug the team had before a rename let go, so that it names nothing again, or another team can take it.
-  app.delete("/api/teams/:slug/aliases/:alias", async (req: Req) => {
-    const t = await loadTeam(req.params.slug), had = t.aliases.split(" ").filter(Boolean);
-    if (!had.includes((req.params as Record<string, string>).alias)) throw new HttpError(404, `${t.slug} has no old slug ${(req.params as Record<string, string>).alias}: its old ones are ${had.join(", ") || "none"}.`);
-    t.aliases = had.filter((a) => a !== (req.params as Record<string, string>).alias).join(" ");
-    await teams.save(t);
-    return teamJson(t, true);
-  });
-
-  // Every project, the open ones first (status=all by default; status=started, or a list, for some), each with its
-  // progress, as Linear's Projects list; team= keeps one team's.
-  app.get("/api/projects", async (req: Req) => {
-    const { status = "" } = req.query;
-    const team = req.query.team && ((await teams.resolve(req.query.team)) ?? req.query.team);
-    const statuses = status && status !== "all" ? status.split(",") : projects.STATUSES;
-    const found = [...(await projects.loadAll()).values()].filter((p) => statuses.includes(p.status) && (!team || p.team === team));
-    found.sort((a, b) => Number(projects.CLOSED.has(a.status)) - Number(projects.CLOSED.has(b.status)) || (a.created < b.created ? -1 : a.created > b.created ? 1 : 0));
-    return Promise.all(found.map((p) => projectJson(p)));
-  });
-
-  app.get("/api/projects/:slug", async (req: Req) => projectJson(await loadProject(req.params.slug), true));
-
-  app.post("/api/projects", async (req, reply) => {
-    const fields = given(req.body, PROJECT_FIELDS);
-    if (!(fields.title ?? "").trim()) throw new HttpError(422, "title is required");
-    const p = projects.blank(await projects.newSlug(fields.title!), fields.title!);
-    await applyProject(p, fields);
-    await projects.save(p);
-    return reply.code(201).send(await projectJson(p, true));
-  });
-
-  app.patch("/api/projects/:slug", async (req: Req) => {
-    const p = await loadProject(req.params.slug);
-    await applyProject(p, given(req.body, PROJECT_FIELDS));
-    await projects.save(p);
-    return projectJson(p, true);
-  });
-
-  type MilestoneReq = FastifyRequest<{ Params: { slug: string; id: string } }>;
-
-  app.post("/api/projects/:slug/milestones", async (req: Req, reply) => {
-    const p = await loadProject(req.params.slug);
-    const fields = given(req.body, ["title", "target", "body"]);
-    if (!fields.title) throw new HttpError(422, "title is required");
-    const m = await projects.addMilestone(p.slug, fields.title, period("target", fields.target ?? null), fields.body ?? "");
-    return reply.code(201).send(m);
-  });
-
-  app.patch("/api/projects/:slug/milestones/:id", async (req: MilestoneReq) => {
-    const m = await loadMilestone(req);
-    const fields = given(req.body, ["title", "target", "body"]);
-    if ("title" in fields && !fields.title) throw new HttpError(422, "title cannot be empty");
-    if ("title" in fields) m.title = fields.title!;
-    if ("body" in fields) m.body = fields.body ?? "";
-    if ("target" in fields) m.target = period("target", fields.target);
-    await projects.saveMilestone(m);
-    const position = ((req.body ?? {}) as Record<string, unknown>).position;
-    if (position !== undefined) {
-      if (typeof position !== "number" || !Number.isInteger(position) || position < 0) throw new HttpError(422, "position must be a whole number from 0, its place in the order");
-      await projects.moveMilestone(m, position);
-    }
-    return (await projects.milestone(m.id))!;
-  });
-
-  app.get("/api/projects/:slug/updates", async (req: Req) => updates.activityOf((await loadProject(req.params.slug)).slug));
-
-  app.post("/api/projects/:slug/updates", async (req: Req, reply) => {
-    const p = await loadProject(req.params.slug);
-    const fields = given(req.body, ["health", "body"]), draft = ((req.body ?? {}) as Record<string, unknown>).draft === true;
-    if (!updates.HEALTHS.includes(fields.health as string)) throw new HttpError(422, `health must be one of: ${updates.HEALTHS.join(", ")}`);
-    if (!fields.body) throw new HttpError(422, "body is required: a few lines on what moved, what is next, and any risk");
-    return reply.code(201).send(await updates.post(p.slug, fields.health!, fields.body, draft));
-  });
-
-  app.delete("/api/projects/:slug/milestones/:id", async (req: MilestoneReq) => {
-    await projects.deleteMilestone(await loadMilestone(req));
-    return { deleted: req.params.id };
   });
 
   // Write the plan, when one comes, into the issue, then start its session on it: the one it already has, which goes on

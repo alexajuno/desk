@@ -26,7 +26,6 @@ import * as comments from "./comments.ts";
 import * as seat from "./seat.ts";
 import * as hosted from "./hosted.ts";
 import * as poolstatus from "./poolstatus.ts";
-import * as projects from "./projects.ts";
 import { HttpError } from "./pages.ts";
 import * as searchlog from "./searchlog.ts";
 import * as sessions from "./sessions.ts";
@@ -37,9 +36,7 @@ import * as replies from "./replies.ts";
 import * as threads from "./threads.ts";
 import { tailnetName } from "./tailnet.ts";
 import * as tags from "./tags.ts";
-import * as teams from "./teams.ts";
 import * as transcript from "./transcript.ts";
-import * as updates from "./updates.ts";
 import * as turns from "./turns.ts";
 import * as wakes from "./wakes.ts";
 import * as web from "./web.ts";
@@ -76,18 +73,6 @@ function urlencode(query: Record<string, string>): string {
 
 const cut = (text: string, n: number) => [...text].slice(0, n).join("");
 const words = (text: string) => text.split(/\s+/).filter(Boolean).join(" ");
-const fail = (detail: string): never => {
-  throw new HttpError(422, detail);
-};
-
-// A team page's address under a slug the team had before a rename (teams.rename), as its new one: a link in an issue
-// or a bookmark goes on to the team, as Linear's old identifiers do. Null for any other address.
-async function teamMoved(url: string): Promise<string | null> {
-  const [, slug, rest] = url.match(/^\/team\/([\w-]+)(.*)$/) ?? [];
-  if (!slug || (await teams.exists(slug))) return null;
-  const now = await teams.resolve(slug);
-  return now && `/team/${now}${rest}`;
-}
 
 const hostname = (host: string) => {
   try {
@@ -158,18 +143,9 @@ async function checked(i: store.Issue, name: string, given: string): Promise<str
   else if (name === "waiting_on") {
     value = words(value) || null;
     if (i.state !== "waiting") throw new HttpError(422, "Only a waiting issue says who it waits on.");
-  } else if (name === "team") {
-    value = value ? await teams.resolve(value) ?? fail(`No team ${value}.`) : null;
-  } else if (name === "project") {
-    value = value || null;
-    if (value && !(await projects.exists(value))) throw new HttpError(422, `No project ${value}.`);
   } else if (name === "due") {
     value = value ? periods.parse(value) : null;
     if (given && (!value || periods.period(value)!.kind !== "day")) throw new HttpError(422, `“${given}” is no day: try 20/05/2027 or Nov 8.`);
-  } else if (name === "milestone") {
-    value = value || null;
-    const m = value ? await projects.milestone(value) : null;
-    if (value && (!m || m.project !== i.project)) throw new HttpError(422, "That milestone is not one of the issue's project's.");
   } else if (name === "parent") {
     value = value || null;
     if (value === i.slug || (value && store.descendants(await store.loadAll(), i.slug).includes(value)))
@@ -192,10 +168,6 @@ async function setFields(slugs: string[], name: string, given: string): Promise<
     const i = await store.load(slug); // as it is now: an earlier one's automations may have closed it
     if (name === "tag") i.tags = tags.changed(i.tags, tags.changesOf(given));
     else (i as unknown as Record<string, string | null>)[name] = await checked(i, name, given);
-    // An issue with no team takes its project's, as a Linear issue is in one of its project's teams.
-    if (name === "project" && i.project && !i.team) i.team = (await projects.load(i.project)).team;
-    // A team or a project is the tag that replaces it (tags.ts).
-    if (name === "team" || name === "project") i.tags = tags.changed(i.tags, { project: i.team, epic: i.project });
     for (const other of await store.save(i)) closed.add(other);
     if (i.slug !== slug) moved[slug] = i.slug;
   }
@@ -297,21 +269,11 @@ export async function create(): Promise<FastifyInstance> {
   // Changes whenever an issue's file is added, removed or edited.
   app.get("/version", async (_req, reply) => reply.type("text/plain; charset=utf-8").send(pages.version()));
 
-  // desk's pages are the app's: each address answers with it, and the app asks /api/page/... for the data.
-  for (const path of ["/issues", "/issues/:tab", "/agent/:name", "/teams", "/team/:slug", "/team/:slug/all", "/team/:slug/active", "/team/:slug/backlog", "/team/:slug/projects", "/projects", "/project/:slug/issues", "/project/:slug/activity", "/inbox", "/search", "/issue/:slug", "/sessions/:id", "/settings", "/settings/:section"])
-    app.get(path, async (req, reply) => {
-      const moved = await teamMoved(req.url);
-      return moved ? reply.redirect(moved, 302) : web.index(reply);
-    });
+  // desk's pages are the app's: each address answers with it, and the app asks /api/page/... for the data. A team's or
+  // a project's old address, from a link in an issue, is the app's too, which lists the issues of its tag (routes.tsx).
+  for (const path of ["/issues", "/issues/:tab", "/agent/:name", "/teams", "/team/:slug", "/team/:slug/*", "/projects", "/project/:slug", "/project/:slug/*", "/inbox", "/search", "/issue/:slug", "/sessions/:id", "/settings", "/settings/:section"])
+    app.get(path, async (_req, reply) => web.index(reply));
   app.get("/", async (_req, reply) => reply.redirect("/inbox", 307)); // desk opens on the Inbox
-  // A team's Issues is Linear's /team/<slug>/all now, with its Active and Backlog beside it.
-  app.get("/team/:slug/issues", async (req: Req, reply) => reply.redirect(`/team/${req.params.slug}/all`, 301));
-  // A project's page; until 20 Oct /project/<slug> was a team's, whose links in issues and chats go on to it.
-  app.get("/project/:slug", async (req: Req, reply) => {
-    const slug = req.params.slug;
-    if (!(await projects.exists(slug)) && (await teams.exists(slug))) return reply.redirect(`/team/${slug}`, 301);
-    return web.index(reply);
-  });
   // The Backlog listed every open issue, and became All issues on 17 Oct; /park was its name before that.
   for (const path of ["/backlog", "/park"]) {
     app.get(path, async (req, reply) => {
@@ -374,17 +336,7 @@ export async function create(): Promise<FastifyInstance> {
     if (!pages.TABS.includes(req.params.tab)) throw new HttpError(404, "No such tab.");
     return pages.issuesPage(req.params.tab, rawQuery(req));
   });
-  app.get("/api/page/team/:slug", async (req: Req) => pages.teamPage(req.params.slug));
-  app.get("/api/page/team/:slug/issues", async (req: Req) => pages.issuesPage("", rawQuery(req), req.params.slug));
-  app.get("/api/page/team/:slug/issues/:tab", async (req: Req) => {
-    if (!pages.TABS.includes(req.params.tab)) throw new HttpError(404, "No such tab.");
-    return pages.issuesPage(req.params.tab, rawQuery(req), req.params.slug);
-  });
-  app.get("/api/page/team/:slug/projects", async (req: Req) => pages.projectsPage(req.params.slug));
-  app.get("/api/page/teams", async () => pages.teamsPage());
   app.get("/api/page/agent/:name", async (req: Req) => pages.agentPage(req.params.name));
-  app.get("/api/page/project/:slug", async (req: Req) => pages.projectPage(req.params.slug, rawQuery(req)));
-  app.get("/api/page/projects", async () => pages.projectsPage());
   app.get("/api/page/search/fields", async () => fields.fields());
   app.post("/api/page/search/log", async (req: Req) => { await searchlog.add(req.body ?? {}); return { ok: true }; });
   app.get("/api/page/search/log", async (req: Req) => ({ searches: await searchlog.recent(Number(req.query.days) || 7) }));
@@ -638,106 +590,6 @@ export async function create(): Promise<FastifyInstance> {
       throw new HttpError(503, (error as Error).message);
     }
     if (!raised) throw new HttpError(404, `No window shows ${title}.`);
-    return { ok: true };
-  });
-
-  // --- teams
-  app.post("/teams", async (req: Req, reply) => {
-    const title = words(field(req, "title"));
-    if (!title) throw new HttpError(422, "A team needs a title.");
-    const t = { slug: await teams.newSlug(title), title, state: "active", created: store.now(), aliases: "", body: "" };
-    await teams.save(t);
-    return reply.redirect(`/team/${t.slug}`, 303);
-  });
-
-  app.post("/team/:slug/set", async (req: Req, reply) => {
-    const slug = await teams.resolve(req.params.slug);
-    if (!slug) throw new HttpError(404, "That team is gone.");
-    const p = await teams.load(slug);
-    const name = field(req, "field", null);
-    let value = field(req, "value");
-    if (name === "slug") return reply.redirect(`/team/${(await api.renameTeam(p, value)).slug}`, 303);
-    if (name === "state") {
-      if (!teams.STATES.includes(value)) throw new HttpError(422, `state cannot be ${value}`);
-    } else if (name === "title") {
-      value = words(value);
-      if (!value) throw new HttpError(422, "A title cannot be empty.");
-    } else if (name === "body") value = value.replace(/\r\n/g, "\n");
-    else throw new HttpError(422, `No field ${name}.`);
-    (p as unknown as Record<string, string>)[name] = value;
-    await teams.save(p);
-    return reply.redirect(`/team/${slug}`, 303);
-  });
-
-  // --- a project's field, from its page, as a team's above; agents PATCH /api/projects/<slug>.
-  app.post("/project/:slug/set", async (req: Req) => {
-    const slug = req.params.slug;
-    if (!(await projects.exists(slug))) throw new HttpError(404, "That project is gone.");
-    const p = await projects.load(slug);
-    const name = field(req, "field", null);
-    let value: string | null = field(req, "value");
-    if (name === "status") {
-      if (!projects.STATUSES.includes(value)) throw new HttpError(422, `status cannot be ${value}`);
-    } else if (name === "title") {
-      value = words(value);
-      if (!value) throw new HttpError(422, "A title cannot be empty.");
-    } else if (name === "body") value = value.replace(/\r\n/g, "\n");
-    else if (name === "team") {
-      value = value ? await teams.resolve(value) ?? fail(`No team ${value}.`) : null;
-    } else if (name === "start" || name === "target") {
-      value = value ? periods.parse(value) : null;
-      if (field(req, "value") && !value) throw new HttpError(422, `“${field(req, "value")}” is no date: try May 2027, Q4 or 20/05/2027.`);
-    } else throw new HttpError(422, `No field ${name}.`);
-    (p as unknown as Record<string, string | null>)[name] = value;
-    await projects.save(p);
-    return { ok: true };
-  });
-
-  // A project's update, posted from its Activity's composer, which takes the place of its draft; and the draft thrown away.
-  app.post("/project/:slug/update", async (req: Req) => {
-    if (!(await projects.exists(req.params.slug))) throw new HttpError(404, "That project is gone.");
-    const health = field(req, "health"), body = field(req, "body").replace(/\r\n/g, "\n").trim();
-    if (!updates.HEALTHS.includes(health)) throw new HttpError(422, `health cannot be ${health}`);
-    if (!body) throw new HttpError(422, "Write the update first.");
-    return updates.post(req.params.slug, health, body);
-  });
-
-  app.post("/project/:slug/draft/discard", async (req: Req) => {
-    await updates.discard(req.params.slug);
-    return { ok: true };
-  });
-
-  // A project's milestones, from its page: a new one, a field of one or its place (position), and a delete.
-  app.post("/project/:slug/milestones", async (req: Req) => {
-    if (!(await projects.exists(req.params.slug))) throw new HttpError(404, "That project is gone.");
-    const title = words(field(req, "title"));
-    if (!title) throw new HttpError(422, "A milestone needs a name.");
-    return projects.addMilestone(req.params.slug, title, null);
-  });
-
-  app.post("/project/:slug/milestone/:id/set", async (req: FastifyRequest<{ Params: { slug: string; id: string } }>) => {
-    const m = await projects.milestone(req.params.id);
-    if (!m || m.project !== req.params.slug) throw new HttpError(404, "That milestone is gone.");
-    const name = field(req as Req, "field", null), value = field(req as Req, "value");
-    if (name === "title") {
-      if (!words(value)) throw new HttpError(422, "A name cannot be empty.");
-      m.title = words(value);
-    } else if (name === "body") m.body = value.replace(/\r\n/g, "\n");
-    else if (name === "target") {
-      m.target = value ? periods.parse(value) : null;
-      if (value && !m.target) throw new HttpError(422, `“${value}” is no date: try May 2027, Q4 or 20/05/2027.`);
-    } else if (name === "position") {
-      await projects.moveMilestone(m, Number(value));
-      return { ok: true };
-    } else throw new HttpError(422, `No field ${name}.`);
-    await projects.saveMilestone(m);
-    return { ok: true };
-  });
-
-  app.post("/project/:slug/milestone/:id/delete", async (req: FastifyRequest<{ Params: { slug: string; id: string } }>) => {
-    const m = await projects.milestone(req.params.id);
-    if (!m || m.project !== req.params.slug) throw new HttpError(404, "That milestone is gone.");
-    await projects.deleteMilestone(m);
     return { ok: true };
   });
 

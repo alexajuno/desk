@@ -240,13 +240,14 @@ const at = (id: string) => where.get(id) ?? socketOf(current());
 // their meaning (~/projects/pool's README), so that a change in how desk works changes no rule of the pool's: on 15 Nov
 // desk's new chats became plain, and the priority desk then named for them kept the user's new chat in the pool's line.
 // by=user when the user's own message starts it, its kind (an agent's name, issue or chat), its agent, its issue and
-// team, and the labels the user or an agent put on its chat (chats.ts, setLabels); the host adds the chat's session.
+// team, its project tag under the name the pool's rules have matched since teams (tags.ts), and the labels the user or an
+// agent put on its chat (chats.ts, setLabels); the host adds the chat's session.
 async function leaseOf(o: StartOptions, byUser: boolean): Promise<Record<string, string>> {
   const chat = o.id ? (await import("./chats.ts")).chatOfSession(o.id) : null;
   const issue = chat?.issue ? await (await import("./issues.ts")).load(chat.issue).catch(() => null) : null;
   const agent = chat?.agent ?? o.agent;
   const facts: Record<string, string | undefined> = { kind: agent ?? (issue ? "issue" : "chat"), by: byUser ? "user" : undefined, agent,
-    issue: issue?.slug, team: issue?.team ?? undefined };
+    issue: issue?.slug, team: issue?.tags?.project };
   return { ...chat?.labels, ...Object.fromEntries(Object.entries(facts).flatMap(([k, v]) => (v ? [[k, label(v)]] : []))) };
 }
 

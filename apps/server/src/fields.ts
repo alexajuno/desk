@@ -2,22 +2,17 @@
 // which its box takes typed as `key:value`, as state:done. They are named here alone: searchPage filters by them, and
 // the box suggests them as you type, from /api/page/search/fields ("it should be whatever filterable right, from
 // fields?", the user, 1 Nov). A field holds one of a set of values, a date or a number. A set's values come with the
-// label and icon desk shows them with, those from desk's data, such as teams and folders, as they are now; "none" is a
+// label and icon desk shows them with, those from desk's data, such as project tags and folders, as they are now; "none" is a
 // set field left empty. Title and body stay plain words, and the fields only desk reads, such as the landing steps,
 // are left out. A chat's issue's fields are its own under `issue.`, as issue.state, since a chat has a state of its own.
 import * as store from "./issues.ts";
 import type { Issue } from "./issues.ts";
 import * as periods from "./periods.ts";
-import * as projects from "./projects.ts";
-import type { Milestone, Project } from "./projects.ts";
 import * as roster from "./roster.ts";
 import * as sessions from "./sessions.ts";
-import * as teams from "./teams.ts";
-import type { Team } from "./teams.ts";
-import * as updates from "./updates.ts";
 import { folderName } from "./views.ts";
 
-export const KINDS = ["chats", "issues", "projects", "teams", "milestones"] as const;
+export const KINDS = ["chats", "issues"] as const;
 export type Kind = (typeof KINDS)[number];
 export type Type = "set" | "date" | "number";
 export interface Value { value: string; label: string; icon: string | null }
@@ -26,16 +21,13 @@ export interface Field { name: string; type: Type; values: Value[] }
 // time or a period, such as 2026-Q4), null when none; a number.
 export type Row = Record<string, string | number | null>;
 
-// Each kind's fields, by name with their type, in the order the box suggests them; a chat's issue's after its own.
-const ISSUE: Record<string, Type> = { state: "set", priority: "set", team: "set", project: "set", milestone: "set",
-  parent: "set", folder: "set", due: "date", created: "date" };
+// Each kind's fields, by name with their type, in the order the box suggests them; a chat's issue's after its own. An
+// issue's project is its project tag (tags.ts).
+const ISSUE: Record<string, Type> = { state: "set", priority: "set", project: "set", parent: "set", folder: "set", due: "date", created: "date" };
 const its = <T>(of: Record<string, T>) => Object.fromEntries(Object.entries(of).map(([name, v]) => [`issue.${name}`, v]));
 export const TYPES: Record<Kind, Record<string, Type>> = {
   chats: { state: "set", agent: "set", folder: "set", created: "date", updated: "date", issue: "set", ...its(ISSUE) },
   issues: ISSUE,
-  projects: { status: "set", health: "set", team: "set", start: "date", target: "date", created: "date" },
-  teams: { state: "set", created: "date" },
-  milestones: { project: "set", progress: "number", target: "date", created: "date" },
 };
 
 const CHAT_STATES: Record<string, string> = { working: "Working", waiting: "Waiting for you", open: "Open", closed: "Closed" };
@@ -43,8 +35,8 @@ const CHAT_STATES: Record<string, string> = { working: "Working", waiting: "Wait
 const word = (v: string | null | undefined) => v || "none";
 
 export const issueRow = (i: Issue): Row => ({
-  state: i.state, priority: i.priority, team: word(i.team), project: word(i.project),
-  milestone: word(i.milestone), parent: word(i.parent), folder: folderName(i.folder), due: i.due, created: i.created,
+  state: i.state, priority: i.priority, project: word(i.tags?.project), parent: word(i.parent), folder: folderName(i.folder),
+  due: i.due, created: i.created,
 });
 
 // A chat as sessions.rows() lists it, with its issue's fields after its own.
@@ -56,17 +48,10 @@ export function chatRow(c: sessions.Found): Row {
   return row;
 }
 
-export const projectRow = (p: Project, health: updates.Health): Row => ({
-  status: p.status, health: health.state, team: word(p.team), start: p.start, target: p.target, created: p.created,
-});
-export const teamRow = (t: Team): Row => ({ state: t.state, created: t.created });
-// A milestone with its progress in percent (projects.milestoneProgress).
-export const milestoneRow = (m: Milestone & { progress: number }): Row => ({ project: m.project, progress: m.progress, target: m.target, created: m.created });
-
 // Each kind's fields, each set with its values: the fixed ones in desk's order, and those from desk's data the most used
 // first, the first 50 (a chat's issue alone has hundreds), then "none".
 export async function fields(): Promise<Record<Kind, Field[]>> {
-  const all = [...(await store.loadAll()).values()], everyTeam = await teams.loadAll(), everyProject = await projects.loadAll();
+  const all = [...(await store.loadAll()).values()];
   const { found: chats } = await sessions.rows();
   // A set's values, with "none" last where a thing may have none: its own, as No priority, or else No <field>.
   const set = (name: string, values: Value[], empty = true): Value[] =>
@@ -75,17 +60,12 @@ export async function fields(): Promise<Record<Kind, Field[]>> {
   // The values things hold, the most held first, then in the things' order, each with its title where it has one.
   const used = (held: string[], titleOf: (v: string) => string | undefined, icon: string) =>
     [...Map.groupBy(held.filter((v) => v !== "none"), (v) => v)].sort((a, b) => b[1].length - a[1].length).slice(0, 50).map(([v]) => ({ value: v, label: titleOf(v) ?? v, icon }));
-  const byTeam = [...everyTeam.values()].sort((a, b) => Number(a.state === "archived") - Number(b.state === "archived"))
-    .map((t) => ({ value: t.slug, label: t.title, icon: "glyph-team" }));
-  const byProject = [...everyProject.values()].map((p) => ({ value: p.slug, label: p.title, icon: `project-${p.status}` }));
   const issueTitle = (slug: string) => all.find((i) => i.slug === slug)?.title;
 
   const issueValues: Record<string, Value[]> = {
     state: set("state", named(store.STATES, store.STATE_NAMES, (v) => `state-${v}`), false),
     priority: set("priority", named(store.PRIORITIES, store.PRIORITY_NAMES, (v) => `priority-${v}`), false),
-    team: set("team", byTeam),
-    project: set("project", byProject),
-    milestone: set("milestone", (await projects.allMilestones()).map((m) => ({ value: m.id, label: m.title, icon: "glyph-milestone" }))),
+    project: set("project", used(all.flatMap((i) => (i.tags?.project ? [i.tags.project] : [])), () => undefined, "glyph-label")),
     parent: set("parent", used(all.flatMap((i) => (i.parent ? [i.parent] : [])), issueTitle, "glyph-parent")),
     folder: set("folder", used(all.map((i) => folderName(i.folder)), () => undefined, "glyph-folder")),
   };
@@ -98,13 +78,6 @@ export async function fields(): Promise<Record<Kind, Field[]>> {
       ...its(issueValues),
     },
     issues: issueValues,
-    projects: {
-      status: set("status", named(projects.STATUSES, projects.STATUS_NAMES, (v) => `project-${v}`), false),
-      health: set("health", [...named(updates.HEALTHS, updates.HEALTH_NAMES, (v) => `health-${v}`), { value: "none", label: "No updates", icon: "glyph-none" }]),
-      team: set("team", byTeam),
-    },
-    teams: { state: set("state", named(teams.STATES, { active: "Active", archived: "Archived" }, () => null), false) },
-    milestones: { project: set("project", byProject, false) },
   };
   return Object.fromEntries(KINDS.map((k) => [k, Object.entries(TYPES[k]).map(([name, type]) => ({ name, type, values: values[k][name] ?? [] }))])) as Record<Kind, Field[]>;
 }

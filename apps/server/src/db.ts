@@ -14,9 +14,10 @@
 // a drop takes every row again. Reads go through sql().
 //
 // The tables are the record of desk's state ("you should find whatever represent state, should be in db", the user, 19
-// Oct): issues, teams and projects, the Inbox, the trash, pins, each session's model, settings and the test desks.
-// An issue, a team and a project live in their rows alone: no file holds a copy of them ("issue.md and team.md and
-// whatever markdown files. to db", the user, 8 Nov).
+// Oct): issues, the Inbox, the trash, pins, each session's model, settings and the test desks. An issue lives in its row
+// alone: no file holds a copy of it ("issue.md and team.md and whatever markdown files. to db", the user, 8 Nov). Teams,
+// projects, their milestones and updates left desk for an issue's tags on 17 Nov (tags.ts): their tables, and an issue's
+// team, project and milestone, stay as they were then, read by nothing.
 import { randomUUID } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
@@ -36,11 +37,7 @@ export interface Db {
 // The tables the app holds, each with its key, the columns it is not sent (a description stays on the server) and which
 // rows it holds, when not all: a deleted issue is not the app's.
 const HELD: Record<string, { key: string; hidden: string[]; live?: string }> = {
-  issues: { key: "slug", hidden: ["body", "updated", "deleted_at"], live: "deleted_at is null" },
-  teams: { key: "slug", hidden: ["body"] },
-  projects: { key: "slug", hidden: ["body"] },
-  milestones: { key: "id", hidden: [] },
-  activity: { key: "id", hidden: [] },
+  issues: { key: "slug", hidden: ["body", "updated", "deleted_at", "team", "project", "milestone"], live: "deleted_at is null" },
   chats: { key: "id", hidden: ["folder", "cwd", "seen"] }, // threads: shown since 3 Nov, for Claude's draft on one (YourReply.tsx)
   inbox: { key: "id", hidden: [] },
   replies: { key: "id", hidden: [] },
@@ -58,7 +55,7 @@ create table if not exists issues (
   state text not null default 'backlog',
   parent text,
   team text,
-  project text, -- Linear's, since 20 Oct (projects.ts), as its team is what its project was before
+  project text, -- Linear's, from 20 Oct to 17 Nov, as its team is what its project was before
   milestone text,
   due text, -- a day, 2026-11-08: its due date, Linear's
   tags json, -- {key: value}, as {"project": "muse"} (tags.ts)
@@ -88,7 +85,7 @@ create table if not exists steps ( -- an issue's steps, one row each, which its 
   body text -- what its session drew on it, its diagram and words, as Markdown
 );
 create index if not exists steps_issue on steps (issue);
-create table if not exists teams ( -- teams.ts: desk's projects until 20 Oct
+create table if not exists teams ( -- desk's projects until 20 Oct, then Linear's teams until 17 Nov
   slug text primary key,
   title text not null,
   state text not null default 'active',
@@ -96,7 +93,7 @@ create table if not exists teams ( -- teams.ts: desk's projects until 20 Oct
   aliases text not null default '', -- the slugs it had before a rename, space-separated, which still lead to it
   body text not null default ''
 );
-create table if not exists projects ( -- projects.ts: Linear's, which finish, since 20 Oct
+create table if not exists projects ( -- Linear's, which finish, from 20 Oct to 17 Nov
   slug text primary key,
   title text not null,
   team text,
@@ -106,7 +103,7 @@ create table if not exists projects ( -- projects.ts: Linear's, which finish, si
   created text not null,
   body text not null default ''
 );
-create table if not exists milestones ( -- projects.ts: a project's stages, Linear's, in the order of sort
+create table if not exists milestones ( -- a project's stages, Linear's, in the order of sort
   id text primary key,
   project text not null,
   title text not null,
@@ -115,7 +112,7 @@ create table if not exists milestones ( -- projects.ts: a project's stages, Line
   sort double precision not null,
   created text not null
 );
-create table if not exists activity ( -- updates.ts: each project's updates, its draft, and the changes to it
+create table if not exists activity ( -- each project's updates, its draft, and the changes to it
   id text primary key,
   project text not null,
   kind text not null, -- update, draft or change

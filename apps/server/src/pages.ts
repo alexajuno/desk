@@ -17,19 +17,14 @@ import * as live_ from "./live.ts";
 import * as notices from "./notices.ts";
 import * as periods from "./periods.ts";
 import * as pins from "./pins.ts";
-import * as projects from "./projects.ts";
 import * as reviews from "./reviews.ts";
-import type { Project } from "./projects.ts";
 import { picturesText, toHtml, toHtmlWithToc } from "./render.ts";
 import * as steps from "./steps.ts";
 import * as roster from "./roster.ts";
-import { findScored, findThings, markRanges, type Found } from "./search.ts";
+import { findScored, markRanges } from "./search.ts";
 import * as sessions from "./sessions.ts";
-import * as teams from "./teams.ts";
 import * as threads from "./threads.ts";
-import type { Team } from "./teams.ts";
 import * as turns from "./turns.ts";
-import * as updates from "./updates.ts";
 import * as views from "./views.ts";
 import * as wakes from "./wakes.ts";
 import { nearDay, parseLocal, shortDate, waited } from "./when.ts";
@@ -361,7 +356,7 @@ function chatsNow(all: Map<string, Issue>) {
 
 export function issueJson(i: Issue) {
   return {
-    slug: i.slug, title: i.title, state: i.state, priority: i.priority, parent: i.parent, team: i.team, project: i.project, milestone: i.milestone, due: i.due, tags: i.tags ?? {}, folder: i.folder,
+    slug: i.slug, title: i.title, state: i.state, priority: i.priority, parent: i.parent, due: i.due, tags: i.tags ?? {}, folder: i.folder,
     link: i.link, session: sessionOf(i), waiting_on: i.waiting_on, waiting_since: i.waiting_since,
     waiting_since_short: shortDate(i.waiting_since), waited: i.state === "waiting" ? waited(i.waiting_since) : "",
     created: i.created, created_short: shortDate(i.created),
@@ -436,9 +431,6 @@ export async function issuePageJson(all: Map<string, Issue>, slug: string) {
   const direct = store.children(all, slug);
   const session = await agents.shownRow(sessionOf(i));
   const result = store.result(i);
-  const everyTeam = await teams.loadAll(), everyProject = await projects.loadAll();
-  const team = i.team ? everyTeam.get(i.team) ?? null : null;
-  const project = i.project ? everyProject.get(i.project) ?? null : null;
   // The chat shows an older chat's card wherever it sent it, and the plan the same way, its text folded under Details
   // as the card's write-up is. Reviewing: Approve shows, with the steps it runs.
   const reviewing = land.approvable(i) && !working(i);
@@ -447,9 +439,6 @@ export async function issuePageJson(all: Map<string, Issue>, slug: string) {
   const plan = store.section(i, "Plan");
   return {
     issue: issueJson(i), body: i.body.trim(), body_html: toHtml(i.body, `/issue/${slug}/f/`), result_html: result && toHtml(result, `/issue/${slug}/f/`),
-    team: team && { slug: team.slug, title: team.title },
-    project: project && { slug: project.slug, title: project.title, status: project.status },
-    milestone: i.milestone ? (await projects.milestone(i.milestone))?.title ?? null : null,
     trail: trail.map((t) => ({ slug: t.slug, title: t.title })),
     kids: treeJson(kidsOf(slug), kidsOf),
     progress: [direct.filter((k) => k.state === "done").length, direct.filter((k) => k.state !== "dropped").length],
@@ -492,7 +481,7 @@ function unasked(chat: chats.Chat): boolean {
 // The sidebar's parts that no table the app holds says, and where each open issue's session stands (live, which its
 // Properties say): sync.ts sends it to the app whenever it changed. The app works out the rest from the rows it holds, the
 // Inbox's count and its dots from the Inbox's rows (inbox.ts); old, for a tab still on the app from before 19 Oct,
-// adds what that app read here: the count, Triage and the teams, which it calls projects.
+// adds what that app read here: the count and Triage.
 export async function framePage(old = false, all?: Map<string, Issue>) {
   all = await advance(all ?? (await store.shown())); // moves the issues on first
   await notifications(all); // and writes what the Inbox's rows say now
@@ -502,12 +491,10 @@ export async function framePage(old = false, all?: Map<string, Issue>) {
     ...(old ? {
       inbox: inbox.unreadCount(),
       triage: [], // Triage left on 16 Nov
-      projects: [...(await teams.loadAll()).values()].filter((t) => t.state === "active").sort(byCreated).map((t) => ({ slug: t.slug, title: t.title })),
     } : {}),
   };
 }
 
-const byCreated = (a: { created: string }, b: { created: string }) => (a.created < b.created ? -1 : a.created > b.created ? 1 : 0);
 
 export async function issuePage(slug: string) {
   const all = await advance(await store.shown()); // moves it on first, as the page does
@@ -543,8 +530,7 @@ export async function changedFilePage(slug: string, commit: string, path: string
 }
 
 // A list's groups, chips and view. A group's + opens the new issue panel with what the group says, where the panel can
-// take it: its priority, its team, or Backlog, and with what the page adds (add), such as a team's page its team. No
-// add, no +.
+// take it: its priority, its tag, or Backlog, and with what the page adds (add). No add, no +.
 // On a board, a card's sub-issues read as done of all, as Linear's do.
 function listingJson(listing: views.Listing, path: string, add: Record<string, unknown> | null, all?: Map<string, Issue>) {
   const v = listing.view, data = views.data(listing);
@@ -560,10 +546,9 @@ function listingJson(listing: views.Listing, path: string, add: Record<string, u
   const groups = listing.groups.map((g) => {
     let preset: unknown = null;
     if (add && v.group !== "none") {
-      const own = ({
+      const tag = v.group.startsWith("tag.") && g.value !== "none" ? { tags: { [v.group.slice(4)]: g.value } } : null;
+      const own = tag ?? ({
         priority: { priority: g.value }, status: g.value === "backlog" ? { state: g.value } : null,
-        team: g.value !== "none" ? { team: g.value, teamTitle: g.label } : null,
-        project: g.value !== "none" ? { project: g.value, projectTitle: g.label } : null,
       } as Record<string, object | null>)[v.group] ?? null;
       preset = own && { ...own, ...add };
     }
@@ -579,35 +564,10 @@ function listingJson(listing: views.Listing, path: string, add: Record<string, u
 
 // The Issues tabs: All issues at /issues, Active and Backlog under it.
 export const TABS = ["active", "backlog"];
-// My issues and its tabs at /issues, or a team's Issues and the same tabs at /team/<slug>/all, active and backlog, as
-// Linear's team Issues (team): only its issues, and a group's + files a new one in it.
-export async function issuesPage(tab: string, query: string, team = "") {
+export async function issuesPage(tab: string, query: string) {
   const all = await store.loadAll();
-  const t = team ? await loadTeam(team) : null;
-  const listing = views.build(views.parse(tab || "issues", query), [...all.values()].filter((i) => !t || i.team === t.slug), all, await named());
-  const path = t ? `/team/${t.slug}/${tab || "all"}` : tab ? `/issues/${tab}` : "/issues";
-  return { ...listingJson(listing, path, t ? { team: t.slug, teamTitle: t.title } : {}, all), team: t && { slug: t.slug, title: t.title } };
-}
-
-// A team by its slug, or by one it had before a rename (teams.resolve): its page answers as the team's, which the app
-// moves to its address.
-async function loadTeam(slug: string) {
-  const found = await teams.resolve(slug);
-  if (!found) throw new HttpError(404, "That team is gone.");
-  return teams.load(found);
-}
-
-// The names a list's chips and groups show for a team's or a project's slug.
-const named = async (milestones: projects.Milestone[] = []): Promise<views.Named> =>
-  ({ team: await teams.loadAll(), project: await projects.loadAll(), milestone: new Map(milestones.map((m) => [m.id, m])) });
-
-// A team's own page, its settings as Linear keeps them: its name, its description and whether it is archived. Its issues
-// and its projects have pages of their own under it, as Linear's team has.
-export async function teamPage(slug: string) {
-  const t = await loadTeam(slug);
-  const feed = (await updates.activityOf(updates.teamKey(t.slug))).filter((e) => e.kind !== "change")
-    .map((e) => ({ id: e.id, kind: e.kind, health: e.health, at_short: shortDate(e.at), body_html: toHtml(e.body) }));
-  return { team: { slug: t.slug, title: t.title, state: t.state, body: t.body, body_html: toHtml(t.body) }, updates: feed };
+  const listing = views.build(views.parse(tab || "issues", query), [...all.values()], all);
+  return listingJson(listing, tab ? `/issues/${tab}` : "/issues", {}, all);
 }
 
 // An agent's page (/agent/<name>): who it is, its chats with no issue, the one at work first and then the one that moved
@@ -627,64 +587,6 @@ export async function agentPage(name: string) {
   };
 }
 
-export async function teamsPage() {
-  const everyone = [...(await teams.loadAll()).values()].sort((a, b) => Number(a.state !== "active") - Number(b.state !== "active") || byCreated(a, b));
-  const all = await store.loadAll();
-  return everyone.map((t) => ({ slug: t.slug, title: t.title, state: t.state, created_short: shortDate(t.created),
-    open: teams.issuesOf(all, t.slug).filter((i) => !CLOSED.has(i.state)).length }));
-}
-
-// A project as its page and its row in Projects show it (projects.ts): its dates in words, whether its target date
-// passed, which shows red as Linear's does, and its progress in whole percent.
-function projectJson(p: Project, all: Map<string, Issue>, everyTeam: Map<string, Team>, activity: updates.Entry[]) {
-  const mine = projects.issuesOf(all, p.slug), h = updates.healthOf(activity);
-  return {
-    health: { state: h.state, label: h.label, posted: h.at && shortDate(h.at) },
-    slug: p.slug, title: p.title, team: p.team, team_title: p.team ? everyTeam.get(p.team)?.title ?? p.team : null, status: p.status,
-    start: p.start, start_label: periods.label(p.start), target: p.target, target_label: periods.label(p.target),
-    late: !projects.CLOSED.has(p.status) && periods.passed(p.target), created: p.created,
-    issues: mine.length, progress: Math.round(projects.progress(mine) * 100),
-  };
-}
-
-export async function projectPage(slug: string, query: string) {
-  if (!(await projects.exists(slug))) throw new HttpError(404, "That project is gone.");
-  const p = await projects.load(slug), all = await store.loadAll(), milestones = await projects.milestonesOf(slug);
-  const activity = await updates.activityOf(slug);
-  const listing = views.build(views.parse("project", query), projects.issuesOf(all, slug), all, await named(milestones));
-  return {
-    project: { ...projectJson(p, all, await teams.loadAll(), activity), body: p.body, body_html: toHtml(p.body) },
-    activity: activity.map((e) => ({ ...e, at_short: shortDate(e.at), month: monthOf(e.at), body_html: e.body ? toHtml(e.body) : "",
-      was_label: dateField(e.field) ? periods.label(e.was) : e.was, now_label: dateField(e.field) ? periods.label(e.now) : e.now })),
-    since: sinceLast(activity, Math.round(projects.progress(projects.issuesOf(all, slug)) * 100)),
-    milestones: projects.milestoneProgress(milestones, projects.issuesOf(all, slug)).map((m) => ({ id: m.id, title: m.title, body: m.body,
-      target: m.target, target_label: periods.label(m.target), late: m.progress < 100 && periods.passed(m.target), issues: m.issues,
-      progress: m.progress, current: m.current })),
-    list: listingJson(listing, `/project/${slug}/issues`, { project: p.slug, projectTitle: p.title, ...(p.team ? { team: p.team } : {}) }),
-  };
-}
-
-// Linear's Projects list: every project, or a team's (team), grouped by status in the order its menu lists them, the oldest
-// first in each.
-export async function projectsPage(team = "") {
-  const all = await store.loadAll(), everyTeam = await teams.loadAll();
-  if (team) team = (await loadTeam(team)).slug;
-  const everyone = [...(await projects.loadAll()).values()].filter((p) => !team || p.team === team).sort((a, b) => byCreated(a, b));
-  return Promise.all(projects.STATUSES.map(async (status) => ({ status, label: projects.STATUS_NAMES[status],
-    items: await Promise.all(everyone.filter((p) => p.status === status).map(async (p) => projectJson(p, all, everyTeam, await updates.activityOf(p.slug)))) })))
-    .then((groups) => groups.filter((g) => g.items.length));
-}
-
-const dateField = (field: string | null) => field === "start" || field === "target";
-const monthOf = (iso: string) => new Date(iso.replace(" ", "T")).toLocaleString("en-US", { month: "long", year: "numeric" });
-
-// What the composer shows under a new update, as Linear's progress report: the project's progress since its last update,
-// and when that was.
-function sinceLast(activity: updates.Entry[], progress: number) {
-  const last = activity.find((e) => e.kind === "update");
-  return { from: last?.progress ?? 0, to: progress, since: last ? shortDate(last.at) : null };
-}
-
 // What the Inbox's ⋯ menu, U and Backspace do (/api/inbox/read and /api/inbox/delete): rows read or unread, or deleted,
 // by their ids. With none given, every row the Inbox may list: read marks the unread ones, and delete with onlyRead
 // only those already read, as Linear's Delete all read.
@@ -693,24 +595,19 @@ export function markRows(act: "read" | "unread" | "delete", ids: string[] | null
   return inbox.mark(act, ids ?? every.map((r) => r.id));
 }
 
-// Search's hits, as its box lists them: a group per kind, Chats, Issues, Projects, Teams and Milestones (the app adds
-// Settings), each with how many it found. All holds each kind's best 5 ("a group per kind, Chats first, best 5 each",
+// Search's hits, as its box lists them: a group per kind, Chats and Issues (the app adds Settings), each with how many it found. All holds each kind's best 5 ("a group per kind, Chats first, best 5 each",
 // step 1.5), and a kind's tab its whole list, the first 100. Each kind reads what was typed as its own filters and words
 // (fields.ts): state:done keeps the done issues, and a field it lacks is words, or in All leaves it out (step 1.3).
 // Before anything is typed, each kind lists what is live in it (step 1.4), All only the chats: the chats in progress then
-// the newest, open issues the last moved first, projects In Progress, active teams, and each started project's current
-// milestone; with only filters, every one that answers them. In All, an issue whose chat is listed is left out of Issues,
-// since the chat's row shows it. Issues, projects, teams and milestones come best match first.
+// the newest, open issues the last moved first; with only filters, every one that answers them. In All, an issue whose
+// chat is listed is left out of Issues, since the chat's row shows it. Issues come best match first.
 export async function searchPage(q: string, kind = "") {
-  const all = await store.loadAll(), everyTeam = await teams.loadAll(), everyProject = await projects.loadAll(), now = new Date();
+  const all = await store.loadAll(), now = new Date();
   const read = Object.fromEntries(fields.KINDS.map((k) => [k, fields.read(q, k)])) as Record<fields.Kind, fields.Read>;
   const kept = (k: fields.Kind, row: fields.Row) => (!!kind || !read[k].foreign.length) && fields.passes(row, read[k].filters, k, now);
   // Whether the kind was given words to find, and whether it lists only what is live, with neither words nor filters.
   const words = (k: fields.Kind) => /\S/.test(read[k].words), live = (k: fields.Kind) => !words(k) && !read[k].filters.length;
-  const teamOf = (slug: string | null) => (slug ? { slug, title: everyTeam.get(slug)?.title ?? slug } : null);
   const limit = (k: string) => (kind ? (kind === k ? 100 : 0) : /\S/.test(q) ? 5 : k === "chats" ? 100 : 0);
-  // What is listed before anything is typed, as a search finds it, with nothing marked.
-  const asListed = <T extends { title: string }>(things: T[]): [number, Found<T>][] => things.map((thing) => [0, { thing, title: markRanges(thing.title), snippet: "" }]);
 
   const chats = await sessions.search(read.chats.words, (r) => kept("chats", fields.chatRow(r)), limit("chats"));
   const chatHits = chats.hits.map((c) => ({ kind: "chat", key: `chat/${c.id}`, session: c.id, title: markRanges(c.title, c.marks),
@@ -724,39 +621,11 @@ export async function searchPage(q: string, kind = "") {
     issues = issues.sort((a, b) => moved.get(b.issue.slug)! - moved.get(a.issue.slug)!);
   }
   const issueHits = issues.filter((h) => !shown.has(h.issue.slug)).slice(0, limit("issues"))
-    .map(({ issue, title, snippet }) => ({ kind: "issue", key: issue.slug, title, snippet, team: teamOf(issue.team), date: shortDate(issue.created), issue: issueJson(issue) }));
-
-  const shut = (p: Project) => projects.CLOSED.has(p.status);
-  // A project's health, from its updates, only when a filter may ask for it.
-  const health = new Map(read.projects.filters.length ? await Promise.all([...everyProject.keys()].map(async (slug) => [slug, updates.healthOf(await updates.activityOf(slug))] as const)) : []);
-  const found = (words("projects") ? findThings(everyProject.values(), read.projects.words, (p) => [p.title, p.body], shut)
-    : asListed([...everyProject.values()].filter((p) => !live("projects") || p.status === "started").sort((a, b) => b.created.localeCompare(a.created))))
-    .filter(([, h]) => kept("projects", fields.projectRow(h.thing, health.get(h.thing.slug) ?? updates.healthOf([]))));
-  const projectHits = found.slice(0, limit("projects")).map(([, { thing: p, title, snippet }]) => ({ kind: "project", key: `project/${p.slug}`, title, snippet,
-    team: teamOf(p.team), date: shortDate(p.created), project: { slug: p.slug, status: p.status, progress: Math.round(projects.progress(projects.issuesOf(all, p.slug)) * 100) } }));
-
-  const archived = (t: Team) => t.state === "archived";
-  const teamsFound = (words("teams") ? findThings(everyTeam.values(), read.teams.words, (t) => [t.title, t.body], archived)
-    : asListed([...everyTeam.values()].filter((t) => !live("teams") || !archived(t)))).filter(([, h]) => kept("teams", fields.teamRow(h.thing)));
-  const teamHits = teamsFound.slice(0, limit("teams")).map(([, { thing: t, title, snippet }]) => ({ kind: "team", key: `team/${t.slug}`, title, snippet,
-    team: { slug: t.slug, title: t.title }, state: t.state, open: [...all.values()].filter((i) => i.team === t.slug && !CLOSED.has(i.state)).length }));
-
-  const byProject = Map.groupBy(await projects.allMilestones(), (m) => m.project);
-  const everyMilestone = [...everyProject.values()].flatMap((p) =>
-    projects.milestoneProgress(byProject.get(p.slug) ?? [], projects.issuesOf(all, p.slug)).map((m) => ({ ...m, of: p })));
-  const done = (m: (typeof everyMilestone)[number]) => m.progress === 100;
-  const milestonesFound = (words("milestones") ? findThings(everyMilestone, read.milestones.words, (m) => [m.title, m.body], done)
-    : asListed(everyMilestone.filter((m) => !live("milestones") || (m.current && m.of.status === "started")))).filter(([, h]) => kept("milestones", fields.milestoneRow(h.thing)));
-  const milestoneHits = milestonesFound.slice(0, limit("milestones")).map(([, { thing: m, title, snippet }]) => ({ kind: "milestone", key: `milestone/${m.id}`,
-    title, snippet, team: teamOf(m.of.team), project: { slug: m.of.slug, title: m.of.title },
-    milestone: { id: m.id, target: m.target, target_label: periods.label(m.target), progress: m.progress, current: m.current } }));
+    .map(({ issue, title, snippet }) => ({ kind: "issue", key: issue.slug, title, snippet, date: shortDate(issue.created), issue: issueJson(issue) }));
 
   return { kinds: [
     { kind: "chats", count: chats.count, hits: chatHits },
     { kind: "issues", count: issues.length, hits: issueHits },
-    { kind: "projects", count: found.length, hits: projectHits },
-    { kind: "teams", count: teamsFound.length, hits: teamHits },
-    { kind: "milestones", count: milestonesFound.length, hits: milestoneHits },
   ] };
 }
 
