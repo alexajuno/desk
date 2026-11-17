@@ -174,6 +174,7 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
   // as its pictures load, between a scroll to its end and that scroll's own event, which then finds it far from the
   // end though nobody moved: measured alone, it stopped such a chat 888px short (31 Oct).
   const lastTop = useRef(0);
+  const atEnd = useRef(true); // where the last scroll left the view, which a message you send reads (below)
   const onScroll = () => {
     const el = scroller.current!;
     if (rising(el)) stuck.current = false; // J, K, Ctrl U and the rest, up (glide.ts)
@@ -181,6 +182,7 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
     else if (el.scrollTop < lastTop.current) stuck.current = false;
     lastTop.current = el.scrollTop;
     const end = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    atEnd.current = end;
     setAway((a) => (stuck.current && end ? false : a || "quiet"));
   };
   // The pill takes the chat to its end. It jumps there, as a step's jump to its message
@@ -214,14 +216,16 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
     if (top < end) setAway("fresh");
     el.scrollTo({ top: Math.max(el.scrollTop, Math.min(end, top)) });
   };
-  // A message you send takes the view down to it, wherever you were reading, since what Claude does first is read next
-  // ("after user typing a message, the screen should move down under that new msg", the user, 17 Nov); follow then
-  // holds it at your message as the reply comes. The list may not have drawn it yet, so the jump is to the end.
+  // A message you send from the end takes the view down to it, since what Claude does first is read next; sent while
+  // reading further up, it leaves you there ("i only wanna jump if i read at the bottom already and i just typed the
+  // msg", the user, 17 Nov). Follow then holds it at your message as the reply comes. The list may not have drawn it
+  // yet, so the jump is to the end.
   const sentKey = s.pending.at(-1)?.key;
   const seen = useRef(new Set(s.pending.map((p) => p.key)));
   useLayoutEffect(() => {
     if (!sentKey || seen.current.has(sentKey)) return;
     seen.current.add(sentKey);
+    if (!atEnd.current) return;
     const el = scroller.current!;
     halt();
     stuck.current = true;
@@ -238,7 +242,11 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
   // with the window.
   useEffect(() => {
     const el = scroller.current!;
-    const keep = new ResizeObserver(follow);
+    // A reply that grows under a view held still moves the end away with no scroll, so each change in size checks it too.
+    const keep = new ResizeObserver(() => {
+      follow();
+      atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    });
     keep.observe(el);
     keep.observe(el.firstElementChild!); // the conversation itself, as words stream and steps unfold
     keep.observe(el.lastElementChild!); // the foot: the composer and any question card
