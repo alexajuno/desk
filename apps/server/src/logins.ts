@@ -15,7 +15,7 @@ export interface Ended {
 const NAME = "login ended ";
 const ended = new Map<Source, Ended>();
 
-// What the Inbox hears when one ends or holds again: server.ts tells the apps, whose frame writes the rows again.
+// What the Inbox hears when one ends or holds again: main.ts tells the apps, whose frame writes the rows again.
 let changed = () => {};
 export const onChange = (fn: () => void) => { changed = fn; };
 

@@ -35,7 +35,7 @@ const KEEP_DAYS = 14;
 
 const asNotice = (r: Record<string, unknown>): Notice => ({ ...(r as unknown as Notice), at: Number(r.at) });
 
-// What the Inbox hears when a notice gets its verdict, now or later: server.ts tells the apps, whose frame writes the
+// What the Inbox hears when a notice gets its verdict, now or later: main.ts tells the apps, whose frame writes the
 // Inbox's rows again (pages.ts).
 let judged = () => {};
 export const onJudged = (fn: () => void) => { judged = fn; };

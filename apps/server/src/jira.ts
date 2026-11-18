@@ -145,7 +145,7 @@ async function remember(key: string, at: number) {
   await sql().query("insert into meta values ($1, $2) on conflict (name) do update set value = excluded.value", [meta(key), String(at)]);
 }
 
-// The tickets followed now, as thread ids; set by server.ts, so that this file reads no chat.
+// The tickets followed now, as thread ids; set by main.ts, so that this file reads no chat.
 let followed: () => Promise<string[]> = async () => [];
 export const followWith = (fn: typeof followed) => { followed = fn; };
 
