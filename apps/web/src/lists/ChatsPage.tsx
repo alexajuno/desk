@@ -18,7 +18,11 @@ import { GLYPH, PrioIcon, Ring, StateIcon, TRIANGLE } from "../ui/icons";
 import { openMenu, toggled, type MenuOptions } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { ui } from "../store/ui";
-import { useFolded } from "./parts";
+import { useLocation } from "react-router";
+import { chatListing } from "./chats";
+import { listView, setView } from "./current";
+import { CROSS, FilterBar, iconOf, Tools, useFolded } from "./parts";
+import { addressOf, hasView, lastView, remember } from "./view";
 
 // The states of an issue being worked, whose chat has no Delete: the server's chats.ts, AT_WORK.
 const AT_WORK = new Set<State>(["running", "waiting", "landing"]);
@@ -111,36 +115,55 @@ const ChatItem = observer(function ChatItem({ c, pinned }: { c: ChatRow; pinned:
   );
 });
 
-// The rows, under Linear's group headers only once something is pinned: Pinned, then Recent, each folding as an Issues
-// group does. With nothing pinned the list stands alone, since a header would only repeat the page's name.
+// The rows, under Linear's group headers, each folding as an Issues group does, with Filter and Display options in the
+// top bar (lists/chats.ts). By default they are Pinned, then Recent, with no headers until something is pinned, since a
+// header would only repeat the page's name.
 export const ChatsPage = observer(function ChatsPage() {
   useEffect(() => { document.title = "Chats · desk"; }, []);
+  const { search } = useLocation();
   const d = frame.data;
-  const groups = d ? [{ value: "pinned", label: "Pinned", rows: d.pinned }, { value: "recent", label: "Recent", rows: d.chats }].filter((g) => g.rows.length) : [];
+  const list = d && chatListing(issues, d, (!hasView(search) && lastView("/chats")) || search.slice(1));
+  const drawn = list && JSON.stringify(list.view);
+  useEffect(() => {
+    if (!list) return;
+    listView.set("/chats", list.view);
+    remember("/chats", list.view.query);
+    const address = addressOf("/chats", list.view.query, list.view.keep);
+    if (address !== location.pathname + location.search) go(address, { replace: true });
+  }, [drawn]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => listView.clear(), []);
+  const groups = list?.groups ?? [];
   const { shut, toggle } = useFolded("/chats", groups.map((g) => g.value));
-  const headed = Boolean(d?.pinned.length);
   return (
     <>
-      <Bar crumb={<span className="bar-title">Chats</span>} />
+      <Bar crumb={<span className="bar-title">Chats</span>} tools={list && <Tools view={list.view} />} />
       <div className="scroll">
-        <div className="page"><div className="issue-list">
-          {groups.map((g) => {
-            const folded = headed && shut.includes(g.value);
-            return (
-              <Fragment key={g.value}>
-                {headed && (
-                  <div className={`group${folded ? " collapsed" : ""}`} data-group={g.value}>
-                    <button className="group-toggle" type="button" aria-label="Collapse group" aria-expanded={!folded}
-                      onClick={(e) => toggle(g.value, e.altKey, e.currentTarget)}>{TRIANGLE}</button>
-                    {g.label}<span className="count">{g.rows.length}</span>
-                  </div>
-                )}
-                <ul className="tree">{g.rows.map((c) => <ChatItem key={c.session} c={c} pinned={g.value === "pinned"} />)}</ul>
-              </Fragment>
-            );
-          })}
-          {d && !groups.length && <p className="muted list-empty">No chats in hand.</p>}
-        </div></div>
+        <div className="page">
+          {list && <FilterBar list={list} />}
+          <div className="issue-list">
+            {groups.map((g) => {
+              const folded = list!.headed && shut.includes(g.value);
+              return (
+                <Fragment key={g.value}>
+                  {list!.headed && (
+                    <div className={`group${folded ? " collapsed" : ""}`} data-group={g.value}>
+                      <button className="group-toggle" type="button" aria-label="Collapse group" aria-expanded={!folded}
+                        onClick={(e) => toggle(g.value, e.altKey, e.currentTarget)}>{TRIANGLE}</button>
+                      {iconOf(g.icon)}{g.label}<span className="count">{g.rows.length}</span>
+                    </div>
+                  )}
+                  <ul className="tree">{g.rows.map((c) => <ChatItem key={c.session} c={c} pinned={list!.pinned.has(c.session)} />)}</ul>
+                </Fragment>
+              );
+            })}
+            {list && !groups.length && !list.hidden && <p className="muted list-empty">No chats in hand.</p>}
+            {list && list.hidden > 0 && (
+              <p className="filtered-out"><span>{`${list.hidden} chat${list.hidden !== 1 ? "s" : ""}`}</span> hidden by filters
+                <button className="filter-clear" type="button" onClick={() => setView(Object.fromEntries(list.chips.map((c) => [c.name, null])))}>Clear filters {CROSS}</button>
+              </p>
+            )}
+          </div>
+        </div>
       </div>
     </>
   );
