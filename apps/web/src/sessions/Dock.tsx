@@ -140,6 +140,7 @@ const ScrollParent = createContext<HTMLElement | null>(null);
 // What the scroller holds under the conversation's rows: the conversation's own padding, and the foot.
 const below = (view: HTMLElement) =>
   parseFloat(getComputedStyle(view.firstElementChild!).paddingBottom) + (view.lastElementChild as HTMLElement).offsetHeight;
+const SETTLE = 500; // ms after you send in which the view moving up is the composer emptying, not you (SessionView)
 const SAID_MARGIN = 16; // where a jump leaves your message, under the view's top (dock.css, scroll-margin-top)
 const quiet = (s: LiveSession) => !s.items.length && !s.pending.length && !s.working;
 
@@ -175,11 +176,14 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
   // end though nobody moved: measured alone, it stopped such a chat 888px short (31 Oct).
   const lastTop = useRef(0);
   const atEnd = useRef(true); // where the last scroll left the view, which a message you send reads (below)
+  const sentAt = useRef(0); // when a message you sent from the end took the view down to it
   const onScroll = () => {
     const el = scroller.current!;
     if (rising(el)) stuck.current = false; // J, K, Ctrl U and the rest, up (glide.ts)
     else if (el.scrollHeight - el.scrollTop - el.clientHeight < 80) stuck.current = true;
-    else if (el.scrollTop < lastTop.current) stuck.current = false;
+    // The composer emptying as you send a message that wrapped shrinks the foot, which pulls the view up a few px as the
+    // message comes below: that is no reader scrolling up (below).
+    else if (el.scrollTop < lastTop.current && performance.now() - sentAt.current > SETTLE) stuck.current = false;
     lastTop.current = el.scrollTop;
     const end = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
     atEnd.current = end;
@@ -227,6 +231,7 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
     seen.current.add(sentKey);
     if (!atEnd.current) return;
     const el = scroller.current!;
+    sentAt.current = performance.now();
     halt();
     stuck.current = true;
     setAway(false);
