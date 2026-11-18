@@ -1,6 +1,6 @@
 # desk as a user service, so Approve on an issue in desk's own repo can restart it on the merged code: land.ts exits the
-# process after the merge and Restart=always brings it back. Node runs the server's TypeScript as it is; main.ts installs
-# packages and server.ts builds the app whenever the commit checked out needs it.
+# process after the merge and Restart=always brings it back. Node runs the server's TypeScript as it is; land.ts runs
+# bin/build, which installs the packages and builds the app, before it exits. By hand: bin/build && systemctl --user restart desk
 #
 # Installed as a link to this file, so the unit systemd runs is the one on main (until 16 Nov it was a copy):
 #

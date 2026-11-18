@@ -42,7 +42,6 @@ await pins.open();
 await models.open();
 await turns.load(); // what each session does, as the session host last told desk
 await inbox.load();
-await web.build();
 const app = await create();
 await sync.start();
 await wakes.start(); // a followed thread's new messages wake its chat, each minute, on a test desk's made-up ones too

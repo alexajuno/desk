@@ -1,38 +1,11 @@
-// desk's app (apps/web: React, MobX, StyleX), the page behind every one of desk's addresses (ported from desk/web.py).
-//
-// desk.service runs whatever commit a landing checked out, and a test desk its session's worktree, so desk builds the
-// app itself when it starts, whenever the app's committed sources differ from the ones its last build came from. With nothing changed
-// that costs one `git rev-parse`; a build, pnpm's install check included, took 1.2 s with its store warm (16 Oct).
-import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+// desk's app (apps/web: React, MobX), the page behind every one of desk's addresses (ported from desk/web.py).
+import { createReadStream, existsSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import type { FastifyReply } from "fastify";
-import { HOME, REPO } from "./config.ts";
+import { REPO } from "./config.ts";
 import { HttpError } from "./pages.ts";
-import { run } from "./proc.ts";
 
 const DIST = join(REPO, "apps", "web", "dist");
-const STAMP = join(DIST, ".source"); // the git tree of apps/web the build in DIST was made from
-// pnpm and node come from volta, which desk.service's PATH leaves out
-const PATH = `${join(HOME, ".volta", "bin")}:${process.env.PATH ?? ""}`;
-
-// The tree apps/web has in the commit checked out: it changes exactly when the app's code does.
-const source = async () => (await run(["git", "rev-parse", "HEAD:apps/web"], { cwd: REPO })).stdout.trim();
-
-// Build the app if its sources changed since the last build. A failed build leaves the last one served, and the log
-// says why.
-export async function build() {
-  const tree = await source();
-  if (!tree || (existsSync(STAMP) && readFileSync(STAMP, "utf8") === tree)) return;
-  const env = { ...process.env, PATH };
-  for (const step of [["pnpm", "install", "--frozen-lockfile", "--prefer-offline"], ["pnpm", "build"]]) {
-    const done = await run(step, { cwd: REPO, env, timeout: 300 }).catch((error: Error) => ({ code: 1, stdout: "", stderr: String(error) }));
-    if (done.code) {
-      console.error(`Building the app failed at \`${step.join(" ")}\`:\n${(done.stdout + done.stderr).slice(-4000)}`);
-      return;
-    }
-  }
-  writeFileSync(STAMP, tree);
-}
 
 // What Python's mimetypes, which Starlette's FileResponse asks, names each kind of file desk serves.
 const TYPES: Record<string, string> = {
@@ -60,7 +33,7 @@ export function sendFile(reply: FastifyReply, path: string, cache?: string) {
 // The app's page, for any of desk's own addresses: the app draws whichever page the address names.
 export function index(reply: FastifyReply) {
   const page = join(DIST, "index.html");
-  if (!existsSync(page)) throw new HttpError(503, "The app is not built: desk builds it when it starts, and the log says why it failed.");
+  if (!existsSync(page)) throw new HttpError(503, "The app is not built: run bin/build.");
   return sendFile(reply, page, "no-cache");
 }
 

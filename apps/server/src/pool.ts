@@ -108,10 +108,13 @@ async function portFor(held: Set<number>): Promise<number> {
   for (let port = FIRST; ; port++) if (!held.has(port) && (await free(port))) return port;
 }
 
-// Start the slot's desk: desk's server from the worktree, on the copy, as a user service of its own, so that 8790's
-// restarts leave it running and stopping it ends what it started.
+// Start the slot's desk: the worktree built by its bin/build, then desk's server from it, on the copy, as a user service of
+// its own, so that 8790's restarts leave it running and stopping it ends what it started.
 async function launch(port: number, worktree: string) {
   await stop(port);
+  const built = await run([join(worktree, "bin", "build")], { cwd: worktree, timeout: 300 })
+    .catch((error: Error) => ({ code: 1, stdout: "", stderr: error.message }));
+  if (built.code) throw new Refused(`bin/build failed in ${worktree}:\n${(built.stdout + built.stderr).trim().slice(-4000)}`);
   const env = { PORT: String(port), DESK_DATA: dataOf(port), DESK_DB_FROM: dumpOf(port), DESK_ENV: "test", PATH: process.env.PATH ?? "" };
   const r = await run(["systemd-run", "--user", `--unit=${unitOf(port)}`, "--collect", "--quiet", `--working-directory=${worktree}`,
     ...Object.entries(env).map(([k, v]) => `--setenv=${k}=${v}`), process.execPath, join(worktree, "apps", "server", "src", "main.ts")]);

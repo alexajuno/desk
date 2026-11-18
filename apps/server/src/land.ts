@@ -5,7 +5,7 @@
 // worktree of its own (`claude -w`, before 15 Oct), and woke a session that gave no steps to land it: Approve now shows
 // only once the steps came (approvable). A branch is tested on a test desk of its own (pool.ts), never in the checkout
 // desk runs from, so nothing here switches a checkout off main.
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import * as agents from "./agents.ts";
 import { REPO } from "./config.ts";
 import type { Issue } from "./issues.ts";
@@ -78,7 +78,21 @@ export async function runSteps(i: Issue, steps: string[], skip: Set<number>): Pr
     if (r.code) break;
   }
   const moved = top !== null && head !== null && (await git(top, "rev-parse", "HEAD")) !== head;
-  return { ran, ok: ran.every((r) => r.skipped || r.code === 0), restart: () => (moved ? restartIfDesk(top!) : "") };
+  // desk only starts, so the code a landing brought gets its packages and its app built first, and desk restarts on it
+  // only when that passed: otherwise desk keeps running what it ran, and the failure goes to the session as a step's.
+  let built = moved;
+  if (moved) {
+    const b: Step = { step: "bin/build", skipped: false, code: null, output: "" };
+    try {
+      const out = await run([join(top!, "bin", "build")], { cwd: top!, timeout: STEP_TIMEOUT });
+      Object.assign(b, { code: out.code, output: `${out.stdout}${out.stderr}`.trim() });
+    } catch (error) {
+      Object.assign(b, { code: 1, output: (error as Error).message });
+    }
+    ran.push(b);
+    built = b.code === 0;
+  }
+  return { ran, ok: ran.every((r) => r.skipped || r.code === 0), restart: () => (built ? restartIfDesk(top!) : "") };
 }
 
 // The steps as a session's message shows them: each with how it went, and the failed one's last lines.
