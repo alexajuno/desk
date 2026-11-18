@@ -339,6 +339,8 @@ function chatsNow(all: Map<string, Issue>) {
   const row = (h: Held) => ({
     session: h.session, title: h.issue?.title ?? chatTitle(h.chat!), issue: h.issue && { slug: h.issue.slug, state: h.issue.state },
     working: turns.working(h.session),
+    // when it last moved, in ms, for Chats' Ordering by Last active
+    active: Math.max(moved(h), created(h)),
     // when it began, the order Chats lists them in, at the row's right end as an issue's date is
     created_short: shortDate(h.chat?.created ?? h.issue?.created ?? ""),
     // An agent's chat, with no issue, carries its agent's name, which the sidebar shows as a tag after its title

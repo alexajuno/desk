@@ -10,6 +10,7 @@ import { onReload } from "./ui";
 export interface ChatRow {
   session: string; title: string; issue: { slug: string; state: State } | null; working: boolean;
   created_short?: string; // when it began
+  active?: number; // when it last moved, in ms
   agent?: string; // an agent's chat with no issue: its agent
 }
 

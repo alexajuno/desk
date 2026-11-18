@@ -38,7 +38,7 @@ export interface Filter {
 
 // The words the server's views.ts reads; any of them in the address means it carries a view.
 const WORDS = new Set(["status", "priority", "project", "folder", "issue", "layout", "group", "order", "done", "subs", "reverse", "empty",
-  "type", "from", "first", "unread", "role", "kind"]);
+  "type", "from", "first", "unread", "role", "kind", "activity", "agent"]);
 export const hasView = (search: string) => [...new URLSearchParams(search).keys()].some((k) => WORDS.has(k) || k.startsWith("label.") || k.startsWith("tag."));
 
 // The words views.ts writes keep their slashes, tildes, commas and colons, as in folder=genai/api.
