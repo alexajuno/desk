@@ -17,6 +17,7 @@
 import { observer } from "mobx-react-lite";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router";
+import { Virtuoso } from "react-virtuoso";
 import { postJson } from "../api/http";
 import { go, Go } from "../app/nav";
 import { useSplash } from "../app/splash";
@@ -122,6 +123,10 @@ export const InboxPage = observer(function InboxPage() {
   useEffect(() => { if (unreadHere) void postJson("/api/inbox/read", { keys: unreadHere.split(" ") }); }, [unreadHere]);
 
   const pane = useRef<HTMLDivElement>(null);
+  // The list's rows are drawn only near the view, by react-virtuoso in the list's own scroller (18 Nov: an Inbox of 1400
+  // rows drew them all, as a chat did, Dock.tsx). J, K and Backspace step from a row to its neighbour, which stays drawn.
+  const [list, setList] = useState<HTMLDivElement | null>(null);
+  const shownRows = rows.filter((n) => (n.source && !n.session) || !n.issue || issues.bySlug.has(n.slug));
   useEffect(() => { document.title = "Inbox · desk"; }, []);
   // The open issue's pane starts at its top for each notification, and keeps its place while the same one redraws.
   useLayoutEffect(() => { pane.current?.scrollTo(0, 0); }, [open?.issue.slug]);
@@ -161,15 +166,17 @@ export const InboxPage = observer(function InboxPage() {
       <div className="scroll">
         {issues.seq >= 0 && (
           <div className="inbox">
-            <div className="inbox-list" data-keep-scroll="always">
+            <div className="inbox-list" ref={setList}>
               <NotifyAsk />
               {chips.length > 0 && <div className="inbox-filters"><FilterBar list={{ chips }} /></div>}
-              {rows.map((n) => {
-                if (n.source && !n.session) return <ThreadRow key={n.id} n={n} open={i === n.slug} query={query} />;
-                if (!n.issue) return <ChatRow key={n.id} n={n} open={i === n.slug} query={query} />;
-                const issue = issues.bySlug.get(n.slug);
-                return issue && <IssueNotice key={n.id} n={n} issue={issue} open={i} query={query} />;
-              })}
+              {list && shownRows.length > 0 && (
+                <Virtuoso customScrollParent={list} data={shownRows} computeItemKey={(_, n) => n.id} increaseViewportBy={400}
+                  itemContent={(_, n) => {
+                    if (n.source && !n.session) return <ThreadRow n={n} open={i === n.slug} query={query} />;
+                    if (!n.issue) return <ChatRow n={n} open={i === n.slug} query={query} />;
+                    return <IssueNotice n={n} issue={issues.bySlug.get(n.slug)!} open={i} query={query} />;
+                  }} />
+              )}
             </div>
             <div className={`inbox-open${talk || (thread && chatOf(thread)) ? " chat-open" : ""}`} data-keep-scroll="same" ref={pane}>
               {thread ? <ThreadView key={thread.slug} row={thread} /> : talk ? <SessionView key={talk} id={talk} /> : open ? <IssueView data={open} inInbox /> : !waiting && (
