@@ -47,7 +47,7 @@ function Bridge() {
   const h = TALL + 2 * FLARE;
   return (
     <svg className="rail-bridge" width={REACH + PAST} height={h} viewBox={`0 0 ${REACH + PAST} ${h}`} aria-hidden="true">
-      <path d={`${EDGE} L ${REACH + PAST} ${h} L ${REACH + PAST} 0 Z`} style={{ fill: "var(--bg-panel)" }} />
+      <path d={`${EDGE} L ${REACH + PAST} ${h} L ${REACH + PAST} 0 Z`} style={{ fill: "var(--bridge-fill)" }} />
       <path d={EDGE} style={{ fill: "none", stroke: "var(--border-2)", strokeWidth: 0.5 }} />
     </svg>
   );

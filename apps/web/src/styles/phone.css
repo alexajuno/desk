@@ -18,7 +18,7 @@
   /* The splash (desk.css): the page's panel fills the screen above the tabs' bar, as the page will. */
   .splash-panel { inset: 0 0 var(--tabs-h); border: 0; border-radius: 0; box-shadow: none; }
   #splash::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabs-h); box-sizing: border-box;
-                   border-top: 1px solid var(--border-1); background: var(--bg-panel); }
+                   border-top: 1px solid var(--border-1); background: var(--panel-fill); }
 
   /* No window bar (frame/StatusBar.tsx): the model menu shows the 5 hours and the week ("A", the user, 1 Nov). */
   :root { --status-bar-h: 0px; }
@@ -27,7 +27,7 @@
   .rail { display: none; }
 
   .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 7; display: flex; box-sizing: border-box; height: var(--tabs-h);
-          padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--border-1); background: var(--bg-panel); }
+          padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--border-1); background: var(--panel-fill); }
   .tabs .tab { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
                height: 56px; padding: 0; border: 0; border-radius: 0; background: none; font: 500 11px var(--font);
                color: var(--text-3); text-decoration: none; -webkit-tap-highlight-color: transparent; }

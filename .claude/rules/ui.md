@@ -34,6 +34,7 @@ paths:
 | Terminal's 16 colours | `--term-0` to `--term-15` |
 | Elevation: panel, menu, modal | `--shadow-panel`, `--shadow-pop`, `--shadow-modal` |
 | The inset panels' corners | `--radius-panel` |
+| The window's and the inset panels' backgrounds, as `background` values, so a theme can lay its roles over a picture (oneui's glass over `frame/mesh.ts`); the sidebar's bridge, which must match the panel | `--app-fill`, `--panel-fill`, `--bridge-fill`, defaulting to `--bg-app` and `--bg-panel` |
 | Behind a modal | `--overlay` |
 | UI font, code font | `--font`, `--mono` |
 

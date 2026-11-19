@@ -27,6 +27,11 @@
   --font: "Inter Variable", "Inter", "SF Pro Display", -apple-system, system-ui, sans-serif;
   --mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, monospace;
   --radius-panel: 12px;
+  /* The window's and the inset panels' backgrounds, as backgrounds rather than colours, so a theme can lay its roles
+     over a picture (oneui's glass); the bridge (frame/Sidebar.tsx) is drawn over the window's and must match the panel. */
+  --app-fill: var(--bg-app);
+  --panel-fill: var(--bg-panel);
+  --bridge-fill: var(--bg-panel);
   --bg-side-hover: var(--bg-hover);
   --bg-icon-hover: var(--bg-hover);
   --scrollbar: var(--text-5);
@@ -506,9 +511,12 @@
 :root[data-palette=oneui] {
   --bg-app: #000;
   --bg-panel: var(--ink-950);
-  --bg-raised: var(--ink-900);
-  --bg-hover: var(--ink-800);
-  --bg-active: var(--ink-700);
+  /* The tints laid on a panel are see-through, so the glass shows through a group's head or a hovered row; each is
+     as strong over the panel as the solid step it stands for (raised ink-900, hover ink-800, active ink-700). What
+     floats over other content keeps a solid colour of its own (the dark-only block, and light's white cards). */
+  --bg-raised: color-mix(in srgb, var(--ink-50) 7%, transparent);
+  --bg-hover: color-mix(in srgb, var(--ink-50) 16%, transparent);
+  --bg-active: color-mix(in srgb, var(--ink-50) 31%, transparent);
   --border-1: var(--ink-900);
   --border-2: var(--ink-800);
   --border-3: var(--ink-700);
@@ -523,7 +531,7 @@
   --on-accent: #fff;
   --accent-text: var(--blue-400);
   --link: var(--blue-400);
-  --selection: var(--blue-800);
+  --selection: color-mix(in srgb, var(--blue-600) 40%, transparent);
   --success: var(--green-400);
   --warning: var(--amber-400);
   --danger: var(--red-400);
@@ -535,6 +543,19 @@
   --shadow-modal: var(--shadow-pop);
   --overlay: color-mix(in srgb, #000 55%, transparent);
   --radius-panel: 18px;
+  /* Glass, as the desktop's bar and terminal are: the window and the panels are the panel's colour laid over the mesh
+     (frame/mesh.ts), the window thinly and the panels thickly, each at the opacity below. Every element painted with
+     the panel's fill shows the mesh at the window's place under it (fixed), so a panel's sticky foot or its tab looks
+     the same as the panel around it and still hides what scrolls under it. The bridge is drawn over the window, so
+     it adds just enough of the panel's colour to match the panel. Light's opacities are the lowest that keep text-3
+     at 4.5:1 over every scene's strongest colour; dark's text keeps that at any, so dark's are picked by eye. */
+  --glass-app: 0.4;
+  --glass-panel: 0.7;
+  --app-fill: linear-gradient(color-mix(in srgb, var(--bg-panel) calc(var(--glass-app) * 100%), transparent) 0 0),
+    var(--mesh, none) center / cover fixed, var(--bg-app);
+  --panel-fill: linear-gradient(color-mix(in srgb, var(--bg-panel) calc(var(--glass-panel) * 100%), transparent) 0 0),
+    var(--mesh, none) center / cover fixed, var(--bg-panel);
+  --bridge-fill: color-mix(in srgb, var(--bg-panel) calc((1 - (1 - var(--glass-panel)) / (1 - var(--glass-app))) * 100%), transparent);
   color-scheme: dark;
   /* Status icons, measured as one set with measure.py (theme-design): Done is the brand blue, as vivid as the phone
      draws it, so it never reads as text; review green-500, since at green-400 a white tick scored APCA 42; waiting
@@ -550,8 +571,13 @@
 }
 
 /* oneui, dark only: what the light block below does not set again, so it would carry into light. A card, a menu and
-   a button are ink-900, as raised is, so what lights up inside them takes ink-800. */
+   a button are solid ink-900, the step raised's tint stands for, so what lights up inside them takes ink-800. */
 :root[data-palette=oneui]:not([data-theme=light]) {
+  --bg-pop: var(--ink-900);
+  --bg-tip: var(--ink-900);
+  --bg-card: var(--ink-900);
+  --btn: var(--ink-900);
+  --btn-side: var(--ink-900);
   --bg-pop-on: var(--ink-800);
   --bg-cmd-on: var(--ink-800);
   --btn-hover: var(--ink-800);
@@ -561,7 +587,7 @@
 :root[data-palette=oneui][data-theme=light] {
   /* raised a step darker than the panel, as Linear's light theme does; menus, tips, modals, cards and buttons are
      white cards on it, as One UI's are */
-  --bg-raised: var(--ink-100);
+  --bg-raised: color-mix(in srgb, var(--ink-950) 4%, transparent);
   --bg-pop: #fff;
   --bg-tip: #fff;
   --bg-card: #fff;
@@ -569,8 +595,8 @@
   --btn-side: #fff;
   --bg-app: var(--ink-100);
   --bg-panel: var(--ink-50);
-  --bg-hover: var(--ink-200);
-  --bg-active: var(--ink-300);
+  --bg-hover: color-mix(in srgb, var(--ink-950) 9%, transparent);
+  --bg-active: color-mix(in srgb, var(--ink-950) 15%, transparent);
   --border-1: var(--ink-200);
   --border-2: var(--ink-300);
   --border-3: var(--ink-400);
@@ -583,7 +609,7 @@
   --accent-hover: var(--blue-700);
   --accent-text: var(--blue-700);
   --link: var(--blue-700);
-  --selection: var(--blue-200);
+  --selection: color-mix(in srgb, var(--blue-600) 21%, transparent);
   /* warning is orange on light grounds: amber dark enough for 4.5:1 reads as brown-grey (chroma 9.6) */
   --success: var(--green-700);
   --warning: var(--orange-700);
@@ -591,6 +617,8 @@
   --info: var(--blue-700);
   --diff-add: var(--green-100);
   --diff-remove: var(--red-100);
+  --glass-app: 0.55;
+  --glass-panel: 0.75;
   --shadow-panel: lch(0 0 0 / 0.04) 0 2px 8px, lch(0 0 0 / 0.03) 0 1px 1px;
   --shadow-pop: lch(0 0 0 / 0.1) 0 10px 36px, lch(0 0 0 / 0.05) 0 2px 8px;
   --overlay: color-mix(in srgb, var(--ink-950) 25%, transparent);
@@ -602,7 +630,7 @@
   color-scheme: light;
 }
 
-html { background: var(--bg-app); scroll-behavior: smooth; }
+html { background: var(--app-fill); scroll-behavior: smooth; }
 body { margin: 0; font: 450 13px/1.5 var(--font); color: var(--text-1); text-align: left;
        -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 a { color: inherit; }
@@ -664,16 +692,16 @@ a.nav-label { text-decoration: none; } a.nav-label:hover, a.nav-label.here { col
    and the panel's empty outline, drawn before any script runs, in the page's theme, beside the sidebar's rail. It covers the app until the page can draw whole, then fades out in 0.1s, as Linear's does.
    Linear's logo fades in at the panel's middle, in 0.4s, only once a load has taken 1s; desk's penguin does the same,
    greyed and faint as Linear's grey logo is. */
-#splash { position: fixed; inset: 0; z-index: 100; background: var(--bg-app); pointer-events: none; transition: opacity 0.1s; }
+#splash { position: fixed; inset: 0; z-index: 100; background: var(--app-fill); pointer-events: none; transition: opacity 0.1s; }
 .splash-panel { position: absolute; top: 8px; right: 8px; bottom: var(--status-bar-h); left: var(--side-w); display: grid; place-items: center;
-                background: var(--bg-panel); border: 0.5px solid var(--border-2); border-radius: var(--radius-panel); box-shadow: var(--shadow-panel); }
+                background: var(--panel-fill); border: 0.5px solid var(--border-2); border-radius: var(--radius-panel); box-shadow: var(--shadow-panel); }
 .splash-mark { opacity: 0; filter: grayscale(1); animation: splash-mark 0.4s ease-out 1s forwards; }
 @keyframes splash-mark { to { opacity: 0.4; } }
 .splashed #splash { opacity: 0; }
 
 /* the inset panel and its top bar */
 .panel { position: fixed; top: 8px; right: 8px; bottom: var(--status-bar-h); left: var(--side-w); display: flex; flex-direction: column;
-         background: var(--bg-panel); border: 0.5px solid var(--border-2); border-radius: var(--radius-panel);
+         background: var(--panel-fill); border: 0.5px solid var(--border-2); border-radius: var(--radius-panel);
          box-shadow: var(--shadow-panel); overflow: hidden; transition: left 0.2s ease; }
 /* The window's bar (frame/StatusBar.tsx), as VS Code's status bar: on the window's background under the sidebar and
    the panel, which end where it starts, in the band that was the panel's 8px gap, grown to hold its 24px numbers,
