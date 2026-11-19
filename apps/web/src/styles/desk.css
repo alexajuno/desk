@@ -1140,9 +1140,16 @@ button.primary:disabled, button.primary:disabled:hover { background: var(--btn-p
 .menu-foot .keyhint { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; color: var(--text-tip-key); }
 /* Its bar (the search issue's mockup C, 1 Nov): the chips, then what is typed, on lines of their own as they grow; the
    lists' chips in the box's palette, red where the kind has no such field. */
-.menu.command .s-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 40px; box-sizing: border-box;
-                       padding: 8px 12px 8px 36px; cursor: text; }
-.menu.command .s-bar .menu-filter { flex: 1 1 80px; width: auto; min-width: 80px; height: 24px !important; padding: 0 !important; }
+/* Its head is one row: the glass, then the bar, so what is typed starts after the glass whatever size they draw at, and
+   a chip's second line lines up under the first. The input's 2px leave room for the caret, which Chrome clips at the
+   left edge of an input with no padding. */
+.s-head { display: flex; align-items: flex-start; gap: 8px; padding: 6px 18px 0; }
+.s-icon { flex: none; display: flex; margin-top: 12px; color: var(--text-tip); } /* in the middle of the bar's first 40px */
+.s-bar { position: relative; flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 40px;
+         box-sizing: border-box; padding: 8px 0; cursor: text; }
+.s-bar .s-input { flex: 1 1 80px; min-width: 80px; height: 24px; padding: 0 0 0 2px; border: 0; border-radius: 0; background: transparent;
+                  font: 400 13px var(--font); color: var(--text-tip); }
+.s-bar .s-input::placeholder { color: var(--text-cmd-hint); }
 .s-bar .chip { flex: none; border-color: var(--border-tip); background: none; cursor: default; }
 .s-bar .chip-part { height: auto; color: var(--text-tip); } /* a button is 28px tall, the chip 24 */
 .s-bar .chip-part + .chip-part { border-left-color: var(--border-tip); }
@@ -1152,7 +1159,6 @@ button.primary:disabled, button.primary:disabled:hover { background: var(--btn-p
 .s-bar .chip.foreign .chip-part { color: var(--danger); }
 /* What is typed completes to: the menu under the word, in the @ menu's look, a field's values dimmed at its right and a
    value's label after it; the completion greyed after the caret, in the bar's font. */
-.menu.command .s-bar { position: relative; }
 .s-ghost { position: absolute; height: 24px; font: 400 13px/24px var(--font); color: var(--text-cmd-hint); white-space: pre; pointer-events: none; }
 .s-menu { max-height: min(420px, calc(100vh - 200px)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent; }
 .s-menu .at-row .ic { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }

@@ -439,15 +439,15 @@ const SearchView = observer(function SearchView() {
   useLayoutEffect(() => {
     const box = input.current, list = menuEl.current, after = ghost.current;
     if (!box) return;
-    const r = box.getBoundingClientRect();
+    const r = box.getBoundingClientRect(), pad = parseFloat(getComputedStyle(box).paddingLeft); // the text starts past the caret's room
     if (list && menu) {
-      const x = r.left + widthOf(query.slice(0, menu.start), box) - box.scrollLeft - 14;
+      const x = r.left + pad + widthOf(query.slice(0, menu.start), box) - box.scrollLeft - 14;
       list.style.left = `${Math.max(8, Math.min(x, innerWidth - list.offsetWidth - 8))}px`;
       list.style.top = `${r.bottom + 8}px`;
       list.querySelector(".at-row.on")?.scrollIntoView({ block: "nearest" });
     }
     if (after) {
-      after.style.left = `${box.offsetLeft + widthOf(query, box)}px`;
+      after.style.left = `${box.offsetLeft + pad + widthOf(query, box)}px`;
       after.style.top = `${box.offsetTop}px`;
       after.style.visibility = box.scrollWidth > box.clientWidth ? "hidden" : "";
     }
@@ -510,11 +510,11 @@ const SearchView = observer(function SearchView() {
           <span>{subject.title}</span>
         </div>
       )}
-      <div className="menu-head">
-        <span className="menu-icon">{GLYPH.search}</span>
+      <div className="s-head">
+        <span className="s-icon">{GLYPH.search}</span>
         <div className="s-bar" onMouseDown={(e) => { if (e.target === e.currentTarget) input.current?.focus(); }}>
           {chips.map(chip)}
-          <input ref={input} className="menu-filter" type="text" placeholder={chips.length ? "" : "Type a command or search…"} autoComplete="off" spellCheck={false}
+          <input ref={input} className="s-input" type="text" placeholder={chips.length ? "" : "Type a command or search…"} autoComplete="off" spellCheck={false}
             value={query} onChange={(e) => { setQuery(e.target.value); setShut(""); track(); }} onSelect={track}
             onCompositionStart={() => { state.current.composing = true; }}
             onCompositionEnd={() => { state.current.composing = false; }} />
