@@ -1,9 +1,10 @@
 // oneui's ground, after the phone's Daily Gradient wallpaper, whose colours move through the day: morning blues,
-// afternoon blues and greens, evening reds and oranges, night purples and dark blues. It is the desktop's wallpaper
-// (~/projects/designs/oneui/wallpaper/mesh.py, ported): soft blobs of the palette's colours mixed in OKLab on a field
-// bent by two slow waves. Drawn small on a canvas, since the field is smooth, and handed to desk.css as --mesh, which
-// the window and the panels lay under their glass (desk.css, oneui). Light and dark each have their own four scenes,
-// so the mode still decides how light the ground is; the clock picks the scene, blending between neighbours.
+// afternoon blues and greens, evening reds and oranges, night purples and dark blues. The desktop's wallpaper draws
+// the same scenes (~/projects/designs/oneui/wallpaper/mesh.py, so a change there comes here too): soft blobs of the
+// palette's colours mixed in OKLab on a field bent by two slow waves. Drawn small on a canvas, since the field is
+// smooth, and handed to desk.css as --mesh, which the window and the panels lay under their glass (desk.css, oneui).
+// Light and dark each have their own four scenes, so the mode still decides how light the ground is; the clock picks
+// the scene.
 
 type Moment = "morning" | "afternoon" | "evening" | "night";
 type Lab = [number, number, number];
@@ -11,25 +12,26 @@ type Lab = [number, number, number];
 // (x, y, radius) as fractions of the window, the wallpaper's six blobs
 const BLOBS = [[0.10, 0.05, 0.55], [0.85, 0.10, 0.40], [0.60, 0.45, 0.45], [0.20, 0.85, 0.50], [0.95, 0.95, 0.40], [0.45, 0.15, 0.30]];
 
-// Each scene: the ground's ramp step, then one per blob in BLOBS' order. Light's afternoon is the desktop's day
-// picture and dark's afternoon its night picture.
+// Each scene: the ground's ramp step, then one per blob in BLOBS' order. A blob's colour in one scene and the next sit
+// less than a half-turn of hue apart the way that skips green and yellow, so no change goes muddy.
 const SCENES: Record<"light" | "dark", Record<Moment, string[]>> = {
   light: {
     morning: ["blue-200", "blue-400", "violet-200", "teal-200", "blue-300", "blue-500", "blue-100"],
     afternoon: ["blue-300", "blue-600", "violet-300", "teal-300", "green-300", "blue-500", "blue-400"],
-    evening: ["orange-200", "orange-400", "violet-300", "amber-300", "red-300", "red-400", "orange-300"],
+    evening: ["orange-200", "orange-400", "violet-300", "violet-200", "red-300", "red-400", "orange-300"],
     night: ["violet-200", "violet-400", "blue-300", "violet-300", "blue-400", "violet-500", "blue-200"],
   },
   dark: {
     morning: ["blue-950", "blue-800", "teal-900", "blue-900", "teal-800", "blue-700", "violet-900"],
     afternoon: ["blue-950", "blue-800", "violet-900", "teal-800", "green-900", "blue-700", "blue-900"],
-    evening: ["red-950", "orange-900", "violet-900", "red-900", "amber-900", "red-800", "orange-950"],
+    evening: ["red-950", "orange-900", "violet-900", "violet-800", "violet-900", "red-800", "orange-950"],
     night: ["blue-950", "violet-900", "blue-800", "violet-800", "blue-900", "violet-700", "blue-900"],
   },
 };
 
-// The hour each scene is whole at; between two the colours blend, and night holds through the small hours.
-const DAY: [number, Moment][] = [[5, "night"], [7, "morning"], [12, "afternoon"], [17.5, "evening"], [20, "night"]];
+// The hours each scene holds from and to; between two, its colours turn into the next one's.
+const DAY: [number, Moment][] = [[5, "night"], [6.5, "morning"], [10, "morning"], [11.5, "afternoon"], [16, "afternoon"],
+  [17.5, "evening"], [19, "evening"], [20.5, "night"]];
 
 const SIZE = 160; // the canvas's longer side, in pixels
 const REDRAW_MS = 10 * 60_000;
@@ -55,16 +57,24 @@ function toSrgbBytes([L, a, b]: Lab): [number, number, number] {
     toSrgb(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s)];
 }
 
-// The scene for this hour: each colour blended in OKLab between the two scenes around it.
+// Two colours blended in OKLCH, the hue taking the shorter way round, so a blue turning orange passes through violet
+// and pink as a sunset does; in OKLab it would pass through grey.
+function blend([l1, a1, b1]: Lab, [l2, a2, b2]: Lab, t: number): Lab {
+  const [c1, c2] = [Math.hypot(a1, b1), Math.hypot(a2, b2)];
+  const h1 = Math.atan2(b1, a1);
+  const turn = Math.atan2(b2, a2) - h1;
+  const h = h1 + (turn - 2 * Math.PI * Math.round(turn / (2 * Math.PI))) * t;
+  const c = c1 + (c2 - c1) * t;
+  return [l1 + (l2 - l1) * t, c * Math.cos(h), c * Math.sin(h)];
+}
+
+// The scene for this hour: each colour blended between the two scenes around it.
 function scene(mode: "light" | "dark", hour: number): Lab[] {
   const step = (name: string) => toOklab(getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim());
   const i = DAY.findIndex(([at]) => at > hour);
   const [[fromAt, from], [toAt, to]] = i <= 0 ? [DAY[DAY.length - 1], DAY[0]] : [DAY[i - 1], DAY[i]];
   const t = i <= 0 ? 0 : (hour - fromAt) / (toAt - fromAt);
-  return SCENES[mode][from].map((name, k) => {
-    const [a, b] = [step(name), step(SCENES[mode][to][k])];
-    return [0, 1, 2].map((c) => a[c] + (b[c] - a[c]) * t) as Lab;
-  });
+  return SCENES[mode][from].map((name, k) => blend(step(name), step(SCENES[mode][to][k]), t));
 }
 
 function draw(colours: Lab[]): string {
