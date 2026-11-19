@@ -7,7 +7,7 @@ paths:
 
 - Before you build or style anything here, load `linear-ui`, what Linear does, then `desk-ui`, what desk does with it.
 - Before you add or change a colour, a role or a theme, load `theme-design`: it holds how the tokens are layered and the measures a colour must pass (contrast, chroma, ΔE), with a script that checks them.
-- desk's components copy Linear's: borrow a Linear component before inventing one. Its colours come from a theme, Linear's (measured on linear.app, the values and where at the top of `desk.css`) or the user's Paper (`~/projects/muse/setup/theme`).
+- desk's components copy Linear's: borrow a Linear component before inventing one. Its colours come from a theme, Linear's (measured on linear.app, the values and where at the top of `desk.css`) or one of the user's, Paper (`~/projects/designs/paper`) or oneui (`~/projects/designs/oneui`).
 - No colour in a rule, a component or an SVG: a rule reads a role, or a component token that defaults to one; icons take theirs through `style={{ color: "var(--…)" }}`.
 - Colours come in two layers, at the top of `desk.css`. A theme sets only the roles, in a block per palette and mode (`:root[data-palette=paper][data-theme=light]`). The component tokens (`--bg-tip`, `--btn-hover`, `--state-done`…) each default to a role in the first `:root` block, and Linear's blocks also set each to its measured value. Pick the role by what the element is:
 
@@ -40,4 +40,4 @@ paths:
   When no role fits, add one, set in every theme's blocks, with a row here, in the same change. A new component reads roles; it adds a component token only for a value Linear measured, with its default role. Slack's and Jira's brand colours stay fixed in every theme. `pnpm --filter web check` runs `scripts/check-ui.ts` after the types, which fails on a colour written out anywhere else; in a `.ts` or `.tsx` line that cannot take a variable, such as a meta tag's, a `colour-ok` comment says why.
 - One primary button per view, for the next step.
 - Two text sizes on purpose: app views and documents are compact, and the top bar's Read mode (`html.read-mode`) switches documents to the reading rules. The sizes are in `desk.css`.
-- Check a UI change with a screenshot at 1436x862, light and dark, in Linear's theme and Paper's, before calling it done.
+- Check a UI change with a screenshot at 1436x862, light and dark, in Linear's theme and the user's (Paper, oneui), before calling it done.

@@ -22,7 +22,7 @@
 /* desk's colours come in two layers (.claude/rules/ui.md): roles, which every theme sets, and the component tokens
    in this block, each defaulting to a role, so a new theme sets only the roles. Linear's blocks after this one also
    set each component token to the value measured on linear.app, so Linear looks as measured. html[data-palette]
-   (linear or paper) and html[data-theme] (dark or light) pick the theme; index.html and frame/theme.ts set both. */
+   (linear, paper or oneui) and html[data-theme] (dark or light) pick the theme; index.html and frame/theme.ts set both. */
 :root {
   --font: "Inter Variable", "Inter", "SF Pro Display", -apple-system, system-ui, sans-serif;
   --mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, monospace;
@@ -484,6 +484,121 @@
   --diff-add: var(--moss-100);
   --diff-remove: var(--brick-100);
   --overlay: color-mix(in srgb, var(--paper-950) 25%, transparent);
+  color-scheme: light;
+}
+
+/* oneui, the user's theme after their phone's One UI (~/projects/designs/oneui, 19 Nov 2026): One UI's cool greys
+   and its one blue, sampled from the phone's Settings (ground #f3f3f5, cards #fcfcff, blue #387aff), cards with big
+   soft corners and soft shadows, true black in dark. Its ramps are the palette; the roles read them as its roles.json
+   says, and the component tokens follow the roles. */
+:root[data-palette=oneui] {
+  --ink-50: #fcfcff; --ink-100: #f3f3f5; --ink-200: #e6e6ea; --ink-300: #d7d7db; --ink-400: #b7b7bb; --ink-500: #929296; --ink-600: #717175; --ink-700: #55555a; --ink-800: #303034; --ink-900: #1a1a1e; --ink-950: #0a0a0d;
+  --blue-50: #f6f9fe; --blue-100: #e6efff; --blue-200: #d2e2ff; --blue-300: #bad2ff; --blue-400: #7caaff; --blue-500: #5f94ff; --blue-600: #387aff; --blue-700: #1f50be; --blue-800: #133a90; --blue-900: #0c2459; --blue-950: #041337;
+  --red-50: #fff4f3; --red-100: #fee9e6; --red-200: #ffd6d2; --red-300: #febfb9; --red-400: #fe9088; --red-500: #f3625d; --red-600: #cc3d3d; --red-700: #a9131f; --red-800: #810010; --red-900: #4c1010; --red-950: #320003;
+  --amber-50: #fff6e7; --amber-100: #feecce; --amber-200: #faddad; --amber-300: #ffc762; --amber-400: #e3a939; --amber-500: #c58d04; --amber-600: #9b6e00; --amber-700: #775403; --amber-800: #583d01; --amber-900: #382500; --amber-950: #201300;
+  --orange-50: #fef7f3; --orange-100: #feeadf; --orange-200: #fed8c4; --orange-300: #ffc2a0; --orange-400: #ff9556; --orange-500: #eb7007; --orange-600: #ba5702; --orange-700: #9a4a00; --orange-800: #6b2f01; --orange-900: #441b00; --orange-950: #280d00;
+  --green-50: #e5ffe9; --green-100: #ccfdd4; --green-200: #bff0c7; --green-300: #82ec9c; --green-400: #64cf80; --green-500: #45b164; --green-600: #158f44; --green-700: #046e30; --green-800: #015122; --green-900: #023313; --green-950: #001d07;
+  --teal-50: #ddfffe; --teal-100: #c4fbfa; --teal-200: #b7eded; --teal-300: #6de8e7; --teal-400: #4bcaca; --teal-500: #21adad; --teal-600: #078989; --teal-700: #016869; --teal-800: #024d4d; --teal-900: #013030; --teal-950: #011b1b;
+  --violet-50: #f8f5fe; --violet-100: #f1ebfe; --violet-200: #e6dafe; --violet-300: #d9c6fe; --violet-400: #c29fff; --violet-500: #a87eeb; --violet-600: #875cc6; --violet-700: #6a3ea5; --violet-800: #522288; --violet-900: #2f1d4a; --violet-950: #1c0934;
+}
+
+/* oneui, dark */
+:root[data-palette=oneui] {
+  --bg-app: #000;
+  --bg-panel: var(--ink-950);
+  --bg-raised: var(--ink-900);
+  --bg-hover: var(--ink-800);
+  --bg-active: var(--ink-700);
+  --border-1: var(--ink-900);
+  --border-2: var(--ink-800);
+  --border-3: var(--ink-700);
+  --text-1: var(--ink-50);
+  --text-2: var(--ink-100);
+  --text-3: var(--ink-400);
+  --text-4: var(--ink-500);
+  --text-5: var(--ink-600);
+  /* the same blue in both modes, as the phone keeps it, with white on it: APCA 71 to near-black's 38 */
+  --accent: var(--blue-600);
+  --accent-hover: var(--blue-500);
+  --on-accent: #fff;
+  --accent-text: var(--blue-400);
+  --link: var(--blue-400);
+  --selection: var(--blue-800);
+  --success: var(--green-400);
+  --warning: var(--amber-400);
+  --danger: var(--red-400);
+  --info: var(--blue-400);
+  --diff-add: var(--green-900);
+  --diff-remove: var(--red-900);
+  --shadow-panel: lch(0 0 0 / 0.5) 0 1px 3px;
+  --shadow-pop: lch(0 0 0 / 0.55) 0 10px 36px, lch(0 0 0 / 0.4) 0 2px 8px;
+  --shadow-modal: var(--shadow-pop);
+  --overlay: color-mix(in srgb, #000 55%, transparent);
+  --radius-panel: 18px;
+  color-scheme: dark;
+  /* Status icons, measured as one set with measure.py (theme-design): Done is the brand blue, as vivid as the phone
+     draws it, so it never reads as text; review green-500, since at green-400 a white tick scored APCA 42; waiting
+     violet, apart from Done's blue. */
+  --state-running: var(--amber-400);
+  --state-review: var(--green-500);
+  --state-done: var(--blue-600);
+  --state-waiting: var(--violet-400);
+  --on-fill: #fff;
+  --state-cross: var(--on-fill);
+  --icon-cutout: var(--on-fill);
+  --switch-knob: var(--on-fill);
+}
+
+/* oneui, dark only: what the light block below does not set again, so it would carry into light. A card, a menu and
+   a button are ink-900, as raised is, so what lights up inside them takes ink-800. */
+:root[data-palette=oneui]:not([data-theme=light]) {
+  --bg-pop-on: var(--ink-800);
+  --bg-cmd-on: var(--ink-800);
+  --btn-hover: var(--ink-800);
+}
+
+/* oneui, light */
+:root[data-palette=oneui][data-theme=light] {
+  /* raised a step darker than the panel, as Linear's light theme does; menus, tips, modals, cards and buttons are
+     white cards on it, as One UI's are */
+  --bg-raised: var(--ink-100);
+  --bg-pop: #fff;
+  --bg-tip: #fff;
+  --bg-card: #fff;
+  --btn: #fff;
+  --btn-side: #fff;
+  --bg-app: var(--ink-100);
+  --bg-panel: var(--ink-50);
+  --bg-hover: var(--ink-200);
+  --bg-active: var(--ink-300);
+  --border-1: var(--ink-200);
+  --border-2: var(--ink-300);
+  --border-3: var(--ink-400);
+  --text-1: var(--ink-950);
+  --text-2: var(--ink-900);
+  --text-3: var(--ink-700);
+  --text-4: var(--ink-600);
+  --text-5: var(--ink-500);
+  --accent: var(--blue-600);
+  --accent-hover: var(--blue-700);
+  --accent-text: var(--blue-700);
+  --link: var(--blue-700);
+  --selection: var(--blue-200);
+  /* warning is orange on light grounds: amber dark enough for 4.5:1 reads as brown-grey (chroma 9.6) */
+  --success: var(--green-700);
+  --warning: var(--orange-700);
+  --danger: var(--red-700);
+  --info: var(--blue-700);
+  --diff-add: var(--green-100);
+  --diff-remove: var(--red-100);
+  --shadow-panel: lch(0 0 0 / 0.04) 0 2px 8px, lch(0 0 0 / 0.03) 0 1px 1px;
+  --shadow-pop: lch(0 0 0 / 0.1) 0 10px 36px, lch(0 0 0 / 0.05) 0 2px 8px;
+  --overlay: color-mix(in srgb, var(--ink-950) 25%, transparent);
+  /* status icons at 600's lightness, 3:1 or more on a hovered row */
+  --state-running: var(--orange-600);
+  --state-review: var(--green-600);
+  --state-done: var(--blue-600);
+  --state-waiting: var(--violet-600);
   color-scheme: light;
 }
 

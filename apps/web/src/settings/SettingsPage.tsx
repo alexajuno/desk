@@ -39,7 +39,7 @@ export const TITLES: Record<string, string> = Object.fromEntries(PAGES.flatMap((
 // finds them by it (search/settings.ts).
 export const SETTINGS = [
   { page: "preferences", section: "Interface and theme", id: "theme", title: "Interface theme", about: "Follow the system, or keep desk light or dark" },
-  { page: "preferences", section: "Interface and theme", id: "palette", title: "Palette", about: "Linear's colours, or your own Paper" },
+  { page: "preferences", section: "Interface and theme", id: "palette", title: "Palette", about: "Linear's colours, or your own Paper or oneui" },
   { page: "preferences", section: "Composer", id: "stash_back_on_send", title: "Bring the stash back on send",
     about: "What Ctrl S put away comes back into the box as soon as you send the next message, as in Claude Code. Off, it waits for Ctrl S" },
   { page: "preferences", section: "Sessions", id: "chat_pick", title: "Haiku picks the model",
@@ -150,7 +150,7 @@ export function TextField({ id, value, save, clean = (typed) => typed }: {
 }
 
 const THEMES: [string, string][] = [["system", "System preference"], ["light", "Light"], ["dark", "Dark"]];
-const PALETTES: [string, string][] = [["linear", "Linear"], ["paper", "Paper"]];
+const PALETTES: [string, string][] = [["linear", "Linear"], ["paper", "Paper"], ["oneui", "oneui"]];
 const SLOTS = [1, 2, 3, 4]; // settings.ts, MAX_SLOTS
 
 const CHEVRON_DOWN = <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg>;
@@ -228,7 +228,7 @@ function Preferences() {
     applyTheme();
     setTheme(to);
   };
-  const [palette, setPalette] = useState(() => (localStorage.palette === "paper" ? "paper" : "linear"));
+  const [palette, setPalette] = useState(() => document.documentElement.dataset.palette ?? "linear");
   const pickPalette = (to: string) => {
     if (to === "linear") delete localStorage.palette;
     else localStorage.palette = to;
