@@ -35,7 +35,8 @@ import { StepsHalf, StepsLine } from "./StepsHalf";
 import { answeredBy, ClaudeAnswers, saidOf, YourComments } from "./ReviewCards";
 import { replyTo, YourReply } from "./YourReply";
 import { labelled, labelMenu, labelsOf } from "./labels";
-import { live, renameChat, useLive, type Ask, type Attachment, type Block, type Item, type LiveSession, type Status, type Task } from "./live";
+import * as opens from "./opening";
+import { held as heldChats, live, renameChat, useLive, type Ask, type Attachment, type Block, type Item, type LiveSession, type Status, type Task } from "./live";
 import { EFFORTS, effortName, loadModels, runsMenu, tokens, warm, type Runs as RunsShown } from "./models";
 
 // The chat that takes the cursor: the one openSession opened. It takes it as it comes on screen, which a view transition
@@ -86,7 +87,9 @@ function inlineCode(text: string) {
 
 function move(next: Layout, change: () => void) {
   if (next === dock.layout || !document.startViewTransition || still.matches || splashUp()) return change();
+  const began = performance.now();
   const t = document.startViewTransition(() => flushSync(change));
+  t.updateCallbackDone.then(() => opens.moved(began, performance.now()), () => {});
   const done = moving = t.finished.catch(() => {}).then(() => { if (moving === done) moving = null; });
 }
 
@@ -154,6 +157,8 @@ const StepSide = createContext<{ can: boolean }>({ can: false });
 export const SessionView = observer(function SessionView({ id }: { id: string }) {
   const s = useLive(id)!;
   useSplash(!s.loaded); // desk opening on a chat shows it with its conversation, never "Connecting…"
+  useLayoutEffect(() => opens.mounted(id), [id]);
+  useEffect(() => { if (s.loaded) opens.drawn(id, heldChats()); }, [id, s.loaded]);
   const scroller = useRef<HTMLDivElement | null>(null);
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
   const scrollRef = useCallback((el: HTMLDivElement | null) => { scroller.current = el; setScrollEl(el); }, []);

@@ -1,7 +1,7 @@
 // The session panel's side on the server: one WebSocket per open panel, which tells the app the session's
 // conversation and keeps it current, and what the panel sends back (a message, Stop, an answer).
 //
-//     {"type": "hello", "meta": <meta>, "items": [<item>, ...], "working": false, "asks": [...], "partial": [...]}
+//     {"type": "hello", "meta": <meta>, "items": [<item>, ...], "working": false, "asks": [...], "partial": [...], "took": {...}}
 //     {"type": "items", "items": [<item>, ...]}                  new items, from the transcript or the host, each once
 //     {"type": "stream", "msg": …, "index": 0, "kind": "text", "text": "…"}   a piece of a reply (host.ts)
 //     {"type": "working", "working": true}
@@ -122,14 +122,18 @@ export async function connect(ws: WebSocket, id: string) {
   };
   const fresh = (items: Item[]) => items.filter((i) => !sent.has(i.key) && sent.add(i.key));
 
+  const began = performance.now();
   const [items, at, to] = transcript.items(id);
   for (const i of items) sent.add(i.key);
   path = at;
   readTo = to;
+  const read = performance.now();
   models.context(id); // counted again when a turn ran since the last count, which comes as a meta
   const m = await meta(id);
   lastMeta = JSON.stringify(m);
-  say({ type: "hello", meta: m, items, working: turns.working(id), asks: [], partial: [] });
+  // took: what the hello cost here, for a slow open's log (the app's opening.ts)
+  say({ type: "hello", meta: m, items, working: turns.working(id), asks: [], partial: [],
+    took: { read: Math.round(read - began), meta: Math.round(performance.now() - read) } });
 
   // The transcript's new lines, whoever wrote them, until the panel is given them (give).
   let unread: transcript.Entry[] = [];
@@ -451,4 +455,23 @@ export async function commands(id: string): Promise<Command[]> {
   const had = new Set<string>();
   return [...skillsIn(join(cwd, ".claude", "skills")), ...skillsIn(join(HOME, ".claude", "skills")), ...COMPOSERS]
     .filter((c) => !had.has(c.name) && had.add(c.name));
+}
+
+// --- a slow open -----------------------------------------------------------------------------------------------------
+
+// The app's word that a chat took long to open (its opening.ts), written to desk's log as one line, where each second
+// went.
+export function slowOpen(o: Record<string, unknown>) {
+  const s = (v: unknown) => (typeof v === "number" ? `${(v / 1000).toFixed(1)} s` : "–");
+  const server = o.server as { read?: number; meta?: number } | null;
+  const parts = [
+    `to the view ${s(o.to_mount)}${typeof o.transition === "number" ? ` (transition ${s(o.transition)})` : ""}`,
+    `socket ${s(o.to_socket)}, open ${s(o.to_open)}`,
+    `hello ${s(o.to_hello)}${server ? ` (desk read ${s(server.read)}, meta ${s(server.meta)})` : ""}${typeof o.bytes === "number" ? `, ${(o.bytes / 1048576).toFixed(1)} MB, ${o.items} items` : ""}`,
+    `drawn ${s(o.to_drawn)}`,
+    `long tasks ${s(o.long_total)} (longest ${s(o.long_max)})`,
+    `tab in view ${o.since_visible === null ? "since load" : `${s(o.since_visible)} before`}, page loaded ${s(o.since_load)} before, sync ${o.sync_up ? "up" : "down"}${typeof o.since_sync === "number" ? ` since ${s(o.since_sync)} before` : ""}`,
+    `${o.held_chats} chats held (${o.held_items} items)${typeof o.heap_mb === "number" ? `, ${o.heap_mb} MB heap` : ""}`,
+  ];
+  console.log(`slow open: chat ${String(o.session).slice(0, 8)} took ${s(o.total)} on the ${o.phone ? "phone" : "laptop"}: ${parts.join("; ")}`);
 }

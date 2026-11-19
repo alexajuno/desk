@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { postJson, reason } from "../api/http";
 import { toast } from "../ui/toast";
 import type { Context } from "./models";
+import * as opening from "./opening";
 
 export interface Item {
   t: "you" | "text" | "thinking" | "tool" | "result" | "note" | "came";
@@ -161,8 +162,16 @@ export class LiveSession {
   private connect() {
     const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/live/${this.id}`);
     this.ws = ws;
-    ws.onopen = () => this.visible();
-    ws.onmessage = (e) => this.apply(JSON.parse(e.data));
+    opening.socketNew(this.id);
+    ws.onopen = () => {
+      opening.socketOpen(this.id);
+      this.visible();
+    };
+    ws.onmessage = (e) => {
+      const event = JSON.parse(e.data);
+      if (event.type === "hello") opening.hello(this.id, e.data.length, event.items?.length ?? 0, event.took);
+      this.apply(event);
+    };
     ws.onclose = () => {
       if (this.ws !== ws) return;
       this.apply({ type: "dropped" });
@@ -399,6 +408,13 @@ export class LiveSession {
 }
 
 const open = new Map<string, LiveSession>();
+
+// The chats this tab holds in memory, and the items they hold, for a slow open's log (opening.ts).
+export function held() {
+  let items = 0;
+  for (const s of open.values()) items += s.items.length;
+  return { chats: open.size, items };
+}
 
 export function live(id: string): LiveSession {
   let s = open.get(id);

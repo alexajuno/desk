@@ -3,6 +3,7 @@ import { dock } from "../store/dock";
 import { frame, type FrameData } from "../store/frame";
 import type { IssueStore, SyncMessage } from "../store/issues";
 import { reloadPages } from "../store/ui";
+import { syncConnected } from "../sessions/opening";
 import { shown } from "./shown";
 
 // The one connection to desk (the server's sync.ts): every row and the frame on connect, then each change as it is
@@ -16,6 +17,7 @@ export function connect(store: IssueStore, again = false) {
   let older = false;
   socket.onopen = () => {
     store.setConnected(true);
+    syncConnected(true);
     shown.attach(socket);
     if (again) void reloadPages();
   };
@@ -28,6 +30,7 @@ export function connect(store: IssueStore, again = false) {
   };
   socket.onclose = () => {
     store.setConnected(false);
+    syncConnected(false);
     setTimeout(() => connect(store, true), 1000);
   };
 }

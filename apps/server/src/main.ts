@@ -99,5 +99,14 @@ console.log(`desk on http://127.0.0.1:${PORT}`);
 // collection. One each minute takes 7 to 9 ms.
 v8.setFlagsFromString("--expose-gc");
 setInterval(runInNewContext("gc") as () => void, 60_000).unref();
+// desk answers nothing while its one thread is busy, such as reading a long chat's transcript (live.ts): a hold long
+// enough to feel goes to the log, beside any slow open it explains.
+const TICK = 250, HELD = 1000; // ms
+let ticked = performance.now();
+setInterval(() => {
+  const at = performance.now(), held = at - ticked - TICK;
+  ticked = at;
+  if (held > HELD) console.log(`desk was busy for ${(held / 1000).toFixed(1)} s`);
+}, TICK).unref();
 // The Sessions menu's search reads the prompts written while desk was down, or all of them into a new database.
 void sessions.index();

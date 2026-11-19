@@ -337,6 +337,7 @@ export async function create(): Promise<FastifyInstance> {
   app.get("/api/page/search/fields", async () => fields.fields());
   app.post("/api/page/search/log", async (req: Req) => { await searchlog.add(req.body ?? {}); return { ok: true }; });
   app.get("/api/page/search/log", async (req: Req) => ({ searches: await searchlog.recent(Number(req.query.days) || 7) }));
+  app.post("/api/page/slow-open", async (req: Req) => { page(req, "reports a slow open"); live.slowOpen(body(req)); return { ok: true }; });
   app.get("/api/page/search/chats", async () => ({ chats: await sessions.catalog() }));
   app.get("/api/page/search", async (req: Req) => pages.searchPage(req.query.q ?? "", req.query.kind ?? ""));
   app.get("/api/page/file/:slug/:name", async (req: Req) => pages.filePage(req.params.slug, req.params.name));
