@@ -17,6 +17,8 @@ import * as replies from "./replies.ts";
 import * as pins from "./pins.ts";
 import * as pool from "./pool.ts";
 import * as stacks from "./stacks.ts";
+import * as pages from "./pages.ts";
+import * as render from "./render.ts";
 import * as sessions from "./sessions.ts";
 import * as settings from "./settings.ts";
 import * as slack from "./slack.ts";
@@ -54,6 +56,7 @@ await replies.recover(); // a reply a stop caught on its way says so on its card
 await logins.load(); // a Slack or Gmail login that ended keeps its one row (pages.ts, loginRow)
 logins.onChange(sync.frameChanged);
 setInterval(() => void notices.prune().catch((error) => console.error("pruning the notices", error)), 3600_000);
+setInterval(render.pruneDrawn, 86_400_000).unref();
 await stacks.start(); // a check desk's restart cut short runs again; a test desk's line starts empty
 if (!TEST) pool.start(); // the test desks' line moves on its own
 if (CONNECT) {
@@ -110,3 +113,4 @@ setInterval(() => {
 }, TICK).unref();
 // The Sessions menu's search reads the prompts written while desk was down, or all of them into a new database.
 void sessions.index();
+if (!TEST) void pages.drawOpenIssues().catch((error) => console.error("desk: drawing the open issues' diagrams", error));

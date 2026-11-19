@@ -2,7 +2,12 @@
 // section wrapped so the page can fold it. render.py used Python-Markdown with its tables, fenced_code, sane_lists and
 // toc extensions; this follows that dialect where it differs from CommonMark, as the documents desk holds use it.
 import MarkdownIt, { type Token } from "markdown-it";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
+import { join } from "node:path";
+import { HOME } from "./config.ts";
 import { turnDown, wrapLabels } from "./narrow.ts";
 
 // A ```d2 block, and its caption: what follows "d2" on its fence line, such as ```d2 Today.
@@ -51,54 +56,178 @@ const WIDE = 800;
 const TIGHT = ["--dagre-nodesep=24", "--dagre-edgesep=10"];
 type Form = { source: string; flags: string[] };
 
-const runD2 = (name: string, theme: number, { source, flags }: Form) =>
-  spawnSync("d2", ["--pad=16", ...flags, `--theme=${theme}`, "-", "-"], { input: look(name) + source });
+type Run = { status: number | null; stdout: Buffer; stderr: Buffer };
+type Ask = { name: string; theme: number; form: Form }; // one run of d2: a theme, and the form drawn in it
+
+const argsOf = ({ theme, form }: Ask) => ["--pad=16", ...form.flags, `--theme=${theme}`, "-", "-"];
+const runD2 = (ask: Ask): Run => spawnSync("d2", argsOf(ask), { input: look(ask.name) + ask.form.source });
+
+// The same run with desk free meanwhile.
+function runD2Later(ask: Ask): Promise<Run> {
+  return new Promise((resolve) => {
+    const child = spawn("d2", argsOf(ask));
+    const out: Buffer[] = [], err: Buffer[] = [];
+    child.stdout.on("data", (b: Buffer) => out.push(b));
+    child.stderr.on("data", (b: Buffer) => err.push(b));
+    child.on("error", (error) => resolve({ status: null, stdout: Buffer.alloc(0), stderr: Buffer.from(String(error)) }));
+    child.on("close", (status) => resolve({ status, stdout: Buffer.concat(out), stderr: Buffer.concat(err) }));
+    child.stdin.on("error", () => {}); // d2 quit before reading it all: its status says why
+    child.stdin.end(look(ask.name) + ask.form.source);
+  });
+}
 
 // The narrowest form of a picture too wide, with its drawing: its long labels on more lines, and, when that is not
 // enough, what flows left to right flowing down. A form d2 refuses, or no narrower, stays out, so that this never turns
 // a diagram that draws into an error.
-function narrower(name: string, theme: number, form: Form, svg: string): { form: Form; svg: string } {
+function* narrower(name: string, theme: number, form: Form, svg: string): Generator<Ask, { form: Form; svg: string }, Run> {
   let best = { form, svg };
-  const attempt = (source: string) => {
+  function* attempt(source: string): Generator<Ask, void, Run> {
     const next = { source, flags: TIGHT };
-    const run = runD2(name, theme, next);
+    const run = yield { name, theme, form: next };
     const narrow = run.stdout.toString();
     if (run.status === 0 && widthOf(narrow) < widthOf(best.svg)) best = { form: next, svg: narrow };
-  };
+  }
   const wrapped = wrapLabels(form.source);
-  attempt(wrapped);
-  if (widthOf(best.svg) > WIDE) attempt(turnDown(wrapped));
+  yield* attempt(wrapped);
+  if (widthOf(best.svg) > WIDE) yield* attempt(turnDown(wrapped));
   return best;
 }
 
-// Cached by the diagram's source: a page draws its diagrams again on every change.
-const drawn = new Map<string, string>();
-export function draw(source: string): string {
-  const hit = drawn.get(source);
-  if (hit !== undefined) return hit;
+// A diagram drawn in each of desk's themes, as the d2 runs it asks for one after another, which draw makes with desk
+// waiting and drawAll with desk free.
+function* drawing(source: string): Generator<Ask, { html: string; ok: boolean }, Run> {
   let form: Form = { source, flags: [] };
   const renders: string[] = [];
   let width = 0;
   for (const [name, theme] of D2_THEMES) {
-    const run = runD2(name, theme, form);
+    const run = yield { name, theme, form };
     if (run.status !== 0) {
       const stderr = run.stderr.toString().replace(/-:(\d+):(\d+)/g, (_, line, col) => `-:${Number(line) - 1}:${col}`);
-      const err = `<pre class="err">${escapeHtml(stderr)}</pre>`;
-      drawn.set(source, err);
-      return err;
+      return { html: `<pre class="err">${escapeHtml(stderr)}</pre>`, ok: false };
     }
     let svg = run.stdout.toString();
     if (!renders.length) {
-      if (widthOf(svg) > WIDE) ({ form, svg } = narrower(name, theme, form, svg));
+      if (widthOf(svg) > WIDE) ({ form, svg } = yield* narrower(name, theme, form, svg));
       width = widthOf(svg);
     }
     renders.push(`<div class="for-${name}">${svg}</div>`);
   }
   // --w, the width d2 drew it at: desk.css draws it no larger, however wide the room.
-  const html = `<div class="d2" style="--w: ${Math.round(width)}">${renders.join("")}</div>`;
+  return { html: `<div class="d2" style="--w: ${Math.round(width)}">${renders.join("")}</div>`, ok: true };
+}
+
+// Drawn diagrams, by their source: in memory, since a page draws its diagrams again on every change, and on disk, since
+// desk restarts with every landing and would otherwise draw each issue's again on its first open. A file is named by
+// the diagram and by the code that draws it, so a change to how desk draws draws them anew.
+const drawn = new Map<string, string>();
+const DRAWN_DIR = join(HOME, ".cache", "desk", "d2");
+const DRAWN_BY = ["render.ts", "narrow.ts", "d2read.ts"].reduce((h, f) => h.update(readFileSync(new URL(`./${f}`, import.meta.url))),
+  createHash("sha1")).digest("hex");
+const fileOf = (source: string) => join(DRAWN_DIR, `${createHash("sha1").update(DRAWN_BY).update(source).digest("hex")}.html`);
+
+function remember(source: string, html: string) {
   if (drawn.size > 256) drawn.delete(drawn.keys().next().value!);
   drawn.set(source, html);
-  return html;
+}
+
+function known(source: string): string | undefined {
+  const hit = drawn.get(source);
+  if (hit !== undefined) return hit;
+  const file = fileOf(source);
+  try {
+    const html = readFileSync(file, "utf8");
+    const now = new Date();
+    utimesSync(file, now, now); // in use: pruneDrawn keeps it
+    remember(source, html);
+    return html;
+  } catch {
+    return undefined;
+  }
+}
+
+// An error stays in memory only: d2 itself may have failed, as when it was missing.
+function keep(source: string, { html, ok }: { html: string; ok: boolean }) {
+  remember(source, html);
+  if (!ok) return;
+  try {
+    mkdirSync(DRAWN_DIR, { recursive: true });
+    const file = fileOf(source), part = `${file}.${process.pid}.part`;
+    writeFileSync(part, html);
+    renameSync(part, file);
+  } catch (error) {
+    console.error("desk: keeping a drawn diagram", error);
+  }
+}
+
+// A diagram as HTML, drawn now if it never was, with desk waiting on d2: a page draws its diagrams first with drawAll.
+export function draw(source: string): string {
+  const hit = known(source);
+  if (hit !== undefined) return hit;
+  const steps = drawing(source);
+  let step = steps.next();
+  while (!step.done) step = steps.next(runD2(step.value));
+  keep(source, step.value);
+  return step.value.html;
+}
+
+// d2 runs at once, leaving the machine room for the rest.
+const AT_ONCE = Math.max(1, Math.floor(availableParallelism() / 2));
+let running = 0;
+const waiting: (() => void)[] = [];
+async function inTurn<T>(run: () => Promise<T>): Promise<T> {
+  if (running < AT_ONCE) running++;
+  else await new Promise<void>((go) => waiting.push(go)); // handed the place of a run that ended
+  try {
+    return await run();
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else running--;
+  }
+}
+
+const pending = new Map<string, Promise<void>>(); // diagrams being drawn, which a second page waits for rather than draws
+async function drawLater(source: string) {
+  const steps = drawing(source);
+  let step = steps.next();
+  while (!step.done) {
+    const ask = step.value;
+    step = steps.next(await inTurn(() => runD2Later(ask)));
+  }
+  keep(source, step.value);
+}
+
+// Every diagram in these texts drawn, several at once and with desk free meanwhile, so that toHtml finds each drawn.
+export async function drawAll(texts: string[]): Promise<void> {
+  const sources = new Set(texts.flatMap((text) => [...text.matchAll(D2_BLOCK)].map((m) => m[2])));
+  await Promise.all([...sources].filter((source) => known(source) === undefined).map((source) => {
+    let p = pending.get(source);
+    if (!p) {
+      p = drawLater(source).finally(() => pending.delete(source));
+      pending.set(source, p);
+    }
+    return p;
+  }));
+}
+
+// Drawings no page has read from disk for a while go, so that the folder holds the diagrams still in use.
+const UNUSED = 30 * 86_400_000; // ms
+export function pruneDrawn() {
+  let names: string[];
+  try {
+    names = readdirSync(DRAWN_DIR);
+  } catch {
+    return; // nothing drawn yet
+  }
+  const before = Date.now() - UNUSED;
+  for (const name of names) {
+    try {
+      const file = join(DRAWN_DIR, name);
+      if (statSync(file).mtimeMs < before) unlinkSync(file);
+    } catch {
+      // gone meanwhile
+    }
+  }
 }
 
 // A drawn block with its caption above it. In a row it carries its own width, --w, which desk.css sizes it by: each
