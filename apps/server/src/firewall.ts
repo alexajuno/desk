@@ -4,8 +4,8 @@
 // desk issue "desk as my notification center"). What a rule settles at the door, a DM or group DM from a person, an
 // @mention and a reply in the user's thread, comes in as now already (slack.ts) and never reaches here.
 //
-// Mail is judged as muse's bin/mail-daily judges it, with the same ordinary topics, the secretary's
-// (~/projects/muse/claude/agents/secretary.md, "## Ordinary topics"), read again on each call so that a topic the
+// Mail is judged as ~/projects/automations/bin/mail-daily judges it, with the same ordinary topics, the secretary's
+// (~/.claude/agents/secretary.md, "## Ordinary topics"; muse's copy until it left on 19 Nov), read again on each call so that a topic the
 // secretary adds holds at once: an ordinary mail is dropped, with its topic as why, and bin/mail-daily reads these
 // verdicts at 08:00 (GET /api/mail/verdicts) rather than judging again. A Slack message may be dropped too, since 6 Nov, when it needs nothing from the user (see JUDGE).
 //
@@ -24,7 +24,7 @@ const BATCH = 80; // notices per call, as bin/mail-daily's mails per call
 const MODEL = "sonnet";
 const EFFORT = "medium";
 const TEXT = 1500; // characters of a Slack message the judge gets; a mail's subject and snippet are shorter
-const SECRETARY = join(HOME, "projects/muse/claude/agents/secretary.md");
+const SECRETARY = join(HOME, ".claude/agents/secretary.md");
 const RUNS = join(HOME, "projects/muse/log/raw/usage/runs"); // bin/usage_record.py's
 const KEEP = ["subtype", "is_error", "duration_ms", "duration_api_ms", "num_turns", "session_id", "total_cost_usd", "usage", "modelUsage"];
 
