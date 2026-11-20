@@ -21,14 +21,16 @@ The user lists what is scheduled with `systemctl --user list-timers --all`, and 
 
 1. **The source pushes, and desk already listens.** Use what is there, and write nothing. See "Push sources desk has" below.
 2. **The source can call a URL.** A git hook or the last line of a script can call `/api/agents/<agent>/say` with a `message` and a `from`, as `bin/mail-daily` does for the secretary. A webhook from outside has no way in since n8n and its tunnel left with muse on 19 Nov.
-3. **The source has a push API desk does not listen to yet** (Socket Mode, webhooks, a WebSocket, inotify on a file). Say so to the user, and offer to build the listener as an issue, before writing a poll.
-4. **Nothing pushes.** Poll with a timer and a check, as below. Say in one line why nothing could push, so the user can correct you.
+3. **The source mails the user.** mailhook turns a tool's notification mail into events as it lands; add a subscriber to it, and a parser when the tool has none. See "Push sources desk has" below.
+4. **The source has a push API desk does not listen to yet** (Socket Mode, webhooks, a WebSocket, inotify on a file). Say so to the user, and offer to build the listener as an issue, before writing a poll.
+5. **Nothing pushes.** Poll with a timer and a check, as below. Say in one line why nothing could push, so the user can correct you.
 
 Before you pick, read the agent notes on the source (`grep -ril <source> ~/notes/agent-notes`). They record what was already checked about its push and its rate limits.
 
 ## Push sources desk has
 
 - **Slack, the Ownego workspace: none since 22 Oct.** The user deleted the desk Slack app and its token, so nothing in Slack pushes into desk, and "tell me when X writes" has no automation: ask the user to paste the text, and do not poll Slack (see the slack skill).
+- **Mail from tools, through mailhook, since 20 Nov.** `~/projects/mailhook`, a systemd user service, idles on Gmail and runs the subscribers in its `subscribers.toml` on each event from a tool's notification mail, now GitHub's (pull requests' reviews, comments, pushes and events, and CI runs, on repositories the user cannot add webhooks to). Its README says what a tool needs to be added, and what mail cannot cover, such as the user's own actions on GitHub.
 - **Scripts that call `/say`.** `~/projects/automations/bin/mail-daily` (secretary, 08:00 on `muse-jobs.timer`, which kept its name).
 
 When you find or build another push source, add it to this list with the date.
