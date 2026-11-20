@@ -19,7 +19,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import type * as chats from "./chats.ts";
-import { record } from "./firewall.ts";
 import * as store from "./issues.ts";
 import type * as notices from "./notices.ts";
 import { which } from "./proc.ts";
@@ -173,7 +172,6 @@ export async function judge(chat: chats.Chat, carried: notices.Notice[]): Promis
       clearTimeout(timer);
       mine.child.kill();
     });
-    await record(result, "desk-gate").catch(() => {});
     if (result.is_error) return failed(`claude said: ${String(result.result ?? result.subtype ?? "an error")}`);
     const cost = typeof result.total_cost_usd === "number" ? result.total_cost_usd : null;
     return { ...answerOf(String(result.result ?? "")), cost, ms: Date.now() - began };

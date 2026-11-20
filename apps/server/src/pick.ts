@@ -15,7 +15,6 @@
 import { spawn } from "node:child_process";
 import * as db from "./db.ts";
 import { sql } from "./db.ts";
-import { record } from "./firewall.ts";
 import type { Pick } from "./models.ts";
 import { which } from "./proc.ts";
 import * as transcripts from "./transcript.ts";
@@ -72,7 +71,6 @@ function ask(text: string): Promise<Record<string, unknown> | null> {
 // What the chat starts on: the rule Haiku picks for its first message, or the fallback, and it keeps the pick either way.
 export async function judge(session: string, text: string, fallback: Pick): Promise<Pick> {
   const began = Date.now(), result = await ask(text);
-  if (result) await record(result, "desk-pick").catch(() => {});
   const answer = result && !result.is_error ? String(result.result ?? "").trim() : "";
   const rule = /^[^A-Za-z]*([ABCD])\b/.exec(answer)?.[1] ?? null;
   const runs = rule ? RULES[rule] : fallback;

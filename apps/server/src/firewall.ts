@@ -10,10 +10,9 @@
 // verdicts at 08:00 (GET /api/mail/verdicts) rather than judging again. A Slack message may be dropped too, since 6 Nov, when it needs nothing from the user (see JUDGE).
 //
 // One `claude -p` call judges all that came in the last minute, BATCH at most, on Sonnet with no tools, no settings and
-// no session file, as bin/mail-daily's call. Its usage goes to muse's runs file as bin/usage_record.py writes it, since a
-// run with no session file is counted from nothing else. A call that fails is tried again after a wait that doubles to
+// no session file, as bin/mail-daily's call. A call that fails is tried again after a wait that doubles to
 // half an hour, and the notices stay unjudged meanwhile. Nothing here logs a message's text.
-import { appendFile, mkdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { HOME } from "./config.ts";
 import * as notices from "./notices.ts";
@@ -25,8 +24,6 @@ const MODEL = "sonnet";
 const EFFORT = "medium";
 const TEXT = 1500; // characters of a Slack message the judge gets; a mail's subject and snippet are shorter
 const SECRETARY = join(HOME, ".claude/agents/secretary.md");
-const RUNS = join(HOME, "projects/muse/log/raw/usage/runs"); // bin/usage_record.py's
-const KEEP = ["subtype", "is_error", "duration_ms", "duration_api_ms", "num_turns", "session_id", "total_cost_usd", "usage", "modelUsage"];
 
 const SCHEMA = {
   type: "object",
@@ -112,15 +109,6 @@ function shown(n: notices.Notice, i: number): string {
   return `### ${i}, Slack, ${n.place === "DM" ? "a DM" : `in ${n.place}`}, from ${n.who}${note}, sent ${local(n.at)}\n${text}`;
 }
 
-// A run's usage, as bin/usage_record.py keeps it, by its job: desk-firewall's here, desk-gate's (gate.ts).
-export async function record(result: Record<string, unknown>, job = "desk-firewall") {
-  const now = new Date();
-  const day = now.toLocaleDateString("sv-SE");
-  const line = { ts: now.toISOString(), job, result: Object.fromEntries(KEEP.filter((k) => k in result).map((k) => [k, result[k]])) };
-  await mkdir(RUNS, { recursive: true });
-  await appendFile(join(RUNS, `${day}.jsonl`), `${JSON.stringify(line)}\n`);
-}
-
 // One call on up to BATCH notices: each one's verdict, by its id. One the answer leaves out stays unjudged.
 async function ask(batch: notices.Notice[]): Promise<Map<string, { verdict: notices.Verdict; why: string }>> {
   const claude = which("claude");
@@ -131,7 +119,6 @@ async function ask(batch: notices.Notice[]): Promise<Map<string, { verdict: noti
     "--output-format", "json", "--json-schema", JSON.stringify(SCHEMA)], { cwd: "/tmp", input: prompt, timeout: 600 });
   if (ran.code) throw new Error(`claude exited ${ran.code}`);
   const result = JSON.parse(ran.stdout) as Record<string, any>;
-  await record(result).catch(() => {});
   const out = new Map<string, { verdict: notices.Verdict; why: string }>();
   for (const v of result.structured_output?.notices ?? []) {
     const n = batch[v.n - 1];
