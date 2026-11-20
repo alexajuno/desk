@@ -18,7 +18,7 @@ export type Verdict = "now" | "later" | "dropped" | "noted"; // noted: a chat's,
 
 export interface Notice {
   id: string; // slack:<channel>:<ts>, or mail:<Gmail's id>
-  source: "slack" | "mail" | "jira";
+  source: "slack" | "mail" | "jira" | "github";
   thread: string; // its DM, Slack thread or mail thread
   place: string; // #imagenhub, a DM, a group DM, mail
   who: string;
@@ -107,8 +107,8 @@ export async function carried(ids: string[], wake: string) {
 
 // The notices back to the firewall, as their chat no longer follows their thread.
 export async function toFirewall(ids: string[]) {
-  // A Jira notice has no Inbox row to go to (desk reads only the tickets a chat follows): it is dropped
-  await sql().query("update notices set chat = null, verdict = case when source = 'jira' then 'dropped' else verdict end where id = any($1) and wake is null", [ids]);
+  // A Jira or GitHub notice has no Inbox row to go to (desk takes only what a chat follows): it is dropped
+  await sql().query("update notices set chat = null, verdict = case when source in ('jira', 'github') then 'dropped' else verdict end where id = any($1) and wake is null", [ids]);
 }
 
 // The chat's verdict on the notices a wake carried, again each time it changes its mind.

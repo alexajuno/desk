@@ -10,6 +10,7 @@
 // hold only what the door let in; the chat reads it again on GET /api/threads/<id> as the talk goes on. A desk that
 // connects to nothing, a test desk, gives the notices.
 import * as chats from "./chats.ts";
+import * as github from "./github.ts";
 import * as jira from "./jira.ts";
 import { CONNECT, PORT } from "./config.ts";
 import { HttpError } from "./httperror.ts";
@@ -27,19 +28,23 @@ export interface Said {
 }
 
 const BASE = `http://127.0.0.1:${PORT}`;
-export const IS = /^(slack|mail|jira):[\w.:-]+$/;
+export const IS = /^(slack|mail|jira|github):[\w.:-]+$/;
+
+// Where each kind of thread lives, as the chat's messages name it.
+export const WHERE: Record<notices.Notice["source"], string> = { slack: "Slack", mail: "Gmail", jira: "Jira", github: "GitHub" };
 
 // A thread's row's title, as the Inbox lists it: a channel by its name, a DM by its sender, a group DM by who is in
 // it, a mail by its subject.
 export function titleOf(n: notices.Notice) {
   if (n.source === "mail") return n.text.split("\n")[0] || "(no subject)";
-  if (n.source === "jira") return n.place;
+  if (n.source === "jira" || n.source === "github") return n.place;
   return n.place === "DM" ? n.who : n.place.replace(/^group DM with /, "");
 }
 
 // What the thread is, for Claude: "the Slack thread in #imagenhub", "chinhdt's Slack DM", "the mail thread “Interview”".
 export function kindOf(n: notices.Notice) {
   if (n.source === "jira") return `the Jira ticket ${n.place}`;
+  if (n.source === "github") return `the pull request ${n.place}`;
   if (n.source === "mail") return `the mail thread “${titleOf(n)}”${n.place === "mail" ? "" : n.place.slice(4)}`;
   if (n.place === "DM") return `${n.who}'s Slack DM to the user`;
   return n.place.startsWith("group DM") ? `the Slack ${n.place}` : `the Slack thread in ${n.place}`;
@@ -49,6 +54,7 @@ export function kindOf(n: notices.Notice) {
 export async function whole(thread: string): Promise<Said[]> {
   if (CONNECT) {
     try {
+      if (thread.startsWith("github:")) return await github.thread(thread);
       return thread.startsWith("slack:") ? await slack.thread(thread) : thread.startsWith("jira:") ? await jira.thread(thread) : await mail.thread(thread);
     } catch (e) {
       console.error(`threads: reading a ${thread.split(":")[0]} thread, ${(e as Error).message}`); // its name and text stay out of the log
@@ -80,7 +86,7 @@ export async function startChat(thread: string, text: string): Promise<chats.Cha
   const judged = [...shown].reverse().find((n) => n.verdict === "now") ?? [...shown].reverse().find((n) => n.verdict === "later");
   const message = fill(ON_THREAD, {
     text: text.trim(), id: thread, kind: kindOf(newest), verdict: judged?.verdict ?? "later", why: judged?.why || "no reason given",
-    where: newest.source === "mail" ? "Gmail" : "Slack", link: newest.link || "none kept", read: `curl -s "${BASE}/api/threads/${encodeURIComponent(thread)}"`,
+    where: WHERE[newest.source], link: newest.link || "none kept", read: `curl -s "${BASE}/api/threads/${encodeURIComponent(thread)}"`,
     draft: `curl -s "${BASE}/api/threads/${encodeURIComponent(thread)}/draft" -X PUT --data-binary @<the file>`,
     markup: newest.source === "mail" ? "the mail's plain text, its greeting and sign-off too" : "Slack's markup: *bold*, _italic_, <url|text> for a link, and a person as @ and their name as the thread shows it",
     whom: newest.source === "mail" ? "from their Gmail to the thread's last sender, under its subject with Re:" : newest.place === "DM" || newest.place.startsWith("group DM") ? "as them, in the DM" : "as them, in the thread",
@@ -97,7 +103,7 @@ export async function startChat(thread: string, text: string): Promise<chats.Cha
 // leaves out, a reply in a DM's own thread, stays. What the user sent from desk is Slack's copy, said to be from desk,
 // or, until Slack has it, desk's (replies.ts). A mail thread, and a Slack one Slack does not answer, is its notices.
 export interface Message extends Omit<slack.Shown, "link"> {
-  source: "slack" | "mail" | "jira";
+  source: notices.Notice["source"];
   place: string;
   link: string;
   verdict: notices.Verdict | null;
@@ -193,9 +199,14 @@ async function channelKind(channel: string): Promise<{ kind: string; member: boo
 
 // desk's id for the thread given: its id as given, or read from its link, a Slack message's, which names its thread, or
 // one of desk's own to a mail. A channel's thread is slack:<channel>:<its first message's ts>, a DM's or group DM's the
-// whole DM, slack:<channel>, and a mail thread mail:<Gmail's thread id>. Attaching refuses a Slack channel the user is
-// not in, whose messages desk never hears.
+// whole DM, slack:<channel>, a mail thread mail:<Gmail's thread id>, and a pull request github:<owner>:<repo>:<number>.
+// Attaching refuses a Slack channel the user is not in, whose messages desk never hears.
 export async function idOf(given: string, attaching: boolean): Promise<string> {
+  const pull = github.idOf(given.trim());
+  if (pull) {
+    if (attaching && CONNECT && !(await github.exists(pull))) throw new Refused(`GitHub has no pull request ${github.nameOf(pull)} that gh’s login can read: check the link.`);
+    return pull;
+  }
   const text = given.trim(), jiraKey = (text.match(JIRA_LINK)?.[1] ?? text.replace(/^jira:/, "")).toUpperCase();
   if (jira.KEY.test(jiraKey) && !SLACK_LINK.test(text)) {
     if (attaching && CONNECT && !(await jira.exists(jiraKey))) throw new Refused(`Jira has no ticket ${jiraKey} that desk’s login can read: check the key.`);
@@ -217,7 +228,7 @@ export async function idOf(given: string, attaching: boolean): Promise<string> {
   let channel = "", ts = "";
   if (slackLink) [channel, ts] = [slackLink[1], new URLSearchParams(slackLink[4] ?? "").get("thread_ts") ?? `${slackLink[2]}.${slackLink[3]}`];
   else if (text.startsWith("slack:") && IS.test(text)) [, channel, ts = ""] = text.split(":");
-  else throw new Refused("Give the thread’s Slack link, desk’s Gmail link to one of its mails, a Jira ticket’s browse link or key, or desk’s id for it: slack:<channel>:<ts> for a channel’s thread, slack:<channel> for a DM, mail:<thread id>, jira:<KEY>.");
+  else throw new Refused("Give the thread’s Slack link, desk’s Gmail link to one of its mails, a Jira ticket’s browse link or key, a GitHub pull request’s link, or desk’s id for it: slack:<channel>:<ts> for a channel’s thread, slack:<channel> for a DM, mail:<thread id>, jira:<KEY>, github:<owner>:<repo>:<number>.");
   const { kind, member } = await channelKind(channel);
   if (attaching && !member) throw new Refused("The user is not in that Slack channel, and desk hears only theirs: ask them to join it in Slack, then attach the thread again.");
   if (kind !== "channel") return `slack:${channel}`;

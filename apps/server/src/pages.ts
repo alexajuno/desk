@@ -8,6 +8,7 @@ import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
 import { ISSUES_DIR } from "./config.ts";
 import * as fields from "./fields.ts";
+import * as github from "./github.ts";
 import * as store from "./issues.ts";
 import { byRank, CLOSED, type Issue } from "./issues.ts";
 import * as inbox from "./inbox.ts";
@@ -299,8 +300,10 @@ export async function issueThreads(slug: string) {
   const all = await store.loadAll();
   return { threads: await Promise.all(chats.allOfIssue(slug).flatMap((chat) => chats.follows(chat, all).map(async (id) => {
     const said = await notices.ofThread(id), first = said[0];
-    const kind = id.startsWith("jira:") ? "ticket" : !first ? "" : first.source === "mail" ? "mail" : first.place === "DM" ? "DM" : first.place.startsWith("group DM") ? "group DM" : `${first.who}’s thread`;
-    return { id, chat: chat.id, source: id.startsWith("mail:") ? "mail" : id.startsWith("jira:") ? "jira" : "slack", name: id.startsWith("jira:") ? id.slice(5) : first ? threads.titleOf(first) : "A thread", kind,
+    const source = id.slice(0, id.indexOf(":")) as notices.Notice["source"];
+    const kind = source === "jira" ? "ticket" : source === "github" ? "pull request" : !first ? "" : first.source === "mail" ? "mail" : first.place === "DM" ? "DM" : first.place.startsWith("group DM") ? "group DM" : `${first.who}’s thread`;
+    const name = source === "jira" ? id.slice(5) : source === "github" ? github.nameOf(id) : first ? threads.titleOf(first) : "A thread";
+    return { id, chat: chat.id, source, name, kind,
       on: !chat.unsubscribed?.includes(id), waiting: said.filter((n) => n.chat === chat.id && !n.wake && !n.verdict).length };
   }))) };
 }

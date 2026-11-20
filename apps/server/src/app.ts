@@ -11,6 +11,7 @@ import * as api from "./api.ts";
 import * as chats from "./chats.ts";
 import { HOME, TEST } from "./config.ts";
 import * as fields from "./fields.ts";
+import * as github from "./github.ts";
 import * as store from "./issues.ts";
 import { byRank, CLOSED } from "./issues.ts";
 import * as land from "./land.ts";
@@ -439,12 +440,26 @@ export async function create(): Promise<FastifyInstance> {
       const id = req.params.id;
       if (!threads.IS.test(id)) throw new HttpError(404, "No such thread.");
       if (id.startsWith("jira:")) throw new HttpError(422, "desk posts nothing to Jira: a comment on a ticket is yours to write, or the chat’s with your word through the jira skill.");
+      if (id.startsWith("github:")) throw new HttpError(422, "desk posts nothing to GitHub: a comment or a review on a pull request is yours to write, or the chat’s with your word through gh.");
       const chat = await chats.follower(id);
       if (!chat) throw new HttpError(404, "No chat follows this thread, so no box would show your draft: follow it from this chat first, as the desk skill's threads.md says.");
       if (wakes.inWake(chat.session)) throw new HttpError(409, "This turn is the thread's: its new message started it, not the user, who asked for no reply. desk takes a draft only in a turn the user started. Say in your line what you would answer, if anything: they ask for a draft when they want one.");
       const text = typeof req.body === "string" ? req.body : String(((req.body ?? {}) as { text?: unknown }).text ?? "");
       const r = await replies.draft(id, text);
       return { reply: r.id, whom: r.whom, says: `It is in the user's box above their composer${r.whom ? `, ${r.whom}` : ""}, tagged Claude's draft: they may edit it, and only their Enter posts it. A newer one you put replaces it.` };
+    });
+    // mailhook's events, a JSON line each, from its subscriber in ~/projects/mailhook/subscribers.toml: those on a pull
+    // request a chat follows become that chat's notices, and the rest are dropped (github.ts).
+    raw.post("/api/mailhook", async (req: Req) => {
+      let events: github.Event[];
+      try {
+        events = String(req.body ?? "").split("\n").filter((line) => line.trim()).map((line) => JSON.parse(line));
+      } catch {
+        throw new HttpError(400, "Each line is one of mailhook's events, as JSON.");
+      }
+      const followed = new Set<string>();
+      for (const t of chats.attached()) if (t.startsWith("github:") && (await chats.follower(t))) followed.add(t);
+      return github.take(events, followed);
     });
   });
   app.post("/api/replies/:id/send", async (req: Req) => {
@@ -460,7 +475,7 @@ export async function create(): Promise<FastifyInstance> {
     if (!fromPage(req)) throw new HttpError(403, "Only your box in desk sends a reply.");
     const id = req.params.id;
     if (!threads.IS.test(id) || (!(await notices.ofThread(id)).length && !(await chats.follower(id)))) throw new HttpError(404, "No such thread.");
-    if (id.startsWith("jira:")) throw new HttpError(422, "desk posts nothing to Jira.");
+    if (id.startsWith("jira:") || id.startsWith("github:")) throw new HttpError(422, `desk posts nothing to ${threads.WHERE[id.startsWith("jira:") ? "jira" : "github"]}.`);
     const { text, whom, in: into } = (req.body ?? {}) as { text?: unknown; whom?: unknown; in?: unknown };
     const r = await replies.yours(id, String(text ?? ""), typeof whom === "string" ? whom : "", typeof into === "string" ? into : "");
     return { state: r.state, link: r.link };
@@ -536,10 +551,10 @@ export async function create(): Promise<FastifyInstance> {
     if (!TEST) throw new HttpError(403, "Only a test desk takes made-up notices.");
     const b = (req.body ?? {}) as Record<string, unknown>;
     const text = (k: string) => (typeof b[k] === "string" ? (b[k] as string) : "");
-    const source = b.source === "mail" ? "mail" : b.source === "jira" ? "jira" : "slack";
+    const source = b.source === "mail" ? "mail" : b.source === "jira" ? "jira" : b.source === "github" ? "github" : "slack";
     const id = text("id") || `${source}:test:${Date.now()}`;
     const verdict = ["now", "later", "dropped"].includes(text("verdict")) ? (text("verdict") as notices.Verdict) : null;
-    const n = { id, source, thread: text("thread") || id, place: text("place") || (source === "mail" ? "mail" : source === "jira" ? "IGH-333" : "DM"), who: text("who") || "someone",
+    const n = { id, source, thread: text("thread") || id, place: text("place") || (source === "mail" ? "mail" : source === "jira" ? "IGH-333" : source === "github" ? "qikify/genai-api#1" : "DM"), who: text("who") || "someone",
       text: text("text"), link: text("link"), at: typeof b.at === "number" ? b.at : Date.now() / 1000, verdict, why: text("why") } as const;
     // Its made-up reactions and files, for the thread's pane, which reads them from Slack on 8790 (threads.ts, pane)
     const list = (k: string) => (Array.isArray(b[k]) ? (b[k] as Record<string, unknown>[]).filter((x) => x && typeof x === "object") : []);

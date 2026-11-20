@@ -39,9 +39,10 @@ const TEXT = 1500; // characters of one message, as the firewall's
 const EARLIER = 20; // the thread's messages before the new ones the gate reads, for what they answer
 const DOCUMENT = 12_000; // characters of the issue's document
 
-const ASK = `You are the gate in front of an issue's chat. The user follows a Slack thread, a DM or a mail thread from that \
-chat, and each new message in it would wake the chat: an expensive model reading the chat's whole talk again. You read \
-the issue's document and the thread instead, and decide whether the new messages are worth waking it for.
+const ASK = `You are the gate in front of an issue's chat. The user follows a Slack thread, a DM, a mail thread, a Jira ticket \
+or a GitHub pull request from that chat, and each new message in it would wake the chat: an expensive model reading the \
+chat's whole talk again. You read the issue's document and the thread instead, and decide whether the new messages are \
+worth waking it for.
 
 Wake it when a new message tells something the issue's document does not already hold, such as a new error, another \
 model or place failing, a fix that works or does not, a deadline, a decision or a changed ask; when it asks the user or \
