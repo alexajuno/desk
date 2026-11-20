@@ -60,7 +60,7 @@ export const CROSS = <svg width="12" height="12" viewBox="0 0 16 16" fill="curre
 type Where = Pick<MenuOptions, "anchor" | "x" | "y">;
 
 // F: the properties, each opening its values. Typing finds values straight away too, as Linear's quick filters do:
-// "high", "muse".
+// "high", "desk".
 export function filterMenu(where: Where) {
   openMenu({
     ...where, filter: "keys", kbd: "F", placeholder: "Add filter…", className: "wide",

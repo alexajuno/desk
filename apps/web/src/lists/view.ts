@@ -1,5 +1,5 @@
 // A list's view: Linear's Filter and Display options (the server's views.ts). The view lives in the page's address, in words
-// (/issues?folder=muse&priority=not:low,none&group=status), and only what differs from the page's defaults is
+// (/issues?folder=desk&priority=not:low,none&group=status), and only what differs from the page's defaults is
 // written. The app keeps each page's last view in this browser (localStorage.views), so the sidebar's bare /issues
 // opens it again, as the old pages kept it in a cookie.
 import { go } from "../app/nav";

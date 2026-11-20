@@ -64,7 +64,7 @@ export function DueChip({ due, closed }: { due: string; closed: boolean }) {
   return <span className={`due-chip${tone}`} title={`Due ${label(due)}: ${tip}`}>{GLYPH.calendar}<span>{label(due)}</span></span>;
 }
 
-// Linear's labels on a row: a pill each, a coloured dot (labels.ts, hue) and the value, project:muse showing as muse with
+// Linear's labels on a row: a pill each, a coloured dot (labels.ts, hue) and the value, project:desk showing as desk with
 // its key in the tooltip, so that issues tell apart at a glance ("tags are necessary on issue display, allowing me to
 // quickly separate issues to each other", the user, 17 Nov). A click opens the label menu, as Linear's does.
 export function LabelChips({ slug, labels }: { slug: string; labels: Record<string, string> }) {

@@ -362,7 +362,7 @@
   --skill-text: #184f95;
 }
 
-/* Paper, the user's own theme (~/projects/muse/setup/theme, 8 Nov 2026): "Sunday afternoon at my desk", light wood, a
+/* Paper, the user's own theme (muse's setup/theme, 8 Nov 2026, gone with muse since 19 Nov): "Sunday afternoon at my desk", light wood, a
    lamp's warm orange, a black laptop. Its eight ramps are the palette; the roles read them as its roles.json says, and
    the component tokens follow the roles. No shadows: a raised thing is a step lighter. Panels have 10px corners. */
 :root[data-palette=paper] {

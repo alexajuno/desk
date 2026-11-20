@@ -13,7 +13,7 @@
 // What desk last looked at, per ticket, is kept in meta, so that a restart or a stop catches what changed meanwhile, and
 // a ticket just attached starts from the moment desk first saw it, not from its history.
 //
-// The login is the user's Atlassian API token, `pass show dev/atlassian-api-token`, as muse's jira skill; nothing here
+// The login is the user's Atlassian API token, `pass show dev/atlassian-api-token`, as the jira skill; nothing here
 // logs or keeps it outside this process's memory, nor a ticket's text outside the notices table.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";

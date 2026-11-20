@@ -64,7 +64,7 @@ function typeOf(r: InboxRow): string {
   return why === "landing stuck" ? "stuck" : "reply";
 }
 
-// How a folder reads, as the server's views.ts writes it: a repo under ~/projects by its path there, as muse or genai/api.
+// How a folder reads, as the server's views.ts writes it: a repo under ~/projects by its path there, as desk or genai/api.
 const folderName = (path: string | null) => (path ? path.replace(/\/+$/, "").replace(/^~\/projects\//, "") : "none");
 
 // A row's value of one of the filters, as the address writes it. A chat with no issue has no folder, team, priority or

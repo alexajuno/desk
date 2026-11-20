@@ -37,7 +37,7 @@ export interface IssueRow {
   priority: Priority;
   parent: string | null;
   due: string | null; // a day, 2026-11-08
-  labels: Record<string, string>; // key: value, as project: muse (the server's labels.ts)
+  labels: Record<string, string>; // key: value, as project: desk (the server's labels.ts)
   folder: string | null;
   link: string | null;
   session: string | null;

@@ -2,7 +2,7 @@
 // Sessions (linear.app/docs/filters and linear.app/docs/display-options). It says which rows the list keeps and how it
 // groups and orders them; on an issue list also which done issues come back and how sub-issues show.
 //
-// A view lives in the page's query, in words: /issues?folder=muse&priority=not:low,none&group=status. Only what
+// A view lives in the page's query, in words: /issues?folder=desk&priority=not:low,none&group=status. Only what
 // differs from the page's defaults is written, so a list with nothing picked has a bare URL. The app keeps each page's
 // last query in the browser; a page opened with no view in its URL asks for that one.
 import { HOME } from "./config.ts";
@@ -195,7 +195,7 @@ export function filtering<T>(view: View, base: T[], valueOf: (row: T, name: stri
 
 // --- the issue lists ---------------------------------------------------------------------------------------------
 
-// How a folder reads in a chip or a group: a repo under ~/projects by its own path there, as muse or genai/api; any
+// How a folder reads in a chip or a group: a repo under ~/projects by its own path there, as desk or genai/api; any
 // other by its ~ path.
 export function folderName(path: string | null): string {
   if (!path) return "none";

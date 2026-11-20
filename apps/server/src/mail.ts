@@ -2,7 +2,7 @@
 // issue "desk as my notification center", 2 Nov: "desk will have connectors. and it'll receive all noti from all
 // platforms. at least for now to me is slack and email only").
 //
-// It reads Gmail as muse's bin/mail-daily does, with the same OAuth client, `pass show mail/gmail-muse`: every mail
+// It reads Gmail as ~/projects/automations/bin/mail-daily does, with the same OAuth client, `pass show mail/gmail-muse`: every mail
 // that came since the newest one written, in the inbox, Trash or Spam, except the user's own. Each mail is written,
 // the ordinary ones too, unjudged: the firewall judges it once, against the secretary's ordinary topics, and
 // bin/mail-daily reads those verdicts at 08:00 rather than judging again. A mail's text in a notice is its subject and

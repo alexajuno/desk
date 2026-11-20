@@ -40,7 +40,7 @@ export function labelMenu(slugs: string[], where: Pick<MenuOptions, "anchor" | "
   const set = (k: string, v: string) => change(`${k}:${v}`);
   const unset = (k: string) => change(`${k}:`);
   openMenu({
-    ...where, className: "labels-menu", filter: "input", placeholder: "Add a label, as project:muse…",
+    ...where, className: "labels-menu", filter: "input", placeholder: "Add a label, as project:desk…",
     empty: "Type key:value to add a label",
     items: (query) => {
       const q = query.trim().toLowerCase(), typed = typedLabel(query), mine = now();
@@ -57,7 +57,7 @@ export function labelMenu(slugs: string[], where: Pick<MenuOptions, "anchor" | "
     onEnter: (typed) => {
       const label = typedLabel(typed);
       if (label) void set(...label);
-      else if (typed.trim()) toast("A label is a key and a value, as project:muse");
+      else if (typed.trim()) toast("A label is a key and a value, as project:desk");
     },
   });
 }

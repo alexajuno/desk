@@ -13,14 +13,14 @@ It exists because of what happened on 19 Oct. A chat answered "can we have a pol
 
 desk runs nothing on a schedule since 11 Nov: "schedule and running scripts, it's the machine's role right? so automation will be removed off desk entirely" (the user). An automation is a systemd user timer, its clock; a script, its check; and desk's `POST /api/agents/<agent>/say`, which starts a chat with the agent on what the script sends, its reply waiting in the Inbox (the desk skill shows the call). desk's part is only that chat.
 
-`~/projects/muse/bin/agent-run` is the script for the usual case: it runs a check, skips the run when the check prints nothing, and sends the agent its instruction with what the check printed, or the check's failure, so the user hears of it. The pm, sre and journal timers use it, in `~/projects/muse/systemd/agent-<name>.{service,timer}`, linked into `~/.config/systemd/user/`; copy one of them for a new one.
+`~/projects/automations/bin/agent-run` is the script for the usual case: it runs a check, skips the run when the check prints nothing, and sends the agent its instruction with what the check printed, or the check's failure, so the user hears of it. The sre timer uses it, in `~/projects/automations/systemd/agent-sre.{service,timer}`, linked into `~/.config/systemd/user/`; copy it for a new one. The automations repo took these from muse on 19 Nov, when muse was removed.
 
 The user lists what is scheduled with `systemctl --user list-timers --all`, and reads one run with `journalctl --user -u <name>`. Run one now with `systemctl --user start <name>.service`.
 
 ## Pick the trigger, in this order
 
 1. **The source pushes, and desk already listens.** Use what is there, and write nothing. See "Push sources desk has" below.
-2. **The source can call a URL.** An n8n workflow, a webhook, a git hook or the last line of a script can call `/api/agents/<agent>/say` with a `message` and a `from`, as `bin/mail-daily` does for the secretary and n8n's Weekly scrum for scrum.
+2. **The source can call a URL.** A git hook or the last line of a script can call `/api/agents/<agent>/say` with a `message` and a `from`, as `bin/mail-daily` does for the secretary. A webhook from outside has no way in since n8n and its tunnel left with muse on 19 Nov.
 3. **The source has a push API desk does not listen to yet** (Socket Mode, webhooks, a WebSocket, inotify on a file). Say so to the user, and offer to build the listener as an issue, before writing a poll.
 4. **Nothing pushes.** Poll with a timer and a check, as below. Say in one line why nothing could push, so the user can correct you.
 
@@ -29,7 +29,7 @@ Before you pick, read the agent notes on the source (`grep -ril <source> ~/notes
 ## Push sources desk has
 
 - **Slack, the Ownego workspace: none since 22 Oct.** The user deleted the desk Slack app and its token, so nothing in Slack pushes into desk, and "tell me when X writes" has no automation: ask the user to paste the text, and do not poll Slack (see the slack skill).
-- **Scripts and n8n workflows that call `/say`.** `bin/mail-daily` (secretary, 08:00 on `muse-jobs.timer`) and n8n's Weekly scrum (scrum, Mondays).
+- **Scripts that call `/say`.** `~/projects/automations/bin/mail-daily` (secretary, 08:00 on `muse-jobs.timer`, which kept its name).
 
 When you find or build another push source, add it to this list with the date.
 
@@ -38,7 +38,7 @@ When you find or build another push source, add it to this list with the date.
 - Choose the interval by how fast the source changes and how soon the user needs to hear, not by habit. Most sources change a few times a day, so `hourly` or a few fixed times usually does. Give the timer `Persistent=true`, so a time the laptop slept through runs on wake.
 - The check prints only what is new since its last run, and nothing otherwise, because an empty output skips the run. Keep its place in `~/.local/state/muse/<name>`. On its first run, only record where it starts, so it never prints history.
 - Exit non-zero with the reason on stderr when the source fails; `agent-run` passes it to the agent, which tells the user.
-- Put the script in `~/projects/muse/bin`, and keep secrets in `pass` (the pass-secrets skill).
+- Put the script in `~/projects/automations/bin`, and keep secrets in `pass` (the pass-secrets skill).
 - Mind the source's rate limit.
 - Give the service the `Environment=PATH=` line the other `agent-*.service` files have, since a timer's service has no login shell's PATH.
 

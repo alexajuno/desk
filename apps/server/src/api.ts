@@ -3,7 +3,7 @@
 //
 //     GET    /api/issues?q=&state=      list and search issues
 //     GET    /api/issues/<slug>         one issue, with its body and files
-//     POST   /api/issues                create one: title, body, priority, state, parent, due, folder, labels ({"project": "muse"},
+//     POST   /api/issues                create one: title, body, priority, state, parent, due, folder, labels ({"project": "desk"},
 //                                       a value null taking one away; tags, as they were named until 17 Nov, too); team
 //                                       and project, as they were before labels, set the labels project and epic
 //     PATCH  /api/issues/<slug>         set any of those fields; its session also says where its work landed (landed),
@@ -381,7 +381,7 @@ export function routes(app: FastifyInstance) {
     const wanted: Record<string, string> = { ...(team && { project: team }), ...(project && { epic: project }) };
     if (label) {
       const t = labels.parse(label);
-      if (!t) throw new HttpError(422, `label is key:value, as project:muse; "${label}" is none.`);
+      if (!t) throw new HttpError(422, `label is key:value, as project:desk; "${label}" is none.`);
       wanted[t[0]] = t[1];
     }
     const states = state === "all" ? store.STATES : state ? state.split(",") : OPEN;

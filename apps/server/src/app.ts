@@ -482,7 +482,7 @@ export async function create(): Promise<FastifyInstance> {
   });
   // The workspace's own emoji, for the pane's picker, by name, each its picture's address; none on a test desk.
   app.get("/api/slack/emoji", async () => ({ emoji: await threads.workspaceEmoji() }));
-  // The firewall's verdict on each mail that came since a time, for muse's bin/mail-daily, which reads them at 08:00
+  // The firewall's verdict on each mail that came since a time, for ~/projects/automations/bin/mail-daily, which reads them at 08:00
   // rather than judging the day's mail again (firewall.ts): by Gmail's own id, now (it popped up, and its row is in the
   // Inbox), later (its row in the Inbox, with no pop-up, and worth the report), dropped (an ordinary topic, the why naming it), or null while the firewall has yet
   // to judge it. A mail desk does not list, as one from before KEEP_DAYS or while desk was down long, has no verdict here.

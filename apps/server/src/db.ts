@@ -58,7 +58,7 @@ create table if not exists issues (
   project text, -- Linear's, from 20 Oct to 17 Nov, as its team is what its project was before
   milestone text,
   due text, -- a day, 2026-11-08: its due date, Linear's
-  labels json, -- {key: value}, as {"project": "muse"} (labels.ts)
+  labels json, -- {key: value}, as {"project": "desk"} (labels.ts)
   folder text,
   link text,
   landing text,
