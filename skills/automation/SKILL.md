@@ -30,7 +30,7 @@ Before you pick, read the agent notes on the source (`grep -ril <source> ~/notes
 ## Push sources desk has
 
 - **Slack, the Ownego workspace: none since 22 Oct.** The user deleted the desk Slack app and its token, so nothing in Slack pushes into desk, and "tell me when X writes" has no automation: ask the user to paste the text, and do not poll Slack (see the slack skill).
-- **Mail from tools, through mailhook, since 20 Nov.** `~/projects/mailhook`, a systemd user service, idles on Gmail and runs the subscribers in its `subscribers.toml` on each event from a tool's notification mail, now GitHub's (pull requests' reviews, comments, pushes and events, and CI runs, on repositories the user cannot add webhooks to). Its README says what a tool needs to be added, and what mail cannot cover, such as the user's own actions on GitHub.
+- **Mail from tools, through mailhook, since 20 Nov.** `~/projects/mailhook`, a systemd user service, idles on Gmail and runs the subscribers in its `subscribers.toml` on each event from a tool's notification mail, now GitHub's (pull requests' reviews, comments, pushes and events, and CI runs, on repositories the user cannot add webhooks to). Its README says what a tool needs to be added, and what mail cannot cover, such as the user's own actions on GitHub. desk is its subscriber for GitHub: "tell me when the PR is approved" or "when CI fails" is a chat that follows the pull request as a thread (the desk skill's threads.md), which desk wakes on each review, comment, push, merge and CI run, with nothing to write.
 - **Scripts that call `/say`.** `~/projects/automations/bin/mail-daily` (secretary, 08:00 on `muse-jobs.timer`, which kept its name).
 
 When you find or build another push source, add it to this list with the date.
