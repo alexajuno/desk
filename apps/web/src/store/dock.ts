@@ -16,7 +16,7 @@
 import { action, computed, makeObservable, observable } from "mobx";
 
 export type Layout = "page" | "chat";
-// A tab of an issue's chat other than the chat itself: its steps (sessions/StepsHalf.tsx), its changes, each step's diff
+// A tab of an issue's chat other than the chat itself: its Progress (issues/Progress.tsx), its changes, each step's diff
 // (sessions/Changes.tsx), or the issue's page (issues/IssueView.tsx).
 export type Tab = "steps" | "changes" | "issue";
 

@@ -435,7 +435,7 @@ button.msg-copy:hover { background: var(--btn-ghost-hover); color: var(--text-1)
 .land-card .review-lands-head .step { margin-left: auto; }
 @media (max-width: 640px) { .land-card { width: calc(100% - 16px); } }
 
-/* A message the steps bring into view, with a moment's ring (StepsHalf.tsx, bring). */
+/* A message brought into view, with a moment's ring (ChatNav.tsx, jumpTo). */
 .brought { animation: brought 1.2s ease; border-radius: 8px; }
 .sent.brought { border-radius: 10px; }
 /* A message brought into view stops under the chat's head, not against it. */
