@@ -2,7 +2,7 @@
 // steps fold under one line, questions come as buttons, and the composer queues a message while Claude works (Enter)
 // or stops it (Ctrl C). A chat opens to read, with desk's keys, unless nothing is said in it yet; I or Enter goes into
 // the composer and Esc leaves it, as vim's modes. An issue's chat has tabs in its head, its steps, its Changes and the
-// issue, each in the chat's place (Half.tsx), and one line of its steps above the composer (StepsHalf.tsx); store/dock.ts
+// issue, each in the chat's place (Half.tsx), and one line of its steps above the composer (issues/Progress.tsx); store/dock.ts
 // says where each stands. A chat that follows a Slack or mail thread has your box to it above the composer, which Reply
 // on the thread's card opens (YourReply.tsx).
 import { observable, runInAction } from "mobx";
@@ -31,7 +31,7 @@ import { ComposerInput, type ComposerBox } from "./ComposerInput";
 import { halt, rising } from "./glide";
 import { clock, sent, whole } from "./time";
 import { Half, TABS } from "./Half";
-import { StepsHalf, StepsLine } from "./StepsHalf";
+import { countOf, doneOf, Progress, ProgressLine } from "../issues/Progress";
 import { answeredBy, ClaudeAnswers, saidOf, YourComments } from "./ReviewCards";
 import { replyTo, YourReply } from "./YourReply";
 import { labelled, labelMenu, labelsOf } from "./labels";
@@ -148,7 +148,7 @@ const SAID_MARGIN = 16; // where a jump leaves your message, under the view's to
 const quiet = (s: LiveSession) => !s.items.length && !s.pending.length && !s.working;
 
 // A chat as the middle shows it; the Inbox draws one in its right pane too.
-// Whether a step sent opens its row in the chat's steps (StepsHalf.tsx), as only the chat in the middle has them.
+// Whether a step an older chat sent the old way opens its row in the chat's steps, as only the chat in the middle has them.
 const phone = matchMedia("(max-width: 640px)");
 const StepSide = createContext<{ can: boolean }>({ can: false });
 
@@ -194,8 +194,7 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
     atEnd.current = end;
     setAway((a) => (stuck.current && end ? false : a || "quiet"));
   };
-  // The pill takes the chat to its end. It jumps there, as a step's jump to its message
-  // does (StepsHalf.tsx), and leaves the keys on the conversation as the pill goes. The messages sent so far count as
+  // The pill takes the chat to its end. It jumps there, and leaves the keys on the conversation as the pill goes. The messages sent so far count as
   // read from then on, so follow keeps to the end: holding at the last one, it would call the pill back at once, as
   // the pill's going shrinks the foot.
   const toEnd = () => {
@@ -305,7 +304,7 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
               </button>
             )}
             {nav === "pill" && <NavPill view={scroller} marks={marks} />}
-            {here && <StepsLine steps={here.plan_steps ?? []} />}
+            {here && <ProgressLine steps={here.plan_steps ?? []} live={s.working} />}
             <Running s={s} />
             {here && <LandsCard data={here} inInbox={!docked} />}
             {s.asks.map((a) => <AskCard key={a.id} s={s} ask={a} />)}
@@ -315,7 +314,12 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
         </div>
         {nav === "rail" && <ChatRail view={scroller} marks={marks} />}
       </div>
-      {tab && here && <Half tab={tab} here={here} list={tab === "steps" && here.plan_steps?.length ? <StepsHalf session={id} steps={here.plan_steps} /> : null} />}
+      {tab && here && <Half tab={tab} here={here} list={tab === "steps" && here.plan_steps?.length ? (
+        <div className="progress-half">
+          <div className="progress-head">Progress<span className="progress-count">{doneOf(here.plan_steps)} of {countOf(here.plan_steps)}</span></div>
+          <Progress steps={here.plan_steps} live={s.working} />
+        </div>
+      ) : null} />}
     </div>
   );
 });
@@ -323,7 +327,7 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
 
 // The chat's head: its issue's status and title, and at its right the issue's tabs (TabButton), then the issue's next
 // step, Go or Approve (1 Nov: "the approve button is not there, but i have to tab to issue"); the Inbox, which shows a
-// chat without its head, has its own. Where its work stands is in its steps (StepsHalf.tsx). A chat with no issue is renamed in its title, and shows its folder, which only an issue's Properties would
+// chat without its head, has its own. Where its work stands is in its Progress (issues/Progress.tsx). A chat with no issue is renamed in its title, and shows its folder, which only an issue's Properties would
 // show otherwise. Whether the chat works shows in the chat itself, its Working… line and its stop button (28 Oct: "the
 // header in chat interface looks kinda tight").
 const ChatHead = observer(function ChatHead({ s, docked }: { s: LiveSession; docked: boolean }) {
@@ -402,6 +406,10 @@ function stepsSentBy(tool: Item, result: Item | undefined, slug: string | null):
   return places.map((place) => ({ place, title: places.length === 1 ? named : null }));
 }
 
+// Claude Code's task tools, whose list the Progress tab draws (issues/Progress.tsx), so the chat leaves them out, as
+// claude.ai does.
+const TASK_TOOLS = new Set(["TodoWrite", "TaskCreate", "TaskUpdate", "TaskGet", "TaskList"]);
+
 // The items in the order drawn, the tool steps and thoughts between two replies folded into one row. A step that sent
 // the issue its plan, or in an older chat its card, leaves the fold and shows as what it sent. replied: what you sent
 // from your box to the chat's threads, oldest first, each a line where it went among the items.
@@ -429,6 +437,7 @@ function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, 
       for (const { place, title } of drew) rows.push({ kind: "step", key: `${item.key}:step:${place}`, place, title });
       continue;
     }
+    if (item.t === "tool" && TASK_TOOLS.has(item.name ?? "")) continue;
     if (item.t === "tool" || item.t === "thinking") {
       const last = rows[rows.length - 1];
       if (last?.kind === "steps") last.items.push(item);
@@ -510,7 +519,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     if (newestKey && newestStep && side.can) dock.showStep(s.id, newestKey, newestStep.title, stepOpenNow(steps));
   }, [s.id, newestKey, side.can]); // eslint-disable-line react-hooks/exhaustive-deps
   // A reply streaming now: its words show as they come, its tool calls join the last fold.
-  const liveSteps = s.partial.filter((b) => b.kind === "tool_use" || b.kind === "thinking");
+  const liveSteps = s.partial.filter((b) => (b.kind === "tool_use" && !TASK_TOOLS.has(b.name ?? "")) || b.kind === "thinking");
   const liveText = s.partial.filter((b) => b.kind === "text");
   const last = rows[rows.length - 1];
   const lastQueued = s.working ? s.pending.filter((p) => p.mid && !p.lost).at(-1) : undefined; // Send now goes under it
@@ -1640,7 +1649,7 @@ const Composer = observer(function Composer({ s }: { s: LiveSession }) {
 // shortcuts probably", "we don't clone linear for this one though", the user, 17 Nov, over Linear's pills under the head).
 const TAB_BUTTONS = {
   chat: { icon: GLYPH.chat, label: "Chat", keys: "1 or Ctrl ⇧ L" },
-  steps: { icon: GLYPH.steps, label: "Steps", keys: "2 or Ctrl ⇧ S" },
+  steps: { icon: GLYPH.steps, label: "Progress", keys: "2 or Ctrl ⇧ S" },
   changes: { icon: GLYPH.changes, label: "Changes", keys: "3 or Ctrl ⇧ G" },
   issue: { icon: ISSUES_ICON, label: "Issue", keys: "4" },
 } as const;

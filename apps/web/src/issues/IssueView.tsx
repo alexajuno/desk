@@ -24,7 +24,8 @@ import { DueChip } from "./Tree";
 import { hue, labelMenu } from "./labels";
 import { painted } from "./painted";
 import { Tree } from "./Tree";
-import { Steps, type PlanStep } from "./Steps";
+import type { PlanStep } from "./Steps";
+import { countOf, doneOf, Progress } from "./Progress";
 import { Description } from "../editor/Description";
 
 export interface Screen { key: string; before: string | null; after: string | null }
@@ -164,11 +165,11 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
               <div className="sec-body"><Screens slug={p.slug} screens={data.screens} /></div>
             </section>
           )}
-          {/* Its steps, the work's map, above its document. */}
+          {/* Its steps, its session's task list, above its document. */}
           {!inChat && data.plan_steps && data.plan_steps.length > 0 && (
             <section className="sec" data-sec="steps">
-              <div className="section-label sec-head"><Fold />Steps</div>
-              <div className="sec-body"><Steps steps={data.plan_steps} /></div>
+              <div className="section-label sec-head"><Fold />Progress<span className="muted">{doneOf(data.plan_steps)} of {countOf(data.plan_steps)}</span></div>
+              <div className="sec-body"><Progress steps={data.plan_steps} live={false} /></div>
             </section>
           )}
           {/* The issue's one document: its Context, then its Plan, which its session writes through the API, and an

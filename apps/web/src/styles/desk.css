@@ -764,37 +764,6 @@ a.nav-label { text-decoration: none; } a.nav-label:hover, a.nav-label.here { col
                        background: none; color: var(--text-3); }
 .group-add:hover, .add-sub:hover { background: var(--bg-active); color: var(--text-1); }
 .tree { list-style: none; margin: 0; padding: 0; }
-/* An issue's steps (issues/Steps.tsx), drawn as the sub-issues are: rows with the issues' status circles, a step's
-   own steps under a thin line, the one being worked on filled, a note or a parent's count in the quiet grey at the end
-   (the user's pick of the mockups, 27 Oct: "this linear looks feel insanely good"). Not measured on linear.app. */
-.plan-steps { list-style: none; margin: 0; padding: 0; }
-.plan-steps .plan-steps { margin-left: 15px; padding-left: 8px; border-left: 1px solid var(--border-3); }
-.plan-step { display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 8px; border-radius: 6px; font-size: 13px; color: var(--text-1); }
-.plan-step.here { background: var(--bg-raised); }
-.plan-step-icon { display: inline-flex; flex: none; }
-.plan-step-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.plan-step[data-state="todo"] .plan-step-title { color: var(--text-2); }
-.plan-step-note { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-3); }
-.plan-step-count { flex: none; font-size: 12px; color: var(--text-3); }
-/* A step its session drew: the whole row opens its diagram and decisions under it. */
-button.plan-step { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; transition: background-color .1s; }
-button.plan-step:hover, button.plan-step.open { background: var(--bg-hover); }
-.plan-step-drawn { display: inline-flex; flex: none; color: var(--text-3); }
-.plan-step-drawn .glyph { width: 14px; height: 14px; }
-.plan-step-open { margin: 4px 0 8px 31px; border: 1px solid var(--border-3); border-radius: 8px; background: var(--bg-raised); overflow: hidden; }
-.plan-step-open .d2 { margin: 0; }
-.plan-step-open .d2-row { row-gap: 12px; }
-/* A step written as parts (Steps.tsx, StepParts), open on the issue's page: its parts read down the box, at the list's size. */
-.plan-step-parts { padding: 12px 14px; }
-.plan-step-parts .step-part-title { font-size: 13px; margin-bottom: 6px; }
-.plan-step-parts .body { font-size: 13px; line-height: 20px; }
-.plan-step-parts .step-part-said .body { color: var(--text-3); }
-.body.plan-step-said { padding: 8px 12px; border-top: 1px solid var(--border-2); font-size: 12px; line-height: 18px; color: var(--text-3); }
-.plan-step-open .plan-step-said:first-child { border-top: 0; }
-.body.plan-step-said ul, .body.plan-step-said p { margin: 0; }
-.body.plan-step-said ul { padding-left: 14px; list-style: disc; }
-.body.plan-step-said li + li { margin-top: 4px; }
-.body.plan-step-said strong { font-weight: 500; color: var(--text-2); }
 .tree .tree { margin-left: 30px; border-left: 1px solid var(--border-3); }
 .item { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px 0 24px; text-decoration: none; color: var(--text-1);
         border-radius: 6px; }
@@ -905,6 +874,8 @@ button.primary:disabled, button.primary:disabled:hover { background: var(--btn-p
 /* The issue page's own parts (Plan, Result, Sub-issues) head like the description's ## sections. */
 .section-label { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 600; color: var(--text-1); margin: 32px 0 8px; }
 .section-label .muted { font-size: 13px; font-weight: 450; }
+/* Words for a screen reader alone, as a step's state beside its label (issues/Progress.tsx). */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .section-label a.muted { color: var(--text-3); }
 /* A document under one of those headings (the plan, the result) has its own headings a step below
    it. The plan is a design doc whose title repeats the issue's, so its title is left out. */

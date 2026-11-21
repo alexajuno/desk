@@ -73,9 +73,6 @@
   /* The picture viewer's × is a thumb's size. */
   .viewer-close { width: 40px; height: 40px; top: calc(8px + env(safe-area-inset-top)); right: 8px; }
 
-  /* A step's answer takes its own line under its title, as in the chat's list: beside it, the two left the title a few words. */
-  .plan-step { flex-wrap: wrap; height: auto; min-height: 32px; padding-top: 6px; padding-bottom: 6px; }
-  .plan-step-note { order: 1; flex: 0 0 100%; max-width: none; padding-left: 23px; white-space: normal; }
 }
 
 /* An open thread's bar (inbox/Thread.tsx, ThreadCrumb and ThreadTools) keeps room for its name: what it is goes, and

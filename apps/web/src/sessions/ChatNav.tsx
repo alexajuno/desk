@@ -92,7 +92,7 @@ function readingIn(view: HTMLElement, marks: Mark[]): string | null {
   return yours.filter((m) => (l.index.get(m.key) ?? Infinity) <= at).at(-1)?.key ?? yours[0]?.key ?? null;
 }
 
-// The chat to one of your messages, under its head as a step's jump leaves one (StepsHalf.tsx, bring), its bubble ringed
+// The chat to one of your messages, under its head, its bubble ringed
 // a moment; the keys stay on the conversation.
 export function jumpTo(view: HTMLElement, key: string) {
   reveal(view, key, () => view.querySelector<HTMLElement>(`.convo-rows .you[data-at="${CSS.escape(key)}"]`), (msg) => {

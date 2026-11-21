@@ -525,7 +525,8 @@ p.step.busy { box-sizing: border-box; border: 0.5px solid transparent; }
 @media (prefers-reduced-motion: no-preference) {
   .steps-now { --shimmer: var(--text-4); --shimmer-band: var(--text-1); animation: dock-fade 0.2s ease, dock-shimmer 2s linear infinite; }
   .step.busy .step-name { --shimmer: var(--text-4); --shimmer-band: var(--text-1); animation: dock-shimmer 2s linear infinite; }
-  .steps-now, .step.busy .step-name { background: linear-gradient(90deg, var(--shimmer) 40%, var(--shimmer-band) 50%, var(--shimmer) 60%) 0 0 / 200% 100%;
+  .progress-label.live, .progress-now-label.live { --shimmer: var(--text-4); --shimmer-band: var(--text-1); animation: dock-shimmer 2s linear infinite; }
+  .steps-now, .step.busy .step-name, .progress-label.live, .progress-now-label.live { background: linear-gradient(90deg, var(--shimmer) 40%, var(--shimmer-band) 50%, var(--shimmer) 60%) 0 0 / 200% 100%;
                                       -webkit-background-clip: text; background-clip: text; color: transparent; }
 }
 .step-detail pre { max-height: 240px; margin: 2px 0 6px 6px; padding: 8px 10px; overflow: auto; border-radius: 6px; background: var(--bg-raised);
@@ -582,11 +583,13 @@ button.agent-more:hover { background: none; color: var(--text-2); }
 .reply.body.agent-text { margin: 2px 0 6px; padding: 0 6px; font-size: 13px; line-height: 20px; color: var(--text-2); }
 .reply.agent-text p, .reply.agent-text ul, .reply.agent-text ol, .reply.agent-text pre { margin-bottom: 6px; }
 
-/* what is being worked on, one quiet line above the composer while the steps are closed (StepsHalf.tsx). It only says,
-   so it has no frame: what opens the steps is in the chat's head. */
-.steps-line { flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: min(760px, calc(100% - 48px)); height: 24px; margin: 0 auto 6px; padding: 0 12px; font: 450 12px var(--font); }
-.steps-line-now { flex: none; max-width: calc(100% - 22px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
-.steps-line-at { flex: 1 1 0; min-width: 0; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; color: var(--text-4); }
+/* What is being worked on, one quiet line above the composer (issues/Progress.tsx, ProgressLine), with the knob the
+   Progress tab gives that step. It only says, so it has no frame: what opens the tab is in the chat's head. */
+.progress-now { flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: min(760px, calc(100% - 48px)); height: 24px; margin: 0 auto 6px; padding: 0 12px; font: 450 12px var(--font); }
+.progress-now-knob { position: relative; flex: none; width: 14px; height: 20px; }
+.progress-now-knob .progress-knob { box-shadow: none; }
+.progress-now-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.progress-now-count { flex: 1 0 auto; text-align: right; white-space: nowrap; color: var(--text-4); }
 
 /* what waits on the user, in the foot above the composer: a permission, or Claude's questions as buttons */
 .ask { flex: none; box-sizing: border-box; width: min(760px, calc(100% - 48px)); max-height: 45vh; overflow: auto; margin: 0 auto 8px; padding: 12px;
@@ -717,60 +720,44 @@ button.agent-more:hover { background: none; color: var(--text-2); }
 .half-btn > svg { width: 16px; height: 16px; }
 .half-btn.on { background: var(--bg-active); color: var(--text-1); }
 
-/* An issue's steps, a tab of its chat (StepsHalf.tsx): a tree, each row a step's circle and title alone, a part's steps
-   under it each joined to its circle by a rounded elbow, what a step holds open under its row. Not measured on
-   linear.app, whose sub-issues have no tree: the circles are theirs, as on an issue's page. A step done is quiet, one to
-   do reads, and the one being worked on is the row filled. */
-.steps-half { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 8px 12px 20px; }
-.steps-rows { list-style: none; margin: 0; padding: 0; }
-.steps-half > .steps-rows > li + li { margin-top: 2px; }
-.steps-rows .steps-rows { position: relative; margin: 0 0 4px 15px; padding: 0; }
-.steps-rows .steps-rows::before { content: ""; position: absolute; left: 0; top: -6px; height: 6px; border-left: 1px solid var(--border-3); }
-.steps-rows .steps-rows > li { position: relative; padding-left: 10px; }
-.steps-rows .steps-rows > li::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; border-left: 1px solid var(--border-3); }
-.steps-rows .steps-rows > li:last-child::before { display: none; }
-.steps-rows .steps-rows > li.steps-lead::after { display: none; }
-.steps-lead > .steps-held { margin: 2px 8px 8px 31px; }
-.steps-rows .steps-rows > li::after { content: ""; position: absolute; left: 0; top: 0; width: 14px; height: 13px; border-left: 1px solid var(--border-3);
-  border-bottom: 1px solid var(--border-3); border-bottom-left-radius: 6px; }
-.steps-row { display: flex; align-items: flex-start; gap: 9px; padding: 0 8px 0 0; border-radius: 6px; }
-.steps-row.can:hover { background: var(--bg-hover); }
-.steps-row.here { background: var(--bg-hover); }
-.steps-row-main { flex: 1; min-width: 0; display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 0 9px; justify-content: start; align-items: start;
-                  height: auto; padding: 3px 0 3px 8px; border: 0; border-radius: 6px; background: none; font: inherit; text-align: left; white-space: normal; }
-button.steps-row-main:hover { background: none; }
-.steps-row-icon { display: inline-flex; flex: none; align-items: center; height: 20px; }
-.steps-row-title { font: 450 13px/20px var(--font); color: var(--text-2); }
-.steps-row[data-state=done] .steps-row-title { color: var(--text-3); }
-.steps-row.part .steps-row-title { font-weight: 500; color: var(--text-2); }
-.steps-row.here .steps-row-title, .steps-row.open .steps-row-title { color: var(--text-1); }
-.steps-row.here .steps-row-title { font-weight: 500; }
-/* What a step holds, under its row: what it drew, then its note and its commit. */
-.steps-held { display: flex; flex-direction: column; gap: 8px; margin: 6px 8px 12px 31px; }
-.steps-held .step-half, .steps-held .plan-step-open { margin: 0; }
-.steps-held-note { margin: 0; max-width: 680px; white-space: pre-line; font: 450 13px/20px var(--font); color: var(--text-2); }
-.steps-held-commit { display: flex; align-items: center; gap: 4px; margin: 0; font: 450 12px/20px var(--font); color: var(--text-4); }
-.steps-row-end { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 20px; margin-top: 3px; font: 450 12px var(--font); color: var(--text-4); white-space: nowrap; }
-button.steps-row-commit { height: 20px; padding: 0 4px; border: 0; border-radius: 4px; background: none; font: 450 12px var(--mono); color: var(--text-3); }
-button.steps-row-commit:hover { background: var(--btn-ghost-hover); color: var(--text-1); }
-button.steps-row-fold { display: inline-flex; width: 20px; height: 20px; padding: 0; align-items: center; justify-content: center; border: 0; border-radius: 4px; background: none; color: var(--text-4); }
-button.steps-row-fold:hover { background: var(--btn-ghost-hover); color: var(--text-2); }
-.steps-row-fold .chev { transition: transform 0.15s; }
-.steps-row-fold.open .chev { transform: rotate(90deg); }
-
-/* What a step with no parts holds, open under its row in the list (StepHalf.tsx): its diagram and decisions, its
-   pictures fitted to the list's width (StepHalf.tsx, Pictures). */
-.step-half { display: flex; flex-direction: column; gap: 10px; margin: 6px 8px 10px 23px; }
-.step-half-pic { overflow: hidden; display: flex; justify-content: flex-start; align-items: flex-start; }
-.body.plan-step-said.step-half-said { padding: 0; border-top: 0; }
-.step-half-pic .d2 { flex: none; margin: 0; }
-.step-half-pic .d2-row { flex-wrap: nowrap; gap: 16px; }
-.step-half-pic[data-dir="column"] .d2-row { flex-direction: column; align-items: center; }
-.step-half-pic .d2-row > .d2-pic { flex: none; max-width: none; min-width: 0; }
+/* An issue's steps, its session's task list, as claude.ai draws a Claude Code session's Progress (issues/Progress.tsx),
+   its sizes read from claude.ai's bundle: a 20px rail whose 2px line runs through every row and is filled as far as the
+   step being worked on, the only step with a knob, at its first line's middle; the done steps muted, the running one
+   brightest. Its fills are desk's roles: claude.ai's rail and its filled part are two alpha greys. */
+.progress-half { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 16px 24px 24px; }
+.progress-half > * { max-width: 760px; margin-left: auto; margin-right: auto; }
+.progress-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; font: 500 13px/20px var(--font); color: var(--text-1); }
+.progress-count { font-weight: 450; color: var(--text-3); }
+.progress { display: flex; flex-direction: column; }
+.progress-row { display: flex; align-items: stretch; gap: 10px; padding: 6px 0; }
+.progress-rail { position: relative; flex: none; width: 20px; align-self: stretch; }
+.progress-line { position: absolute; left: 50%; top: -6px; bottom: -6px; width: 2px; transform: translateX(-50%); overflow: hidden; background: var(--border-2); }
+.progress-line.first { top: 0; }
+.progress-line.last { bottom: 0; }
+.progress-line.finished { bottom: auto; height: 16px; }
+.progress-line.first.finished { height: 10px; }
+.progress-walked { position: absolute; inset: 0; background: var(--text-4); }
+.progress-walked.to-knob { bottom: auto; height: 16px; }
+.progress-line.first .progress-walked.to-knob { height: 10px; }
+.progress-knob { position: absolute; left: 50%; top: 10px; width: 7px; height: 7px; border-radius: 50%; transform: translate(-50%, -50%); background: var(--text-3);
+                 box-shadow: 0 0 0 2px var(--bg-panel); }
+.progress-knob.live { width: 8px; height: 8px; background: var(--state-running); animation: dock-breathe 2s ease-in-out infinite; }
+.progress-check { position: absolute; left: 50%; top: 10px; display: flex; border-radius: 50%; transform: translate(-50%, -50%); color: var(--text-2); box-shadow: 0 0 0 2px var(--bg-panel); }
+.progress-label { flex: 1; min-width: 0; font: 450 13px/20px var(--font); color: var(--text-2); }
+.progress-row[data-tone=done] .progress-label { color: var(--text-3); }
+.progress-row[data-tone=current] .progress-label { color: var(--text-1); }
+/* The done steps before the last two, folded into one line: their rail as a few fading ticks, then how many. */
+button.progress-fold { display: flex; align-items: stretch; gap: 10px; width: 100%; height: auto; padding: 0; border: 0; background: none; font: inherit; text-align: left; }
+button.progress-fold:hover { background: none; }
+.progress-ticks { position: absolute; left: 50%; top: 6px; bottom: 0; width: 2px; transform: translateX(-50%);
+                  background: repeating-linear-gradient(to top, var(--border-2) 0 4px, transparent 4px 7px); }
+.progress-fold[aria-expanded=true] .progress-rail::after { content: ""; position: absolute; left: 50%; top: 12px; bottom: 0; width: 2px; transform: translateX(-50%); background: var(--border-2); }
+.progress-fold-words { margin: 4px 0; padding: 0 4px; border-radius: 6px; font: 450 12px/20px var(--font); color: var(--text-3); }
+.progress-fold:hover .progress-fold-words, .progress-fold:focus-visible .progress-fold-words { color: var(--text-2); }
 
 @media (prefers-reduced-motion: reduce) {
   .dock, .panel { transition: none; }
-  .session-view, .convo > *, .ask, .running, .running-dot, .live-dot.working, .spark { animation: none; }
+  .session-view, .convo > *, .ask, .running, .running-dot, .live-dot.working, .spark, .progress-knob.live { animation: none; }
 }
 /* Inline code, in a message and in the composer alike: one fill (--code-bg), a shade off what is around it, no edge,
    and 2px of room either side, so that a letter right after it does not touch its box. */

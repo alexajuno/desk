@@ -1,5 +1,5 @@
-// A tab of an issue's chat, in the chat's place under its head (store/dock.ts): its steps, each step's diagram under its
-// row (StepsHalf.tsx), its Changes, each step's diff (Changes.tsx), or the issue's page (IssueView.tsx). The head's
+// A tab of an issue's chat, in the chat's place under its head (store/dock.ts): its Progress, its session's task list
+// (issues/Progress.tsx), its Changes, each step's diff (Changes.tsx), or the issue's page (IssueView.tsx). The head's
 // buttons pick it (Dock.tsx, ChatHead), and so do their keys: 1 to 4 out of a text box, as Linear's project page has
 // for its tabs, and Ctrl ⇧ L, Ctrl ⇧ S and Ctrl ⇧ G from the composer too.
 import { observer } from "mobx-react-lite";
