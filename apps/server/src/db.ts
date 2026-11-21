@@ -78,8 +78,9 @@ create table if not exists steps ( -- an issue's steps, one row each, which its 
   issue text not null,
   place text not null, -- its address in the list: 1.2, the first step's second
   title text not null,
-  state text not null, -- todo, running or done
+  state text not null, -- todo, running, waiting or done
   note text,
+  active text, -- what it says while it runs, Claude Code's activeForm, as "Running tests"
   "commit" text, -- for a step that changes code, the commit that ends it
   base text, -- on the first step with a commit: where its branch left main
   body text -- what its session drew on it, its diagram and words, as Markdown
@@ -357,6 +358,7 @@ const ADDED: [table: string, column: string, kind: string][] = [
   ["chats", "noted", "double precision"],
   ["chats", "labels", "json"],
   ["issues", "labels", "json"],
+  ["steps", "active", "text"],
 ];
 // Run once, as its column is added: what fills it from the columns it replaces.
 const FILLED: Record<string, string> = {

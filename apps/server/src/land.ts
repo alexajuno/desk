@@ -41,16 +41,17 @@ export function landsOf(i: Issue): Lands | null {
   return data && Array.isArray(data.steps) ? (data as unknown as Lands) : null;
 }
 
-// Whether Approve shows on the issue: it is In progress, every step is done, and its session said how the work lands.
+// Whether Approve shows on the issue: it is In progress, its session said how the work lands, and no step is left undone.
 // With In review gone (15 Nov), the steps say the work is finished, not a state the session set as its turn ended.
 export function approvable(i: Issue): boolean {
   if (i.state !== "running" || !landsOf(i)) return false;
-  return allDone(JSON.parse(i.plan_steps ?? "null"));
+  return finished(JSON.parse(i.plan_steps ?? "null"));
 }
 
-// Whether the list holds steps and every one is done, its sub-steps too.
-export function allDone(steps: unknown): boolean {
-  if (!Array.isArray(steps) || !steps.length) return false;
+// Whether no step is left undone, its sub-steps too. A session lists its steps with Claude Code's task tools only when the
+// work has several, so an issue may have none.
+export function finished(steps: unknown): boolean {
+  if (!Array.isArray(steps) || !steps.length) return true;
   const done = (list: { state?: string; kids?: unknown[] }[]): boolean =>
     list.every((s) => s?.state === "done" && done(Array.isArray(s.kids) ? (s.kids as typeof list) : []));
   return done(steps);

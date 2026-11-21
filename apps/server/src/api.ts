@@ -161,13 +161,13 @@ async function applyLands(i: Issue, body: unknown) {
   // A question a chat answered while its issue was still in the backlog is done, not dropped: its chat ends it with
   // nothing to land once its steps are, with no accept first (the user, 16 Nov: "maybe just fix it automatically"). Work
   // to land is accepted first, in its folder.
-  const answered = i.state === "backlog" && !kept.length && land.allDone(JSON.parse(i.plan_steps ?? "null"));
+  const answered = i.state === "backlog" && !kept.length && land.finished(JSON.parse(i.plan_steps ?? "null"));
   if (i.state === "backlog" && !answered)
     throw new HttpError(422, `${i.slug} is in the backlog: an answered question ends on "lands": {"steps": []} once every step is done; work to land is accepted first, with its folder and "state": "running".`);
   if (i.state !== "running" && !answered) throw new HttpError(422, `lands is for an issue in progress, and ${i.slug} is ${i.state}.`);
   const where = typeof landed === "string" ? landed.trim() : "";
   i.lands = JSON.stringify({ steps: kept, ...(where && { landed: where }) });
-  if (kept.length || !land.allDone(JSON.parse(i.plan_steps ?? "null"))) return;
+  if (kept.length || !land.finished(JSON.parse(i.plan_steps ?? "null"))) return;
   Object.assign(i, await store.landedState(i), { landed: where || "nothing to land" });
   const pr = where.match(PULL);
   if (pr && !i.link) i.link = pr[0];
@@ -181,6 +181,7 @@ async function applyLands(i: Issue, body: unknown) {
 // A step whose code is done and waits on its check (stacks.ts) is "waiting": the session goes on to the next step meanwhile,
 // and ticks it done once the check passes ("maybe step 1 can be marked as in wait status", the user, 11 Nov).
 const STEP_STATES = ["todo", "running", "waiting", "done"];
+const TASK_STATES: Record<string, PlanStep["state"]> = { pending: "todo", in_progress: "running", completed: "done" };
 const SHA = /^[0-9a-f]{4,40}$/i;
 const STEP_SHAPE = 'plan_steps is a list of {"title": "<a few words>", "state": "todo", "running", "waiting" (its code done, its check not back yet) or "done", "note": "<optional, a few words, 100 characters at most>", "commit": "<optional: for a step that changes code, the commit that ends it>", "kids": [<its own steps, optional>]}, or null';
 
@@ -188,13 +189,14 @@ function planSteps(list: unknown, depth = 0): PlanStep[] {
   if (!Array.isArray(list)) throw new HttpError(422, STEP_SHAPE);
   if (depth > 3 && list.length) throw new HttpError(422, `Steps nest four levels at most, and ${JSON.stringify((list[0] as { title?: unknown } | null)?.title)} would be a fifth: put it beside its parent, or under a step higher up.`);
   return list.map((s) => {
-    const { title, state, note, kids, commit } = (s ?? {}) as Record<string, unknown>;
+    const { title, state, note, active, kids, commit } = (s ?? {}) as Record<string, unknown>;
     if (typeof title !== "string" || !title.trim() || typeof state !== "string" || !STEP_STATES.includes(state) ||
       (note !== undefined && note !== null && typeof note !== "string")) throw new HttpError(422, STEP_SHAPE);
     if (commit !== undefined && commit !== null && (typeof commit !== "string" || !SHA.test(commit.trim())))
       throw new HttpError(422, `${JSON.stringify(commit)} is no commit: send its hash, as "commit": "e6beaae".`);
     const step: PlanStep = { title: title.trim(), state: state as PlanStep["state"] };
     if (typeof note === "string" && note.trim()) step.note = note.trim();
+    if (typeof active === "string" && active.trim()) step.active = active.trim();
     if (typeof commit === "string") step.commit = commit.trim();
     if (kids !== undefined && kids !== null) {
       const inner = planSteps(kids, depth + 1);
@@ -520,6 +522,23 @@ export function routes(app: FastifyInstance) {
       return { ...asJson(i), step: req.params.place, step_title: step.title, ...(tick && { ticked: tick.state }), diagram: drawn > 0, pictures: drawn,
         parts: written?.parts.length ?? 0, said: Boolean(said) };
     });
+  });
+
+  // A session's task list, Claude Code's own (TaskCreate, TaskUpdate), which the session host sends whole each time it
+  // changes (host.ts, tasksChanged): the issue its chat works takes it as its steps, as claude.ai draws a session's
+  // Progress from it. A chat with no issue keeps its list to itself.
+  app.put("/api/sessions/:slug/tasks", async (req: Req) => {
+    const chat = chats.agentChatOf(req.params.slug);
+    if (!chat?.issue) return { issue: null };
+    const i = await loadIssue(chat.issue);
+    const sent = (req.body as { tasks?: unknown } | null)?.tasks;
+    const tasks = (Array.isArray(sent) ? sent : []) as { subject?: unknown; status?: unknown; activeForm?: unknown }[];
+    await applyPlanSteps(i, { plan_steps: tasks.filter((t) => typeof t?.subject === "string" && t.subject.trim()).map((t) => ({
+      title: t.subject, state: TASK_STATES[t.status as string] ?? "todo", active: t.activeForm })) });
+    const lands = land.landsOf(i);
+    if (lands && !lands.steps.length && land.approvable(i)) Object.assign(i, await store.landedState(i), { landed: lands.landed || "nothing to land" });
+    await store.save(i);
+    return { issue: i.slug };
   });
 
   // Whether the list of the issue the session's chat works is behind the talk, which the session host asks as a turn on

@@ -35,9 +35,11 @@
 // last wrote to it and it last replied, and what it has spent so far.
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, unlinkSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { query, type HookInput, type HookJSONOutput, type PermissionResult, type Query, type SDKMessage, type SDKResultMessage, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import { query, type HookJSONOutput, type PermissionResult, type Query, type SDKMessage, type SDKResultMessage, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import Fastify from "fastify";
 import websocket from "@fastify/websocket";
 import { WebSocket } from "ws";
@@ -111,7 +113,7 @@ interface Session {
   working: boolean;
   since: number; // when it last started or finished a turn
   prompted: number | null; // when the user last wrote to it, or desk for them, in ms
-  asked: boolean; // the turn running now answers such a message, not a thread's or a background task's (listBehind)
+  list: string; // its task list's id, which Claude Code names its folder by (tasksChanged)
   replied: number | null; // when its last turn ended with its reply
   finished: number | null; // when its last turn ended, however: its reply, Stop, an error, or its process going
   spent: Spent | null; // what it has spent so far, from its last turn's result (spentOf)
@@ -195,7 +197,6 @@ async function* inbox(s: Session): AsyncGenerator<SDKUserMessage> {
       const content = next.message.content as Content;
       if (said(content)) {
         s.prompted = Date.now();
-        s.asked = true;
         tell(s);
       }
       s.compacting = /^\/compact(\s|$)/.test(textOf(content));
@@ -215,29 +216,32 @@ function userMessage(content: Content, uuid?: string, priority?: SDKUserMessage[
     ...(uuid ? { uuid } : {}), ...(priority ? { priority } : {}) } as SDKUserMessage;
 }
 
-// What keeps a chat's list of steps true, which words in its prompt alone did not: on 5 Nov the list moved on 8 of the
-// user's 15 turns in 5 chats, and the 7 misses were questions or talk before any work ("given a question of mine, i need
-// it to show what were steps it took", the user, 5 Nov). So as a turn on the user's message ends, the host asks desk (listed.ts), and
-// a list behind holds the turn's end once: Claude Code's second stop comes with stop_hook_active, and passes. Its answer
-// costs a model call or two on that turn. It ends on a line of words because a chat told to end with none repeats its
-// reply, as Claude Code asks it for something visible (tried on 5 Nov). When desk doesn't answer, the turn just ends.
-const LIST_BEHIND = "desk: the user wrote, and your issue's list of steps did not change on this turn. What they asked or raised is a step, what you did for it under it, its answer on its note. Send the list whole now, with plan_steps alone, which leaves the issue's state as it is, then end with one short line saying what you added: your reply above stands, so say none of it again. If this turn adds nothing to the list, such as their thanks, send nothing and end with just: List unchanged.";
+// The session's task list, which Claude Code keeps itself, a JSON file a task in a folder named by the list's id
+// (CLAUDE_CODE_TASK_LIST_ID, which the host sets): the host sends it whole to desk as each TaskCreate or TaskUpdate
+// changes it, and the issue the session's chat works takes it as its steps (api.ts, /api/sessions/:id/tasks).
+const TASKS = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "tasks");
 
-async function listBehind(s: Session, input: HookInput): Promise<HookJSONOutput> {
-  if (!DESK || !s.asked || input.hook_event_name !== "Stop" || input.stop_hook_active) return {};
+async function tasksChanged(s: Session): Promise<HookJSONOutput> {
+  if (!DESK) return {};
   try {
-    const answer = await fetch(`${DESK}/api/sessions/${s.id}/behind?since=${s.prompted}`, { signal: AbortSignal.timeout(2000) });
-    const { behind } = (await answer.json()) as { behind?: boolean };
-    return behind ? { decision: "block", reason: LIST_BEHIND } : {};
-  } catch {
-    return {};
+    const dir = join(TASKS, s.list);
+    const tasks = readdirSync(dir).filter((f) => /^[^.].*\.json$/.test(f))
+      .map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")) as { id: string; subject: string; activeForm?: string; status: string })
+      .sort((a, b) => Number(a.id) - Number(b.id))
+      .map(({ subject, activeForm, status }) => ({ subject, activeForm, status }));
+    await fetch(`${DESK}/api/sessions/${s.id}/tasks`, { method: "PUT", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ tasks }), signal: AbortSignal.timeout(2000) });
+  } catch (e) {
+    console.error(`desk host: ${s.id}: tasks: ${(e as Error).message}`);
   }
+  return {};
 }
 
 function start(o: StartOptions): Session {
   const id = o.id ?? randomUUID();
+  // A resumed or forked session runs as o.as, and keeps that session's list.
   const s: Session = { id, cwd: o.cwd, title: o.title ?? "", q: null as unknown as Query, inbox: [], wake: null, compacting: false, working: false, since: Date.now(),
-    prompted: null, asked: false, replied: null, finished: null, spent: null, asks: new Map(), tasks: new Map(), status: null, partial: new Map(), watchers: new Set(), closed: false, ended: Promise.resolve(), streaming: "" };
+    prompted: null, list: o.as ?? id, replied: null, finished: null, spent: null, asks: new Map(), tasks: new Map(), status: null, partial: new Map(), watchers: new Set(), closed: false, ended: Promise.resolve(), streaming: "" };
   // The first message waits in the inbox before the SDK first reads it, which it does as query() starts.
   if (o.message) s.inbox.push(userMessage(o.message));
   s.q = query({
@@ -258,12 +262,15 @@ function start(o: StartOptions): Session {
       ...(o.settings ? { settings: o.settings } : {}),
       includePartialMessages: true,
       hooks: {
-        Stop: [{ hooks: [(input) => listBehind(s, input)] }],
+        PostToolUse: [{ matcher: "TaskCreate|TaskUpdate", hooks: [async () => tasksChanged(s)] }],
         PreToolUse: [{ matcher: "Bash|Edit|Write|NotebookEdit", hooks: [async (input) => guard(input, DESK)] }],
       },
       pathToClaudeCodeExecutable: existsSync(POOL_RUN) ? POOL_RUN : CLAUDE,
       // DESK_SESSION: the session's own id, by which its agent labels its chat (the desk skill, "Labels").
+      // Claude Code gives Claude 5 models its task tools only when asked (CLAUDE_CODE_ENABLE_TODO_TOOLS); desk draws their
+      // list as the issue's steps.
       env: { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: "desk", BASH_MAX_TIMEOUT_MS: LONGEST_COMMAND, POOL_CMD: CLAUDE, POOL_URL: POOL,
+        CLAUDE_CODE_ENABLE_TODO_TOOLS: "1", CLAUDE_CODE_TASK_LIST_ID: s.list,
         POOL_LABELS: JSON.stringify({ kind: "session", ...o.lease, chat: id }), DESK_SESSION: id },
       // A tool call Claude Code wants a yes for, and every AskUserQuestion, waits here for the user's answer in the panel.
       canUseTool: (tool, input, { signal, toolUseID }) => new Promise<PermissionResult>((resolve) => {
@@ -393,7 +400,6 @@ function take(s: Session, m: SDKMessage) {
     send(s, { type: "message", entry: m });
   } else if (m.type === "result") {
     s.finished = Date.now();
-    s.asked = false;
     if (m.subtype === "success") s.replied = s.finished;
     s.spent = spentOf(m) ?? s.spent;
     tell(s);

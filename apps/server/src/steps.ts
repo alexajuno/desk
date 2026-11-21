@@ -10,13 +10,13 @@ import { takeParts, takePictures, type StepPart, type StepPicture } from "./rend
 
 // A step as the session sends it and the issue holds it: drawn when its row holds a drawing, base desk's own, on the first
 // step with a commit: where its branch left main (api.ts, firstBase).
-export type PlanStep = { title: string; state: "todo" | "running" | "waiting" | "done"; note?: string; commit?: string; base?: string; drawn?: boolean; kids?: PlanStep[] };
+export type PlanStep = { title: string; state: "todo" | "running" | "waiting" | "done"; note?: string; active?: string; commit?: string; base?: string; drawn?: boolean; kids?: PlanStep[] };
 
-type Row = { id: number; issue: string; place: string; title: string; state: PlanStep["state"]; note: string | null; commit: string | null;
+type Row = { id: number; issue: string; place: string; title: string; state: PlanStep["state"]; note: string | null; active: string | null; commit: string | null;
   base: string | null; drawn?: boolean };
 
 // The list as JSON, its fields always in one order, so that the same list makes the same text, loaded or sent.
-const shape = (s: PlanStep): PlanStep => ({ title: s.title, state: s.state, ...(s.note ? { note: s.note } : {}), ...(s.commit ? { commit: s.commit } : {}),
+const shape = (s: PlanStep): PlanStep => ({ title: s.title, state: s.state, ...(s.note ? { note: s.note } : {}), ...(s.active ? { active: s.active } : {}), ...(s.commit ? { commit: s.commit } : {}),
   ...(s.base ? { base: s.base } : {}), ...(s.drawn ? { drawn: true } : {}), ...(s.kids?.length ? { kids: s.kids.map(shape) } : {}) });
 export const json = (list: PlanStep[]): string => JSON.stringify(list.map(shape));
 
@@ -34,7 +34,7 @@ function lists(rows: Row[]): Map<string, string> {
   for (const [issue, mine] of byIssue) {
     const top: PlanStep[] = [], at = new Map<string, PlanStep>();
     for (const r of mine.sort((a, b) => placeOrder(a.place, b.place))) {
-      const step: PlanStep = { title: r.title, state: r.state, ...(r.note ? { note: r.note } : {}), ...(r.commit ? { commit: r.commit } : {}),
+      const step: PlanStep = { title: r.title, state: r.state, ...(r.note ? { note: r.note } : {}), ...(r.active ? { active: r.active } : {}), ...(r.commit ? { commit: r.commit } : {}),
         ...(r.base ? { base: r.base } : {}), ...(r.drawn ? { drawn: true } : {}) };
       at.set(r.place, step);
       const parent = at.get(r.place.split(".").slice(0, -1).join("."));
@@ -46,7 +46,7 @@ function lists(rows: Row[]): Map<string, string> {
   return out;
 }
 
-const LISTED = `select id, issue, place, title, state, note, "commit", base, body is not null as drawn from steps`;
+const LISTED = `select id, issue, place, title, state, note, active, "commit", base, body is not null as drawn from steps`;
 export const listsOf = async (q: Db = sql()) => lists((await q.query<Row>(LISTED)).rows);
 export const listOf = async (slug: string, q: Db = sql()) => lists((await q.query<Row>(`${LISTED} where issue = $1`, [slug])).rows).get(slug) ?? null;
 
@@ -62,7 +62,7 @@ function flat(list: PlanStep[], at = ""): (PlanStep & { place: string })[] {
 // drawing stays with it as the list moves; a row the list no longer has goes, and one that did not change is left alone.
 export async function put(tx: Db, slug: string, list: string | null) {
   const want = flat(list ? (JSON.parse(list) as PlanStep[]) : []);
-  const rows = (await tx.query<Row>(`select id, issue, place, title, state, note, "commit", base from steps where issue = $1 order by id`, [slug])).rows;
+  const rows = (await tx.query<Row>(`select id, issue, place, title, state, note, active, "commit", base from steps where issue = $1 order by id`, [slug])).rows;
   const taken = new Map<(typeof want)[number], Row>(), used = new Set<number>();
   const match = (same: (s: (typeof want)[number], r: Row) => boolean) => {
     for (const s of want) {
@@ -76,10 +76,10 @@ export async function put(tx: Db, slug: string, list: string | null) {
   const gone = rows.filter((r) => !used.has(r.id)).map((r) => r.id);
   if (gone.length) await tx.query("delete from steps where id = any($1)", [gone]);
   for (const s of want) {
-    const r = taken.get(s), values = [s.place, s.title, s.state, s.note ?? null, s.commit ?? null, s.base ?? null];
-    if (!r) await tx.query(`insert into steps (issue, place, title, state, note, "commit", base) values ($1, $2, $3, $4, $5, $6, $7)`, [slug, ...values]);
-    else if ([r.place, r.title, r.state, r.note, r.commit, r.base].some((v, n) => v !== values[n]))
-      await tx.query(`update steps set place = $2, title = $3, state = $4, note = $5, "commit" = $6, base = $7 where id = $1`, [r.id, ...values]);
+    const r = taken.get(s), values = [s.place, s.title, s.state, s.note ?? null, s.active ?? null, s.commit ?? null, s.base ?? null];
+    if (!r) await tx.query(`insert into steps (issue, place, title, state, note, active, "commit", base) values ($1, $2, $3, $4, $5, $6, $7, $8)`, [slug, ...values]);
+    else if ([r.place, r.title, r.state, r.note, r.active, r.commit, r.base].some((v, n) => v !== values[n]))
+      await tx.query(`update steps set place = $2, title = $3, state = $4, note = $5, active = $6, "commit" = $7, base = $8 where id = $1`, [r.id, ...values]);
   }
 }
 
