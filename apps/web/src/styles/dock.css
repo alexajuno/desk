@@ -752,7 +752,7 @@ button.progress-fold:hover { background: none; }
 .progress-ticks { position: absolute; left: 50%; top: 6px; bottom: 0; width: 2px; transform: translateX(-50%);
                   background: repeating-linear-gradient(to top, var(--border-2) 0 4px, transparent 4px 7px); }
 .progress-fold[aria-expanded=true] .progress-rail::after { content: ""; position: absolute; left: 50%; top: 12px; bottom: 0; width: 2px; transform: translateX(-50%); background: var(--border-2); }
-.progress-fold-words { margin: 4px 0; padding: 0 4px; border-radius: 6px; font: 450 12px/20px var(--font); color: var(--text-3); }
+.progress-fold-words { margin: 4px -4px; padding: 0 4px; border-radius: 6px; font: 450 12px/20px var(--font); color: var(--text-3); }
 .progress-fold:hover .progress-fold-words, .progress-fold:focus-visible .progress-fold-words { color: var(--text-2); }
 
 @media (prefers-reduced-motion: reduce) {
