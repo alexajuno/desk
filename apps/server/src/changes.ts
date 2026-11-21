@@ -1,7 +1,11 @@
 // An issue's changes, step by step: each build step's diff, from the commit before it to its own (api.ts, PlanStep's
-// commit), read from git in the issue's folder. The user, 28 Oct: "we have diff show while coding, allowing user to
+// commit), read from git in the issue's folder; or, when no step carries a commit, as a Claude Code task list's steps
+// don't, a card for each commit on the branch its session works on. The user, 28 Oct: "we have diff show while coding, allowing user to
 // catches the problem early", and "we might not even create pr in the first place", so no pull request is read.
+import { existsSync } from "node:fs";
 import * as agents from "./agents.ts";
+import * as chats from "./chats.ts";
+import * as transcript from "./transcript.ts";
 import type { PlanStep } from "./steps.ts";
 import type { Issue } from "./issues.ts";
 import { run } from "./proc.ts";
@@ -44,7 +48,35 @@ export async function ofIssue(i: Issue): Promise<StepDiff[]> {
     }
   };
   await walk(steps, "");
+  return out.length ? out : commitsOf(i);
+}
+
+// The commits on the branch checked out where the issue's session last worked, as its transcript says, from where it left
+// main, oldest first: none once that worktree is gone, as it is after landing.
+async function commitsOf(i: Issue): Promise<StepDiff[]> {
+  const session = chats.sessionOfIssue(i.slug);
+  const cwd = session ? transcript.cwdOf(session) : null;
+  if (!cwd || !existsSync(cwd)) return [];
+  const fork = await forkOf(cwd, "HEAD");
+  const log = fork ? await agents.git(cwd, "log", "--reverse", "--first-parent", "--format=%H%x1f%s", `${fork}..HEAD`) : null;
+  const out: StepDiff[] = [];
+  let before = fork!;
+  for (const [n, line] of (log ?? "").split("\n").filter(Boolean).entries()) {
+    const [commit, subject] = line.split("\x1f");
+    const files = await between(cwd, before, commit);
+    out.push({ place: `${n + 1}`, title: subject || commit.slice(0, 7), state: "done", commit, added: sum(files, "added"), deleted: sum(files, "deleted"), files });
+    before = commit;
+  }
   return out;
+}
+
+// Where the commit's branch left main: with main and origin's main, the newer of the two, as git merge-base finds against
+// both at once.
+export async function forkOf(cwd: string, commit: string): Promise<string | null> {
+  const mains = [];
+  for (const ref of ["main", "master", "origin/HEAD", "origin/main", "origin/master"])
+    if (await agents.git(cwd, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`)) mains.push(ref);
+  return mains.length ? agents.git(cwd, "merge-base", commit, ...mains) : null;
 }
 
 // The whole branch's diff; or, given a step's commit, only what the steps after it changed, as Since you last looked

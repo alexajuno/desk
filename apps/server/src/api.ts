@@ -35,6 +35,7 @@ import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import * as agents from "./agents.ts";
+import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
 import * as comments from "./comments.ts";
 import { HOME, TEST } from "./config.ts";
@@ -269,11 +270,7 @@ async function firstBase(i: Issue, steps: PlanStep[], kept: Map<string, PlanStep
   const was = kept.get(first.title);
   if (was?.base && was.commit === first.commit) return void (first.base = was.base);
   const cwd = agents.workdir(i);
-  const mains = [];
-  for (const ref of ["main", "master", "origin/HEAD", "origin/main", "origin/master"])
-    if (await agents.git(cwd, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`)) mains.push(ref);
-  // With main and origin's main, the fork point is the newer of the two, as git merge-base finds against both at once.
-  const fork = mains.length ? await agents.git(cwd, "merge-base", first.commit!, ...mains) : null;
+  const fork = await changes.forkOf(cwd, first.commit!);
   first.base = (fork && fork !== first.commit ? fork : await agents.git(cwd, "rev-parse", `${first.commit}^`)) ?? undefined;
 }
 
