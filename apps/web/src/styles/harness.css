@@ -1,0 +1,23 @@
+/* A session of desk's harness (harness/SessionPage.tsx). */
+.h-chat { display: flex; flex-direction: column; gap: 10px; max-width: 760px; margin: 0 auto; padding: 20px 24px 40px;
+          font: 450 14px/22px var(--font); color: var(--text-1); }
+.h-you { align-self: flex-end; max-width: 85%; padding: 7px 11px; border-radius: 14px; background: var(--bg-raised);
+         white-space: pre-wrap; overflow-wrap: anywhere; }
+.h-text { overflow-wrap: anywhere; }
+.h-text p, .h-text ul, .h-text ol, .h-text pre, .h-text table, .h-text blockquote { margin: 0 0 10px; }
+.h-text > :last-child { margin-bottom: 0; }
+.h-text ul, .h-text ol { padding-left: 22px; }
+.h-text code, .h-fold pre { font: 12.5px/1.5 var(--mono); }
+.h-text code { padding: 1px 4px; border-radius: 4px; background: var(--bg-raised); }
+.h-text pre, .h-fold pre { padding: 10px 12px; border-radius: 8px; background: var(--bg-raised); overflow-x: auto; }
+.h-text pre code { padding: 0; background: none; }
+.h-fold { color: var(--text-3); }
+.h-fold summary { cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h-fold summary b { font-weight: 550; color: var(--text-2); }
+.h-fold pre { margin: 6px 0 0; max-height: 320px; overflow: auto; color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.h-working, .h-note { color: var(--text-3); }
+.h-error, .h-error summary b { color: var(--danger); }
+.h-composer { display: flex; gap: 8px; align-items: flex-end; width: 100%; max-width: 760px; box-sizing: border-box; margin: 0 auto; padding: 0 24px 16px; }
+.h-composer textarea { flex: 1; resize: none; padding: 9px 12px; border: 0.5px solid var(--border-2); border-radius: 12px;
+                       background: var(--bg-raised); font: 450 14px/21px var(--font); color: var(--text-1); outline: none; }
+.h-composer textarea:focus { border-color: var(--border-3); }

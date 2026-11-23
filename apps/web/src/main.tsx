@@ -16,6 +16,7 @@ import "./styles/editor.css";
 import "./styles/sessions.css";
 import "./styles/dock.css";
 import "./styles/phone.css";
+import "./styles/harness.css";
 import "./index.css";
 
 watchTheme();

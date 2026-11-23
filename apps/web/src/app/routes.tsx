@@ -11,7 +11,7 @@ import { IssuesPage } from "../lists/IssuesPage";
 import { listUrl } from "../lists/useList";
 import { openSearch } from "../search/SearchBox";
 import { SettingsPage } from "../settings/SettingsPage";
-import { SessionFullRoute } from "../sessions/SessionFullRoute";
+import { NewSession, SessionPage } from "../harness/SessionPage";
 import { Crashed } from "./Crashed";
 import { rowsIn } from "./splash";
 
@@ -64,7 +64,8 @@ export const router = createBrowserRouter(
     { path: "/search", element: <OldSearch /> },
     // Sessions left the sidebar on 17 Oct: it lists what runs, and the search finds the rest.
     { path: "/sessions", element: <Navigate to="/inbox" replace /> },
-    { path: "/sessions/:id", element: <SessionFullRoute /> },
+    { path: "/sessions/new", element: <NewSession /> },
+    { path: "/sessions/:id", element: <SessionPage /> },
     { path: "/settings", element: <Navigate to="/settings/preferences" replace /> },
     { path: "/settings/:section", element: <SettingsPage />, loader: at(() => "/api/settings") },
   ] }],

@@ -49,15 +49,13 @@ function openIssueSession(slug: string) {
   else say("This issue has no session yet.");
 }
 
-// The chat the page at this address is: an issue's, its issue in its head, or a session's own page.
+// The chat the page at this address is: an issue's, its issue in its head. A session's own page, /sessions/<id>, is the
+// harness's (harness/SessionPage.tsx), not this chat.
 function chatOf(pathname: string): { session: string | null; slug: string | null } {
   const issue = /^\/issue\/([^/]+)$/.exec(pathname);
-  if (issue) {
-    const slug = decodeURIComponent(issue[1]);
-    return { session: issues.sessionOf(slug) ?? (following?.from === slug ? following.session : null), slug };
-  }
-  const session = /^\/sessions\/([^/]+)$/.exec(pathname);
-  return { session: session?.[1] ?? null, slug: null };
+  if (!issue) return { session: null, slug: null };
+  const slug = decodeURIComponent(issue[1]);
+  return { session: issues.sessionOf(slug) ?? (following?.from === slug ? following.session : null), slug };
 }
 
 // The chat in the middle and the issue it works, while a chat is there.

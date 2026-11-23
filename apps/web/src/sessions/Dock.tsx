@@ -60,7 +60,7 @@ export function focusComposer() {
   return Boolean(box);
 }
 
-// New session: an agent chat, in the middle. Its issue is in its head once the agent files one (SessionFullRoute).
+// New session: an agent chat, in the middle. Its page is the harness's (harness/SessionPage.tsx).
 // A draft waits typed in its composer.
 export async function newSession(draft = "") {
   const res = await postJson("/sessions/new");
