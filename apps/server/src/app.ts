@@ -12,6 +12,7 @@ import * as chats from "./chats.ts";
 import { HOME, TEST } from "./config.ts";
 import * as fields from "./fields.ts";
 import * as github from "./github.ts";
+import * as harness from "./harness/socket.ts";
 import * as store from "./issues.ts";
 import { byRank, CLOSED } from "./issues.ts";
 import * as land from "./land.ts";
@@ -761,6 +762,12 @@ export async function create(): Promise<FastifyInstance> {
       if (!fromDesk(req) || !live.SESSION_ID.test((req.params as { id: string }).id)) await reply.code(403).send();
     },
   }, (socket, req) => void live.connect(socket, (req.params as { id: string }).id));
+  app.get("/api/sessions/:id", {
+    websocket: true,
+    preValidation: async (req, reply) => {
+      if (!fromDesk(req) || !live.SESSION_ID.test((req.params as { id: string }).id)) await reply.code(403).send();
+    },
+  }, (socket, req) => void harness.connect(socket, (req.params as { id: string }).id));
   app.post("/api/live/:id/send", async (req: Req) => {
     mustBePage(req);
     const body = (req.body ?? {}) as unknown as live.Sent;
