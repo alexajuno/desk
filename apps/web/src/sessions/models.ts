@@ -46,6 +46,7 @@ export interface Runs {
   model: string;
   name: string;
   effort: string;
+  efforts?: string[]; // what its model takes, from the harness
   fresh?: boolean; // an empty chat, with the switch on: its menu offers Auto model
   picking?: boolean; // the chip says Auto model: Haiku picks them from the first message (the server's chats.ts, picksFirst)
 }

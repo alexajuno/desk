@@ -97,8 +97,13 @@ export function shown(session: string, chat: boolean): Shown {
   return { model, name: nameOf(model), effort: list && !takes?.length ? "" : effort };
 }
 
-// A model as the chip names it, for a session that keeps no pick of its own (the harness's).
-export const describe = (model: string): { model: string; name: string } => ({ model, name: nameOf(model) });
+// A model as the chip names it, with the efforts it takes, for a session that keeps no pick of its own (the harness's).
+// One Claude Code no longer lists, which a resumed session may run on, is offered them all.
+export async function describe(model: string): Promise<{ model: string; name: string; efforts: string[] }> {
+  await all().catch(() => {});
+  const entry = entryOf(model);
+  return { model, name: nameOf(model), efforts: entry ? entry.supportedEffortLevels ?? [] : [...EFFORTS] };
+}
 
 // Take the session's pick back, so that it stands on Preferences again: a new chat waiting on Haiku's (chats.ts, pickFirst).
 export async function forget(session: string) {
@@ -205,7 +210,10 @@ async function all(): Promise<ModelInfo[]> {
   return list ?? relist();
 }
 
-const entryOf = (model: string) => list?.find((m) => m.value === model) ?? list?.find((m) => m.resolvedModel === model);
+const listedAs = (model: string) => list?.find((m) => m.value === model) ?? list?.find((m) => m.resolvedModel === model);
+
+// The [1m] an alias may end in, as settings.json's opus[1m], asks for the long context and is on no model Claude Code lists.
+const entryOf = (model: string) => listedAs(model) ?? listedAs(model.replace(/\[1m\]$/, ""));
 
 // The model's name, as Claude Code's /model lists it; an alias desk has not looked up yet shows as itself.
 function nameOf(model: string): string {

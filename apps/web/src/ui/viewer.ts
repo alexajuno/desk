@@ -39,7 +39,7 @@ export function openPicture(target: Element): boolean {
 // V: the picture nearest the middle of the chat in the middle, or of the page, as you see it. False when there is none.
 export function openNearest(): boolean {
   // The chat in the middle, on whichever view, else the page.
-  const view = document.querySelector(".chat-center .dock .dock-scroll") ?? document.querySelector(".panel .scroll");
+  const view = document.querySelector(".chat-center .dock .dock-scroll, .harness .dock-scroll") ?? document.querySelector(".panel .scroll");
   if (!view) return false;
   const pictures = [...view.querySelectorAll(PICTURES)].filter((el) => isPicture(el) && drawingOf(el) && el.checkVisibility());
   if (!pictures.length) return false;

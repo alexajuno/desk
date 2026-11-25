@@ -12,6 +12,7 @@ import * as chats from "./chats.ts";
 import { HOME, TEST } from "./config.ts";
 import * as fields from "./fields.ts";
 import * as github from "./github.ts";
+import * as harnessed from "./harness/session.ts";
 import * as harness from "./harness/socket.ts";
 import * as store from "./issues.ts";
 import { byRank, CLOSED } from "./issues.ts";
@@ -768,6 +769,35 @@ export async function create(): Promise<FastifyInstance> {
       if (!fromDesk(req) || !live.SESSION_ID.test((req.params as { id: string }).id)) await reply.code(403).send();
     },
   }, (socket, req) => void harness.connect(socket, (req.params as { id: string }).id));
+  // What the page of a session of the harness sends, as the panel sends a chat its own (below).
+  const harnessCall = async <T>(req: Req, call: (id: string) => Promise<T>): Promise<T> => {
+    mustBePage(req);
+    try {
+      return await call(sessionOf(req));
+    } catch (error) {
+      throw error instanceof HttpError ? error : new HttpError(409, (error as Error).message);
+    }
+  };
+  app.post("/api/sessions/:id/send", (req: Req) => harnessCall(req, async (id) => {
+    const body = (req.body ?? {}) as unknown as harnessed.Sent;
+    if (!body.text?.trim() && !body.images?.length && !body.files?.length) throw new HttpError(422, "Nothing to send.");
+    await harnessed.send(id, body);
+    return { ok: true };
+  }));
+  app.post("/api/sessions/:id/withdraw", (req: Req) => harnessCall(req, async (id) => {
+    const { uuid } = (req.body ?? {}) as unknown as { uuid?: string };
+    if (!uuid) throw new HttpError(422, "Which message?");
+    return { withdrawn: await harnessed.withdraw(id, uuid) };
+  }));
+  app.post("/api/sessions/:id/interrupt", (req: Req) => harnessCall(req, async (id) => {
+    await harnessed.interrupt(id);
+    return { ok: true };
+  }));
+  app.post("/api/sessions/:id/model", (req: Req) => harnessCall(req, async (id) => {
+    const { model, effort } = (req.body ?? {}) as unknown as harnessed.Pick;
+    await harnessed.pick(id, { model, effort });
+    return { ok: true };
+  }));
   app.post("/api/live/:id/send", async (req: Req) => {
     mustBePage(req);
     const body = (req.body ?? {}) as unknown as live.Sent;

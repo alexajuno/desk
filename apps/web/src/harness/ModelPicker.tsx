@@ -13,7 +13,7 @@ const check = (
   <svg className="mp-check" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8.5l3 3 6-6.5" /></svg>
 );
 
-export function ModelPicker({ runs, onPick }: { runs: Runs; onPick: (set: Set) => void }) {
+export function ModelPicker({ runs, onPick }: { runs: Runs; onPick: (set: Set, shown?: Partial<Runs>) => void }) {
   const [open, setOpen] = useState(false);
   const [list, setList] = useState<Model[]>([]);
   const [at, setAt] = useState(0); // the model lit
@@ -23,7 +23,7 @@ export function ModelPicker({ runs, onPick }: { runs: Runs; onPick: (set: Set) =
   const closedAt = useRef(0); // a Space that picked a model comes up on the chip, which would open the panel again
 
   const now = list.find((m) => m.value === runs.model || m.name === runs.name);
-  const steps = now ? EFFORTS.filter(([value]) => now.efforts.includes(value)) : [];
+  const steps = EFFORTS.filter(([value]) => runs.efforts?.includes(value)); // the session's own, whose model the list may not hold
   const step = steps.findIndex(([value]) => value === runs.effort);
 
   const show = () => void loadModels().then(setList).catch(() => {});
@@ -51,7 +51,7 @@ export function ModelPicker({ runs, onPick }: { runs: Runs; onPick: (set: Set) =
   }
 
   function chooseModel(m: Model) {
-    if (m !== now) onPick({ model: m.value });
+    if (m !== now) onPick({ model: m.value }, { name: m.name, efforts: m.efforts });
     close();
   }
 

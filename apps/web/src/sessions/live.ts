@@ -1,4 +1,5 @@
-// One session as the panel draws it, kept current over its socket (the server's live.ts): the conversation's items,
+// One session as the panel draws it, kept current over its socket (the server's live.ts, or for a session of the harness,
+// its harness/socket.ts, which speaks the same words): the conversation's items,
 // the reply streaming now, whether a turn runs, the questions waiting on the user, and what runs beside it. A dropped socket, such as
 // desk restarting, connects again each second, and the server's hello brings back whatever was missed.
 import { action, makeObservable, observable, observableRef, observableShallow } from "mobx";
@@ -84,7 +85,7 @@ export interface Meta {
   agent: string | null; // the agent a chat is with
   bare: boolean; // a chat with no agent and no desk prompt
   picked: boolean; // a new chat's folder, picked in its composer
-  runs: { model: string; name: string; effort: string; fresh?: boolean; picking?: boolean }; // for the composer's chip
+  runs: { model: string; name: string; effort: string; efforts?: string[]; fresh?: boolean; picking?: boolean }; // for the composer's chip
   usage?: { context: Context | null }; // shown outright in the composer; none from a desk before 31 Oct
 }
 
@@ -113,8 +114,11 @@ const LOST_AFTER = 8000;
 
 const words = (text: string) => text.replace(/\s+/g, " ").trim();
 
+const CHATS = "/api/live", HARNESS = "/api/sessions"; // where desk answers for a session
+
 export class LiveSession {
   id: string;
+  private at: string;
   items: Item[] = [];
   results = observable.map<string, Item>(); // a tool step's result, by the step's id
   meta: Meta | null = null;
@@ -134,8 +138,9 @@ export class LiveSession {
   private check: number | null = null; // for messages still pending after the turn ended
   private moving: Promise<void> = Promise.resolve(); // a new chat starting again in the folder picked, which its first message waits for
 
-  constructor(id: string) {
+  constructor(id: string, at: string) {
     this.id = id;
+    this.at = `${at}/${id}`;
     makeObservable(this, {
       items: observableShallow, meta: observableRef, working: observable, since: observable, asks: observableRef, tasks: observableRef,
       status: observableRef, partial: observable,
@@ -160,7 +165,7 @@ export class LiveSession {
   }
 
   private connect() {
-    const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/live/${this.id}`);
+    const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${this.at}`);
     this.ws = ws;
     opening.socketNew(this.id);
     ws.onopen = () => {
@@ -315,7 +320,7 @@ export class LiveSession {
     await this.moving;
     const images = attached.filter((a) => a.url).map(({ media_type, data }) => ({ media_type, data }));
     const files = attached.filter((a) => !a.url).map(({ name, data }) => ({ name, data }));
-    const res = await postJson(`/api/live/${this.id}/send`, { text, images, ...(files.length ? { files } : {}), uuid: p.key,
+    const res = await postJson(`${this.at}/send`, { text, images, ...(files.length ? { files } : {}), uuid: p.key,
       ...(now ? { now: true } : {}) });
     this.sent(p, res.ok);
     if (!res.ok) toast(await reason(res));
@@ -333,7 +338,7 @@ export class LiveSession {
         back.push(p);
         continue;
       }
-      const res = await postJson(`/api/live/${this.id}/withdraw`, { uuid: p.key });
+      const res = await postJson(`${this.at}/withdraw`, { uuid: p.key });
       if (!res.ok) {
         toast(await reason(res));
         break;
@@ -367,7 +372,7 @@ export class LiveSession {
   }
 
   async interrupt() {
-    const res = await postJson(`/api/live/${this.id}/interrupt`);
+    const res = await postJson(`${this.at}/interrupt`);
     if (!res.ok) toast(await reason(res));
   }
 
@@ -375,7 +380,7 @@ export class LiveSession {
   async pick(set: { model?: string; effort?: string; picking?: boolean }, shown: Partial<Meta["runs"]> = {}) {
     const was = this.meta;
     if (was) this.shows({ ...was, runs: { ...was.runs, ...set, ...shown } });
-    const res = await postJson(`/api/live/${this.id}/model`, set);
+    const res = await postJson(`${this.at}/model`, set);
     if (!res.ok) {
       if (was) this.shows(was);
       toast(await reason(res));
@@ -389,7 +394,7 @@ export class LiveSession {
     const was = this.meta;
     if (was) this.shows({ ...was, folder, picked: true });
     this.moving = this.moving.then(async () => {
-      const res = await postJson(`/api/live/${this.id}/folder`, { folder });
+      const res = await postJson(`${this.at}/folder`, { folder });
       if (res.ok) return this.shows(await res.json());
       if (was) this.shows(was);
       toast(await reason(res));
@@ -402,7 +407,7 @@ export class LiveSession {
 
   async answer(ask: string, result: Record<string, unknown>) {
     this.asks = this.asks.filter((a) => a.id !== ask);
-    const res = await postJson(`/api/live/${this.id}/answer`, { ask, result });
+    const res = await postJson(`${this.at}/answer`, { ask, result });
     if (!res.ok) toast(await reason(res));
   }
 }
@@ -416,9 +421,10 @@ export function held() {
   return { chats: open.size, items };
 }
 
-export function live(id: string): LiveSession {
-  let s = open.get(id);
-  if (!s) open.set(id, (s = new LiveSession(id)));
+export function live(id: string, at = CHATS): LiveSession {
+  const key = `${at}/${id}`;
+  let s = open.get(key);
+  if (!s) open.set(key, (s = new LiveSession(id, at)));
   return s;
 }
 
@@ -431,7 +437,7 @@ export async function pinChat(id: string, pinned: boolean) {
 }
 
 export async function renameChat(id: string, title: string) {
-  const s = open.get(id), was = s?.meta;
+  const s = open.get(`${CHATS}/${id}`), was = s?.meta;
   if (s && was && title) s.shows({ ...was, title });
   const res = await postJson(`/api/live/${id}/title`, { title });
   if (!res.ok) {
@@ -454,8 +460,8 @@ export async function deleteChat(id: string, deleted = true, dropped?: string): 
 
 // The session, connected while the component that draws it is on screen; one that shows no conversation (reads false)
 // leaves its replies unread.
-export function useLive(id: string | null, reads = true): LiveSession | null {
-  const s = id ? live(id) : null;
+export function useLive(id: string | null, reads = true, at = CHATS): LiveSession | null {
+  const s = id ? live(id, at) : null;
   useEffect(() => {
     if (!s) return;
     s.use(reads);
@@ -468,3 +474,6 @@ export function useLive(id: string | null, reads = true): LiveSession | null {
   }, [s, reads]);
   return s;
 }
+
+// A session of the harness (the server's harness/), on the same view.
+export const useHarness = (id: string) => useLive(id, true, HARNESS)!;

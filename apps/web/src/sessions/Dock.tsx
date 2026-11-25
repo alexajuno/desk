@@ -7,7 +7,7 @@
 // on the thread's card opens (YourReply.tsx).
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
-import { createContext, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { createContext, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { postJson, reason } from "../api/http";
@@ -55,7 +55,7 @@ export function openSession(id: string, slug?: string | null, type = false) {
 // I, as vim's insert: the cursor back into the composer of the chat in the middle, or of the one the Inbox shows. False
 // when no chat is there.
 export function focusComposer() {
-  const box = document.querySelector<HTMLElement>(".dock .composer-input, .chat-open .composer-input, .chat-open .composer textarea");
+  const box = document.querySelector<HTMLElement>(".dock .composer-input, .harness .composer-input, .chat-open .composer-input, .chat-open .composer textarea");
   box?.focus();
   return Boolean(box);
 }
@@ -152,10 +152,15 @@ const quiet = (s: LiveSession) => !s.items.length && !s.pending.length && !s.wor
 const phone = matchMedia("(max-width: 640px)");
 const StepSide = createContext<{ can: boolean }>({ can: false });
 
+export function SessionView({ id }: { id: string }) {
+  return <ChatView s={useLive(id)!} />;
+}
+
+// A session's chat. The harness's page gives its composer the chip for the model and effort (harness/SessionPage.tsx).
 // Your box to a thread the chat follows sits over its composer, once Reply on its card, or Claude's draft, opened it
 // (YourReply.tsx).
-export const SessionView = observer(function SessionView({ id }: { id: string }) {
-  const s = useLive(id)!;
+export const ChatView = observer(function ChatView({ s, runs }: { s: LiveSession; runs?: ReactNode }) {
+  const id = s.id;
   useSplash(!s.loaded); // desk opening on a chat shows it with its conversation, never "Connecting…"
   useLayoutEffect(() => opens.mounted(id), [id]);
   useEffect(() => { if (s.loaded) opens.drawn(id, heldChats()); }, [id, s.loaded]);
@@ -269,7 +274,7 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
   const take = wants?.id === id && s.loaded ? (wants.type || quiet(s) ? "type" : "read") : null;
   useEffect(() => {
     const el = scroller.current!;
-    if (!take || !el.closest(".dock")) return;
+    if (!take || !el.closest(".dock, .harness")) return;
     if (take === "type") el.querySelector<HTMLElement>(".composer-input")?.focus();
     else el.focus({ preventScroll: true });
     runInAction(() => wantsFocus.set(null));
@@ -286,7 +291,7 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
             {!s.loaded ? <p className="convo-empty">Connecting…</p>
               : quiet(s) ? <p className="convo-empty">{m?.agent ? `Talk to ${m.agent}.`
                 : m?.chat && m.issue ? "This issue's chat. Write to carry the issue on: it starts from the issue's document."
-                : m?.bare || m?.chat ? `Just Claude, as claude runs in a terminal ${startsIn(s) === "~" ? "from your home folder" : `in ${startsIn(s)}`}: no issue and no desk instructions. Start with @ and a name to talk to an agent; /desk files an issue.`
+                : m?.bare || m?.chat ? `Just Claude, as claude runs in a terminal ${startsIn(s) === "~" ? "from your home folder" : `in ${startsIn(s)}`}: no issue and no desk instructions. ${m.chat ? "Start with @ and a name to talk to an agent; " : ""}/desk files an issue.`
                 : "Nothing said yet."}</p>
               : null}
             <ScrollParent.Provider value={scrollEl}>
@@ -309,7 +314,7 @@ export const SessionView = observer(function SessionView({ id }: { id: string })
             {here && <LandsCard data={here} inInbox={!docked} />}
             {s.asks.map((a) => <AskCard key={a.id} s={s} ask={a} />)}
             <YourReply session={id} />
-            <Composer s={s} />
+            <Composer s={s} runs={runs} />
           </div>
         </div>
         {nav === "rail" && <ChatRail view={scroller} marks={marks} />}
@@ -1116,7 +1121,7 @@ const Running = observer(function Running({ s }: { s: LiveSession }) {
 // desk i can't view what subagent does similar to claude code" (the user, 17 Nov), which lifts that line's "only to look
 // at" of 19 Oct for subagents.
 function showAgent(s: LiveSession, tool: string) {
-  const view = document.querySelector<HTMLElement>(".dock .dock-scroll");
+  const view = document.querySelector<HTMLElement>(".dock .dock-scroll, .harness .dock-scroll");
   if (!view) return;
   runInAction(() => opening.set(tool));
   const row = rowsOf(s.items, s.results, null).find((r): r is Extract<Row, { kind: "steps" }> => r.kind === "steps" && r.items.some((i) => i.id === tool));
@@ -1236,7 +1241,7 @@ function tokenAt(text: string, caret: number): { kind: "/" | "@"; start: number;
 const INLINE = /^image\/(png|jpeg|gif|webp)$/;
 
 // What one message may carry, short of the server's 32 MB for a request once base64 has made it a third bigger.
-export const MAX_ATTACHED = 22 * 1024 * 1024;
+const MAX_ATTACHED = 22 * 1024 * 1024;
 
 // Claude Code shrinks every image before it sends it, to 2000 px a side and about 500 KB; a 4K screenshot sent as it
 // is runs to several MB, which base64 then makes a third bigger. desk does the same here, in the browser, so that the
@@ -1287,7 +1292,7 @@ async function readFile(file: File): Promise<Attachment> {
 // observable so that it fills in wherever it is by then, in the box or in the stash.
 export type Attached = Attachment & { ready?: Promise<Attachment | null> };
 
-export function attaching(file: File): Attached {
+function attaching(file: File): Attached {
   const type = file.type || "application/octet-stream";
   const preview = INLINE.test(type) ? URL.createObjectURL(file) : undefined;
   const a = observable<Attached>({ name: file.name || "file", media_type: type, data: "", size: file.size, url: preview, ready: undefined });
@@ -1300,13 +1305,13 @@ export function attaching(file: File): Attached {
 }
 
 // The box's files as they go: each still being read is waited for, and one that could not be read is left out.
-export const settle = async (list: Attached[]) => (await Promise.all(list.map((a) => a.ready ?? (({ ready: _, ...done }) => done)(a))))
+const settle = async (list: Attached[]) => (await Promise.all(list.map((a) => a.ready ?? (({ ready: _, ...done }) => done)(a))))
   .filter((a): a is Attachment => a !== null);
 
-export const megabytes = (n: number) => `${Math.round(n / 1024 / 1024)} MB`;
+const megabytes = (n: number) => `${Math.round(n / 1024 / 1024)} MB`;
 
 // A file's kind under its name, as claude.ai's cards show it: its extension, or FILE.
-export const kindOf = (name: string) => /\.([^.]{1,8})$/.exec(name)?.[1].toUpperCase() ?? "FILE";
+const kindOf = (name: string) => /\.([^.]{1,8})$/.exec(name)?.[1].toUpperCase() ?? "FILE";
 
 // /model and /effort at the start of a message, as many as typed and in any order (`/model opus /effort med`), set as
 // the chip sets them, by a word that starts a model's or an effort's name; what follows them goes as the message.
@@ -1363,7 +1368,7 @@ const keepDraft = (id: string, text: string) => keep("composerDrafts", id, text)
 // cursor was.
 interface Stash { text: string; attached: Attached[]; caret: number }
 
-const Composer = observer(function Composer({ s }: { s: LiveSession }) {
+const Composer = observer(function Composer({ s, runs }: { s: LiveSession; runs?: ReactNode }) {
   const [text, setText] = useState(() => drafts()[s.id] ?? "");
   useEffect(() => keepDraft(s.id, text), [s.id, text]);
   const [attached, setAttached] = useState<Attached[]>([]);
@@ -1622,7 +1627,7 @@ const Composer = observer(function Composer({ s }: { s: LiveSession }) {
           <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files) void attach(e.target.files); e.target.value = ""; }} />
         </label>
         {fresh(s) && <StartIn s={s} />}
-        {labelled(s.id) && <Labels s={s} />}
+        {s.meta?.chat && labelled(s.id) && <Labels s={s} />}
         {stash && (
           <button className="runs stashed" type="button" title={`${text.trim() || attached.length ? "Swap with the stash" : "Bring back the stash"}  Ctrl S`} onClick={swapStash}>
             {GLYPH.archive}<span>{stash.text.trim().split("\n")[0] || `${stash.attached.length} ${stash.attached.length === 1 ? "file" : "files"}`}</span>
@@ -1630,7 +1635,7 @@ const Composer = observer(function Composer({ s }: { s: LiveSession }) {
         )}
         <span className="spacer" />
         <Used s={s} />
-        <Runs s={s} />
+        {runs ?? <Runs s={s} />}
         {s.working && (
           <button className="stop" type="button" title="Stop  Ctrl C" onClick={() => void s.interrupt()}>
             <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><rect x="1" y="1" width="8" height="8" rx="1.5" /></svg>

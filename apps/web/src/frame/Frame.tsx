@@ -80,7 +80,7 @@ const page = () => (document.querySelector(".issue") as HTMLElement | null)?.dat
 // The chat the cursor is in, else the chat in the middle: the one J, K, ↑ and ↓ scroll, which leave the Inbox's list its
 // own until you click into the chat beside it.
 const chatHere = () =>
-  (document.activeElement?.closest(".session-view")?.querySelector<HTMLElement>(".dock-scroll") ?? document.querySelector<HTMLElement>(".chat-center .dock .dock-scroll"));
+  (document.activeElement?.closest(".session-view")?.querySelector<HTMLElement>(".dock-scroll") ?? document.querySelector<HTMLElement>(".chat-center .dock .dock-scroll, .harness .dock-scroll"));
 // The chat the other scroll keys move: that one, else the one open beside the Inbox's list.
 const chatView = () => chatHere() ?? document.querySelector<HTMLElement>(".chat-open .dock-scroll");
 

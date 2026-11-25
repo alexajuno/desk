@@ -1,29 +1,66 @@
-// A page's WebSocket to one session:
+// A page's WebSocket to one session, in the words the chat's panel speaks (live.ts), so that the page draws it with the
+// chat's own view: hello with the transcript so far, then items, stream, working, tasks, status and meta as they come.
+// What the page sends goes to the routes beside it (app.ts).
 //
-//     {"type": "hello", "messages": [<SessionMessage>, ...], "working": false, "runs": {...}}   first: the transcript so far
-//     {"type": "message", "message": <SDKMessage>}                                 then each SDK message as it comes
-//     {"type": "working", "working": true}                                         a turn began or ended
-//     {"type": "runs", "runs": {...}}                                              the model or effort changed
-//
-// The page sends {"type": "send", "text": "…", "images": [{media_type, data}], "files": [{name, data}]} (the last two
-// optional, data in base64), {"type": "interrupt"} and {"type": "pick", "model": "opus", "effort": "high"} (either one),
-// to which it answers every page with {"type": "runs", "runs": {model, name, effort}}.
+// Claude's own messages come from the SDK. The user's, and what Claude Code noted between them, only the transcript
+// says: what it gained is read before each message that comes, so that a message is drawn before its reply.
 import type { WebSocket } from "ws";
-import type { Upload } from "../uploads.ts";
+import { HOME } from "../config.ts";
+import * as live from "../live.ts";
+import * as models from "../models.ts";
+import * as transcript from "../transcript.ts";
+import type { Entry, Item } from "../transcript.ts";
 import * as session from "./session.ts";
 
+// The session as the chat's head and composer show it: no desk chat's meta, since desk adds nothing to it.
+async function meta(id: string) {
+  const [cwd, runs, { title }] = await Promise.all([session.folderOf(id), session.runs(id), live.meta(id)]);
+  return { id, title, cwd, folder: cwd.startsWith(HOME) ? `~${cwd.slice(HOME.length)}` : cwd, issue: null, chat: false, agent: null, bare: true, picked: false, runs,
+    usage: { context: session.contextOf(id) ?? models.outright(id).context } };
+}
+
+const CLAUDES = new Set(["text", "thinking", "tool", "result"]); // the items the SDK's messages bring
+
 export async function connect(ws: WebSocket, id: string) {
-  // Events that come while the transcript is read wait, so the page gets them after hello.
+  const sent = new Set<string>(); // the items' keys the page has, so each comes once from whichever source is first
+  const fresh = (items: Item[]) => items.filter((i) => !sent.has(i.key) && sent.add(i.key));
+  const say = (event: Record<string, unknown>) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(event)); };
+  const give = (items: Item[]) => {
+    const added = fresh(items);
+    if (added.length) say({ type: "items", items: added });
+  };
+
+  let path: string | null = null, readTo = 0;
+  const gained = (from: (i: Item) => boolean) => {
+    const now = transcript.pathOf(id);
+    if (now !== path) [path, readTo] = [now, 0]; // a new session's begins with its first message
+    if (!path) return;
+    const [entries, next] = transcript.read(path, readTo);
+    readTo = next;
+    give(entries.flatMap(transcript.itemsOf).filter(from));
+  };
+
+  const hear = (event: session.Event) => {
+    if (event.type === "message") {
+      const m = event.message!;
+      if (m.type === "stream_event") return; // told as streamed.ts draws it
+      gained((i) => !CLAUDES.has(i.t));
+      if (m.type === "assistant" || m.type === "user") give(transcript.itemsOf(m as Entry));
+    } else if (event.type === "moved") void meta(id).then((m) => say({ type: "meta", meta: m }));
+    else say(event);
+  };
+
+  // Events that come while hello is put together wait for it; those it tells already are left out.
   let waiting: session.Event[] | null = [];
-  const unwatch = session.watch(id, (event) => (waiting ? waiting.push(event) : ws.send(JSON.stringify(event))));
+  const unwatch = session.watch(id, (event) => (waiting ? waiting.push(event) : hear(event)));
   ws.on("close", unwatch);
-  ws.on("message", (data) => {
-    const m = JSON.parse(String(data)) as { type: string; text?: string; images?: session.Image[]; files?: Upload[]; model?: string; effort?: session.Pick["effort"] };
-    if (m.type === "send" && (m.text?.trim() || m.images?.length || m.files?.length)) void session.send(id, m.text ?? "", m.images, m.files);
-    if (m.type === "interrupt") void session.interrupt(id);
-    if (m.type === "pick" && (m.model || m.effort)) void session.pick(id, { model: m.model, effort: m.effort });
-  });
-  ws.send(JSON.stringify({ type: "hello", messages: await session.history(id), working: await session.working(id), runs: await session.runs(id) }));
-  for (const event of waiting) ws.send(JSON.stringify(event));
+  const m = await meta(id), now = await session.now(id);
+  const missed = waiting.filter((e) => e.type === "message" || e.type === "moved");
   waiting = null;
+  const [items, at, to] = transcript.items(id);
+  for (const i of items) sent.add(i.key);
+  [path, readTo] = [at, to];
+  say({ type: "hello", meta: m, items, working: Boolean(now?.working), asks: [], partial: now?.partial ?? [] });
+  if (now) say({ type: "working", ...now });
+  for (const event of missed) hear(event);
 }

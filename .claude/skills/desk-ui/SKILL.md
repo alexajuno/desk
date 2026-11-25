@@ -45,6 +45,7 @@ Where they disagree, `desk-ui` beats `linear-ui`, and `apps/web/src/styles/desk.
 
 ## The chat
 
+- A session of the harness, at `/sessions/<id>`, runs a bare Claude Code and is drawn by the chat's own view (`ChatView` in `sessions/Dock.tsx`, around which `harness/SessionPage.tsx` is only the page), its keys included: "what i want is just the bare claude harness, not removing all visual effect" (the user, 25 Nov, when it had a plain drawing of its own). Bare is about what the session runs on, so never give it a second, plainer drawing. Only its model chip differs (`harness/ModelPicker.tsx`). What finds a chat by `.dock` in the page finds it by `.harness` too.
 - An issue's chat is one screen: "i don't like the plan and issue as a separate panel... all could be on a single screen" (the user, 28 Oct). Something to read beside a chat is a view of it or a card in it, never a panel over it. Before drawing a sheet or a modal over a screen, ask whether it is another view of the same thing. One you do draw to read in takes most of the window, not a form's size.
 - Add nothing to the chat's head without taking something out: "the header in chat interface looks kinda tight" (the user, 28 Oct). It holds the issue's status, its title, the chat's tabs and the next step (`ChatHead` in `sessions/Dock.tsx`).
 - Whether the chat is working shows in the chat, not in its head.
