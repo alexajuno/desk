@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Move the Claude Code session this runs in to another folder, so that the folder's CLAUDE.md, rules, skills, agents and
+# settings load in the same conversation: bin/move <folder>, from the session's own Bash (the move skill). desk resumes it
+# there as its turn ends. A session in a terminal only the user can move, so it prints how.
+set -euo pipefail
+typed=${1:?usage: bin/move <folder>}
+folder=$(realpath -e -- "${typed/#\~/$HOME}")
+[ -d "$folder" ] || { echo "$folder is not a folder." >&2; exit 1; }
+# Not DESK_SESSION, which a claude started from a desk chat's Bash inherits from that chat.
+id=${CLAUDE_CODE_SESSION_ID:?run it from a Claude Code session}
+desk=${DESK_URL:-http://127.0.0.1:8790}
+
+answer=$(jq -n --arg folder "${folder/#$HOME/\~}" '{$folder}' |
+  curl -sS --max-time 20 -w '\n%{http_code}' --json @- "$desk/api/sessions/$id/move" 2>&1) || true
+code=${answer##*$'\n'} body=${answer%$'\n'*}
+case $code in
+  200) jq -r .says <<<"$body" ;;
+  404) echo "desk does not run this session, so only the user can move it. Tell them to close it, then run:"
+       echo "  cd $(printf %q "$folder") && claude --resume $id" ;;
+  *) jq -r '.detail // .' <<<"$body" 2>/dev/null || echo "$body"; exit 1 ;;
+esac
