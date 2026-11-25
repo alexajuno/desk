@@ -200,7 +200,7 @@ function relist(): Promise<Told> {
     told = await ask(async (q) => {
       const models = await q.supportedModels(), fresh = await applied(q), efforts: Told["efforts"] = {};
       for (const { value } of models) {
-        await q.setModel(value);
+        await q.applyFlagSettings({ model: value }); // setModel sends the API a request to check a model named by its id
         efforts[value] = (await applied(q)).effort;
       }
       return { ...by, models, fresh, efforts };
