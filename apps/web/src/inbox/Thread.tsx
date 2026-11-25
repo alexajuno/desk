@@ -223,7 +223,7 @@ function ReplyBox({ row, to }: { row: InboxRow; to: Where }) {
       el?.setSelectionRange(at + emoji.length, at + emoji.length);
     });
   };
-  const yours = mail ? "Reply from Gmail, as you" : "Reply in Slack, as you";
+  const yours = mail ? "Reply from Gmail" : "Reply in Slack";
   return (
     <div className="composer">
       <div className="composer-text">
