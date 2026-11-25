@@ -7,6 +7,8 @@ import { markdown } from "../lib/markdown";
 import { toast } from "../ui/toast";
 import { GLYPH } from "../ui/icons";
 import { ComposerInput, type ComposerBox } from "../sessions/ComposerInput";
+import { type Runs } from "../sessions/models";
+import { ModelPicker } from "./ModelPicker";
 import { attaching, kindOf, MAX_ATTACHED, megabytes, settle, type Attached } from "../sessions/Dock";
 
 interface Block {
@@ -37,12 +39,14 @@ interface State {
   messages: Message[];
   streaming: Block[]; // the reply's blocks while they stream, until the SDK gives each whole
   working: boolean;
+  runs: Runs | null; // the model and effort the session runs on
 }
 
-type Action = { type: "hello"; messages: Message[]; working: boolean } | { type: "message"; message: Message } | { type: "working"; working: boolean };
+type Action = { type: "hello"; messages: Message[]; working: boolean; runs: Runs } | { type: "runs"; runs: Runs } | { type: "message"; message: Message } | { type: "working"; working: boolean };
 
 function reduce(s: State, a: Action): State {
-  if (a.type === "hello") return { messages: a.messages, streaming: [], working: a.working };
+  if (a.type === "hello") return { messages: a.messages, streaming: [], working: a.working, runs: a.runs };
+  if (a.type === "runs") return { ...s, runs: a.runs };
   if (a.type === "working") return { ...s, working: a.working, streaming: a.working ? s.streaming : [] }; // a stopped turn's half block goes
   const m = a.message;
   if (m.parent_tool_use_id) return s; // a subagent's
@@ -83,7 +87,7 @@ export function NewSession() {
 
 export function SessionPage() {
   const { id = "" } = useParams();
-  const [s, dispatch] = useReducer(reduce, { messages: [], streaming: [], working: false });
+  const [s, dispatch] = useReducer(reduce, { messages: [], streaming: [], working: false, runs: null });
   const ws = useRef<WebSocket | null>(null);
   const [draft, setDraft] = useState("");
   const [attached, setAttached] = useState<Attached[]>([]);
@@ -182,6 +186,9 @@ export function SessionPage() {
               } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyC" && s.working && !box.current?.selected()) {
                 e.preventDefault(); // a terminal's Ctrl C; with text selected it copies
                 stop();
+              } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyM") {
+                e.preventDefault(); // M for model: the picker beside Send
+                window.dispatchEvent(new Event("desk:model-picker"));
               } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyU") {
                 e.preventDefault(); // Slack's key to upload a file, and not the browser's page source
                 picker.current?.click();
@@ -198,6 +205,7 @@ export function SessionPage() {
             <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files) attach(e.target.files); e.target.value = ""; }} />
           </label>
           <span className="spacer" />
+          {s.runs && <ModelPicker runs={s.runs} onPick={(set) => ws.current?.send(JSON.stringify({ type: "pick", model: set.model, effort: set.effort }))} />}
           {s.working && (
             <button className="stop" type="button" title="Stop  Ctrl C" onClick={stop}>
               <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><rect x="1" y="1" width="8" height="8" rx="1.5" /></svg>

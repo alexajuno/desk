@@ -78,7 +78,7 @@ export async function ran(session: string, run: { command: string; args: string;
 // Claude Code's own default, as the user's settings name it: the model, and the effort it runs the given model on (the
 // settings' own when none is given). As 2.1.285 reads them, a model's effortLevel in modelSettings, keyed by the model
 // an alias resolves to, comes before the top-level one: on 20 Oct the chip said high for a session Opus 5.5 ran on xhigh.
-function claudeDefault(model?: string): Pick {
+export function claudeDefault(model?: string): Pick {
   try {
     const s = JSON.parse(readFileSync(join(HOME, ".claude", "settings.json"), "utf8"));
     const named = typeof s.model === "string" ? s.model : undefined, runs = model ?? named ?? "default";
@@ -96,6 +96,9 @@ export function shown(session: string, chat: boolean): Shown {
   const takes = entryOf(model)?.supportedEffortLevels; // none for a model without effort levels, such as Haiku
   return { model, name: nameOf(model), effort: list && !takes?.length ? "" : effort };
 }
+
+// A model as the chip names it, for a session that keeps no pick of its own (the harness's).
+export const describe = (model: string): { model: string; name: string } => ({ model, name: nameOf(model) });
 
 // Take the session's pick back, so that it stands on Preferences again: a new chat waiting on Haiku's (chats.ts, pickFirst).
 export async function forget(session: string) {

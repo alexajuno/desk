@@ -4,10 +4,22 @@
 // gets each SDK message as it comes, untouched.
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
+import { claudeDefault, describe } from "../models.ts";
 import { attach, type Upload } from "../uploads.ts";
 import { getSessionInfo, getSessionMessages, query, type Query, type SDKMessage, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 
-export type Event = { type: "message"; message: SDKMessage } | { type: "working"; working: boolean };
+export interface Runs {
+  model: string;
+  name: string;
+  effort: string; // "" until picked: Claude Code's own default runs
+}
+
+export interface Pick {
+  model?: string;
+  effort?: "low" | "medium" | "high" | "xhigh" | "max";
+}
+
+export type Event = { type: "message"; message: SDKMessage } | { type: "working"; working: boolean } | { type: "runs"; runs: Runs };
 type Watcher = (event: Event) => void;
 
 interface Session {
@@ -31,6 +43,28 @@ export function watch(id: string, w: Watcher): () => void {
     set.delete(w);
     if (!set.size) watchers.delete(id);
   };
+}
+
+// What a session runs on, picked from the chip and kept until desk restarts; after that, the model of the transcript's
+// last reply, which is what the session resumed on (start passes it), and then what ~/.claude/settings.json says.
+const picked = new Map<string, Pick>();
+
+const modelOf = (messages: { type: string; message: unknown }[]) =>
+  messages.findLast((m) => m.type === "assistant" && (m.message as { model?: string })?.model)?.message as { model?: string } | undefined;
+
+export async function runs(id: string): Promise<Runs> {
+  const pick = picked.get(id) ?? {};
+  const model = pick.model ?? modelOf(await history(id))?.model ?? claudeDefault().model ?? "default";
+  return { ...describe(model), effort: pick.effort ?? claudeDefault(model).effort ?? "" };
+}
+
+export async function pick(id: string, change: Pick) {
+  const now = { ...picked.get(id), ...(change.model && { model: change.model }), ...(change.effort && { effort: change.effort }) };
+  picked.set(id, now);
+  const s = await running.get(id);
+  if (s && change.model) await s.q.setModel(change.model);
+  if (s && change.effort) await s.q.applyFlagSettings({ effortLevel: change.effort });
+  emit(id, { type: "runs", runs: await runs(id) });
 }
 
 export const history = (id: string) => getSessionMessages(id, { includeSystemMessages: true });
@@ -84,6 +118,7 @@ async function* messages(id: string, s: Session): AsyncGenerator<SDKUserMessage>
 async function start(id: string): Promise<Session> {
   // A session that ran before resumes in the folder it ran in; a new one starts in the home folder, as a terminal does.
   const before = await getSessionInfo(id);
+  const now = await runs(id);
   const s: Session = { q: null as unknown as Query, inbox: [], wake: null, working: false };
   s.q = query({
     prompt: messages(id, s),
@@ -93,6 +128,8 @@ async function start(id: string): Promise<Session> {
       // Left out, the SDK gives Claude a bare prompt rather than Claude Code's.
       systemPrompt: { type: "preset", preset: "claude_code" },
       includePartialMessages: true,
+      ...(now.model !== "default" && { model: now.model }),
+      ...(now.effort && { effort: now.effort as Pick["effort"] }),
     },
   });
   void read(id, s);

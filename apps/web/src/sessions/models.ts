@@ -2,7 +2,6 @@
 // the context at its foot, as numbers only (the user, 17 Oct: "i kinda hate the warning stuff. just gimme the number").
 // The server answers each from what it last heard from Claude Code, or seat, at once (models.ts and seat.ts there).
 import { reason } from "../api/http";
-import { pools, readings } from "../frame/pool";
 import { meters, seats } from "../frame/seat";
 import { closeMenu, openMenu, type MenuItem } from "../ui/menu";
 import { toast } from "../ui/toast";
@@ -67,7 +66,7 @@ export function runsMenu(anchor: Element, session: string, runs: Runs, pick: Pic
   openMenu({
     anchor, className: "runs-menu",
     items: async () => {
-      const [list, , , context] = await Promise.all([loadModels().catch((e) => (toast((e as Error).message), [] as Model[])), seats.load(), pools.load(),
+      const [list, , context] = await Promise.all([loadModels().catch((e) => (toast((e as Error).message), [] as Model[])), seats.load(),
         loadContext(session).catch(() => null)]);
       const now = list.find((m) => m.value === runs.model || m.name === runs.name);
       const fresh = runs.fresh; // nothing sent yet, so nothing is cached, and Haiku can still pick
@@ -83,7 +82,6 @@ export function runsMenu(anchor: Element, session: string, runs: Runs, pick: Pic
         items.push({ label: `Profile · ${live.name}`, hint: seat?.auto ? "Auto switch on" : undefined, group: 3, heading: "Usage", info: true });
         for (const m of meters(live)) items.push({ label: `${m.word} · ${m.text}`, hint: m.about, group: 3, heading: "Usage", info: true });
       }
-      if (pools.pool && !pools.old) for (const r of readings(pools.pool)) items.push({ label: `Pool ${r.word.toLowerCase()} · ${r.text}`, hint: r.about, group: 3, heading: "Usage", info: true });
       if (context) items.push({ label: `Context · ${Math.round(context.percent)}%`, hint: `${tokens(context.tokens)} of ${tokens(context.max)}`, group: 3, heading: "Usage", info: true });
       return items;
     },
@@ -105,4 +103,4 @@ async function effortMenu(anchor: Element, session: string, runs: Runs, pick: Pi
 }
 
 // Fetched ahead when the pointer nears the chip, so the menu opens at once.
-export const warm = () => void Promise.all([loadModels().catch(() => {}), seats.load(), pools.load()]);
+export const warm = () => void Promise.all([loadModels().catch(() => {}), seats.load()]);
