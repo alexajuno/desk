@@ -1,13 +1,13 @@
 // The model and effort each session runs on, which the composer's chip shows and changes. A session's pick is kept in
 // the session_models table, by session id, so it holds when the host starts the session again. A desk chat and an
 // issue's session start on Settings > Preferences (settings.ts) and keep it as their pick; a session with no pick, such
-// as one from a terminal, runs on Claude Code's own default (~/.claude/settings.json).
+// as one from a terminal, runs on what Claude Code itself starts it on.
 //
-// The list of models comes from Claude Code itself, asked by one started only for the question (as the SDK's
-// supportedModels), with no message, no settings and no transcript, so it costs nothing and leaves no trace. desk asks
-// it here rather than in the session host, which may still run older code, and keeps the answers, with each session's
-// context, so the menu never waits on one.
-import { readFileSync } from "node:fs";
+// The models, and the effort Claude Code gives each under the user's settings, come from Claude Code itself, asked by
+// one started only for the question, with no message, no hooks and no transcript, so it costs nothing and leaves no
+// trace. desk asks it here rather than in the session host, which may still run older code, and keeps the answers, with
+// each session's context, so the menu never waits on one.
+import { statSync } from "node:fs";
 import { join } from "node:path";
 import { query, type ModelInfo, type Query, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { HOME } from "./config.ts";
@@ -75,34 +75,20 @@ export async function ran(session: string, run: { command: string; args: string;
   else if (run.command === "effort" && run.said.startsWith("Effort level set to auto")) await save(session, { ...pickOf(session), effort: undefined });
 }
 
-// Claude Code's own default, as the user's settings name it: the model, and the effort it runs the given model on (the
-// settings' own when none is given). As 2.1.285 reads them, a model's effortLevel in modelSettings, keyed by the model
-// an alias resolves to, comes before the top-level one: on 20 Oct the chip said high for a session Opus 5.5 ran on xhigh.
-export function claudeDefault(model?: string): Pick {
-  try {
-    const s = JSON.parse(readFileSync(join(HOME, ".claude", "settings.json"), "utf8"));
-    const named = typeof s.model === "string" ? s.model : undefined, runs = model ?? named ?? "default";
-    const own = s.modelSettings?.[entryOf(runs)?.resolvedModel ?? runs]?.effortLevel;
-    return { model: named, effort: [own, s.effortLevel].find((e) => EFFORTS.includes(e)) };
-  } catch {
-    return {};
-  }
-}
-
 export function shown(session: string, chat: boolean): Shown {
   const s = settings.load(), pick = pickOf(session);
-  const base: Pick = chat ? { model: s.chat_model, effort: s.chat_effort } : claudeDefault(pick.model);
-  const { model = "default", effort = "" } = { ...base, ...pick };
+  const base: { model: string; effort: string } = chat ? { model: s.chat_model, effort: s.chat_effort } : startsOn(pick.model);
+  const { model, effort } = { ...base, ...pick };
   const takes = entryOf(model)?.supportedEffortLevels; // none for a model without effort levels, such as Haiku
-  return { model, name: nameOf(model), effort: list && !takes?.length ? "" : effort };
+  return { model, name: nameOf(model), effort: told && !takes?.length ? "" : effort };
 }
 
-// A model as the chip names it, with the efforts it takes, for a session that keeps no pick of its own (the harness's).
-// One Claude Code no longer lists, which a resumed session may run on, is offered them all.
-export async function describe(model: string): Promise<{ model: string; name: string; efforts: string[] }> {
+// A model as the chip names it, with the efforts it takes and the one Claude Code gives it; with none named, the one a new
+// session starts on. A model Claude Code no longer lists, which a resumed session may run on, is offered every effort.
+export async function describe(named?: string): Promise<Shown & { efforts: string[] }> {
   await all().catch(() => {});
-  const entry = entryOf(model);
-  return { model, name: nameOf(model), efforts: entry ? entry.supportedEffortLevels ?? [] : [...EFFORTS] };
+  const { model, effort } = startsOn(named), entry = entryOf(model);
+  return { model, name: nameOf(model), effort, efforts: entry ? entry.supportedEffortLevels ?? [] : [...EFFORTS] };
 }
 
 // Take the session's pick back, so that it stands on Preferences again: a new chat waiting on Haiku's (chats.ts, pickFirst).
@@ -151,9 +137,9 @@ async function keepCount(session: string, value: Context) {
     [session, value.tokens, value.max, at / 1000]));
 }
 
-const keepList = (version: string, models: ModelInfo[]) =>
+const keepList = (told: Told) =>
   db.write((tx) => tx.query("insert into meta values ('claude models', $1) on conflict (name) do update set value = excluded.value",
-    [JSON.stringify({ version, models })]));
+    [JSON.stringify(told)]));
 
 async function ask<T>(question: (q: Query) => Promise<T>): Promise<T> {
   const claude = which("claude");
@@ -162,8 +148,8 @@ async function ask<T>(question: (q: Query) => Promise<T>): Promise<T> {
   const silent = (async function* (): AsyncGenerator<SDKUserMessage> {
     await new Promise<void>((r) => (wake = r));
   })();
-  const q = query({ prompt: silent, options: { cwd: HOME, persistSession: false, settingSources: [], pathToClaudeCodeExecutable: claude,
-    env: { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: "desk" } } });
+  const q = query({ prompt: silent, options: { cwd: HOME, persistSession: false, settings: { disableAllHooks: true }, strictMcpConfig: true, tools: [],
+    pathToClaudeCodeExecutable: claude, env: { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: "desk" } } });
   try {
     return await question(q);
   } finally {
@@ -173,12 +159,28 @@ async function ask<T>(question: (q: Query) => Promise<T>): Promise<T> {
 }
 
 // --- the models ------------------------------------------------------------------------------------------------------
-// Claude Code's list changes only with Claude Code: desk keeps the one its version said, and lists again when the
-// version changes, as an update leaves it.
+// What Claude Code says changes with its version, as an update leaves it, and with the user's settings: desk keeps what
+// it said of both, and asks again when either changes.
 
-let list: ModelInfo[] | null = null;
-let listedBy = ""; // the version of Claude Code that said the list
-let listing: Promise<ModelInfo[]> | null = null;
+// The model and effort a process of Claude Code sends with its next request. The SDK's Query has the call but types it not.
+export interface Applied {
+  model: string;
+  effort: Effort | null; // null: it sends none
+}
+
+export const applied = async (q: Query) =>
+  (await (q as Query & { getSettings(): Promise<{ applied: Applied }> }).getSettings()).applied;
+
+interface Told {
+  version: string;
+  edited?: number; // the settings' mtime as it was asked; what desk kept before it asked for efforts has none of these
+  models: ModelInfo[];
+  fresh?: Applied; // a new session's
+  efforts?: Record<string, Effort | null>; // by the model's value
+}
+
+let told: Told | null = null;
+let listing: Promise<Told> | null = null;
 let looked = 0; // ms, when desk last looked at Claude Code's version
 const LOOK = 10 * 60_000; // ms between looks, each a `claude --version`, which answers in milliseconds
 
@@ -189,40 +191,64 @@ async function version(): Promise<string> {
   return ran.code ? "" : ran.stdout.trim();
 }
 
-function relist(): Promise<ModelInfo[]> {
+const edited = () => statSync(join(HOME, ".claude", "settings.json"), { throwIfNoEntry: false })?.mtimeMs ?? 0;
+
+function relist(): Promise<Told> {
   listing ??= (async () => {
-    const by = await version();
-    if (list && by === listedBy) return list;
-    const found = await ask((q) => q.supportedModels());
-    [list, listedBy] = [found, by];
-    await keepList(by, found);
-    return found;
+    const by = { version: await version(), edited: edited() };
+    if (told && told.version === by.version && told.edited === by.edited) return told;
+    told = await ask(async (q) => {
+      const models = await q.supportedModels(), fresh = await applied(q), efforts: Told["efforts"] = {};
+      for (const { value } of models) {
+        await q.setModel(value);
+        efforts[value] = (await applied(q)).effort;
+      }
+      return { ...by, models, fresh, efforts };
+    });
+    await keepList(told);
+    return told;
   })().finally(() => (listing = null));
   return listing;
 }
 
-// The list as kept, at once; only a desk that never heard one waits for it, once.
+// What Claude Code said, as kept, at once; only a desk that never heard it, or whose user changed the settings since,
+// waits for it, once.
 async function all(): Promise<ModelInfo[]> {
+  if (told?.edited !== edited()) {
+    const now = await relist().catch((error) => {
+      if (!told) throw error;
+      console.error("desk: listing Claude Code's models", error);
+      return told;
+    });
+    return now.models;
+  }
   if (Date.now() - looked > LOOK) {
     looked = Date.now();
     void relist().catch((error) => console.error("desk: listing Claude Code's models", error));
   }
-  return list ?? relist();
+  return told.models;
 }
 
-const listedAs = (model: string) => list?.find((m) => m.value === model) ?? list?.find((m) => m.resolvedModel === model);
+// What Claude Code starts a session on when desk passes it nothing: the model named, such as the one a session resumes
+// on, or else a new session's, and the effort it gives that model, "" when it has none or desk has not heard it.
+function startsOn(named?: string): { model: string; effort: string } {
+  if (!named) return { model: told?.fresh?.model ?? "default", effort: told?.fresh?.effort ?? "" };
+  return { model: named, effort: told?.efforts?.[entryOf(named)?.value ?? ""] ?? "" };
+}
+
+const listedAs = (model: string) => told?.models.find((m) => m.value === model) ?? told?.models.find((m) => m.resolvedModel === model);
 
 // The [1m] an alias may end in, as settings.json's opus[1m], asks for the long context and is on no model Claude Code lists.
 const entryOf = (model: string) => listedAs(model) ?? listedAs(model.replace(/\[1m\]$/, ""));
 
 // The model's name, as Claude Code's /model lists it; an alias desk has not looked up yet shows as itself.
 function nameOf(model: string): string {
-  if (!list) {
+  if (!told) {
     void all().catch(() => {});
     return model === "default" ? "Default" : model.charAt(0).toUpperCase() + model.slice(1);
   }
   const found = entryOf(model);
-  if (found?.value === "default") return list.find((m) => m.value !== "default" && m.resolvedModel === found.resolvedModel)?.displayName ?? found.displayName;
+  if (found?.value === "default") return told.models.find((m) => m.value !== "default" && m.resolvedModel === found.resolvedModel)?.displayName ?? found.displayName;
   return found?.displayName ?? model;
 }
 
@@ -277,7 +303,7 @@ async function listen() {
     "select id, context_tokens as tokens, context_max as max, context_at as at from sessions where context_at is not null")).rows;
   for (const r of rows) counted.set(r.id, { value: { tokens: r.tokens, max: r.max, percent: r.max ? Math.round((r.tokens / r.max) * 100) : 0 }, at: r.at * 1000 });
   const kept = (await sql().query<{ value: string }>("select value from meta where name = 'claude models'")).rows[0]?.value;
-  if (kept) ({ version: listedBy, models: list } = JSON.parse(kept) as { version: string; models: ModelInfo[] });
+  if (kept) told = JSON.parse(kept) as Told;
   void all().catch(() => {}); // looks at Claude Code's version now
   turns.onChange((_sessions, ended) => { for (const session of ended) recount(session); });
 }

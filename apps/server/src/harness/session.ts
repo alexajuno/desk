@@ -4,7 +4,8 @@
 // as it comes (socket.ts).
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
-import { claudeDefault, describe, type Context } from "../models.ts";
+import { applied, describe, type Applied, type Context } from "../models.ts";
+import { which } from "../proc.ts";
 import * as streamed from "../streamed.ts";
 import { tasksOf, type Streamed } from "../streamed.ts";
 import { attach, type Upload } from "../uploads.ts";
@@ -14,7 +15,7 @@ export interface Runs {
   model: string;
   name: string;
   efforts: string[]; // what the model takes
-  effort: string; // "" until picked: Claude Code's own default runs
+  effort: string; // "" when it sends none
 }
 
 export interface Pick {
@@ -33,6 +34,7 @@ interface Session extends Streamed {
   wake: (() => void) | null;
   working: boolean;
   since: number; // when its turn last started or ended
+  runs: Applied | null; // what Claude Code said it runs on; null until it first said
 }
 
 const running = new Map<string, Promise<Session>>();
@@ -51,28 +53,40 @@ export function watch(id: string, w: Watcher): () => void {
   };
 }
 
-// What a session runs on, picked from the chip and kept until desk restarts; after that, the model of the transcript's
-// last reply, which is what the session resumed on (start passes it), and then what ~/.claude/settings.json says.
+// What the user picked for a session with no process, which its process starts on. From then on Claude Code holds it.
 const picked = new Map<string, Pick>();
 
 // Claude Code writes an API error as a reply of its own, from no model.
 const modelOf = (messages: { type: string; message: unknown }[]) =>
   messages.map((m) => (m.type === "assistant" ? (m.message as { model?: string })?.model : undefined)).findLast((model) => model && model !== "<synthetic>");
 
+// A running session's, as Claude Code says it. One with no process shows what it will start on: Claude Code resumes a
+// session on the model of its last reply, at the effort it gives that model.
 export async function runs(id: string): Promise<Runs> {
+  const now = (await running.get(id))?.runs;
+  if (now) return { ...(await describe(now.model)), effort: now.effort ?? "" };
   const pick = picked.get(id) ?? {};
-  const model = pick.model ?? modelOf(await getSessionMessages(id)) ?? claudeDefault().model ?? "default";
-  const told = await describe(model);
-  return { ...told, effort: told.efforts.length ? pick.effort ?? claudeDefault(model).effort ?? "" : "" };
+  const told = await describe(pick.model ?? modelOf(await getSessionMessages(id)));
+  return { ...told, effort: told.efforts.length ? pick.effort ?? told.effort : "" };
 }
 
-export async function pick(id: string, change: Pick) {
-  const now = { ...picked.get(id), ...(change.model && { model: change.model }), ...(change.effort && { effort: change.effort }) };
-  picked.set(id, now);
-  const s = await running.get(id);
-  if (s && change.model) await s.q.setModel(change.model);
-  if (s && change.effort) await s.q.applyFlagSettings({ effortLevel: change.effort });
+async function look(id: string, s: Session) {
+  s.runs = await applied(s.q);
+  picked.delete(id);
   emit(id, { type: "moved" });
+}
+
+export async function pick(id: string, { model, effort }: Pick): Promise<Runs> {
+  const s = await running.get(id);
+  if (s) {
+    if (model) await s.q.setModel(model);
+    if (effort) await s.q.applyFlagSettings({ effortLevel: effort });
+    await look(id, s);
+  } else {
+    picked.set(id, { ...picked.get(id), ...(model && { model }), ...(effort && { effort }) });
+    emit(id, { type: "moved" });
+  }
+  return runs(id);
 }
 
 // The session as it runs now, for a page that just opened; null when nothing here runs it.
@@ -159,8 +173,8 @@ async function* messages(id: string, s: Session): AsyncGenerator<SDKUserMessage>
 async function start(id: string): Promise<Session> {
   // A session that ran before resumes in the folder it ran in; a new one starts in the home folder, as a terminal does.
   const before = await getSessionInfo(id);
-  const now = await runs(id);
-  const s: Session = { q: null as unknown as Query, inbox: [], wake: null, working: false, since: Date.now(), ...streamed.nothing() };
+  const { model, effort } = picked.get(id) ?? {}, claude = which("claude");
+  const s: Session = { q: null as unknown as Query, inbox: [], wake: null, working: false, since: Date.now(), runs: null, ...streamed.nothing() };
   s.q = query({
     prompt: messages(id, s),
     options: {
@@ -169,8 +183,11 @@ async function start(id: string): Promise<Session> {
       // Left out, the SDK gives Claude a bare prompt rather than Claude Code's.
       systemPrompt: { type: "preset", preset: "claude_code" },
       includePartialMessages: true,
-      ...(now.model !== "default" && { model: now.model }),
-      ...(now.effort && { effort: now.effort as Pick["effort"] }),
+      // Only what the user picked: an effort passed stays through every change of model, as one picked does.
+      ...(model && { model }),
+      ...(effort && { effort }),
+      // The user's own, rather than the one the SDK comes with, so that the models are those the chip lists (models.ts).
+      ...(claude && { pathToClaudeCodeExecutable: claude }),
     },
   });
   void read(id, s);
@@ -184,7 +201,10 @@ async function read(id: string, s: Session) {
       if ((message.type === "stream_event" || message.type === "assistant") && !message.parent_tool_use_id) setWorking(id, s, true);
       streamed.take(s, message, (event) => emit(id, event as Event));
       emit(id, { type: "message", message });
-      if (message.type !== "result") continue;
+      // As a turn starts and as it ends, which a /model or /effort sent to Claude does too.
+      const ended = message.type === "result";
+      if (ended || (message.type === "system" && message.subtype === "init")) void look(id, s).catch(() => {}); // its process has gone
+      if (!ended) continue;
       setWorking(id, s, false);
       void count(id, s).catch(() => {}); // its process has gone
     }

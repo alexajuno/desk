@@ -376,7 +376,8 @@ export class LiveSession {
     if (!res.ok) toast(await reason(res));
   }
 
-  // Pick the model or effort: the chip shows it at once, and the server's next meta confirms it. True once it is set.
+  // Pick the model or effort: the chip shows it at once, and the server's next meta confirms it, as the harness's answer
+  // does, since a model Claude Code moves to may bring an effort of its own. True once it is set.
   async pick(set: { model?: string; effort?: string; picking?: boolean }, shown: Partial<Meta["runs"]> = {}) {
     const was = this.meta;
     if (was) this.shows({ ...was, runs: { ...was.runs, ...set, ...shown } });
@@ -384,8 +385,11 @@ export class LiveSession {
     if (!res.ok) {
       if (was) this.shows(was);
       toast(await reason(res));
+      return false;
     }
-    return res.ok;
+    const { runs } = (await res.json()) as { runs?: Meta["runs"] };
+    if (runs && this.meta) this.shows({ ...this.meta, runs });
+    return true;
   }
 
   // The composer's folder chip, before the first message: the chat's session starts again in the folder. Picks go one

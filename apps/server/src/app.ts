@@ -795,8 +795,7 @@ export async function create(): Promise<FastifyInstance> {
   }));
   app.post("/api/sessions/:id/model", (req: Req) => harnessCall(req, async (id) => {
     const { model, effort } = (req.body ?? {}) as unknown as harnessed.Pick;
-    await harnessed.pick(id, { model, effort });
-    return { ok: true };
+    return { runs: await harnessed.pick(id, { model, effort }) };
   }));
   app.post("/api/live/:id/send", async (req: Req) => {
     mustBePage(req);
