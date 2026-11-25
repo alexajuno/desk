@@ -291,7 +291,8 @@ export const ChatView = observer(function ChatView({ s, runs }: { s: LiveSession
             {!s.loaded ? <p className="convo-empty">Connecting…</p>
               : quiet(s) ? <p className="convo-empty">{m?.agent ? `Talk to ${m.agent}.`
                 : m?.chat && m.issue ? "This issue's chat. Write to carry the issue on: it starts from the issue's document."
-                : m?.bare || m?.chat ? `Just Claude, as claude runs in a terminal ${startsIn(s) === "~" ? "from your home folder" : `in ${startsIn(s)}`}: no issue and no desk instructions. ${m.chat ? "Start with @ and a name to talk to an agent; " : ""}/desk files an issue.`
+                : m?.chat ? "Start with @ and a name to talk to an agent."
+                : m?.bare ? ""
                 : "Nothing said yet."}</p>
               : null}
             <ScrollParent.Provider value={scrollEl}>
