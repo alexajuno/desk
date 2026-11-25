@@ -4,6 +4,10 @@ import { Fragment, useEffect, useLayoutEffect, useReducer, useRef, useState } fr
 import { Navigate, useParams } from "react-router";
 import { Bar } from "../frame/Bar";
 import { markdown } from "../lib/markdown";
+import { toast } from "../ui/toast";
+import { GLYPH } from "../ui/icons";
+import { ComposerInput, type ComposerBox } from "../sessions/ComposerInput";
+import { attaching, kindOf, MAX_ATTACHED, megabytes, settle, type Attached } from "../sessions/Dock";
 
 interface Block {
   type: string;
@@ -82,6 +86,9 @@ export function SessionPage() {
   const [s, dispatch] = useReducer(reduce, { messages: [], streaming: [], working: false });
   const ws = useRef<WebSocket | null>(null);
   const [draft, setDraft] = useState("");
+  const [attached, setAttached] = useState<Attached[]>([]);
+  const box = useRef<ComposerBox>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
 
@@ -108,12 +115,30 @@ export function SessionPage() {
   const title = first ? textOf(first.message?.content).split("\n")[0] : "New session";
   useEffect(() => { document.title = `${title} · desk`; }, [title]);
 
-  const send = () => {
-    if (!draft.trim()) return;
-    ws.current?.send(JSON.stringify({ type: "send", text: draft }));
+  const send = async () => {
+    const text = draft.trim();
+    if (!text && !attached.length) return;
+    const sending = await settle(attached); // a file still being read is waited for
+    ws.current?.send(JSON.stringify({
+      type: "send", text,
+      images: sending.filter((a) => a.url).map(({ media_type, data }) => ({ media_type, data })),
+      files: sending.filter((a) => !a.url).map(({ name, data }) => ({ name, data })),
+    }));
     setDraft("");
+    setAttached([]);
     atEnd.current = true;
   };
+
+  const stop = () => ws.current?.send(JSON.stringify({ type: "interrupt" }));
+
+  function attach(files: Iterable<File>) {
+    const list = [...files], has = attached.reduce((n, a) => n + a.size, 0), adds = list.reduce((n, f) => n + f.size, 0);
+    if (!list.length) return;
+    if (has + adds > MAX_ATTACHED) return toast(`A message carries up to ${megabytes(MAX_ATTACHED)} of files${has ? `, and ${megabytes(has)} is attached already` : ""}.`);
+    const adding = list.map(attaching);
+    setAttached((now) => [...now, ...adding]);
+    for (const a of adding) void a.ready?.then((read) => read || setAttached((now) => now.filter((x) => x !== a)));
+  }
 
   return (
     <>
@@ -128,13 +153,61 @@ export function SessionPage() {
           {s.working && <div className="h-working">Working…</div>}
         </div>
       </div>
-      <form className="h-composer" onSubmit={(e) => { e.preventDefault(); send(); }}>
-        <textarea value={draft} rows={3} placeholder="Message Claude" autoFocus onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
-        {s.working && !draft.trim()
-          ? <button type="button" onClick={() => ws.current?.send(JSON.stringify({ type: "interrupt" }))}>Stop</button>
-          : <button type="submit" className="primary" disabled={!draft.trim()}>Send</button>}
-      </form>
+      <div className="composer" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); attach(e.dataTransfer.files); }}>
+        {attached.length > 0 && (
+          <div className="attached">
+            {attached.map((a, n) => (
+              <span key={n} className={`${a.url ? "thumb" : "thumb file"}${a.ready ? " reading" : ""}`} title={a.name}>
+                {a.url ? <img src={a.url} alt="" /> : (
+                  <>
+                    {a.ready ? <span className="thumb-spin" /> : GLYPH.file}
+                    <span className="file-name">{a.name}</span>
+                    <span className="file-kind">{kindOf(a.name)}</span>
+                  </>
+                )}
+                {a.url && a.ready && <span className="thumb-spin" />}
+                <button type="button" title="Remove" onClick={() => setAttached(attached.filter((_, k) => k !== n))}>{GLYPH.close}</button>
+              </span>
+            ))}
+          </div>
+        )}
+        <div className="composer-text">
+          <ComposerInput box={box} value={draft} known={null} onFiles={attach}
+            placeholder={s.working ? "Queue a message for when it's ready…" : "Reply…"}
+            onChange={(next) => setDraft(next)}
+            onKey={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void send();
+              } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyC" && s.working && !box.current?.selected()) {
+                e.preventDefault(); // a terminal's Ctrl C; with text selected it copies
+                stop();
+              } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyU") {
+                e.preventDefault(); // Slack's key to upload a file, and not the browser's page source
+                picker.current?.click();
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                box.current?.blur();
+              }
+            }} />
+        </div>
+        <div className="composer-foot" onMouseDown={(e) => e.preventDefault()}>
+          <label className="dock-btn attach" title="Attach a file  Ctrl U">
+            {GLYPH.plus}
+            <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files) attach(e.target.files); e.target.value = ""; }} />
+          </label>
+          <span className="spacer" />
+          {s.working && (
+            <button className="stop" type="button" title="Stop  Ctrl C" onClick={stop}>
+              <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><rect x="1" y="1" width="8" height="8" rx="1.5" /></svg>
+            </button>
+          )}
+          <button className="send" type="button" title={s.working ? "Queue  Enter" : "Send  Enter"} disabled={!draft.trim() && !attached.length} onClick={() => void send()}>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" /></svg>
+          </button>
+        </div>
+      </div>
     </>
   );
 }

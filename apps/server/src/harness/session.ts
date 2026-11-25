@@ -4,6 +4,7 @@
 // gets each SDK message as it comes, untouched.
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
+import { attach, type Upload } from "../uploads.ts";
 import { getSessionInfo, getSessionMessages, query, type Query, type SDKMessage, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 
 export type Event = { type: "message"; message: SDKMessage } | { type: "working"; working: boolean };
@@ -38,8 +39,20 @@ export async function working(id: string): Promise<boolean> {
   return Boolean(await running.get(id)?.then((s) => s.working));
 }
 
-export async function send(id: string, text: string) {
-  const message: SDKUserMessage = { type: "user", message: { role: "user", content: text }, parent_tool_use_id: null, uuid: randomUUID() };
+// An image goes in the message itself, as Claude Code's own composer sends one; any other file is kept on disk and the
+// message names it by its path (uploads.ts), as a file dragged into Claude Code's terminal is.
+export interface Image {
+  media_type: string;
+  data: string; // base64
+}
+
+export async function send(id: string, text: string, images: Image[] = [], files: Upload[] = []) {
+  const typed = attach(id, text, files);
+  const content = images.length
+    ? [...images.map(({ media_type, data }) => ({ type: "image" as const, source: { type: "base64" as const, media_type: media_type as "image/png", data } })),
+       ...(typed ? [{ type: "text" as const, text: typed }] : [])]
+    : typed;
+  const message: SDKUserMessage = { type: "user", message: { role: "user", content }, parent_tool_use_id: null, uuid: randomUUID() };
   if (!running.has(id)) running.set(id, start(id));
   const s = await running.get(id)!;
   s.inbox.push(message);

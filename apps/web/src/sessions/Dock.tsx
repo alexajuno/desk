@@ -1236,7 +1236,7 @@ function tokenAt(text: string, caret: number): { kind: "/" | "@"; start: number;
 const INLINE = /^image\/(png|jpeg|gif|webp)$/;
 
 // What one message may carry, short of the server's 32 MB for a request once base64 has made it a third bigger.
-const MAX_ATTACHED = 22 * 1024 * 1024;
+export const MAX_ATTACHED = 22 * 1024 * 1024;
 
 // Claude Code shrinks every image before it sends it, to 2000 px a side and about 500 KB; a 4K screenshot sent as it
 // is runs to several MB, which base64 then makes a third bigger. desk does the same here, in the browser, so that the
@@ -1285,9 +1285,9 @@ async function readFile(file: File): Promise<Attachment> {
 // readFile shrinks and encodes it, which took 100 to 360 ms for a 3699x1792 screenshot (11 Nov) and longer for bigger
 // files; `ready` is there until then, and gives the attachment, or null when the file could not be read. It is
 // observable so that it fills in wherever it is by then, in the box or in the stash.
-type Attached = Attachment & { ready?: Promise<Attachment | null> };
+export type Attached = Attachment & { ready?: Promise<Attachment | null> };
 
-function attaching(file: File): Attached {
+export function attaching(file: File): Attached {
   const type = file.type || "application/octet-stream";
   const preview = INLINE.test(type) ? URL.createObjectURL(file) : undefined;
   const a = observable<Attached>({ name: file.name || "file", media_type: type, data: "", size: file.size, url: preview, ready: undefined });
@@ -1300,13 +1300,13 @@ function attaching(file: File): Attached {
 }
 
 // The box's files as they go: each still being read is waited for, and one that could not be read is left out.
-const settle = async (list: Attached[]) => (await Promise.all(list.map((a) => a.ready ?? (({ ready: _, ...done }) => done)(a))))
+export const settle = async (list: Attached[]) => (await Promise.all(list.map((a) => a.ready ?? (({ ready: _, ...done }) => done)(a))))
   .filter((a): a is Attachment => a !== null);
 
-const megabytes = (n: number) => `${Math.round(n / 1024 / 1024)} MB`;
+export const megabytes = (n: number) => `${Math.round(n / 1024 / 1024)} MB`;
 
 // A file's kind under its name, as claude.ai's cards show it: its extension, or FILE.
-const kindOf = (name: string) => /\.([^.]{1,8})$/.exec(name)?.[1].toUpperCase() ?? "FILE";
+export const kindOf = (name: string) => /\.([^.]{1,8})$/.exec(name)?.[1].toUpperCase() ?? "FILE";
 
 // /model and /effort at the start of a message, as many as typed and in any order (`/model opus /effort med`), set as
 // the chip sets them, by a word that starts a model's or an effort's name; what follows them goes as the message.

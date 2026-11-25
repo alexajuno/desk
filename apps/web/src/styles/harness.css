@@ -17,7 +17,3 @@
 .h-fold pre { margin: 6px 0 0; max-height: 320px; overflow: auto; color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .h-working, .h-note { color: var(--text-3); }
 .h-error, .h-error summary b { color: var(--danger); }
-.h-composer { display: flex; gap: 8px; align-items: flex-end; width: 100%; max-width: 760px; box-sizing: border-box; margin: 0 auto; padding: 0 24px 16px; }
-.h-composer textarea { flex: 1; resize: none; padding: 9px 12px; border: 0.5px solid var(--border-2); border-radius: 12px;
-                       background: var(--bg-raised); font: 450 14px/21px var(--font); color: var(--text-1); outline: none; }
-.h-composer textarea:focus { border-color: var(--border-3); }
