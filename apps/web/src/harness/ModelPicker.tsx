@@ -19,6 +19,7 @@ export function ModelPicker({ runs, onPick }: { runs: Runs; onPick: (set: Set) =
   const [at, setAt] = useState(0); // the model lit
   const root = useRef<HTMLSpanElement>(null);
   const menu = useRef<HTMLDivElement>(null);
+  const before = useRef<HTMLElement | null>(null); // what had the focus when the panel opened, which takes it again
   const closedAt = useRef(0); // a Space that picked a model comes up on the chip, which would open the panel again
 
   const now = list.find((m) => m.value === runs.model || m.name === runs.name);
@@ -38,11 +39,12 @@ export function ModelPicker({ runs, onPick }: { runs: Runs; onPick: (set: Set) =
   function close(refocus = true) {
     closedAt.current = Date.now();
     setOpen(false);
-    if (refocus) requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(".runs")?.focus());
+    if (refocus) requestAnimationFrame(() => before.current?.focus());
   }
 
   function openMenu() {
     show();
+    before.current = document.activeElement as HTMLElement | null;
     setAt(Math.max(0, list.findIndex((m) => m === now)));
     setOpen(true);
     requestAnimationFrame(() => menu.current?.focus());
