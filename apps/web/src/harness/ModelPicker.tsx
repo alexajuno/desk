@@ -1,9 +1,9 @@
-// The model chip of the harness's composer and the panel above it: one panel, no submenu. The models by name, each with
-// its number, a check on the one the session runs, and right under them Effort as a slider over the steps the model
-// takes, a point at each. A model picked closes the panel; the slider moves it not, so both can be set in one go. Ctrl M opens it from
-// the composer (SessionPage.tsx); then 1-4 pick a model, ↑ ↓ walk them, ← → move the slider, Enter picks, Esc closes.
-// The user's design (25 Nov), after claude.ai's picker, whose Effort opened a menu beside it, and whose extras (lines
-// under the names, Recommended, Upgrade, usage) were not wanted.
+// The model chip of the harness's composer and the panel above it: one panel, no submenu. The models by name, a check on
+// the one the session runs, and right under them Effort as a slider over the steps the model takes, a point at each. A
+// model picked closes the panel and the slider leaves it open, so both can be set in one go. Open, it takes a menu's
+// arrows, Enter and Esc, and no key of its own opens it or picks a row ("just remove the shortcuts for this composer",
+// the user, 25 Nov). The user's design (25 Nov), after claude.ai's picker, whose Effort opened a menu beside it, and
+// whose extras (lines under the names, Recommended, Upgrade, usage) were not wanted.
 import { useEffect, useRef, useState } from "react";
 import { effortName, loadModels, EFFORTS, type Model, type Runs } from "../sessions/models";
 
@@ -27,15 +27,6 @@ export function ModelPicker({ runs, onPick }: { runs: Runs; onPick: (set: Set) =
 
   const show = () => void loadModels().then(setList).catch(() => {});
   useEffect(show, []);
-
-  // Ctrl M in the composer.
-  const opener = useRef(() => {});
-  opener.current = () => (open ? close() : openMenu());
-  useEffect(() => {
-    const ask = () => opener.current();
-    window.addEventListener("desk:model-picker", ask);
-    return () => window.removeEventListener("desk:model-picker", ask);
-  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -70,9 +61,7 @@ export function ModelPicker({ runs, onPick }: { runs: Runs; onPick: (set: Set) =
     else if (e.key === "ArrowUp") go(at - 1);
     else if (e.key === "Home") go(0);
     else if (e.key === "End") go(list.length - 1);
-    else if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (list[+e.key - 1]) { e.preventDefault(); chooseModel(list[+e.key - 1]); }
-    } else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && steps.length && !(e.target instanceof HTMLInputElement)) {
+    else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && steps.length && !(e.target instanceof HTMLInputElement)) {
       e.preventDefault();
       chooseStep(Math.min(steps.length - 1, Math.max(0, (step < 0 ? 0 : step) + (e.key === "ArrowRight" ? 1 : -1))));
     } else if ((e.key === "Enter" || e.key === " ") && !(e.target instanceof HTMLInputElement)) {
@@ -98,7 +87,6 @@ export function ModelPicker({ runs, onPick }: { runs: Runs; onPick: (set: Set) =
             <div key={m.value} className="mp-item" role="menuitemradio" aria-checked={m === now} data-on={at === n ? "" : undefined}
               onPointerMove={() => { if (at !== n) setAt(n); }} onClick={() => chooseModel(m)}>
               <span className="mp-text">{m.name}</span>
-              <kbd className="mp-key">{n + 1}</kbd>
               {m === now ? check : <span className="mp-check" />}
             </div>
           ))}
@@ -110,9 +98,10 @@ export function ModelPicker({ runs, onPick }: { runs: Runs; onPick: (set: Set) =
                 <span className="mp-value">{runs.effort ? effortName(runs.effort) : "Default"}</span>
                 <div className="mp-track">
                   <i className="mp-rail" aria-hidden="true"><b style={{ width: `${(Math.max(step, 0) / Math.max(steps.length - 1, 1)) * 100}%` }} /></i>
+                  {/* The foot it sits in prevents the mousedown (SessionPage.tsx), which would keep the handle from moving. */}
                   <input className="mp-slider" type="range" min={0} max={steps.length - 1} step={1} value={Math.max(step, 0)} aria-label="Effort"
-                  aria-valuetext={runs.effort ? effortName(runs.effort) : "Default"}
-                  onChange={(e) => chooseStep(+e.target.value)} />
+                    aria-valuetext={runs.effort ? effortName(runs.effort) : "Default"}
+                    onMouseDown={(e) => e.stopPropagation()} onChange={(e) => chooseStep(+e.target.value)} />
                   <span className="mp-ticks" aria-hidden="true">
                     {steps.map(([value], n) => n !== step && (
                       <i key={value} data-on={n < step ? "" : undefined} style={{ left: `calc(7px + (100% - 14px) * ${n / Math.max(steps.length - 1, 1)})` }} />

@@ -186,9 +186,6 @@ export function SessionPage() {
               } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyC" && s.working && !box.current?.selected()) {
                 e.preventDefault(); // a terminal's Ctrl C; with text selected it copies
                 stop();
-              } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyM") {
-                e.preventDefault(); // M for model: the picker beside Send
-                window.dispatchEvent(new Event("desk:model-picker"));
               } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyU") {
                 e.preventDefault(); // Slack's key to upload a file, and not the browser's page source
                 picker.current?.click();

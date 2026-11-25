@@ -18,18 +18,18 @@
 .h-working, .h-note { color: var(--text-3); }
 .h-error, .h-error summary b { color: var(--danger); }
 
-/* The model picker (ModelPicker.tsx): one panel, the models, then Effort as a bar of steps. */
+/* The model picker (ModelPicker.tsx): one panel, the models, then Effort as a slider. It sets no type of
+   its own, as .menu does not, so it stays desk's: claude.ai's is for Anthropic Sans, and looked wrong in Inter. */
 .mp { position: relative; display: inline-flex; }
 .mp-menu { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 30; width: 232px; box-sizing: border-box; padding: 6px; border-radius: 14px; outline: 0;
            background: var(--bg-pop); box-shadow: 0 0 0 1px var(--border-pop), 0 8px 24px rgba(0, 0, 0, 0.32), 0 2px 6px rgba(0, 0, 0, 0.2); }
-.mp-item { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 4px 10px; box-sizing: border-box; border-radius: 8px; cursor: pointer; color: var(--text-1); font: 435 14px/20px var(--font); }
+.mp-item { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 4px 10px; box-sizing: border-box; border-radius: 8px; cursor: pointer; color: var(--text-1); }
 .mp-item[data-on] { background: var(--bg-pop-on); }
 .mp-text { flex: 1; min-width: 0; }
 .mp-check { flex: none; width: 16px; height: 16px; color: var(--link); margin-right: -2px; }
 .mp-sep { height: 1px; margin: 4px 10px; background: var(--border-2); }
-.mp-effort { display: grid; grid-template-columns: 1fr auto; align-items: center; row-gap: 6px; padding: 6px 10px 8px; color: var(--text-1); font: 435 14px/20px var(--font); }
-.mp-value { font-size: 13px; line-height: 17px; color: var(--text-3); }
-.mp-key { flex: none; min-width: 14px; font: 450 12px/16px var(--font); color: var(--text-4); text-align: center; }
+.mp-effort { display: grid; grid-template-columns: 1fr auto; align-items: center; row-gap: 6px; padding: 6px 10px 8px; color: var(--text-1); }
+.mp-value { font-size: 12px; color: var(--text-3); }
 /* The track is drawn here, from the first point to the last (7px in, as far as the handle's centre goes), so no stub shows past them. */
 .mp-track { grid-column: 1 / -1; position: relative; height: 18px; }
 .mp-rail { position: absolute; left: 7px; right: 7px; top: 7px; height: 4px; border-radius: 2px; background: var(--border-3); }
