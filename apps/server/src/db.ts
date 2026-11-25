@@ -161,6 +161,10 @@ create table if not exists session_models ( -- the model and effort picked for a
   model text,
   effort text
 );
+create table if not exists session_folders ( -- the folder a session of the harness moved to (harness/session.ts)
+  session text primary key,
+  folder text not null
+);
 create table if not exists settings (name text primary key, value json not null); -- each one set (settings.ts)
 -- The pool of test desks (pool.ts): each issue whose session asked for one, in the order it asked, with the port of
 -- its slot once it has one (null while it waits in line), and when it was told so (null until then).

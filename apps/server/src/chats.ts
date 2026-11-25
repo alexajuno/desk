@@ -14,7 +14,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { randomBytes, randomUUID } from "node:crypto";
 import * as agents from "./agents.ts";
-import { DATA_DIR, HOME, PORT, REPO } from "./config.ts";
+import { DATA_DIR, expand, HOME, PORT, REPO } from "./config.ts";
 import * as db from "./db.ts";
 import type { Db } from "./db.ts";
 import * as hosted from "./hosted.ts";
@@ -23,7 +23,7 @@ import type { Issue } from "./issues.ts";
 import * as models from "./models.ts";
 import * as pick from "./pick.ts";
 import { run, sleep } from "./proc.ts";
-import { fill, HANDED, HANDED_ON, HANDED_TODO, HANDED_TOLD, HANDED_WHERE, MOVED, NOT_MOVED, ON_ISSUE, PROMPT, WINDOW_RULES, working } from "./prompts.ts";
+import { fill, HANDED, HANDED_ON, HANDED_TODO, HANDED_TOLD, HANDED_WHERE, MOVED, MOVED_ISSUE, NOT_MOVED, ON_ISSUE, PROMPT, WINDOW_RULES, working } from "./prompts.ts";
 import type { Agent } from "./roster.ts";
 import * as settings from "./settings.ts";
 import type { Effort } from "./settings.ts";
@@ -235,10 +235,7 @@ export async function bind(chat: Chat, i: Issue, base: string, previous: string 
     }
     await takeFrom(tx, chat);
   });
-  if (!same(chat.folder, runsIn(chat)) && !MOVING.has(chat.id)) {
-    MOVING.add(chat.id);
-    void move(chat.id, base);
-  }
+  setOff(chat, base);
 }
 
 // The agent's system prompt, given when the chat's session starts and when desk moves it, since Claude Code keeps the
@@ -792,20 +789,38 @@ function filingNow(title: string): Chat | null {
 }
 
 // --- moving a chat -------------------------------------------------------------------------------------------------
-// A chat's session loads the folder it runs in, and only that one, so once it binds to an issue in another folder desk
-// moves it there, between two turns (chats.py, in git history, said what was checked, 15 Oct).
+// A chat's session loads the folder it runs in, and only that one, so once it binds to an issue in another folder, or
+// asks to move (moveTo), desk moves it there, between two turns (chats.py, in git history, said what was checked, 15 Oct).
 
 const MOVING = new Set<string>(); // the chats a move waits on, so a second bind does not start a second move
 export const moving = (id: string) => MOVING.has(id);
 const MOVE_WAIT = 4 * 3600; // seconds a move waits for the chat's turn to end
 
-function same(a: string, b: string): boolean {
+export function same(a: string, b: string): boolean {
   const real = (p: string) => { const full = resolve(p.startsWith("~") ? join(HOME, p.slice(1)) : p); try { return realpathSync(full); } catch { return full; } };
   return real(a) === real(b);
 }
 
 // Desk's data folder, which holds the issues' files, for a chat that runs elsewhere.
 const adds = (cwd: string) => (same(DATA_DIR, cwd) || !existsSync(DATA_DIR) ? [] : [DATA_DIR]);
+
+function setOff(chat: Chat, base: string) {
+  if (same(chat.folder!, runsIn(chat)) || MOVING.has(chat.id)) return;
+  MOVING.add(chat.id);
+  void move(chat.id, base);
+}
+
+// The chat's session asked to move (api.ts). An issue's folder is where its chat works, so the issue goes with its chat.
+export async function moveTo(chat: Chat, folder: string, base: string) {
+  if (chat.issue) {
+    const i = await store.load(chat.issue);
+    i.folder = folder;
+    return bind(chat, i, base);
+  }
+  chat.folder = resolve(expand(folder));
+  await save(chat);
+  setOff(chat, base);
+}
 
 async function move(id: string, base: string) {
   try {
@@ -817,7 +832,7 @@ async function move(id: string, base: string) {
   }
 }
 
-// End the chat's process once its turn is over, and start it again in the issue's folder, telling it to carry on.
+// End the chat's process once its turn is over, and start it again in its new folder, telling it to carry on.
 // When the folder will not take it, start it where it was, telling it why. Its panel follows by itself: the host
 // holds the same session id again.
 async function carryOver(id: string, base: string) {
@@ -837,8 +852,8 @@ async function carryOver(id: string, base: string) {
     await run(["claude", "rm", row.id!], { timeout: 30 });
     if (row.pid) await agents.exited(row.pid);
   }
-  const i = await store.load(chat.issue!);
-  const words = { folder: chat.folder!, title: i.title, base, slug: i.slug };
+  const i = chat.issue ? await store.load(chat.issue) : null;
+  const words = { folder: chat.folder!, issue: i ? fill(MOVED_ISSUE, { title: i.title, base, slug: i.slug }) : "" };
   let moved = false;
   try {
     await hosted.start({ ...(await hostOptions(chat, chat.folder!)), message: fill(MOVED, words) });

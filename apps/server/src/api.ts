@@ -32,12 +32,14 @@
 //     POST   /api/agents/<name>/say     a script's message for the user: message, from; a new chat with the agent passes it on,
 //                                        or, from "<role> · <subject>", that agent's chat on the subject
 import { existsSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import * as agents from "./agents.ts";
 import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
 import * as comments from "./comments.ts";
+import * as harness from "./harness/session.ts";
+import * as hosted from "./hosted.ts";
 import { HOME, TEST } from "./config.ts";
 import * as db from "./db.ts";
 import * as store from "./issues.ts";
@@ -541,6 +543,30 @@ export function routes(app: FastifyInstance) {
   // Whether the list of the issue the session's chat works is behind the talk, which the session host asks as a turn on
   // the user's message ends (host.ts, listBehind).
   app.get("/api/sessions/:slug/behind", async (req: Req) => ({ behind: await listed.behind(req.params.slug, Number(req.query.since) || 0) }));
+
+  // A session asks to move into another folder, so that Claude Code loads what it loads from there (bin/move, which prints
+  // says for Claude to follow).
+  app.post("/api/sessions/:slug/move", async (req: Req) => {
+    const id = req.params.slug, typed = str(((req.body ?? {}) as Record<string, unknown>).folder).trim();
+    const folder = resolve(expand(typed));
+    if (!typed || !isDir(folder)) throw new HttpError(422, `No folder ${typed}. Find one with GET /api/folders?q=<name>.`);
+    const says = `desk moves this chat into ${folder} as this turn ends, and tells you to carry on there. End your turn now, in one line.`;
+    if (harness.holds(id)) {
+      if (chats.same(folder, await harness.folderOf(id))) return { says: `This chat runs in ${folder} already.` };
+      try {
+        await harness.move(id, folder);
+      } catch (error) {
+        throw new HttpError(409, (error as Error).message);
+      }
+      return { says };
+    }
+    const chat = chats.agentChatOf(id);
+    if (!chat) throw new HttpError(404, "desk runs no such session.");
+    if (chats.same(folder, chats.runsIn(chat))) return { says: `This chat runs in ${folder} already.` };
+    if ((await hosted.sessions()).find((h) => h.id === id)?.tasks) throw new HttpError(409, "A task still runs in the background.");
+    await chats.moveTo(chat, typed, baseOf(req));
+    return { says };
+  });
 
   app.get("/api/agents", async () => roster.list().map(({ name, description }) => ({ name, description })));
 

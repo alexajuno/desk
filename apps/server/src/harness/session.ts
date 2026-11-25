@@ -4,8 +4,10 @@
 // as it comes (socket.ts).
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
+import * as db from "../db.ts";
 import { applied, describe, type Applied, type Context } from "../models.ts";
 import { which } from "../proc.ts";
+import { fill, MOVED } from "../prompts.ts";
 import * as streamed from "../streamed.ts";
 import { tasksOf, type Streamed } from "../streamed.ts";
 import { attach, type Upload } from "../uploads.ts";
@@ -35,6 +37,7 @@ interface Session extends Streamed {
   working: boolean;
   since: number; // when its turn last started or ended
   runs: Applied | null; // what Claude Code said it runs on; null until it first said
+  moving: string | null; // the folder it moves to once its turn ends
 }
 
 const running = new Map<string, Promise<Session>>();
@@ -95,7 +98,28 @@ export async function now(id: string): Promise<{ working: boolean; since: number
   return s ? { working: s.working, since: s.since, partial: [...s.partial.values()], tasks: tasksOf(s), status: s.status } : null;
 }
 
-export const folderOf = async (id: string) => (await getSessionInfo(id))?.cwd ?? homedir();
+// The SDK goes on naming the folder a session's transcript began in, so the one it moved to is kept here.
+export const folderOf = async (id: string) =>
+  (await db.sql().query<{ folder: string }>("select folder from session_folders where session = $1", [id])).rows[0]?.folder
+    ?? (await getSessionInfo(id))?.cwd ?? homedir();
+
+export const movedTo = async () =>
+  new Map((await db.sql().query<{ session: string; folder: string }>("select session, folder from session_folders")).rows.map((r) => [r.session, r.folder]));
+
+export const holds = (id: string) => running.has(id);
+
+// Into another folder once its turn ends, so that Claude Code loads what that folder holds, in the same conversation.
+// What is sent meanwhile waits for the process there.
+export async function move(id: string, folder: string) {
+  const s = await running.get(id);
+  if (!s) throw new Error("Nothing here runs that session.");
+  // They end with its process.
+  if (s.tasks.size) throw new Error(`Still running: ${tasksOf(s).map((t) => t.description).join("; ")}.`);
+  await db.write((tx) => tx.query(`insert into session_folders values ($1, $2)
+    on conflict (session) do update set folder = excluded.folder`, [id, folder]));
+  s.moving = folder;
+  if (!s.working) s.q.close();
+}
 
 // How full the session's context was as its last turn ended, until desk restarts.
 const contexts = new Map<string, Context>();
@@ -162,7 +186,7 @@ function setWorking(id: string, s: Session, working: boolean) {
 // Claude Code reads the messages as they are sent, one turn after another, from this one process.
 async function* messages(id: string, s: Session): AsyncGenerator<SDKUserMessage> {
   for (;;) {
-    const next = s.inbox.shift();
+    const next = s.moving ? undefined : s.inbox.shift();
     if (next) {
       setWorking(id, s, true);
       yield next;
@@ -171,14 +195,14 @@ async function* messages(id: string, s: Session): AsyncGenerator<SDKUserMessage>
 }
 
 async function start(id: string): Promise<Session> {
-  // A session that ran before resumes in the folder it ran in; a new one starts in the home folder, as a terminal does.
-  const before = await getSessionInfo(id);
+  // A session that ran before resumes in its folder; a new one starts in the home folder, as a terminal does.
+  const before = await getSessionInfo(id), cwd = await folderOf(id);
   const { model, effort } = picked.get(id) ?? {}, claude = which("claude");
-  const s: Session = { q: null as unknown as Query, inbox: [], wake: null, working: false, since: Date.now(), runs: null, ...streamed.nothing() };
+  const s: Session = { q: null as unknown as Query, inbox: [], wake: null, working: false, since: Date.now(), runs: null, moving: null, ...streamed.nothing() };
   s.q = query({
     prompt: messages(id, s),
     options: {
-      cwd: before?.cwd ?? homedir(),
+      cwd,
       ...(before ? { resume: id } : { sessionId: id }),
       // Left out, the SDK gives Claude a bare prompt rather than Claude Code's.
       systemPrompt: { type: "preset", preset: "claude_code" },
@@ -206,11 +230,20 @@ async function read(id: string, s: Session) {
       if (ended || (message.type === "system" && message.subtype === "init")) void look(id, s).catch(() => {}); // its process has gone
       if (!ended) continue;
       setWorking(id, s, false);
-      void count(id, s).catch(() => {}); // its process has gone
+      if (s.moving) s.q.close();
+      else void count(id, s).catch(() => {}); // its process has gone
     }
   } finally {
     running.delete(id);
     setWorking(id, s, false);
     emit(id, { type: "tasks", tasks: [] }); // they ended with its process
+    if (s.moving) void arrive(id, s);
   }
+}
+
+async function arrive(id: string, s: Session) {
+  await send(id, { text: fill(MOVED, { folder: s.moving!, issue: "" }) });
+  const there = await running.get(id);
+  there?.inbox.push(...s.inbox);
+  there?.wake?.();
 }

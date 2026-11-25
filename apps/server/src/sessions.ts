@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync,
 import { dirname, join } from "node:path";
 import * as agents from "./agents.ts";
 import * as chats from "./chats.ts";
+import * as harness from "./harness/session.ts";
 import { DATA_DIR, expand, HOME, PORT } from "./config.ts";
 import * as store from "./issues.ts";
 import type { Issue } from "./issues.ts";
@@ -260,7 +261,7 @@ export const index = () => sessiontext.readIn([...refresh().values()]);
 // is a run nobody talked to: `claude -p`'s and background ones (the time-logger, the skill-updater, bench), and tests
 // in /tmp. desk's own chats and those typed in a terminal stay ("it's valid to be accountable", the user, 31 Oct).
 export async function rows(query = "") {
-  const t = refresh(), issues = await issuesBySession(), live = await agents.live();
+  const t = refresh(), issues = await issuesBySession(), live = await agents.live(), movedTo = await harness.movedTo();
   const desks = new Map(chats.agentChats().map((c) => [c.session, c]));
   const deleted = new Set(chats.agentChats().filter((c) => c.deleted).map((c) => c.session)); // out of sight (chats.ts, remove)
   const run = (row: TableRow) => row.kind === "script" || row.kind === "background" || /^\/tmp(\/|$)/.test(row.cwd ?? "");
@@ -270,7 +271,7 @@ export async function rows(query = "") {
     if (deleted.has(row.id) || (!desks.has(row.id) && run(row))) continue;
     const sid = row.id, i = issues.get(sid) ?? null, now = state(live.get(sid) ?? {});
     const chat = desks.get(sid);
-    found.push({ id: sid, title: shown(row, i, !!chat), folder: folder(i?.folder || row.cwd), moved: new Date((row.moved ?? 0) * 1000),
+    found.push({ id: sid, title: shown(row, i, !!chat), folder: folder(i?.folder || movedTo.get(sid) || chat?.cwd || row.cwd), moved: new Date((row.moved ?? 0) * 1000),
       created: new Date((row.born ?? row.moved ?? 0) * 1000), state: now, busy: now === "working" || now === "waiting" || i?.state === "running", issue: i,
       agent: chat?.agent || null, automation: chat?.automation || null });
   }
