@@ -44,6 +44,8 @@ import Fastify from "fastify";
 import websocket from "@fastify/websocket";
 import { WebSocket } from "ws";
 import { guard } from "./guard.ts";
+import * as streamed from "./streamed.ts";
+import { tasksOf, type Status, type Streamed } from "./streamed.ts";
 
 const option = (name: string) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] ?? "" : "");
 const SOCKET = option("--socket");
@@ -52,7 +54,7 @@ const DESK = option("--desk"); // desk, which the host tells what each session d
 // desk compares this with its own copy of the files, and starts a host of the new code beside this one when they differ;
 // this one then drains, taking no new session, and desk asks it to quit once it holds none (hosted.ts, whose CODE lists
 // the same files).
-const VERSION = ["./host.ts", "./guard.ts"].reduce((h, f) => h.update(readFileSync(fileURLToPath(new URL(f, import.meta.url)))), createHash("sha1"))
+const VERSION = ["./host.ts", "./guard.ts", "./streamed.ts"].reduce((h, f) => h.update(readFileSync(fileURLToPath(new URL(f, import.meta.url)))), createHash("sha1"))
   .digest("hex").slice(0, 12);
 // The user's own Claude Code, the one their terminal runs, rather than the copy the SDK's package carries.
 const CLAUDE = execFileSync("sh", ["-c", "command -v claude"], { encoding: "utf8" }).trim();
@@ -76,33 +78,7 @@ interface Ask {
   answer: (result: PermissionResult) => void;
 }
 
-interface Block {
-  msg: string;
-  index: number;
-  kind: string; // text, thinking or tool_use
-  text: string;
-  name?: string; // a tool's
-}
-
-// Something Claude Code runs beside the conversation, as its task_* events tell: a subagent (local_agent), a background
-// command (local_bash), a watch or a workflow.
-interface Task {
-  id: string;
-  tool?: string; // the tool call that started it, whose step the conversation shows
-  kind: string;
-  description: string;
-  agent?: string; // a subagent's type
-  background: boolean; // false for a subagent the turn waits on
-  since: number;
-  doing?: string; // its latest step, as "Running Count entries"
-  steps?: number; // a subagent's tool calls so far
-}
-
-// A limit's window is the plan's limit that was hit, rate_limit_info's rateLimitType, such as "five_hour".
-type Status = { kind: "retry"; error: string; attempt: number; of: number; until: number } | { kind: "compacting" } | { kind: "limit"; window?: string; resets?: number }
-  | { kind: "memory"; why: string };
-
-interface Session {
+interface Session extends Streamed {
   id: string;
   cwd: string;
   title: string;
@@ -118,13 +94,9 @@ interface Session {
   finished: number | null; // when its last turn ended, however: its reply, Stop, an error, or its process going
   spent: Spent | null; // what it has spent so far, from its last turn's result (spentOf)
   asks: Map<string, Ask>;
-  tasks: Map<string, Task>; // what runs now, by task id
-  status: Status | null;
-  partial: Map<string, Block>; // the blocks streaming now, by message and index
   watchers: Set<WebSocket>;
   closed: boolean;
   ended: Promise<void>; // once its process has exited
-  streaming: string; // the id of the reply streaming now, which its blocks' events leave out
 }
 
 const sessions = new Map<string, Session>();
@@ -159,13 +131,7 @@ function send(s: Session, event: Record<string, unknown>) {
 }
 
 const asksOf = (s: Session) => [...s.asks.values()].map(({ id, tool, input }) => ({ id, tool, input }));
-const tasksOf = (s: Session) => [...s.tasks.values()];
-
-function setStatus(s: Session, status: Status | null) {
-  if (!status && !s.status) return;
-  s.status = status;
-  send(s, { type: "status", status });
-}
+const setStatus = (s: Session, status: Status | null) => streamed.setStatus(s, status, (event) => send(s, event));
 
 function setWorking(s: Session, working: boolean) {
   if (s.working === working) return;
@@ -241,7 +207,7 @@ function start(o: StartOptions): Session {
   const id = o.id ?? randomUUID();
   // A resumed or forked session runs as o.as, and keeps that session's list.
   const s: Session = { id, cwd: o.cwd, title: o.title ?? "", q: null as unknown as Query, inbox: [], wake: null, compacting: false, working: false, since: Date.now(),
-    prompted: null, list: o.as ?? id, replied: null, finished: null, spent: null, asks: new Map(), tasks: new Map(), status: null, partial: new Map(), watchers: new Set(), closed: false, ended: Promise.resolve(), streaming: "" };
+    prompted: null, list: o.as ?? id, replied: null, finished: null, spent: null, asks: new Map(), watchers: new Set(), closed: false, ended: Promise.resolve(), ...streamed.nothing() };
   // The first message waits in the inbox before the SDK first reads it, which it does as query() starts.
   if (o.message) s.inbox.push(userMessage(o.message));
   s.q = query({
@@ -314,101 +280,16 @@ async function read(s: Session) {
   }
 }
 
-// What Claude Code runs beside the conversation, kept from its task events (tried on 19 Oct: a background command and
-// a background subagent each sent task_started, background_tasks_changed, then task_updated and task_notification as
-// they ended; the subagent sent task_progress at each of its tool calls). Housekeeping tasks Claude Code marks ambient
-// stay out, and so do those a subagent started (parent_task_id, or owned_by_subagent for its commands): the panel
-// shows what the conversation started. A foreground command that runs past a few seconds is a task too, which stays
-// out until it moves to the background: the turn's step shows it.
-function track(s: Session, e: Record<string, any>) {
-  const before = JSON.stringify(tasksOf(s));
-  if (e.subtype === "task_started" && !e.ambient && !e.parent_task_id && !e.owned_by_subagent && (e.is_backgrounded || e.task_type !== "local_bash")) {
-    s.tasks.set(e.task_id, { id: e.task_id, tool: e.tool_use_id, kind: e.task_type ?? "", description: e.description, agent: e.subagent_type,
-      background: Boolean(e.is_backgrounded), since: Date.now() });
-  } else if (e.subtype === "task_progress") {
-    const t = s.tasks.get(e.task_id);
-    if (t) Object.assign(t, { doing: e.description, steps: e.usage?.tool_uses });
-  } else if (e.subtype === "task_updated") {
-    const t = s.tasks.get(e.task_id);
-    if (["completed", "failed", "killed"].includes(e.patch?.status)) s.tasks.delete(e.task_id);
-    else if (t && e.patch?.is_backgrounded !== undefined) t.background = e.patch.is_backgrounded;
-  } else if (e.subtype === "task_notification") s.tasks.delete(e.task_id);
-  else if (e.subtype === "background_tasks_changed") {
-    // Every background task there is now: one the turn waited on and that moved to the background is in it too.
-    const now = new Map((e.tasks as Record<string, any>[]).filter((t) => !t.ambient && !t.parent_task_id && !t.owned_by_subagent).map((t) => [t.task_id, t]));
-    for (const t of s.tasks.values()) if (t.background && !now.has(t.id)) s.tasks.delete(t.id);
-    for (const [id, t] of now) {
-      const known = s.tasks.get(id);
-      if (known) known.background = true;
-      else s.tasks.set(id, { id, kind: t.task_type, description: t.description, agent: t.subagent_type, background: true, since: Date.now() });
-    }
-  } else return;
-  if (JSON.stringify(tasksOf(s)) !== before) send(s, { type: "tasks", tasks: tasksOf(s) });
-}
-
 function take(s: Session, m: SDKMessage) {
   // A turn Claude starts on its own, such as when a task it left running in the background finishes, works too.
-  if ((m.type === "stream_event" || m.type === "assistant") && !m.parent_tool_use_id) {
-    setWorking(s, true);
-    if (s.status?.kind !== "compacting") setStatus(s, null); // the reply came: no longer retrying or held by a limit
-  }
-  if (m.type === "system") {
-    const e = m as Record<string, any>;
-    // A plan's limit comes as a rejected rate_limit_event, then a retry that waits until it resets, maybe for hours:
-    // the limit says more than the retry's countdown, so the retry leaves it. One with no event before it and a wait
-    // of a minute or more is a limit too, which the line names without its window.
-    if (e.subtype === "api_retry" && e.error === "rate_limit" && s.status?.kind === "limit") return;
-    if (e.subtype === "api_retry" && e.error === "rate_limit" && e.retry_delay_ms >= 60_000)
-      setStatus(s, { kind: "limit", resets: Math.round((Date.now() + e.retry_delay_ms) / 1000) });
-    else if (e.subtype === "api_retry") setStatus(s, { kind: "retry", error: e.error, attempt: e.attempt, of: e.max_retries, until: Date.now() + e.retry_delay_ms });
-    else if (e.subtype === "status") {
-      if (e.status === "compacting") setStatus(s, { kind: "compacting" });
-      else if (s.status?.kind === "compacting") setStatus(s, null);
-    }
-    else track(s, e);
-    return;
-  }
-  if (m.type === "rate_limit_event") {
-    const info = m.rate_limit_info;
-    if (info.status === "rejected") setStatus(s, { kind: "limit", window: info.rateLimitType, resets: info.resetsAt });
-  }
-  if (m.type === "stream_event") {
-    if (m.parent_tool_use_id) return; // a subagent's: the panel shows only its Agent step
-    const e = m.event as { type: string; index?: number; message?: { id: string }; content_block?: { type: string; name?: string }; delta?: Record<string, string> };
-    if (e.type === "message_start") s.streaming = e.message!.id;
-    else if (e.type === "content_block_start") {
-      const b: Block = { msg: s.streaming, index: e.index!, kind: e.content_block!.type, text: "", name: e.content_block!.name };
-      s.partial.set(`${b.msg}:${b.index}`, b);
-      send(s, { type: "stream", msg: b.msg, index: b.index, kind: b.kind, name: b.name, text: "" });
-    } else if (e.type === "content_block_delta") {
-      const b = s.partial.get(`${s.streaming}:${e.index}`);
-      const piece = e.delta?.text ?? e.delta?.thinking ?? e.delta?.partial_json ?? "";
-      if (!b || !piece) return;
-      b.text += piece;
-      send(s, { type: "stream", msg: b.msg, index: b.index, kind: b.kind, name: b.name, text: piece });
-    }
-    return;
-  }
-  if ((m.type === "assistant" || m.type === "user") && !m.parent_tool_use_id) {
-    if (m.type === "assistant") {
-      // Claude Code records each block of a reply as one message, in order: this block is done streaming, and so are
-      // the reply's blocks before it.
-      const kind = (m.message.content as { type: string }[])[0]?.type;
-      const done = [...s.partial.values()].find((b) => b.msg === m.message.id && b.kind === kind);
-      if (done) for (const [key, b] of s.partial) if (b.msg === done.msg && b.index <= done.index) s.partial.delete(key);
-    }
-    send(s, { type: "message", entry: m });
-  } else if (m.type === "result") {
+  if ((m.type === "stream_event" || m.type === "assistant") && !m.parent_tool_use_id) setWorking(s, true);
+  streamed.take(s, m, (event) => send(s, event));
+  if ((m.type === "assistant" || m.type === "user") && !m.parent_tool_use_id) send(s, { type: "message", entry: m });
+  else if (m.type === "result") {
     s.finished = Date.now();
     if (m.subtype === "success") s.replied = s.finished;
     s.spent = spentOf(m) ?? s.spent;
     tell(s);
-    s.partial.clear();
-    setStatus(s, null);
-    // A subagent the turn waited on ends with it; one the user stopped may send no event of its own to say so.
-    const was = s.tasks.size;
-    for (const t of s.tasks.values()) if (!t.background) s.tasks.delete(t.id);
-    if (s.tasks.size !== was) send(s, { type: "tasks", tasks: tasksOf(s) });
     if (s.compacting) {
       s.compacting = false;
       s.wake?.(); // the message it kept, which keeps the session working
