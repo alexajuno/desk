@@ -47,7 +47,7 @@ import * as window from "./window.ts";
 type Req = FastifyRequest<{ Params: Record<string, string>; Querystring: Record<string, string>; Body: Record<string, string> | undefined }>;
 
 // An issue that closes, Done or Dropped by any path (Approve, the state menu, a session's own call, a parent's
-// automation), closes its chats' sessions at once rather than idle for 5 minutes (host.ts, IDLE_CLOSE), so the pool
+// automation), closes its chats' sessions at once rather than idle for IDLE_CLOSE (host.ts), so the pool
 // takes their lease back now: "after approval, the resource isn't released right away" (the user, 16 Nov), and "the
 // rule might need to be broader? when status change too, not just the approve button" (the user, 16 Nov), on a Dropped
 // issue whose session still ran. Their transcripts stay, and a message to a chat starts it again. One at work or asking

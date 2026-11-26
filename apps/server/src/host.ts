@@ -45,7 +45,7 @@ import websocket from "@fastify/websocket";
 import { WebSocket } from "ws";
 import { guard } from "./guard.ts";
 import * as streamed from "./streamed.ts";
-import { tasksOf, type Status, type Streamed } from "./streamed.ts";
+import { IDLE_CLOSE, tasksOf, type Status, type Streamed } from "./streamed.ts";
 
 const option = (name: string) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] ?? "" : "");
 const SOCKET = option("--socket");
@@ -58,9 +58,6 @@ const VERSION = ["./host.ts", "./guard.ts", "./streamed.ts"].reduce((h, f) => h.
   .digest("hex").slice(0, 12);
 // The user's own Claude Code, the one their terminal runs, rather than the copy the SDK's package carries.
 const CLAUDE = execFileSync("sh", ["-c", "command -v claude"], { encoding: "utf8" }).trim();
-// ms an idle session keeps its process, shown in a tab or not; its next message resumes it, in about 3 s and with the
-// prompt cache kept (measured 31 Oct: each process holds 250 MB or more, and one reply in five comes after 5 minutes).
-const IDLE_CLOSE = 5 * 60_000;
 // pool's wrapper and daemon (above). Without the wrapper, as on a machine with no pool checked out, sessions start as before.
 const POOL_RUN = process.env.DESK_POOL_RUN ?? `${process.env.HOME}/projects/pool/bin/pool-run`;
 const POOL = process.env.POOL_URL ?? "http://127.0.0.1:7790";
@@ -367,7 +364,7 @@ function close(s: Session) {
 setInterval(() => {
   // One with a task still running keeps its process, which the task would end with.
   for (const s of sessions.values()) if (!s.working && !s.asks.size && !s.tasks.size && Date.now() - s.since > IDLE_CLOSE) close(s);
-}, 60_000);
+}, 10_000);
 
 // The pool's line and brake: each session whose lease waits says why in its working line, and while the brake is on one
 // idle session closes each BRAKE_EVERY, as IDLE_CLOSE would close it later: the first in the pool's order (GET /leases,

@@ -9,7 +9,7 @@ import { applied, describe, type Applied, type Context } from "../models.ts";
 import { which } from "../proc.ts";
 import { fill, MOVED } from "../prompts.ts";
 import * as streamed from "../streamed.ts";
-import { tasksOf, type Streamed } from "../streamed.ts";
+import { IDLE_CLOSE, tasksOf, type Streamed } from "../streamed.ts";
 import { attach, type Upload } from "../uploads.ts";
 import { getSessionInfo, getSessionMessages, query, type Query, type SDKMessage, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 
@@ -36,6 +36,8 @@ interface Session extends Streamed {
   wake: (() => void) | null;
   working: boolean;
   since: number; // when its turn last started or ended
+  heard: number; // when Claude Code last said anything
+  closing: boolean; // idle too long, its process on the way out
   runs: Applied | null; // what Claude Code said it runs on; null until it first said
   moving: string | null; // the folder it moves to once its turn ends
 }
@@ -56,7 +58,8 @@ export function watch(id: string, w: Watcher): () => void {
   };
 }
 
-// What the user picked for a session with no process, which its process starts on. From then on Claude Code holds it.
+// The model and effort a session with no process starts on: what the user picked, or what it ran on as it was closed idle.
+// From then on Claude Code holds them.
 const picked = new Map<string, Pick>();
 
 // Claude Code writes an API error as a reply of its own, from no model.
@@ -81,7 +84,7 @@ async function look(id: string, s: Session) {
 
 export async function pick(id: string, { model, effort }: Pick): Promise<Runs> {
   const s = await running.get(id);
-  if (s) {
+  if (s && !s.closing) {
     if (model) await s.q.setModel(model);
     if (effort) await s.q.applyFlagSettings({ effortLevel: effort });
     await look(id, s);
@@ -186,7 +189,7 @@ function setWorking(id: string, s: Session, working: boolean) {
 // Claude Code reads the messages as they are sent, one turn after another, from this one process.
 async function* messages(id: string, s: Session): AsyncGenerator<SDKUserMessage> {
   for (;;) {
-    const next = s.moving ? undefined : s.inbox.shift();
+    const next = s.moving || s.closing ? undefined : s.inbox.shift();
     if (next) {
       setWorking(id, s, true);
       yield next;
@@ -198,7 +201,7 @@ async function start(id: string): Promise<Session> {
   // A session that ran before resumes in its folder; a new one starts in the home folder, as a terminal does.
   const before = await getSessionInfo(id), cwd = await folderOf(id);
   const { model, effort } = picked.get(id) ?? {}, claude = which("claude");
-  const s: Session = { q: null as unknown as Query, inbox: [], wake: null, working: false, since: Date.now(), runs: null, moving: null, ...streamed.nothing() };
+  const s: Session = { q: null as unknown as Query, inbox: [], wake: null, working: false, since: Date.now(), heard: Date.now(), closing: false, runs: null, moving: null, ...streamed.nothing() };
   s.q = query({
     prompt: messages(id, s),
     options: {
@@ -218,9 +221,22 @@ async function start(id: string): Promise<Session> {
   return s;
 }
 
+// Ends an idle session's process, which holds memory as long as it lives; the transcript stays, and the next message
+// resumes it. One with a task still running keeps its process, which the task would end with. Quiet is counted from
+// anything Claude Code says, so that a task that just ended has time to start its turn.
+function closeIdle(id: string, s: Session) {
+  if (s.closing || s.working || s.moving || s.tasks.size || Date.now() - s.heard <= IDLE_CLOSE) return;
+  s.closing = true;
+  // A resume alone would drop the effort.
+  if (s.runs) picked.set(id, { model: s.runs.model, ...(s.runs.effort && { effort: s.runs.effort }) });
+  s.q.close();
+}
+
 async function read(id: string, s: Session) {
+  const idle = setInterval(() => closeIdle(id, s), 10_000);
   try {
     for await (const message of s.q) {
+      s.heard = Date.now();
       // A turn Claude starts on its own, such as when a task it left running finishes, works too.
       if ((message.type === "stream_event" || message.type === "assistant") && !message.parent_tool_use_id) setWorking(id, s, true);
       streamed.take(s, message, (event) => emit(id, event as Event));
@@ -234,11 +250,21 @@ async function read(id: string, s: Session) {
       else void count(id, s).catch(() => {}); // its process has gone
     }
   } finally {
+    clearInterval(idle);
     running.delete(id);
     setWorking(id, s, false);
     emit(id, { type: "tasks", tasks: [] }); // they ended with its process
     if (s.moving) void arrive(id, s);
+    else if (s.closing && s.inbox.length) void resume(id, s);
   }
+}
+
+// What was sent while its process was closing goes to a new one.
+async function resume(id: string, s: Session) {
+  if (!running.has(id)) running.set(id, start(id));
+  const next = await running.get(id)!;
+  next.inbox.push(...s.inbox);
+  next.wake?.();
 }
 
 async function arrive(id: string, s: Session) {

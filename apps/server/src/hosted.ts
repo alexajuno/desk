@@ -5,7 +5,7 @@
 // Each host listens on a socket named by its version, desk-host-<port>-<version>.sock, so that one of new code starts
 // beside one still running a turn. A new session starts on the host of the code checked out now; anything for a session
 // goes to the host that holds it, and one idle on a host of older code moves to the newest on its next message (send).
-// A host of older code takes no new session, closes each of its own once idle for 5 minutes (host.ts), and desk asks it
+// A host of older code takes no new session, closes each of its own once idle for IDLE_CLOSE (host.ts), and desk asks it
 // to quit once it lists none (keepCurrent). Until 2 Nov one host ran on
 // desk-host-<port>.sock, swapped only once every session had been quiet for 10 minutes, and on 2 Nov that took 46 ("i
 // can't create new session for 10min. which is kinda suck", the user).

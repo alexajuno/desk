@@ -38,6 +38,9 @@ export interface Streamed {
 
 export type Tell = (event: Record<string, unknown>) => void;
 
+// ms an idle session keeps its process; its next message resumes it.
+export const IDLE_CLOSE = 2 * 60_000;
+
 export const nothing = (): Streamed => ({ partial: new Map(), streaming: "", tasks: new Map(), status: null });
 
 export const tasksOf = (s: Streamed) => [...s.tasks.values()];
