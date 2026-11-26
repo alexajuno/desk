@@ -96,9 +96,9 @@ export async function meta(id: string): Promise<Meta> {
 
 // --- the socket ------------------------------------------------------------------------------------------------------
 
-export async function connect(ws: WebSocket, id: string) {
-  // Heard before anything is awaited: the app says whether it shows the session as soon as the socket opens, and a
-  // message with no listener yet is lost.
+// Hear whether the socket's page shows the session. To be called before anything is awaited: the app says so as soon
+// as the socket opens, and a message with no listener yet is lost.
+export function watchShown(ws: WebSocket, id: string) {
   ws.on("message", (data) => {
     try {
       const e = JSON.parse(data.toString());
@@ -113,6 +113,10 @@ export async function connect(ws: WebSocket, id: string) {
     }
   });
   ws.on("close", () => { if (visible.delete(ws)) void inbox.read({ session: id }); });
+}
+
+export async function connect(ws: WebSocket, id: string) {
+  watchShown(ws, id);
   const sent = new Set<string>(); // the items' keys the panel has, so each comes once from whichever source is first
   let path: string | null = null, readTo = 0, host: WebSocket | null = null, closed = false;
   const opened = Date.now();
@@ -132,7 +136,8 @@ export async function connect(ws: WebSocket, id: string) {
   const m = await meta(id);
   lastMeta = JSON.stringify(m);
   // took: what the hello cost here, for a slow open's log (the app's opening.ts)
-  say({ type: "hello", meta: m, items, working: turns.working(id), asks: [], partial: [],
+  let ran = turns.working(id); // as the panel was last told by desk rather than by the host's stream
+  say({ type: "hello", meta: m, items, working: ran, asks: [], partial: [],
     took: { read: Math.round(read - began), meta: Math.round(performance.now() - read) } });
 
   // The transcript's new lines, whoever wrote them, until the panel is given them (give).
@@ -235,6 +240,8 @@ export async function connect(ws: WebSocket, id: string) {
         again = false;
         try {
           if (await turns.hosting(id)) joinHost();
+          // One the harness runs has no stream to join here, so its turn's start and end are said from desk's own word.
+          else if (ran || turns.working(id)) say({ type: "working", working: (ran = turns.working(id)), asks: [], partial: [] });
           const next = await meta(id);
           const text = JSON.stringify(next);
           if (text !== lastMeta) {

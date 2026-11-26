@@ -802,7 +802,11 @@ export async function create(): Promise<FastifyInstance> {
     const body = (req.body ?? {}) as unknown as live.Sent;
     if (!body.text?.trim() && !body.images?.length && !body.files?.length) throw new HttpError(422, "Nothing to send.");
     try {
-      return await live.send(sessionOf(req), body);
+      const id = sessionOf(req);
+      // A second process on a session the harness runs would fork its conversation: the Inbox's reply goes to that one.
+      if (!harnessed.holds(id)) return await live.send(id, body);
+      await harnessed.send(id, body);
+      return { ok: true };
     } catch (error) {
       throw new HttpError(409, (error as Error).message);
     }
@@ -812,7 +816,8 @@ export async function create(): Promise<FastifyInstance> {
     const { uuid } = (req.body ?? {}) as unknown as { uuid?: string };
     if (!uuid) throw new HttpError(422, "Which message?");
     try {
-      return { withdrawn: await live.withdraw(sessionOf(req), uuid) };
+      const id = sessionOf(req);
+      return { withdrawn: await (harnessed.holds(id) ? harnessed : live).withdraw(id, uuid) };
     } catch (error) {
       throw new HttpError(409, (error as Error).message);
     }
@@ -820,7 +825,8 @@ export async function create(): Promise<FastifyInstance> {
   app.post("/api/live/:id/interrupt", async (req: Req) => {
     mustBePage(req);
     try {
-      await live.interrupt(sessionOf(req));
+      const id = sessionOf(req);
+      await (harnessed.holds(id) ? harnessed : live).interrupt(id);
     } catch (error) {
       throw new HttpError(409, (error as Error).message);
     }

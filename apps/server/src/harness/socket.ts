@@ -22,6 +22,7 @@ async function meta(id: string) {
 const CLAUDES = new Set(["text", "thinking", "tool", "result"]); // the items the SDK's messages bring
 
 export async function connect(ws: WebSocket, id: string) {
+  live.watchShown(ws, id);
   const sent = new Set<string>(); // the items' keys the page has, so each comes once from whichever source is first
   const fresh = (items: Item[]) => items.filter((i) => !sent.has(i.key) && sent.add(i.key));
   const say = (event: Record<string, unknown>) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(event)); };

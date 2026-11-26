@@ -19,6 +19,8 @@
 // order: the closed is skipped while another host holds it. A desk that restarts, as on every landing, misses nothing:
 // each host connects again within a second and says everything anew.
 //
+// desk's harness runs its sessions in desk's own process, so it says their states by a call (own), in the same words.
+//
 // A host of code from before 19 Oct said nothing. While one ran, and in the moment after desk starts, before the hosts'
 // hellos, desk reads as it did before, from the transcripts (sessions.ts) and the hosts' lists, and looks again every
 // few seconds, since nothing tells it (lookWhileOlder). On 19 Oct 8790's host had run since the night before.
@@ -66,7 +68,8 @@ interface Link {
   holds: Set<string>;
 }
 const links = new Map<WebSocket, Link>(); // in the order they said hello
-// Every host's words, in one queue: a session moving says closed on one socket and open on another.
+const owned = new Set<string>(); // the sessions whose process the harness holds
+// Every word, a host's or the harness's, in one queue: a session moving says closed on one socket and open on another.
 let heard = Promise.resolve();
 let stopping = false;
 const listeners = new Set<Listener>();
@@ -98,6 +101,8 @@ function linkOf(session: string): WebSocket | null {
 
 // Whether a host other than the one on this socket holds the session.
 const elsewhere = (ws: WebSocket, session: string) => [...links].some(([w, l]) => w !== ws && l.holds.has(session));
+
+const hostHolds = (session: string) => [...links.values()].some((l) => l.holds.has(session));
 
 // Whether a turn of the session runs now.
 export function working(session: string): boolean {
@@ -131,8 +136,9 @@ export async function asking(): Promise<Set<string>> {
   return new Set([...rows.values()].filter((r) => r.open && r.asks).map((r) => r.id));
 }
 
-// Whether the host holds the session's process now.
-export const hosting = async (session: string): Promise<boolean> => (reporting ? Boolean(rows.get(session)?.open) : Boolean(await hosted.holds(session)));
+// Whether the host holds the session's process now: an open one may be the harness's instead.
+export const hosting = async (session: string): Promise<boolean> =>
+  reporting ? Boolean(rows.get(session)?.open) && (!owned.has(session) || hostHolds(session)) : Boolean(await hosted.holds(session));
 
 // Once no turn of the session runs and nothing of it waits on the user: true, or false when that took longer than
 // seconds. Looked at again on each word from the host, not asked over and over.
@@ -229,7 +235,7 @@ async function hello(ws: WebSocket, version: string | undefined, states: State[]
   links.set(ws, { version: version ?? null, holds: new Set(states.map((s) => s.id)) });
   // Those no host holds now ended while desk was away. Every host's, not this one's alone: when desk starts, each host
   // says hello on its own, and the others' sessions would show closed for a moment, as a turn's end.
-  const held = new Set([...[...links.values()].flatMap((l) => [...l.holds]), ...(await hosted.sessions(true)).map((r) => r.id)]);
+  const held = new Set([...owned, ...[...links.values()].flatMap((l) => [...l.holds]), ...(await hosted.sessions(true)).map((r) => r.id)]);
   kept(await db.write(async (tx) => [...(await closeAll(tx, [...held])).rows, ...(await upsertAll(tx, states))]));
   if (!reporting) {
     await catchUp();
@@ -247,6 +253,15 @@ async function word(ws: WebSocket, s: State) {
   else link?.holds.delete(s.id);
   if (!s.open && elsewhere(ws, s.id)) return;
   kept([await db.write((tx) => upsert(tx, s))]);
+}
+
+// The harness's word for one session. Its closed says nothing of one a host holds too.
+export function own(s: State) {
+  if (s.open) owned.add(s.id);
+  else owned.delete(s.id);
+  if (!s.open && hostHolds(s.id)) return;
+  heard = heard.then(async () => kept([await db.write((tx) => upsert(tx, s))]))
+    .catch((error) => console.error("desk: the harness's word", error));
 }
 
 // A host's socket: what it says, in order.
@@ -271,7 +286,7 @@ export function connect(ws: WebSocket) {
       const link = links.get(ws);
       links.delete(ws);
       if (!link || stopping) return;
-      const gone = [...link.holds].filter((id) => !elsewhere(ws, id));
+      const gone = [...link.holds].filter((id) => !elsewhere(ws, id) && !owned.has(id));
       if (gone.length) kept((await db.write((tx) => closeOnly(tx, gone))).rows);
     }).catch((error) => console.error("desk: the host left", error));
   });
