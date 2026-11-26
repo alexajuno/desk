@@ -249,6 +249,9 @@ async function read(id: string, s: Session) {
       if (s.moving) s.q.close();
       else void count(id, s).catch(() => {}); // its process has gone
     }
+  } catch (error) {
+    // A process that dies throws here, and nothing waits on this call: uncaught, it would take desk down.
+    console.error(`desk harness: ${id}: ${(error as Error).message}`);
   } finally {
     clearInterval(idle);
     running.delete(id);
