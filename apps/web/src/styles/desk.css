@@ -864,6 +864,11 @@ button.primary:disabled, button.primary:disabled:hover { background: var(--btn-p
 .description { cursor: text; }
 .body { font-size: 15px; line-height: 24px; color: var(--text-2); letter-spacing: -0.1px; }
 .body img { max-width: 100%; cursor: zoom-in; }  /* a screenshot in a plan is 1436px wide, and pushed the page sideways (15 Oct) */
+/* A local image a reply names (markdown.ts), under its words, shown only once its file loads. */
+.body img.local-shot { display: none; max-height: 420px; border-radius: 6px; border: 1px solid var(--border-2); }
+.body img.local-shot.loaded { display: block; }
+.body .local-shots { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px; }
+.body p img.local-shot.loaded { display: inline-block; }
 .body h2 { font-size: 18px; line-height: 1.4; font-weight: 600; color: var(--text-1); margin: 24px 0 6px; }
 .body h3 { font-size: 15px; font-weight: 600; color: var(--text-1); margin: 16px 0 4px; }
 /* A link in a document, as Linear's in an issue's description (measured on linear.app on 2026-10-19, dark and light):

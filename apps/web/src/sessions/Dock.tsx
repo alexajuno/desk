@@ -557,7 +557,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     if (r.kind === "you" && saidOf(r.item.text ?? "")) return <div key={r.item.key} className="you" data-at={r.item.key}><YourComments said={saidOf(r.item.text ?? "")!} slug={slug} /></div>;
     if (r.kind === "answers") return <ClaudeAnswers key={r.key} threads={r.threads} at={r.at} slug={slug!} />;
     if (r.kind === "you") return <You key={r.item.key} at={r.item.key} text={r.item.text ?? ""} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at} />;
-    if (r.kind === "text") return <Reply key={r.item.key} at={r.item.key} text={r.item.text ?? ""} when={r.item.at} />;
+    if (r.kind === "text") return <Reply key={r.item.key} at={r.item.key} text={r.item.text ?? ""} when={r.item.at} session={s.id} />;
     if (r.kind === "came") return <CameCard key={r.item.key} came={r.item.came!} at={r.item.at} reply={(thread) => replyTo(s.id, thread)} />;
     if (r.kind === "replied") return <RepliedLine key={r.key} reply={r.reply} />;
     if (r.kind === "sent") return <Sent key={r.key} at={r.key} page={page} section={r.section} latest={n === latest[r.section]} />;
@@ -723,8 +723,9 @@ function You({ at, text, thumbs, files, when, queued, lost, onSend, onSendNow }:
 }
 
 // A reply, marked with where it is (at), with its time (when) and Copy under it once it has all its words.
-const Reply = function Reply({ at, text, when, streaming = false }: { at?: string; text: string; when?: number; streaming?: boolean }) {
-  const html = useMemo(() => markdown(text), [text]);
+const Reply = function Reply({ at, text, when, session, streaming = false }: { at?: string; text: string; when?: number; session?: string; streaming?: boolean }) {
+  // Its pictures once it has all its words, which the transcript then holds for the server to check (markdown.ts).
+  const html = useMemo(() => markdown(text, streaming ? undefined : session), [text, streaming, session]);
   const body = <div className={`reply body${streaming ? " streaming" : ""}`} data-at={at} dangerouslySetInnerHTML={{ __html: html }} />;
   return streaming ? body : <div className="said">{body}<CopyMessage text={text} when={when} /></div>;
 };
@@ -1056,14 +1057,14 @@ const AgentSteps = observer(function AgentSteps({ s, tool, result, items: given 
   return (
     <div className="steps-list">
       {parts.map((p) => (Array.isArray(p) ? <StepList key={p[0].key} s={s} items={p} results={results} running={Boolean(task)} />
-        : <AgentText key={p.key} text={p.text ?? ""} />))}
+        : <AgentText key={p.key} text={p.text ?? ""} session={s.id} />))}
     </div>
   );
 });
 
 // What a subagent says, its report above all, in Markdown as Claude's replies are, a size down.
-function AgentText({ text }: { text: string }) {
-  const html = useMemo(() => markdown(text), [text]);
+function AgentText({ text, session }: { text: string; session: string }) {
+  const html = useMemo(() => markdown(text, session), [text, session]);
   return <div className="reply body agent-text" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
