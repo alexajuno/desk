@@ -1,8 +1,8 @@
 // A long chat's way back to what you wrote, as ChatGPT's table of contents on the web (29 May 2026): "people get lost
 // on which message sent what ... i wanna have a nav back similar to chatgpt web interface" (the user, 15 Nov). On a
 // window, a rail on the chat's right edge with a bar per message you typed, the one being read dark, and your messages
-// listed while the mouse is on it; on a phone, which has no hover, a pill above the composer saying which one you read,
-// that opens them as a sheet. A click or a tap jumps there, and { and } go to the previous or next one (Frame). A
+// listed while the mouse is on it; on a phone, which has no hover, a button above the composer that opens them as a
+// sheet. A click or a tap jumps there, and { and } go to the previous or next one (Frame). A
 // compaction is a gap on the rail and a line in the list: Claude knows what came before it only from its summary. The
 // picks, with their mockups, are on the issue "Jump back to my earlier messages in a long chat".
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
@@ -12,9 +12,9 @@ import { GLYPH } from "../ui/icons";
 import type { Item } from "./live";
 import { sent, whole } from "./time";
 
-// One of your messages, numbered from 1, or a compaction between two of them.
-export type Mark = { key: string; n: number; text: string; at?: number; compact?: undefined } | { key: string; compact: true; at?: number };
-type Yours = Extract<Mark, { n: number }>;
+// One of your messages, or a compaction between two of them.
+export type Mark = { key: string; text: string; at?: number; compact?: undefined } | { key: string; compact: true; at?: number };
+type Yours = Extract<Mark, { text: string }>;
 const isYours = (m: Mark): m is Yours => !m.compact;
 
 // ChatGPT shows its table of contents from 5 responses ("Available now for chats with 5+ responses", @ChatGPTapp,
@@ -23,10 +23,9 @@ export const FROM = 5;
 
 export function marksOf(items: Item[]): Mark[] {
   const marks: Mark[] = [];
-  let n = 0;
   for (const i of items) {
-    if (i.t === "you") marks.push({ key: i.key, n: ++n, text: said(i), at: i.at });
-    else if (i.compact && n) marks.push({ key: i.key, compact: true, at: i.at });
+    if (i.t === "you") marks.push({ key: i.key, text: said(i), at: i.at });
+    else if (i.compact && marks.length) marks.push({ key: i.key, compact: true, at: i.at });
   }
   return marks;
 }
@@ -177,7 +176,7 @@ export function ChatRail({ view, marks }: { view: RefObject<HTMLDivElement | nul
       <div className={`chat-rail${cut}`} style={{ "--pitch": `${pitch}px` } as CSSProperties}>
         {shown.map((m) => m.compact
           ? <span key={m.key} className="chat-rail-gap" />
-          : <button key={m.key} type="button" aria-label={`Message ${m.n}`} onClick={() => go(m.key)}
+          : <button key={m.key} type="button" aria-label={m.text} onClick={() => go(m.key)}
             className={`chat-rail-bar${m.key === at ? " on" : marks.indexOf(m) < now ? " read" : ""}`} />)}
       </div>
     </div>
@@ -191,7 +190,7 @@ function NavList({ marks, at, go }: { marks: Mark[]; at: string | null; go: (key
   return (
     <div className="menu chat-nav-list">
       <div className="chat-nav-list-head">
-        Your messages<span className="count">{yoursIn(marks)}</span>
+        Your messages
         <span className="keys"><kbd>{"{"}</kbd> <kbd>{"}"}</kbd> previous, next</span>
       </div>
       <ul ref={list}>{marks.map((m) => <Row key={m.key} m={m} on={m.key === at} go={go} />)}</ul>
@@ -203,21 +202,19 @@ function Row({ m, on, go }: { m: Mark; on: boolean; go: (key: string) => void })
   if (m.compact) return <li className="chat-nav-compact">Compacted{m.at ? ` · ${sent(m.at)}` : ""}</li>;
   return (
     <li className={on ? "on" : undefined} onClick={() => go(m.key)}>
-      <span className="chat-nav-num">{m.n}</span>
       <span className="chat-nav-text">{m.text}</span>
       {m.at ? <time className="chat-nav-when" title={whole(m.at)}>{sent(m.at)}</time> : null}
     </li>
   );
 }
 
-// On a phone: which of your messages you read, of how many, above the composer, beside Jump to latest.
+// On a phone: a button above the composer, beside Jump to latest, that opens your messages.
 export function NavPill({ view, marks }: { view: RefObject<HTMLDivElement | null>; marks: Mark[] }) {
   const at = useReading(view, marks);
   const [open, setOpen] = useState(false);
-  const n = marks.find((m): m is Yours => m.key === at && isYours(m))?.n ?? 1;
   return (
     <>
-      <button className="chat-nav-pill" type="button" onClick={() => setOpen(true)}>{GLYPH.messages}{n} of {yoursIn(marks)}</button>
+      <button className="chat-nav-pill" type="button" aria-label="Your messages" onClick={() => setOpen(true)}>{GLYPH.messages}</button>
       {open && createPortal(<NavSheet marks={marks} at={at} close={() => setOpen(false)} go={(key) => { setOpen(false); jumpTo(view.current!, key); }} />, document.body)}
     </>
   );
@@ -248,7 +245,7 @@ function NavSheet({ marks, at, close, go }: { marks: Mark[]; at: string | null; 
           onPointerUp={() => { from.current = null; if (drag > 80) close(); else setDrag(0); }}
           onPointerCancel={() => { from.current = null; setDrag(0); }}>
           <div className="chat-nav-grab" />
-          <div className="chat-nav-sheet-head">Your messages<span className="count">{yoursIn(marks)}</span></div>
+          <div className="chat-nav-sheet-head">Your messages</div>
         </div>
         <label className="chat-nav-find">
           {GLYPH.search}
