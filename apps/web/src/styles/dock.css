@@ -528,8 +528,8 @@ p.step.busy { box-sizing: border-box; border: 0.5px solid transparent; }
 @media (prefers-reduced-motion: no-preference) {
   .steps-now { --shimmer: var(--text-4); --shimmer-band: var(--text-1); animation: dock-fade 0.2s ease, dock-shimmer 2s linear infinite; }
   .step.busy .step-name { --shimmer: var(--text-4); --shimmer-band: var(--text-1); animation: dock-shimmer 2s linear infinite; }
-  .progress-label.live, .progress-now-label.live { --shimmer: var(--text-4); --shimmer-band: var(--text-1); animation: dock-shimmer 2s linear infinite; }
-  .steps-now, .step.busy .step-name, .progress-label.live, .progress-now-label.live { background: linear-gradient(90deg, var(--shimmer) 40%, var(--shimmer-band) 50%, var(--shimmer) 60%) 0 0 / 200% 100%;
+  .progress-label.live { --shimmer: var(--text-4); --shimmer-band: var(--text-1); animation: dock-shimmer 2s linear infinite; }
+  .steps-now, .step.busy .step-name, .progress-label.live { background: linear-gradient(90deg, var(--shimmer) 40%, var(--shimmer-band) 50%, var(--shimmer) 60%) 0 0 / 200% 100%;
                                       -webkit-background-clip: text; background-clip: text; color: transparent; }
 }
 .step-detail pre { max-height: 240px; margin: 2px 0 6px 6px; padding: 8px 10px; overflow: auto; border-radius: 6px; background: var(--bg-raised);
@@ -586,13 +586,8 @@ button.agent-more:hover { background: none; color: var(--text-2); }
 .reply.body.agent-text { margin: 2px 0 6px; padding: 0 6px; font-size: 13px; line-height: 20px; color: var(--text-2); }
 .reply.agent-text p, .reply.agent-text ul, .reply.agent-text ol, .reply.agent-text pre { margin-bottom: 6px; }
 
-/* What is being worked on, one quiet line above the composer (issues/Progress.tsx, ProgressLine), with the knob the
-   Progress tab gives that step. It only says, so it has no frame: what opens the tab is in the chat's head. */
-.progress-now { flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: min(760px, calc(100% - 48px)); height: 24px; margin: 0 auto 6px; padding: 0 12px; font: 450 12px var(--font); }
-.progress-now-knob { position: relative; flex: none; width: 14px; height: 20px; }
-.progress-now-knob .progress-knob { box-shadow: none; }
-.progress-now-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
-.progress-now-count { flex: 1 0 auto; text-align: right; white-space: nowrap; color: var(--text-4); }
+/* A chat's task list above the composer while a task is left (Dock.tsx), in the composer's column; a long list scrolls. */
+.progress-foot { flex: none; box-sizing: border-box; width: min(760px, calc(100% - 48px)); max-height: 40vh; overflow-y: auto; margin: 0 auto 8px; padding: 0 12px; }
 
 /* what waits on the user, in the foot above the composer: a permission, or Claude's questions as buttons */
 .ask { flex: none; box-sizing: border-box; width: min(760px, calc(100% - 48px)); max-height: 45vh; overflow: auto; margin: 0 auto 8px; padding: 12px;

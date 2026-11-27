@@ -2,8 +2,8 @@
 // steps fold under one line, questions come as buttons, and the composer queues a message while Claude works (Enter)
 // or stops it (Ctrl C). A chat opens to read, with desk's keys, unless nothing is said in it yet; I or Enter goes into
 // the composer and Esc leaves it, as vim's modes. An issue's chat has tabs in its head, its steps, its Changes and the
-// issue, each in the chat's place (Half.tsx); store/dock.ts says where each stands. Any chat shows where its task list
-// stands in one line above the composer (issues/Progress.tsx). A chat that follows a Slack or mail thread has your box to it above the composer, which Reply
+// issue, each in the chat's place (Half.tsx); store/dock.ts says where each stands. Any chat shows its task list above
+// the composer until every task is done (issues/Progress.tsx). A chat that follows a Slack or mail thread has your box to it above the composer, which Reply
 // on the thread's card opens (YourReply.tsx).
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
@@ -32,7 +32,7 @@ import { halt, rising } from "./glide";
 import { useEvenPace, useFadeIn } from "./pace";
 import { clock, sent, whole } from "./time";
 import { Half, TABS } from "./Half";
-import { countOf, doneOf, Progress, ProgressLine, stepsOf } from "../issues/Progress";
+import { countOf, doneOf, Progress, stepsOf } from "../issues/Progress";
 import { answeredBy, ClaudeAnswers, saidOf, YourComments } from "./ReviewCards";
 import { replyTo, YourReply } from "./YourReply";
 import { labelled, labelMenu, labelsOf } from "./labels";
@@ -312,7 +312,7 @@ export const ChatView = observer(function ChatView({ s, runs }: { s: LiveSession
               </button>
             )}
             {nav === "pill" && <NavPill view={scroller} marks={marks} />}
-            <ProgressLine steps={steps} live={s.working} />
+            {steps.some((step) => step.state !== "done") && <div className="progress-foot"><Progress steps={steps} live={s.working} /></div>}
             <Running s={s} />
             {here && <LandsCard data={here} inInbox={!docked} />}
             {s.asks.map((a) => <AskCard key={a.id} s={s} ask={a} />)}

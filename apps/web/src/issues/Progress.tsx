@@ -114,22 +114,6 @@ function ProgressRow({ s, first, last, allDone, current, walked, live }: { s: Pl
   );
 }
 
-// A step's state as its knob and colour say it, for the line above the composer: what is being worked on, else what
-// comes next. None once every step is done.
-export function ProgressLine({ steps, live }: { steps: PlanStep[]; live: boolean }) {
-  const list = flat(steps);
-  const now = list[currentOf(list)];
-  if (!now) return null;
-  const running = now.state === "running";
-  return (
-    <div className="progress-now">
-      <span className="progress-now-knob" aria-hidden="true"><span className={`progress-knob${running && live ? " live" : ""}`} /></span>
-      <span className={`progress-now-label${running && live ? " live" : ""}`}>{running ? labelOf(now) : `Next: ${now.title}`}</span>
-      <span className="progress-now-count">{doneOf(steps)} of {countOf(steps)}</span>
-    </div>
-  );
-}
-
 function CheckFilled() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16">
