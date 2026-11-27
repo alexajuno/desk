@@ -2,8 +2,8 @@
 // steps fold under one line, questions come as buttons, and the composer queues a message while Claude works (Enter)
 // or stops it (Ctrl C). A chat opens to read, with desk's keys, unless nothing is said in it yet; I or Enter goes into
 // the composer and Esc leaves it, as vim's modes. An issue's chat has tabs in its head, its steps, its Changes and the
-// issue, each in the chat's place (Half.tsx), and one line of its steps above the composer (issues/Progress.tsx); store/dock.ts
-// says where each stands. A chat that follows a Slack or mail thread has your box to it above the composer, which Reply
+// issue, each in the chat's place (Half.tsx); store/dock.ts says where each stands. Any chat shows where its task list
+// stands in one line above the composer (issues/Progress.tsx). A chat that follows a Slack or mail thread has your box to it above the composer, which Reply
 // on the thread's card opens (YourReply.tsx).
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
@@ -32,7 +32,7 @@ import { halt, rising } from "./glide";
 import { useEvenPace, useFadeIn } from "./pace";
 import { clock, sent, whole } from "./time";
 import { Half, TABS } from "./Half";
-import { countOf, doneOf, Progress, ProgressLine } from "../issues/Progress";
+import { countOf, doneOf, Progress, ProgressLine, stepsOf } from "../issues/Progress";
 import { answeredBy, ClaudeAnswers, saidOf, YourComments } from "./ReviewCards";
 import { replyTo, YourReply } from "./YourReply";
 import { labelled, labelMenu, labelsOf } from "./labels";
@@ -181,6 +181,7 @@ export const ChatView = observer(function ChatView({ s, runs }: { s: LiveSession
   // The chat in the middle, an issue's, may be on another of its tabs, which then takes the chat's place (Half.tsx).
   const tab = docked && m?.chat && here ? dock.tabs[id] : undefined;
   const side = { can: Boolean(docked && m?.chat) };
+  const steps = stepsOf(s.items, s.results);
 
   // Only the reader scrolling up lets go of the end, and coming back near it takes it again. A chat opened cold grows
   // as its pictures load, between a scroll to its end and that scroll's own event, which then finds it far from the
@@ -311,7 +312,7 @@ export const ChatView = observer(function ChatView({ s, runs }: { s: LiveSession
               </button>
             )}
             {nav === "pill" && <NavPill view={scroller} marks={marks} />}
-            {here && <ProgressLine steps={here.plan_steps ?? []} live={s.working} />}
+            <ProgressLine steps={steps} live={s.working} />
             <Running s={s} />
             {here && <LandsCard data={here} inInbox={!docked} />}
             {s.asks.map((a) => <AskCard key={a.id} s={s} ask={a} />)}
@@ -321,10 +322,10 @@ export const ChatView = observer(function ChatView({ s, runs }: { s: LiveSession
         </div>
         {nav === "rail" && <ChatRail view={scroller} marks={marks} />}
       </div>
-      {tab && here && <Half tab={tab} here={here} list={tab === "steps" && here.plan_steps?.length ? (
+      {tab && here && <Half tab={tab} here={here} list={tab === "steps" && steps.length ? (
         <div className="progress-half">
-          <div className="progress-head">Progress<span className="progress-count">{doneOf(here.plan_steps)} of {countOf(here.plan_steps)}</span></div>
-          <Progress steps={here.plan_steps} live={s.working} />
+          <div className="progress-head">Progress<span className="progress-count">{doneOf(steps)} of {countOf(steps)}</span></div>
+          <Progress steps={steps} live={s.working} />
         </div>
       ) : null} />}
     </div>

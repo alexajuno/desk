@@ -1,11 +1,45 @@
 // An issue's steps drawn as claude.ai draws a Claude Code session's Progress, cloned from its bundle: "just clone claude
 // web behavior here and abandon the custom steps with whatever (e.g. the diagrams) within it" (the user, 21 Nov). The
-// steps are the session's own task list (api.ts, /api/sessions/:id/tasks): a row a task down one rail, filled as far as
+// steps are the session's own task list, which a chat builds from its task calls (stepsOf) and the issue's page reads as
+// the session host sent it (api.ts, /api/sessions/:id/tasks): a row a task down one rail, filled as far as
 // the step being worked on, the only one with a knob, which pulses while the chat works and says what the step does
 // (its activeForm). Done steps before the last two fold into one line. An older issue's tree of steps reads top down as
 // one list.
 import { useState } from "react";
+import type { Item } from "../sessions/live";
 import type { PlanStep } from "./Steps";
+
+// A session's task list, built from its own task calls as claude.ai builds it: TodoWrite sends the whole list,
+// TaskCreate adds a task under the id its result names ("Task #3 created…"), and TaskUpdate changes or deletes one by that
+// id. A TaskCreate whose result has not come yet joins once it comes.
+export function stepsOf(items: Item[], results: Map<string, Item>): PlanStep[] {
+  const list = new Map<string, PlanStep>();
+  for (const item of items) {
+    if (item.t !== "tool" || !item.name || !TASK_WRITES.has(item.name)) continue;
+    let input: Record<string, unknown>;
+    try { input = JSON.parse(item.input ?? ""); } catch { continue; }
+    const text = (key: string) => (typeof input[key] === "string" ? (input[key] as string) : undefined);
+    if (item.name === "TodoWrite") {
+      list.clear();
+      const todos = Array.isArray(input.todos) ? (input.todos as Record<string, unknown>[]) : [];
+      todos.forEach((t, n) => {
+        if (typeof t.content === "string") list.set(String(n), { title: t.content, state: stateOf(t.status), active: typeof t.activeForm === "string" ? t.activeForm : undefined });
+      });
+    } else if (item.name === "TaskCreate") {
+      const id = /#(\d+)/.exec(results.get(item.id!)?.text ?? "")?.[1], title = text("subject");
+      if (id && title) list.set(id, { title, state: "todo", active: text("activeForm") });
+    } else {
+      const id = String(input.taskId ?? ""), was = list.get(id);
+      if (!was) continue;
+      if (input.status === "deleted") list.delete(id);
+      else list.set(id, { ...was, title: text("subject") ?? was.title, active: text("activeForm") ?? was.active, state: input.status ? stateOf(input.status) : was.state });
+    }
+  }
+  return [...list.values()];
+}
+
+const TASK_WRITES = new Set(["TodoWrite", "TaskCreate", "TaskUpdate"]);
+const stateOf = (status: unknown): PlanStep["state"] => (status === "completed" ? "done" : status === "in_progress" ? "running" : "todo");
 
 // The done steps that stay in sight above the rest, as claude.ai keeps.
 const KEPT = 2;
