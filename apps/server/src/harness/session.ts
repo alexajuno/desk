@@ -21,7 +21,7 @@ export interface Runs {
   effort: string; // "" when it sends none
 }
 
-export interface Pick {
+interface Pick {
   model?: string;
   effort?: "low" | "medium" | "high" | "xhigh" | "max";
 }
@@ -66,8 +66,8 @@ export function watch(id: string, w: Watcher): () => void {
 const tell = (id: string, { working, prompted, replied, ended }: Session, open = true) =>
   turns.own({ id, open, working, asks: 0, prompted, replied, ended });
 
-// The model and effort a session with no process starts on: what the user picked, or what it ran on as it was closed idle.
-// From then on Claude Code holds them.
+// The model and effort a session with no process starts on: what it ran on as it was closed idle, which a resume alone
+// would not keep. From then on Claude Code holds them.
 const picked = new Map<string, Pick>();
 
 // Claude Code writes an API error as a reply of its own, from no model.
@@ -88,19 +88,6 @@ async function look(id: string, s: Session) {
   s.runs = await applied(s.q);
   picked.delete(id);
   emit(id, { type: "moved" });
-}
-
-export async function pick(id: string, { model, effort }: Pick): Promise<Runs> {
-  const s = await running.get(id);
-  if (s && !s.closing) {
-    if (model) await s.q.setModel(model);
-    if (effort) await s.q.applyFlagSettings({ effortLevel: effort });
-    await look(id, s);
-  } else {
-    picked.set(id, { ...picked.get(id), ...(model && { model }), ...(effort && { effort }) });
-    emit(id, { type: "moved" });
-  }
-  return runs(id);
 }
 
 // The session as it runs now, for a page that just opened; null when nothing here runs it.
@@ -239,7 +226,6 @@ async function start(id: string): Promise<Session> {
 function closeIdle(id: string, s: Session) {
   if (s.closing || s.working || s.moving || s.tasks.size || Date.now() - s.heard <= IDLE_CLOSE) return;
   s.closing = true;
-  // A resume alone would drop the effort.
   if (s.runs) picked.set(id, { model: s.runs.model, ...(s.runs.effort && { effort: s.runs.effort }) });
   s.q.close();
 }

@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { Navigate, useParams } from "react-router";
 import { ChatView } from "../sessions/Dock";
 import { useHarness } from "../sessions/live";
-import { ModelPicker } from "./ModelPicker";
+import { effortName } from "../sessions/models";
 
 export function NewSession() {
   return <Navigate to={`/sessions/${crypto.randomUUID()}`} replace />;
@@ -22,7 +22,8 @@ const Session = observer(function Session({ id }: { id: string }) {
   useEffect(() => { document.title = `${title} · desk`; }, [title]);
   return (
     <div className="harness">
-      <ChatView s={s} runs={runs && <ModelPicker runs={runs} onPick={(set, shown) => void s.pick(set, shown)} />} />
+      {/* Shown only: /model and /effort go to Claude Code as typed, which changes them (Dock.tsx, send). */}
+      <ChatView s={s} runs={runs && <span className="runs" title="Model and effort">{runs.name}{runs.effort && <span className="effort">{effortName(runs.effort)}</span>}</span>} />
     </div>
   );
 });

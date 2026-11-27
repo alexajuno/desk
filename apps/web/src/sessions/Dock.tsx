@@ -156,7 +156,7 @@ export function SessionView({ id }: { id: string }) {
   return <ChatView s={useLive(id)!} />;
 }
 
-// A session's chat. The harness's page gives its composer the chip for the model and effort (harness/SessionPage.tsx).
+// A session's chat. The harness's page gives its composer its own label for the model and effort (harness/SessionPage.tsx).
 // Your box to a thread the chat follows sits over its composer, once Reply on its card, or Claude's draft, opened it
 // (YourReply.tsx).
 export const ChatView = observer(function ChatView({ s, runs }: { s: LiveSession; runs?: ReactNode }) {
@@ -1459,7 +1459,7 @@ const Composer = observer(function Composer({ s, runs }: { s: LiveSession; runs?
     if (!typed && !sending.length) return;
     let t = typed;
     try {
-      const runs = await runsIn(typed);
+      const runs = s.harness ? null : await runsIn(typed);
       if (runs) {
         if (!(await s.pick(runs.set, runs.shown))) return putBack();
         const now = s.meta?.runs; // the pick's, drawn at once

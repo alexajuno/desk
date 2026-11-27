@@ -119,6 +119,7 @@ const CHATS = "/api/live", HARNESS = "/api/sessions"; // where desk answers for 
 export class LiveSession {
   id: string;
   private at: string;
+  harness: boolean; // the harness's, whose Claude Code takes /model and /effort as typed
   items: Item[] = [];
   results = observable.map<string, Item>(); // a tool step's result, by the step's id
   meta: Meta | null = null;
@@ -141,6 +142,7 @@ export class LiveSession {
   constructor(id: string, at: string) {
     this.id = id;
     this.at = `${at}/${id}`;
+    this.harness = at === HARNESS;
     makeObservable(this, {
       items: observableShallow, meta: observableRef, working: observable, since: observable, asks: observableRef, tasks: observableRef,
       status: observableRef, partial: observable,
