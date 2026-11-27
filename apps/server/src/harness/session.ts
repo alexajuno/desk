@@ -21,7 +21,7 @@ import * as turns from "../turns.ts";
 import { attach, type Upload } from "../uploads.ts";
 import { getSessionInfo, getSessionMessages, query, type Query, type SDKMessage, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 
-// --- A running session ----------------------------------------------------------------------------------------------
+// --- A running session -----------------------------------------------------------------------------------------------
 
 interface Session extends Streamed {
   q: Query;
@@ -44,7 +44,7 @@ const running = new Map<string, Promise<Session>>();
 
 export const holds = (id: string) => running.has(id);
 
-// --- 1. Sending a message -------------------------------------------------------------------------------------------
+// --- Sending a message -----------------------------------------------------------------------------------------------
 
 // An image goes in the message itself, as Claude Code's own composer sends one. Any other file is kept on disk and the
 // message names it by its path (uploads.ts), as a file dragged into Claude Code's terminal is.
@@ -94,7 +94,7 @@ export async function interrupt(id: string) {
   await (await running.get(id))?.q.interrupt();
 }
 
-// --- 2. Starting the process ----------------------------------------------------------------------------------------
+// --- Starting the process --------------------------------------------------------------------------------------------
 
 async function start(id: string): Promise<Session> {
   // A session that ran before resumes in its folder; a new one starts in the home folder, as a terminal does.
@@ -131,7 +131,7 @@ async function* messages(id: string, s: Session): AsyncGenerator<SDKUserMessage>
   }
 }
 
-// --- 3. Reading what Claude Code says -------------------------------------------------------------------------------
+// --- Reading what Claude Code says -----------------------------------------------------------------------------------
 
 async function read(id: string, s: Session) {
   const idle = setInterval(() => closeIdle(id, s), 10_000);
@@ -175,7 +175,7 @@ function setWorking(id: string, s: Session, working: boolean) {
   tell(id, s);
 }
 
-// --- 4. Closing when idle, and resuming -----------------------------------------------------------------------------
+// --- Closing when idle, and resuming ---------------------------------------------------------------------------------
 
 // A process holds memory for as long as it lives, and Claude Code never ends one on its own. The transcript stays, and
 // the next message resumes the session. A session with a task still running keeps its process, since the task would end
@@ -194,7 +194,7 @@ async function resume(id: string, s: Session) {
   next.wake?.();
 }
 
-// --- 5. Telling the page and the sidebar ----------------------------------------------------------------------------
+// --- Telling the page and the sidebar --------------------------------------------------------------------------------
 
 // "message" carries an SDK message, "moved" says the session's model, effort or context changed, and the rest are what
 // the chat draws as they stand (streamed.ts, and "working").
@@ -227,7 +227,7 @@ export async function now(id: string): Promise<{ working: boolean; since: number
   return s ? { working: s.working, since: s.since, partial: [...s.partial.values()], tasks: tasksOf(s), status: s.status } : null;
 }
 
-// --- 6. The model, effort and context the page shows ----------------------------------------------------------------
+// --- The model, effort and context the page shows --------------------------------------------------------------------
 
 // What the session runs on, for the label above the composer.
 export interface Runs {
@@ -264,7 +264,7 @@ async function count(id: string, s: Session) {
   emit(id, { type: "moved" });
 }
 
-// --- 7. Moving to another folder ------------------------------------------------------------------------------------
+// --- Moving to another folder ----------------------------------------------------------------------------------------
 
 // The SDK goes on naming the folder a session's transcript began in, so the folder it moved to is kept in the database.
 export const folderOf = async (id: string) =>
