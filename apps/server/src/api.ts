@@ -358,7 +358,7 @@ async function filer(body: unknown, title: string): Promise<chats.Chat | null> {
   const id = str(((body ?? {}) as Record<string, unknown>).chat);
   if (!id) return chats.filing(title);
   const chat = chats.found(id);
-  if (!chat) throw new HttpError(404, `No such chat: ${id}. Send the chat's id, or its session's, $DESK_SESSION.`);
+  if (!chat) throw new HttpError(404, `No such chat: ${id}. Send the chat's id, or its session's, $CLAUDE_CODE_SESSION_ID.`);
   if (await holds(chat))
     throw new HttpError(409, `${id} already works its own issue, ${chat.issue}, and a chat works one issue: file this one in the backlog, ` +
       `then hand it to a chat of its own with POST /api/issues/<its slug>/chat.`);
@@ -397,7 +397,7 @@ export function routes(app: FastifyInstance) {
   app.post("/api/issues", async (req, reply) => {
     const fields = given(req.body, FIELDS);
     if (!(fields.title ?? "").trim()) throw new HttpError(422, "title is required");
-    // A chat files its own issue, sending its id or its session's ($DESK_SESSION), and desk binds the two in that one
+    // A chat files its own issue, sending its id or its session's ($CLAUDE_CODE_SESSION_ID), and desk binds the two in that one
     // call rather than trusting the chat with a second (17 Oct: one filed "Teammates in desk" and never bound it, so
     // the issue had no chat to settle it with): in the backlog, where the chat runs, or In progress in its folder, which
     // the chat moves into. Triage, where a chat's issue waited until 16 Nov, is the backlog now ("there is nothing really
@@ -639,7 +639,7 @@ export function routes(app: FastifyInstance) {
     if (!message) throw new HttpError(422, "message is required: what the issue's chat should know and do", [{ type: "missing", loc: ["body", "message"], msg: "Field required", input: req.body ?? null }]);
     if (!["backlog", "running", "waiting"].includes(i.state))
       throw new HttpError(409, `${slug} is ${i.state}; only an issue in the backlog, in progress or waiting takes work.`);
-    const sender = from ? chats.found(from) : null; // by its id, or its session's, $DESK_SESSION
+    const sender = from ? chats.found(from) : null; // by its id, or its session's, $CLAUDE_CODE_SESSION_ID
     if (from && !sender) throw new HttpError(404, `No such chat: ${from}`);
     if (sender?.issue === slug) throw new HttpError(409, `${from} works ${slug} itself: carry on there.`);
     if (!chats.ofIssue(slug) && (!i.folder || !isDir(agents.workdir(i))))

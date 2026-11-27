@@ -47,10 +47,10 @@ Create one. Only the title is required; a new issue waits in the backlog with no
 curl -s "http://127.0.0.1:8790/api/issues" --json '{"title": "Fix the login redirect", "priority": "high", "folder": "~/projects/site", "body": "## Context\n\nThe user, 14 Oct: \"after login it lands on /\""}'
 ```
 
-A chat files its own issue with `"chat"`, its session's id, `$DESK_SESSION`, which every chat in desk has (or the chat id its prompt gives), and desk attaches the chat to the issue in the same call, as "Work an issue" below says: in the backlog, where the chat runs, or `"state": "running"` with its `folder`, which the chat moves into. Park other work with no `chat`:
+A chat files its own issue with `"chat"`, its session's id, `$CLAUDE_CODE_SESSION_ID`, which Claude Code gives every session (or the chat id its prompt gives), and desk attaches the chat to the issue in the same call, as "Work an issue" below says: in the backlog, where the chat runs, or `"state": "running"` with its `folder`, which the chat moves into. Park other work with no `chat`:
 
 ```bash
-curl -s "http://127.0.0.1:8790/api/issues" --json '{"title": "Login lands on the home page", "chat": "'"$DESK_SESSION"'", "body": "## Context\n\nThe user, 14 Oct: \"after login it lands on /\""}'
+curl -s "http://127.0.0.1:8790/api/issues" --json '{"title": "Login lands on the home page", "chat": "'"$CLAUDE_CODE_SESSION_ID"'", "body": "## Context\n\nThe user, 14 Oct: \"after login it lands on /\""}'
 ```
 
 Set fields, sending only the ones that change; null clears a parent or a folder:
@@ -75,10 +75,10 @@ curl -s "http://127.0.0.1:8790/api/folders?q=site"
 ```
 
 
-Each chat works one issue, and hands the rest on ("each guy handles one thing and communicate and tell the others to handle the rest", the user, 29 Oct). When the talk turns up work that belongs to another issue, a new one you file or an open one, send it to that issue's chat: desk gives the message to the issue's chat, which takes it at once or after its turn, or starts a chat in the issue's folder when it has none, which works on it as working.md says. Write the message for that chat: the user's words that ask for it, quoted and dated, and what this chat settled; `from`, this chat's id or `$DESK_SESSION`, gives it this chat's whole conversation for the rest. The reply says whether a chat was `started`:
+Each chat works one issue, and hands the rest on ("each guy handles one thing and communicate and tell the others to handle the rest", the user, 29 Oct). When the talk turns up work that belongs to another issue, a new one you file or an open one, send it to that issue's chat: desk gives the message to the issue's chat, which takes it at once or after its turn, or starts a chat in the issue's folder when it has none, which works on it as working.md says. Write the message for that chat: the user's words that ask for it, quoted and dated, and what this chat settled; `from`, this chat's id or `$CLAUDE_CODE_SESSION_ID`, gives it this chat's whole conversation for the rest. The reply says whether a chat was `started`:
 
 ```bash
-curl -s "http://127.0.0.1:8790/api/issues/<slug>/chat" --json '{"message": "The user, 29 Oct: \"do all the portal side at once\". The api side is #749 and #751.", "from": "'"$DESK_SESSION"'"}'
+curl -s "http://127.0.0.1:8790/api/issues/<slug>/chat" --json '{"message": "The user, 29 Oct: \"do all the portal side at once\". The api side is #749 and #751.", "from": "'"$CLAUDE_CODE_SESSION_ID"'"}'
 ```
 A chat can also start another issue's own chat, as Start on its page does: desk starts it in the issue's folder. Send a plan when you have one: Direction (what to do, and which way), Done when, and What you may decide alone. With none, `--json '{}'`, its chat judges how much plan the issue needs and lists its steps. Only a backlog issue, a waiting one with no chat, or one in progress whose chat has only planned it, can start. If the call answers 409 "Workspace not trusted", tell the user to press Trust folder on the issue's page, then start again.
 
@@ -97,13 +97,13 @@ The rest of desk's API is in files of their own, beside this one: read the one y
 A chat in desk works one issue, its own, in the same session from the first reply to the landing: when the user types `/desk` with a request, or desk's prompt says this chat files its issue, the chat does as desk's own chats did with `@desk` ("now that new chat using desk skill won't trigger new issue immediately", the user, 16 Nov). Read [working.md](working.md) before the first step, unless desk's prompt holds it already: it holds the rules every issue is worked by, how much plan, its steps and their reports, and how the work lands.
 
 - In your first reply, before you answer, search the open issues for what the user asks. When one is the same work, say so with its link: the user presses Start on its page, which resumes its chat or starts one, or tells you to hand this ask on to it with the call below; this chat files none.
-- Otherwise file this chat's issue at once, with a title in the user's terms, its Context, and `"chat": "$DESK_SESSION"`: in the backlog, with no state or folder, while it is a question or not yet clear, or `"state": "running"` with its `folder` (found with `/api/folders?q=<name>`) when it is plainly work. A first message with no subject yet waits for one.
+- Otherwise file this chat's issue at once, with a title in the user's terms, its Context, and `"chat": "$CLAUDE_CODE_SESSION_ID"`: in the backlog, with no state or folder, while it is a question or not yet clear, or `"state": "running"` with its `folder` (found with `/api/folders?q=<name>`) when it is plainly work. A first message with no subject yet waits for one.
 - Settle it as soon as the talk shows what it is. Accept: send its folder and `"state": "running"`, and a better title if the talk changed what it is, which gives it a new slug, the one the reply holds. Park: leave it in the backlog. Duplicate, an open issue covering it: `"state": "dropped"`, and hand the ask on to that issue with the call below, naming the thread its chat should attach when the ask came from one. Answer, a question answered with nothing left to do: tick its last step, then `"lands": {"steps": []}`, which moves it to Done. Decline, nothing to do at all: `"state": "dropped"`.
 - Attaching the chat makes the issue In progress and moves this same session into the issue's folder, where that folder's CLAUDE.md, rules and skills load. A chat moves once its turn ends, so end the turn right after filing or accepting, in one line saying you are moving; desk resumes the chat in the folder and tells it to carry on.
 - A chat with an open issue of its own files no other with its id: desk answers 409, and the work goes on as below.
 
 ```bash
-curl -s "http://127.0.0.1:8790/api/issues" --json '{"title": "Fix the login redirect", "state": "running", "folder": "~/projects/site", "chat": "'"$DESK_SESSION"'", "body": "## Context\n\nThe user, 14 Oct: \"after login it lands on /\""}'
+curl -s "http://127.0.0.1:8790/api/issues" --json '{"title": "Fix the login redirect", "state": "running", "folder": "~/projects/site", "chat": "'"$CLAUDE_CODE_SESSION_ID"'", "body": "## Context\n\nThe user, 14 Oct: \"after login it lands on /\""}'
 curl -s "http://127.0.0.1:8790/api/issues/<slug>" -X PATCH --json '{"folder": "~/projects/site", "state": "running"}'
 ```
 

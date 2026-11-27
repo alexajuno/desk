@@ -229,12 +229,11 @@ function start(o: StartOptions): Session {
         PreToolUse: [{ matcher: "Bash|Edit|Write|NotebookEdit", hooks: [async (input) => guard(input, DESK)] }],
       },
       pathToClaudeCodeExecutable: existsSync(POOL_RUN) ? POOL_RUN : CLAUDE,
-      // DESK_SESSION: the session's own id, by which its agent labels its chat (the desk skill, "Labels").
       // Claude Code gives Claude 5 models its task tools only when asked (CLAUDE_CODE_ENABLE_TODO_TOOLS); desk draws their
       // list as the issue's steps.
       env: { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: "desk", BASH_MAX_TIMEOUT_MS: LONGEST_COMMAND, POOL_CMD: CLAUDE, POOL_URL: POOL,
         CLAUDE_CODE_ENABLE_TODO_TOOLS: "1", CLAUDE_CODE_TASK_LIST_ID: s.list,
-        POOL_LABELS: JSON.stringify({ kind: "session", ...o.lease, chat: id }), DESK_SESSION: id },
+        POOL_LABELS: JSON.stringify({ kind: "session", ...o.lease, chat: id }) },
       // A tool call Claude Code wants a yes for, and every AskUserQuestion, waits here for the user's answer in the panel.
       canUseTool: (tool, input, { signal, toolUseID }) => new Promise<PermissionResult>((resolve) => {
         const askId = toolUseID ?? randomUUID();

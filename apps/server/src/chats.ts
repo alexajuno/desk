@@ -111,8 +111,8 @@ export const allOfIssue = (slug: string): Chat[] => [...all().values()].filter((
 export const issueOfSession = (session: string | null | undefined): string | null => (session ? ofSession(session)?.issue ?? null : null);
 
 // A copy to change and save(): the kept one changes only by save.
-// A chat by its desk id or by its session's, $DESK_SESSION, which every chat's session has and a plain chat knows
-// of itself: the desk skill files a plain chat's issue with it (16 Nov).
+// A chat by its desk id or by its session's, which Claude Code gives every session's Bash as $CLAUDE_CODE_SESSION_ID: the
+// desk skill files a plain chat's issue with it (16 Nov).
 export function found(id: string): Chat | null {
   const chat = (CHAT_ID.test(id) ? all().get(id) : undefined) ?? ofSession(id);
   return chat ? structuredClone(chat) : null;

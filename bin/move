@@ -6,7 +6,6 @@ set -euo pipefail
 typed=${1:?usage: bin/move <folder>}
 folder=$(realpath -e -- "${typed/#\~/$HOME}")
 [ -d "$folder" ] || { echo "$folder is not a folder." >&2; exit 1; }
-# Not DESK_SESSION, which a claude started from a desk chat's Bash inherits from that chat.
 id=${CLAUDE_CODE_SESSION_ID:?run it from a Claude Code session}
 desk=${DESK_URL:-http://127.0.0.1:8790}
 

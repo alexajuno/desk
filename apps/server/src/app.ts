@@ -382,7 +382,7 @@ export async function create(): Promise<FastifyInstance> {
       text: threads.asText(await threads.whole(thread)) };
   });
   // A chat's labels for the pool's rules (chats.ts, setLabels), by the chat's id or its session's: from its composer's
-  // chip, or from its agent, which knows its session as $DESK_SESSION (the desk skill, "Labels").
+  // chip, or from its agent, which knows its session as $CLAUDE_CODE_SESSION_ID (the desk skill, "Labels").
   app.patch("/api/chats/:id/labels", async (req: Req) => {
     try {
       const chat = await chats.setLabels(req.params.id, ((req.body ?? {}) as { labels?: unknown }).labels);
