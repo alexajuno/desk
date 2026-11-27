@@ -512,6 +512,38 @@ export function subagentItems(session: string, tool: string, limit = 300): Item[
   return [];
 }
 
+// The image files a chat may show: a local path its replies name, ending in one of these (svg left out, as a picture
+// that runs script). Its MIME type, by the ending.
+export const IMAGE_TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
+
+// Whether one of the chat's replies, or a subagent's words, names this path as written: the chat draws a picture for a
+// local image path in a reply (markdown.ts), and desk serves only a file so named, so that the route browses no disk.
+export function names(session: string, path: string): boolean {
+  const needle = JSON.stringify(path).slice(1, -1); // as the path sits in a transcript's JSON
+  const mains = [...new Set([pathOf(session), ...listed(session)].filter((p): p is string => Boolean(p)))];
+  const files = mains.flatMap((main) => {
+    const dir = join(main.slice(0, -".jsonl".length), "subagents");
+    try {
+      return [main, ...readdirSync(dir).filter((n) => n.endsWith(".jsonl")).map((n) => join(dir, n))];
+    } catch {
+      return [main];
+    }
+  });
+  for (const file of files) {
+    for (const line of readFileSync(file, "utf8").split("\n")) {
+      if (!line.includes(needle) || !line.includes('"assistant"')) continue;
+      try {
+        const e: Entry = JSON.parse(line);
+        if (e.type !== "assistant" || !Array.isArray(e.message?.content)) continue;
+        if (e.message.content.some((b: Entry) => b.type === "text" && typeof b.text === "string" && b.text.includes(path))) return true;
+      } catch {
+        // a line cut short
+      }
+    }
+  }
+  return false;
+}
+
 // A tool's result whole, as the chat opens a command's long output, from the session's transcript or a subagent's.
 // The nth image of the message with this uuid, for the chat's thumbnail and its enlarged view.
 export function imageOf(session: string, uuid: string, n: number): { media_type: string; data: string } | null {

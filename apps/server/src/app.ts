@@ -1,7 +1,7 @@
 // desk's server: every address desk answers (ported from desk/app.py and its routers). The pages are the app's (apps/web), which
 // asks /api/page/... for their data (pages.ts); the forms the pages post answer with a redirect that may carry ?msg=
 // for the issue's page; the agents' JSON API is api.ts; the app's live sync is sync.ts.
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
 import formbody from "@fastify/formbody";
 import websocket from "@fastify/websocket";
@@ -950,6 +950,17 @@ export async function create(): Promise<FastifyInstance> {
     const img = transcript.imageOf(sessionOf(req), String(req.params.uuid ?? ""), Number(req.params.n));
     if (!img) throw new HttpError(404, "No such image in the chat's transcript.");
     return reply.header("cache-control", "private, max-age=86400").type(img.media_type).send(Buffer.from(img.data, "base64"));
+  });
+  // A local image a reply names, as the chat draws it under the words naming it (markdown.ts): only a path the chat's
+  // replies name, as written there (~/ for the home folder), and only an image.
+  app.get("/api/live/:id/file", async (req: Req, reply) => {
+    const named = String((req.query as { path?: string }).path ?? "");
+    const type = transcript.IMAGE_TYPES[extname(named).slice(1).toLowerCase()];
+    if (!type || !/^(?:\/|~\/)/.test(named)) throw new HttpError(404, "Not a local image path.");
+    if (!transcript.names(sessionOf(req), named)) throw new HttpError(404, "No reply of this chat names that path.");
+    const file = named.startsWith("~/") ? join(HOME, named.slice(2)) : named;
+    if (!existsSync(file) || !statSync(file).isFile()) throw new HttpError(404, "No such file.");
+    return reply.header("cache-control", "no-cache").type(type).send(readFileSync(file));
   });
   app.get("/api/live/:id/context", async (req: Req) => models.context(sessionOf(req)));
 
