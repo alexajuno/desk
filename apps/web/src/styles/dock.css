@@ -395,6 +395,12 @@ button.msg-copy:hover { background: var(--btn-ghost-hover); color: var(--text-1)
 .reply code { font: 12.5px/1.5 var(--mono); padding: 1px 4px; border-radius: 4px; background: var(--bg-raised); }
 .reply pre { padding: 10px 12px; border-radius: 8px; background: var(--bg-raised); overflow-x: auto; }
 .reply pre code { padding: 0; background: none; }
+/* A streaming reply, as claude.ai's (sessions/pace.ts): each piece fades in, its timing set where it is drawn, and the
+   reply rises into place as it starts, on claude.ai's spring. */
+@keyframes reply-piece-in { from { opacity: 0; } }
+@keyframes reply-rise { from { transform: translateY(10px); } }
+.reply.streaming { animation: reply-rise 1.1s linear(0, .0049, .019, .0412, .0706, .1061, .1469, .1921, .2407, .292, .3452, .3997, .4547, .5097, .5642, .6177, .6698, .72, .7681, .8139, .8571, .8975, .935, .9696, 1.0011, 1.0296, 1.055, 1.0775, 1.0971, 1.1139, 1.1279, 1.1394, 1.1484, 1.1551, 1.1597, 1.1623, 1.163, 1.1621, 1.1598, 1.1561, 1.1512, 1.1454, 1.1387, 1.1313, 1.1234, 1.115, 1.1063, 1.0974, 1.0884, 1.0794, 1.0706, 1.0619, 1.0534, 1.0452, 1.0374, 1.03, 1.0229, 1.0164, 1.0103, 1.0047, .9996, .9949, .9908, .9872, .984, .9813, .979, .9772, .9757, .9747, .9739, .9735, .9734, .9736, .974, .9746, .9754, .9764, .9774, .9787, .98, .9813, .9827, .9842, .9857, .9871, .9886, .99, .9914, .9927, .994, .9952, .9963, .9974, .9984, .9993, 1.0001, 1.0009, 1.0015, 1.0021, 1.0026, 1.0031, 1.0034, 1.0037, 1.004, 1.0041, 1.0043, 1, 1, 1); }
+@media (prefers-reduced-motion: reduce) { .reply.streaming { animation: none; } }
 .reply.streaming > :last-child::after { content: ""; display: inline-block; width: 7px; height: 14px; margin-left: 3px; vertical-align: -2px;
                                         border-radius: 1px; background: var(--text-3); animation: dock-blink 1s steps(2) infinite; }
 

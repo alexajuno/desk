@@ -29,6 +29,7 @@ import { CameCard, RepliedLine } from "./Came";
 import { ChatRail, FROM, listed, marksOf, NavPill, reveal, yoursIn } from "./ChatNav";
 import { ComposerInput, type ComposerBox } from "./ComposerInput";
 import { halt, rising } from "./glide";
+import { useEvenPace, useFadeIn } from "./pace";
 import { clock, sent, whole } from "./time";
 import { Half, TABS } from "./Half";
 import { countOf, doneOf, Progress, ProgressLine } from "../issues/Progress";
@@ -557,7 +558,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     if (r.kind === "you" && saidOf(r.item.text ?? "")) return <div key={r.item.key} className="you" data-at={r.item.key}><YourComments said={saidOf(r.item.text ?? "")!} slug={slug} /></div>;
     if (r.kind === "answers") return <ClaudeAnswers key={r.key} threads={r.threads} at={r.at} slug={slug!} />;
     if (r.kind === "you") return <You key={r.item.key} at={r.item.key} text={r.item.text ?? ""} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at} />;
-    if (r.kind === "text") return <Reply key={r.item.key} at={r.item.key} text={r.item.text ?? ""} when={r.item.at} session={s.id} />;
+    if (r.kind === "text") return <Reply key={r.item.key} at={r.item.key} msg={r.item.msg} text={r.item.text ?? ""} when={r.item.at} session={s.id} />;
     if (r.kind === "came") return <CameCard key={r.item.key} came={r.item.came!} at={r.item.at} reply={(thread) => replyTo(s.id, thread)} />;
     if (r.kind === "replied") return <RepliedLine key={r.key} reply={r.reply} />;
     if (r.kind === "sent") return <Sent key={r.key} at={r.key} page={page} section={r.section} latest={n === latest[r.section]} />;
@@ -578,7 +579,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
   const coming = [
     ...s.pending.slice(0, starts).map(you),
     ...(liveSteps.length > 0 && !(tail && last?.kind === "steps") ? [<Steps key="live-steps" s={s} items={[]} running={liveSteps} live details={details} />] : []),
-    ...liveText.map((b) => <Reply key={`${b.msg}:${b.index}`} text={b.text} streaming />),
+    ...liveText.map((b) => <Reply key={`${b.msg}:${b.index}`} msg={b.msg} text={b.text} streaming />),
     ...s.pending.slice(starts).map(you),
     ...(s.working && !liveText.length && !s.asks.length ? [<Working key="working" since={s.since} status={s.status} />] : []),
   ];
@@ -723,38 +724,16 @@ function You({ at, text, thumbs, files, when, queued, lost, onSend, onSendNow }:
 }
 
 // A reply, marked with where it is (at), with its time (when) and Copy under it once it has all its words.
-const Reply = function Reply({ at, text: all, when, session, streaming = false }: { at?: string; text: string; when?: number; session?: string; streaming?: boolean }) {
+// msg is the reply's message id, by which its landed Reply carries on the streaming one's fade (pace.ts).
+const Reply = function Reply({ at, msg, text: all, when, session, streaming = false }: { at?: string; msg?: string; text: string; when?: number; session?: string; streaming?: boolean }) {
   const text = useEvenPace(all, streaming);
   // Its pictures once it has all its words, which the transcript then holds for the server to check (markdown.ts).
   const html = useMemo(() => markdown(text, streaming ? undefined : session), [text, streaming, session]);
-  const body = <div className={`reply body${streaming ? " streaming" : ""}`} data-at={at} dangerouslySetInnerHTML={{ __html: html }} />;
+  const el = useRef<HTMLDivElement>(null);
+  useFadeIn(el, html, msg, streaming);
+  const body = <div ref={el} className={`reply body${streaming ? " streaming" : ""}`} data-at={at} dangerouslySetInnerHTML={{ __html: html }} />;
   return streaming ? body : <div className="said">{body}<CopyMessage text={text} when={when} /></div>;
 };
-
-// A streaming reply's words come in bursts. Shown as they came, the reply jumps a chunk at a time; claude.ai shows
-// them at an even pace instead. Each frame shows a share of what has come and is not shown yet, so the pace follows
-// how fast the words come and stays a little behind them. A reply already part way when the chat opens shows what it
-// has at once. With reduce motion on, the words show as they come.
-const PACE_LAG = 200; // ms the shown words trail the words come
-
-function useEvenPace(text: string, on: boolean): string {
-  const [shown, setShown] = useState(text.length);
-  const length = useRef(text.length);
-  length.current = text.length;
-  useEffect(() => {
-    if (!on || still.matches) return;
-    let x = length.current, at = performance.now(), frame = 0;
-    const step = (now: number) => {
-      x = Math.min(length.current, x + ((length.current - x) * (now - at)) / PACE_LAG);
-      at = now;
-      setShown(Math.ceil(x));
-      frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [on]);
-  return on && !still.matches ? text.slice(0, shown) : text;
-}
 
 // A message's Copy, as claude.ai's (measured 1 Nov): a quiet 24px icon under it that puts its text on the clipboard,
 // a reply's as its Markdown, and shows a tick for 2 s. It shows while the mouse is on the message, in room kept for it,
