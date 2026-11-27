@@ -21,11 +21,6 @@ export interface Runs {
   effort: string; // "" when it sends none
 }
 
-interface Pick {
-  model?: string;
-  effort?: "low" | "medium" | "high" | "xhigh" | "max";
-}
-
 // "message" carries an SDK message, "moved" says the session's model, effort or context changed, and the rest are what
 // the chat draws as they stand (streamed.ts, and "working").
 export type Event = { type: string; message?: SDKMessage } & Record<string, unknown>;
@@ -66,10 +61,6 @@ export function watch(id: string, w: Watcher): () => void {
 const tell = (id: string, { working, prompted, replied, ended }: Session, open = true) =>
   turns.own({ id, open, working, asks: 0, prompted, replied, ended });
 
-// The model and effort a session with no process starts on: what it ran on as it was closed idle, which a resume alone
-// would not keep. From then on Claude Code holds them.
-const picked = new Map<string, Pick>();
-
 // Claude Code writes an API error as a reply of its own, from no model.
 const modelOf = (messages: { type: string; message: unknown }[]) =>
   messages.map((m) => (m.type === "assistant" ? (m.message as { model?: string })?.model : undefined)).findLast((model) => model && model !== "<synthetic>");
@@ -79,14 +70,11 @@ const modelOf = (messages: { type: string; message: unknown }[]) =>
 export async function runs(id: string): Promise<Runs> {
   const now = (await running.get(id))?.runs;
   if (now) return { ...(await describe(now.model)), effort: now.effort ?? "" };
-  const pick = picked.get(id) ?? {};
-  const told = await describe(pick.model ?? modelOf(await getSessionMessages(id)));
-  return { ...told, effort: told.efforts.length ? pick.effort ?? told.effort : "" };
+  return describe(modelOf(await getSessionMessages(id)));
 }
 
 async function look(id: string, s: Session) {
   s.runs = await applied(s.q);
-  picked.delete(id);
   emit(id, { type: "moved" });
 }
 
@@ -199,7 +187,7 @@ async function* messages(id: string, s: Session): AsyncGenerator<SDKUserMessage>
 async function start(id: string): Promise<Session> {
   // A session that ran before resumes in its folder; a new one starts in the home folder, as a terminal does.
   const before = await getSessionInfo(id), cwd = await folderOf(id);
-  const { model, effort } = picked.get(id) ?? {}, claude = which("claude");
+  const claude = which("claude");
   const s: Session = { q: null as unknown as Query, inbox: [], wake: null, working: false, since: Date.now(), heard: Date.now(), prompted: null, replied: null, ended: null, closing: false, runs: null, moving: null, ...streamed.nothing() };
   s.q = query({
     prompt: messages(id, s),
@@ -209,9 +197,6 @@ async function start(id: string): Promise<Session> {
       // Left out, the SDK gives Claude a bare prompt rather than Claude Code's.
       systemPrompt: { type: "preset", preset: "claude_code" },
       includePartialMessages: true,
-      // Only what the user picked: an effort passed stays through every change of model, as one picked does.
-      ...(model && { model }),
-      ...(effort && { effort }),
       // The user's own, rather than the one the SDK comes with, so that the models are those the chip lists (models.ts).
       ...(claude && { pathToClaudeCodeExecutable: claude }),
     },
@@ -226,7 +211,6 @@ async function start(id: string): Promise<Session> {
 function closeIdle(id: string, s: Session) {
   if (s.closing || s.working || s.moving || s.tasks.size || Date.now() - s.heard <= IDLE_CLOSE) return;
   s.closing = true;
-  if (s.runs) picked.set(id, { model: s.runs.model, ...(s.runs.effort && { effort: s.runs.effort }) });
   s.q.close();
 }
 
