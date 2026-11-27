@@ -16,7 +16,8 @@ import { datePicker } from "../ui/datepicker";
 import { CHATS_ICON, fieldIcon, GLYPH, INBOX_ICON, ISSUES_ICON } from "../ui/icons";
 import { openIssue } from "../frame/open";
 
-export interface Action { id: string; icon: ReactNode; label: string; hint?: string; run: () => unknown }
+// `also`: the other words it answers to, as Linear's and Raycast's do ("create" finds New issue).
+export interface Action { id: string; icon: ReactNode; label: string; also?: string; hint?: string; run: () => unknown }
 export type Subject = { kind: "issue"; slug: string; title: string } | { kind: "chat"; session: string; title: string };
 
 // What the box acts on as it opens, as Linear's: the issue row in focus, else the open issue, else the chat open on
@@ -50,17 +51,17 @@ function issueActions(slug: string): Action[] {
   const session = issues.sessionOf(slug);
   const here = (document.querySelector(".issue") as HTMLElement | null)?.dataset.slug ?? null;
   return [
-    { id: "status", icon: fieldIcon("state", i.state), label: "Change status…", hint: "S", run: () => fieldMenu(slug, "state", i.state, inBox(fieldIcon("state", i.state))) },
+    { id: "status", icon: fieldIcon("state", i.state), label: "Change status…", also: "state move", hint: "S", run: () => fieldMenu(slug, "state", i.state, inBox(fieldIcon("state", i.state))) },
     { id: "priority", icon: fieldIcon("priority", i.priority), label: "Change priority…", hint: "P", run: () => fieldMenu(slug, "priority", i.priority, inBox(fieldIcon("priority", i.priority))) },
-    { id: "labels", icon: GLYPH.label, label: "Change labels…", run: () => labelMenu([slug], inBox(GLYPH.label)) },
-    { id: "due", icon: GLYPH.calendar, label: "Set due date…", hint: "⇧ D",
+    { id: "labels", icon: GLYPH.label, label: "Change labels…", also: "tags", run: () => labelMenu([slug], inBox(GLYPH.label)) },
+    { id: "due", icon: GLYPH.calendar, label: "Set due date…", also: "deadline remind", hint: "⇧ D",
       run: () => datePicker({ ...where(), title: "Due date", current: i.due, kinds: ["day"], set: (t) => setField(slug, "due", t ?? "") }) },
     { id: "parent", icon: GLYPH.parent, label: "Set parent…", run: () => parentPicker(i.parent, slug, inBox(GLYPH.parent), (to) => { if (to !== (i.parent || "")) setField(slug, "parent", to); }) },
-    { id: "sub", icon: GLYPH.plus, label: "Add sub-issue", run: () => ui.openCreator({ parent: slug, parentTitle: i.title }) },
-    ...(session ? [{ id: "chat", icon: GLYPH.chat, label: "Open chat", hint: "I", run: () => openSession(session, slug) }] : []),
-    { id: "link", icon: GLYPH.link, label: "Copy link", run: () => copy(`${location.origin}/issue/${slug}`, "Link copied") },
+    { id: "sub", icon: GLYPH.plus, label: "Add sub-issue", also: "create child", run: () => ui.openCreator({ parent: slug, parentTitle: i.title }) },
+    ...(session ? [{ id: "chat", icon: GLYPH.chat, label: "Open chat", also: "session", hint: "I", run: () => openSession(session, slug) }] : []),
+    { id: "link", icon: GLYPH.link, label: "Copy link", also: "url share", run: () => copy(`${location.origin}/issue/${slug}`, "Link copied") },
     { id: "id", icon: GLYPH.id, label: "Copy ID", run: () => copy(slug, "ID copied") },
-    { id: "delete", icon: GLYPH.trash, label: "Delete issue", hint: "Ctrl ⌫", run: () => remove(slug, here) },
+    { id: "delete", icon: GLYPH.trash, label: "Delete issue", also: "remove trash", hint: "Ctrl ⌫", run: () => remove(slug, here) },
   ];
 }
 
@@ -72,7 +73,7 @@ function chatSubjectActions(session: string): Action[] {
   return [
     { id: "pin", icon: GLYPH.pin, label: pinned ? "Unpin chat" : "Pin chat", hint: "P", run: pin },
     ...(rename ? [{ id: "rename", icon: GLYPH.pencil, label: "Rename chat…", hint: "R", run: () => rename(inBox(GLYPH.pencil)) }] : []),
-    ...(drop ? [{ id: "delete", icon: GLYPH.trash, label: "Delete chat", hint: "Del", run: drop }] : []),
+    ...(drop ? [{ id: "delete", icon: GLYPH.trash, label: "Delete chat", also: "remove trash", hint: "Del", run: drop }] : []),
   ];
 }
 
@@ -82,22 +83,23 @@ export const subjectActions = (s: Subject | null): Action[] =>
 // The app's own, each with the key it stands in for (frame/Frame.tsx's keydown).
 export function appActions(): Action[] {
   return [
-    { id: "new-chat", icon: GLYPH.chat, label: "New chat", hint: "Ctrl ⇧ O", run: () => newSession() },
-    { id: "new-issue", icon: GLYPH.pencil, label: "New issue", hint: "C", run: () => ui.openCreator() },
-    { id: "open-issue", icon: GLYPH.circle, label: "Open issue…", hint: "O then I", run: openIssue },
+    { id: "new-chat", icon: GLYPH.chat, label: "New chat", also: "create add start session", hint: "Ctrl ⇧ O", run: () => newSession() },
+    { id: "new-issue", icon: GLYPH.pencil, label: "New issue", also: "create add file task ticket", hint: "C", run: () => ui.openCreator() },
+    { id: "open-issue", icon: GLYPH.circle, label: "Open issue…", also: "find jump", hint: "O then I", run: openIssue },
     { id: "go-inbox", icon: INBOX_ICON, label: "Go to inbox", hint: "G then I", run: () => go("/inbox") },
     { id: "go-issues", icon: ISSUES_ICON, label: "Go to issues", hint: "G then E", run: () => go("/issues") },
     { id: "go-chats", icon: CHATS_ICON, label: "Go to chats", hint: "G then C", run: () => go("/chats") },
-    { id: "settings", icon: GLYPH.sliders, label: "Open settings", hint: "Ctrl ,", run: () => go("/settings") },
-    { id: "keys", icon: GLYPH.keys, label: "Keyboard shortcuts", hint: "Ctrl /", run: () => ui.setKeys(true) },
+    { id: "settings", icon: GLYPH.sliders, label: "Open settings", also: "preferences config", hint: "Ctrl ,", run: () => go("/settings") },
+    { id: "keys", icon: GLYPH.keys, label: "Keyboard shortcuts", also: "keys hotkeys keybindings help", hint: "Ctrl /", run: () => ui.setKeys(true) },
   ];
 }
 
-// The actions holding every word typed, as Linear's: those whose name starts with what is typed first.
+// The actions holding every word typed, in their name or the words they also answer to, as Linear's: those whose
+// name starts with what is typed first.
 export function matching(actions: Action[], query: string): Action[] {
   const phrase = fold(query).trim(), words = phrase.split(/\s+/).filter(Boolean);
   if (!words.length) return actions;
-  const name = (a: Action) => fold(a.label);
-  return actions.filter((a) => words.every((w) => name(a).includes(w)))
+  const name = (a: Action) => fold(a.label), all = (a: Action) => `${name(a)} ${fold(a.also ?? "")}`;
+  return actions.filter((a) => words.every((w) => all(a).includes(w)))
     .sort((a, b) => Number(!name(a).startsWith(phrase)) - Number(!name(b).startsWith(phrase)));
 }
