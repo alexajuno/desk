@@ -723,12 +723,38 @@ function You({ at, text, thumbs, files, when, queued, lost, onSend, onSendNow }:
 }
 
 // A reply, marked with where it is (at), with its time (when) and Copy under it once it has all its words.
-const Reply = function Reply({ at, text, when, session, streaming = false }: { at?: string; text: string; when?: number; session?: string; streaming?: boolean }) {
+const Reply = function Reply({ at, text: all, when, session, streaming = false }: { at?: string; text: string; when?: number; session?: string; streaming?: boolean }) {
+  const text = useEvenPace(all, streaming);
   // Its pictures once it has all its words, which the transcript then holds for the server to check (markdown.ts).
   const html = useMemo(() => markdown(text, streaming ? undefined : session), [text, streaming, session]);
   const body = <div className={`reply body${streaming ? " streaming" : ""}`} data-at={at} dangerouslySetInnerHTML={{ __html: html }} />;
   return streaming ? body : <div className="said">{body}<CopyMessage text={text} when={when} /></div>;
 };
+
+// A streaming reply's words come in bursts. Shown as they came, the reply jumps a chunk at a time; claude.ai shows
+// them at an even pace instead. Each frame shows a share of what has come and is not shown yet, so the pace follows
+// how fast the words come and stays a little behind them. A reply already part way when the chat opens shows what it
+// has at once. With reduce motion on, the words show as they come.
+const PACE_LAG = 200; // ms the shown words trail the words come
+
+function useEvenPace(text: string, on: boolean): string {
+  const [shown, setShown] = useState(text.length);
+  const length = useRef(text.length);
+  length.current = text.length;
+  useEffect(() => {
+    if (!on || still.matches) return;
+    let x = length.current, at = performance.now(), frame = 0;
+    const step = (now: number) => {
+      x = Math.min(length.current, x + ((length.current - x) * (now - at)) / PACE_LAG);
+      at = now;
+      setShown(Math.ceil(x));
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [on]);
+  return on && !still.matches ? text.slice(0, shown) : text;
+}
 
 // A message's Copy, as claude.ai's (measured 1 Nov): a quiet 24px icon under it that puts its text on the clipboard,
 // a reply's as its Markdown, and shows a tick for 2 s. It shows while the mouse is on the message, in room kept for it,
