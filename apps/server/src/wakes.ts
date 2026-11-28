@@ -8,8 +8,8 @@
 //   2. Each minute, desk gives each chat the new messages of one of its threads, as one message in a <desk-thread wake>
 //      block, which the chat draws as the card of what came (transcript.ts). A chat at work, or asking the user
 //      something, is left until its turn ends; what comes meanwhile joins the wake.
-//   3. The chat ends that turn on POST /api/wakes/<id> with its verdict, in place of the call that sets the issue's
-//      state; a turn that ends with none counts as later, the firewall's own rule when torn (prompts.ts, WAKE).
+//   3. The chat may end that turn on POST /api/wakes/<id> with its verdict, as the desk skill's threads.md says; a turn
+//      that ends with none counts as later, the firewall's own rule when torn.
 //
 // A thread's message is not the user's: the host counts no message in a <…> block as their prompt (host.ts, said), so
 // the user's last look, and the issue's state (pages.ts, advance) stay where they were, and the chat's
@@ -27,7 +27,6 @@
 import { randomBytes } from "node:crypto";
 import * as agents from "./agents.ts";
 import * as chats from "./chats.ts";
-import { PORT } from "./config.ts";
 import { sql } from "./db.ts";
 import * as gate from "./gate.ts";
 import * as store from "./issues.ts";
@@ -65,7 +64,6 @@ export interface Wake {
 const EVERY = 60_000; // the firewall's own beat: what came in a minute is one wake
 const LAST = 30; // messages a wake carries at most, as after a weekend's read-back; the chat reads the rest itself
 const STALL = 15 * 60; // seconds an open wake waits for a turn that never came, as when its host went, before it counts as later
-const BASE = `http://127.0.0.1:${PORT}`;
 
 const latest = new Map<string, Wake>(); // each session's newest wake
 const num = (v: unknown) => (v == null ? null : Number(v));
@@ -96,7 +94,7 @@ export async function answeredAt(ids: string[]): Promise<Map<string, number>> {
 // Whether the session's turn is a thread's: its last message a wake, with no word from the user since. Claude drafts a
 // reply to a thread only when the user asks for one ("a lot of messages i have to react and reply within the chat. AI
 // response is not a good choice", the user, 3 Nov), so desk refuses a draft in such a turn, holding the rule without
-// trusting the prompt (app.ts, PUT /api/threads/<id>/draft).
+// trusting the skill (app.ts, PUT /api/threads/<id>/draft).
 export function inWake(session: string): boolean {
   const w = latest.get(session);
   return Boolean(w && !w.error && w.at > (turns.prompted(session) ?? 0));
@@ -172,10 +170,7 @@ async function wake(chat: chats.Chat, carried: notices.Notice[]) {
   const message = fill(WAKE, {
     id: thread, wake: id, count: carried.length === 1 ? "A new message" : `${carried.length} new messages`, kind: threads.kindOf(newest),
     where: threads.WHERE[newest.source], link: newest.link || "none kept",
-    design: newest.source === "jira" ? " The exception is this ticket, the design this issue's work is built from: when a change to its description, summary or a comment changes what the work should do, update the code and the plan to match at once, as the repo's rules allow, and say what you changed; a status move, or a comment that changes nothing, is noted." : "",
-    call: `curl -s "${BASE}/api/wakes/${id}" --json '{"verdict": "now", "why": "<one line>"}'`,
-    read: `curl -s "${BASE}/api/threads/${encodeURIComponent(thread)}"`,
-    thread: (left ? `(${left} earlier ones left out: read the thread whole for them)\n\n` : "") + threads.asText(shown),
+    thread: (left ? `(${left} earlier ones left out)\n\n` : "") + threads.asText(shown),
   });
   try {
     await agents.tell(chat.session, message);

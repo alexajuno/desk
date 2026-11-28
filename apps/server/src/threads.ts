@@ -12,7 +12,7 @@
 import * as chats from "./chats.ts";
 import * as github from "./github.ts";
 import * as jira from "./jira.ts";
-import { CONNECT, PORT } from "./config.ts";
+import { CONNECT } from "./config.ts";
 import { HttpError } from "./httperror.ts";
 import type * as inbox from "./inbox.ts";
 import * as mail from "./mail.ts";
@@ -27,7 +27,6 @@ export interface Said {
   text: string;
 }
 
-const BASE = `http://127.0.0.1:${PORT}`;
 export const IS = /^(slack|mail|jira|github):[\w.:-]+$/;
 
 // Where each kind of thread lives, as the chat's messages name it.
@@ -86,11 +85,7 @@ export async function startChat(thread: string, text: string): Promise<chats.Cha
   const judged = [...shown].reverse().find((n) => n.verdict === "now") ?? [...shown].reverse().find((n) => n.verdict === "later");
   const message = fill(ON_THREAD, {
     text: text.trim(), id: thread, kind: kindOf(newest), verdict: judged?.verdict ?? "later", why: judged?.why || "no reason given",
-    where: WHERE[newest.source], link: newest.link || "none kept", read: `curl -s "${BASE}/api/threads/${encodeURIComponent(thread)}"`,
-    draft: `curl -s "${BASE}/api/threads/${encodeURIComponent(thread)}/draft" -X PUT --data-binary @<the file>`,
-    markup: newest.source === "mail" ? "the mail's plain text, its greeting and sign-off too" : "Slack's markup: *bold*, _italic_, <url|text> for a link, and a person as @ and their name as the thread shows it",
-    whom: newest.source === "mail" ? "from their Gmail to the thread's last sender, under its subject with Re:" : newest.place === "DM" || newest.place.startsWith("group DM") ? "as them, in the DM" : "as them, in the thread",
-    thread: asText(await whole(thread)),
+    where: WHERE[newest.source], link: newest.link || "none kept", thread: asText(await whole(thread)),
   });
   return chats.onThread(thread, titleOf(newest), message);
 }

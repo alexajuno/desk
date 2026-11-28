@@ -238,7 +238,7 @@ export function routes(app: FastifyInstance) {
     if (chat && i.state === "running" && !isDir(agents.workdir(i)))
       throw new HttpError(422, `${i.folder} is no folder: find the issue's with /api/folders?q=<name>.`);
     if (chat) {
-      await chats.bind(chat, i, baseOf(req)); // the issue and its chat, as one write
+      await chats.bind(chat, i); // the issue and its chat, as one write
     } else await store.save(i);
     return reply.code(201).send(asJson(i, true));
   });
@@ -257,7 +257,7 @@ export function routes(app: FastifyInstance) {
     await applyLands(i, req.body);
     const closed = await store.save(i);
     const chat = accepted ? chats.found(chats.sessionOfIssue(i.slug) ?? "") : null; // by its new slug, after a rename
-    if (chat) await chats.bind(chat, i, baseOf(req));
+    if (chat) await chats.bind(chat, i);
     return { ...asJson(i, true), ...(closed.length ? { closed } : {}) };
   });
 
@@ -301,12 +301,12 @@ export function routes(app: FastifyInstance) {
   });
 
   // A session asks to move into another folder, so that Claude Code loads what it loads from there (bin/move, which prints
-  // says for Claude to follow).
+  // says).
   app.post("/api/sessions/:slug/move", async (req: Req) => {
     const id = req.params.slug, typed = str(((req.body ?? {}) as Record<string, unknown>).folder).trim();
     const folder = resolve(expand(typed));
     if (!typed || !isDir(folder)) throw new HttpError(422, `No folder ${typed}. Find one with GET /api/folders?q=<name>.`);
-    const says = `desk moves this chat into ${folder} as this turn ends, and tells you to carry on there. End your turn now, in one line.`;
+    const says = `desk moves this chat into ${folder} once this turn ends: its next message resumes it there.`;
     if (harness.holds(id)) {
       if (chats.same(folder, await harness.folderOf(id))) return { says: `This chat runs in ${folder} already.` };
       try {
@@ -320,7 +320,7 @@ export function routes(app: FastifyInstance) {
     if (!chat) throw new HttpError(404, "desk runs no such session.");
     if (chats.same(folder, chats.runsIn(chat))) return { says: `This chat runs in ${folder} already.` };
     if ((await hosted.sessions()).find((h) => h.id === id)?.tasks) throw new HttpError(409, "A task still runs in the background.");
-    await chats.moveTo(chat, typed, baseOf(req));
+    await chats.moveTo(chat, typed);
     return { says };
   });
 
@@ -355,26 +355,21 @@ export function routes(app: FastifyInstance) {
     }
   });
 
-  // Write the plan, when one comes, into the issue, then start its session on it: the one it already has, which goes on
-  // as if the user had said go in its chat, or a new one. With neither a plan nor a session, a new session works out
-  // its own first move, from the agent chat's talk when one is named.
+  // Write the plan, when one comes, into the issue, then start its session on it: the one it already has, told go as the
+  // user would in its chat, or a new one, on the issue.
   app.post("/api/issues/:slug/start", async (req: Req) => {
     const slug = req.params.slug, i = await loadIssue(slug);
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const plan = str(body.plan), chat = str(body.chat), had = chats.sessionOfIssue(slug);
+    const plan = str(body.plan), had = chats.sessionOfIssue(slug);
     if (!(i.state === "backlog" || (i.state === "waiting" && !had) || (i.state === "running" && had)))
       throw new HttpError(409, `${slug} is ${i.state}; only a backlog issue, a waiting one with no session, or one in progress that its session has only planned, can start.`);
     if (plan.trim()) {
       store.setSection(i, "Plan", plan);
       await store.save(i);
     }
-    const planning = !store.hasPlan(i) && !had;
-    const folder = store.folder(slug);
     try {
-      if (planning && chats.exists(chat)) await agents.planFromChat(i, folder, chats.transcript(chat));
-      else if (planning) await agents.start(i, folder);
-      else if (had) await agents.go(i, folder);
-      else await agents.runPlan(i, folder);
+      if (had) await agents.go(i);
+      else await agents.start(i);
     } catch (error) {
       if (error instanceof agents.TrustError)
         throw new HttpError(409, `Workspace not trusted. The plan is saved; tell the user to open /issue/${slug} and press Trust folder, then start again.`);

@@ -64,7 +64,7 @@ interface Meta {
   issue: { slug: string; title: string; state: string } | null;
   chat: boolean;
   agent: string | null; // the agent a chat is with
-  bare: boolean; // a chat with no agent and no desk prompt (chats.ts)
+  bare: boolean; // a Chat: no agent, and no issue to file (chats.ts)
   picked: boolean; // a new chat's folder, picked in its composer (chats.ts, startIn)
   runs: models.Shown & { fresh: boolean; picking: boolean }; // the model and effort, for the composer's chip; fresh: the first message can still pick them (chats.ts, canPick); picking: it will (picksFirst)
   usage: ReturnType<typeof models.outright>; // the context, the 5 hours and the week, shown outright in the composer

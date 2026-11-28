@@ -15,7 +15,7 @@ Claude Code loads a project's instructions from the folder its process starts in
    ~/projects/desk/bin/move ~/projects/<name>
    ```
 
-4. Do what it prints. When desk moves the session, end the turn in one line saying where you are going. desk then tells you that you have moved: carry on there, without repeating what you already did. When it prints a command for the user instead, the session runs in a terminal: give them that command and stop.
+4. Do what it prints. When desk moves the session, end the turn in one line saying where you are going: the user's next message resumes the conversation there, and you carry on, without repeating what you already did. When it prints a command for the user instead, the session runs in a terminal: give them that command and stop.
 
 Once moved, what the last folder's CLAUDE.md and rules said is still in the conversation. Where the two differ, follow the new folder's.
 

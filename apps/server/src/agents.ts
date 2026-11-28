@@ -1,22 +1,19 @@
 // The one Claude Code session bound to an issue, from its plan to its landing (ported from desk/agents.py, which said
 // how each step works and what was checked on Claude Code 2.1.285 and 2.1.300).
 //
-//   Start      a session in the session host (host.ts), in the issue's folder: the repo's own rules say where the
-//              session works. The session judges how much plan the issue needs, and lists its steps.
-//   "go"       said in its panel, when it talked first: the same session carries out the plan.
-//   Report     its last step's report hands the work over, with the steps that land it.
-//   Approve    the same session lands the work by the repo's rules: desk sends it the message, which waits its turn
-//              when the session is working.
+//   Start      a session in the session host (host.ts), in the issue's folder, on the issue's text.
+//   "go"       said in its panel, or by a call to /start once it has a chat.
+//   Report     its last report hands the work over, with the steps that land it.
+//   Approve    desk runs those steps; one that fails goes to the session, as its output.
 //
 // A session from before the host, still in Claude Code's background daemon, moves into the host with its next message.
 import { existsSync, readFileSync, renameSync, statSync, chmodSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { HOME, PORT } from "./config.ts";
-import * as store from "./issues.ts";
 import type { Issue } from "./issues.ts";
 import * as hosted from "./hosted.ts";
 import { run, sleep, which } from "./proc.ts";
-import { fill, FIRST, GO_FIRST, GO_PROMPT, ON_ISSUE, PLAN_OF, STEPS_FAILED, TOLD, working } from "./prompts.ts";
+import { fill, ON_ISSUE, STEPS_FAILED } from "./prompts.ts";
 
 export async function git(cwd: string, ...args: string[]): Promise<string | null> {
   try {
@@ -110,10 +107,6 @@ export function status(row: Row): string {
   return row.pid ? "idle" : "stopped";
 }
 
-// What a session's prompt names: the issue, its folder, its drafts, and the address it tells desk its turn's end at.
-const paths = (i: Issue, folder: string) => ({ title: i.title, dir: folder, drafts: store.drafts(i.slug),
-  slug: i.slug, base: `http://127.0.0.1:${PORT}` });
-
 // Claude Code refused to start a session because nobody accepted its trust prompt in the folder. The host runs
 // Claude Code headless, which asks no trust, so only a page's Trust folder press still meets it.
 export class TrustError extends Error {}
@@ -146,21 +139,11 @@ async function newSession(i: Issue, message: string): Promise<string> {
   return (await chats.onIssue(i, message)).session;
 }
 
-// The chat's first message: it judges how much plan the issue needs and lists its steps. chat is the agent chat it came
-// from, if any.
-const firstPrompt = (i: Issue, folder: string, chat = "") =>
-  fill(ON_ISSUE, { ...paths(i, folder), told: chat ? fill(TOLD, { chat }) : "", todo: FIRST });
+// The issue as its chat's first message gives it.
+export const issueText = (i: Issue) => fill(ON_ISSUE, { title: i.title, base: `http://127.0.0.1:${PORT}`, slug: i.slug, body: i.body.trim() });
 
-// Start: the issue's chat works out its own first move; its session id.
-export const start = (i: Issue, folder: string) => newSession(i, firstPrompt(i, folder));
-const goPrompt = (i: Issue, folder: string) => fill(GO_PROMPT, { ...paths(i, folder), working: working(paths(i, folder)) });
-// Start the issue's chat straight on its written plan; its session id.
-export const runPlan = (i: Issue, folder: string) => {
-  const p = paths(i, folder);
-  return newSession(i, fill(ON_ISSUE, { ...p, told: "", todo: `${GO_FIRST} ${fill(PLAN_OF, p)}` }));
-};
-// Start the issue's chat from the agent chat's talk.
-export const planFromChat = (i: Issue, folder: string, chat: string) => newSession(i, firstPrompt(i, folder, chat));
+// Start: the issue's chat, on the issue; its session id.
+export const start = (i: Issue) => newSession(i, issueText(i));
 // The session of the issue's chat, which takes the issue's messages: an issue holds none of its own since 29 Oct.
 async function chatOf(i: Issue): Promise<string> {
   const session = (await import("./chats.ts")).sessionOfIssue(i.slug);
@@ -168,10 +151,10 @@ async function chatOf(i: Issue): Promise<string> {
   return session;
 }
 
-// The desk agent starts an issue that already has a chat: the same chat carries out the plan.
-export const go = async (i: Issue, folder: string) => tell(await chatOf(i), goPrompt(i, folder));
-// Approve ran the steps the chat gave, and one failed: the chat lands the work itself, from there.
-export const landFailed = async (i: Issue, folder: string, ran: string) => tell(await chatOf(i), fill(STEPS_FAILED, { ...paths(i, folder), ran }));
+// An issue that already has a chat starts again: its chat is told go, as the user would tell it.
+export const go = async (i: Issue) => tell(await chatOf(i), "go");
+// Approve ran the steps the chat gave, and one failed: the chat gets how each went.
+export const landFailed = async (i: Issue, ran: string) => tell(await chatOf(i), fill(STEPS_FAILED, { ran }));
 // Give the issue's chat one message, as the user would.
 export const say = async (i: Issue, message: string) => tell(await chatOf(i), message);
 

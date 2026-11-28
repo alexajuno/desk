@@ -14,9 +14,9 @@ export interface Agent {
   description: string; // its first sentence, for the composer's list
   model?: string; // none for "inherit"
   effort?: Effort; // which `claude --agent` leaves out, so desk passes it, as bin/coach does
-  // How a turn the user did not ask for reaches the Inbox, by `desk-inbox` in its front matter: none, never; needs,
-  // only when the turn says it needs the user; all of them otherwise. "as a founder, i could only sometimes get down and see a small part of it" (12 Nov).
-  inbox?: "none" | "needs";
+  // Whether a turn the user did not ask for reaches the Inbox, by `desk-inbox` in its front matter: none, never; all of
+  // them otherwise. "as a founder, i could only sometimes get down and see a small part of it" (12 Nov).
+  inbox?: "none";
 }
 
 // Each file as last read, by when it last changed: the Inbox asks for the agent of each of hundreds of chats on every
@@ -59,7 +59,7 @@ function parse(file: string, path: string): Agent | null {
   const description = String(meta.description ?? "").split(/(?<=\.)\s/)[0];
   const model = typeof meta.model === "string" && meta.model !== "inherit" ? meta.model : undefined;
   const effort = EFFORTS.find((e) => e === meta.effort);
-  const inbox = meta["desk-inbox"] === "none" || meta["desk-inbox"] === "needs" ? meta["desk-inbox"] : undefined;
+  const inbox = meta["desk-inbox"] === "none" ? "none" : undefined;
   return { name, description, ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(inbox ? { inbox } : {}) };
 }
 

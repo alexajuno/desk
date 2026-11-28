@@ -1,7 +1,7 @@
 // Landing approved work (ported from desk/land.py, whose docstring, in git history, tells the whole story).
 //
-// Approve runs the steps the issue's session gave with its last report (runSteps); a step that fails hands the work to
-// the session, which lands it as its repo's rules say. Until 15 Nov desk also merged for the sessions it started in a
+// Approve runs the steps the issue's session gave with its last report (runSteps); a step that fails goes to the session,
+// with its output. Until 15 Nov desk also merged for the sessions it started in a
 // worktree of its own (`claude -w`, before 15 Oct), and woke a session that gave no steps to land it: Approve now shows
 // only once the steps came (approvable). A branch is tested on a test desk of its own (pool.ts), never in the checkout
 // desk runs from, so nothing here switches a checkout off main.

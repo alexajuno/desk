@@ -198,8 +198,7 @@ export async function notifications(given: Map<string, Issue>, keep = ""): Promi
     else if (replied) {
       why = i ? replyWhy(i) : turns.prompted(h.session) ? "agent replied" : "agent wrote";
       waits = false;
-      // A turn a script's message started, of an agent whose news goes up its chain or that said it needs nothing of
-      // you, stays in its chat under Agents: "i can't afford to take a look at all agents" (the user, 12 Nov).
+      // A turn a script's message started, of an agent whose news goes up its chain, stays in its chat under Agents: "i can't afford to take a look at all agents" (the user, 12 Nov).
       if (why === "agent wrote" && h.chat && unasked(h.chat)) why = "";
     }
     const follows = h.chat ? chats.follows(h.chat, all) : [];
@@ -471,10 +470,7 @@ export async function drawOpenIssues() {
 }
 
 // Whether an agent's chat keeps out of the Inbox the turns nobody asked for (roster.ts, inbox).
-function unasked(chat: chats.Chat): boolean {
-  const inbox = chat.agent ? roster.find(chat.agent)?.inbox : undefined;
-  return inbox === "none" || (inbox === "needs" && Boolean(chat.noted));
-}
+const unasked = (chat: chats.Chat) => Boolean(chat.agent) && roster.find(chat.agent!)?.inbox === "none";
 
 // --- the pages ---------------------------------------------------------------------------------------------------------
 

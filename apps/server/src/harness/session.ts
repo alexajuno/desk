@@ -14,7 +14,6 @@ import { homedir } from "node:os";
 import * as db from "../db.ts";
 import { applied, describe, type Applied, type Context } from "../models.ts";
 import { which } from "../proc.ts";
-import { fill, MOVED } from "../prompts.ts";
 import * as streamed from "../streamed.ts";
 import { IDLE_CLOSE, tasksOf, type Streamed } from "../streamed.ts";
 import * as turns from "../turns.ts";
@@ -161,8 +160,7 @@ async function read(id: string, s: Session) {
     setWorking(id, s, false);
     tell(id, s, false);
     emit(id, { type: "tasks", tasks: [] }); // they ended with its process
-    if (s.moving) void arrive(id, s);
-    else if (s.closing && s.inbox.length) void resume(id, s);
+    if ((s.moving || s.closing) && s.inbox.length) void resume(id, s);
   }
 }
 
@@ -186,7 +184,7 @@ function closeIdle(id: string, s: Session) {
   s.q.close();
 }
 
-// Messages sent while the old process was closing go to a new one.
+// Messages sent while the old process was closing or moving go to a new one, in the folder it moved to.
 async function resume(id: string, s: Session) {
   if (!running.has(id)) running.set(id, start(id));
   const next = await running.get(id)!;
@@ -275,8 +273,7 @@ export const movedTo = async () =>
   new Map((await db.sql().query<{ session: string; folder: string }>("select session, folder from session_folders")).rows.map((r) => [r.session, r.folder]));
 
 // Claude Code loads a project's instructions only from the folder its process starts in, so a move ends the process
-// once its turn ends and resumes the same conversation in the new folder. Messages sent meanwhile wait for the process
-// there.
+// once its turn ends, and the next message resumes the same conversation in the new folder.
 export async function move(id: string, folder: string) {
   const s = await running.get(id);
   if (!s) throw new Error("Nothing here runs that session.");
@@ -286,12 +283,4 @@ export async function move(id: string, folder: string) {
     on conflict (session) do update set folder = excluded.folder`, [id, folder]));
   s.moving = folder;
   if (!s.working) s.q.close();
-}
-
-// Starts the process in the new folder by telling Claude it moved, then hands it the messages that waited.
-async function arrive(id: string, s: Session) {
-  await send(id, { text: fill(MOVED, { folder: s.moving!, issue: "" }) });
-  const there = await running.get(id);
-  there?.inbox.push(...s.inbox);
-  there?.wake?.();
 }

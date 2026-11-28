@@ -393,18 +393,6 @@ export async function create(): Promise<FastifyInstance> {
       throw error;
     }
   });
-  // An agent's word on the turn a script's message started: needs, an Inbox row; or not, none (chats.ts, noted).
-  app.post("/api/chats/:id/inbox", async (req: Req) => {
-    const body = (req.body ?? {}) as { needs?: unknown };
-    if (typeof body.needs !== "boolean") throw new HttpError(422, "needs is true or false");
-    try {
-      const chat = await chats.noted(req.params.id, body.needs);
-      return { chat: chat.id, says: body.needs ? "The turn goes to the user's Inbox." : "The turn stays in its chat, with no Inbox row." };
-    } catch (error) {
-      if (error instanceof chats.NoChat) throw new HttpError(404, error.message);
-      throw error;
-    }
-  });
   app.delete("/api/chats/:id/threads", async (req: Req) => {
     const thread = await threadOf(req, false);
     try {
@@ -663,14 +651,14 @@ export async function create(): Promise<FastifyInstance> {
 
   // --- the issue's one session
 
-  // Start: a chat starts on the issue, in its folder, and judges how much plan it needs (prompts.ts, JUDGE). Pressed on
+  // Start: a chat starts on the issue, in its folder. Pressed on
   // desk's page in a folder Claude Code does not trust yet, desk trusts it and starts again, so one press does it.
   app.post("/issue/:slug/start", async (req: Req, reply) => {
     const slug = req.params.slug, i = await store.load(slug);
     if (chats.sessionOfIssue(slug)) return back(reply, slug);
     try {
       try {
-        await agents.start(i, store.folder(slug));
+        await agents.start(i);
       } catch (error) {
         if (!(error instanceof agents.TrustError) || !fromPage(req)) throw error;
         try {
@@ -678,7 +666,7 @@ export async function create(): Promise<FastifyInstance> {
         } catch (failed) {
           return back(reply, slug, (failed as Error).message, true);
         }
-        await agents.start(i, store.folder(slug));
+        await agents.start(i);
       }
     } catch (error) {
       return back(reply, slug, (error as Error).message, error instanceof agents.TrustError);
@@ -700,18 +688,17 @@ export async function create(): Promise<FastifyInstance> {
     return back(reply, i.slug, `Trusted ${agents.workdir(i)}. Press Start again.`);
   });
 
-  // Approve, the gate, which shows once the issue's steps are all done and its session said how the work lands (land.ts,
+  // Approve, the gate, which shows once the issue's session said how the work lands (land.ts,
   // approvable): desk runs those steps itself, the ones you left ticked, and the issue is done with no turn of the
   // session's: "approve means just mark the issue done instead of another round of agent" (the user, 22 Oct). A step
-  // that fails wakes the session with its output, to land the work itself, such as by resolving a rebase onto main that
-  // conflicts. With nothing to land it is done at once. Either way, an issue with a sub-issue still open waits on it
+  // that fails goes to the session, with its output. With nothing to land it is done at once. Either way, an issue with a sub-issue still open waits on it
   // instead of Done (issues.ts, landedState). From the Inbox you stay in the Inbox: the next notification opens.
   app.post("/issue/:slug/approve", async (req: Req, reply) => {
     const slug = req.params.slug, i = await store.load(slug);
     const fromInbox = field(req, "src") === "inbox";
     const before = fromInbox ? (await pages.notifications(await store.loadAll(), slug)).map((n) => n.slug) : []; // with the one open
     const stay = (message: string | null = null, trust = false) => back(reply, slug, message, trust, fromInbox);
-    if (!land.approvable(i)) return stay("Approve waits until every step is done and the session said how the work lands.");
+    if (!land.approvable(i)) return stay("Approve waits until the session said how the work lands.");
     // A test desk runs no landing step and wakes no session to land it: either would land the work in the user's real
     // repos. The issue moves as Approve would move it, so the button can be tested.
     if (TEST) {
@@ -732,8 +719,8 @@ export async function create(): Promise<FastifyInstance> {
       message = `Landed: ${i.title}` + restart();
     } else if (chats.sessionOfIssue(slug)) {
       try {
-        await agents.landFailed(i, store.folder(slug), land.told(ran));
-        message = `A step failed, so the session lands it: ${i.title}` + restart();
+        await agents.landFailed(i, land.told(ran));
+        message = `A step failed, and its output went to the session: ${i.title}` + restart();
       } catch (error) {
         await store.move(i, { state: "running" });
         return stay(`A step failed, and ${(error as Error).message}` + restart());

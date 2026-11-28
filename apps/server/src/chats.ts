@@ -1,20 +1,20 @@
-// desk's agent (ported from desk/chats.py): a Claude Code session with desk's own skills, which files issues and works them itself,
-// in desk's session panel. It starts in DESK_DATA and reaches desk through curl to its API. Work on an issue
-// is done in the chat: the chat files its issue with its id or its session's (POST /api/issues), which makes the chat's session
-// the issue's session, and desk then moves the chat into the issue's folder, so that Claude Code loads that folder's
-// CLAUDE.md, rules, skills, agents and settings.
+// desk's chats (first ported from desk/chats.py): each a Claude Code session in desk's session panel, which desk gives
+// no prompt of its own, so it runs on the user's CLAUDE.md, rules and skills. A chat on an issue works it: one files its
+// issue with its id or its session's (POST /api/issues), which makes the chat's session the issue's session, and desk
+// then moves the chat into the issue's folder, so that Claude Code loads that folder's CLAUDE.md, rules, skills, agents
+// and settings.
 //
-// A chat may instead be one of the user's own agents' (roster.ts): it runs as that agent, from the home folder, with no
-// desk prompt, and files no issue. Or it may be bare, a Chat in the composer's chip: Claude Code as `claude` runs from
-// the home folder, with no agent and no desk prompt, and it files no issue either.
+// A chat may instead be one of the user's own agents' (roster.ts): it runs as that agent, from the home folder, and files
+// no issue. Or it may be bare, a Chat in the composer's chip: Claude Code as `claude` runs from the home folder, and it
+// files no issue either.
 //
 // A chat is a row of the chats table, which the app holds (db.ts): "you should find whatever represent state, should
 // be in db" (the user, 19 Oct). Until then it was a JSON file in DESK_DATA/chats/.
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, realpathSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { randomBytes, randomUUID } from "node:crypto";
 import * as agents from "./agents.ts";
-import { DATA_DIR, expand, HOME, PORT, REPO } from "./config.ts";
+import { DATA_DIR, expand, HOME } from "./config.ts";
 import * as db from "./db.ts";
 import type { Db } from "./db.ts";
 import * as hosted from "./hosted.ts";
@@ -22,16 +22,13 @@ import * as store from "./issues.ts";
 import type { Issue } from "./issues.ts";
 import * as models from "./models.ts";
 import * as pick from "./pick.ts";
-import { run, sleep } from "./proc.ts";
-import { fill, HANDED, HANDED_ON, HANDED_TODO, HANDED_TOLD, HANDED_WHERE, MOVED, MOVED_ISSUE, NOT_MOVED, ON_ISSUE, PROMPT, WINDOW_RULES, working } from "./prompts.ts";
+import { sleep } from "./proc.ts";
+import { fill, HANDED } from "./prompts.ts";
 import type { Agent } from "./roster.ts";
 import * as settings from "./settings.ts";
 import type { Effort } from "./settings.ts";
 import * as transcripts from "./transcript.ts";
 import * as turns from "./turns.ts";
-
-const SKILL = join(REPO, "skills", "desk", "SKILL.md");
-const SKILL_BASE = "http://127.0.0.1:8790"; // the address SKILL.md is written for; each chat swaps in its own
 
 export interface Chat {
   id: string;
@@ -44,7 +41,7 @@ export interface Chat {
   folder?: string;
   cwd?: string;
   agent?: string; // the agent the chat is with, by name; none for desk's own
-  bare?: boolean; // a Chat: no agent and no desk prompt
+  bare?: boolean; // a Chat: no agent, and no issue to file
   named?: string; // the title the user gave it, or its automation's, over Claude Code's
   from?: string; // the script whose message started it (push)
   automation?: string; // the automation whose run it was, by slug, while desk ran automations (until 11 Nov)
@@ -52,7 +49,6 @@ export interface Chat {
   unsubscribed?: string[]; // those of its threads whose new messages wait rather than wake it (setSubscribed)
   seen?: number; // when the user last opened it, in seconds; the sidebar's Chats sat in this order until 17 Nov. Until 19 Oct the Inbox's read, which its table keeps since (inbox.ts)
   deleted?: string; // when the user deleted it (remove)
-  noted?: number; // when its agent said, in seconds, that the turn a script's message started needs nothing of the user (noted)
   labels?: Record<string, string>; // labels the user or an agent put on it, which the pool's rules can match (setLabels)
 }
 
@@ -146,7 +142,7 @@ const now = () => store.now();
 
 // --- the table -------------------------------------------------------------------------------------------------------
 
-const COLUMNS = ["id", "kind", "title", "created", "updated", "session", "issue", "folder", "cwd", "agent", "bare", "named", "from", "automation", "threads", "unsubscribed", "seen", "deleted", "noted", "labels"] as const;
+const COLUMNS = ["id", "kind", "title", "created", "updated", "session", "issue", "folder", "cwd", "agent", "bare", "named", "from", "automation", "threads", "unsubscribed", "seen", "deleted", "labels"] as const;
 
 const UPSERT = `insert into chats (${COLUMNS.map((c) => `"${c}"`).join(", ")})
   values (${COLUMNS.map((_, n) => `$${n + 1}`).join(", ")})
@@ -159,7 +155,7 @@ async function put(tx: Db, chat: Chat) {
 
 // The chat a row holds, with the fields it leaves empty left out.
 function chatOf(row: Record<string, unknown>): Chat {
-  const { bare, auto: _, ...columns } = row; // auto: Auto in the composer, which left on 15 Nov
+  const { bare, auto: _, noted: __, ...columns } = row; // auto: Auto in the composer, which left on 15 Nov; noted: an agent's word on its turn, which nothing asks for
   const chat = Object.fromEntries(Object.entries(columns).filter(([, v]) => v !== null)) as unknown as Chat;
   return { ...chat, ...(bare ? { bare: true } : {}) };
 }
@@ -203,77 +199,31 @@ export async function readIn() {
 
 export const exists = (id: string) => CHAT_ID.test(id) && all().has(id);
 
-// The chat as plain text, the user's words and the agent's replies in order, for a session's first prompt.
-export function transcript(id: string): string {
-  const names: Record<string, string> = { user: "The user", assistant: "desk's agent" };
-  return [...said(load(id))].map(([who, text]) => `${names[who]}: ${text}`).join("\n\n");
-}
-
 // The chat becomes the issue's session: the issue, as the caller set it, and the chat are saved as one write. desk
 // moves the chat into the issue's folder once its turn ends. An issue the chat files in the backlog has no folder yet, so the
 // chat stays where it runs.
-// The issue's earlier session, which the chat takes over, lets the issue go too when it is a chat of its own. The chat
-// working the issue holds its threads, so it takes those of the issue's chats before it.
-export async function bind(chat: Chat, i: Issue, base: string, previous: string | null = null) {
+// The chat working the issue holds its threads, so it takes those of the issue's chats before it.
+export async function bind(chat: Chat, i: Issue) {
   chat.issue = i.slug;
   delete chat.deleted; // a chat at work is in sight
   chat.folder = i.folder ? resolve(agents.workdir(i)) : runsIn(chat);
-  const found = previous ? agentChatOf(previous) : null, old = found?.issue === i.slug ? found : null;
-  if (old) {
-    delete old.issue;
-    old.updated = now();
-  }
   const earlier = [...all().values()].filter((c) => c.id !== chat.id && c.issue === i.slug);
   const before = earlier.flatMap((c) => c.threads ?? []), off = earlier.flatMap((c) => c.unsubscribed ?? []);
   if (before.length) chat.threads = [...new Set([...(chat.threads ?? []), ...before])];
   if (off.length) chat.unsubscribed = [...new Set([...(chat.unsubscribed ?? []), ...off])];
   await save(chat, async (tx) => {
     await store.saveIn(tx, i);
-    if (old) {
-      await put(tx, old);
-      keep(all(), old);
-    }
     await takeFrom(tx, chat);
   });
-  setOff(chat, base);
-}
-
-// The agent's system prompt, given when the chat's session starts and when desk moves it, since Claude Code keeps the
-// one it was started with.
-export async function agentPrompt(chat: Chat, base: string): Promise<string> {
-  const slug = chat.issue;
-  // Only the calls nearly every chat makes, since every chat writes its prompt to the cache before it does anything: the
-  // threads' and the stack's files only where they apply, and the rest (more.md) when a chat needs it. Work an issue is
-  // for /desk, and this prompt says it already.
-  const file = (name: string) => readFileSync(join(SKILL, "..", name), "utf8").replace(/^---\n[\s\S]*?\n---\n/, "");
-  const parts = [file("SKILL.md").split(/^## Work an issue$/m)[0].trimEnd()];
-  if (chat.threads?.length) parts.push(file("threads.md").replace(/^# desk: /m, "## "));
-  if (chat.folder && existsSync(join(chat.folder.replace(/^~/, HOME), ".claude", "desk-stack.json"))) parts.push(file("stack.md").replace(/^# desk: /m, "## "));
-  const reference = parts.join("\n\n").replace(/\]\((\w+\.md)\)/g, (_, f) => `](${join(SKILL, "..", f)})`).replaceAll(SKILL_BASE, base);
-  const folder = slug && (await store.exists(slug)) ? store.folder(slug) : "~/.local/share/desk/issues/<slug>"; // a new chat has no issue when its prompt is written
-  const rules = Object.fromEntries(Object.entries(WINDOW_RULES).map(([k, v]) => [k, fill(v, { base })]));
-  const rules_of_work = slug ? working({ base, slug, drafts: store.drafts(slug), dir: folder }) : working({ base }); // skills/desk/working.md
-  // A chat may run for days, and Claude Code gives it the date.
-  let prompt = fill(PROMPT, { today: "the date your environment gives", day: "15 Oct", reference, chat: chat.id, working: rules_of_work, ...rules });
-  if (slug) prompt += `\n\nThis chat works the issue /issue/${slug}, in ${chat.folder}.`;
-  // The chat it took the issue on from, by a handoff or when that chat went on to other work: its conversation is there.
-  const before = chat.from && exists(chat.from) ? all().get(chat.from)! : null, path = before && transcripts.pathOf(before.session);
-  if (before && path) {
-    const on = before.issue && (await store.exists(before.issue)) ? `the chat on “${(await store.load(before.issue)).title}”` : `the chat “${before.named || before.title}”`;
-    prompt += ` It took the issue on from ${on}, whose whole conversation is in ${path}, for what the issue's document and your first message leave out.`;
-  }
-  else if (chat.cwd && !same(chat.cwd, DATA_DIR))
-    prompt += `\n\nThe user started this chat in ${chat.cwd}, picked in its composer: when you accept its issue, that is its folder, unless the talk names another.`;
-  return prompt;
+  setOff(chat);
 }
 
 // --- the chats ---------------------------------------------------------------------------------------------------
-// A chat is a session in the host (host.ts), started in DESK_DATA with the agent's prompt. Chats from before the panel
+// A chat is a session in the host (host.ts), started in DESK_DATA. Chats from before the panel
 // (kind "window") ran in Claude Code's daemon, shown in a floating kitty window; the host takes one in with its next
 // message.
 
 const KINDS = new Set(["panel", "window"]);
-const BASE = `http://127.0.0.1:${PORT}`; // the address a chat reaches desk at, as SKILL.md's examples do
 
 // The agent's settings: no permission prompts and no command barred, sudo included, as the user's own Claude Code runs
 // (22 Oct: "remove all bans"). Its model and effort are the chat's pick (models.ts), and a new chat's those of
@@ -285,12 +235,11 @@ const runsOn = (chat: Chat) => {
   return { model, effort: effort as Effort };
 };
 
-// How the host starts the chat's session again: where it runs, with its prompt and settings.
-export async function hostOptions(chat: Chat, cwd = runsIn(chat)): Promise<hosted.StartOptions> {
+// How the host starts the chat's session again: where it runs, and with what settings.
+export function hostOptions(chat: Chat, cwd = runsIn(chat)): hosted.StartOptions {
   if (chat.agent) return { id: chat.session, resume: true, cwd, agent: chat.agent, settings: AGENT_SETTINGS, ...OPTIONS, ...runsOn(chat) };
   if (chat.bare) return { id: chat.session, resume: true, cwd, ...OPTIONS, ...runsOn(chat) };
-  return { id: chat.session, resume: true, cwd, ...OPTIONS, ...runsOn(chat), additionalDirectories: adds(cwd),
-    append: await agentPrompt(chat, BASE) };
+  return { id: chat.session, resume: true, cwd, ...OPTIONS, ...runsOn(chat), additionalDirectories: adds(cwd) };
 }
 
 // A new chat, with no session running: its first message starts one, as what the message makes it (live.ts, send),
@@ -382,7 +331,7 @@ async function startOnIssue(i: Issue, message: string, more: Partial<Chat>): Pro
   const folder = resolve(agents.workdir(i));
   const chat: Chat = { id: newId(), kind: "panel", title: i.title, created: now(), session: randomUUID(), issue: i.slug, folder, cwd: folder, ...more };
   await models.keep(chat.session, await startsOn(chat.session, [store.section(i, "Context"), message].filter(Boolean).join("\n\n")));
-  await hosted.start({ ...(await hostOptions(chat)), title: `desk chat ${stamp()}`, message });
+  await hosted.start({ ...(hostOptions(chat)), title: `desk chat ${stamp()}`, message });
   await save(chat);
   return chat;
 }
@@ -393,24 +342,19 @@ export function ofIssue(slug: string): Chat | null {
   return chat ? structuredClone(chat) : null;
 }
 
-// Work handed on to the issue's chat, by the chat that found it (sender) or by whoever calls: the issue's chat takes it
-// at once, or after its turn, and an issue with no chat gets one in its folder. The message says who sent it, and where
-// that chat's whole conversation is, for what the note leaves out ("start a new chat with additional context if needed",
-// the user, 29 Oct).
+// Work handed on to the issue's chat, by the chat that found it (sender) or by whoever calls: the issue's chat takes the
+// note at once, or after its turn, and an issue with no chat gets one in its folder, on the note and then the issue.
 export async function handOn(i: Issue, note: string, sender: Chat | null): Promise<{ chat: Chat; started: boolean }> {
   const of = sender?.issue && (await store.exists(sender.issue)) ? (await store.load(sender.issue)).title : sender?.named || sender?.title;
   const who = (sender ? `the chat on “${of}”` : "another session").replace(/["<>\n]/g, " ");
-  const path = sender ? transcripts.pathOf(sender.session) : null;
-  const where = path ? fill(HANDED_WHERE, { path }) : "", Who = who[0].toUpperCase() + who.slice(1);
+  const handed = fill(HANDED, { who, note: note.trim() });
   await starting.get(i.slug)?.catch(() => {}); // the note is for the chat being started, and would be lost in joining it
   const chat = ofIssue(i.slug);
   if (chat) {
-    await agents.tell(chat.session, fill(HANDED_ON, { who, Who, note: note.trim(), where }));
+    await agents.tell(chat.session, handed);
     return { chat, started: false };
   }
-  const p = { title: i.title, base: BASE, slug: i.slug };
-  const start = fill(ON_ISSUE, { ...p, told: fill(HANDED_TOLD, { Who, where }), todo: HANDED_TODO });
-  return { chat: await onIssue(i, fill(HANDED, { who, note: note.trim(), start }), sender ? { from: sender.id } : {}), started: true };
+  return { chat: await onIssue(i, `${handed}\n\n${agents.issueText(i)}`, sender ? { from: sender.id } : {}), started: true };
 }
 
 // "17 Oct 19:24", for the name desk gives the session it starts. strftime's %b in the C locale: Sep, never Sept.
@@ -439,7 +383,7 @@ export async function agentChat(agent: Agent | null, message?: hosted.Content, m
     session: randomUUID(), cwd: HOME, ...more };
   const s = settings.load();
   await models.keep(chat.session, agent ? agentRuns(agent) : { model: s.chat_model, effort: s.chat_effort });
-  await hosted.start({ ...(await hostOptions(chat)), title: `${agent?.name ?? "chat"} ${stamp()}`, ...(message ? { message } : {}) });
+  await hosted.start({ ...(hostOptions(chat)), title: `${agent?.name ?? "chat"} ${stamp()}`, ...(message ? { message } : {}) });
   await save(chat);
   return chat;
 }
@@ -474,7 +418,7 @@ async function startAs(chat: Chat, became: Partial<Chat>, runs: models.Pick, tit
   const was = { ...chat };
   Object.assign(chat, became);
   try {
-    await hosted.start({ ...(await hostOptions(chat)), ...runs, title, message }, true);
+    await hosted.start({ ...(hostOptions(chat)), ...runs, title, message }, true);
   } catch (error) {
     Object.assign(chat, was);
     throw error;
@@ -483,31 +427,11 @@ async function startAs(chat: Chat, became: Partial<Chat>, runs: models.Pick, tit
   await save(chat);
 }
 
-// A script's message for the user (POST /api/agents/<name>/say): a new chat with the agent, whose first turn passes it
-// on. The panel shows the message only as who sent it (transcript.ts, PUSH); the agent's reply is what the user reads.
+// A script's message for the user (POST /api/agents/<name>/say): a new chat with the agent, on the message. The panel
+// shows it only as who sent it (transcript.ts, PUSH); the agent's reply is what the user reads.
 export async function push(agent: Agent, text: string, from: string): Promise<Chat> {
   const who = from.replace(/["<>\n]/g, " ").trim().slice(0, 60) || "a script";
-  let message = `<desk-push from="${who}">\n${text.trim()}\n</desk-push>\n\n${who} sent this for the user. desk opens a chat with you for it: your ` +
-    "reply is the first thing the user reads, and they may answer you there. Tell them what matters in it, briefly.";
-  const id = newId();
-  if (agent.inbox === "needs") message += fill(NEEDS, { id, port: String(PORT) });
-  return agentChat(agent, message, { id, from: who });
-}
-
-// An agent whose turns reach the Inbox only when they need the user (roster.ts, inbox) says so for each script's
-// message, with one call; a turn with none counts as needing them, so that nothing is hidden by a call forgotten.
-const NEEDS = "\n\nEnd this turn with one call saying whether the user must read it: " +
-  "curl -s \"http://127.0.0.1:{port}/api/chats/{id}/inbox\" --json '{\"needs\": false}' when nothing needs them " +
-  "(desk then shows the turn in its chat only), or '{\"needs\": true}' when they must decide " +
-  "something, which puts it in their Inbox.";
-
-// The agent's word on its turn (POST /api/chats/<id>/inbox): needs nothing, and the turn makes no Inbox row.
-export async function noted(id: string, needs: boolean): Promise<Chat> {
-  const chat = load(id);
-  if (needs) delete chat.noted;
-  else chat.noted = Date.now() / 1000;
-  await save(chat);
-  return chat;
+  return agentChat(agent, fill(HANDED, { who, note: text.trim() }), { from: who });
 }
 
 // desk's agent chat on something that came in, started on its message, which files its issue in the backlog from its first
@@ -517,7 +441,7 @@ export async function noted(id: string, needs: boolean): Promise<Chat> {
 async function cameIn(message: string, more: Partial<Chat>): Promise<Chat> {
   const chat: Chat = { id: newId(), kind: "panel", title: "New chat", created: now(), session: randomUUID(), ...more };
   await models.keep(chat.session, await startsOn(chat.session, message));
-  await hosted.start({ ...(await hostOptions(chat)), title: `desk chat ${stamp()}`, message });
+  await hosted.start({ ...(hostOptions(chat)), title: `desk chat ${stamp()}`, message });
   await save(chat, (tx) => takeFrom(tx, chat));
   return chat;
 }
@@ -689,16 +613,6 @@ export async function remove(session: string, deleted: boolean, dropped?: string
   return deleted && moves ? { dropped: i!.slug } : {};
 }
 
-// The user's words and the agent's, in order, from a chat's transcript.
-export function* said(chat: Chat): Generator<[string, string]> {
-  const path = transcripts.pathOf(chat.session);
-  if (!path) return;
-  for (const item of transcripts.read(path, 0)[0].flatMap(transcripts.itemsOf)) {
-    if (item.t === "you" && item.text) yield ["user", item.text];
-    else if (item.t === "text" && item.text) yield ["assistant", item.text.trim()];
-  }
-}
-
 // A chat nobody has written in yet: no issue, and no transcript, which its session writes only from its first message.
 // One desk started on a thread or a run has its message, though its transcript may not be written yet.
 export const empty = (chat: Chat) => !chat.issue && !chat.agent && !chat.bare && !chat.threads?.length && !chat.automation && !transcripts.pathOf(chat.session);
@@ -804,27 +718,27 @@ export function same(a: string, b: string): boolean {
 // Desk's data folder, which holds the issues' files, for a chat that runs elsewhere.
 const adds = (cwd: string) => (same(DATA_DIR, cwd) || !existsSync(DATA_DIR) ? [] : [DATA_DIR]);
 
-function setOff(chat: Chat, base: string) {
+function setOff(chat: Chat) {
   if (same(chat.folder!, runsIn(chat)) || MOVING.has(chat.id)) return;
   MOVING.add(chat.id);
-  void move(chat.id, base);
+  void move(chat.id);
 }
 
 // The chat's session asked to move (api.ts). An issue's folder is where its chat works, so the issue goes with its chat.
-export async function moveTo(chat: Chat, folder: string, base: string) {
+export async function moveTo(chat: Chat, folder: string) {
   if (chat.issue) {
     const i = await store.load(chat.issue);
     i.folder = folder;
-    return bind(chat, i, base);
+    return bind(chat, i);
   }
   chat.folder = resolve(expand(folder));
   await save(chat);
-  setOff(chat, base);
+  setOff(chat);
 }
 
-async function move(id: string, base: string) {
+async function move(id: string) {
   try {
-    await carryOver(id, base);
+    await carryOver(id);
   } catch (error) {
     console.error(`desk: could not move ${id}: ${error}`); // nothing else would see a failure here
   } finally {
@@ -832,38 +746,16 @@ async function move(id: string, base: string) {
   }
 }
 
-// End the chat's process once its turn is over, and start it again in its new folder, telling it to carry on.
-// When the folder will not take it, start it where it was, telling it why. Its panel follows by itself: the host
-// holds the same session id again.
-async function carryOver(id: string, base: string) {
+// End the chat's process once its turn is over, so that its next message starts it in the new folder. Its panel follows
+// by itself: the host holds the same session id again.
+async function carryOver(id: string) {
   if (!(await turns.settled(load(id).session, MOVE_WAIT))) return; // the turn usually ends right after the bind
-  const row = await agents.liveRow(load(id).session, true);
-  let chat = load(id);
-  if ((row.kind === "interactive" && row.pid) || same(chat.folder!, runsIn(chat))) return;
-  if (!Object.keys(row).length) { // nothing runs, so the next message starts it in the folder
-    chat.cwd = chat.folder;
-    await save(chat);
-    return;
-  }
-  if (row.kind === "host") {
-    await hosted.close(chat.session).catch(() => {});
-  } else {
-    // From before the panel: drop the daemon's record of it, which would otherwise wake it in its old folder.
-    await run(["claude", "rm", row.id!], { timeout: 30 });
-    if (row.pid) await agents.exited(row.pid);
-  }
-  const i = chat.issue ? await store.load(chat.issue) : null;
-  const words = { folder: chat.folder!, issue: i ? fill(MOVED_ISSUE, { title: i.title, base, slug: i.slug }) : "" };
-  let moved = false;
-  try {
-    await hosted.start({ ...(await hostOptions(chat, chat.folder!)), message: fill(MOVED, words) });
-    moved = true;
-  } catch (error) {
-    await hosted.start({ ...(await hostOptions(chat)), message: fill(NOT_MOVED, { why: (error as Error).message, ...words }) });
-  }
-  chat = load(id);
-  if (moved) {
-    chat.cwd = chat.folder;
-    await save(chat);
-  }
+  const session = load(id).session;
+  if (same(load(id).folder!, runsIn(load(id)))) return;
+  const row = await agents.liveRow(session, true);
+  if (row.kind === "interactive" && row.pid) return; // open in a terminal, where the user moves it
+  if (await hosted.holds(session)) await hosted.close(session).catch(() => {});
+  const chat = load(id);
+  chat.cwd = chat.folder;
+  await save(chat);
 }

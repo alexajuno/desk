@@ -282,7 +282,7 @@ const BLOCK = /<desk-thread id="((slack|mail|jira|github):[^"]*)"( wake="[^"]*")
 // Each message of the thread as threads.ts' asText writes it: "minhnt, Nov 3 08:40:" on a line, then its text.
 const SAID = new RegExp(`(?:^|\\n\\n)([^\\n]+), (${MONTHS.join("|")}) (\\d{1,2}) (\\d\\d):(\\d\\d):\\n`, "g");
 
-// The thread in a chat's first message, or a followed thread's new messages in a wake's (prompts.ts, WAKE), or null
+// The thread in a chat's first message, or a followed thread's new messages in a wake's (prompts.ts), or null
 // when it holds none. Its time has no year: it is the message's own, or the year before for a month still to come.
 function threadCame(content: string, sent: number): Came | null {
   const block = BLOCK.exec(content);
@@ -290,7 +290,7 @@ function threadCame(content: string, sent: number): Came | null {
   const thread = block[1], source = block[2] as Came["source"], fresh = Boolean(block[3]), body = block[4];
   const what = (fresh ? /^(?:A new message|\d+ new messages) in (.+?), which this chat follows\. / : /^desk's firewall let (.+?) through to the user/).exec(body)?.[1] ?? "";
   const [kind, name] = namedBy(what, source);
-  const link = / Its link in (?:Slack|Gmail|Jira|GitHub): (\S+?)\. /.exec(body)?.[1];
+  const link = / Its link in (?:Slack|Gmail|Jira|GitHub): (\S+?)\.\s/.exec(body)?.[1];
   const START = fresh ? "The new messages, oldest first:\n\n" : " holds it now:\n\n", start = body.indexOf(START);
   const messages = start < 0 ? "" : body.slice(start + START.length);
   const heads = [...messages.matchAll(SAID)];

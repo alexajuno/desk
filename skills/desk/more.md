@@ -11,13 +11,9 @@ curl -s "http://127.0.0.1:8790/api/settings" -X PATCH --json '{"parent_auto_clos
 
 The same settings hold `chat_model` and `chat_effort`, the model (an alias such as `opus` or `sonnet`) and the effort (`low`, `medium`, `high`, `xhigh` or `max`) a new desk chat starts on, from Settings › Preferences. `chat_pick`, on unless the user turned it off, has Haiku pick them instead from a chat's first message, with those two as its fallback; an agent's chat keeps the agent's own. `GET /api/picks` (`?days=30` by default) lists each pick with the model and effort the chat stands on now and its dollars at list price, and sums them by rule, for when the user asks what the picks save.
 
-An agent's `desk-inbox` front matter says how its turns reach the Inbox: `none`, never on their own; `needs`, only when the turn says so, by the call its message names:
+An agent's `desk-inbox: none` front matter keeps its turns out of the Inbox, whoever started them: they stay in its chat.
 
-```bash
-curl -s "http://127.0.0.1:8790/api/chats/<chat id>/inbox" --json '{"needs": false}'
-```
-
-desk runs nothing on a schedule: since 11 Nov a run at a time or on a condition is the machine's, a systemd user timer ("schedule and running scripts, it's the machine's role right? so automation will be removed off desk entirely", the user). A script brings its result to the user through one of their agents (`GET /api/agents`): desk starts a chat with the agent, which opens on the message, as `<desk-push from="...">`, and its reply waits in the Inbox, unless the agent’s `desk-inbox` front matter says otherwise: `none` keeps its turns out of the Inbox, and `needs` puts the message’s own line at its end, naming `POST /api/chats/<chat id>/inbox` with `{"needs": true|false}`, so that its reply makes an Inbox row only when it says true (a turn with no call counts as true). `from` names the sender. `~/projects/automations/bin/agent-run` runs a check and sends what it printed this way, skipping the run when it prints nothing; the sre timer (`agent-sre.timer`) uses it. The call:
+desk runs nothing on a schedule: since 11 Nov a run at a time or on a condition is the machine's, a systemd user timer ("schedule and running scripts, it's the machine's role right? so automation will be removed off desk entirely", the user). A script brings its result to the user through one of their agents (`GET /api/agents`): desk starts a chat with the agent, which opens on the message, as `<desk-push from="...">`, and its reply waits in the Inbox, unless the agent’s `desk-inbox: none` keeps its turns out. `from` names the sender. `~/projects/automations/bin/agent-run` runs a check and sends what it printed this way, skipping the run when it prints nothing; the sre timer (`agent-sre.timer`) uses it. The call:
 
 ```bash
 curl -s "http://127.0.0.1:8790/api/agents/secretary/say" --json '{"message": "Three mails need a reply today: ...", "from": "bin/mail-daily"}'
