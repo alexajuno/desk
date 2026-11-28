@@ -15,13 +15,12 @@ import { request as httpRequest } from "node:http";
 import { basename, dirname, join } from "node:path";
 import { spawn } from "node:child_process";
 import { WebSocket } from "ws";
-import { HOME, PORT, REPO, TEST } from "./config.ts";
+import { HOME, PORT, REPO } from "./config.ts";
 import { sleep, which } from "./proc.ts";
-import { find, forkOf, pathOf } from "./transcript.ts";
+import { pathOf } from "./transcript.ts";
 
 const RUN = process.env.XDG_RUNTIME_DIR || "/tmp";
 const NAMED = new RegExp(`^desk-host-${PORT}-([0-9a-f]{12})\\.sock$`);
-const OLD = `desk-host-${PORT}.sock`; // the one socket of a host from before 2 Nov
 const socketOf = (version: string) => join(RUN, `desk-host-${PORT}-${version}.sock`);
 const HOST = join(REPO, "apps", "server", "src", "host.ts");
 // The files a host runs, whose content is its version: the same list as host.ts's VERSION, or desk takes every host for
@@ -37,7 +36,7 @@ export interface HostRow {
   working: boolean;
   since: number;
   asks: number;
-  tasks?: number; // running in the background; a host from before 2 Nov does not say
+  tasks: number; // running in the background
   watchers: number;
 }
 
@@ -63,10 +62,6 @@ export interface StartOptions {
   agent?: string;
   settings?: Record<string, unknown>;
   message?: Content;
-  // On a test desk, the id the session runs as in Claude Code (transcript.ts, forkOf), resumed, or with fork, forked
-  // from the session's own transcript, which stays as it was.
-  as?: string;
-  fork?: boolean;
 }
 
 // The version a host of the code checked out now would report (host.ts computes it the same way).
@@ -109,7 +104,7 @@ function call<T>(socket: string, method: string, path: string, body?: unknown, t
 
 const versionAt = async (socket: string) => (await call<{ version: string }>(socket, "GET", "/version", undefined, 2000)).version;
 
-// The sockets a host of this desk may listen on: one per version that ran, and the one from before 2 Nov.
+// The sockets a host of this desk may listen on: one per version that ran.
 function sockets(): string[] {
   let names: string[] = [];
   try {
@@ -117,7 +112,7 @@ function sockets(): string[] {
   } catch {
     // no runtime folder, so no host
   }
-  return names.filter((n) => n === OLD || NAMED.test(n)).map((n) => join(RUN, n));
+  return names.filter((n) => NAMED.test(n)).map((n) => join(RUN, n));
 }
 
 let known: Host[] = []; // the hosts at the last look
@@ -238,12 +233,7 @@ const at = (id: string) => where.get(id) ?? socketOf(current());
 // Each session starts on the host of the code checked out now. One an older host still holds stays there, as one host
 // would refuse a second process of a session it holds.
 export async function start(o: StartOptions): Promise<HostRow> {
-  if (TEST && o.id) {
-    // On a test desk a session runs as its fork: resumed once the fork has run, forked from the session's transcript
-    // before that, or started under the fork's id when the session never got a message.
-    const as = forkOf(o.id), ran = Boolean(find(as));
-    o = { ...o, as, resume: ran, fork: !ran && Boolean(find(o.id)) };
-  } else if (o.resume && o.id && !pathOf(o.id)) o = { ...o, resume: false }; // never got a message: starts afresh, under the same id
+  if (o.resume && o.id && !pathOf(o.id)) o = { ...o, resume: false }; // never got a message: starts afresh, under the same id
   const host = await newest();
   if (o.id && (await holds(o.id)) && where.get(o.id) !== host.socket) throw new HostError("An older session host still holds this session", 409);
   const row = await call<HostRow>(host.socket, "POST", "/sessions", o);
@@ -254,11 +244,10 @@ export async function start(o: StartOptions): Promise<HostRow> {
 
 // Now: Claude reads it at once, as Claude Code's send now (host.ts, /send). A session idle on a host of older code, not
 // working, asking or running a task, moves to the newest instead: closed there, and the 404 tells the caller to start
-// it again with the message (agents.ts, tell), as one the host closed. One a host from before 2 Nov holds stays: its
-// list says no tasks, so it might be running one.
+// it again with the message (agents.ts, tell), as one the host closed.
 export async function send(id: string, content: Content, uuid?: string, now = false): Promise<HostRow> {
   const socket = at(id), row = listed.get(socket)?.find((r) => r.id === id);
-  if (socket !== socketOf(current()) && row && !row.working && !row.asks && row.tasks === 0) {
+  if (socket !== socketOf(current()) && row && !row.working && !row.asks && !row.tasks) {
     await close(id);
     throw new HostError("It moves to the newest session host", 404);
   }
@@ -277,12 +266,8 @@ export const context = (id: string) => call<{ tokens: number; max: number; perce
 export const events = (id: string) => new WebSocket(`ws+unix://${at(id)}:/sessions/${id}/events`);
 
 // Close the session's process; its transcript stays, and its next message starts it again. The host answers once the
-// process has ended (15 s at most), so that it can start again at once on any host. A host from before 2 Nov answers
-// at once, and its own wait for the end, in POST /sessions, does not cover a start on another host: desk gives the
-// process a second.
+// process has ended (15 s at most), so that it can start again at once on any host.
 export async function close(id: string): Promise<void> {
-  const socket = at(id);
-  await call(socket, "POST", `/sessions/${id}/close`, {});
+  await call(at(id), "POST", `/sessions/${id}/close`, {});
   cached = [0, []];
-  if (basename(socket) === OLD) await sleep(1000);
 }

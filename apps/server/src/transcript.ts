@@ -16,10 +16,9 @@
 //                                                                                or a task ended, or a command printed a line
 //     {"t": "came", "key": "<uuid>:came", "came": {…}, "at": …}                 what a chat desk started from something that
 //                                                                                came in opens on: the thread or the run (Came)
-import { createHash } from "node:crypto";
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { DB_FILE, HOME, TEST } from "./config.ts";
+import { HOME } from "./config.ts";
 import * as uploads from "./uploads.ts";
 
 export const PROJECTS = join(HOME, ".claude", "projects");
@@ -94,34 +93,15 @@ function reindex() {
 
 const listed = (session: string) => (index.get(session) ?? []).filter((p) => existsSync(p));
 
-// The session's transcript, the newest when it ran in several folders (a chat desk moved resumes in the next). On a test
-// desk, its fork's once the fork has run.
+// The session's transcript, the newest when it ran in several folders (a chat desk moved resumes in the next). One the
+// list lacks is looked for again at once, as one Claude Code began a moment ago.
 export function pathOf(session: string): string | null {
-  return TEST ? (find(forkOf(session), false) ?? find(session)) : find(session);
-}
-
-// On a test desk a session runs as a fork of its own, so that the user's transcript stays as it was ("a message forks
-// it", 2 Nov): the host resumes the session under this id, forked from the session's own transcript on its first run
-// (hosted.ts, start). The id is made from the session's and the copy's database, so it is the same on every start of
-// this copy's desk, and new with the next copy.
-let copy: string | null = null;
-
-export function forkOf(session: string): string {
-  copy ??= `${DB_FILE}:${statSync(DB_FILE).birthtimeMs}`; // read once the database is open, which makes its file
-  const h = createHash("sha1").update(`${copy}:${session}`).digest("hex");
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-${((parseInt(h[16], 16) & 3) | 8).toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
-}
-
-// The session's own transcript, wherever desk runs. One the list lacks is looked for again at once, as one Claude Code
-// began a moment ago; not a test desk's fork, which few chats have, since looking again lists every folder: on 8 Nov a
-// test desk's start looked again for each of its 1,053 chats, 4.7 s of its 9.
-export function find(session: string, again = true): string | null {
   let paths: string[];
   try {
     const stale = Date.now() - indexed > 1000;
     if (stale) reindex();
     paths = listed(session);
-    if (!paths.length && !stale && again) {
+    if (!paths.length && !stale) {
       reindex();
       paths = listed(session);
     }

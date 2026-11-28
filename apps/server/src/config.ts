@@ -20,7 +20,7 @@ export const REPO = resolve(fileURLToPath(new URL("../../..", import.meta.url)))
 export const PORT = Number(process.env.PORT ?? 8790);
 // Which desk this is: main, the one the user works in, or test, a slot's desk (pool.ts) that runs a branch on a copy of
 // the data and leaves the user's things alone: its line stays off, Approve runs no
-// landing step, a copied chat's session runs as a fork (transcript.ts, forkOf), seat is read-only
+// landing step, seat is read-only
 // (2 Nov: "usually people name it app environment = prod, local ... here probably we have main and test").
 export const ENV = process.env.DESK_ENV === "test" ? "test" : "main";
 export const TEST = ENV === "test";

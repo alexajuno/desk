@@ -47,11 +47,6 @@ const VERSION = ["./host.ts", "./streamed.ts"].reduce((h, f) => h.update(readFil
   .digest("hex").slice(0, 12);
 // The user's own Claude Code, the one their terminal runs, rather than the copy the SDK's package carries.
 const CLAUDE = execFileSync("sh", ["-c", "command -v claude"], { encoding: "utf8" }).trim();
-// The longest Claude may ask a background command to run: a day. Claude Code counts an SDK session as unattended and
-// stops its background commands after 30 minutes, or the timeout Claude asks for up to 2 hours, unless this raises the
-// ceiling; it leaves the 30-minute default and the foreground timeouts as they are
-// (https://code.claude.com/docs/en/tools-reference#time-limit-for-background-commands).
-const LONGEST_COMMAND = String(24 * 3600_000);
 
 interface Ask {
   id: string;
@@ -67,11 +62,9 @@ interface Session extends Streamed {
   q: Query;
   inbox: SDKUserMessage[]; // messages not yet read by Claude Code
   wake: (() => void) | null;
-  compacting: boolean; // a /compact runs, and the inbox keeps the next message until it ends
   working: boolean;
   since: number; // when it last started or finished a turn
   prompted: number | null; // when the user last wrote to it, or desk for them, in ms
-  list: string; // its task list's id, which Claude Code names its folder by, so a resumed or forked session keeps its list
   replied: number | null; // when its last turn ended with its reply
   finished: number | null; // when its last turn ended, however: its reply, Stop, an error, or its process going
   spent: Spent | null; // what it has spent so far, from its last turn's result (spentOf)
@@ -97,10 +90,6 @@ export interface StartOptions {
   agent?: string; // one of the user's agents (~/.claude/agents), as `claude --agent` runs it: its prompt, tools and model
   settings?: Record<string, unknown>;
   message?: Content;
-  // On a test desk, the id the session runs as in Claude Code (transcript.ts, forkOf), resumed, or with fork, forked
-  // from the session's own transcript, which stays as it was.
-  as?: string;
-  fork?: boolean;
 }
 
 type Content = string | Record<string, unknown>[];
@@ -131,20 +120,15 @@ function said(content: Content): boolean {
 }
 
 // The messages Claude Code reads, one at a time, as the user sends them; it reads the next while a turn runs and folds
-// it in, as Enter does in its terminal. A /compact's next waits here until the compaction ends: read during it, it
-// waited in Claude Code's own queue, where the compaction's end looked like the turn's with nothing to follow (take),
-// and its issue went to In review while the chat worked on (30 Oct, "A long chat tries to compact again on every
-// message after I cancel it").
+// it in, as Enter does in its terminal.
 async function* inbox(s: Session): AsyncGenerator<SDKUserMessage> {
   while (!s.closed) {
-    const next = s.compacting ? undefined : s.inbox.shift();
+    const next = s.inbox.shift();
     if (next) {
-      const content = next.message.content as Content;
-      if (said(content)) {
+      if (said(next.message.content as Content)) {
         s.prompted = Date.now();
         tell(s);
       }
-      s.compacting = /^\/compact(\s|$)/.test(textOf(content));
       setWorking(s, true);
       yield next;
       continue;
@@ -163,18 +147,16 @@ function userMessage(content: Content, uuid?: string, priority?: SDKUserMessage[
 
 function start(o: StartOptions): Session {
   const id = o.id ?? randomUUID();
-  // A resumed or forked session runs as o.as, and keeps that session's list.
-  const s: Session = { id, cwd: o.cwd, title: o.title ?? "", q: null as unknown as Query, inbox: [], wake: null, compacting: false, working: false, since: Date.now(),
-    prompted: null, list: o.as ?? id, replied: null, finished: null, spent: null, asks: new Map(), watchers: new Set(), closed: false, ended: Promise.resolve(), ...streamed.nothing() };
+  const s: Session = { id, cwd: o.cwd, title: o.title ?? "", q: null as unknown as Query, inbox: [], wake: null, working: false, since: Date.now(),
+    prompted: null, replied: null, finished: null, spent: null, asks: new Map(), watchers: new Set(), closed: false, ended: Promise.resolve(), ...streamed.nothing() };
   // The first message waits in the inbox before the SDK first reads it, which it does as query() starts.
   if (o.message) s.inbox.push(userMessage(o.message));
   s.q = query({
     prompt: inbox(s),
     options: {
       cwd: o.cwd,
-      ...(o.as ? (o.fork ? { resume: id, forkSession: true, sessionId: o.as } : o.resume ? { resume: o.as } : { sessionId: o.as })
-        : o.resume ? { resume: id } : { sessionId: id }),
-      ...(o.title && !o.resume && !o.fork ? { title: o.title } : {}),
+      ...(o.resume ? { resume: id } : { sessionId: id }),
+      ...(o.title && !o.resume ? { title: o.title } : {}),
       systemPrompt: { type: "preset", preset: "claude_code", ...(o.append ? { append: o.append } : {}) },
       tools: { type: "preset", preset: "claude_code" },
       ...(o.model ? { model: o.model } : {}),
@@ -187,9 +169,10 @@ function start(o: StartOptions): Session {
       includePartialMessages: true,
       pathToClaudeCodeExecutable: CLAUDE,
       // Claude Code gives Claude 5 models its task tools only when asked (CLAUDE_CODE_ENABLE_TODO_TOOLS); the chat draws
-      // their list from their calls (apps/web, issues/Progress.tsx).
-      env: { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: "desk", BASH_MAX_TIMEOUT_MS: LONGEST_COMMAND,
-        CLAUDE_CODE_ENABLE_TODO_TOOLS: "1", CLAUDE_CODE_TASK_LIST_ID: s.list },
+      // their list from their calls (apps/web, issues/Progress.tsx). The list's id, which Claude Code names its folder by,
+      // is the session's, so a resumed session keeps its list.
+      env: { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: "desk",
+        CLAUDE_CODE_ENABLE_TODO_TOOLS: "1", CLAUDE_CODE_TASK_LIST_ID: id },
       // A tool call Claude Code wants a yes for, and every AskUserQuestion, waits here for the user's answer in the panel.
       canUseTool: (tool, input, { signal, toolUseID }) => new Promise<PermissionResult>((resolve) => {
         const askId = toolUseID ?? randomUUID();
@@ -242,10 +225,6 @@ function take(s: Session, m: SDKMessage) {
     if (m.subtype === "success") s.replied = s.finished;
     s.spent = spentOf(m) ?? s.spent;
     tell(s);
-    if (s.compacting) {
-      s.compacting = false;
-      s.wake?.(); // the message it kept, which keeps the session working
-    }
     if (!s.inbox.length) setWorking(s, false);
   }
 }
@@ -373,7 +352,6 @@ app.post<{ Params: { id: string }; Body: { uuid: string } }>("/sessions/:id/with
 app.post<{ Params: { id: string } }>("/sessions/:id/interrupt", async (req) => {
   const s = find(req.params.id);
   s.inbox.length = 0; // Esc in the terminal drops what waits too
-  s.compacting = false; // and the next message is read at once, whether or not a cut-short compaction says it ended
   await s.q.interrupt();
   return row(s);
 });
