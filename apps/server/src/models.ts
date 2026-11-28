@@ -105,7 +105,7 @@ export async function change(session: string, pick: Pick): Promise<void> {
   } catch {
     // A host of older code has no such call: an idle session is closed, and its next message starts it again with the
     // pick. One at work keeps its model until then.
-    if (!row.working && !row.asks) await hosted.close(session).catch(() => {});
+    if (!row.working) await hosted.close(session).catch(() => {});
   }
 }
 

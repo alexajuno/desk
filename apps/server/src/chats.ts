@@ -221,11 +221,8 @@ export async function bind(chat: Chat, i: Issue) {
 
 const KINDS = new Set(["panel", "window"]);
 
-// The agent's settings: no permission prompts and no command barred, sudo included, as the user's own Claude Code runs
-// (22 Oct: "remove all bans"). Its model and effort are the chat's pick (models.ts), and a new chat's those of
-// Settings > Preferences.
-const OPTIONS = { permissionMode: "bypassPermissions" } as const;
-
+// A chat's model and effort are its pick (models.ts), and a new chat's those of Settings > Preferences. How it asks
+// before a tool runs is the user's own settings', as their `claude` does.
 const runsOn = (chat: Chat) => {
   const { model, effort } = models.shown(chat.session, true);
   return { model, effort: effort as Effort };
@@ -233,9 +230,9 @@ const runsOn = (chat: Chat) => {
 
 // How the host starts the chat's session again: where it runs, and with what settings.
 export function hostOptions(chat: Chat, cwd = runsIn(chat)): hosted.StartOptions {
-  if (chat.agent) return { id: chat.session, resume: true, cwd, agent: chat.agent, settings: AGENT_SETTINGS, ...OPTIONS, ...runsOn(chat) };
-  if (chat.bare) return { id: chat.session, resume: true, cwd, ...OPTIONS, ...runsOn(chat) };
-  return { id: chat.session, resume: true, cwd, ...OPTIONS, ...runsOn(chat), additionalDirectories: adds(cwd) };
+  if (chat.agent) return { id: chat.session, resume: true, cwd, agent: chat.agent, settings: AGENT_SETTINGS, ...runsOn(chat) };
+  if (chat.bare) return { id: chat.session, resume: true, cwd, ...runsOn(chat) };
+  return { id: chat.session, resume: true, cwd, ...runsOn(chat), additionalDirectories: adds(cwd) };
 }
 
 // A new chat, with no session running: its first message starts one, as what the message makes it (live.ts, send),

@@ -71,11 +71,11 @@ export async function live(fresh = false): Promise<Map<string, Row>> {
   const byKey = new Map<string, Row>();
   for (const row of rows) for (const key of [row.id, row.sessionId]) if (key) byKey.set(key, row);
   // The host's sessions list as interactive, the way Claude Code lists any process it was not started in the
-  // background as: say whose they are, and whether one waits on the user, which only the host knows.
+  // background as: say whose they are.
   for (const h of await hosted.sessions(fresh)) {
     const listed = byKey.get(h.id);
     const row: Row = { ...listed, sessionId: h.id, kind: "host", cwd: listed?.cwd ?? h.cwd, name: listed?.name ?? h.title,
-      pid: listed?.pid ?? -1, status: h.asks ? "waiting" : h.working ? "busy" : "idle", ...(h.asks ? { state: "blocked" } : {}) };
+      pid: listed?.pid ?? -1, status: h.working ? "busy" : "idle" };
     delete row.id; // no short id: `claude stop` and `claude attach` are for the daemon's sessions
     byKey.set(h.id, row);
   }

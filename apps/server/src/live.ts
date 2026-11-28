@@ -337,7 +337,6 @@ export async function interrupt(id: string) {
   if (row.status === "busy") throw new Error("This turn runs outside desk's panel, so stop it where it runs.");
 }
 
-export const answer = (id: string, ask: string, result: Record<string, unknown>) => hosted.answer(id, ask, result);
 
 // --- what the composer completes ------------------------------------------------------------------------------------
 

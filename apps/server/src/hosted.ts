@@ -35,7 +35,6 @@ export interface HostRow {
   title: string;
   working: boolean;
   since: number;
-  asks: number;
   tasks: number; // running in the background
   watchers: number;
 }
@@ -48,16 +47,16 @@ interface Host {
 
 export type Content = string | Record<string, unknown>[];
 
+// What a session starts with (host.ts): where it runs, and for a chat that keeps its own, the model and effort it was
+// given, its agent (one of the user's agents in ~/.claude/agents, as `claude --agent` runs it), and the folders it may
+// reach beside its own. Nothing else: the session runs as the user's `claude` does.
 export interface StartOptions {
   id?: string;
   resume?: boolean;
   cwd: string;
   title?: string;
-  append?: string;
   model?: string;
   effort?: "low" | "medium" | "high" | "xhigh" | "max";
-  permissionMode?: "default" | "acceptEdits" | "bypassPermissions" | "plan" | "auto" | "dontAsk";
-  disallowedTools?: string[];
   additionalDirectories?: string[];
   agent?: string;
   settings?: Record<string, unknown>;
@@ -243,11 +242,11 @@ export async function start(o: StartOptions): Promise<HostRow> {
 }
 
 // Now: Claude reads it at once, as Claude Code's send now (host.ts, /send). A session idle on a host of older code, not
-// working, asking or running a task, moves to the newest instead: closed there, and the 404 tells the caller to start
+// working or running a task, moves to the newest instead: closed there, and the 404 tells the caller to start
 // it again with the message (agents.ts, tell), as one the host closed.
 export async function send(id: string, content: Content, uuid?: string, now = false): Promise<HostRow> {
   const socket = at(id), row = listed.get(socket)?.find((r) => r.id === id);
-  if (socket !== socketOf(current()) && row && !row.working && !row.asks && !row.tasks) {
+  if (socket !== socketOf(current()) && row && !row.working && !row.tasks) {
     await close(id);
     throw new HostError("It moves to the newest session host", 404);
   }
@@ -257,10 +256,15 @@ export async function send(id: string, content: Content, uuid?: string, now = fa
 export const withdraw = async (id: string, uuid: string) => (await call<{ withdrawn: boolean }>(at(id), "POST", `/sessions/${id}/withdraw`, { uuid })).withdrawn;
 
 export const interrupt = (id: string) => call(at(id), "POST", `/sessions/${id}/interrupt`, {});
-export const answer = (id: string, ask: string, result: Record<string, unknown>) => call(at(id), "POST", `/sessions/${id}/answer`, { ask, result });
 export const commands = (id: string) => call<{ name: string; description: string; argumentHint?: string }[]>(at(id), "GET", `/sessions/${id}/commands`);
 export const settings = (id: string, set: { model?: string; effort?: StartOptions["effort"] }) => call<HostRow>(at(id), "POST", `/sessions/${id}/settings`, set);
 export const context = (id: string) => call<{ tokens: number; max: number; percent: number }>(at(id), "GET", `/sessions/${id}/context`);
+// What Claude Code said the session runs on; null until it first said.
+export const runs = async (id: string) => (await call<{ runs: { model: string; effort: string | null } | null }>(at(id), "GET", `/sessions/${id}/runs`)).runs;
+
+// The session runs in the folder from its next start: the host ends its process once its turn ends, and messages that
+// came meanwhile start it again there. Refused while a task runs in the background, which would end with the process.
+export const move = (id: string, cwd: string) => call<HostRow>(at(id), "POST", `/sessions/${id}/move`, { cwd });
 
 // The session's event stream from the host holding it (host.ts says what comes over it).
 export const events = (id: string) => new WebSocket(`ws+unix://${at(id)}:/sessions/${id}/events`);

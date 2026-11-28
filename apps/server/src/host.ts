@@ -1,35 +1,40 @@
-// desk's session host: it holds the Claude Code sessions desk's panel talks to, each one Claude Code run through the
-// Agent SDK (one `claude` process per session, fed messages as they come and read as data), so that desk can draw a
-// session as a chat. It runs on its own, apart from desk's server: desk restarts on every landing, and a turn running inside
-// it would be cut off. desk starts it (hosted.ts) in a systemd scope of its own, which desk.service's restart leaves alone,
-// and talks to it over a unix socket. Run: node apps/server/src/host.ts --socket <path>.
+// desk's session host: it holds the Claude Code sessions desk's chats talk to, each one Claude Code run through the
+// Agent SDK with the SDK's own defaults and nothing added, so it runs as `claude` does in the user's terminal, with their
+// settings, CLAUDE.md, rules, skills and hooks. It runs on its own, apart from desk's server: desk restarts on every
+// landing, and a turn running inside it would be cut off. desk starts it (hosted.ts) in a systemd scope of its own, which
+// desk.service's restart leaves alone, and talks to it over a unix socket. Run: node apps/server/src/host.ts --socket <path>.
 //
 // The session's transcript (~/.claude/projects/<folder>/<id>.jsonl) stays the record, written by Claude Code as always:
 // desk reads the finished messages there. What only the host knows it sends over each session's event stream: the words
-// as they stream, whether a turn runs, and the questions waiting on the user.
+// as they stream, whether a turn runs, and what runs beside it.
 //
-//     {"type": "hello", "working": true, "since": <ms>, "partial": [<block>, ...], "asks": [...], "tasks": [...], "status": …}
+//     {"type": "hello", "working": true, "since": <ms>, "partial": [<block>, ...], "tasks": [...], "status": …}
 //                                                                                             first, on connect
 //     {"type": "stream", "msg": "msg_…", "index": 0, "kind": "text", "text": "…"}            a piece of a block
 //     {"type": "message", "entry": <the SDK's assistant or user message>}                    a block done
 //     {"type": "working", "working": false, "since": <ms>}                                    a turn began or ended
-//     {"type": "asks", "asks": [<ask>, ...]}                                                  the questions changed
 //     {"type": "tasks", "tasks": [<task>, ...]}                                               what runs now changed
 //     {"type": "status", "status": <status> | null}                                           a retry, a compaction, a limit
+//     {"type": "runs"}                                                     Claude Code may have changed model or effort
 //     {"type": "closed", "error": "…"}                                                        the process ended
 //
-// An <ask> is {id, tool, input}: a tool call Claude Code wants the user's yes to, or AskUserQuestion's questions.
 // A <task> is something Claude Code runs beside the conversation: a subagent, a background command, a watch (Task).
 // A <status> is what holds the turn up, which the panel's working line says: {kind: "retry" | "compacting" | "limit", …}.
 //
 // desk itself hears what each session does from the host, which keeps a WebSocket open to desk's /api/host (turns.ts
-// there says what goes over it): whether its process runs, whether a turn runs, the questions waiting, when the user
-// last wrote to it and it last replied, and what it has spent so far.
+// there says what goes over it): whether its process runs, whether a turn runs, when the user last wrote to it and it
+// last replied, and what it has spent so far.
+//
+// How a session's process lives, in the order this file goes:
+//   - start() spawns `claude` through the SDK, which reads the session's inbox through inbox(), one turn after another.
+//   - take() hears everything Claude Code says, passes it on, and notes when each turn starts and ends.
+//   - Idle for IDLE_CLOSE, the process ends. The transcript stays, and desk's next message resumes it.
+//   - A move ends the process once its turn ends; messages that came meanwhile start it again in the new folder.
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { query, type PermissionResult, type Query, type SDKMessage, type SDKResultMessage, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import { query, type Query, type SDKMessage, type SDKResultMessage, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import Fastify from "fastify";
 import websocket from "@fastify/websocket";
 import { WebSocket } from "ws";
@@ -48,58 +53,57 @@ const VERSION = ["./host.ts", "./streamed.ts"].reduce((h, f) => h.update(readFil
 // The user's own Claude Code, the one their terminal runs, rather than the copy the SDK's package carries.
 const CLAUDE = execFileSync("sh", ["-c", "command -v claude"], { encoding: "utf8" }).trim();
 
-interface Ask {
-  id: string;
-  tool: string;
-  input: Record<string, unknown>;
-  answer: (result: PermissionResult) => void;
-}
+type Content = string | Record<string, unknown>[];
 
-interface Session extends Streamed {
-  id: string;
-  cwd: string;
-  title: string;
-  q: Query;
-  inbox: SDKUserMessage[]; // messages not yet read by Claude Code
-  wake: (() => void) | null;
-  working: boolean;
-  since: number; // when it last started or finished a turn
-  prompted: number | null; // when the user last wrote to it, or desk for them, in ms
-  replied: number | null; // when its last turn ended with its reply
-  finished: number | null; // when its last turn ended, however: its reply, Stop, an error, or its process going
-  spent: Spent | null; // what it has spent so far, from its last turn's result (spentOf)
-  asks: Map<string, Ask>;
-  watchers: Set<WebSocket>;
-  closed: boolean;
-  ended: Promise<void>; // once its process has exited
-}
-
-const sessions = new Map<string, Session>();
-
+// What desk starts a session with: where it runs, and for a chat that keeps its own, the model, the effort and the agent
+// (hosted.ts says each).
 export interface StartOptions {
   id?: string;
   resume?: boolean;
   cwd: string;
   title?: string;
-  append?: string;
   model?: string;
   effort?: "low" | "medium" | "high" | "xhigh" | "max";
-  permissionMode?: "default" | "acceptEdits" | "bypassPermissions" | "plan" | "auto" | "dontAsk";
-  disallowedTools?: string[];
   additionalDirectories?: string[];
-  agent?: string; // one of the user's agents (~/.claude/agents), as `claude --agent` runs it: its prompt, tools and model
+  agent?: string;
   settings?: Record<string, unknown>;
   message?: Content;
 }
 
-type Content = string | Record<string, unknown>[];
+// The model and effort Claude Code sends with its next request. The SDK's Query has the call but types it not.
+interface Runs {
+  model: string;
+  effort: string | null; // null: it sends none
+}
+
+interface Session extends Streamed {
+  id: string;
+  o: StartOptions; // as it started, for a move to start it again the same way in another folder
+  q: Query;
+  inbox: SDKUserMessage[]; // messages not yet read by Claude Code
+  wake: (() => void) | null;
+  working: boolean;
+  since: number; // when it last started or finished a turn
+  heard: number; // when Claude Code last said anything
+  prompted: number | null; // when the user last wrote to it, or desk for them, in ms
+  replied: number | null; // when its last turn ended with its reply
+  finished: number | null; // when its last turn ended, however: its reply, Stop, an error, or its process going
+  spent: Spent | null; // what it has spent so far, from its last turn's result (spentOf)
+  runs: Runs | null; // null until Claude Code first said
+  watchers: Set<WebSocket>;
+  closing: boolean; // its process asked to end: it reads no more messages
+  moving: string | null; // the folder it starts again in once its turn ends
+  closed: boolean; // its process has ended
+  ended: Promise<void>; // once it has
+}
+
+const sessions = new Map<string, Session>();
+let stopping = false;
 
 function send(s: Session, event: Record<string, unknown>) {
   const text = JSON.stringify(event);
   for (const ws of s.watchers) ws.send(text);
 }
-
-const asksOf = (s: Session) => [...s.asks.values()].map(({ id, tool, input }) => ({ id, tool, input }));
 
 function setWorking(s: Session, working: boolean) {
   if (s.working === working) return;
@@ -120,10 +124,10 @@ function said(content: Content): boolean {
 }
 
 // The messages Claude Code reads, one at a time, as the user sends them; it reads the next while a turn runs and folds
-// it in, as Enter does in its terminal.
+// it in, as Enter does in its terminal. A process that closes or moves reads no more, so that they go to the next one.
 async function* inbox(s: Session): AsyncGenerator<SDKUserMessage> {
   while (!s.closed) {
-    const next = s.inbox.shift();
+    const next = s.closing || s.moving ? undefined : s.inbox.shift();
     if (next) {
       if (said(next.message.content as Content)) {
         s.prompted = Date.now();
@@ -145,10 +149,11 @@ function userMessage(content: Content, uuid?: string, priority?: SDKUserMessage[
     ...(uuid ? { uuid } : {}), ...(priority ? { priority } : {}) } as SDKUserMessage;
 }
 
-function start(o: StartOptions): Session {
+function start(o: StartOptions, waiting: SDKUserMessage[] = []): Session {
   const id = o.id ?? randomUUID();
-  const s: Session = { id, cwd: o.cwd, title: o.title ?? "", q: null as unknown as Query, inbox: [], wake: null, working: false, since: Date.now(),
-    prompted: null, replied: null, finished: null, spent: null, asks: new Map(), watchers: new Set(), closed: false, ended: Promise.resolve(), ...streamed.nothing() };
+  const s: Session = { id, o: { ...o, id, message: undefined }, q: null as unknown as Query, inbox: [...waiting], wake: null, working: false,
+    since: Date.now(), heard: Date.now(), prompted: null, replied: null, finished: null, spent: null, runs: null, watchers: new Set(), closing: false,
+    moving: null, closed: false, ended: Promise.resolve(), ...streamed.nothing() };
   // The first message waits in the inbox before the SDK first reads it, which it does as query() starts.
   if (o.message) s.inbox.push(userMessage(o.message));
   s.q = query({
@@ -157,36 +162,15 @@ function start(o: StartOptions): Session {
       cwd: o.cwd,
       ...(o.resume ? { resume: id } : { sessionId: id }),
       ...(o.title && !o.resume ? { title: o.title } : {}),
-      systemPrompt: { type: "preset", preset: "claude_code", ...(o.append ? { append: o.append } : {}) },
-      tools: { type: "preset", preset: "claude_code" },
+      // Without it, the SDK gives Claude a bare system prompt instead of Claude Code's.
+      systemPrompt: { type: "preset", preset: "claude_code" },
       ...(o.model ? { model: o.model } : {}),
       ...(o.effort ? { effort: o.effort } : {}),
-      ...(o.permissionMode ? { permissionMode: o.permissionMode } : {}),
-      ...(o.disallowedTools?.length ? { disallowedTools: o.disallowedTools } : {}),
       ...(o.additionalDirectories?.length ? { additionalDirectories: o.additionalDirectories } : {}),
       ...(o.agent ? { agent: o.agent } : {}),
       ...(o.settings ? { settings: o.settings } : {}),
       includePartialMessages: true,
       pathToClaudeCodeExecutable: CLAUDE,
-      // Claude Code gives Claude 5 models its task tools only when asked (CLAUDE_CODE_ENABLE_TODO_TOOLS); the chat draws
-      // their list from their calls (apps/web, issues/Progress.tsx). The list's id, which Claude Code names its folder by,
-      // is the session's, so a resumed session keeps its list.
-      env: { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: "desk",
-        CLAUDE_CODE_ENABLE_TODO_TOOLS: "1", CLAUDE_CODE_TASK_LIST_ID: id },
-      // A tool call Claude Code wants a yes for, and every AskUserQuestion, waits here for the user's answer in the panel.
-      canUseTool: (tool, input, { signal, toolUseID }) => new Promise<PermissionResult>((resolve) => {
-        const askId = toolUseID ?? randomUUID();
-        const done = (result: PermissionResult) => {
-          if (!s.asks.delete(askId)) return;
-          send(s, { type: "asks", asks: asksOf(s) });
-          tell(s);
-          resolve(result);
-        };
-        s.asks.set(askId, { id: askId, tool, input, answer: done });
-        send(s, { type: "asks", asks: asksOf(s) });
-        tell(s);
-        signal.addEventListener("abort", () => done({ behavior: "deny", message: "The user stopped the turn." }));
-      }),
     },
   });
   sessions.set(id, s);
@@ -195,7 +179,8 @@ function start(o: StartOptions): Session {
   return s;
 }
 
-// Read what Claude Code says until its process ends.
+// Read what Claude Code says until its process ends, whether it closed idle, moved, or died. Messages that came while
+// it closed or moved start it again, in the folder it moved to.
 async function read(s: Session) {
   let error = "";
   try {
@@ -206,27 +191,35 @@ async function read(s: Session) {
   } finally {
     s.closed = true;
     s.wake?.();
-    for (const ask of s.asks.values()) ask.answer({ behavior: "deny", message: "The session ended." });
     if (sessions.get(s.id) === s) sessions.delete(s.id);
     if (s.working) s.finished = Date.now(); // cut short
     tell(s);
     send(s, { type: "closed", error });
     for (const ws of s.watchers) ws.close();
+    if (s.inbox.length && !stopping) start({ ...s.o, resume: true, cwd: s.moving ?? s.o.cwd }, s.inbox);
   }
 }
 
 function take(s: Session, m: SDKMessage) {
+  s.heard = Date.now();
   // A turn Claude starts on its own, such as when a task it left running in the background finishes, works too.
   if ((m.type === "stream_event" || m.type === "assistant") && !m.parent_tool_use_id) setWorking(s, true);
   streamed.take(s, m, (event) => send(s, event));
   if ((m.type === "assistant" || m.type === "user") && !m.parent_tool_use_id) send(s, { type: "message", entry: m });
-  else if (m.type === "result") {
-    s.finished = Date.now();
-    if (m.subtype === "success") s.replied = s.finished;
-    s.spent = spentOf(m) ?? s.spent;
-    tell(s);
-    if (!s.inbox.length) setWorking(s, false);
-  }
+  // The model or effort can change at the start and end of any turn, which a typed /model or /effort is too.
+  if (m.type === "result" || (m.type === "system" && m.subtype === "init")) void look(s).catch(() => {}); // its process has gone
+  if (m.type !== "result") return;
+  s.finished = Date.now();
+  if (m.subtype === "success") s.replied = s.finished;
+  s.spent = spentOf(m) ?? s.spent;
+  tell(s);
+  if (!s.inbox.length || s.closing || s.moving) setWorking(s, false);
+  if (s.moving) close(s);
+}
+
+async function look(s: Session) {
+  s.runs = (await (s.q as Query & { getSettings(): Promise<{ applied: Runs }> }).getSettings()).applied;
+  send(s, { type: "runs" });
 }
 
 // --- telling desk ------------------------------------------------------------------------------------------------------
@@ -237,14 +230,15 @@ function take(s: Session, m: SDKMessage) {
 let desk: WebSocket | null = null; // open
 const changed = new Set<Session>();
 
-const stateOf = (s: Session) => ({ id: s.id, open: !s.closed, working: s.working && !s.closed, asks: s.closed ? 0 : s.asks.size, prompted: s.prompted, replied: s.replied,
+// asks: the questions waiting on the user, which the host no longer asks, and a desk that has not restarted since still
+// writes into a column that takes no null (turns.ts).
+const stateOf = (s: Session) => ({ id: s.id, open: !s.closed, working: s.working && !s.closed, asks: 0, prompted: s.prompted, replied: s.replied,
   ended: s.finished, cost: s.spent?.cost ?? null, tokens: s.spent?.tokens ?? null });
 
 // What the session has spent so far, as Claude Code counts it on each turn's result: its dollars, and the tokens its
 // model calls read, fresh or from the cache, subagents' and compactions' included. Both are running totals, which a
 // resumed session carries on from the total its transcript saved as its last process ended, so desk takes a turn's own
-// as the difference (wakes.ts). A crash's result, zeroed, says nothing. Probed on 3 Nov with Claude Code's SDK 0.3.301:
-// three turns of one process gave 0.00011, 0.00109 and 0.00115 dollars; a resume's first, 0.00013 then 0.00025.
+// as the difference (wakes.ts). A crash's result, zeroed, says nothing.
 interface Spent {
   cost: number;
   tokens: number;
@@ -284,9 +278,11 @@ function reach() {
   ws.on("error", () => {}); // it closes next
 }
 
-// Close a session's process; its transcript stays, and its next message resumes it.
+// --- closing -----------------------------------------------------------------------------------------------------------
+
+// End a session's process; its transcript stays, and its next message resumes it.
 function close(s: Session) {
-  s.closed = true;
+  s.closing = true;
   s.wake?.();
   try {
     s.q.close();
@@ -295,17 +291,21 @@ function close(s: Session) {
   }
 }
 
+// A process holds memory for as long as it lives, and Claude Code never ends one on its own. One with a task still
+// running keeps its process, since the task would end with it. Quiet is counted from anything Claude Code says, so that
+// a task that just ended has time to start its turn.
 setInterval(() => {
-  // One with a task still running keeps its process, which the task would end with.
-  for (const s of sessions.values()) if (!s.working && !s.asks.size && !s.tasks.size && Date.now() - s.since > IDLE_CLOSE) close(s);
+  for (const s of sessions.values()) if (!s.closing && !s.moving && !s.working && !s.tasks.size && Date.now() - s.heard > IDLE_CLOSE) close(s);
 }, 10_000);
 
-const row = (s: Session) => ({ id: s.id, cwd: s.cwd, title: s.title, working: s.working, since: s.since, asks: s.asks.size, tasks: s.tasks.size,
+// --- the socket ----------------------------------------------------------------------------------------------------------
+
+const row = (s: Session) => ({ id: s.id, cwd: s.o.cwd, title: s.o.title ?? "", working: s.working, since: s.since, tasks: s.tasks.size,
   watchers: s.watchers.size });
 
 function find(id: string): Session {
   const s = sessions.get(id);
-  if (!s || s.closed) throw Object.assign(new Error("No such session in the host"), { statusCode: 404 });
+  if (!s) throw Object.assign(new Error("No such session in the host"), { statusCode: 404 });
   return s;
 }
 
@@ -313,13 +313,13 @@ const app = Fastify();
 await app.register(websocket);
 
 app.get("/version", async () => ({ version: VERSION, pid: process.pid }));
-app.get("/sessions", async () => [...sessions.values()].filter((s) => !s.closed).map(row));
+app.get("/sessions", async () => [...sessions.values()].map(row));
 
 app.post<{ Body: StartOptions }>("/sessions", async (req) => {
   const o = req.body;
   const before = o.id ? sessions.get(o.id) : undefined;
-  // One closing, as when desk moves a chat to another folder, is started again once its process has exited.
-  if (before?.closed) await Promise.race([before.ended, new Promise((r) => setTimeout(r, 15_000))]);
+  // One closing, as when desk moves it to the newest host, is started again once its process has exited.
+  if (before?.closing) await Promise.race([before.ended, new Promise((r) => setTimeout(r, 15_000))]);
   if (o.id && sessions.has(o.id)) throw Object.assign(new Error("The host already holds this session"), { statusCode: 409 });
   if (!o.cwd || !existsSync(o.cwd)) throw Object.assign(new Error(`No folder ${o.cwd}`), { statusCode: 400 });
   return row(start(o));
@@ -356,11 +356,15 @@ app.post<{ Params: { id: string } }>("/sessions/:id/interrupt", async (req) => {
   return row(s);
 });
 
-app.post<{ Params: { id: string }; Body: { ask: string; result: PermissionResult } }>("/sessions/:id/answer", async (req) => {
-  const s = find(req.params.id), ask = s.asks.get(req.body.ask);
-  if (!ask) throw Object.assign(new Error("That question was already answered"), { statusCode: 409 });
-  const r = req.body.result;
-  ask.answer(r.behavior === "allow" ? { behavior: "allow", updatedInput: r.updatedInput ?? ask.input } : r);
+// Claude Code loads a project's instructions only from the folder its process starts in, so a move ends the process
+// once its turn ends, and the next message resumes the same conversation in the new folder. A task running in the
+// background would end with the process.
+app.post<{ Params: { id: string }; Body: { cwd: string } }>("/sessions/:id/move", async (req) => {
+  const s = find(req.params.id), cwd = req.body.cwd;
+  if (!cwd || !existsSync(cwd)) throw Object.assign(new Error(`No folder ${cwd}`), { statusCode: 400 });
+  if (s.tasks.size) throw Object.assign(new Error(`Still running: ${tasksOf(s).map((t) => t.description).join("; ")}.`), { statusCode: 409 });
+  s.moving = cwd;
+  if (!s.working) close(s);
   return row(s);
 });
 
@@ -381,6 +385,9 @@ app.post<{ Params: { id: string }; Body: { model?: string; effort?: StartOptions
   return row(s);
 });
 
+// What Claude Code said it runs on; null until it first said.
+app.get<{ Params: { id: string } }>("/sessions/:id/runs", async (req) => ({ runs: find(req.params.id).runs }));
+
 app.get<{ Params: { id: string } }>("/sessions/:id/commands", async (req) => {
   const s = find(req.params.id);
   return await s.q.supportedCommands();
@@ -394,26 +401,26 @@ app.get<{ Params: { id: string } }>("/sessions/:id/context", async (req) => {
 
 app.get<{ Params: { id: string } }>("/sessions/:id/events", { websocket: true }, (ws, req) => {
   const s = sessions.get(req.params.id);
-  if (!s || s.closed) {
+  if (!s) {
     ws.send(JSON.stringify({ type: "closed", error: "" }));
     ws.close();
     return;
   }
   s.watchers.add(ws);
-  ws.send(JSON.stringify({ type: "hello", working: s.working, since: s.since, partial: [...s.partial.values()], asks: asksOf(s), tasks: tasksOf(s), status: s.status }));
+  ws.send(JSON.stringify({ type: "hello", working: s.working, since: s.since, partial: [...s.partial.values()], tasks: tasksOf(s), status: s.status }));
   ws.on("close", () => s.watchers.delete(ws));
 });
 
-// desk asks a host of older code to quit once it lists no session (hosted.ts). It refuses while one still works, waits on
-// the user or runs something in the background, whose process would end with it.
+// desk asks a host of older code to quit once it lists no session (hosted.ts). It refuses while one still works or runs
+// something in the background, whose process would end with it.
 app.post("/quit", async (_req, reply) => {
-  if ([...sessions.values()].some((s) => s.working || s.asks.size || s.tasks.size))
-    return reply.code(409).send({ detail: "A session is working" });
+  if ([...sessions.values()].some((s) => s.working || s.tasks.size)) return reply.code(409).send({ detail: "A session is working" });
   setTimeout(stop, 50);
   return {};
 });
 
 function stop() {
+  stopping = true;
   for (const s of sessions.values()) close(s);
   setTimeout(() => process.exit(0), 1500);
 }

@@ -49,14 +49,14 @@ type Req = FastifyRequest<{ Params: Record<string, string>; Querystring: Record<
 // automation), closes its chats' sessions at once rather than idle for IDLE_CLOSE (host.ts), so the pool
 // takes their lease back now: "after approval, the resource isn't released right away" (the user, 16 Nov), and "the
 // rule might need to be broader? when status change too, not just the approve button" (the user, 16 Nov), on a Dropped
-// issue whose session still ran. Their transcripts stay, and a message to a chat starts it again. One at work or asking
-// keeps its turn, such as a session dropping its own issue as a duplicate mid-turn, and closes once idle. Not awaited:
+// issue whose session still ran. Their transcripts stay, and a message to a chat starts it again. One at work keeps its
+// turn, such as a session dropping its own issue as a duplicate mid-turn, and closes once idle. Not awaited:
 // told inside the write, and the host answers once the process ends, 15 s at most.
 store.onClose((slugs) => {
   for (const chat of slugs.flatMap(chats.allOfIssue)) {
     void (async () => {
       const row = await hosted.holds(chat.session);
-      if (row && !row.working && !row.asks) await hosted.close(row.id);
+      if (row && !row.working) await hosted.close(row.id);
     })().catch((error) => console.error("closing a closed issue's session", error));
   }
 });
@@ -792,16 +792,6 @@ export async function create(): Promise<FastifyInstance> {
     try {
       const id = sessionOf(req);
       await (harnessed.holds(id) ? harnessed : live).interrupt(id);
-    } catch (error) {
-      throw new HttpError(409, (error as Error).message);
-    }
-    return { ok: true };
-  });
-  app.post("/api/live/:id/answer", async (req: Req) => {
-    mustBePage(req);
-    const body = (req.body ?? {}) as unknown as { ask: string; result: Record<string, unknown> };
-    try {
-      await live.answer(sessionOf(req), body.ask, body.result);
     } catch (error) {
       throw new HttpError(409, (error as Error).message);
     }

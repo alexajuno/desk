@@ -10,7 +10,7 @@
 //
 // Its hello also says the version of its code (none from a host before 2 Nov).
 //
-// A <state> is {id, open, working, asks, prompted, replied, ended, cost, tokens}, its times in ms, null while the host
+// A <state> is {id, open, working, prompted, replied, ended, cost, tokens}, its times in ms, null while the host
 // has seen none; cost and tokens are what the session has spent so far, Claude Code's running totals from its last
 // turn's result (host.ts, spentOf), null too until a turn of its process ended, and absent from a host before 3 Nov.
 // More than one host runs while one of older code drains beside the newest (hosted.ts), each on its own socket, and desk
@@ -49,10 +49,10 @@ interface State {
   id: string;
   open: boolean;
   working: boolean;
-  asks: number;
   prompted: number | null; // in ms, as the host sends it
   replied: number | null;
   ended: number | null;
+  asks?: number; // always 0 from a host of this code, which asks the user nothing
   cost?: number | null;
   tokens?: number | null;
 }
@@ -130,10 +130,10 @@ export function spent(session: string): { cost: number; tokens: number } | null 
   return r?.cost == null ? null : { cost: r.cost, tokens: r.tokens ?? 0 };
 }
 
-// The sessions waiting on the user now: a tool to allow, or AskUserQuestion's questions.
+// The sessions waiting on the user now, which only a host of older code still says: a tool to allow, or
+// AskUserQuestion's questions.
 export async function asking(): Promise<Set<string>> {
-  if (!reporting) return new Set((await hosted.sessions()).filter((h) => h.asks).map((h) => h.id));
-  return new Set([...rows.values()].filter((r) => r.open && r.asks).map((r) => r.id));
+  return new Set(reporting ? [...rows.values()].filter((r) => r.open && r.asks).map((r) => r.id) : []);
 }
 
 // Whether the host holds the session's process now: an open one may be the harness's instead.
@@ -172,7 +172,7 @@ async function upsert(tx: db.Db, s: State): Promise<Row> {
     on conflict (id) do update set open = excluded.open, working = excluded.working, asks = excluded.asks,
       prompted = ${later("prompted")}, replied = ${later("replied")}, ended = ${later("ended")}, cost = coalesce(excluded.cost, sessions.cost),
       tokens = coalesce(excluded.tokens, sessions.tokens), updated = excluded.updated
-    returning ${COLUMNS}`, [s.id, s.open, s.open && s.working, s.open ? s.asks : 0, seconds(s.prompted), seconds(s.replied), seconds(s.ended),
+    returning ${COLUMNS}`, [s.id, s.open, s.open && s.working, s.open ? s.asks ?? 0 : 0, seconds(s.prompted), seconds(s.replied), seconds(s.ended),
     s.cost ?? null, s.tokens ?? null, Date.now() / 1000])).rows[0];
 }
 
