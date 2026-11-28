@@ -15,7 +15,7 @@
 //     {"type": "working", "working": false, "since": <ms>}                                    a turn began or ended
 //     {"type": "tasks", "tasks": [<task>, ...]}                                               what runs now changed
 //     {"type": "status", "status": <status> | null}                                           a retry, a compaction, a limit
-//     {"type": "runs"}                                                     Claude Code may have changed model or effort
+//     {"type": "runs"}                                         its model or effort may have changed: ask /runs
 //     {"type": "closed", "error": "…"}                                                        the process ended
 //
 // A <task> is something Claude Code runs beside the conversation: a subagent, a background command, a watch (Task).
@@ -70,12 +70,6 @@ export interface StartOptions {
   message?: Content;
 }
 
-// The model and effort Claude Code sends with its next request. The SDK's Query has the call but types it not.
-interface Runs {
-  model: string;
-  effort: string | null; // null: it sends none
-}
-
 interface Session extends Streamed {
   id: string;
   o: StartOptions; // as it started, for a move to start it again the same way in another folder
@@ -89,7 +83,6 @@ interface Session extends Streamed {
   replied: number | null; // when its last turn ended with its reply
   finished: number | null; // when its last turn ended, however: its reply, Stop, an error, or its process going
   spent: Spent | null; // what it has spent so far, from its last turn's result (spentOf)
-  runs: Runs | null; // null until Claude Code first said
   watchers: Set<WebSocket>;
   closing: boolean; // its process asked to end: it reads no more messages
   moving: string | null; // the folder it starts again in once its turn ends
@@ -152,7 +145,7 @@ function userMessage(content: Content, uuid?: string, priority?: SDKUserMessage[
 function start(o: StartOptions, waiting: SDKUserMessage[] = []): Session {
   const id = o.id ?? randomUUID();
   const s: Session = { id, o: { ...o, id, message: undefined }, q: null as unknown as Query, inbox: [...waiting], wake: null, working: false,
-    since: Date.now(), heard: Date.now(), prompted: null, replied: null, finished: null, spent: null, runs: null, watchers: new Set(), closing: false,
+    since: Date.now(), heard: Date.now(), prompted: null, replied: null, finished: null, spent: null, watchers: new Set(), closing: false,
     moving: null, closed: false, ended: Promise.resolve(), ...streamed.nothing() };
   // The first message waits in the inbox before the SDK first reads it, which it does as query() starts.
   if (o.message) s.inbox.push(userMessage(o.message));
@@ -207,7 +200,7 @@ function take(s: Session, m: SDKMessage) {
   streamed.take(s, m, (event) => send(s, event));
   if ((m.type === "assistant" || m.type === "user") && !m.parent_tool_use_id) send(s, { type: "message", entry: m });
   // The model or effort can change at the start and end of any turn, which a typed /model or /effort is too.
-  if (m.type === "result" || (m.type === "system" && m.subtype === "init")) void look(s).catch(() => {}); // its process has gone
+  if (m.type === "result" || (m.type === "system" && m.subtype === "init")) send(s, { type: "runs" });
   if (m.type !== "result") return;
   s.finished = Date.now();
   if (m.subtype === "success") s.replied = s.finished;
@@ -215,11 +208,6 @@ function take(s: Session, m: SDKMessage) {
   tell(s);
   if (!s.inbox.length || s.closing || s.moving) setWorking(s, false);
   if (s.moving) close(s);
-}
-
-async function look(s: Session) {
-  s.runs = (await (s.q as Query & { getSettings(): Promise<{ applied: Runs }> }).getSettings()).applied;
-  send(s, { type: "runs" });
 }
 
 // --- telling desk ------------------------------------------------------------------------------------------------------
@@ -382,11 +370,16 @@ app.post<{ Params: { id: string }; Body: { model?: string; effort?: StartOptions
   const s = find(req.params.id), { model, effort } = req.body;
   if (model) await s.q.setModel(model);
   if (effort) await s.q.applyFlagSettings({ effortLevel: effort });
+  send(s, { type: "runs" });
   return row(s);
 });
 
-// What Claude Code said it runs on; null until it first said.
-app.get<{ Params: { id: string } }>("/sessions/:id/runs", async (req) => ({ runs: find(req.params.id).runs }));
+// The model and effort Claude Code sends with its next request; effort null when it sends none. The SDK's Query has the
+// call but types it not.
+app.get<{ Params: { id: string } }>("/sessions/:id/runs", async (req) => {
+  const q = find(req.params.id).q as Query & { getSettings(): Promise<{ applied: { model: string; effort: string | null } }> };
+  return { runs: (await q.getSettings()).applied };
+});
 
 app.get<{ Params: { id: string } }>("/sessions/:id/commands", async (req) => {
   const s = find(req.params.id);

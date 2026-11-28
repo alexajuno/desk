@@ -1,7 +1,8 @@
 // The model and effort each session runs on, which the composer's chip shows and changes. A session's pick is kept in
-// the session_models table, by session id, so it holds when the host starts the session again. A desk chat and an
-// issue's session start on Settings > Preferences (settings.ts) and keep it as their pick; a session with no pick, such
-// as one from a terminal, runs on what Claude Code itself starts it on.
+// the session_models table, by session id, so it holds when the host starts the session again. The chat desk starts for
+// an issue, a thread or an agent starts on Settings > Preferences (settings.ts), or the agent's own, and keeps it as its
+// pick; a session with no pick, such as a chat the user opens or one from a terminal, runs on what Claude Code itself
+// starts it on.
 //
 // The models, and the effort Claude Code gives each under the user's settings, come from Claude Code itself, asked by
 // one started only for the question, with no message, no hooks and no transcript, so it costs nothing and leaves no
@@ -15,7 +16,6 @@ import * as db from "./db.ts";
 import { sql } from "./db.ts";
 import * as hosted from "./hosted.ts";
 import { run, which } from "./proc.ts";
-import * as settings from "./settings.ts";
 import * as turns from "./turns.ts";
 import { EFFORTS, type Effort } from "./settings.ts";
 
@@ -73,14 +73,6 @@ export async function ran(session: string, run: { command: string; args: string;
   if (run.command === "model" && arg && run.said.startsWith("Set model to")) await keep(session, { model: arg });
   else if (run.command === "effort" && run.said.startsWith("Set effort level to")) await keep(session, { effort: arg as Effort });
   else if (run.command === "effort" && run.said.startsWith("Effort level set to auto")) await save(session, { ...pickOf(session), effort: undefined });
-}
-
-export function shown(session: string, chat: boolean): Shown {
-  const s = settings.load(), pick = pickOf(session);
-  const base: { model: string; effort: string } = chat ? { model: s.chat_model, effort: s.chat_effort } : startsOn(pick.model);
-  const { model, effort } = { ...base, ...pick };
-  const takes = entryOf(model)?.supportedEffortLevels; // none for a model without effort levels, such as Haiku
-  return { model, name: nameOf(model), effort: told && !takes?.length ? "" : effort };
 }
 
 // A model as the chip names it, with the efforts it takes and the one Claude Code gives it; with none named, the one a new

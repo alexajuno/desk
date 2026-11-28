@@ -24,9 +24,7 @@ import * as models from "./models.ts";
 import { fill, HANDED } from "./prompts.ts";
 import type { Agent } from "./roster.ts";
 import * as settings from "./settings.ts";
-import type { Effort } from "./settings.ts";
 import * as transcripts from "./transcript.ts";
-import * as turns from "./turns.ts";
 
 export interface Chat {
   id: string;
@@ -196,14 +194,15 @@ export async function readIn() {
 
 export const exists = (id: string) => CHAT_ID.test(id) && all().has(id);
 
-// The chat becomes the issue's session: the issue, as the caller set it, and the chat are saved as one write. desk
-// moves the chat into the issue's folder once its turn ends. An issue the chat files in the backlog has no folder yet, so the
+// The chat becomes the issue's session: the issue, as the caller set it, and the chat are saved as one write, and the
+// chat runs in the issue's folder from then on (move). An issue the chat files in the backlog has no folder yet, so the
 // chat stays where it runs.
 // The chat working the issue holds its threads, so it takes those of the issue's chats before it.
 export async function bind(chat: Chat, i: Issue) {
+  const was = runsIn(chat);
   chat.issue = i.slug;
   delete chat.deleted; // a chat at work is in sight
-  chat.folder = i.folder ? resolve(agents.workdir(i)) : runsIn(chat);
+  chat.folder = chat.cwd = i.folder ? resolve(agents.workdir(i)) : was;
   const earlier = [...all().values()].filter((c) => c.id !== chat.id && c.issue === i.slug);
   const before = earlier.flatMap((c) => c.threads ?? []), off = earlier.flatMap((c) => c.unsubscribed ?? []);
   if (before.length) chat.threads = [...new Set([...(chat.threads ?? []), ...before])];
@@ -212,47 +211,29 @@ export async function bind(chat: Chat, i: Issue) {
     await store.saveIn(tx, i);
     await takeFrom(tx, chat);
   });
-  setOff(chat);
+  if (!same(chat.cwd, was)) await move(chat.session, chat.cwd);
 }
 
 // --- the chats ---------------------------------------------------------------------------------------------------
-// A chat is a session in the host (host.ts), started in DESK_DATA. Chats from before the panel (kind "window") ran in
-// Claude Code's daemon, shown in a floating kitty window; the host resumes one as any other.
+// A chat is a session in the host (host.ts). Chats from before the panel (kind "window") ran in Claude Code's daemon,
+// shown in a floating kitty window; the host resumes one as any other.
 
 const KINDS = new Set(["panel", "window"]);
 
-// A chat's model and effort are its pick (models.ts), and a new chat's those of Settings > Preferences. How it asks
-// before a tool runs is the user's own settings', as their `claude` does.
-const runsOn = (chat: Chat) => {
-  const { model, effort } = models.shown(chat.session, true);
-  return { model, effort: effort as Effort };
-};
-
-// How the host starts the chat's session again: where it runs, and with what settings.
+// How the host starts the chat's session again: where it runs, and on the model and effort picked for it, if any
+// (models.ts). One desk starts for an issue, a thread or an agent has the pick it started on; a chat the user opens has
+// none, and runs on what Claude Code itself gives it, as their `claude` does.
 export function hostOptions(chat: Chat, cwd = runsIn(chat)): hosted.StartOptions {
-  if (chat.agent) return { id: chat.session, resume: true, cwd, agent: chat.agent, settings: AGENT_SETTINGS, ...runsOn(chat) };
-  if (chat.bare) return { id: chat.session, resume: true, cwd, ...runsOn(chat) };
-  return { id: chat.session, resume: true, cwd, ...runsOn(chat), additionalDirectories: adds(cwd) };
+  const picked = models.pickOf(chat.session);
+  if (chat.agent) return { id: chat.session, resume: true, cwd, agent: chat.agent, settings: AGENT_SETTINGS, ...picked };
+  return { id: chat.session, resume: true, cwd, ...picked, ...(chat.issue && { additionalDirectories: adds(cwd) }) };
 }
 
 // A new chat, with no session running: its first message starts one, as what the message makes it (live.ts, send),
-// under the id it has from now. Until 15 Nov it started desk's agent at once, idle, which a plain first message then
-// closed to start a bare one, so each new chat took two of the pool's leases.
+// under the id it has from now.
 export async function newChat(): Promise<Chat> {
   const chat: Chat = { id: newId(), kind: "panel", title: "New chat", created: now(), session: randomUUID() };
-  // The chat keeps Preferences' model and effort when they change later.
-  await models.keep(chat.session, preferred());
   await save(chat);
-  return chat;
-}
-
-// An empty chat reused for a new one (sessions.ts, newSession) starts again on Settings > Preferences, as a new chat
-// would: it kept what it started on, so one made before Preferences changed still showed the old pick (2 Nov: Opus at
-// extra high, with Preferences on medium).
-export async function renew(chat: Chat): Promise<Chat> {
-  const s = settings.load(), pick = models.pickOf(chat.session);
-  if (pick.model !== s.chat_model || pick.effort !== s.chat_effort)
-    await models.change(chat.session, { model: s.chat_model, effort: s.chat_effort }).catch((error) => console.error("desk: renewing a chat's model", error));
   return chat;
 }
 
@@ -346,10 +327,8 @@ export async function agentChat(agent: Agent | null, message?: hosted.Content, m
 export const becomeAgent = (chat: Chat, agent: Agent, message: hosted.Content) =>
   startAs(chat, { agent: agent.name, title: agent.name, cwd: chat.cwd ?? HOME }, agentRuns(agent), `${agent.name} ${stamp()}`, message);
 
-// Any other first message of a new chat: the chat becomes bare, on the model and effort picked for it so far, in the
-// folder picked for it, or the home folder.
-export const becomeBare = (chat: Chat, message: hosted.Content) =>
-  startAs(chat, { bare: true, cwd: chat.cwd ?? HOME }, runsOn(chat), `chat ${stamp()}`, message);
+// Any other first message of a new chat: the chat becomes bare, in the folder picked for it, or the home folder.
+export const becomeBare = (chat: Chat, message: hosted.Content) => startAs(chat, { bare: true, cwd: chat.cwd ?? HOME }, null, `chat ${stamp()}`, message);
 
 // The composer's folder chip, before the first message: the chat runs there whatever its first message makes it, and
 // nothing starts until then. The home folder, where it runs anyway, is no pick. "allowing me to select the dir in the
@@ -363,7 +342,7 @@ export async function startIn(chat: Chat, folder: string) {
 // A new chat's first message starts its session as what the message made it, with the message as typed, so the panel
 // finds it in the transcript. When that session will not start, the chat stays as it was. A new chat from before 15 Nov
 // holds desk's agent idle, which closes first.
-async function startAs(chat: Chat, became: Partial<Chat>, runs: models.Pick, title: string, message: hosted.Content) {
+async function startAs(chat: Chat, became: Partial<Chat>, runs: models.Pick | null, title: string, message: hosted.Content) {
   if (await hosted.holds(chat.session)) {
     await hosted.close(chat.session).catch(() => {});
   }
@@ -375,7 +354,7 @@ async function startAs(chat: Chat, became: Partial<Chat>, runs: models.Pick, tit
     Object.assign(chat, was);
     throw error;
   }
-  await models.keep(chat.session, runs);
+  if (runs) await models.keep(chat.session, runs);
   await save(chat);
 }
 
@@ -581,8 +560,8 @@ export function agentChatOf(session: string | null | undefined): Chat | null {
   return chat && KINDS.has(chat.kind ?? "") ? structuredClone(chat) : null;
 }
 
-// The folder the chat's session runs in: DESK_DATA, where every chat starts, until desk moves it.
-export const runsIn = (chat: Chat) => chat.cwd || DATA_DIR;
+// The folder the chat's session runs in: the home folder, as a terminal's, until it moves.
+export const runsIn = (chat: Chat) => chat.cwd || HOME;
 
 // The folder a chat's session runs in, when the session is a chat's.
 export async function sessionRunsIn(session: string | null | undefined): Promise<string | null> {
@@ -597,11 +576,7 @@ export function agentChats(): Chat[] {
 
 // --- moving a chat -------------------------------------------------------------------------------------------------
 // A chat's session loads the folder it runs in, and only that one, so once it binds to an issue in another folder, or
-// asks to move (moveTo), desk moves it there, between two turns (chats.py, in git history, said what was checked, 15 Oct).
-
-const MOVING = new Set<string>(); // the chats a move waits on, so a second bind does not start a second move
-export const moving = (id: string) => MOVING.has(id);
-const MOVE_WAIT = 4 * 3600; // seconds a move waits for the chat's turn to end
+// asks to move (moveTo), it runs there from its next start, and the host ends a process running now once its turn ends.
 
 export function same(a: string, b: string): boolean {
   const real = (p: string) => { const full = resolve(p.startsWith("~") ? join(HOME, p.slice(1)) : p); try { return realpathSync(full); } catch { return full; } };
@@ -611,12 +586,6 @@ export function same(a: string, b: string): boolean {
 // Desk's data folder, which holds the issues' files, for a chat that runs elsewhere.
 const adds = (cwd: string) => (same(DATA_DIR, cwd) || !existsSync(DATA_DIR) ? [] : [DATA_DIR]);
 
-function setOff(chat: Chat) {
-  if (same(chat.folder!, runsIn(chat)) || MOVING.has(chat.id)) return;
-  MOVING.add(chat.id);
-  void move(chat.id);
-}
-
 // The chat's session asked to move (api.ts). An issue's folder is where its chat works, so the issue goes with its chat.
 export async function moveTo(chat: Chat, folder: string) {
   if (chat.issue) {
@@ -624,31 +593,14 @@ export async function moveTo(chat: Chat, folder: string) {
     i.folder = folder;
     return bind(chat, i);
   }
-  chat.folder = resolve(expand(folder));
+  const was = runsIn(chat);
+  chat.folder = chat.cwd = resolve(expand(folder));
   await save(chat);
-  setOff(chat);
+  if (!same(chat.cwd, was)) await move(chat.session, chat.cwd);
 }
 
-async function move(id: string) {
-  try {
-    await carryOver(id);
-  } catch (error) {
-    console.error(`desk: could not move ${id}: ${error}`); // nothing else would see a failure here
-  } finally {
-    MOVING.delete(id);
-  }
-}
-
-// End the chat's process once its turn is over, so that its next message starts it in the new folder. Its panel follows
-// by itself: the host holds the same session id again.
-async function carryOver(id: string) {
-  if (!(await turns.settled(load(id).session, MOVE_WAIT))) return; // the turn usually ends right after the bind
-  const session = load(id).session;
-  if (same(load(id).folder!, runsIn(load(id)))) return;
-  const row = await agents.liveRow(session, true);
-  if (row.kind === "interactive" && row.pid) return; // open in a terminal, where the user moves it
-  if (await hosted.holds(session)) await hosted.close(session).catch(() => {});
-  const chat = load(id);
-  chat.cwd = chat.folder;
-  await save(chat);
+// The host refuses while a task runs in the background, which would end with the process: the move then waits for the
+// process to end idle, once the task has.
+async function move(session: string, cwd: string) {
+  if (await hosted.holds(session)) await hosted.move(session, cwd).catch((error) => console.error(`desk: moving ${session}: ${error.message}`));
 }

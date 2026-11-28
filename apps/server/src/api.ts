@@ -34,7 +34,6 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import * as agents from "./agents.ts";
 import * as chats from "./chats.ts";
 import * as comments from "./comments.ts";
-import * as harness from "./harness/session.ts";
 import * as hosted from "./hosted.ts";
 import { HOME, TEST } from "./config.ts";
 import * as db from "./db.ts";
@@ -302,22 +301,12 @@ export function routes(app: FastifyInstance) {
     const id = req.params.slug, typed = str(((req.body ?? {}) as Record<string, unknown>).folder).trim();
     const folder = resolve(expand(typed));
     if (!typed || !isDir(folder)) throw new HttpError(422, `No folder ${typed}. Find one with GET /api/folders?q=<name>.`);
-    const says = `desk moves this chat into ${folder} once this turn ends: its next message resumes it there.`;
-    if (harness.holds(id)) {
-      if (chats.same(folder, await harness.folderOf(id))) return { says: `This chat runs in ${folder} already.` };
-      try {
-        await harness.move(id, folder);
-      } catch (error) {
-        throw new HttpError(409, (error as Error).message);
-      }
-      return { says };
-    }
     const chat = chats.agentChatOf(id);
     if (!chat) throw new HttpError(404, "desk runs no such session.");
     if (chats.same(folder, chats.runsIn(chat))) return { says: `This chat runs in ${folder} already.` };
-    if ((await hosted.sessions()).find((h) => h.id === id)?.tasks) throw new HttpError(409, "A task still runs in the background.");
+    if ((await hosted.holds(id))?.tasks) throw new HttpError(409, "A task still runs in the background.");
     await chats.moveTo(chat, typed);
-    return { says };
+    return { says: `desk moves this chat into ${folder} once this turn ends: its next message resumes it there.` };
   });
 
   app.get("/api/agents", async () => roster.list().map(({ name, description }) => ({ name, description })));

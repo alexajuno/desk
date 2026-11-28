@@ -259,8 +259,8 @@ export const interrupt = (id: string) => call(at(id), "POST", `/sessions/${id}/i
 export const commands = (id: string) => call<{ name: string; description: string; argumentHint?: string }[]>(at(id), "GET", `/sessions/${id}/commands`);
 export const settings = (id: string, set: { model?: string; effort?: StartOptions["effort"] }) => call<HostRow>(at(id), "POST", `/sessions/${id}/settings`, set);
 export const context = (id: string) => call<{ tokens: number; max: number; percent: number }>(at(id), "GET", `/sessions/${id}/context`);
-// What Claude Code said the session runs on; null until it first said.
-export const runs = async (id: string) => (await call<{ runs: { model: string; effort: string | null } | null }>(at(id), "GET", `/sessions/${id}/runs`)).runs;
+// The model and effort the session sends with its next request, as Claude Code says; effort null when it sends none.
+export const runs = async (id: string) => (await call<{ runs: { model: string; effort: string | null } }>(at(id), "GET", `/sessions/${id}/runs`)).runs;
 
 // The session runs in the folder from its next start: the host ends its process once its turn ends, and messages that
 // came meanwhile start it again there. Refused while a task runs in the background, which would end with the process.

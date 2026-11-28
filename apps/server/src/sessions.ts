@@ -9,7 +9,6 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync,
 import { dirname, join } from "node:path";
 import * as agents from "./agents.ts";
 import * as chats from "./chats.ts";
-import * as harness from "./harness/session.ts";
 import { DATA_DIR, expand, HOME, PORT } from "./config.ts";
 import * as store from "./issues.ts";
 import type { Issue } from "./issues.ts";
@@ -261,7 +260,7 @@ export const index = () => sessiontext.readIn([...refresh().values()]);
 // is a run nobody talked to: `claude -p`'s and background ones (the time-logger, the skill-updater, bench), and tests
 // in /tmp. desk's own chats and those typed in a terminal stay ("it's valid to be accountable", the user, 31 Oct).
 export async function rows(query = "") {
-  const t = refresh(), issues = await issuesBySession(), live = await agents.live(), movedTo = await harness.movedTo();
+  const t = refresh(), issues = await issuesBySession(), live = await agents.live();
   const desks = new Map(chats.agentChats().map((c) => [c.session, c]));
   const deleted = new Set(chats.agentChats().filter((c) => c.deleted).map((c) => c.session)); // out of sight (chats.ts, remove)
   const run = (row: TableRow) => row.kind === "script" || row.kind === "background" || /^\/tmp(\/|$)/.test(row.cwd ?? "");
@@ -271,7 +270,7 @@ export async function rows(query = "") {
     if (deleted.has(row.id) || (!desks.has(row.id) && run(row))) continue;
     const sid = row.id, i = issues.get(sid) ?? null, now = state(live.get(sid) ?? {});
     const chat = desks.get(sid);
-    found.push({ id: sid, title: shown(row, i, !!chat), folder: folder(i?.folder || movedTo.get(sid) || chat?.cwd || row.cwd), moved: new Date((row.moved ?? 0) * 1000),
+    found.push({ id: sid, title: shown(row, i, !!chat), folder: folder(i?.folder || chat?.cwd || row.cwd), moved: new Date((row.moved ?? 0) * 1000),
       created: new Date((row.born ?? row.moved ?? 0) * 1000), state: now, busy: now === "working" || now === "waiting" || i?.state === "running", issue: i,
       agent: chat?.agent || null, automation: chat?.automation || null });
   }
@@ -289,13 +288,11 @@ export async function rows(query = "") {
 
 // --- opening one -----------------------------------------------------------------------------------------------------
 
-// Ctrl Shift O and New session: an agent chat in desk's panel. One nobody has written in yet is reused, on Preferences'
-// model and effort (chats.renew), so empty chats never pile up and none is ever removed: desk's reaper used to remove
-// them, and on 17 Oct a restart, which forgot the open panels, took one while the user wrote its first message ("Its
-// folder is gone").
+// Ctrl Shift O and New session: an agent chat in desk's panel. One nobody has written in yet is reused, so empty chats
+// never pile up and none is ever removed: desk's reaper used to remove them, and on 17 Oct a restart, which forgot the
+// open panels, took one while the user wrote its first message ("Its folder is gone").
 export async function newSession(): Promise<chats.Chat> {
-  const empty = chats.agentChats().find((c) => !c.deleted && chats.empty(c));
-  return empty ? chats.renew(empty) : chats.newChat();
+  return chats.agentChats().find((c) => !c.deleted && chats.empty(c)) ?? chats.newChat();
 }
 
 // A chat as rows() finds it.

@@ -1,5 +1,4 @@
-// One session as the panel draws it, kept current over its socket (the server's live.ts, or for a session of the harness,
-// its harness/socket.ts, which speaks the same words): the conversation's items,
+// One session as the panel draws it, kept current over its socket (the server's live.ts): the conversation's items,
 // the reply streaming now, whether a turn runs, the questions waiting on the user, and what runs beside it. A dropped socket, such as
 // desk restarting, connects again each second, and the server's hello brings back whatever was missed.
 import { action, makeObservable, observable, observableRef, observableShallow } from "mobx";
@@ -113,12 +112,12 @@ const LOST_AFTER = 8000;
 
 const words = (text: string) => text.replace(/\s+/g, " ").trim();
 
-const CHATS = "/api/live", HARNESS = "/api/sessions"; // where desk answers for a session
+const AT = "/api/live"; // where desk answers for a session
 
 export class LiveSession {
   id: string;
   private at: string;
-  harness: boolean; // the harness's, whose Claude Code takes /model and /effort as typed
+  harness: boolean; // shown on its own page, whose composer sends /model and /effort to Claude Code as typed
   items: Item[] = [];
   results = observable.map<string, Item>(); // a tool step's result, by the step's id
   meta: Meta | null = null;
@@ -138,10 +137,10 @@ export class LiveSession {
   private check: number | null = null; // for messages still pending after the turn ended
   private moving: Promise<void> = Promise.resolve(); // a new chat starting again in the folder picked, which its first message waits for
 
-  constructor(id: string, at: string) {
+  constructor(id: string, harness: boolean) {
     this.id = id;
-    this.at = `${at}/${id}`;
-    this.harness = at === HARNESS;
+    this.at = `${AT}/${id}`;
+    this.harness = harness;
     makeObservable(this, {
       items: observableShallow, meta: observableRef, working: observable, since: observable, asks: observableRef, tasks: observableRef,
       status: observableRef, partial: observable,
@@ -376,8 +375,8 @@ export class LiveSession {
     if (!res.ok) toast(await reason(res));
   }
 
-  // Pick the model or effort: the chip shows it at once, and the server's next meta confirms it, as the harness's answer
-  // does, since a model Claude Code moves to may bring an effort of its own. True once it is set.
+  // Pick the model or effort: the chip shows it at once, and the server's next meta confirms it, as Claude Code says it,
+  // since a model Claude Code moves to may bring an effort of its own. True once it is set.
   async pick(set: { model?: string; effort?: string }, shown: Partial<Meta["runs"]> = {}) {
     const was = this.meta;
     if (was) this.shows({ ...was, runs: { ...was.runs, ...set, ...shown } });
@@ -417,6 +416,7 @@ export class LiveSession {
 }
 
 const open = new Map<string, LiveSession>();
+const keyOf = (id: string, harness: boolean) => `${harness ? "page" : "panel"}/${id}`;
 
 // The chats this tab holds in memory, and the items they hold, for a slow open's log (opening.ts).
 export function held() {
@@ -425,10 +425,10 @@ export function held() {
   return { chats: open.size, items };
 }
 
-export function live(id: string, at = CHATS): LiveSession {
-  const key = `${at}/${id}`;
+export function live(id: string, harness = false): LiveSession {
+  const key = keyOf(id, harness);
   let s = open.get(key);
-  if (!s) open.set(key, (s = new LiveSession(id, at)));
+  if (!s) open.set(key, (s = new LiveSession(id, harness)));
   return s;
 }
 
@@ -441,7 +441,7 @@ export async function pinChat(id: string, pinned: boolean) {
 }
 
 export async function renameChat(id: string, title: string) {
-  const s = open.get(`${CHATS}/${id}`), was = s?.meta;
+  const s = open.get(keyOf(id, false)), was = s?.meta;
   if (s && was && title) s.shows({ ...was, title });
   const res = await postJson(`/api/live/${id}/title`, { title });
   if (!res.ok) {
@@ -464,8 +464,8 @@ export async function deleteChat(id: string, deleted = true, dropped?: string): 
 
 // The session, connected while the component that draws it is on screen; one that shows no conversation (reads false)
 // leaves its replies unread.
-export function useLive(id: string | null, reads = true, at = CHATS): LiveSession | null {
-  const s = id ? live(id, at) : null;
+export function useLive(id: string | null, reads = true, harness = false): LiveSession | null {
+  const s = id ? live(id, harness) : null;
   useEffect(() => {
     if (!s) return;
     s.use(reads);
@@ -479,5 +479,5 @@ export function useLive(id: string | null, reads = true, at = CHATS): LiveSessio
   return s;
 }
 
-// A session of the harness (the server's harness/), on the same view.
-export const useHarness = (id: string) => useLive(id, true, HARNESS)!;
+// A session on its own page, /sessions/<id> (harness/SessionPage.tsx), on the same view.
+export const useHarness = (id: string) => useLive(id, true, true)!;

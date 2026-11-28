@@ -1,6 +1,6 @@
 // What a chat draws of a running session beyond its finished messages, worked out from the SDK's messages as they come:
 // the reply's blocks streaming now, what Claude Code runs beside the conversation, and what holds the turn up. The
-// session host (host.ts) and the harness (harness/session.ts) each keep one a session, and tell the chat each change.
+// session host (host.ts) keeps one a session, and tells the chat each change.
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
 export interface Block {

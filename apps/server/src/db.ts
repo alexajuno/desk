@@ -161,7 +161,7 @@ create table if not exists session_models ( -- the model and effort picked for a
   model text,
   effort text
 );
-create table if not exists session_folders ( -- the folder a session of the harness moved to (harness/session.ts)
+create table if not exists session_folders ( -- the folder a chat of desk's own harness moved to, until the host ran its chats too; its chat's row holds it since (open), and nothing reads it
   session text primary key,
   folder text not null
 );
@@ -395,6 +395,8 @@ export async function open(): Promise<Db> {
   added(opened);
   opened.exec("update issues set state = 'running' where state = 'review'"); // In review left on 15 Nov (issues.ts, STATES)
   opened.exec("update issues set state = 'backlog' where state = 'triage'"); // and Triage on 16 Nov
+  opened.exec(`update chats set cwd = (select folder from session_folders f where f.session = chats.session)
+    where cwd is null and session in (select session from session_folders)`); // where its chat runs (chats.ts, runsIn)
   opened.exec(triggers(opened));
   opened.exec("delete from changed;"); // what a write cut short by a crash noted
   db = opened;

@@ -1,11 +1,10 @@
 // The session panel's side on the server: one WebSocket per open panel, which tells the app the session's
-// conversation and keeps it current, and what the panel sends back (a message, Stop, an answer).
+// conversation and keeps it current, and what the panel sends back (a message, Stop).
 //
-//     {"type": "hello", "meta": <meta>, "items": [<item>, ...], "working": false, "asks": [...], "partial": [...], "took": {...}}
+//     {"type": "hello", "meta": <meta>, "items": [<item>, ...], "working": false, "asks": [], "partial": [], "took": {...}}
 //     {"type": "items", "items": [<item>, ...]}                  new items, from the transcript or the host, each once
 //     {"type": "stream", "msg": …, "index": 0, "kind": "text", "text": "…"}   a piece of a reply (host.ts)
 //     {"type": "working", "working": true}
-//     {"type": "asks", "asks": [...]}
 //     {"type": "tasks", "tasks": [...]}                          what runs beside the conversation now (host.ts)
 //     {"type": "status", "status": {...} | null}                 a retry, a compaction or a usage limit holds the turn up
 //     {"type": "meta", "meta": <meta>}                           its title, folder, issue, model, effort or usage changed
@@ -13,13 +12,12 @@
 // An <item> is transcript.ts's. The app sends {"type": "visible", "visible": true} as its tab shows or hides, so desk
 // knows whether the user reads a chat's reply as it comes (the Inbox then leaves it out).
 //
-// While the host holds the session, its stream says everything as it happens but the user's own messages, which only
-// the transcript says: before each new block or message from the stream, the panel reads what the transcript gained,
-// so a message comes before its reply (give). The rest a panel looks at again when desk says something moved (moved):
-// a write that changed a row, such as the chat's title or the session's model, or the host's word that the session's
-// turn started or ended, or that the host took it in. It then reads what the transcript gained, which the host's stream
-// may have missed, as across a restart. A session the host does not hold, such as one in a terminal, shows what its
-// transcript held when the panel opened and when desk last looked.
+// Claude's own messages come from the host's stream while a host holds the session. The user's, and what Claude Code
+// noted between them, only the transcript says: what it gained is read before each new block or message from the stream,
+// so that a message comes before its reply (connect, gained). The rest a panel looks at again when desk says something
+// moved (moved): a write that changed a row, such as the chat's title, or the host's word that the session's turn
+// started or ended, or that a host took it in. A session no host holds, such as one in a terminal, shows what its
+// transcript gained each time.
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -66,13 +64,24 @@ interface Meta {
   agent: string | null; // the agent a chat is with
   bare: boolean; // a Chat: no agent, and no issue to file (chats.ts)
   picked: boolean; // a new chat's folder, picked in its composer (chats.ts, startIn)
-  runs: models.Shown; // the model and effort, for the composer's chip
+  runs: Runs; // the model and effort, for the composer's chip
   usage: ReturnType<typeof models.outright>; // the context, the 5 hours and the week, shown outright in the composer
 }
 
 const tilde = (path: string) => (path.startsWith(HOME) ? `~${path.slice(HOME.length)}` : path);
 
-export async function meta(id: string): Promise<Meta> {
+type Runs = Awaited<ReturnType<typeof models.describe>>;
+type Applied = Awaited<ReturnType<typeof hosted.runs>>;
+
+// What the session runs on: its process's, as Claude Code said it (now), else what it starts on next, its pick if it has
+// one (chats.ts, hostOptions), or what Claude Code resumes a session on, the model of its last reply.
+async function runsOf(id: string, now: Applied | null): Promise<Runs> {
+  if (now) return { ...(await models.describe(now.model)), effort: now.effort ?? "" };
+  const pick = models.pickOf(id), next = await models.describe(pick.model ?? transcript.lastModel(id) ?? undefined);
+  return { ...next, effort: pick.effort ?? next.effort };
+}
+
+export async function meta(id: string, applied: Applied | null = null): Promise<Meta> {
   const chat = chats.agentChatOf(id);
   const all = await store.shown();
   // The chat's own issue: the first issue naming the session took a done issue a chat had left for its next (29 Oct).
@@ -89,7 +98,7 @@ export async function meta(id: string): Promise<Meta> {
     // the user's own title.
     title: issue?.title || chat?.named || (chat?.bare ? chatTitleOf(id) : "") || (chat && chat.title !== "New chat" ? chat.title : "") || titleOf(id) || "New session",
     issue: issue ? { slug: issue.slug, title: issue.title, state: issue.state } : null,
-    runs: models.shown(id, Boolean(chat)),
+    runs: await runsOf(id, applied),
     usage: models.outright(id),
   };
 }
@@ -115,119 +124,106 @@ export function watchShown(ws: WebSocket, id: string) {
   ws.on("close", () => { if (visible.delete(ws)) void inbox.read({ session: id }); });
 }
 
+// Claude's own items, which the host's stream brings as they finish, after their streamed words.
+const CLAUDES = new Set(["text", "thinking", "tool", "result"]);
+
 export async function connect(ws: WebSocket, id: string) {
   watchShown(ws, id);
   const sent = new Set<string>(); // the items' keys the panel has, so each comes once from whichever source is first
-  let path: string | null = null, readTo = 0, host: WebSocket | null = null, closed = false;
+  let closed = false, host: WebSocket | null = null, joined = false;
+  let applied: Applied | null = null; // what its process runs on, as the host last said
   const opened = Date.now();
-  let lastMeta = "";
   const say = (event: Record<string, unknown>) => {
     if (!closed && ws.readyState === ws.OPEN) ws.send(JSON.stringify(event));
   };
-  const fresh = (items: Item[]) => items.filter((i) => !sent.has(i.key) && sent.add(i.key));
+  const give = (items: Item[]) => {
+    const added = items.filter((i) => !sent.has(i.key) && sent.add(i.key));
+    if (added.length) say({ type: "items", items: added });
+  };
 
   const began = performance.now();
   const [items, at, to] = transcript.items(id);
   for (const i of items) sent.add(i.key);
-  path = at;
-  readTo = to;
+  let path = at, readTo = to;
   const read = performance.now();
   models.context(id); // counted again when a turn ran since the last count, which comes as a meta
-  const m = await meta(id);
-  lastMeta = JSON.stringify(m);
+  let lastMeta = JSON.stringify(await meta(id));
   // took: what the hello cost here, for a slow open's log (the app's opening.ts)
-  let ran = turns.working(id); // as the panel was last told by desk rather than by the host's stream
-  say({ type: "hello", meta: m, items, working: ran, asks: [], partial: [],
+  say({ type: "hello", meta: JSON.parse(lastMeta), items, working: turns.working(id), asks: [], partial: [],
     took: { read: Math.round(read - began), meta: Math.round(performance.now() - read) } });
 
-  // The transcript's new lines, whoever wrote them, until the panel is given them (give).
-  let unread: transcript.Entry[] = [];
-  let streaming = false; // a turn runs in the host's stream the panel has joined, which sends Claude's own entries
-
-  // Give the panel what the transcript gained, in its order. While a turn streams, Claude's entries come from the host's
-  // stream, after their streamed words: one the stream has not sent yet waits for it, and so does what follows it, which
-  // would otherwise come ahead of the reply's next block, drawn twice once it streams.
-  const give = () => {
-    const added: Item[] = [];
-    let n = 0;
-    for (; n < unread.length; n++) {
-      const items = transcript.itemsOf(unread[n]);
-      if (streaming && unread[n].type === "assistant" && items.some((i) => !sent.has(i.key))) break;
-      added.push(...fresh(items));
-    }
-    unread = unread.slice(n);
-    if (added.length) say({ type: "items", items: added });
-  };
-
-  const readMore = () => {
+  // What the transcript gained, whoever wrote it. While the host's stream is joined, Claude's own items wait for it,
+  // and are given once its turn ends should it not have sent one; the rest go at once, such as the user's message, which
+  // only the transcript says, so that a message comes before its reply.
+  let held: Item[] = [];
+  const gained = () => {
     if (closed) return;
     const now = transcript.pathOf(id);
-    if (now !== path) { // a move goes on in the new folder's transcript
-      path = now;
-      readTo = 0;
+    if (now !== path) [path, readTo] = [now, 0]; // a session that moved may go on in the new folder's transcript
+    if (!path) return;
+    const [entries, next] = transcript.read(path, readTo);
+    readTo = next;
+    // A /model or /effort typed since the panel opened, which the chat keeps as its pick (models.ts). An older one, read
+    // again as a moved chat's transcript is read from its start, is left: the chip may have picked over it since.
+    for (const e of entries) {
+      const run = Date.parse(e.timestamp) >= opened && transcript.commandRun(e);
+      if (run) void models.ran(id, run).catch((error) => console.error(`desk: ${id} ran /${run.command}`, error));
     }
-    if (path) {
-      const [entries, next] = transcript.read(path, readTo);
-      readTo = next;
-      unread.push(...entries);
-      // A /model or /effort typed since the panel opened, which the chip shows as its own picks once kept. An older one,
-      // read again as a moved chat's transcript is read from its start, is left: the chip may have picked over it since.
-      for (const e of entries) {
-        const run = Date.parse(e.timestamp) >= opened && transcript.commandRun(e);
-        if (run) void models.ran(id, run).catch((error) => console.error(`desk: ${id} ran /${run.command}`, error));
-      }
-    }
-    give();
+    const items = entries.flatMap(transcript.itemsOf);
+    if (joined) held.push(...items.filter((i) => CLAUDES.has(i.t)));
+    give(joined ? items.filter((i) => !CLAUDES.has(i.t)) : items);
   };
-  let timer: NodeJS.Timeout | null = null;
-  const soon = () => {
-    if (!timer) timer = setTimeout(() => { timer = null; readMore(); }, 40);
+  const release = () => {
+    give(held);
+    held = [];
   };
 
-  // The host's stream: the words as they come, whether it works, its questions. Joined whenever the host holds the
-  // session, which it may take in later, with the panel's first message.
-  const joinHost = () => {
+  // The host's stream: the words as they come, whether it works, what runs beside it. Joined whenever a host holds the
+  // session, which it may take in later, with the panel's first message. It sends nothing that finished before its
+  // hello, which the transcript holds.
+  const join = () => {
     if (host || closed) return;
     const h = hosted.events(id);
     host = h;
+    let greeted = false; // by its hello: a stream that never said it found no process there
+    const heard = () => void hosted.runs(id).then((now) => (applied = now), () => {}).then(look);
     h.on("message", (data) => {
       const e = JSON.parse(data.toString());
-      // What the transcript gained goes first, such as the user's message this reply answers, which the stream never
-      // says: read only once the reply came, it was drawn below it (20 Oct). A piece of a block streaming adds nothing.
-      // The stream sends none of what finished before its hello, nor any more of a turn once it ends.
       if (e.type === "hello") {
-        streaming = false;
-        readMore();
-        streaming = Boolean(e.working);
-        return say({ type: "working", working: e.working, since: e.since, asks: e.asks, partial: e.partial, tasks: e.tasks ?? [], status: e.status ?? null });
+        greeted = true;
+        joined = false;
+        gained();
+        joined = true;
+        heard();
+        return say({ type: "working", working: e.working, since: e.since, asks: [], partial: e.partial, tasks: e.tasks ?? [], status: e.status ?? null });
       }
-      if (e.type === "working") streaming = Boolean(e.working);
-      if (e.type !== "stream" || !e.text) readMore();
-      if (e.type === "message") {
-        const added = fresh(transcript.itemsOf(e.entry));
-        if (added.length) say({ type: "items", items: added });
-        give(); // what the transcript holds after it
-        if (e.entry.local_command_run) soon(); // a slash command ran: its record in the transcript tells a /model's pick
-      } else if (e.type === "closed") {
-        say({ type: "tasks", tasks: [] }); // they ended with its process
-        h.close();
-      } else say(e);
+      if (e.type !== "stream" || !e.text) gained(); // a piece of a block streaming adds nothing
+      if (e.type === "message") give(transcript.itemsOf(e.entry));
+      else if (e.type === "runs") heard();
+      else if (e.type === "closed") h.close();
+      else say(e);
+      if (e.type === "working" && !e.working) release();
     });
+    // The process ended, or desk lost the host: what it ran ended with it, and the transcript says the rest. It looks
+    // again at once, since the host may have started the session again already, as after a move: desk's word that it
+    // did may have come while this stream was still closing.
     const left = () => {
       if (host !== h) return;
       host = null;
-      streaming = false;
+      joined = false;
+      applied = null;
+      gained();
+      release();
+      say({ type: "working", working: false, asks: [], partial: [], tasks: [], status: null });
+      if (greeted) look();
     };
-    h.on("close", () => {
-      left();
-      soon();
-    });
+    h.on("close", left);
     h.on("error", left);
   };
-  if (await turns.hosting(id)) joinHost();
 
-  // Whether the host took the session in, and whether its title, folder, issue or model changed: one look at a time,
-  // and one more after it when told meanwhile.
+  // Whether a host took the session in, and whether its title, folder, issue or model changed: one look at a time, and
+  // one more after it when told meanwhile. A session no host holds, such as one in a terminal, shows what its transcript
+  // gained each time desk looks.
   let looking: Promise<void> | null = null, again = false;
   const look = () => {
     if (closed) return;
@@ -239,16 +235,13 @@ export async function connect(ws: WebSocket, id: string) {
       do {
         again = false;
         try {
-          if (await turns.hosting(id)) joinHost();
-          // One the harness runs has no stream to join here, so its turn's start and end are said from desk's own word.
-          else if (ran || turns.working(id)) say({ type: "working", working: (ran = turns.working(id)), asks: [], partial: [] });
-          const next = await meta(id);
-          const text = JSON.stringify(next);
-          if (text !== lastMeta) {
-            lastMeta = text;
-            say({ type: "meta", meta: next });
+          if (await turns.hosting(id)) join();
+          gained();
+          const next = JSON.stringify(await meta(id, applied));
+          if (next !== lastMeta) {
+            lastMeta = next;
+            say({ type: "meta", meta: JSON.parse(next) });
           }
-          soon();
         } catch (error) {
           console.error(`desk: the panel of ${id}`, error); // the next change looks again
         }
@@ -262,7 +255,6 @@ export async function connect(ws: WebSocket, id: string) {
   const end = () => {
     closed = true;
     panels.delete(ws);
-    if (timer) clearTimeout(timer);
     host?.close();
   };
   ws.on("close", end);

@@ -128,19 +128,24 @@ export type Entry = Record<string, any>;
 // model calls read, fresh or from the cache; null when no process of it has ended, or none in the transcript's last MB.
 const SAVED_TAIL = 1 << 20;
 
-export function saved(session: string): { cost: number; tokens: number } | null {
+// The transcript's last MB as text, and its size; null when it has none.
+function tail(session: string): [string, number] | null {
   const path = pathOf(session);
   if (!path) return null;
-  let text: string;
   try {
     const size = statSync(path).size, from = Math.max(0, size - SAVED_TAIL), fd = openSync(path, "r");
     const buf = Buffer.alloc(size - from);
     readSync(fd, buf, 0, buf.length, from);
     closeSync(fd);
-    text = buf.toString("utf8");
+    return [buf.toString("utf8"), size];
   } catch {
     return null;
   }
+}
+
+export function saved(session: string): { cost: number; tokens: number } | null {
+  const text = tail(session)?.[0];
+  if (!text) return null;
   for (const line of text.split("\n").reverse()) {
     if (!line.startsWith('{"type":"cost-state"')) continue;
     try {
@@ -153,6 +158,34 @@ export function saved(session: string): { cost: number; tokens: number } | null 
     }
   }
   return null;
+}
+
+// The model of the session's last reply, which Claude Code resumes it on; null when none is in the transcript's last MB.
+// Claude Code writes an API error as a reply of its own, from no model. Kept by the transcript's size, since a panel asks
+// at each change desk hears of.
+const lastModels = new Map<string, [number, string | null]>();
+
+export function lastModel(session: string): string | null {
+  const size = statSync(pathOf(session) ?? "", { throwIfNoEntry: false })?.size;
+  if (size === undefined) return null;
+  const kept = lastModels.get(session);
+  if (kept?.[0] === size) return kept[1];
+  const [text = "", read = size] = tail(session) ?? [];
+  let model: string | null = null;
+  for (const line of text.split("\n").reverse()) {
+    if (!line.includes('"type":"assistant"')) continue;
+    try {
+      const m = (JSON.parse(line) as Entry).message?.model;
+      if (typeof m === "string" && m !== "<synthetic>") {
+        model = m;
+        break;
+      }
+    } catch {
+      // cut short, at the tail's start
+    }
+  }
+  lastModels.set(session, [read, model]);
+  return model;
 }
 
 // A transcript runs to 90 MB, and read in one go each was a buffer as big, and a string and a list of lines as big again;

@@ -46,7 +46,7 @@ export interface Runs {
   model: string;
   name: string;
   effort: string;
-  efforts?: string[]; // what its model takes, from the harness
+  efforts?: string[]; // what its model takes
 }
 
 // claude.ai's line under each model in its picker, found by the family word in the model's name.

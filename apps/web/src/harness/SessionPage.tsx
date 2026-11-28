@@ -1,5 +1,5 @@
-// /sessions/<id>: one session of desk's harness (the server's harness/), which runs a bare Claude Code, drawn with the
-// chat's own view. /sessions/new starts a new one.
+// /sessions/<id>: a chat with no issue on a page of its own, drawn with the chat's own view, which runs as the user's
+// `claude` does (the server's host.ts). /sessions/new starts a new one.
 import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
 import { Navigate, useParams } from "react-router";
