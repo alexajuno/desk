@@ -325,7 +325,6 @@ export class LiveSession {
       ...(now ? { now: true } : {}) });
     this.sent(p, res.ok);
     if (!res.ok) toast(await reason(res));
-    else if ((await res.json()).queued) toast("It's still working in the background: your message goes in when this turn ends.");
     return res.ok;
   }
 

@@ -5,14 +5,12 @@
 //   "go"       said in its panel, or by a call to /start once it has a chat.
 //   Report     its last report hands the work over, with the steps that land it.
 //   Approve    desk runs those steps; one that fails goes to the session, as its output.
-//
-// A session from before the host, still in Claude Code's background daemon, moves into the host with its next message.
 import { existsSync, readFileSync, renameSync, statSync, chmodSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { HOME, PORT } from "./config.ts";
 import type { Issue } from "./issues.ts";
 import * as hosted from "./hosted.ts";
-import { run, sleep, which } from "./proc.ts";
+import { run } from "./proc.ts";
 import { fill, ON_ISSUE, STEPS_FAILED } from "./prompts.ts";
 
 export async function git(cwd: string, ...args: string[]): Promise<string | null> {
@@ -158,9 +156,9 @@ export const landFailed = async (i: Issue, ran: string) => tell(await chatOf(i),
 // Give the issue's chat one message, as the user would.
 export const say = async (i: Issue, message: string) => tell(await chatOf(i), message);
 
-// Give a session its next message, as the user would in its panel. The host holds it, or takes it in: from the folder
-// it runs in, and from Claude Code's daemon when it ran in the background before. A message to a session at work waits
-// its turn, as Enter does in its terminal, or with now, goes in at once, as Ctrl+Enter does.
+// Give a session its next message, as the user would in its panel. The host holds it, or takes it in, from the folder
+// it runs in. A message to a session at work waits its turn, as Enter does in its terminal, or with now, goes in at
+// once, as Ctrl+Enter does.
 export async function tell(session: string, content: hosted.Content, uuid?: string, now = false) {
   if (await hosted.holds(session)) {
     try {
@@ -173,17 +171,8 @@ export async function tell(session: string, content: hosted.Content, uuid?: stri
   }
   const row = await liveRow(session, true);
   if (row.kind === "interactive" && row.pid) throw new Error("This session is open in a terminal. Close it there, then try again.");
-  if (row.status === "busy") throw new Busy("This session is still working in the background, where it ran before desk's panel. Wait until it is done, then try again.");
-  if (row.pid && row.id) {
-    await run(["claude", "stop", row.id], { timeout: 30 });
-    // `claude stop` returns about half a second before the process exits; a resume in that gap would start a copy.
-    await exited(row.pid);
-  }
   await hosted.start({ ...(await resumeOptions(session)), message: content });
 }
-
-// The session works in Claude Code's daemon, which takes no message mid-turn.
-export class Busy extends Error {}
 
 // How the host brings a session back: in the folder it runs in, and a desk agent chat with its own prompt and flags.
 export async function resumeOptions(session: string): Promise<hosted.StartOptions> {
@@ -195,17 +184,4 @@ export async function resumeOptions(session: string): Promise<hosted.StartOption
   const cwd = cwdOf(session);
   if (!cwd || !existsSync(cwd)) throw new Error(`Its folder${cwd ? `, ${cwd},` : ""} is gone, and Claude Code resumes a session only from the folder it ran in.`);
   return { id: session, resume: true, cwd, ...picked };
-}
-
-// Wait, up to the given seconds, for a process to exit.
-export async function exited(pid: number, seconds = 15) {
-  const deadline = performance.now() + seconds * 1000;
-  while (performance.now() < deadline) {
-    try {
-      process.kill(pid, 0);
-    } catch {
-      return;
-    }
-    await sleep(100);
-  }
 }

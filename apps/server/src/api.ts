@@ -172,11 +172,9 @@ type Req = FastifyRequest<{ Params: { slug: string }; Querystring: Record<string
 type SectionReq = FastifyRequest<{ Params: { slug: string; name: string } }>;
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
-// The chat filing its own issue: the one whose id the call sends, or, when it sends none, the one whose
-// transcript holds the call. A chat whose own issue is still open files any other in the backlog.
-async function filer(body: unknown, title: string): Promise<chats.Chat | null> {
-  const id = str(((body ?? {}) as Record<string, unknown>).chat);
-  if (!id) return chats.filing(title);
+// The chat filing its own issue, by the id the call sends. A chat whose own issue is still open files any other in the
+// backlog.
+async function filer(id: string): Promise<chats.Chat> {
   const chat = chats.found(id);
   if (!chat) throw new HttpError(404, `No such chat: ${id}. Send the chat's id, or its session's, $CLAUDE_CODE_SESSION_ID.`);
   if (await holds(chat))
@@ -223,15 +221,13 @@ export function routes(app: FastifyInstance) {
     // the chat moves into. Triage, where a chat's issue waited until 16 Nov, is the backlog now ("there is nothing really
     // special about the triage status", the user). Since 16 Nov this is the only way a chat takes an issue: POST /work left, and /desk in any chat
     // files and attaches as desk's agent did ("replace whatever desk needs to set things up with /desk skill").
-    // Finding a chat that sent no id can take a moment, so desk does it before it picks the slug.
     const sent = str(((req.body ?? {}) as Record<string, unknown>).chat);
-    const legacy = (req.body as Record<string, unknown> | null)?.state === "triage"; // an older chat, which may send no id
-    if (legacy) fields.state = "backlog";
+    if ((req.body as Record<string, unknown> | null)?.state === "triage") fields.state = "backlog"; // an older chat's
     if (sent && fields.state && fields.state !== "backlog" && fields.state !== "running")
       throw new HttpError(422, 'chat attaches a chat to its own issue, filed in the backlog or running: park other work with no chat, and hand it on with POST /api/issues/<slug>/chat');
     if (sent && fields.state === "running" && !fields.folder)
       throw new HttpError(422, "An issue filed running needs its folder, which its chat moves into (find it with /api/folders?q=<name>).");
-    const chat = legacy || sent ? await filer(req.body, fields.title!) : null;
+    const chat = sent ? await filer(sent) : null;
     const i = store.blank(await store.newSlug(fields.title!), fields.title!);
     await apply(i, fields);
     applyLabels(i, req.body);
@@ -399,7 +395,7 @@ export function routes(app: FastifyInstance) {
     try {
       handed = await chats.handOn(i, message, sender);
     } catch (error) {
-      throw new HttpError(error instanceof agents.Busy ? 409 : 502, `The message did not reach ${slug}'s chat: ${(error as Error).message}`);
+      throw new HttpError(502, `The message did not reach ${slug}'s chat: ${(error as Error).message}`);
     }
     if (handed.started && i.state === "backlog") {
       i.state = "running";

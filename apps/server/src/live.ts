@@ -279,8 +279,6 @@ export interface Sent {
   now?: boolean; // Ctrl+Enter: Claude reads it at once, as Claude Code's send now
 }
 
-const waiting = new Map<string, Sent[]>(); // messages for sessions still busy in the daemon, sent once it is idle
-
 // The message as Claude Code reads it: plain text, or blocks when it carries screenshots.
 function content(m: Sent): hosted.Content {
   if (!m.images?.length) return m.text;
@@ -305,9 +303,8 @@ function compactsFirst(id: string, m: Sent): boolean {
   return (models.context(id)?.tokens ?? 0) > OVER;
 }
 
-// Send the user's message. A session still at work in Claude Code's daemon, from before the panel, takes no message
-// mid-turn: the message waits here until its turn ends, then the host takes the session in with it.
-export async function send(id: string, sent: Sent): Promise<{ queued: boolean }> {
+// Send the user's message: the host takes it, starting the session again when it holds none.
+export async function send(id: string, sent: Sent): Promise<void> {
   const { files = [], ...m } = sent;
   if (switches(m.text ?? "")) throw new Error("/clear starts a new session, which this chat can’t follow: start a new chat instead.");
   m.text = uploads.attach(id, m.text ?? "", files);
@@ -322,52 +319,15 @@ export async function send(id: string, sent: Sent): Promise<{ queued: boolean }>
     if (agent) await chats.becomeAgent(chat, agent, content(m));
     else await chats.becomeBare(chat, content(m));
     moved([id]);
-    return { queued: false };
+    return;
   }
-  if (compactsFirst(id, m)) {
-    try {
-      await agents.tell(id, "/compact"); // the host's inbox reads it first, then the message below
-    } catch (error) {
-      if (!(error instanceof agents.Busy)) throw error; // still busy in the daemon: the message waits below, uncompacted
-    }
-  }
-  try {
-    await agents.tell(id, content(m), m.uuid, m.now);
-    moved([id]); // the host holds it now: its panels join its stream
-    return { queued: false };
-  } catch (error) {
-    if (!(error instanceof agents.Busy)) throw error;
-  }
-  const list = waiting.get(id);
-  if (list) {
-    list.push(m);
-    return { queued: true };
-  }
-  waiting.set(id, [m]);
-  // Only Claude Code knows when a turn in its daemon ends, so desk asks it, while a message waits on one.
-  void (async () => {
-    try {
-      while ((await agents.liveRow(id, true)).status === "busy") await new Promise((r) => setTimeout(r, 2000));
-      const all = waiting.get(id) ?? [];
-      waiting.delete(id);
-      const text = all.map((x) => x.text).filter(Boolean).join("\n\n");
-      await agents.tell(id, content({ text, images: all.flatMap((x) => x.images ?? []) }));
-      moved([id]);
-    } catch (error) {
-      waiting.delete(id);
-      console.error(`desk: could not send to ${id}: ${error}`);
-    }
-  })();
-  return { queued: true };
+  if (compactsFirst(id, m)) await agents.tell(id, "/compact"); // the host's inbox reads it first, then the message below
+  await agents.tell(id, content(m), m.uuid, m.now);
+  moved([id]); // the host holds it now: its panels join its stream
 }
 
 // Take back a message Claude has not read yet (the composer's ↑): true when it never will.
 export async function withdraw(id: string, uuid: string): Promise<boolean> {
-  const list = waiting.get(id), at = list?.findIndex((m) => m.uuid === uuid) ?? -1;
-  if (at >= 0) {
-    list!.splice(at, 1);
-    return true;
-  }
   return Boolean(await hosted.holds(id)) && hosted.withdraw(id, uuid);
 }
 

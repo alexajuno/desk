@@ -769,8 +769,8 @@ export async function create(): Promise<FastifyInstance> {
     try {
       const id = sessionOf(req);
       // A second process on a session the harness runs would fork its conversation: the Inbox's reply goes to that one.
-      if (!harnessed.holds(id)) return await live.send(id, body);
-      await harnessed.send(id, body);
+      if (harnessed.holds(id)) await harnessed.send(id, body);
+      else await live.send(id, body);
       return { ok: true };
     } catch (error) {
       throw new HttpError(409, (error as Error).message);

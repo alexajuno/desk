@@ -21,7 +21,6 @@ import * as hosted from "./hosted.ts";
 import * as store from "./issues.ts";
 import type { Issue } from "./issues.ts";
 import * as models from "./models.ts";
-import { sleep } from "./proc.ts";
 import { fill, HANDED } from "./prompts.ts";
 import type { Agent } from "./roster.ts";
 import * as settings from "./settings.ts";
@@ -217,9 +216,8 @@ export async function bind(chat: Chat, i: Issue) {
 }
 
 // --- the chats ---------------------------------------------------------------------------------------------------
-// A chat is a session in the host (host.ts), started in DESK_DATA. Chats from before the panel
-// (kind "window") ran in Claude Code's daemon, shown in a floating kitty window; the host takes one in with its next
-// message.
+// A chat is a session in the host (host.ts), started in DESK_DATA. Chats from before the panel (kind "window") ran in
+// Claude Code's daemon, shown in a floating kitty window; the host resumes one as any other.
 
 const KINDS = new Set(["panel", "window"]);
 
@@ -598,33 +596,6 @@ export async function sessionRunsIn(session: string | null | undefined): Promise
 // The agent chats, the one that moved last first, as kept: to read, not to change.
 export function agentChats(): Chat[] {
   return chats().filter((c) => KINDS.has(c.kind ?? "")).sort((a, b) => (lastMoved.get(b.id) ?? 0) - (lastMoved.get(a.id) ?? 0));
-}
-
-// The chat filing an issue of this title now, for a call that does not send the chat's id: one with no issue yet whose
-// transcript holds the curl that files it. Claude Code writes the tool call to the transcript some 30 ms after it starts
-// the command, and desk answers a curl sooner, so it looks again for a few seconds (18 Oct: looking once, it bound no
-// chat, and the Inbox could not open one).
-export async function filing(title: string): Promise<Chat | null> {
-  for (let waited = 0; waited < 3000; waited += 100) {
-    const chat = filingNow(title);
-    if (chat) return chat;
-    await sleep(100);
-  }
-  return null;
-}
-
-function filingNow(title: string): Chat | null {
-  const typed = JSON.stringify(title).slice(1, -1);
-  for (const chat of chats()) {
-    if (!KINDS.has(chat.kind ?? "") || chat.issue || chat.agent) continue;
-    const path = transcripts.pathOf(chat.session);
-    if (!path || Date.now() - statSync(path).mtimeMs > 60_000) continue;
-    const [recent] = transcripts.read(path, Math.max(0, statSync(path).size - 256 * 1024)); // its last steps
-    const calls = recent.flatMap((e) => (e.type === "assistant" && Array.isArray(e.message?.content) ? e.message.content : []));
-    if (calls.some((b) => b.type === "tool_use" && String(b.input?.command ?? "").includes("/api/issues") && String(b.input.command).includes(typed)))
-      return structuredClone(chat); // which the caller binds
-  }
-  return null;
 }
 
 // --- moving a chat -------------------------------------------------------------------------------------------------
