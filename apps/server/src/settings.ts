@@ -5,7 +5,6 @@
 //     parent_auto_close      the last open sub-issue closed closes its parent
 //     chat_model             the model a new desk chat or issue session starts with, a Claude Code alias or model id such as opus
 //     chat_effort            the effort it starts with: low, medium, high, xhigh or max
-//     chat_pick              whether Haiku picks them from its first message instead (pick.ts)
 //     stash_back_on_send     what Ctrl S put away comes back into the composer as the next message is entered, as
 //                            Claude Code's stash does; off, it waits in its chip for Ctrl S
 //     test_slots             how many test desks run at once (pool.ts), from 1 to 4
@@ -25,7 +24,6 @@ export interface Settings {
   parent_auto_close: boolean;
   chat_model: string;
   chat_effort: Effort;
-  chat_pick: boolean;
   stash_back_on_send: boolean;
   test_slots: number;
   command_details: boolean;
@@ -38,7 +36,7 @@ export interface Settings {
 // back on the next message, as Claude Code's does ("mirror claude's stash msg", 4 Nov). The chat shows its steps' commands open, as it
 // always did (20 Oct); the setting is for hiding them ("a config in desk's chat to show/not show detail of commands", 9 Nov).
 export const DEFAULTS: Settings = {
-  sub_issue_auto_close: true, parent_auto_close: false, chat_model: "opus", chat_effort: "xhigh", chat_pick: true,
+  sub_issue_auto_close: true, parent_auto_close: false, chat_model: "opus", chat_effort: "xhigh",
   stash_back_on_send: true, test_slots: 1, command_details: true,
 };
 export const MAX_SLOTS = 4;

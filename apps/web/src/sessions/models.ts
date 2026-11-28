@@ -47,8 +47,6 @@ export interface Runs {
   name: string;
   effort: string;
   efforts?: string[]; // what its model takes, from the harness
-  fresh?: boolean; // an empty chat, with the switch on: its menu offers Auto model
-  picking?: boolean; // the chip says Auto model: Haiku picks them from the first message (the server's chats.ts, picksFirst)
 }
 
 // claude.ai's line under each model in its picker, found by the family word in the model's name.
@@ -56,7 +54,7 @@ const ABOUT: [string, string][] = [["fable", "For your toughest challenges"], ["
   ["sonnet", "Most efficient for simpler tasks"], ["haiku", "Fastest for quick answers"]];
 const about = (name: string) => ABOUT.find(([family]) => name.toLowerCase().includes(family))?.[1];
 
-type Pick = (set: { model?: string; effort?: string; picking?: boolean }, shown?: Partial<Runs>) => void;
+type Pick = (set: { model?: string; effort?: string }, shown?: Partial<Runs>) => void;
 
 // The menu under the chip, claude.ai's: the models, then one Effort row that opens the efforts the current model takes
 // (so the menu stays one short list, the user, 8 Nov: "not have effort clutters the bar making it that long"), then the
@@ -70,14 +68,12 @@ export function runsMenu(anchor: Element, session: string, runs: Runs, pick: Pic
       const [list, , context] = await Promise.all([loadModels().catch((e) => (toast((e as Error).message), [] as Model[])), seats.load(),
         loadContext(session).catch(() => null)]);
       const now = list.find((m) => m.value === runs.model || m.name === runs.name);
-      const fresh = runs.fresh; // nothing sent yet, so nothing is cached, and Haiku can still pick
       // Each model has its own prompt cache, so changing model reads the whole talk again uncached, where changing effort
       // costs nothing (https://code.claude.com/docs/en/prompt-caching.md): the number on the other models' rows.
-      const rereads = context?.tokens && !fresh ? `Re-reads ${tokens(context.tokens)}` : undefined;
-      const items: MenuItem[] = list.map((m) => ({ label: m.name, sub: about(m.name), hint: m === now ? undefined : rereads, group: 1, current: m === now && !runs.picking, run: () => pick({ model: m.value }, { name: m.name, picking: false, ...(m.efforts.length ? {} : { effort: "" }) }) }));
-      if (fresh) items.unshift({ label: "Auto model", sub: "Haiku picks from your first message", group: 1, current: runs.picking, run: () => pick({ picking: true }) });
+      const rereads = context?.tokens ? `Re-reads ${tokens(context.tokens)}` : undefined;
+      const items: MenuItem[] = list.map((m) => ({ label: m.name, sub: about(m.name), hint: m === now ? undefined : rereads, group: 1, current: m === now, run: () => pick({ model: m.value }, { name: m.name, ...(m.efforts.length ? {} : { effort: "" }) }) }));
       if (!now || now.efforts.length)
-        items.push({ label: "Effort", hint: runs.picking ? "Haiku picks" : effortName(runs.effort), group: 2, more: true, run: () => effortMenu(anchor, session, runs, pick) });
+        items.push({ label: "Effort", hint: effortName(runs.effort), group: 2, more: true, run: () => effortMenu(anchor, session, runs, pick) });
       const seat = seats.seat, live = seat?.profiles.find((p) => p.active);
       if (live) {
         items.push({ label: `Profile · ${live.name}`, hint: seat?.auto ? "Auto switch on" : undefined, group: 3, heading: "Usage", info: true });
@@ -98,7 +94,7 @@ async function effortMenu(anchor: Element, session: string, runs: Runs, pick: Pi
     anchor, className: "runs-menu",
     onArrow: (step) => { if (step < 0) { closeMenu(); runsMenu(anchor, session, runs, pick); } },
     items: () => EFFORTS.filter(([value]) => efforts.includes(value)).map(([value, label]) => ({
-      label, group: 1, heading: "Effort", current: value === runs.effort && !runs.picking, run: () => pick({ effort: value }, { picking: false }),
+      label, group: 1, heading: "Effort", current: value === runs.effort, run: () => pick({ effort: value }),
     })),
   });
 }

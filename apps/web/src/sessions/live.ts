@@ -85,7 +85,7 @@ export interface Meta {
   agent: string | null; // the agent a chat is with
   bare: boolean; // a chat with no agent and no desk prompt
   picked: boolean; // a new chat's folder, picked in its composer
-  runs: { model: string; name: string; effort: string; efforts?: string[]; fresh?: boolean; picking?: boolean }; // for the composer's chip
+  runs: { model: string; name: string; effort: string; efforts?: string[] }; // for the composer's chip
   usage?: { context: Context | null }; // shown outright in the composer; none from a desk before 31 Oct
 }
 
@@ -380,7 +380,7 @@ export class LiveSession {
 
   // Pick the model or effort: the chip shows it at once, and the server's next meta confirms it, as the harness's answer
   // does, since a model Claude Code moves to may bring an effort of its own. True once it is set.
-  async pick(set: { model?: string; effort?: string; picking?: boolean }, shown: Partial<Meta["runs"]> = {}) {
+  async pick(set: { model?: string; effort?: string }, shown: Partial<Meta["runs"]> = {}) {
     const was = this.meta;
     if (was) this.shows({ ...was, runs: { ...was.runs, ...set, ...shown } });
     const res = await postJson(`${this.at}/model`, set);

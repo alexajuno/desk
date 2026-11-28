@@ -21,7 +21,6 @@ import * as hosted from "./hosted.ts";
 import * as store from "./issues.ts";
 import type { Issue } from "./issues.ts";
 import * as models from "./models.ts";
-import * as pick from "./pick.ts";
 import { sleep } from "./proc.ts";
 import { fill, HANDED } from "./prompts.ts";
 import type { Agent } from "./roster.ts";
@@ -247,11 +246,8 @@ export function hostOptions(chat: Chat, cwd = runsIn(chat)): hosted.StartOptions
 // closed to start a bare one, so each new chat took two of the pool's leases.
 export async function newChat(): Promise<Chat> {
   const chat: Chat = { id: newId(), kind: "panel", title: "New chat", created: now(), session: randomUUID() };
-  // The chat keeps Preferences' model and effort when they change later. One waiting for its first message keeps
-  // nothing yet while Haiku picks: no pick is what the chip shows as Auto model, and one the user makes stands
-  // (pickFirst).
-  const s = settings.load();
-  if (!s.chat_pick) await models.keep(chat.session, { model: s.chat_model, effort: s.chat_effort });
+  // The chat keeps Preferences' model and effort when they change later.
+  await models.keep(chat.session, preferred());
   await save(chat);
   return chat;
 }
@@ -263,58 +259,22 @@ export async function renew(chat: Chat): Promise<Chat> {
   const s = settings.load(), pick = models.pickOf(chat.session);
   if (pick.model !== s.chat_model || pick.effort !== s.chat_effort)
     await models.change(chat.session, { model: s.chat_model, effort: s.chat_effort }).catch((error) => console.error("desk: renewing a chat's model", error));
-  if (s.chat_pick) await models.forget(chat.session);
   return chat;
 }
 
 const newId = () => `chat-${randomBytes(4).toString("hex")}`;
 
-// What a chat starting on this message runs on: Haiku's pick (pick.ts), or Preferences with it turned off.
-async function startsOn(session: string, text: string): Promise<models.Pick> {
-  const s = settings.load(), base = { model: s.chat_model, effort: s.chat_effort };
-  return s.chat_pick ? pick.judge(session, text, base) : base;
-}
-
-// A new chat's first message, typed in its panel, picks what it runs on before its first request, when nothing can be
-// lost in the cache. A chip the user moved first stands: a chat with a pick of its own is theirs. A message sent while
-// the pick runs waits on the same one, so that it can't reach the chat first. An agent's chat keeps the agent's own.
-// What Haiku has nothing to read in, such as a /command, starts on Preferences, and keeps them from then on.
-const picking = new Map<string, Promise<void>>();
-
-// Whether the chip says Auto model: an empty chat that the first message will pick for, the user having moved nothing.
-export const picksFirst = (chat: Chat) => {
-  const own = models.pickOf(chat.session);
-  return canPick(chat) && !own.model && !own.effort;
+// What a new chat runs on: Settings > Preferences.
+const preferred = (): models.Pick => {
+  const s = settings.load();
+  return { model: s.chat_model, effort: s.chat_effort };
 };
-
-// Whether the first message can still pick: the switch is on, and the chat empty, so its menu offers Auto model.
-export const canPick = (chat: Chat) => settings.load().chat_pick && empty(chat);
-
-// Auto model, in the chip's menu of a chat with nothing sent yet: the user's pick goes, and Haiku picks after all.
-export async function backToPick(session: string): Promise<boolean> {
-  const chat = agentChatOf(session);
-  if (!chat || !canPick(chat)) return false;
-  await models.forget(session);
-  return true;
-}
-
-export function pickFirst(chat: Chat, text: string): Promise<void> {
-  const s = settings.load(), own = models.pickOf(chat.session);
-  const running = picking.get(chat.session);
-  if (running) return running;
-  if (own.model || own.effort) return Promise.resolve();
-  const reads = text.trim() && !text.trim().startsWith("/");
-  const done = (reads ? startsOn(chat.session, text) : Promise.resolve({ model: s.chat_model, effort: s.chat_effort })).then((runs) => models.change(chat.session, runs))
-    .catch((error) => console.error("desk: picking a chat's model", error));
-  picking.set(chat.session, done);
-  return done;
-}
 
 // A new chat on the issue, in its folder and bound to it from the start, which works on the message at once: Plan's,
 // Start's, or another chat's handing work on. A chat works its one issue ("each guy handles one thing and communicate
 // and tell the others to handle the rest", the user, 29 Oct).
 //
-// The chat is kept only once its session runs, seconds after the call, for Haiku's pick and the host. Until then the
+// The chat is kept only once its session runs, seconds after the call, for the host. Until then the
 // issue shows no chat, so a second call in that time joins the first rather than start another: on 5 Nov a second press
 // of Start, 5.6 s after the first, gave an issue two chats, which wrote over each other's steps.
 const starting = new Map<string, Promise<Chat>>();
@@ -330,7 +290,7 @@ export function onIssue(i: Issue, message: string, more: Partial<Chat> = {}): Pr
 async function startOnIssue(i: Issue, message: string, more: Partial<Chat>): Promise<Chat> {
   const folder = resolve(agents.workdir(i));
   const chat: Chat = { id: newId(), kind: "panel", title: i.title, created: now(), session: randomUUID(), issue: i.slug, folder, cwd: folder, ...more };
-  await models.keep(chat.session, await startsOn(chat.session, [store.section(i, "Context"), message].filter(Boolean).join("\n\n")));
+  await models.keep(chat.session, preferred());
   await hosted.start({ ...(hostOptions(chat)), title: `desk chat ${stamp()}`, message });
   await save(chat);
   return chat;
@@ -381,8 +341,7 @@ function agentRuns(agent: Agent): models.Pick {
 export async function agentChat(agent: Agent | null, message?: hosted.Content, more: Partial<Chat> = {}): Promise<Chat> {
   const chat: Chat = { id: newId(), kind: "panel", ...(agent ? { agent: agent.name, title: agent.name } : { bare: true, title: "Chat" }), created: now(),
     session: randomUUID(), cwd: HOME, ...more };
-  const s = settings.load();
-  await models.keep(chat.session, agent ? agentRuns(agent) : { model: s.chat_model, effort: s.chat_effort });
+  await models.keep(chat.session, agent ? agentRuns(agent) : preferred());
   await hosted.start({ ...(hostOptions(chat)), title: `${agent?.name ?? "chat"} ${stamp()}`, ...(message ? { message } : {}) });
   await save(chat);
   return chat;
@@ -440,7 +399,7 @@ export async function push(agent: Agent, text: string, from: string): Promise<Ch
 // with no agent started a bare Chat, which did real work with no issue to show for it.
 async function cameIn(message: string, more: Partial<Chat>): Promise<Chat> {
   const chat: Chat = { id: newId(), kind: "panel", title: "New chat", created: now(), session: randomUUID(), ...more };
-  await models.keep(chat.session, await startsOn(chat.session, message));
+  await models.keep(chat.session, preferred());
   await hosted.start({ ...(hostOptions(chat)), title: `desk chat ${stamp()}`, message });
   await save(chat, (tx) => takeFrom(tx, chat));
   return chat;

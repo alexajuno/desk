@@ -19,7 +19,6 @@ import { byRank, CLOSED } from "./issues.ts";
 import * as land from "./land.ts";
 import * as live from "./live.ts";
 import * as models from "./models.ts";
-import * as pick from "./pick.ts";
 import * as pages from "./pages.ts";
 import * as periods from "./periods.ts";
 import * as pins from "./pins.ts";
@@ -530,11 +529,6 @@ export async function create(): Promise<FastifyInstance> {
     if (!Number.isFinite(days) || days <= 0) throw new HttpError(400, "days is a number of days back, such as 7.");
     return wakes.report(Math.min(days, wakes.DAYS));
   });
-  app.get("/api/picks", async (req: Req) => {
-    const days = Number((req.query as { days?: string }).days ?? 30);
-    if (!Number.isFinite(days) || days <= 0) throw new HttpError(400, "days is a number of days back, such as 30.");
-    return pick.report(days);
-  });
   // A made-up notice, on a test desk alone, which connects to neither Slack nor Gmail (config.ts, CONNECT): a test of
   // the Inbox's rows and pop-ups writes its own. 8790's come only from its connectors.
   app.post("/api/notices", async (req: Req) => {
@@ -839,10 +833,8 @@ export async function create(): Promise<FastifyInstance> {
   });
   app.post("/api/live/:id/model", async (req: Req) => {
     mustBePage(req);
-    const { model, effort, picking } = (req.body ?? {}) as unknown as models.Pick & { picking?: boolean };
+    const { model, effort } = (req.body ?? {}) as unknown as models.Pick;
     try {
-      // Auto model in an empty chat's menu takes the user's pick back.
-      if (picking) return { ok: await chats.backToPick(sessionOf(req)) };
       await models.change(sessionOf(req), { ...(model ? { model } : {}), ...(effort ? { effort } : {}) });
     } catch (error) {
       throw new HttpError(422, (error as Error).message);

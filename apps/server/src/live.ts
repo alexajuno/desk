@@ -66,7 +66,7 @@ interface Meta {
   agent: string | null; // the agent a chat is with
   bare: boolean; // a Chat: no agent, and no issue to file (chats.ts)
   picked: boolean; // a new chat's folder, picked in its composer (chats.ts, startIn)
-  runs: models.Shown & { fresh: boolean; picking: boolean }; // the model and effort, for the composer's chip; fresh: the first message can still pick them (chats.ts, canPick); picking: it will (picksFirst)
+  runs: models.Shown; // the model and effort, for the composer's chip
   usage: ReturnType<typeof models.outright>; // the context, the 5 hours and the week, shown outright in the composer
 }
 
@@ -89,7 +89,7 @@ export async function meta(id: string): Promise<Meta> {
     // the user's own title.
     title: issue?.title || chat?.named || (chat?.bare ? chatTitleOf(id) : "") || (chat && chat.title !== "New chat" ? chat.title : "") || titleOf(id) || "New session",
     issue: issue ? { slug: issue.slug, title: issue.title, state: issue.state } : null,
-    runs: { ...models.shown(id, Boolean(chat)), fresh: Boolean(chat && chats.canPick(chat)), picking: Boolean(chat && chats.picksFirst(chat)) },
+    runs: models.shown(id, Boolean(chat)),
     usage: models.outright(id),
   };
 }
@@ -320,10 +320,7 @@ export async function send(id: string, sent: Sent): Promise<{ queued: boolean }>
   if (chat && chats.empty(chat)) {
     const tag = /^@([\w.-]+)(?:\s|$)/.exec(m.text.trim()), agent = tag ? roster.find(tag[1]) : null;
     if (agent) await chats.becomeAgent(chat, agent, content(m));
-    else {
-      await chats.pickFirst(chat, m.text);
-      await chats.becomeBare(chat, content(m));
-    }
+    else await chats.becomeBare(chat, content(m));
     moved([id]);
     return { queued: false };
   }

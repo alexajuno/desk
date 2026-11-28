@@ -240,7 +240,7 @@ create table if not exists notices ( -- each Slack message and mail that came in
   wake text -- the wake that carried it to the chat (wakes.ts)
 );
 create index if not exists notices_thread on notices (thread, at);
-create table if not exists chat_picks ( -- what Haiku picked as each chat started (pick.ts)
+create table if not exists chat_picks ( -- what Haiku picked as each chat started, until desk stopped asking it; read by nothing since
   session text primary key,
   at double precision not null, -- in seconds
   rule text, -- A to D, null when it failed or timed out and the chat started on Preferences
