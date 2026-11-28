@@ -380,18 +380,6 @@ export async function create(): Promise<FastifyInstance> {
     return { thread, follows: chat.threads, says: `This chat follows ${thread} now.${moved} The thread as it stands, oldest first, is under text.`,
       text: threads.asText(await threads.whole(thread)) };
   });
-  // A chat's labels for the pool's rules (chats.ts, setLabels), by the chat's id or its session's: from its composer's
-  // chip, or from its agent, which knows its session as $CLAUDE_CODE_SESSION_ID (the desk skill, "Labels").
-  app.patch("/api/chats/:id/labels", async (req: Req) => {
-    try {
-      const chat = await chats.setLabels(req.params.id, ((req.body ?? {}) as { labels?: unknown }).labels);
-      return { chat: chat.id, labels: chat.labels ?? {} };
-    } catch (error) {
-      if (error instanceof chats.NoChat) throw new HttpError(404, error.message);
-      if (error instanceof chats.BadLabel) throw new HttpError(422, error.message);
-      throw error;
-    }
-  });
   app.delete("/api/chats/:id/threads", async (req: Req) => {
     const thread = await threadOf(req, false);
     try {

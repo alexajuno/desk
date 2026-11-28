@@ -48,7 +48,6 @@ export interface Chat {
   unsubscribed?: string[]; // those of its threads whose new messages wait rather than wake it (setSubscribed)
   seen?: number; // when the user last opened it, in seconds; the sidebar's Chats sat in this order until 17 Nov. Until 19 Oct the Inbox's read, which its table keeps since (inbox.ts)
   deleted?: string; // when the user deleted it (remove)
-  labels?: Record<string, string>; // labels the user or an agent put on it, which the pool's rules can match (setLabels)
 }
 
 export class NoChat extends Error {}
@@ -141,7 +140,7 @@ const now = () => store.now();
 
 // --- the table -------------------------------------------------------------------------------------------------------
 
-const COLUMNS = ["id", "kind", "title", "created", "updated", "session", "issue", "folder", "cwd", "agent", "bare", "named", "from", "automation", "threads", "unsubscribed", "seen", "deleted", "labels"] as const;
+const COLUMNS = ["id", "kind", "title", "created", "updated", "session", "issue", "folder", "cwd", "agent", "bare", "named", "from", "automation", "threads", "unsubscribed", "seen", "deleted"] as const;
 
 const UPSERT = `insert into chats (${COLUMNS.map((c) => `"${c}"`).join(", ")})
   values (${COLUMNS.map((_, n) => `$${n + 1}`).join(", ")})
@@ -154,7 +153,7 @@ async function put(tx: Db, chat: Chat) {
 
 // The chat a row holds, with the fields it leaves empty left out.
 function chatOf(row: Record<string, unknown>): Chat {
-  const { bare, auto: _, noted: __, ...columns } = row; // auto: Auto in the composer, which left on 15 Nov; noted: an agent's word on its turn, which nothing asks for
+  const { bare, auto: _, noted: __, labels: ___, ...columns } = row; // auto: Auto in the composer, which left on 15 Nov; noted: an agent's word on its turn, and labels: the pool's, which nothing asks for
   const chat = Object.fromEntries(Object.entries(columns).filter(([, v]) => v !== null)) as unknown as Chat;
   return { ...chat, ...(bare ? { bare: true } : {}) };
 }
@@ -367,9 +366,8 @@ export async function startIn(chat: Chat, folder: string) {
 }
 
 // A new chat's first message starts its session as what the message made it, with the message as typed, so the panel
-// finds it in the transcript. When that session will not start, the chat stays as it was. It is the user's own message,
-// which the pool lets start at once (hosted.ts, start): until 15 Nov it leased as an issue's work, and a new chat waited
-// in the pool's line behind memory. A new chat from before 15 Nov holds desk's agent idle, which closes first.
+// finds it in the transcript. When that session will not start, the chat stays as it was. A new chat from before 15 Nov
+// holds desk's agent idle, which closes first.
 async function startAs(chat: Chat, became: Partial<Chat>, runs: models.Pick, title: string, message: hosted.Content) {
   if (await hosted.holds(chat.session)) {
     await hosted.close(chat.session).catch(() => {});
@@ -377,7 +375,7 @@ async function startAs(chat: Chat, became: Partial<Chat>, runs: models.Pick, tit
   const was = { ...chat };
   Object.assign(chat, became);
   try {
-    await hosted.start({ ...(hostOptions(chat)), ...runs, title, message }, true);
+    await hosted.start({ ...(hostOptions(chat)), ...runs, title, message });
   } catch (error) {
     Object.assign(chat, was);
     throw error;
@@ -582,38 +580,6 @@ const chats = (): Chat[] => [...all().values()];
 // The agent chat whose session this is, if any, as a copy to change.
 // Any chat whose session this is.
 export const chatOfSession = (session: string): Chat | null => structuredClone(ofSession(session) ?? null);
-
-// --- labels ----------------------------------------------------------------------------------------------------------
-// Labels a chat carries to the pool besides the facts desk gives it (hosted.ts, leaseOf), for pool.json's rules to
-// match: the user's, from its composer's chip ("desk will need a mechanism to allow me to tag label"), or its agent's,
-// with curl ("or agent to tags it", the user, 15 Nov). desk's facts keep their names, so that no label makes a session
-// look like the user's own and skip the pool's line. A change reaches a session already running at the pool's next look.
-
-export const FACTS = ["kind", "by", "agent", "issue", "team", "chat"];
-// As Kubernetes allows a label, and the pool takes one: up to 63 letters, digits, dashes, underscores and dots, starting
-// and ending with a letter or digit.
-const LABEL = /^[A-Za-z0-9]([A-Za-z0-9._-]{0,61}[A-Za-z0-9])?$/;
-
-export class BadLabel extends Error {}
-
-// The chat, by its id or its session's, with each label given set, or taken away by null.
-export async function setLabels(id: string, given: unknown): Promise<Chat> {
-  const chat = all().get(id) ?? ofSession(id);
-  if (!chat) throw new NoChat(`No chat ${id}`);
-  if (typeof given !== "object" || given === null || Array.isArray(given)) throw new BadLabel('labels: names and values, as {"heavy": "yes"}, a value null taking one away');
-  const next = { ...chat.labels };
-  for (const [k, v] of Object.entries(given)) {
-    if (FACTS.includes(k)) throw new BadLabel(`${k} is a label desk gives the chat itself`);
-    if (!LABEL.test(k) || (v !== null && (typeof v !== "string" || !LABEL.test(v))))
-      throw new BadLabel(`${k}: a name and a value of up to 63 letters, digits, dashes, underscores and dots, each starting and ending with a letter or digit`);
-    if (v === null) delete next[k];
-    else next[k] = v;
-  }
-  const copy = { ...structuredClone(chat), labels: Object.keys(next).length ? next : undefined };
-  await save(copy);
-  await (await import("./poolstatus.ts")).relabel(copy.session, given as Record<string, string | null>);
-  return copy;
-}
 
 export function agentChatOf(session: string | null | undefined): Chat | null {
   const chat = session ? ofSession(session) : undefined;

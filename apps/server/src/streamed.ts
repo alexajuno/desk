@@ -26,8 +26,7 @@ export interface Task {
 }
 
 // A limit's window is the plan's limit that was hit, rate_limit_info's rateLimitType, such as "five_hour".
-export type Status = { kind: "retry"; error: string; attempt: number; of: number; until: number } | { kind: "compacting" } | { kind: "limit"; window?: string; resets?: number }
-  | { kind: "memory"; why: string };
+export type Status = { kind: "retry"; error: string; attempt: number; of: number; until: number } | { kind: "compacting" } | { kind: "limit"; window?: string; resets?: number };
 
 export interface Streamed {
   partial: Map<string, Block>; // the blocks streaming now, by message and index

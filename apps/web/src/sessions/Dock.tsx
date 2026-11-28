@@ -34,7 +34,6 @@ import { Half, TABS } from "./Half";
 import { doneOf, Progress, stepsOf } from "../issues/Progress";
 import { answeredBy, ClaudeAnswers, saidOf, YourComments } from "./ReviewCards";
 import { replyTo, YourReply } from "./YourReply";
-import { labelled, labelMenu, labelsOf } from "./labels";
 import * as opens from "./opening";
 import { held as heldChats, live, renameChat, useLive, type Ask, type Attachment, type Block, type Item, type LiveSession, type Status, type Task } from "./live";
 import { EFFORTS, effortName, loadModels, runsMenu, tokens, warm, type Runs as RunsShown } from "./models";
@@ -705,7 +704,6 @@ const limits: Record<string, string> = {
 // What holds the turn up, in the working line's words.
 function held(status: Status): string {
   if (status.kind === "compacting") return "Compacting the conversation";
-  if (status.kind === "memory") return `Waiting for memory · ${status.why}`;
   if (status.kind === "limit") return `${limits[status.window ?? ""] ?? "Usage limit"} reached${status.resets ? ` · resets ${moment(status.resets * 1000)}` : ""}`; // resetsAt is in seconds
   const wait = Math.ceil((status.until - Date.now()) / 1000);
   return `${wait > 0 ? `Retrying in ${wait}s` : "Retrying"} · ${status.error.replace(/_/g, " ")} · attempt ${status.attempt} of ${status.of}`;
@@ -1550,7 +1548,6 @@ const Composer = observer(function Composer({ s, runs }: { s: LiveSession; runs?
           <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files) void attach(e.target.files); e.target.value = ""; }} />
         </label>
         {fresh(s) && <StartIn s={s} />}
-        {s.meta?.chat && labelled(s.id) && <Labels s={s} />}
         {stash && (
           <button className="runs stashed" type="button" title={`${text.trim() || attached.length ? "Swap with the stash" : "Bring back the stash"}  Ctrl S`} onClick={swapStash}>
             {GLYPH.archive}<span>{stash.text.trim().split("\n")[0] || `${stash.attached.length} ${stash.attached.length === 1 ? "file" : "files"}`}</span>
@@ -1607,19 +1604,6 @@ const StartIn = observer(function StartIn({ s }: { s: LiveSession }) {
       }); }}>
       {GLYPH.folder}<span><bdi>{now}</bdi></span>
       <svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg>
-    </button>
-  );
-});
-
-// The chip by the folder's: the labels the chat carries to the pool, whose rules can match them (labels.ts); only the
-// label icon while it has none, as Linear's Add label is only its plus.
-const Labels = observer(function Labels({ s }: { s: LiveSession }) {
-  const now = labelsOf(s.id).map(([k, v]) => `${k}=${v}`);
-  return (
-    <button className={`runs labels${now.length ? "" : " none"}`} type="button"
-      title={now.length ? `Labels for the pool’s rules: ${now.join(", ")}` : "Label this chat for the pool’s rules"}
-      onClick={(e) => { if (!toggled(e.currentTarget)) labelMenu(s.id, e.currentTarget); }}>
-      {GLYPH.label}{now.length > 0 && <span>{now.join(" ")}</span>}
     </button>
   );
 });

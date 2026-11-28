@@ -63,7 +63,6 @@ export interface StartOptions {
   agent?: string;
   settings?: Record<string, unknown>;
   message?: Content;
-  lease?: Record<string, string>; // the labels the pool leases its room by (host.ts, leaseOf)
   // On a test desk, the id the session runs as in Claude Code (transcript.ts, forkOf), resumed, or with fork, forked
   // from the session's own transcript, which stays as it was.
   as?: string;
@@ -236,31 +235,9 @@ export async function holds(id: string | null | undefined): Promise<HostRow | nu
 // The socket of the host holding the session, as last listed; with none, the newest's, where each session starts.
 const at = (id: string) => where.get(id) ?? socketOf(current());
 
-// The labels the pool leases a session's room by (host.ts, bin/pool-run): facts about it, which pool.json's rules give
-// their meaning (~/projects/pool's README), so that a change in how desk works changes no rule of the pool's: on 15 Nov
-// desk's new chats became plain, and the priority desk then named for them kept the user's new chat in the pool's line.
-// by=user when the user's own message starts it, its kind (an agent's name, issue or chat), its agent, its issue and
-// team, its project label under the name the pool's rules have matched since teams (labels.ts), and the labels the user or an
-// agent put on its chat (chats.ts, setLabels); the host adds the chat's session.
-async function leaseOf(o: StartOptions, byUser: boolean): Promise<Record<string, string>> {
-  const chat = o.id ? (await import("./chats.ts")).chatOfSession(o.id) : null;
-  const issue = chat?.issue ? await (await import("./issues.ts")).load(chat.issue).catch(() => null) : null;
-  const agent = chat?.agent ?? o.agent;
-  const facts: Record<string, string | undefined> = { kind: agent ?? (issue ? "issue" : "chat"), by: byUser ? "user" : undefined, agent,
-    issue: issue?.slug, team: issue?.labels?.project };
-  return { ...chat?.labels, ...Object.fromEntries(Object.entries(facts).flatMap(([k, v]) => (v ? [[k, label(v)]] : []))) };
-}
-
-// A value as a label holds one, as Kubernetes allows (the pool refuses others, and the session would then wait for one
-// of pool-run's fixed slots): up to 63 letters, digits, dashes, underscores and dots, starting and ending with a letter
-// or digit. An issue's slug is cut to fit.
-const label = (v: string) => v.replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 63).replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "") || "none";
-
 // Each session starts on the host of the code checked out now. One an older host still holds stays there, as one host
-// would refuse a second process of a session it holds. byUser: the user's own message starts it, which the pool lets
-// start at once.
-export async function start(o: StartOptions, byUser = false): Promise<HostRow> {
-  o = { ...o, lease: o.lease ?? (await leaseOf(o, byUser).catch(() => undefined)) };
+// would refuse a second process of a session it holds.
+export async function start(o: StartOptions): Promise<HostRow> {
   if (TEST && o.id) {
     // On a test desk a session runs as its fork: resumed once the fork has run, forked from the session's transcript
     // before that, or started under the fork's id when the session never got a message.

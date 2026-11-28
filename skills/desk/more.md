@@ -27,12 +27,3 @@ desk keeps what each wake's turn cost, in Claude Code's own count, at list price
 ```bash
 curl -s "http://127.0.0.1:8790/api/wakes?days=7"
 ```
-
-
-## A chat's labels
-
-Each session desk starts asks the pool (`~/projects/pool`) for room on the machine, carrying labels: facts desk gives it, `kind` (an agent's name, issue or chat), `by=user` when the user's own message started it, `agent`, `issue`, `team` and `chat`, its session, and the labels the user or you put on its chat. pool.json's rules match the labels to say whether the session waits for memory, its place in line and the room kept for it (the pool's README); with no rules, only `by=user` goes at once. Label your own chat when the user asks ("or agent to tags it", the user, 15 Nov), by your session's id, `$CLAUDE_CODE_SESSION_ID`, or a chat's id; a value null takes one away. A name or value is up to 63 letters, digits, dashes, underscores and dots, starting and ending with a letter or digit, and desk refuses its own names. A session already running takes the change at the pool's next look, and the next start carries it.
-
-```bash
-curl -s "http://127.0.0.1:8790/api/chats/$CLAUDE_CODE_SESSION_ID/labels" -X PATCH --json '{"labels": {"heavy": "yes", "tier": null}}'
-```

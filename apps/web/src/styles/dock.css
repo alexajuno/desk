@@ -639,13 +639,6 @@ button.runs:hover { background: var(--bg-icon-hover); color: var(--text-1); }
 .start-in, .stashed { flex: 0 1 auto; min-width: 0; }
 .start-in > span, .stashed > span { overflow: hidden; text-overflow: ellipsis; }
 .stashed { max-width: 240px; } /* the stash's first line, which Ctrl S brings back */
-/* The chat's labels for the pool (Dock.tsx, Labels): Linear's label icon, then the labels as name=value, cut short; with
-   none, the icon alone in a 28px circle, as the composer's other icon buttons. */
-.labels { flex: 0 1 auto; min-width: 0; max-width: 200px; }
-.labels > span { overflow: hidden; text-overflow: ellipsis; }
-.labels .glyph { width: 14px; height: 14px; }
-.labels.none { width: 28px; padding: 0; justify-content: center; border-radius: 50%; }
-.menu.labels-menu { width: 280px; } .menu.labels-menu ul { max-height: 300px; overflow: auto; }
 .send, .stop { flex: none; width: 28px; padding: 0; justify-content: center; border-radius: 50%; }
 .send { background: var(--btn-primary); color: var(--btn-primary-text); }
 .send:hover { background: var(--btn-primary-hover); }

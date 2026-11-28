@@ -161,7 +161,7 @@ export const say = async (i: Issue, message: string) => tell(await chatOf(i), me
 // Give a session its next message, as the user would in its panel. The host holds it, or takes it in: from the folder
 // it runs in, and from Claude Code's daemon when it ran in the background before. A message to a session at work waits
 // its turn, as Enter does in its terminal, or with now, goes in at once, as Ctrl+Enter does.
-export async function tell(session: string, content: hosted.Content, uuid?: string, now = false, byUser = false) {
+export async function tell(session: string, content: hosted.Content, uuid?: string, now = false) {
   if (await hosted.holds(session)) {
     try {
       await hosted.send(session, content, uuid, now);
@@ -179,7 +179,7 @@ export async function tell(session: string, content: hosted.Content, uuid?: stri
     // `claude stop` returns about half a second before the process exits; a resume in that gap would start a copy.
     await exited(row.pid);
   }
-  await hosted.start({ ...(await resumeOptions(session)), message: content }, byUser);
+  await hosted.start({ ...(await resumeOptions(session)), message: content });
 }
 
 // The session works in Claude Code's daemon, which takes no message mid-turn.

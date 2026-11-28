@@ -146,7 +146,7 @@ create table if not exists chats ( -- desk's chats (chats.ts): each a session, a
   seen double precision,
   deleted text, -- when the user deleted it: out of sight, its row and transcript kept
   noted double precision, -- when its agent said its last turn needs nothing of the user (chats.ts, noted)
-  labels json -- labels the user or its agent put on it, for the pool's rules (chats.ts, setLabels)
+  labels json -- labels the user or its agent put on it for the pool's rules, until desk stopped running its sessions through the pool; read by nothing since
 );
 -- The events table, an event log nothing writes or reads now: a copy of it that exists is left as it is.
 drop table if exists event_cursors; -- each topic's last event its owner was woken with, which left with desk's gate on 12 Nov

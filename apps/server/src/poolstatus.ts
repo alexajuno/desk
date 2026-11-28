@@ -52,20 +52,6 @@ export async function room(): Promise<Pool | null> {
   return Date.now() - last.at < FRESH ? last.pool : read();
 }
 
-// Labels changed on a chat (chats.ts, setLabels), passed on to the lease its session holds, found by its chat label
-// (host.ts), so that the pool's rules match them at its next look; a session holding none takes them at its next start.
-export async function relabel(session: string, labels: Record<string, string | null>): Promise<void> {
-  try {
-    const leases = (await (await fetch(`${URL}/leases`, { signal: AbortSignal.timeout(3000) })).json()) as { running: Lease[]; line: Lease[] };
-    for (const l of [...leases.running, ...leases.line].filter((x) => x.labels?.chat === session))
-      await fetch(`${URL}/leases/${l.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ labels }), signal: AbortSignal.timeout(3000) });
-  } catch (error) {
-    console.error("desk: passing labels on to pool", (error as Error).message); // pool down: the next start carries them
-  }
-}
-
-interface Lease { id: string; labels?: Record<string, string> }
-
 // --- every session -------------------------------------------------------------------------------------------------
 
 // Where a session desk started stands, as its chat's dot says (the Dock's Dot): a turn running, a question waiting on
