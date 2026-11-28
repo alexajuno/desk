@@ -15,8 +15,7 @@
 // its session, and a result a desk that was down missed is read from the pool as desk starts and while it runs.
 //
 // The checks themselves are the pool's: the repo's spec there (~/.config/pool/repos/<name>.json) lists them. The repo's
-// main checkout still holds .claude/desk-stack.json for the guard, which refuses a session the stack's tools (guard.ts),
-// and for bin/stack-composer, which adds a package.
+// main checkout still holds .claude/desk-stack.json for bin/stack-composer, which adds a package.
 import { readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import * as agents from "./agents.ts";

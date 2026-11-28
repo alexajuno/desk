@@ -41,7 +41,6 @@ import { query, type PermissionResult, type Query, type SDKMessage, type SDKResu
 import Fastify from "fastify";
 import websocket from "@fastify/websocket";
 import { WebSocket } from "ws";
-import { guard } from "./guard.ts";
 import * as streamed from "./streamed.ts";
 import { IDLE_CLOSE, tasksOf, type Status, type Streamed } from "./streamed.ts";
 
@@ -52,7 +51,7 @@ const DESK = option("--desk"); // desk, which the host tells what each session d
 // desk compares this with its own copy of the files, and starts a host of the new code beside this one when they differ;
 // this one then drains, taking no new session, and desk asks it to quit once it holds none (hosted.ts, whose CODE lists
 // the same files).
-const VERSION = ["./host.ts", "./guard.ts", "./streamed.ts"].reduce((h, f) => h.update(readFileSync(fileURLToPath(new URL(f, import.meta.url)))), createHash("sha1"))
+const VERSION = ["./host.ts", "./streamed.ts"].reduce((h, f) => h.update(readFileSync(fileURLToPath(new URL(f, import.meta.url)))), createHash("sha1"))
   .digest("hex").slice(0, 12);
 // The user's own Claude Code, the one their terminal runs, rather than the copy the SDK's package carries.
 const CLAUDE = execFileSync("sh", ["-c", "command -v claude"], { encoding: "utf8" }).trim();
@@ -201,9 +200,6 @@ function start(o: StartOptions): Session {
       ...(o.agent ? { agent: o.agent } : {}),
       ...(o.settings ? { settings: o.settings } : {}),
       includePartialMessages: true,
-      hooks: {
-        PreToolUse: [{ matcher: "Bash|Edit|Write|NotebookEdit", hooks: [async (input) => guard(input, DESK)] }],
-      },
       pathToClaudeCodeExecutable: existsSync(POOL_RUN) ? POOL_RUN : CLAUDE,
       // Claude Code gives Claude 5 models its task tools only when asked (CLAUDE_CODE_ENABLE_TODO_TOOLS); the chat draws
       // their list from their calls (apps/web, issues/Progress.tsx).
