@@ -42,9 +42,8 @@ function said(i: Item): string {
 
 // A chat's rows as react-virtuoso lists them, by the chat's scroller (Dock.tsx, Conversation): only the rows near the
 // view are on the page, so finding one goes by its index here, not by the page. index: each row's place by its key (a
-// message's item key, its data-at); yours: the places of your messages, in order; steps: each step's latest send's key,
-// by the step's title.
-type Listed = { list: VirtuosoHandle; index: Map<string, number>; yours: number[]; steps: Map<string, string> };
+// message's item key, its data-at); yours: the places of your messages, in order.
+type Listed = { list: VirtuosoHandle; index: Map<string, number>; yours: number[] };
 export const listed = new WeakMap<HTMLElement, Listed>();
 
 // The element find gives, once on the page: a row out of it is scrolled to first. The list lands there in two passes,

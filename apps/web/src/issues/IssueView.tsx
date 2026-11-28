@@ -24,8 +24,6 @@ import { DueChip } from "./Tree";
 import { hue, labelMenu } from "./labels";
 import { painted } from "./painted";
 import { Tree } from "./Tree";
-import type { PlanStep } from "./Steps";
-import { countOf, doneOf, Progress } from "./Progress";
 import { Description } from "../editor/Description";
 
 export interface Screen { key: string; before: string | null; after: string | null }
@@ -52,13 +50,12 @@ export interface IssuePageData {
   result: string; // an older issue's Result, as Markdown, or ""
   result_html: string;
   card: [string, string] | null; // that Result drawn, its card and its write-up, when it has a "### Details"
-  reviewing: boolean; // every step done and its session said how the work lands: Approve shows
+  reviewing: boolean; // its session said how the work lands: Approve shows
   session_kind: string | null;
   live: string;
   step: { text: string; button: StepButton | null };
   landed: string | null; // in done, where its session said the work landed
   lands: { steps: string[]; landed?: string } | null; // while Approve shows, the steps it runs, as its session gave them
-  plan_steps: PlanStep[] | null; // its steps, which its session sets and ticks
 }
 
 const Html = ({ className, html }: { className: string; html: string }) => (
@@ -134,8 +131,7 @@ export function useStep(data: IssuePageData, inInbox = false) {
 }
 
 // parents: the line of its parents over its title, where no top bar names them, as the issue's page does (IssuePage).
-// inChat: as its chat's Issue tab, which leaves out what the chat's other tabs are, its steps and Open chat, and adds the
-// threads the chat follows.
+// inChat: as its chat's Issue tab, which leaves out Open chat, and adds the threads the chat follows.
 export const IssueView = observer(function IssueView({ data, inInbox = false, parents = true, inChat = false }: { data: IssuePageData; inInbox?: boolean; parents?: boolean; inChat?: boolean }) {
   const { p, step, steps, skip, setSkip, trust, act } = useStep(data, inInbox);
 
@@ -163,13 +159,6 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
             <section className="sec" data-sec="screens">
               <div className="section-label sec-head"><Fold />Screens</div>
               <div className="sec-body"><Screens slug={p.slug} screens={data.screens} /></div>
-            </section>
-          )}
-          {/* Its steps, its session's task list, above its document. */}
-          {!inChat && data.plan_steps && data.plan_steps.length > 0 && (
-            <section className="sec" data-sec="steps">
-              <div className="section-label sec-head"><Fold />Progress<span className="muted">{doneOf(data.plan_steps)} of {countOf(data.plan_steps)}</span></div>
-              <div className="sec-body"><Progress steps={data.plan_steps} live={false} /></div>
             </section>
           )}
           {/* The issue's one document: its Context, then its Plan, which its session writes through the API, and an

@@ -73,7 +73,7 @@ create table if not exists issues (
   updated text, -- when it was last saved, in epoch seconds
   deleted_at text -- when its delete took it out of sight, as Laravel's soft delete (issues.ts, trash)
 );
-create table if not exists steps ( -- an issue's steps, one row each, which its session sets and ticks as it goes (steps.ts)
+create table if not exists steps ( -- an issue's steps, one row each, as its session set and ticked them until 28 Nov; read by nothing since
   id integer primary key,
   issue text not null,
   place text not null, -- its address in the list: 1.2, the first step's second

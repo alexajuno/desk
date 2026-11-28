@@ -35,11 +35,9 @@
 // last wrote to it and it last replied, and what it has spent so far.
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { query, type HookJSONOutput, type PermissionResult, type Query, type SDKMessage, type SDKResultMessage, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import { query, type PermissionResult, type Query, type SDKMessage, type SDKResultMessage, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import Fastify from "fastify";
 import websocket from "@fastify/websocket";
 import { WebSocket } from "ws";
@@ -86,7 +84,7 @@ interface Session extends Streamed {
   working: boolean;
   since: number; // when it last started or finished a turn
   prompted: number | null; // when the user last wrote to it, or desk for them, in ms
-  list: string; // its task list's id, which Claude Code names its folder by (tasksChanged)
+  list: string; // its task list's id, which Claude Code names its folder by, so a resumed or forked session keeps its list
   replied: number | null; // when its last turn ended with its reply
   finished: number | null; // when its last turn ended, however: its reply, Stop, an error, or its process going
   spent: Spent | null; // what it has spent so far, from its last turn's result (spentOf)
@@ -179,27 +177,6 @@ function userMessage(content: Content, uuid?: string, priority?: SDKUserMessage[
     ...(uuid ? { uuid } : {}), ...(priority ? { priority } : {}) } as SDKUserMessage;
 }
 
-// The session's task list, which Claude Code keeps itself, a JSON file a task in a folder named by the list's id
-// (CLAUDE_CODE_TASK_LIST_ID, which the host sets): the host sends it whole to desk as each TaskCreate or TaskUpdate
-// changes it, and the issue the session's chat works takes it as its steps (api.ts, /api/sessions/:id/tasks).
-const TASKS = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "tasks");
-
-async function tasksChanged(s: Session): Promise<HookJSONOutput> {
-  if (!DESK) return {};
-  try {
-    const dir = join(TASKS, s.list);
-    const tasks = readdirSync(dir).filter((f) => /^[^.].*\.json$/.test(f))
-      .map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")) as { id: string; subject: string; activeForm?: string; status: string })
-      .sort((a, b) => Number(a.id) - Number(b.id))
-      .map(({ subject, activeForm, status }) => ({ subject, activeForm, status }));
-    await fetch(`${DESK}/api/sessions/${s.id}/tasks`, { method: "PUT", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ tasks }), signal: AbortSignal.timeout(2000) });
-  } catch (e) {
-    console.error(`desk host: ${s.id}: tasks: ${(e as Error).message}`);
-  }
-  return {};
-}
-
 function start(o: StartOptions): Session {
   const id = o.id ?? randomUUID();
   // A resumed or forked session runs as o.as, and keeps that session's list.
@@ -225,12 +202,11 @@ function start(o: StartOptions): Session {
       ...(o.settings ? { settings: o.settings } : {}),
       includePartialMessages: true,
       hooks: {
-        PostToolUse: [{ matcher: "TaskCreate|TaskUpdate", hooks: [async () => tasksChanged(s)] }],
         PreToolUse: [{ matcher: "Bash|Edit|Write|NotebookEdit", hooks: [async (input) => guard(input, DESK)] }],
       },
       pathToClaudeCodeExecutable: existsSync(POOL_RUN) ? POOL_RUN : CLAUDE,
-      // Claude Code gives Claude 5 models its task tools only when asked (CLAUDE_CODE_ENABLE_TODO_TOOLS); desk draws their
-      // list as the issue's steps.
+      // Claude Code gives Claude 5 models its task tools only when asked (CLAUDE_CODE_ENABLE_TODO_TOOLS); the chat draws
+      // their list from their calls (apps/web, issues/Progress.tsx).
       env: { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: "desk", BASH_MAX_TIMEOUT_MS: LONGEST_COMMAND, POOL_CMD: CLAUDE, POOL_URL: POOL,
         CLAUDE_CODE_ENABLE_TODO_TOOLS: "1", CLAUDE_CODE_TASK_LIST_ID: s.list,
         POOL_LABELS: JSON.stringify({ kind: "session", ...o.lease, chat: id }) },

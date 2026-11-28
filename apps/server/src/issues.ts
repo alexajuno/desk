@@ -14,7 +14,6 @@ import * as db from "./db.ts";
 import { sql, type Db } from "./db.ts";
 import * as settings from "./settings.ts";
 import { slugify } from "./slug.ts";
-import * as steps from "./steps.ts";
 import type { Labels } from "./labels.ts";
 
 // Where a session keeps its drafts of the document's sections, which it sends through the API: scratch, not the record.
@@ -47,7 +46,6 @@ export interface Issue {
   landing: string | null; // in landing, when Approve told the session to land its work
   landed: string | null; // in done, where its session said the work landed: the commit, or the pull request's link
   lands: string | null; // while open, how its session said the work lands, which Approve runs: JSON, as Lands (land.ts)
-  plan_steps: string | null; // its steps as JSON, with no drawings: the steps table's rows, which save writes back (steps.ts)
   waiting_on: string | null; // in waiting, who or what it waits on, such as "QA on #570"
   waiting_since: string | null;
   updated: string | null; // when it was last saved, in epoch seconds
@@ -67,7 +65,7 @@ export const now = (d = new Date()) => {
 
 export function blank(slug: string, title: string): Issue {
   return { slug, title, priority: "none", state: "backlog", parent: null, due: null, labels: null, folder: null, link: null,
-    landing: null, landed: null, lands: null, plan_steps: null, waiting_on: null, waiting_since: null,
+    landing: null, landed: null, lands: null, waiting_on: null, waiting_since: null,
     updated: null, created: now(), deleted_at: null, body: "" };
 }
 
@@ -194,8 +192,6 @@ export function merged(current: string, sent: string, base: string): string {
 export const folder = (slug: string) => join(ISSUES_DIR, slug);
 export const validSlug = (slug: string) => /^[\w-]+$/.test(slug);
 
-type Row = Omit<Issue, "plan_steps">;
-const fromRow = (r: Row, plan_steps: string | null): Issue => ({ ...r, plan_steps });
 
 // Each name in the folder with its place in the folder's own listing, unsorted, as os.scandir gives it (Node's readdir
 // sorts its answer).
@@ -213,18 +209,16 @@ export function listingOrder(dir: string): Map<string, number> {
 
 // The issues not deleted, as every reader but the trash's sees them.
 export async function loadAll(q: Db = sql()): Promise<Map<string, Issue>> {
-  const rows = (await q.query<Row>('select * from issues where deleted_at is null order by slug')).rows;
+  const rows = (await q.query<Issue>('select * from issues where deleted_at is null order by slug')).rows;
   // In the order the folder lists them, as the Python's glob read them: issues filed in the same second keep their order.
   const at = listingOrder(ISSUES_DIR);
   rows.sort((a, b) => (at.get(a.slug) ?? Infinity) - (at.get(b.slug) ?? Infinity));
-  const lists = await steps.listsOf(q);
-  return new Map(rows.map((r) => [r.slug, fromRow(r, lists.get(r.slug) ?? null)]));
+  return new Map(rows.map((r) => [r.slug, r]));
 }
 
 // Every issue as loadAll read them, kept for the readers that only look: the frame and the open issue pages after each
 // change, and each open chat's head, read them all about once a second on 8 Nov, 26 ms and 17 MB a time. Read again
-// once a write changed an issue; a change to its steps writes the issue too (saveIn). What it gives is shared: never
-// change it.
+// once a write changed an issue. What it gives is shared: never change it.
 let kept: { at: number; all: Promise<Map<string, Issue>> } | null = null;
 
 export function shown(): Promise<Map<string, Issue>> {
@@ -246,12 +240,12 @@ export async function exists(slug: string, q: Db = sql()): Promise<boolean> {
 const taken = async (slug: string, q: Db) => (await q.query("select 1 from issues where slug = $1", [slug])).rows.length > 0;
 
 export async function load(slug: string, q: Db = sql()): Promise<Issue> {
-  const row = (await q.query<Row>("select * from issues where slug = $1 and deleted_at is null", [slug])).rows[0];
+  const row = (await q.query<Issue>("select * from issues where slug = $1 and deleted_at is null", [slug])).rows[0];
   if (!row) throw new Error(`No issue ${slug}`);
-  return fromRow(row, await steps.listOf(slug, q));
+  return row;
 }
 
-async function upsert(tx: Db, i: Row) {
+async function upsert(tx: Db, i: Issue) {
   const cols = ["slug", ...FIELDS, "body"];
   const values = [i.slug, ...FIELDS.map((f) => i[f]), i.body];
   await tx.query(
@@ -261,7 +255,7 @@ async function upsert(tx: Db, i: Row) {
   );
 }
 
-async function put(tx: Db, i: Row) {
+async function put(tx: Db, i: Issue) {
   // The wait's note belongs to the wait: one that ends drops it, so a later wait starts afresh. So do Landing's, and Done's word on where the work landed, which a parent waiting on its sub-issues keeps (landedState).
   if (i.state !== "waiting") i.waiting_on = i.waiting_since = null;
   else if (!i.waiting_since) i.waiting_since = now();
@@ -311,7 +305,6 @@ export async function saveIn(tx: Db, i: Issue): Promise<string[]> {
   const had = (await tx.query<{ state: string; title: string }>("select state, title from issues where slug = $1", [i.slug])).rows[0];
   const moved = had && had.title !== i.title && (await follow(tx, i));
   await put(tx, i);
-  await steps.put(tx, i.slug, i.plan_steps);
   const closed = await autoClose(tx, i, had?.state);
   if (had && !CLOSED.has(had.state) && CLOSED.has(i.state)) {
     for (const told of closing) told([i.slug, ...closed]);
@@ -434,17 +427,13 @@ async function follow(tx: Db, i: Issue): Promise<boolean> {
   const link = new RegExp(`/issue/${escapeRe(from)}(?![\\w-])`, "g"), relink = (text: string) => text.replace(link, `/issue/${to}`);
   if (existsSync(folder(from))) renameSync(folder(from), folder(to));
   await tx.query("delete from issues where slug = $1", [from]);
-  // A link sits in a document, in a duplicate's pointer to the issue it duplicates, or in a step's note or drawing.
-  Object.assign(i, { slug: to, body: relink(i.body), link: i.link && relink(i.link), plan_steps: i.plan_steps && relink(i.plan_steps) });
+  // A link sits in a document, or in a duplicate's pointer to the issue it duplicates.
+  Object.assign(i, { slug: to, body: relink(i.body), link: i.link && relink(i.link) });
   await tx.query("update issues set parent = $2 where parent = $1", [from, to]);
-  await tx.query("update steps set issue = $2 where issue = $1", [from, to]);
   const linking = (table: string) => tx.query<Issue>(
     `select * from ${table} where body like $1${table === "issues" ? " or link like $1" : ""}`, [`%/issue/${from}%`]);
   for (const r of (await linking("issues")).rows)
     await tx.query("update issues set body = $2, link = $3 where slug = $1", [r.slug, relink(r.body), r.link && relink(r.link)]);
-  for (const r of (await tx.query<{ id: number; note: string | null; body: string | null }>(
-    "select id, note, body from steps where note like $1 or body like $1", [`%/issue/${from}%`])).rows)
-    await tx.query("update steps set note = $2, body = $3 where id = $1", [r.id, r.note && relink(r.note), r.body && relink(r.body)]);
   for (const told of renamed) await told(tx, from, to);
   await tx.query("update tests set slug = $2 where slug = $1", [from, to]);
   return true;
@@ -503,7 +492,7 @@ export class Missing extends Error {}
 // issue first.
 export async function restore(slug: string): Promise<string[]> {
   return db.write(async (tx) => {
-    const all = new Map((await tx.query<Row>("select * from issues")).rows.map((r) => [r.slug, fromRow(r, null)]));
+    const all = new Map((await tx.query<Issue>("select * from issues")).rows.map((r) => [r.slug, r]));
     const at = all.get(slug)?.deleted_at;
     if (!validSlug(slug) || !at) throw new Missing(slug);
     const names = [slug, ...descendants(all, slug).filter((name) => all.get(name)!.deleted_at === at)];
@@ -528,7 +517,7 @@ export function leaveFiles(): Promise<number> {
       gone++;
       return true;
     };
-    for (const i of (await tx.query<Row>("select * from issues")).rows) {
+    for (const i of (await tx.query<Issue>("select * from issues")).rows) {
       let changed = false;
       for (const [file, name] of [["plan.md", "Plan"], ["result.md", "Result"]]) {
         const path = join(folder(i.slug), file);

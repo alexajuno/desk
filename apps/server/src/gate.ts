@@ -113,31 +113,11 @@ export function stop() {
 
 const cut = (text: string, at: number) => (text.length > at ? `${text.slice(0, at)}…` : text);
 
-// An issue's steps, their titles and notes, one a line.
-function stepsOf(i: store.Issue): string {
-  if (!i.plan_steps) return "";
-  const lines: string[] = [];
-  const walk = (list: { title?: string; state?: string; note?: string; kids?: unknown[] }[], depth: number) => {
-    for (const s of list) {
-      lines.push(`${"  ".repeat(depth)}- ${s.title ?? ""} (${s.state ?? "todo"})${s.note ? `: ${s.note}` : ""}`);
-      if (Array.isArray(s.kids)) walk(s.kids as typeof list, depth + 1);
-    }
-  };
-  try {
-    walk(JSON.parse(i.plan_steps), 0);
-  } catch {
-    return "";
-  }
-  return lines.join("\n");
-}
-
-// What the issue already holds, in short: its title and state, its Context and Plan, and its steps' titles and notes.
+// What the issue already holds, in short: its title and state, its Context and Plan.
 async function documentOf(chat: chats.Chat): Promise<string> {
   if (!chat.issue || !(await store.exists(chat.issue))) return `# The chat: ${chat.named || chat.title || "untitled"}, with no issue yet`;
   const i = await store.load(chat.issue);
   const parts = [`# The issue: ${i.title} (${i.state})`, store.section(i, "Context"), store.section(i, "Plan")];
-  const steps = stepsOf(i);
-  if (steps) parts.push(`Its steps:\n${steps}`);
   return cut(parts.filter(Boolean).join("\n\n"), DOCUMENT);
 }
 

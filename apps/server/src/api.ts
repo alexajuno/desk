@@ -11,12 +11,9 @@
 //                                       the sections it holds
 //     GET    /api/issues/<slug>/sections/<name>   one section of the issue's document, as Markdown
 //     PUT    /api/issues/<slug>/sections/<name>   write it, the Markdown as the request's body; empty takes it out
-//     GET    /api/issues/<slug>/steps/<place>     one step's diagram and decisions, as Markdown; 1.2 is the first's second
-//     PUT    /api/issues/<slug>/steps/<place>     write them: its d2 blocks the diagram, the rest its decisions; with
-//                                                  ?done=<commit> (or ?done alone) it also ticks the step done and starts the next
-//     GET    /api/issues/<slug>/comments        the threads on its steps' diff lines, each with its comments (comments.ts)
+//     GET    /api/issues/<slug>/comments        the threads on its diff lines, each with its comments (comments.ts)
 //     POST   /api/issues/<slug>/comments/<thread>   its session's answer on a thread: body, and resolve with fixed_in once
-//                                                  a step fixed it
+//                                                  a commit fixed it
 //     POST   /api/issues/<slug>/start   write its plan, then start its own session in the background
 //     POST   /api/issues/<slug>/test    a test desk for its branch, {"branch": ...}: its address, or its place in line
 //                                       (pool.ts); 8790 keeps running main
@@ -35,7 +32,6 @@ import { existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import * as agents from "./agents.ts";
-import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
 import * as comments from "./comments.ts";
 import * as harness from "./harness/session.ts";
@@ -45,18 +41,13 @@ import * as db from "./db.ts";
 import * as store from "./issues.ts";
 import { byRank, type Issue } from "./issues.ts";
 import * as periods from "./periods.ts";
-import * as land from "./land.ts";
 import * as pool from "./pool.ts";
 import * as stacks from "./stacks.ts";
 import { HttpError } from "./pages.ts";
-import * as listed from "./listed.ts";
 import * as roster from "./roster.ts";
 import { tableOfBoxes } from "./boxes.ts";
-import { DECISIONS, takeParts, takePictures } from "./render.ts";
 import { find } from "./search.ts";
 import * as settings from "./settings.ts";
-import * as stepRows from "./steps.ts";
-import type { PlanStep } from "./steps.ts";
 import * as labels from "./labels.ts";
 
 const OPEN = store.STATES.filter((s) => s !== "done" && s !== "dropped");
@@ -69,7 +60,6 @@ export function asJson(i: Issue, full = false) {
   if (i.state === "waiting") Object.assign(data, { waiting_on: i.waiting_on, waiting_since: i.waiting_since });
   if (i.state === "done" && i.landed) data.landed = i.landed;
   if (i.lands) data.lands = JSON.parse(i.lands);
-  if (i.plan_steps) data.plan_steps = briefSteps(JSON.parse(i.plan_steps));
   if (full) Object.assign(data, { files: store.files(i.slug), screens: store.screens(i.slug), body: i.body });
   return data;
 }
@@ -144,10 +134,9 @@ function applyLabels(i: Issue, body: unknown) {
   for (const sent of [b?.tags, b?.labels]) if (sent !== undefined) i.labels = labels.changed(i.labels, labels.changesOf(sent));
 }
 
-// How the work lands, which a session sends with its last step's report, and Approve runs once every step is done
-// (land.ts, approvable): {"steps": [<bash commands>], "landed": <where it will have landed>}, or null to take it back.
-// Nothing to land, with every step done, is done at once, as Approve would leave it, since Approve would only press Done
-// for you: "i just wanna remove that manual step when we both know that it's done" (the user, 30 Oct).
+// How the work lands, which a session sends with its last report, and Approve runs (land.ts, approvable): {"steps":
+// [<bash commands>], "landed": <where it will have landed>}, or null to take it back. Nothing to land is done at once,
+// as Approve would leave it, since Approve would only press Done for you: "i just wanna remove that manual step when we both know that it's done" (the user, 30 Oct).
 async function applyLands(i: Issue, body: unknown) {
   if (!body || typeof body !== "object" || !("lands" in body)) return;
   const lands = (body as { lands: unknown }).lands;
@@ -162,186 +151,18 @@ async function applyLands(i: Issue, body: unknown) {
     throw new HttpError(422, shape);
   const kept = (steps as string[]).map((s) => s.trim()).filter(Boolean);
   // A question a chat answered while its issue was still in the backlog is done, not dropped: its chat ends it with
-  // nothing to land once its steps are, with no accept first (the user, 16 Nov: "maybe just fix it automatically"). Work
-  // to land is accepted first, in its folder.
-  const answered = i.state === "backlog" && !kept.length && land.finished(JSON.parse(i.plan_steps ?? "null"));
+  // nothing to land, with no accept first (the user, 16 Nov: "maybe just fix it automatically"). Work to land is
+  // accepted first, in its folder.
+  const answered = i.state === "backlog" && !kept.length;
   if (i.state === "backlog" && !answered)
-    throw new HttpError(422, `${i.slug} is in the backlog: an answered question ends on "lands": {"steps": []} once every step is done; work to land is accepted first, with its folder and "state": "running".`);
+    throw new HttpError(422, `${i.slug} is in the backlog: an answered question ends on "lands": {"steps": []}; work to land is accepted first, with its folder and "state": "running".`);
   if (i.state !== "running" && !answered) throw new HttpError(422, `lands is for an issue in progress, and ${i.slug} is ${i.state}.`);
   const where = typeof landed === "string" ? landed.trim() : "";
   i.lands = JSON.stringify({ steps: kept, ...(where && { landed: where }) });
-  if (kept.length || !land.finished(JSON.parse(i.plan_steps ?? "null"))) return;
+  if (kept.length) return;
   Object.assign(i, await store.landedState(i), { landed: where || "nothing to land" });
   const pr = where.match(PULL);
   if (pr && !i.link) i.link = pr[0];
-}
-
-// An issue's steps, which its session sends whole each time one changes, and desk draws as a tree with the
-// issues' own status circles: "ai has to gimme the plan, do each step", "i think we need database and new column here
-// rather than text rendering level only" (the user, 27 Oct). null takes them back.
-// A step that changes code also carries its commit, the one that ends it, from which desk draws the step's diff: "we have diff show
-// while coding, allowing user to catches the problem early" (the user, 28 Oct).
-// A step whose code is done and waits on its check (stacks.ts) is "waiting": the session goes on to the next step meanwhile,
-// and ticks it done once the check passes ("maybe step 1 can be marked as in wait status", the user, 11 Nov).
-const STEP_STATES = ["todo", "running", "waiting", "done"];
-const TASK_STATES: Record<string, PlanStep["state"]> = { pending: "todo", in_progress: "running", completed: "done" };
-const SHA = /^[0-9a-f]{4,40}$/i;
-const STEP_SHAPE = 'plan_steps is a list of {"title": "<a few words>", "state": "todo", "running", "waiting" (its code done, its check not back yet) or "done", "note": "<optional, a few words, 100 characters at most>", "commit": "<optional: for a step that changes code, the commit that ends it>", "kids": [<its own steps, optional>]}, or null';
-
-function planSteps(list: unknown, depth = 0): PlanStep[] {
-  if (!Array.isArray(list)) throw new HttpError(422, STEP_SHAPE);
-  if (depth > 3 && list.length) throw new HttpError(422, `Steps nest four levels at most, and ${JSON.stringify((list[0] as { title?: unknown } | null)?.title)} would be a fifth: put it beside its parent, or under a step higher up.`);
-  return list.map((s) => {
-    const { title, state, note, active, kids, commit } = (s ?? {}) as Record<string, unknown>;
-    if (typeof title !== "string" || !title.trim() || typeof state !== "string" || !STEP_STATES.includes(state) ||
-      (note !== undefined && note !== null && typeof note !== "string")) throw new HttpError(422, STEP_SHAPE);
-    if (commit !== undefined && commit !== null && (typeof commit !== "string" || !SHA.test(commit.trim())))
-      throw new HttpError(422, `${JSON.stringify(commit)} is no commit: send its hash, as "commit": "e6beaae".`);
-    const step: PlanStep = { title: title.trim(), state: state as PlanStep["state"] };
-    if (typeof note === "string" && note.trim()) step.note = note.trim();
-    if (typeof active === "string" && active.trim()) step.active = active.trim();
-    if (typeof commit === "string") step.commit = commit.trim();
-    if (kids !== undefined && kids !== null) {
-      const inner = planSteps(kids, depth + 1);
-      if (inner.length) {
-        step.kids = inner;
-        // A parent is done only when every sub-step is: one that is not done, or one started under a todo parent, makes it
-        // running, or waiting when all that is left of it waits on a check.
-        if (step.state === "done" ? inner.some((k) => k.state !== "done") : step.state === "todo" && inner.some((k) => k.state !== "todo"))
-          step.state = inner.every((k) => k.state === "done" || k.state === "waiting") ? "waiting" : "running";
-      }
-    }
-    return step;
-  });
-}
-
-// A step's note is its answer in a few words, which the chat's list shows only when the step is opened: a longer one, the
-// story with the user's words, the checks and pictures, made the list a wall of text ("it's not `calm` at all", "it's a
-// total mess", the user, 17 Nov). A note a step already had stays, however long, so an older issue's list still saves.
-const NOTE_MAX = 100;
-function longNote(i: Issue, steps: PlanStep[], was: PlanStep[]) {
-  const had = new Map<string, string | undefined>();
-  const walk = (list: PlanStep[]) => list.forEach((s) => { had.set(s.title, s.note); walk(s.kids ?? []); });
-  walk(was);
-  const check = (list: PlanStep[]) => list.forEach((s) => {
-    if (s.note && s.note.length > NOTE_MAX && had.get(s.title) !== s.note)
-      throw new HttpError(422, `The note on ${JSON.stringify(s.title)} is ${s.note.length} characters: a note is the step's answer in a few words, ${NOTE_MAX} at most. Say the rest in your reply, or put it in the step's draft (PUT /api/issues/${i.slug}/steps/<place>), and send the list again with the note cut.`);
-    check(s.kids ?? []);
-  });
-  check(steps);
-}
-
-// The list comes whole with each tick, its diagrams and decisions not in it (PUT /steps/<place> sends those), so each
-// step keeps its row by its title (steps.ts, put): ticking a step never loses what it drew, nor the commit it was sent
-// once with.
-async function applyPlanSteps(i: Issue, body: unknown) {
-  if (!body || typeof body !== "object" || !("plan_steps" in body)) return;
-  const list = (body as { plan_steps: unknown }).plan_steps;
-  const was = i.plan_steps;
-  if (list === null) {
-    if (was) listed.changed(i.slug);
-    return void (i.plan_steps = null);
-  }
-  const kept = new Map<string, PlanStep>();
-  const keep = (steps: PlanStep[]) => steps.forEach((s) => { if (s.drawn || s.commit) kept.set(s.title, s); keep(s.kids ?? []); });
-  keep(i.plan_steps ? JSON.parse(i.plan_steps) : []);
-  const carry = (steps: PlanStep[]) => steps.forEach((s) => {
-    const was = kept.get(s.title);
-    if (was?.drawn) s.drawn = true;
-    if (was?.commit && !s.commit) s.commit = was.commit;
-    carry(s.kids ?? []);
-  });
-  const steps = planSteps(list);
-  longNote(i, steps, i.plan_steps ? JSON.parse(i.plan_steps) : []);
-  carry(steps);
-  await fullCommits(i, steps);
-  await firstBase(i, steps, kept);
-  i.plan_steps = stepRows.json(steps);
-  if (i.plan_steps !== was) listed.changed(i.slug);
-}
-
-// The first step with a commit starts its diff where its branch left main, which desk finds as the commit comes, and
-// keeps while that step's commit stays: once the work lands, main holds the commit and can't say where it began. Each
-// later step starts at the commit of the one before it (changes.ts).
-async function firstBase(i: Issue, steps: PlanStep[], kept: Map<string, PlanStep>) {
-  const all: PlanStep[] = [];
-  const flat = (list: PlanStep[]) => list.forEach((s) => { if (s.commit) all.push(s); flat(s.kids ?? []); });
-  flat(steps);
-  const [first] = all;
-  if (!first) return;
-  const was = kept.get(first.title);
-  if (was?.base && was.commit === first.commit) return void (first.base = was.base);
-  const cwd = agents.workdir(i);
-  const fork = await changes.forkOf(cwd, first.commit!);
-  first.base = (fork && fork !== first.commit ? fork : await agents.git(cwd, "rev-parse", `${first.commit}^`)) ?? undefined;
-}
-
-// Each step's commit as its whole hash, looked up in the issue's folder, so that a short one stays one commit as the repo
-// grows; one the folder's repo lacks is refused, with what to fix.
-async function fullCommits(i: Issue, steps: PlanStep[]) {
-  for (const s of steps) {
-    if (s.commit && s.commit.length < 40) {
-      const full = await agents.git(agents.workdir(i), "rev-parse", "--verify", "--quiet", `${s.commit}^{commit}`);
-      if (!full) throw new HttpError(422, `Step "${s.title}": ${s.commit} is no commit in ${i.folder ?? "the issue's folder"}. Commit the step's work first, then send its hash.`);
-      s.commit = full;
-    }
-    await fullCommits(i, s.kids ?? []);
-  }
-}
-
-// The steps as an issue's JSON gives them, each one a session drew marked "drawn" rather than carrying its diagram and
-// decisions, which would fill every list of issues: GET /steps/<place> reads them.
-function briefSteps(steps: PlanStep[]): unknown[] {
-  return steps.map(({ kids, commit, base: _, ...step }) => ({ ...step, ...(commit ? { commit: commit.slice(0, 7) } : {}),
-    ...(kids ? { kids: briefSteps(kids) } : {}) }));
-}
-
-// A step by its place, as 1.2 names the first step's second: its number among its siblings, from 1, down from the top.
-const PLACE = /^[1-9]\d*(\.[1-9]\d*)*$/;
-function stepAt(i: Issue, place: string): { steps: PlanStep[]; step: PlanStep } {
-  if (!PLACE.test(place)) throw new HttpError(422, `${place} is no step's place: number it from 1 down the list, as 1.2 for the first step's second.`);
-  const steps: PlanStep[] = i.plan_steps ? JSON.parse(i.plan_steps) : [];
-  let level = steps, step: PlanStep | undefined;
-  for (const n of place.split(".").map(Number)) {
-    step = level[n - 1];
-    if (!step) throw new HttpError(404, `${i.slug} has no step ${place}. Its steps come with GET /api/issues/${i.slug}, as plan_steps.`);
-    level = step.kids ?? [];
-  }
-  return { steps, step: step! };
-}
-
-// The tick a step's report carries, so that a step costs its session one call (15 Nov: a fifth of a working chat's
-// tokens went to calls that only told desk something): ?done=<commit> marks it done, ?waiting=<commit> marks its code
-// done while its stack's check runs (stacks.ts), each with its commit, or with none for a step that changed no code.
-function tickOf(query: Record<string, string | undefined>): { state: "done" | "waiting"; commit?: string } | null {
-  for (const state of ["done", "waiting"] as const) {
-    const commit = query[state];
-    if (commit !== undefined) return { state, ...(commit.trim() ? { commit: commit.trim() } : {}) };
-  }
-  return null;
-}
-
-// The list with the step at place ticked, and the next step still to do started, as a session would send them whole: a
-// parent whose last sub-step it was is done with it.
-function ticked(steps: PlanStep[], place: string, tick: { state: "done" | "waiting"; commit?: string }): PlanStep[] {
-  const list: PlanStep[] = JSON.parse(stepRows.json(steps));
-  const flat: { step: PlanStep; parents: PlanStep[] }[] = [];
-  const walk = (level: PlanStep[], parents: PlanStep[]) => level.forEach((s) => { flat.push({ step: s, parents }); walk(s.kids ?? [], [...parents, s]); });
-  walk(list, []);
-  const at = place.split(".").map(Number);
-  let level = list, step: PlanStep | undefined;
-  for (const n of at) { step = level[n - 1]; level = step?.kids ?? []; }
-  step!.state = tick.state;
-  if (tick.commit) step!.commit = tick.commit;
-  const mine = flat.find((f) => f.step === step)!;
-  for (const parent of [...mine.parents].reverse())
-    if ((parent.kids ?? []).every((k) => k.state === "done")) parent.state = "done";
-  const next = flat.slice(flat.indexOf(mine) + 1).find((f) => f.step.state === "todo" && !f.step.kids?.length);
-  if (next && !flat.some((f) => f.step.state === "running" && !f.step.kids?.length)) {
-    next.step.state = "running";
-    for (const parent of next.parents) if (parent.state === "todo") parent.state = "running";
-  }
-  return list;
 }
 
 // desk's own address as the request reached it, for the links desk writes into a chat.
@@ -349,7 +170,6 @@ export const baseOf = (req: FastifyRequest) => `${req.protocol}://${req.headers.
 
 type Req = FastifyRequest<{ Params: { slug: string }; Querystring: Record<string, string> }>;
 type SectionReq = FastifyRequest<{ Params: { slug: string; name: string } }>;
-type StepReq = FastifyRequest<{ Params: { slug: string; place: string }; Querystring: Record<string, string | undefined> }>;
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
 // The chat filing its own issue: the one whose id the call sends, or, when it sends none, the one whose
@@ -415,7 +235,6 @@ export function routes(app: FastifyInstance) {
     const i = store.blank(await store.newSlug(fields.title!), fields.title!);
     await apply(i, fields);
     applyLabels(i, req.body);
-    await applyPlanSteps(i, req.body); // a chat sends its steps from its first reply, which files its issue
     if (chat && i.state === "running" && !isDir(agents.workdir(i)))
       throw new HttpError(422, `${i.folder} is no folder: find the issue's with /api/folders?q=<name>.`);
     if (chat) {
@@ -435,7 +254,6 @@ export function routes(app: FastifyInstance) {
     const accepted = parked && i.state === "running";
     if (accepted && (!i.folder || !isDir(agents.workdir(i))))
       throw new HttpError(422, 'Send its folder with "state": "running", the folder its chat moves into (find it with /api/folders?q=<name>).');
-    await applyPlanSteps(i, req.body); // before lands, which reads whether every step is done
     await applyLands(i, req.body);
     const closed = await store.save(i);
     const chat = accepted ? chats.found(chats.sessionOfIssue(i.slug) ?? "") : null; // by its new slug, after a rename
@@ -451,9 +269,6 @@ export function routes(app: FastifyInstance) {
     return reply.type("text/markdown; charset=utf-8").send(`${text}\n`);
   });
 
-  // One step's diagram and decisions, which its session draws as it works the step: only that step's diagram shows in
-  // the chat while it runs, never the whole plan ("diagrams and bla bla belongs to each step, and while working on a
-  // step, we just have diagram on that step", the user, 27 Oct).
   // The threads on the issue's diff lines, and the session's answer on one, which shows under the user's comment in
   // Changes and in the chat where the call was made (comments.ts).
   app.get("/api/issues/:slug/comments", async (req: FastifyRequest<{ Params: { slug: string } }>) => {
@@ -463,13 +278,6 @@ export function routes(app: FastifyInstance) {
   app.post("/api/issues/:slug/comments/:thread", async (req: FastifyRequest<{ Params: { slug: string; thread: string } }>) => {
     await loadIssue(req.params.slug);
     return comments.answer(req.params.slug, req.params.thread, (req.body ?? {}) as Record<string, unknown>);
-  });
-
-  app.get("/api/issues/:slug/steps/:place", async (req: StepReq, reply) => {
-    const { step } = stepAt(await loadIssue(req.params.slug), req.params.place);
-    const text = await stepRows.drawingAt(req.params.slug, req.params.place);
-    if (!text) throw new HttpError(404, `Step ${req.params.place}, ${step.title}, has no diagram or decisions yet.`);
-    return reply.type("text/markdown; charset=utf-8").send(`${text}\n`);
   });
 
   app.register(async (raw) => {
@@ -490,59 +298,7 @@ export function routes(app: FastifyInstance) {
       await store.save(i);
       return { ...asJson(i), section: name, written: Boolean(sent.trim()) };
     });
-
-    // Written as parts, each ### heading starts one, with its text and its d2 blocks, and ### Decisions the decisions;
-    // with no ### heading, its d2 blocks are the step's diagram, its pictures, the rest its decisions. Empty takes it all
-    // out. The reply names the step (step_title), which the chat draws where the session sent it, by its title, as the
-    // list's places move.
-    raw.put("/api/issues/:slug/steps/:place", async (req: StepReq) => {
-      const i = await loadIssue(req.params.slug);
-      const { steps, step } = stepAt(i, req.params.place);
-      const sent = typeof req.body === "string" ? req.body : str(((req.body ?? {}) as Record<string, unknown>).text);
-      const written = takeParts(sent);
-      if (written?.before) throw new HttpError(422, `A step written as parts starts with its first ### heading: put the lines above it in a part, or under ### ${DECISIONS} after the last part.`);
-      const boxes = tableOfBoxes(sent);
-      if (boxes) throw new HttpError(422, boxes);
-      const { pictures, rest: said } = written ? { pictures: [], rest: written.said } : takePictures(sent);
-      if (/^##\s/m.test(said)) throw new HttpError(422, "A step's decisions are lines, not sections: start a heading at ### or leave it out.");
-      step.drawn = Boolean(sent.trim()) || undefined;
-      i.plan_steps = stepRows.json(steps);
-      listed.changed(i.slug);
-      const tick = tickOf(req.query);
-      if (tick) await applyPlanSteps(i, { plan_steps: ticked(steps, req.params.place, tick) });
-      // Nothing to land, sent before the last step was ticked: that tick finishes the issue, as the lands call would have.
-      const lands = land.landsOf(i);
-      if (tick && lands && !lands.steps.length && land.approvable(i)) Object.assign(i, await store.landedState(i), { landed: lands.landed || "nothing to land" });
-      await db.write(async (tx) => {
-        await stepRows.draw(tx, i.slug, req.params.place, sent);
-        return store.saveIn(tx, i);
-      });
-      const drawn = written ? written.parts.reduce((n, p) => n + (p.pictures?.length ?? 0), 0) : pictures.length;
-      return { ...asJson(i), step: req.params.place, step_title: step.title, ...(tick && { ticked: tick.state }), diagram: drawn > 0, pictures: drawn,
-        parts: written?.parts.length ?? 0, said: Boolean(said) };
-    });
   });
-
-  // A session's task list, Claude Code's own (TaskCreate, TaskUpdate), which the session host sends whole each time it
-  // changes (host.ts, tasksChanged): the issue its chat works takes it as its steps, as claude.ai draws a session's
-  // Progress from it. A chat with no issue keeps its list to itself.
-  app.put("/api/sessions/:slug/tasks", async (req: Req) => {
-    const chat = chats.agentChatOf(req.params.slug);
-    if (!chat?.issue) return { issue: null };
-    const i = await loadIssue(chat.issue);
-    const sent = (req.body as { tasks?: unknown } | null)?.tasks;
-    const tasks = (Array.isArray(sent) ? sent : []) as { subject?: unknown; status?: unknown; activeForm?: unknown }[];
-    await applyPlanSteps(i, { plan_steps: tasks.filter((t) => typeof t?.subject === "string" && t.subject.trim()).map((t) => ({
-      title: t.subject, state: TASK_STATES[t.status as string] ?? "todo", active: t.activeForm })) });
-    const lands = land.landsOf(i);
-    if (lands && !lands.steps.length && land.approvable(i)) Object.assign(i, await store.landedState(i), { landed: lands.landed || "nothing to land" });
-    await store.save(i);
-    return { issue: i.slug };
-  });
-
-  // Whether the list of the issue the session's chat works is behind the talk, which the session host asks as a turn on
-  // the user's message ends (host.ts, listBehind).
-  app.get("/api/sessions/:slug/behind", async (req: Req) => ({ behind: await listed.behind(req.params.slug, Number(req.query.since) || 0) }));
 
   // A session asks to move into another folder, so that Claude Code loads what it loads from there (bin/move, which prints
   // says for Claude to follow).

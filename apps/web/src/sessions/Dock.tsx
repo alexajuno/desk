@@ -21,8 +21,7 @@ import { folderMenu } from "../issues/menus";
 import { toClipboard } from "../issues/actions";
 import { dock, type Layout, type Tab } from "../store/dock";
 import { issues, type Reply as SentReply } from "../store/issues";
-import { CHEVRON, GLYPH, ISSUES_ICON, StateIcon } from "../ui/icons";
-import { isDrawn, StepParts, type PlanStep, stepOpenNow } from "../issues/Steps";
+import { CHEVRON, GLYPH, ISSUES_ICON } from "../ui/icons";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { CameCard, RepliedLine } from "./Came";
@@ -32,7 +31,7 @@ import { halt, rising } from "./glide";
 import { useEvenPace, useFadeIn } from "./pace";
 import { clock, sent, whole } from "./time";
 import { Half, TABS } from "./Half";
-import { countOf, doneOf, Progress, stepsOf } from "../issues/Progress";
+import { doneOf, Progress, stepsOf } from "../issues/Progress";
 import { answeredBy, ClaudeAnswers, saidOf, YourComments } from "./ReviewCards";
 import { replyTo, YourReply } from "./YourReply";
 import { labelled, labelMenu, labelsOf } from "./labels";
@@ -149,9 +148,7 @@ const SAID_MARGIN = 16; // where a jump leaves your message, under the view's to
 const quiet = (s: LiveSession) => !s.items.length && !s.pending.length && !s.working;
 
 // A chat as the middle shows it; the Inbox draws one in its right pane too.
-// Whether a step an older chat sent the old way opens its row in the chat's steps, as only the chat in the middle has them.
 const phone = matchMedia("(max-width: 640px)");
-const StepSide = createContext<{ can: boolean }>({ can: false });
 
 export function SessionView({ id }: { id: string }) {
   return <ChatView s={useLive(id)!} />;
@@ -180,7 +177,6 @@ export const ChatView = observer(function ChatView({ s, runs }: { s: LiveSession
   const page = chatPage.get(), here = m?.issue && page?.issue.slug === m.issue.slug ? page : null;
   // The chat in the middle, an issue's, may be on another of its tabs, which then takes the chat's place (Half.tsx).
   const tab = docked && m?.chat && here ? dock.tabs[id] : undefined;
-  const side = { can: Boolean(docked && m?.chat) };
   const steps = stepsOf(s.items, s.results);
 
   // Only the reader scrolling up lets go of the end, and coming back near it takes it again. A chat opened cold grows
@@ -298,9 +294,7 @@ export const ChatView = observer(function ChatView({ s, runs }: { s: LiveSession
                 : "Nothing said yet."}</p>
               : null}
             <ScrollParent.Provider value={scrollEl}>
-              <StepSide.Provider value={side}>
-                {m?.issue ? <IssueConversation s={s} slug={m.issue.slug} /> : <Conversation s={s} page={null} slug={null} />}
-              </StepSide.Provider>
+              {m?.issue ? <IssueConversation s={s} slug={m.issue.slug} /> : <Conversation s={s} page={null} slug={null} />}
             </ScrollParent.Provider>
           </div>
           <div className="dock-foot">
@@ -324,7 +318,7 @@ export const ChatView = observer(function ChatView({ s, runs }: { s: LiveSession
       </div>
       {tab && here && <Half tab={tab} here={here} list={tab === "steps" && steps.length ? (
         <div className="progress-half">
-          <div className="progress-head">Progress<span className="progress-count">{doneOf(steps)} of {countOf(steps)}</span></div>
+          <div className="progress-head">Progress<span className="progress-count">{doneOf(steps)} of {steps.length}</span></div>
           <Progress steps={steps} live={s.working} />
         </div>
       ) : null} />}
@@ -392,7 +386,6 @@ type Row =
   | { kind: "replied"; key: string; reply: SentReply }
   | { kind: "steps"; key: string; items: Item[] }
   | { kind: "sent"; key: string; section: Section }
-  | { kind: "step"; key: string; place: string; title: string | null }
   | { kind: "answers"; key: string; threads: string[]; at?: number };
 
 // What a session's command sent of its issue's document: the sections it PUT at their address, once it ran and desk
@@ -401,17 +394,6 @@ const SECTION = /\/api\/issues\/([^/\\"'\s]+)\/sections\/(Plan|Result)\b/g;
 function sentBy(tool: Item, result: Item | undefined, slug: string | null): Section[] {
   if (!slug || !result || result.error || result.text?.includes('"detail"') || !/-X\s*PUT\b|--request\s+PUT\b/.test(tool.input ?? "")) return [];
   return [...(tool.input ?? "").matchAll(SECTION)].filter((m) => m[1] === slug).map((m) => m[2] as Section);
-}
-
-// The steps a session's command sent their diagram and decisions, by their place (PUT /steps/1.2, api.ts), with the
-// step's title from desk's answer when the command kept it: the places move as steps join the list, the title stays.
-const STEP_SENT = /\/api\/issues\/([^/\\"'\s]+)\/steps\/([1-9][\d.]*)/g;
-function stepsSentBy(tool: Item, result: Item | undefined, slug: string | null): { place: string; title: string | null }[] {
-  if (!slug || !result || result.error || result.text?.includes('"detail"') || !/-X\s*PUT\b|--request\s+PUT\b/.test(tool.input ?? "")) return [];
-  const title = /"step_title":\s*"((?:[^"\\]|\\.)*)"/.exec(result.text ?? "");
-  const named = title ? (JSON.parse(`"${title[1]}"`) as string) : null;
-  const places = [...(tool.input ?? "").matchAll(STEP_SENT)].filter((m) => m[1] === slug).map((m) => m[2].replace(/\.$/, ""));
-  return places.map((place) => ({ place, title: places.length === 1 ? named : null }));
 }
 
 // Claude Code's task tools, whose list the Progress tab draws (issues/Progress.tsx), so the chat leaves them out, as
@@ -431,7 +413,6 @@ function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, 
     if (item.at) upto(item.at);
     const bash = item.t === "tool" && item.name === "Bash";
     const sent = bash ? sentBy(item, results.get(item.id!), slug) : [];
-    const drew = bash ? stepsSentBy(item, results.get(item.id!), slug) : [];
     // The session's answers on diff threads, one card for those in a row, as Changes shows them (ReviewCards.tsx).
     const answered = bash ? answeredBy(item, results.get(item.id!), slug) : null;
     if (answered) {
@@ -440,9 +421,8 @@ function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, 
       else rows.push({ kind: "answers", key: `${item.key}:answers`, threads: [answered], at: item.at });
       continue;
     }
-    if (sent.length || drew.length) {
+    if (sent.length) {
       for (const section of sent) rows.push({ kind: "sent", key: `${item.key}:${section}`, section });
-      for (const { place, title } of drew) rows.push({ kind: "step", key: `${item.key}:step:${place}`, place, title });
       continue;
     }
     if (item.t === "tool" && TASK_TOOLS.has(item.name ?? "")) continue;
@@ -514,18 +494,6 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
   // Desk keeps only the latest plan and card, which show at their last send; an earlier send is a line.
   const latest: Record<Section, number> = { Plan: -1, Result: -1 };
   rows.forEach((r, n) => { if (r.kind === "sent") latest[r.section] = n; });
-  // And each step's diagram, at its step's last send.
-  const steps = page?.plan_steps ?? [];
-  const latestStep = new Map<string, number>();
-  rows.forEach((r, n) => { if (r.kind === "step") latestStep.set(stepNamed(steps, r)?.title ?? r.place, n); });
-  // The newest step sent opens its row in the list (store/dock.ts, showStep).
-  const side = useContext(StepSide);
-  const newest = rows.filter((r) => r.kind === "step").at(-1);
-  const newestStep = newest?.kind === "step" ? stepNamed(steps, newest) : null;
-  const newestKey = newest && newestStep && isDrawn(newestStep) ? newest.key : null;
-  useEffect(() => {
-    if (newestKey && newestStep && side.can) dock.showStep(s.id, newestKey, newestStep.title, stepOpenNow(steps));
-  }, [s.id, newestKey, side.can]); // eslint-disable-line react-hooks/exhaustive-deps
   // A reply streaming now: its words show as they come, its tool calls join the last fold.
   const liveSteps = s.partial.filter((b) => (b.kind === "tool_use" && !TASK_TOOLS.has(b.name ?? "")) || b.kind === "thinking");
   const liveText = s.partial.filter((b) => b.kind === "text");
@@ -547,7 +515,6 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
       list: list.current,
       index: new Map(rows.map((r, n) => [keyOf(r), n])),
       yours: rows.flatMap((r, n) => (r.kind === "you" ? [n] : [])),
-      steps: new Map([...latestStep].map(([title, n]) => [title, keyOf(rows[n])])),
     });
   });
   const you = (p: (typeof s.pending)[number]) => (
@@ -563,10 +530,6 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     if (r.kind === "came") return <CameCard key={r.item.key} came={r.item.came!} at={r.item.at} reply={(thread) => replyTo(s.id, thread)} />;
     if (r.kind === "replied") return <RepliedLine key={r.key} reply={r.reply} />;
     if (r.kind === "sent") return <Sent key={r.key} at={r.key} page={page} section={r.section} latest={n === latest[r.section]} />;
-    if (r.kind === "step") {
-      const step = stepNamed(steps, r);
-      return <StepSent key={r.key} at={r.key} step={step} top={steps[Number(r.place.split(".")[0]) - 1]?.title ?? null} latest={latestStep.get(step?.title ?? r.place) === n} />;
-    }
     if (r.kind === "note") {
       const agent = r.item.id ? s.items.find((i) => i.t === "tool" && i.id === r.item.id && (i.name === "Agent" || i.name === "Task")) : undefined;
       return agent ? <AgentNote key={r.item.key} s={s} note={r.item} /> : <p key={r.item.key} className="convo-note">{r.item.text}</p>;
@@ -633,54 +596,6 @@ const LandsCard = observer(function LandsCard({ data, inInbox }: { data: IssuePa
 
 // Whether the card holds the step: the issue waits on Approve and its session gave the steps to run.
 const landsShown = (data: IssuePageData) => Boolean(data.reviewing && data.lands?.steps.length);
-
-// The step a send names: by its title from desk's answer, else by its place in the list as it stands.
-function stepNamed(steps: PlanStep[], r: { place: string; title: string | null }): PlanStep | null {
-  if (r.title) {
-    const find = (list: PlanStep[]): PlanStep | null => {
-      for (const s of list) {
-        if (s.title === r.title) return s;
-        const inner = find(s.kids ?? []);
-        if (inner) return inner;
-      }
-      return null;
-    };
-    const found = find(steps);
-    if (found) return found;
-  }
-  let level = steps, step: PlanStep | null = null;
-  for (const n of r.place.split(".").map(Number)) {
-    step = level[n - 1] ?? null;
-    if (!step) return null;
-    level = step.kids ?? [];
-  }
-  return step;
-}
-
-// A step's diagram and its decisions under it, where its session sent them, as the step stands now: the latest send of
-// each step drawn, an earlier one a line, since desk keeps only the step's latest. The list of steps brings
-// it here, the one place a step is read in its chat, its parts read from the top down. The result is read here, in the
-// chat; the steps' tab only tracks progress ("send the result directly within the chat so i don't have to open the steps
-// tab", the user, 11 Nov).
-const StepSent = observer(function StepSent({ at, step, top, latest }: { at: string; step: PlanStep | null; top: string | null; latest: boolean }) {
-  const name = step?.title ?? "A step";
-  if (!latest || !step || !isDrawn(step)) {
-    return <p className="sent-line" data-at={at}>{GLYPH.file}<span>{name}</span><span className="sent-when">{!latest ? "an earlier diagram, sent" : "sent"}</span></p>;
-  }
-  return (
-    <div className="sent step-sent" data-at={at}>
-      <div className="sent-head"><StateIcon state={step.state} /><span>{name}</span>{top && top !== name && <span className="step-sent-where">{top}</span>}</div>
-      {step.parts?.length ? (
-        <StepParts parts={step.parts} said={step.said_html} body="reply body" />
-      ) : (
-        <>
-          {step.diagram_html && <div className="reply body sent-body" dangerouslySetInnerHTML={{ __html: step.diagram_html }} />}
-          {step.said_html && <div className="reply body sent-body step-sent-said" dangerouslySetInnerHTML={{ __html: step.said_html }} />}
-        </>
-      )}
-    </div>
-  );
-});
 
 const LONG = 600; // characters past which a message shows its first lines only, as claude.ai shows a long paste
 

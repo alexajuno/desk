@@ -19,8 +19,7 @@ import * as notices from "./notices.ts";
 import * as periods from "./periods.ts";
 import * as pins from "./pins.ts";
 import * as reviews from "./reviews.ts";
-import { drawAll, picturesText, toHtml, toHtmlWithToc } from "./render.ts";
-import * as steps from "./steps.ts";
+import { drawAll, toHtml, toHtmlWithToc } from "./render.ts";
 import * as roster from "./roster.ts";
 import { findScored, markRanges } from "./search.ts";
 import * as sessions from "./sessions.ts";
@@ -444,8 +443,7 @@ export async function issuePageJson(all: Map<string, Issue>, slug: string) {
   const split = (text: string) => (splitResult(text) ?? [text, ""]).map((part) => toHtml(part, `/issue/${slug}/f/`));
   const card = result && splitResult(result) ? split(result) : null;
   const plan = store.section(i, "Plan");
-  const drawn = await steps.drawings(slug);
-  await drawAll(diagramsOf(i, drawn)); // first, with desk free meanwhile, so that drawing them below waits on none
+  await drawAll(diagramsOf(i)); // first, with desk free meanwhile, so that drawing them below waits on none
   return {
     issue: issueJson(i), body: i.body.trim(), body_html: toHtml(i.body, `/issue/${slug}/f/`), result_html: result && toHtml(result, `/issue/${slug}/f/`),
     trail: trail.map((t) => ({ slug: t.slug, title: t.title })),
@@ -457,42 +455,19 @@ export async function issuePageJson(all: Map<string, Issue>, slug: string) {
     session_kind: session.kind ?? null, live: talkOf(i),
     step: step(i, await asking()), landed: i.landed,
     lands: reviewing ? land.landsOf(i) : null, // the steps Approve runs, which the review lists to untick
-    plan_steps: i.plan_steps ? drawnSteps(JSON.parse(i.plan_steps), `/issue/${slug}/f/`, drawn) : null, // its steps (steps.ts)
   };
 }
 
-// The texts of an issue that hold its diagrams, as its page draws them: its document and its steps.
-function diagramsOf(i: Issue, drawn: Map<string, steps.Drawing>): string[] {
-  return [i.body, store.result(i) ?? "", ...[...drawn.values()].flatMap(({ pictures, parts, said }) => [
-    pictures ? picturesText(pictures) : "", said ?? "",
-    ...(parts ?? []).flatMap((p) => [p.text ?? "", p.pictures ? picturesText(p.pictures) : ""])])];
-}
+// The texts of an issue that hold its diagrams, as its page draws them: its document, and an older issue's card.
+const diagramsOf = (i: Issue): string[] => [i.body, store.result(i) ?? ""];
 
 // The open issues' diagrams drawn as desk starts, one at a time behind whatever a page asks for, so that the first open
 // of each finds them drawn, also after a change to how desk draws them.
 export async function drawOpenIssues() {
   for (const i of (await store.shown()).values()) {
     if (CLOSED.has(i.state)) continue;
-    for (const text of diagramsOf(i, await steps.drawings(i.slug))) await drawAll([text]);
+    for (const text of diagramsOf(i)) await drawAll([text]);
   }
-}
-
-// An issue's steps for its page and its chat, each one's diagram and decisions drawn, as its session sent them
-// with PUT /steps/<place>, which desk keeps by the step's place (steps.ts, drawings).
-// Its pictures, such as Today and After, draw as a row. A step written as parts gives each its title, its text and its
-// own diagram, which the chat shows beside the text.
-function drawnSteps(list: steps.PlanStep[], base: string, drawn: Map<string, steps.Drawing>, at = ""): unknown[] {
-  return list.map(({ kids, drawn: _, base: __, ...step }, n) => {
-    const place = at ? `${at}.${n + 1}` : `${n + 1}`, { pictures, parts, said } = drawn.get(place) ?? {};
-    return {
-      ...step,
-      ...(pictures ? { diagram_html: toHtml(picturesText(pictures), base) } : {}),
-      ...(parts ? { parts: parts.map((p) => ({ title: p.title, ...(p.text ? { text_html: toHtml(p.text, base) } : {}),
-        ...(p.pictures ? { diagram_html: toHtml(picturesText(p.pictures), base) } : {}) })) } : {}),
-      ...(said ? { said_html: toHtml(said, base) } : {}),
-      ...(kids ? { kids: drawnSteps(kids, base, drawn, place) } : {}),
-    };
-  });
 }
 
 // Whether an agent's chat keeps out of the Inbox the turns nobody asked for (roster.ts, inbox).

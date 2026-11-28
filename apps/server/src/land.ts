@@ -41,21 +41,9 @@ export function landsOf(i: Issue): Lands | null {
   return data && Array.isArray(data.steps) ? (data as unknown as Lands) : null;
 }
 
-// Whether Approve shows on the issue: it is In progress, its session said how the work lands, and no step is left undone.
-// With In review gone (15 Nov), the steps say the work is finished, not a state the session set as its turn ended.
-export function approvable(i: Issue): boolean {
-  if (i.state !== "running" || !landsOf(i)) return false;
-  return finished(JSON.parse(i.plan_steps ?? "null"));
-}
-
-// Whether no step is left undone, its sub-steps too. A session lists its steps with Claude Code's task tools only when the
-// work has several, so an issue may have none.
-export function finished(steps: unknown): boolean {
-  if (!Array.isArray(steps) || !steps.length) return true;
-  const done = (list: { state?: string; kids?: unknown[] }[]): boolean =>
-    list.every((s) => s?.state === "done" && done(Array.isArray(s.kids) ? (s.kids as typeof list) : []));
-  return done(steps);
-}
+// Whether Approve shows on the issue: it is In progress and its session said how the work lands, which it says once the
+// work is finished.
+export const approvable = (i: Issue): boolean => i.state === "running" && Boolean(landsOf(i));
 
 // A step may push or call GitHub, but one that hangs must not hold Approve forever.
 const STEP_TIMEOUT = 300;

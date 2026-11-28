@@ -1,5 +1,5 @@
-// An issue's Changes, a tab of its chat (Half.tsx): a card per build step, holding the step's diff from the commit its
-// session sent as it ticked the step (changes.ts). From 4 to 17 Nov it sat beside the chat, in a right half ("wanna bring
+// An issue's Changes, a tab of its chat (Half.tsx): a card per commit on the branch its session works on, holding that
+// commit's diff (changes.ts). From 4 to 17 Nov it sat beside the chat, in a right half ("wanna bring
 // the changes tab to the right sidebar similar to diagrams and browser and all other things", the user, 4 Nov), until
 // the chat's views went back to tabs in its head. "we have diff show while coding, allowing user to catches the
 // problem early" (the user, 28 Oct). The lines are drawn as Linear Diffs draws them, measured on the demo on
@@ -9,7 +9,6 @@ import { compareStructural, observable, reaction, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { usePage } from "../api/page";
-import type { PlanStep } from "../issues/Steps";
 import { dock } from "../store/dock";
 import { CHEVRON, GLYPH } from "../ui/icons";
 import { openMenu, toggled, type MenuItem } from "../ui/menu";
@@ -19,7 +18,7 @@ import { ask, ReviewBar, ThreadRow, threadsOn, toSession } from "./Threads";
 type Line = [kind: " " | "+" | "-", old: number | null, now: number | null, text: string];
 // A file's length is how many lines it has at the step's commit (changes.ts), there when its hidden lines can open.
 type FileDiff = { path: string; was?: string; blob?: string; gone?: true; added: number; deleted: number; binary?: true; cut?: true; length?: number; hunks: { header: string; lines: Line[] }[] };
-export type StepDiff = { place: string; title: string; state: PlanStep["state"]; note?: string; commit: string; added: number; deleted: number; files: FileDiff[] };
+export type StepDiff = { place: string; title: string; commit: string; added: number; deleted: number; files: FileDiff[] };
 
 // A file with more changed lines than this starts folded, so one big file doesn't bury the rest.
 const OPEN_LINES = 400;
@@ -64,9 +63,6 @@ function see(slug: string, commit: string) {
   void fetch(`/api/page/issue/${slug}/seen`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ commit }) });
 }
 
-// The commit of the last step in the list that carries one: the newest step's diff.
-export const lastCommit = (steps: (PlanStep & { commit?: string })[] | null | undefined): string | null =>
-  (steps ?? []).reduce<string | null>((last, s) => lastCommit(s.kids) ?? s.commit ?? last, null);
 
 // Lines picked in a step's diff to comment on, as GitHub's + picks them: a click on a line's number picks the line, and
 // a drag along the numbers or a shift-click picks a range ("line selection effect similar to github's", the user, 28
@@ -145,8 +141,7 @@ export function Counts({ added, deleted }: { added: number; deleted: number }) {
 }
 
 // Which part of the branch the tab shows, per issue, as Linear's Commit filter picks commits: "all", the whole branch,
-// or a step's place. Unpicked, it is the newest step while steps still run, as the one to read before saying next, and
-// the whole branch once every step is done, as the thing to approve.
+// or a commit's place. Unpicked, it is the whole branch, as the thing to approve.
 const chosen = observable.map<string, string>({}, { deep: false });
 // The file list beside the cards, which Linear's Files pill shows and hides.
 const listed = observable.box(true);
@@ -168,7 +163,7 @@ export function showThread(slug: string, place: string, thread: string) {
 function viewOf(slug: string, steps: StepDiff[], since: WholeDiff | null): string {
   const pick = chosen.get(slug);
   if (pick === "all" || (pick === "since" && since) || steps.some((s) => s.place === pick)) return pick!;
-  return steps.every((s) => s.state === "done") ? "all" : steps[steps.length - 1].place;
+  return "all";
 }
 
 // The half on the Changes, as Linear's Diff view (step 1, 11 Nov: "oh, linear's design looks rather beautiful. clone
@@ -186,7 +181,7 @@ export const ChangesHalf = observer(function ChangesHalf({ slug }: { slug: strin
   }, [slug, data, newest]);
   if (!data) return <div className="changes-half"><p className="convo-empty">Reading the changes…</p></div>;
   const { steps, whole, reviewed } = data, since = looked.get(slug) && data.since?.base === looked.get(slug) ? data.since : null;
-  if (!steps.length || !whole) return <div className="changes-half"><p className="convo-empty">No step has sent its commit yet.</p></div>;
+  if (!steps.length || !whole) return <div className="changes-half"><p className="convo-empty">No commit on the chat's branch yet.</p></div>;
   const view = viewOf(slug, steps, since), step = steps.find((s) => s.place === view);
   const branch = view === "since" ? since! : whole;
   const shown = step ? { place: step.place, commit: step.commit, files: step.files, added: step.added, deleted: step.deleted }

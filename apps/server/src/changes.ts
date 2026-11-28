@@ -1,12 +1,10 @@
-// An issue's changes, step by step: each build step's diff, from the commit before it to its own (api.ts, PlanStep's
-// commit), read from git in the issue's folder; or, when no step carries a commit, as a Claude Code task list's steps
-// don't, a card for each commit on the branch its session works on. The user, 28 Oct: "we have diff show while coding, allowing user to
-// catches the problem early", and "we might not even create pr in the first place", so no pull request is read.
+// An issue's changes, a card for each commit on the branch its session works on, read from git. The user, 28 Oct: "we
+// have diff show while coding, allowing user to catches the problem early", and "we might not even create pr in the
+// first place", so no pull request is read.
 import { existsSync } from "node:fs";
 import * as agents from "./agents.ts";
 import * as chats from "./chats.ts";
 import * as transcript from "./transcript.ts";
-import type { PlanStep } from "./steps.ts";
 import type { Issue } from "./issues.ts";
 import { run } from "./proc.ts";
 
@@ -18,9 +16,9 @@ export type Hunk = { header: string; lines: Line[] };
 // Its blob is git's id for the file as the diff leaves it, which changes whenever its text does, so a file the user ticked
 // Reviewed unticks once a later step changes it again; a deleted file has none, and is gone.
 export type FileDiff = { path: string; was?: string; blob?: string; gone?: true; added: number; deleted: number; binary?: true; cut?: true; length?: number; hunks: Hunk[] };
-export type StepDiff = { place: string; title: string; state: PlanStep["state"]; note?: string; commit: string; added: number; deleted: number; files: FileDiff[] };
-// The whole branch's diff, as Linear's Diff view and GitHub's Files changed show a pull request: from where the first step's
-// branch left main to the last step's commit, each file once with what it ends up as, however many steps touched it.
+export type StepDiff = { place: string; title: string; commit: string; added: number; deleted: number; files: FileDiff[] };
+// The whole branch's diff, as Linear's Diff view and GitHub's Files changed show a pull request: from where the branch
+// left main to its last commit, each file once with what it ends up as, however many steps touched it.
 // "between steps, the same file can be changed... in the end, it's still require to read the whole code change" (the
 // user, 11 Nov).
 export type WholeDiff = { base: string; commit: string; added: number; deleted: number; files: FileDiff[] };
@@ -31,29 +29,9 @@ const MOST_LINES = 3000;
 // Two commits never change, so neither does the diff between them: each is read from git once.
 const read = new Map<string, Promise<FileDiff[]>>();
 
-export async function ofIssue(i: Issue): Promise<StepDiff[]> {
-  const steps: PlanStep[] = i.plan_steps ? JSON.parse(i.plan_steps) : [];
-  const out: StepDiff[] = [];
-  let before: string | null = null;
-  const walk = async (list: PlanStep[], at: string) => {
-    for (const [n, s] of list.entries()) {
-      const place = at ? `${at}.${n + 1}` : `${n + 1}`;
-      if (s.commit) {
-        const files = await between(agents.workdir(i), before ?? s.base ?? `${s.commit}^`, s.commit);
-        out.push({ place, title: s.title, state: s.state, ...(s.note ? { note: s.note } : {}), commit: s.commit,
-          added: sum(files, "added"), deleted: sum(files, "deleted"), files });
-        before = s.commit;
-      }
-      await walk(s.kids ?? [], place);
-    }
-  };
-  await walk(steps, "");
-  return out.length ? out : commitsOf(i);
-}
-
 // The commits on the branch checked out where the issue's session last worked, as its transcript says, from where it left
 // main, oldest first: none once that worktree is gone, as it is after landing.
-async function commitsOf(i: Issue): Promise<StepDiff[]> {
+export async function ofIssue(i: Issue): Promise<StepDiff[]> {
   const session = chats.sessionOfIssue(i.slug);
   const cwd = session ? transcript.cwdOf(session) : null;
   if (!cwd || !existsSync(cwd)) return [];
@@ -64,7 +42,7 @@ async function commitsOf(i: Issue): Promise<StepDiff[]> {
   for (const [n, line] of (log ?? "").split("\n").filter(Boolean).entries()) {
     const [commit, subject] = line.split("\x1f");
     const files = await between(cwd, before, commit);
-    out.push({ place: `${n + 1}`, title: subject || commit.slice(0, 7), state: "done", commit, added: sum(files, "added"), deleted: sum(files, "deleted"), files });
+    out.push({ place: `${n + 1}`, title: subject || commit.slice(0, 7), commit, added: sum(files, "added"), deleted: sum(files, "deleted"), files });
     before = commit;
   }
   return out;
@@ -72,23 +50,20 @@ async function commitsOf(i: Issue): Promise<StepDiff[]> {
 
 // Where the commit's branch left main: with main and origin's main, the newer of the two, as git merge-base finds against
 // both at once.
-export async function forkOf(cwd: string, commit: string): Promise<string | null> {
+async function forkOf(cwd: string, commit: string): Promise<string | null> {
   const mains = [];
   for (const ref of ["main", "master", "origin/HEAD", "origin/main", "origin/master"])
     if (await agents.git(cwd, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`)) mains.push(ref);
   return mains.length ? agents.git(cwd, "merge-base", commit, ...mains) : null;
 }
 
-// The whole branch's diff; or, given a step's commit, only what the steps after it changed, as Since you last looked
-// shows it (reviews.ts): none when that is the newest step's, or no step's.
+// The whole branch's diff, from the first commit's parent, which is where the branch left main; or, given a commit, only
+// what the commits after it changed, as Since you last looked shows it (reviews.ts): none when that is the newest, or
+// none of the branch's.
 export async function wholeOf(i: Issue, steps: StepDiff[], since?: string): Promise<WholeDiff | null> {
   const after = since ? steps.findIndex((s) => s.commit === since) + 1 : 0;
   if (!steps.length || (since && (!after || after === steps.length))) return null;
-  const all: PlanStep[] = i.plan_steps ? JSON.parse(i.plan_steps) : [];
-  const first = (function find(list: PlanStep[]): PlanStep | undefined {
-    for (const s of list) { if (s.commit) return s; const k = find(s.kids ?? []); if (k) return k; }
-  })(all);
-  const commit = steps[steps.length - 1].commit, base = since ?? first?.base ?? `${steps[0].commit}^`;
+  const commit = steps[steps.length - 1].commit, base = since ?? `${steps[0].commit}^`;
   const files = await between(agents.workdir(i), base, commit);
   return { base, commit, added: sum(files, "added"), deleted: sum(files, "deleted"), files };
 }

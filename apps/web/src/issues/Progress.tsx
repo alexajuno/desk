@@ -1,12 +1,11 @@
-// An issue's steps drawn as claude.ai draws a Claude Code session's plan, cloned from its bundle: "just clone claude
+// A chat's task list drawn as claude.ai draws a Claude Code session's plan, cloned from its bundle: "just clone claude
 // web behavior here and abandon the custom steps with whatever (e.g. the diagrams) within it" (the user, 21 Nov). The
-// steps are the session's own task list, which a chat builds from its task calls (stepsOf) and the issue's page reads as
-// the session host sent it (api.ts, /api/sessions/:id/tasks): a row a task, each with its mark, a check once done, a
-// spinner while it is worked on and a dashed ring until then, the step in front brightest. A long list shows a window of
-// it, from the step before the one in front, with how many are above and how many are left. An older issue's tree of
-// steps reads top down as one list.
+// list is the session's own, which the chat builds from its task calls (stepsOf): a row a task, each with its mark, a
+// check once done, a spinner while it is worked on and a dashed ring until then, the step in front brightest. A long list
+// shows a window of it, from the step before the one in front, with how many are above and how many are left.
 import type { Item } from "../sessions/live";
-import type { PlanStep } from "./Steps";
+
+export type PlanStep = { title: string; state: "todo" | "running" | "done" };
 
 // A session's task list, built from its own task calls as claude.ai builds it: TodoWrite sends the whole list,
 // TaskCreate adds a task under the id its result names ("Task #3 created…"), and TaskUpdate changes or deletes one by that
@@ -30,7 +29,7 @@ export function stepsOf(items: Item[], results: Map<string, Item>): PlanStep[] {
       const id = String(input.taskId ?? ""), was = list.get(id);
       if (!was) continue;
       if (input.status === "deleted") list.delete(id);
-      else list.set(id, { ...was, title: typeof input.subject === "string" ? input.subject : was.title, state: input.status ? stateOf(input.status) : was.state });
+      else list.set(id, { title: typeof input.subject === "string" ? input.subject : was.title, state: input.status ? stateOf(input.status) : was.state });
     }
   }
   return [...list.values()];
@@ -42,13 +41,10 @@ const stateOf = (status: unknown): PlanStep["state"] => (status === "completed" 
 // The rows in sight at once, as claude.ai keeps.
 const SHOWN = 12;
 
-const flat = (steps: PlanStep[]): PlanStep[] => steps.flatMap((s) => [s, ...flat(s.kids ?? [])]);
 const isDone = (s: PlanStep) => s.state === "done";
-export const doneOf = (steps: PlanStep[]) => flat(steps).filter(isDone).length;
-export const countOf = (steps: PlanStep[]) => flat(steps).length;
+export const doneOf = (steps: PlanStep[]) => steps.filter(isDone).length;
 
-export function Progress({ steps, live }: { steps: PlanStep[]; live: boolean }) {
-  const list = flat(steps);
+export function Progress({ steps: list, live }: { steps: PlanStep[]; live: boolean }) {
   const running = list.some((s) => s.state === "running");
   // The step in front: the one being worked on, else the first not done; past the end once all are.
   const front = running ? list.findIndex((s) => s.state === "running") : list.findIndex((s) => !isDone(s));
