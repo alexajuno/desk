@@ -528,8 +528,7 @@ p.step.busy { box-sizing: border-box; border: 0.5px solid transparent; }
 @media (prefers-reduced-motion: no-preference) {
   .steps-now { --shimmer: var(--text-4); --shimmer-band: var(--text-1); animation: dock-fade 0.2s ease, dock-shimmer 2s linear infinite; }
   .step.busy .step-name { --shimmer: var(--text-4); --shimmer-band: var(--text-1); animation: dock-shimmer 2s linear infinite; }
-  .progress-label.live { --shimmer: var(--text-4); --shimmer-band: var(--text-1); animation: dock-shimmer 2s linear infinite; }
-  .steps-now, .step.busy .step-name, .progress-label.live { background: linear-gradient(90deg, var(--shimmer) 40%, var(--shimmer-band) 50%, var(--shimmer) 60%) 0 0 / 200% 100%;
+  .steps-now, .step.busy .step-name { background: linear-gradient(90deg, var(--shimmer) 40%, var(--shimmer-band) 50%, var(--shimmer) 60%) 0 0 / 200% 100%;
                                       -webkit-background-clip: text; background-clip: text; color: transparent; }
 }
 .step-detail pre { max-height: 240px; margin: 2px 0 6px 6px; padding: 8px 10px; overflow: auto; border-radius: 6px; background: var(--bg-raised);
@@ -718,44 +717,29 @@ button.runs:hover { background: var(--bg-icon-hover); color: var(--text-1); }
 .half-btn > svg { width: 16px; height: 16px; }
 .half-btn.on { background: var(--bg-active); color: var(--text-1); }
 
-/* An issue's steps, its session's task list, as claude.ai draws a Claude Code session's Progress (issues/Progress.tsx),
-   its sizes read from claude.ai's bundle: a 20px rail whose 2px line runs through every row and is filled as far as the
-   step being worked on, the only step with a knob, at its first line's middle; the done steps muted, the running one
-   brightest. Its fills are desk's roles: claude.ai's rail and its filled part are two alpha greys. */
+/* An issue's steps, its session's task list, as claude.ai draws a Claude Code session's plan (issues/Progress.tsx), its
+   sizes read from claude.ai's bundle: a row a step, its mark in a column of its own, the step in front brightest and the
+   rest a step down, as are the marks of the steps done and not started. */
 .progress-half { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 16px 24px 24px; }
 .progress-half > * { max-width: 760px; margin-left: auto; margin-right: auto; }
 .progress-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; font: 500 13px/20px var(--font); color: var(--text-1); }
 .progress-count { font-weight: 450; color: var(--text-3); }
-.progress { display: flex; flex-direction: column; }
-.progress-row { display: flex; align-items: stretch; gap: 10px; padding: 6px 0; }
-.progress-rail { position: relative; flex: none; width: 20px; align-self: stretch; }
-.progress-line { position: absolute; left: 50%; top: -6px; bottom: -6px; width: 2px; transform: translateX(-50%); overflow: hidden; background: var(--border-2); }
-.progress-line.first { top: 0; }
-.progress-line.last { bottom: 0; }
-.progress-line.finished { bottom: auto; height: 16px; }
-.progress-line.first.finished { height: 10px; }
-.progress-walked { position: absolute; inset: 0; background: var(--text-4); }
-.progress-walked.to-knob { bottom: auto; height: 16px; }
-.progress-line.first .progress-walked.to-knob { height: 10px; }
-.progress-knob { position: absolute; left: 50%; top: 10px; width: 7px; height: 7px; border-radius: 50%; transform: translate(-50%, -50%); background: var(--text-3);
-                 box-shadow: 0 0 0 2px var(--bg-panel); }
-.progress-knob.live { width: 8px; height: 8px; background: var(--state-running); animation: dock-breathe 2s ease-in-out infinite; }
-.progress-check { position: absolute; left: 50%; top: 10px; display: flex; border-radius: 50%; transform: translate(-50%, -50%); color: var(--text-2); box-shadow: 0 0 0 2px var(--bg-panel); }
-.progress-label { flex: 1; min-width: 0; font: 450 13px/20px var(--font); color: var(--text-2); }
-.progress-row[data-tone=done] .progress-label { color: var(--text-3); }
-.progress-row[data-tone=current] .progress-label { color: var(--text-1); }
-/* The done steps before the last two, folded into one line: their rail as a few fading ticks, then how many. */
-button.progress-fold { display: flex; align-items: stretch; gap: 10px; width: 100%; height: auto; padding: 0; border: 0; background: none; font: inherit; text-align: left; }
-button.progress-fold:hover { background: none; }
-.progress-ticks { position: absolute; left: 50%; top: 6px; bottom: 0; width: 2px; transform: translateX(-50%);
-                  background: repeating-linear-gradient(to top, var(--border-2) 0 4px, transparent 4px 7px); }
-.progress-fold[aria-expanded=true] .progress-rail::after { content: ""; position: absolute; left: 50%; top: 12px; bottom: 0; width: 2px; transform: translateX(-50%); background: var(--border-2); }
-.progress-fold-words { margin: 4px -4px; padding: 0 4px; border-radius: 6px; font: 450 12px/20px var(--font); color: var(--text-3); }
-.progress-fold:hover .progress-fold-words, .progress-fold:focus-visible .progress-fold-words { color: var(--text-2); }
+.progress { display: flex; flex-direction: column; gap: 4px; }
+.progress-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; font: 450 14px/20px var(--font); }
+.progress-step { display: flex; align-items: flex-start; gap: 4px; color: var(--text-3); }
+.progress-step[data-front] { color: var(--text-1); }
+.progress-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 16px; height: 20px; color: var(--text-3); }
+.progress-step[data-state=running] .progress-icon { color: inherit; }
+.progress-words { min-width: 0; overflow-wrap: anywhere; }
+.progress-more { margin: 0; padding-left: 24px; font: 450 12px/17px var(--font); color: var(--text-3); }
+/* claude.ai's spinner: a faint track and an arc fading in along it, cut to a ring by the mask */
+.progress-spin { position: relative; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text-1) 8%, transparent); }
+.progress-spin::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(transparent 40%, var(--text-4));
+                        mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), currentColor calc(100% - 1px)); animation: thumb-spin 1.6s linear infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   .dock, .panel { transition: none; }
-  .session-view, .convo > *, .ask, .running, .running-dot, .live-dot.working, .spark, .progress-knob.live { animation: none; }
+  .session-view, .convo > *, .ask, .running, .running-dot, .live-dot.working, .spark, .progress-spin::after { animation: none; }
 }
 /* Inline code, in a message and in the composer alike: one fill (--code-bg), a shade off what is around it, no edge,
    and 2px of room either side, so that a letter right after it does not touch its box. */
