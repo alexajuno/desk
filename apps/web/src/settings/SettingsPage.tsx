@@ -122,9 +122,10 @@ export function Switch({ id, on, change }: { id: string; on: boolean; change: (o
 }
 
 // Linear's text field in a row, which saves what was typed when it loses focus or on Enter, and puts back what it held on
-// Escape, or when the save says false. clean shapes the text as it is typed, such as an identifier's lowercase.
-export function TextField({ id, value, save, clean = (typed) => typed }: {
-  id: string; value: string; save: (value: string) => Promise<boolean>; clean?: (typed: string) => string;
+// Escape, or when the save says false. clean shapes the text as it is typed, such as an identifier's lowercase; the
+// placeholder shows, dimmed, what holds while it is empty, such as a program's default.
+export function TextField({ id, value, save, clean = (typed) => typed, placeholder }: {
+  id: string; value: string; save: (value: string) => Promise<boolean>; clean?: (typed: string) => string; placeholder?: string;
 }) {
   const [shown, setShown] = useState(value);
   const box = useRef<HTMLInputElement>(null);
@@ -141,7 +142,7 @@ export function TextField({ id, value, save, clean = (typed) => typed }: {
   }
   const keys = useEditorKeys((_e, k) => k === "Enter", finish);
   return (
-    <input ref={box} id={id} className="set-input" value={shown} spellCheck={false} autoComplete="off" {...keys}
+    <input ref={box} id={id} className="set-input" value={shown} placeholder={placeholder} spellCheck={false} autoComplete="off" {...keys}
       onChange={(e) => setShown(clean(e.target.value))} onFocus={() => { done.current = false; ui.setEditing(true); }} onBlur={() => finish(true)} />
   );
 }

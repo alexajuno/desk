@@ -1,11 +1,11 @@
-// The tabs at the bottom of a phone's screen, in the sidebar's rail's place: its three links, the Inbox, where the app
-// opens and an agent's report lands, Issues and Chats, whose bar starts a new chat (lists/ChatsPage.tsx). The CSS shows
-// the tabs at phone width only.
+// The tabs at the bottom of a phone's screen, in the sidebar's rail's place: its links, the Inbox, where the app opens
+// and an agent's report lands, Issues, Chats, whose bar starts a new chat (lists/ChatsPage.tsx), and Extensions. The
+// CSS shows the tabs at phone width only.
 import { observer } from "mobx-react-lite";
 import { useLocation } from "react-router";
 import { Go } from "../app/nav";
 import { issues } from "../store/issues";
-import { CHATS_ICON, INBOX_ICON, ISSUES_ICON } from "../ui/icons";
+import { CHATS_ICON, EXTENSIONS_ICON, INBOX_ICON, ISSUES_ICON } from "../ui/icons";
 
 export const Tabs = observer(function Tabs() {
   const { pathname } = useLocation();
@@ -17,6 +17,7 @@ export const Tabs = observer(function Tabs() {
       </Go>
       <Go className={`tab${at("/issues")}`} to="/issues">{ISSUES_ICON}Issues</Go>
       <Go className={`tab${at("/chats", "/sessions")}`} to="/chats">{CHATS_ICON}Chats</Go>
+      <Go className={`tab${at("/extensions")}`} to="/extensions">{EXTENSIONS_ICON}Extensions</Go>
     </nav>
   );
 });

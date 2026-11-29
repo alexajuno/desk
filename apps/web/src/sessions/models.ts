@@ -1,8 +1,8 @@
 // The composer's chip: the session's model and effort, and a menu to pick others, with the live profile's numbers and
 // the context at its foot, as numbers only (the user, 17 Oct: "i kinda hate the warning stuff. just gimme the number").
-// The server answers each from what it last heard from Claude Code, or seat, at once (models.ts and seat.ts there).
+// The server answers each from what it last heard from Claude Code, at once (models.ts there).
 import { reason } from "../api/http";
-import { meters, seats } from "../frame/seat";
+import { extensions, statuses } from "../store/extensions";
 import { closeMenu, openMenu, type MenuItem } from "../ui/menu";
 import { toast } from "../ui/toast";
 
@@ -58,15 +58,14 @@ type Pick = (set: { model?: string; effort?: string }, shown?: Partial<Runs>) =>
 
 // The menu under the chip, claude.ai's: the models, then one Effort row that opens the efforts the current model takes
 // (so the menu stays one short list, the user, 8 Nov: "not have effort clutters the bar making it that long"), then the
-// usage: the live profile by name, as seat says, its own numbers, a plan's 5-hour and Week or api's
-// credits, pool's room for more sessions, as the window's bar shows them, and how full the session's context is. A phone has no bar, so this is where
-// it reads them.
+// usage: the extensions' status bar items, a line each, such as seat's live profile and its numbers and pool's room, as
+// the window's bar shows them, and how full the session's context is. A phone has no bar, so this is where it reads
+// them.
 export function runsMenu(anchor: Element, session: string, runs: Runs, pick: Pick) {
   openMenu({
     anchor, className: "runs-menu",
     items: async () => {
-      const [list, , context] = await Promise.all([loadModels().catch((e) => (toast((e as Error).message), [] as Model[])), seats.load(),
-        loadContext(session).catch(() => null)]);
+      const [list, context] = await Promise.all([loadModels().catch((e) => (toast((e as Error).message), [] as Model[])), loadContext(session).catch(() => null)]);
       const now = list.find((m) => m.value === runs.model || m.name === runs.name);
       // Each model has its own prompt cache, so changing model reads the whole talk again uncached, where changing effort
       // costs nothing (https://code.claude.com/docs/en/prompt-caching.md): the number on the other models' rows.
@@ -74,10 +73,9 @@ export function runsMenu(anchor: Element, session: string, runs: Runs, pick: Pic
       const items: MenuItem[] = list.map((m) => ({ label: m.name, sub: about(m.name), hint: m === now ? undefined : rereads, group: 1, current: m === now, run: () => pick({ model: m.value }, { name: m.name, ...(m.efforts.length ? {} : { effort: "" }) }) }));
       if (!now || now.efforts.length)
         items.push({ label: "Effort", hint: effortName(runs.effort), group: 2, more: true, run: () => effortMenu(anchor, session, runs, pick) });
-      const seat = seats.seat, live = seat?.profiles.find((p) => p.active);
-      if (live) {
-        items.push({ label: `Profile · ${live.name}`, hint: seat?.auto ? "Auto switch on" : undefined, group: 3, heading: "Usage", info: true });
-        for (const m of meters(live)) items.push({ label: `${m.word} · ${m.text}`, hint: m.about, group: 3, heading: "Usage", info: true });
+      for (const i of extensions.bar) {
+        const words = statuses(i.text).map((t) => t.replace(/\$\([\w-]+\)/g, "").replace(/\s+/g, " ").trim());
+        items.push({ label: [i.name, ...words].filter(Boolean).join(" · "), group: 3, heading: "Usage", info: true });
       }
       if (context) items.push({ label: `Context · ${Math.round(context.percent)}%`, hint: `${tokens(context.tokens)} of ${tokens(context.max)}`, group: 3, heading: "Usage", info: true });
       return items;
@@ -100,4 +98,4 @@ async function effortMenu(anchor: Element, session: string, runs: Runs, pick: Pi
 }
 
 // Fetched ahead when the pointer nears the chip, so the menu opens at once.
-export const warm = () => void Promise.all([loadModels().catch(() => {}), seats.load()]);
+export const warm = () => void loadModels().catch(() => {});

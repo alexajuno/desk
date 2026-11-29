@@ -8,8 +8,8 @@
   "main": "./extension.ts",
   "contributes": {
     "commands": [
-      { "command": "seat.switchProfile", "title": "Switch Profile", "category": "Seat" },
-      { "command": "seat.toggleAutoSwitch", "title": "Turn Auto Switch On or Off", "category": "Seat" }
+      { "command": "seat.switchProfile", "title": "Switch profile", "category": "Seat" },
+      { "command": "seat.toggleAutoSwitch", "title": "Turn auto switch on or off", "category": "Seat" }
     ]
   }
 }

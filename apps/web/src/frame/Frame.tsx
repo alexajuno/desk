@@ -173,8 +173,8 @@ function onKeyDown(e: KeyboardEvent) {
     gPressed = 0;
     // Vim's G G: the chat to its start.
     if (key === "g") { const view = chatView(); if (view) jump(view, 0); return; }
-    // Linear's G E for Issues, G I for the Inbox, and G C for Chats.
-    const to = { e: "/issues", i: "/inbox", c: "/chats" }[key];
+    // Linear's G E for Issues, G I for the Inbox, and G C for Chats; G X for Extensions, VS Code's X there.
+    const to = { e: "/issues", i: "/inbox", c: "/chats", x: "/extensions" }[key];
     if (to) go(to);
     return;
   }

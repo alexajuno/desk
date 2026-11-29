@@ -9,11 +9,12 @@ import { fieldMenu, parentPicker } from "../issues/menus";
 import { labelMenu } from "../issues/labels";
 import { chatActions } from "../lists/ChatsPage";
 import { newSession, openSession } from "../sessions/Dock";
+import { extensions, runCommand } from "../store/extensions";
 import { frame } from "../store/frame";
 import { issues } from "../store/issues";
 import { ui } from "../store/ui";
 import { datePicker } from "../ui/datepicker";
-import { CHATS_ICON, fieldIcon, GLYPH, INBOX_ICON, ISSUES_ICON } from "../ui/icons";
+import { CHATS_ICON, EXTENSIONS_ICON, fieldIcon, GLYPH, INBOX_ICON, ISSUES_ICON } from "../ui/icons";
 import { openIssue } from "../frame/open";
 
 // `also`: the other words it answers to, as Linear's and Raycast's do ("create" finds New issue).
@@ -80,7 +81,8 @@ function chatSubjectActions(session: string): Action[] {
 export const subjectActions = (s: Subject | null): Action[] =>
   !s ? [] : s.kind === "issue" ? issueActions(s.slug) : chatSubjectActions(s.session);
 
-// The app's own, each with the key it stands in for (frame/Frame.tsx's keydown).
+// The app's own, each with the key it stands in for (frame/Frame.tsx's keydown), then the commands the running
+// extensions contribute, as VS Code's palette lists them, "Seat: Switch Profile" (store/extensions.ts).
 export function appActions(): Action[] {
   return [
     { id: "new-chat", icon: GLYPH.chat, label: "New chat", also: "create add start session", hint: "Ctrl ⇧ O", run: () => newSession() },
@@ -89,8 +91,10 @@ export function appActions(): Action[] {
     { id: "go-inbox", icon: INBOX_ICON, label: "Go to inbox", hint: "G then I", run: () => go("/inbox") },
     { id: "go-issues", icon: ISSUES_ICON, label: "Go to issues", hint: "G then E", run: () => go("/issues") },
     { id: "go-chats", icon: CHATS_ICON, label: "Go to chats", hint: "G then C", run: () => go("/chats") },
+    { id: "go-extensions", icon: EXTENSIONS_ICON, label: "Go to extensions", also: "pool seat", hint: "G then X", run: () => go("/extensions") },
     { id: "settings", icon: GLYPH.sliders, label: "Open settings", also: "preferences config", hint: "Ctrl ,", run: () => go("/settings") },
     { id: "keys", icon: GLYPH.keys, label: "Keyboard shortcuts", also: "keys hotkeys keybindings help", hint: "Ctrl /", run: () => ui.setKeys(true) },
+    ...extensions.commands.map((c) => ({ id: `command:${c.command}`, icon: EXTENSIONS_ICON, label: c.title, run: () => runCommand(c.command) })),
   ];
 }
 

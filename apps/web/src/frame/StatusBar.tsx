@@ -2,55 +2,29 @@
 // menu's ? at its left end, where Linear keeps its Help button ("A. proceed", the user, 2 Nov, on two mockups, over the
 // bar under the page only, which hid the ? with the sidebar), and at its right end, first the sessions with a turn
 // running, a dot each, which opens them as a list (sessionList.tsx; "a lot of time i don't know what's going on", the
-// user, 29 Nov), then what holds for the whole account rather than one chat, one item per integration, each its name and
-// then its statuses ("for each integration, there should be a single component and just statuses in it", the user, 15
-// Nov): pool's room for more sessions (pool.ts), then seat's, its live profile by name and that profile's own numbers,
-// each after its grey word, a plan's 5-hour and Week or api's credits left ("A", the user, 2 Nov, on three mockups, over
-// every profile's numbers and one number each). seat's item opens the profiles, each with its numbers, to make one live,
-// and Auto switch, seat's own switching. No item has a drop-down icon, which made the numbers look like the choice
-// ("there is no dropdown right?", the user, 15 Nov). The sessions come with the frame, as each turn starts and ends;
-// desk asks the server for seat's numbers and pool's room each minute while the page is shown, and the server reads
-// seat at most each half minute (seat.ts there). A phone has no bar (phone.css): its model menu shows the live profile
-// and pool's room (sessions/models.ts).
+// user, 29 Nov), then the extensions' status bar items (store/extensions.ts), as VS Code's extensions put theirs: pool's
+// room, seat's live profile and its numbers. Each item is one chip, its name then its text ("for each integration, there
+// should be a single component and just statuses in it", the user, 15 Nov), and one with a command is a button that runs
+// it, with no drop-down icon, which made the numbers look like the choice ("there is no dropdown right?", the user, 15
+// Nov). The server sends the items as they change. A phone has no bar (phone.css): its model menu lists the items
+// (sessions/models.ts).
 import { observer } from "mobx-react-lite";
-import { useEffect } from "react";
-import { Gauge } from "../sessions/Dock";
+import { Fragment } from "react";
+import { Ring } from "../sessions/Dock";
+import { extensions, runCommand, statuses, type BarItem } from "../store/extensions";
 import { frame } from "../store/frame";
-import { openMenu, toggled, type MenuItem } from "../ui/menu";
 import { HelpButton } from "./help";
-import { pools, room, type Pool } from "./pool";
-import { dollars, meters, seats, type Profile, type Window } from "./seat";
 import { openSessions, ordered } from "./sessionList";
 
 export const StatusBar = observer(function StatusBar() {
-  useEffect(() => {
-    const shown = () => document.visibilityState === "visible";
-    const load = () => void (shown() && Promise.all([seats.load(), pools.load()]));
-    load();
-    const every = setInterval(load, 60_000);
-    document.addEventListener("visibilitychange", load);
-    return () => {
-      clearInterval(every);
-      document.removeEventListener("visibilitychange", load);
-    };
-  }, []);
-  const live = seats.seat?.profiles.find((p) => p.active);
+  const left = extensions.bar.filter((i) => i.left), right = extensions.bar.filter((i) => !i.left);
   return (
     <div className="status-bar">
       <HelpButton />
+      {left.map((i) => <Item key={i.id} i={i} />)}
+      <span className="status-gap" />
       <Sessions />
-      {pools.pool && (
-        <span className="status-item">
-          <span className="name">Pool</span>
-          {pools.old ? <NoReading at={pools.at} /> : <Room p={pools.pool} />}
-        </span>
-      )}
-      {live && (
-        <button className="status-item" type="button" title="Switch profile" onClick={(e) => openProfiles(e.currentTarget)}>
-          <span className="name">{live.name}</span>
-          <Numbers p={live} />
-        </button>
-      )}
+      {right.map((i) => <Item key={i.id} i={i} />)}
     </div>
   );
 });
@@ -66,53 +40,25 @@ const Sessions = observer(function Sessions() {
   );
 });
 
-// pool's room, amber while a session waits for it and red while the brake is on.
-function Room({ p }: { p: Pool }) {
-  const r = room(p);
-  return <span className={`pool-room ${r.tone}`} title={r.about}>{r.text}</span>;
+function Item({ i }: { i: BarItem }) {
+  const inside = <>{i.name && <span className="name">{i.name}</span>}{statuses(i.text).map((t, n) => <Status key={n} text={t} tone={i.tone} />)}</>;
+  return i.command
+    ? <button className="status-item" type="button" title={i.tooltip ?? undefined} onClick={() => void runCommand(i.command!)}>{inside}</button>
+    : <span className="status-item" title={i.tooltip ?? undefined}>{inside}</span>;
 }
 
-// Reads have failed for a while, so the last numbers are no longer true: say so, with when they were last read.
-function NoReading({ at }: { at: number }) {
-  const time = new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  return <span title={`Pool · not answering since ${time}; the last numbers are too old to show`}>no reading</span>;
-}
-
-// A profile's own numbers, each a ring after its grey word.
-function Numbers({ p }: { p: Profile }) {
-  return <>{meters(p).map((m) => <Gauge key={m.word} word={m.word} percent={m.percent} text={m.text} title={`${m.word} · ${m.about}`} />)}</>;
-}
-
-// The same numbers in a line, for a profile's row in the menu: "5-hour 67% · Week 59%", "$64 of $100 left", leaving
-// out any seat has no number for, as the bar does.
-function summary(p: Profile): string {
-  if (p.kind === "api") {
-    const c = p.credits;
-    return !c ? "" : c.out ? "Credits out" : `${dollars(c.budget - c.spent)} of ${dollars(c.budget)} left`;
-  }
-  const limit = (word: string, w: Window | null) => (w ? [`${word} ${w.percent}%`] : []);
-  return [...limit("5-hour", p.five_hour), ...limit("Week", p.week)].join(" · ");
-}
-
-// The profiles, the live one ticked, each picked to make it live; then Auto switch, once seat says whether it is on.
-// The items are read again after its box is ticked, so they come from the store, not from what the bar drew.
-function openProfiles(anchor: HTMLElement) {
-  if (toggled(anchor)) return;
-  openMenu({
-    anchor, className: "profiles",
-    items: () => {
-      const seat = seats.seat;
-      if (!seat) return [];
-      const items: MenuItem[] = seat.profiles.map((p) => ({
-        label: p.name, hint: summary(p) || undefined, current: p.active, group: 0, heading: "Profile",
-        run: () => p.active || seats.use(p.name),
-      }));
-      const auto = seat.auto;
-      if (auto !== null) {
-        const flip = () => seats.setAuto(!auto);
-        items.push({ label: "Auto switch", hint: "seat picks when one is full", group: 1, checked: auto, run: flip, toggle: flip });
-      }
-      return items;
-    },
-  });
+// A status as VS Code draws an item's text, $(name) an icon in it, of which desk has one, $(ring-<percent>), a ring of
+// what is used; the words before an icon are its word, drawn grey, as "Week" before its ring.
+function Status({ text, tone }: { text: string; tone: BarItem["tone"] }) {
+  const parts = text.split(/(\$\([\w-]+\))/), icon = parts.findIndex((p) => p.startsWith("$("));
+  return (
+    <span className={tone ? `tone-${tone}` : undefined}>
+      {parts.map((part, n) => {
+        const ring = /^\$\(ring-(\d+)\)$/.exec(part);
+        if (ring) return <Ring key={n} percent={Number(ring[1])} />;
+        if (part.startsWith("$(") || !part.trim()) return null;
+        return n < icon ? <span key={n} className="word">{part.trim()}</span> : <Fragment key={n}>{part.trim()}</Fragment>;
+      })}
+    </span>
+  );
 }

@@ -1631,7 +1631,7 @@ export function Gauge({ word, percent, text, title }: { word: string; percent?: 
   return <span title={title}><span className="word">{word}</span>{percent !== undefined && <Ring percent={percent} />}{text ?? `${percent}%`}</span>;
 }
 
-function Ring({ percent }: { percent: number }) {
+export function Ring({ percent }: { percent: number }) {
   const r = 5.25, round = 2 * Math.PI * r;
   return (
     <svg width="14" height="14" viewBox="0 0 14 14" fill="none" strokeWidth="1.75">
