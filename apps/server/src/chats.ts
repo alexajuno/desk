@@ -266,7 +266,7 @@ async function startOnIssue(i: Issue, message: string, more: Partial<Chat>): Pro
   const folder = resolve(agents.workdir(i));
   const chat: Chat = { id: newId(), kind: "panel", title: i.title, created: now(), session: randomUUID(), issue: i.slug, folder, cwd: folder, ...more };
   await models.keep(chat.session, preferred());
-  await hosted.start({ ...(hostOptions(chat)), title: `desk chat ${stamp()}`, message });
+  await hosted.start({ ...(hostOptions(chat)), message });
   await save(chat);
   return chat;
 }
@@ -292,12 +292,6 @@ export async function handOn(i: Issue, note: string, sender: Chat | null): Promi
   return { chat: await onIssue(i, `${handed}\n\n${agents.issueText(i)}`, sender ? { from: sender.id } : {}), started: true };
 }
 
-// "17 Oct 19:24", for the name desk gives the session it starts. strftime's %b in the C locale: Sep, never Sept.
-function stamp(): string {
-  const d = new Date(), month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()];
-  return `${d.getDate()} ${month} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-}
-
 // --- chats with the user's agents ------------------------------------------------------------------------------------
 // The user's words: "i would like a way to start psy from here, to talk about situation. psy = any agent" (18 Oct). A
 // chat with an agent runs as `psy` runs it in a terminal: `claude --agent <name>` from the home folder, the output style
@@ -317,7 +311,7 @@ export async function agentChat(agent: Agent | null, message?: hosted.Content, m
   const chat: Chat = { id: newId(), kind: "panel", ...(agent ? { agent: agent.name, title: agent.name } : { bare: true, title: "Chat" }), created: now(),
     session: randomUUID(), cwd: HOME, ...more };
   await models.keep(chat.session, agent ? agentRuns(agent) : preferred());
-  await hosted.start({ ...(hostOptions(chat)), title: `${agent?.name ?? "chat"} ${stamp()}`, ...(message ? { message } : {}) });
+  await hosted.start({ ...(hostOptions(chat)), ...(message ? { message } : {}) });
   await save(chat);
   return chat;
 }
@@ -325,10 +319,10 @@ export async function agentChat(agent: Agent | null, message?: hosted.Content, m
 // @name as the first words of a new chat: the chat, which nobody has written in yet, becomes the agent's. It runs from
 // the home folder, or from the one picked in its composer (startIn).
 export const becomeAgent = (chat: Chat, agent: Agent, message: hosted.Content) =>
-  startAs(chat, { agent: agent.name, title: agent.name, cwd: chat.cwd ?? HOME }, agentRuns(agent), `${agent.name} ${stamp()}`, message);
+  startAs(chat, { agent: agent.name, title: agent.name, cwd: chat.cwd ?? HOME }, agentRuns(agent), message);
 
 // Any other first message of a new chat: the chat becomes bare, in the folder picked for it, or the home folder.
-export const becomeBare = (chat: Chat, message: hosted.Content) => startAs(chat, { bare: true, cwd: chat.cwd ?? HOME }, null, `chat ${stamp()}`, message);
+export const becomeBare = (chat: Chat, message: hosted.Content) => startAs(chat, { bare: true, cwd: chat.cwd ?? HOME }, null, message);
 
 // The composer's folder chip, before the first message: the chat runs there whatever its first message makes it, and
 // nothing starts until then. The home folder, where it runs anyway, is no pick. "allowing me to select the dir in the
@@ -342,14 +336,14 @@ export async function startIn(chat: Chat, folder: string) {
 // A new chat's first message starts its session as what the message made it, with the message as typed, so the panel
 // finds it in the transcript. When that session will not start, the chat stays as it was. A new chat from before 15 Nov
 // holds desk's agent idle, which closes first.
-async function startAs(chat: Chat, became: Partial<Chat>, runs: models.Pick | null, title: string, message: hosted.Content) {
+async function startAs(chat: Chat, became: Partial<Chat>, runs: models.Pick | null, message: hosted.Content) {
   if (await hosted.holds(chat.session)) {
     await hosted.close(chat.session).catch(() => {});
   }
   const was = { ...chat };
   Object.assign(chat, became);
   try {
-    await hosted.start({ ...(hostOptions(chat)), ...runs, title, message });
+    await hosted.start({ ...(hostOptions(chat)), ...runs, message });
   } catch (error) {
     Object.assign(chat, was);
     throw error;
@@ -372,7 +366,7 @@ export async function push(agent: Agent, text: string, from: string): Promise<Ch
 async function cameIn(message: string, more: Partial<Chat>): Promise<Chat> {
   const chat: Chat = { id: newId(), kind: "panel", title: "New chat", created: now(), session: randomUUID(), ...more };
   await models.keep(chat.session, preferred());
-  await hosted.start({ ...(hostOptions(chat)), title: `desk chat ${stamp()}`, message });
+  await hosted.start({ ...(hostOptions(chat)), message });
   await save(chat, (tx) => takeFrom(tx, chat));
   return chat;
 }

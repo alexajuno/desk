@@ -32,7 +32,6 @@ const UNIT = `desk-host-${PORT}`;
 export interface HostRow {
   id: string;
   cwd: string;
-  title: string;
   working: boolean;
   since: number;
   tasks: number; // running in the background
@@ -54,7 +53,6 @@ export interface StartOptions {
   id?: string;
   resume?: boolean;
   cwd: string;
-  title?: string;
   model?: string;
   effort?: "low" | "medium" | "high" | "xhigh" | "max";
   additionalDirectories?: string[];

@@ -61,7 +61,6 @@ export interface StartOptions {
   id?: string;
   resume?: boolean;
   cwd: string;
-  title?: string;
   model?: string;
   effort?: "low" | "medium" | "high" | "xhigh" | "max";
   additionalDirectories?: string[];
@@ -154,7 +153,6 @@ function start(o: StartOptions, waiting: SDKUserMessage[] = []): Session {
     options: {
       cwd: o.cwd,
       ...(o.resume ? { resume: id } : { sessionId: id }),
-      ...(o.title && !o.resume ? { title: o.title } : {}),
       // Without it, the SDK gives Claude a bare system prompt instead of Claude Code's.
       systemPrompt: { type: "preset", preset: "claude_code" },
       ...(o.model ? { model: o.model } : {}),
@@ -169,7 +167,19 @@ function start(o: StartOptions, waiting: SDKUserMessage[] = []): Session {
   sessions.set(id, s);
   s.ended = read(s);
   tell(s);
+  if (!o.resume && o.message) titled(s, textOf(o.message));
   return s;
+}
+
+// Claude Code names a new session from its first message, a few seconds in, and sends no word when it has. Asking for the
+// name answers once there is one, and desk is then told of the session again, so it reads the title. The wait lets the
+// transcript's line land, past desk's last look at it, which it reuses for a moment (sessions.ts, LOOK_FOR). The SDK
+// has the method and leaves it out of its types.
+function titled(s: Session, message: string) {
+  const q = s.q as Query & { generateSessionTitle(description: string, options: { persist: boolean }): Promise<string | null> };
+  void q.generateSessionTitle(message, { persist: true })
+    .then(() => setTimeout(() => tell(s), 1500))
+    .catch((e) => console.error(`desk host: ${s.id}: no title: ${(e as Error).message}`));
 }
 
 // Read what Claude Code says until its process ends, whether it closed idle, moved, or died. Messages that came while
@@ -288,7 +298,7 @@ setInterval(() => {
 
 // --- the socket ----------------------------------------------------------------------------------------------------------
 
-const row = (s: Session) => ({ id: s.id, cwd: s.o.cwd, title: s.o.title ?? "", working: s.working, since: s.since, tasks: s.tasks.size,
+const row = (s: Session) => ({ id: s.id, cwd: s.o.cwd, working: s.working, since: s.since, tasks: s.tasks.size,
   watchers: s.watchers.size });
 
 function find(id: string): Session {

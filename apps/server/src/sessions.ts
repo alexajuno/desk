@@ -197,16 +197,16 @@ export function refresh(): Map<string, TableRow> {
 // --- what the corner's history and the sidebar show -------------------------------------------------------------------
 
 // A rename first; then Claude Code's own title; then the title of the issue it works; then the first thing typed. The
-// name `-n` gave a session at its start comes last, since desk names its own that way.
+// name `-n` gave a session at its start is no rename, and comes last.
 export function title(row: TableRow, i: Issue | null = null): string {
   const custom = row.custom_title;
   if (custom && custom !== row.agent_name) return custom;
   return row.ai_title || i?.title || row.first_prompt || custom || "Untitled session";
 }
 
-// desk names each session it starts in the host, which keeps the name as the session's title: a chat "desk chat 17 Oct
-// 19:24", an issue's its title cut short. Its issue's whole title, or what was first said in it, reads better. A chat
-// the user retitled goes by their title, unless it works an issue, which names it.
+// A desk chat goes by its issue's title before Claude Code's own, and by either before a name in its transcript: until
+// 29 Nov desk gave each session one, such as "desk chat 17 Oct 19:24", and Claude Code wrote no title of its own for a
+// session with a name. A chat the user retitled goes by their title, unless it works an issue, which names it.
 function shown(row: TableRow, i: Issue | null, desks: boolean): string {
   const named = i ? "" : chats.namedOf(row.id);
   return named || (desks || i ? i?.title || row.ai_title || row.first_prompt || title(row) : title(row));

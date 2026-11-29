@@ -74,7 +74,7 @@ export async function live(fresh = false): Promise<Map<string, Row>> {
   // background as: say whose they are.
   for (const h of await hosted.sessions(fresh)) {
     const listed = byKey.get(h.id);
-    const row: Row = { ...listed, sessionId: h.id, kind: "host", cwd: listed?.cwd ?? h.cwd, name: listed?.name ?? h.title,
+    const row: Row = { ...listed, sessionId: h.id, kind: "host", cwd: listed?.cwd ?? h.cwd,
       pid: listed?.pid ?? -1, status: h.working ? "busy" : "idle" };
     delete row.id; // no short id: `claude stop` and `claude attach` are for the daemon's sessions
     byKey.set(h.id, row);
