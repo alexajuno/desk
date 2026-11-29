@@ -76,7 +76,7 @@ Where they disagree, `desk-ui` beats `linear-ui`, and `apps/web/src/styles/desk.
 
 Up to 640px (`styles/phone.css`). Linear's phone app is native, so none of this is measured: it uses desk's own heights and tokens.
 
-- The page and a chat fill the screen above the bottom tabs (`frame/Tabs.tsx`). There is no bar, so the ? is at the sidebar's foot (`.side-foot`) and the model menu holds the account's numbers.
+- The page and a chat fill the screen above the bottom tabs (`frame/Tabs.tsx`): Inbox, Issues and Chats, only links. New chat is the + at the Chats bar's end (`lists/ChatsPage.tsx`), at every width: a fourth tab for it "is weird in the design", "maybe in chats tab should have a new chat button?" (the user, 29 Nov). There is no bar, so the ? is at the sidebar's foot (`.side-foot`) and the model menu holds the account's numbers.
 - A row with more than a name wraps its chips onto a second line rather than running off the edge.
 - The composer's foot is full. A new chat's folder chip shrinks first, so check any chip added there on a new chat at 412px.
 - Buttons beside a text box keep its focus, with `onMouseDown` preventDefault as on `.composer-foot`. Otherwise the tap takes focus and the layout moves before the click lands. Test with `tap()` while typing, since a mouse click shows none of it.

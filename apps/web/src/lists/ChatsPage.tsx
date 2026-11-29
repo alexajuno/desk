@@ -9,6 +9,7 @@ import { deskPath, go, Go } from "../app/nav";
 import { Bar } from "../frame/Bar";
 import { CLOSED, type State } from "../lib/desk";
 import { keyOf } from "../lib/keys";
+import { newSession } from "../sessions/Dock";
 import { deleteChat, pinChat, renameChat } from "../sessions/live";
 import { frame, type ChatRow } from "../store/frame";
 import { issues } from "../store/issues";
@@ -136,7 +137,12 @@ export const ChatsPage = observer(function ChatsPage() {
   const { shut, toggle } = useFolded("/chats", groups.map((g) => g.value));
   return (
     <>
-      <Bar crumb={<span className="bar-title">Chats</span>} tools={list && <Tools view={list.view} />} />
+      {/* New chat at the bar's end, where a phone, with no keys, finds it: "maybe in chats tab should have a new chat
+          button?" (the user, 29 Nov), over a fourth tab at the screen's foot, which "is weird in the design". */}
+      <Bar crumb={<span className="bar-title">Chats</span>} tools={<>
+        {list && <Tools view={list.view} />}
+        <button className="view-btn new-chat" type="button" title="New chat  Ctrl ⇧ O" onClick={() => void newSession()}>{GLYPH.plus}</button>
+      </>} />
       <div className="scroll">
         <div className="page">
           {list && <FilterBar list={list} />}
