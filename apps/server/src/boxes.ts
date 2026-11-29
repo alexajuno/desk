@@ -1,7 +1,7 @@
 // A table drawn as a grid of boxes, which desk refuses from a session: d2 draws each cell as a box of its own and fills
 // a grid column by column, so the roles table of "Admin permissions" came out scattered, its header "supporter" under
 // "kind" ("table is broken in d2. it looks... scattered", the user, 3 Nov). A table is one shape holding a Markdown
-// table, as desk's prompt and the design-doc skill say. desk reads the d2 text itself, with no run of d2: a grid of two
+// table, as the d2-diagram skill says. desk reads the d2 text itself, with no run of d2: a grid of two
 // or more rows and columns holding 6 or more plain boxes, with no box inside them and no arrow to or from them, a third
 // of them or more one line, is a table's cells: of the 788 diagrams desk held on 3 Nov, it found 24 tables so, and
 // every one in two or more rows and columns, and none else. A layout passes, its boxes saying more, holding boxes or
@@ -64,6 +64,6 @@ export function tableOfBoxes(text: string): string | null {
     : lines.length ? ` So does the one at line ${lines[0]}.` : "";
   return `The d2 block at line ${line} draws a table as a grid of ${found.boxes} separate boxes: each cell comes out a box ` +
     `of its own${order}.${also} Draw a table as one shape holding a Markdown table: t: |||md, a header line, a |---| ` +
-    "line and one line per row, then |||, the cell that changes in **bold** (pattern 7 of the design-doc skill's d2 " +
-    "reference). A grid is only for laying out separate things.";
+    "line and one line per row, then |||, the cell that changes in **bold** (pattern 7 of the d2-diagram skill's " +
+    "patterns). A grid is only for laying out separate things.";
 }
