@@ -1,0 +1,15 @@
+{
+  "name": "seat",
+  "displayName": "Seat",
+  "description": "Switches Claude Code between your profiles",
+  "version": "1.0.0",
+  "type": "module",
+  "icon": "icon.svg",
+  "main": "./extension.ts",
+  "contributes": {
+    "commands": [
+      { "command": "seat.switchProfile", "title": "Switch Profile", "category": "Seat" },
+      { "command": "seat.toggleAutoSwitch", "title": "Turn Auto Switch On or Off", "category": "Seat" }
+    ]
+  }
+}

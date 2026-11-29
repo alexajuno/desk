@@ -14,9 +14,15 @@
     "verbatimModuleSyntax": true,
     "types": [
       "node"
-    ]
+    ],
+    "paths": {
+      "desk": [
+        "./src/deskapi.ts"
+      ]
+    }
   },
   "include": [
-    "src"
+    "src",
+    "../../extensions"
   ]
 }

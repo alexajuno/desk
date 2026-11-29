@@ -1,0 +1,45 @@
+{
+  "name": "pool",
+  "displayName": "Pool",
+  "description": "Shares the machine's memory among agent sessions",
+  "version": "1.0.0",
+  "type": "module",
+  "icon": "icon.svg",
+  "main": "./extension.ts",
+  "contributes": {
+    "configuration": {
+      "title": "Pool",
+      "properties": {
+        "pool.floor": {
+          "type": "string",
+          "default": "4G",
+          "pattern": "^\\d+(\\.\\d+)?\\s*[KMGTkmgt]?i?[Bb]?$",
+          "patternErrorMessage": "a size, such as 4G or 512M",
+          "description": "Memory always left free for you",
+          "order": 1
+        },
+        "pool.pressure": {
+          "type": "number",
+          "default": 10,
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Memory stall, in percent of the last 10 seconds, that holds new sessions back",
+          "order": 2
+        },
+        "pool.idle": {
+          "type": "integer",
+          "default": 300,
+          "minimum": 0,
+          "description": "Seconds a spare pod sits idle before it stops",
+          "order": 3
+        },
+        "pool.rules": {
+          "type": "array",
+          "default": [{ "match": { "by": "user" }, "wait": false, "reserve": "1G" }],
+          "description": "What a session gets, by its labels: the first rule whose match it carries decides",
+          "order": 4
+        }
+      }
+    }
+  }
+}

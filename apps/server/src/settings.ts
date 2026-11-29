@@ -2,8 +2,9 @@
 // VS Code's dotted names (FILE_NAMES), for the Settings page to change and for the user to edit by hand ("central
 // settings.json would do", "then move the database to settings.json for desk i suppose?", the user, 29 Nov). desk reads
 // it as it starts and again each time it changes, which the kernel tells desk (fs.watch), and a change from the page
-// writes the file whole into a new file put in its place, keeping every name desk does not know, such as an
-// extension's. Until 29 Nov the settings were rows of the settings table, which open() moves into the file once and
+// writes the file whole into a new file put in its place, keeping every name desk does not know. An extension's
+// settings live in the same file, under its own names, which desk reads and writes for it (value, put, onChange;
+// extensions.ts). Until 29 Nov the settings were rows of the settings table, which open() moves into the file once and
 // empties; the table stays for a branch from before, read by nothing.
 //
 //     sub_issue_auto_close   a parent closed as Done or Dropped closes its open sub-issues the same way
@@ -76,7 +77,21 @@ const SETTLE = 200; // ms the file's events must stop for before it is read agai
 
 // The file's settings, kept here as well, since every save of an issue asks (issues.ts, autoClose), inside its write.
 let held: Partial<Settings> = {};
+let whole: Record<string, unknown> = {}; // the file as it last read, every name in it
 let broken = ""; // why the file last failed to read, said once
+const listeners: ((names: string[]) => void)[] = [];
+
+// Whoever wants the names whose values changed, each time the file is read or written.
+export const onChange = (listener: (names: string[]) => void) => void listeners.push(listener);
+
+// The value a name has in the file, as it last read; undefined while the file leaves it out.
+export const value = (name: string): unknown => whole[name];
+
+function took(file: Record<string, unknown>) {
+  const names = [...new Set([...Object.keys(whole), ...Object.keys(file)])].filter((n) => JSON.stringify(whole[n]) !== JSON.stringify(file[n]));
+  whole = file;
+  if (names.length) for (const listener of listeners) listener(names);
+}
 
 // The file as JSON, {} while there is none; throws when it does not read as an object.
 function raw(): Record<string, unknown> {
@@ -114,6 +129,7 @@ function read() {
     else Object.assign(next, { [name]: value });
   }
   held = next;
+  took(file);
 }
 
 // Read the settings as desk starts, moving the settings table's rows into the file first if there is no file yet, and
@@ -156,12 +172,7 @@ export async function set(changes: Record<string, unknown>): Promise<Settings> {
     const why = wrong(name, value);
     if (why) throw new Error(why);
   }
-  let file: Record<string, unknown>;
-  try {
-    file = raw();
-  } catch (error) {
-    throw new Error(`${FILE} does not read (${(error as Error).message}), so desk leaves it alone. Fix it by hand.`);
-  }
+  const file = readable();
   for (const [name, value] of Object.entries(changes) as [keyof Settings, unknown][]) {
     if (value === DEFAULTS[name]) delete file[FILE_NAMES[name]];
     else file[FILE_NAMES[name]] = value;
@@ -169,5 +180,24 @@ export async function set(changes: Record<string, unknown>): Promise<Settings> {
   await save(file);
   held = { ...held, ...changes };
   for (const [name, value] of Object.entries(changes) as [keyof Settings, unknown][]) if (value === DEFAULTS[name]) delete held[name];
+  took(file);
   return load();
+}
+
+// Set one name in the file, as an extension's settings do, or take it out with undefined; the extension has checked
+// the value (extensions.ts).
+export async function put(name: string, value: unknown) {
+  const file = readable();
+  if (value === undefined) delete file[name];
+  else file[name] = value;
+  await save(file);
+  took(file);
+}
+
+function readable(): Record<string, unknown> {
+  try {
+    return raw();
+  } catch (error) {
+    throw new Error(`${FILE} does not read (${(error as Error).message}), so desk leaves it alone. Fix it by hand.`);
+  }
 }

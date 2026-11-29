@@ -4,6 +4,7 @@ import { create } from "./app.ts";
 import * as chats from "./chats.ts";
 import { CONNECT, PORT, TEST } from "./config.ts";
 import * as db from "./db.ts";
+import * as extensions from "./extensions.ts";
 import * as hosted from "./hosted.ts";
 import * as inbox from "./inbox.ts";
 import * as logins from "./logins.ts";
@@ -43,6 +44,7 @@ await turns.load(); // what each session does, as the session host last told des
 await inbox.load();
 const app = await create();
 await sync.start();
+await extensions.start(); // after the sync, which takes what they show
 await wakes.start(); // a followed thread's new messages wake its chat, each minute, on a test desk's made-up ones too
 // Once a host's code lands, a host of it starts beside the older one, at once, so that no new chat waits for its start
 // (1 Nov: "i start a new chat from ctrl shift o and there was a few seconds delay"); the older one quits once it holds

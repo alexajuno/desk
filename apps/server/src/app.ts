@@ -22,9 +22,8 @@ import * as periods from "./periods.ts";
 import * as pins from "./pins.ts";
 import * as reviews from "./reviews.ts";
 import * as comments from "./comments.ts";
-import * as seat from "./seat.ts";
+import * as extensions from "./extensions.ts";
 import * as hosted from "./hosted.ts";
-import * as poolstatus from "./poolstatus.ts";
 import { HttpError } from "./pages.ts";
 import * as searchlog from "./searchlog.ts";
 import * as sessions from "./sessions.ts";
@@ -269,7 +268,7 @@ export async function create(): Promise<FastifyInstance> {
 
   // desk's pages are the app's: each address answers with it, and the app asks /api/page/... for the data. A team's or
   // a project's old address, from a link in an issue, is the app's too, which lists the issues of its label (routes.tsx).
-  for (const path of ["/issues", "/agent/:name", "/teams", "/team/:slug", "/team/:slug/*", "/projects", "/project/:slug", "/project/:slug/*", "/inbox", "/chats", "/search", "/issue/:slug", "/sessions/:id", "/settings", "/settings/:section"])
+  for (const path of ["/issues", "/agent/:name", "/teams", "/team/:slug", "/team/:slug/*", "/projects", "/project/:slug", "/project/:slug/*", "/inbox", "/chats", "/search", "/issue/:slug", "/sessions/:id", "/settings", "/settings/:section", "/extensions", "/extensions/:id"])
     app.get(path, async (_req, reply) => web.index(reply));
   app.get("/", async (_req, reply) => reply.redirect("/inbox", 307)); // desk opens on the Inbox
   // The Backlog listed every open issue, and became All issues on 17 Oct; /park was its name before that. The Issues
@@ -825,22 +824,37 @@ export async function create(): Promise<FastifyInstance> {
       throw new HttpError(502, `Claude Code did not list its models: ${(error as Error).message}`);
     }
   });
-  // seat's profiles for the status bar and the model menu's Usage: each with its numbers, the live one, and whether seat
-  // switches on its own (seat.ts); null when seat is missing or failed. The bar's menu switches the live one, and turns
-  // Auto switch on or off.
-  app.get("/api/seat", async () => seat.profiles());
-  app.post("/api/seat/switch", async (req: Req) => {
-    const { name } = (req.body ?? {}) as unknown as { name?: string };
-    if (!name) throw new HttpError(422, "Send the profile’s name, as {\"name\": \"work\"}.");
-    return seat.use(name);
-  });
-  app.post("/api/seat/auto", async (req: Req) => {
+  // The extensions (extensions.ts): each as its page draws it, switched on or off there and its settings set there; and
+  // a command the app runs, which answers with its first step, then with the next each time the app answers a quick
+  // pick it opened.
+  const mustBeDesk = (req: Req) => {
+    if (!fromPage(req)) throw new HttpError(403, "Only desk's page changes an extension or runs its commands.");
+  };
+  app.get("/api/extensions", async () => extensions.list());
+  app.get("/api/extensions/:name", async (req: Req) => extensions.one(req.params.name));
+  app.put("/api/extensions/:name", async (req: Req) => {
+    mustBeDesk(req);
     const { on } = (req.body ?? {}) as unknown as { on?: boolean };
-    if (typeof on !== "boolean") throw new HttpError(422, "Send whether seat switches on its own, as {\"on\": true}.");
-    return seat.auto(on);
+    if (typeof on !== "boolean") throw new HttpError(422, "Send whether desk runs it, as {\"on\": true}.");
+    return extensions.turn(req.params.name, on);
   });
-  // pool's room for the status bar, its line and brake (poolstatus.ts); null when pool is down.
-  app.get("/api/pool", async () => poolstatus.room());
+  app.patch("/api/extensions/:name/settings", async (req: Req) => {
+    mustBeDesk(req);
+    const body = req.body as unknown;
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError(422, "Send the settings by name, as {\"pool.floor\": \"3G\"}; null puts one back to its default.");
+    return extensions.configure(req.params.name, body as Record<string, unknown>);
+  });
+  app.post("/api/commands/:id", async (req: Req) => {
+    mustBeDesk(req);
+    const { args } = (req.body ?? {}) as unknown as { args?: unknown[] };
+    return extensions.run(req.params.id, Array.isArray(args) ? args : []);
+  });
+  app.post("/api/commands/asks/:id", async (req: Req) => {
+    mustBeDesk(req);
+    const { pick } = (req.body ?? {}) as unknown as { pick?: number | null };
+    if (pick !== null && !Number.isInteger(pick)) throw new HttpError(422, "Send the item picked, by its place in the list, or null.");
+    return extensions.answer(req.params.id, pick ?? null);
+  });
   // Ends the process of a session desk's host holds, for the bar's Sessions list, from desk's page alone: its next message
   // starts it again.
   app.post("/api/sessions/:id/close", async (req: Req) => {
