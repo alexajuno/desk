@@ -357,6 +357,17 @@ function chatsNow(all: Map<string, Issue>) {
   };
 }
 
+// The sessions a host holds now, for the bar's Sessions item, each by the title the sidebar gives it, and since when it
+// works or has been idle, in seconds.
+function openNow(all: Map<string, Issue>) {
+  const bySession = new Map(held(all).map((h) => [h.session, h]));
+  return turns.open().map((r) => {
+    const h = bySession.get(r.id);
+    return { session: r.id, title: h?.issue?.title ?? (h?.chat ? chatTitle(h.chat) : sessions.titleOf(r.id)), issue: h?.issue?.slug ?? null,
+      working: r.working, since: r.working ? r.prompted : r.ended };
+  });
+}
+
 // --- what an issue shows -----------------------------------------------------------------------------------------------
 
 export function issueJson(i: Issue) {
@@ -483,6 +494,7 @@ export async function framePage(old = false, all?: Map<string, Issue>) {
   await notifications(all); // and writes what the Inbox's rows say now
   return {
     ...chatsNow(all),
+    sessions: openNow(all),
     live: Object.fromEntries([...all.values()].filter((i) => sessionOf(i) && !CLOSED.has(i.state)).map((i) => [i.slug, talkOf(i)])),
     ...(old ? {
       inbox: inbox.unreadCount(),

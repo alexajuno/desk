@@ -839,14 +839,11 @@ export async function create(): Promise<FastifyInstance> {
     if (typeof on !== "boolean") throw new HttpError(422, "Send whether seat switches on its own, as {\"on\": true}.");
     return seat.auto(on);
   });
-  // pool's room for the status bar, its line and brake, and a dot for each session it holds (poolstatus.ts, bar); null
-  // when pool is down.
-  app.get("/api/pool", async () => poolstatus.bar());
-  // Every Claude Code session on the machine, desk's and not, running or in pool's line, and the checks pool's pods
-  // run, for the status bar's list (poolstatus.ts, sessions); null when pool is down. Close ends one desk's host holds, from desk's page alone: its next
-  // message starts it again.
-  app.get("/api/pool/sessions", async () => poolstatus.sessions());
-  app.post("/api/pool/sessions/:id/close", async (req: Req) => {
+  // pool's room for the status bar, its line and brake (poolstatus.ts); null when pool is down.
+  app.get("/api/pool", async () => poolstatus.room());
+  // Ends the process of a session desk's host holds, for the bar's Sessions list, from desk's page alone: its next message
+  // starts it again.
+  app.post("/api/sessions/:id/close", async (req: Req) => {
     mustBePage(req);
     if (!(await hosted.holds(req.params.id))) throw new HttpError(404, "desk's host holds no such session.");
     await hosted.close(req.params.id);

@@ -129,8 +129,12 @@ export async function asking(): Promise<Set<string>> {
   return new Set(reporting ? [...rows.values()].filter((r) => r.open && r.asks).map((r) => r.id) : []);
 }
 
+// The sessions a host holds now; none until a host has said hello.
+export const open = (): Pick<Row, "id" | "working" | "prompted" | "ended">[] =>
+  reporting ? [...rows.values()].filter((r) => r.open).map(({ id, working, prompted, ended }) => ({ id, working, prompted, ended })) : [];
+
 // Whether a host holds the session's process now.
-export const hosting = async (session: string): Promise<boolean> => (reporting ? Boolean(rows.get(session)?.open) : Boolean(await hosted.holds(session)));
+export const hosting =async (session: string): Promise<boolean> => (reporting ? Boolean(rows.get(session)?.open) : Boolean(await hosted.holds(session)));
 
 // --- writing -----------------------------------------------------------------------------------------------------------
 
