@@ -52,6 +52,7 @@
   .toast { left: 8px; right: 8px; bottom: calc(var(--floor) + 8px); }
 
   .composer { width: calc(100% - 16px); margin-bottom: 8px; }
+  .progress-foot { width: calc(100% - 16px); }
   /* A new chat's folder shows its end, where folders differ, as "…/projects/desk". */
   .start-in > span { direction: rtl; }
   /* A phone's Chrome shows a notification only from a service worker, which desk has not; the line offering them
