@@ -1,7 +1,7 @@
 // The bar along the window's bottom, as VS Code's status bar (1 Nov: "a bottom status bar like vs code"): the Help
 // menu's ? at its left end, where Linear keeps its Help button ("A. proceed", the user, 2 Nov, on two mockups, over the
-// bar under the page only, which hid the ? with the sidebar), and at its right end, first the sessions desk's host
-// holds, a dot each, which opens them as a list (sessionList.tsx; "a lot of time i don't know what's going on", the
+// bar under the page only, which hid the ? with the sidebar), and at its right end, first the sessions with a turn
+// running, a dot each, which opens them as a list (sessionList.tsx; "a lot of time i don't know what's going on", the
 // user, 29 Nov), then what holds for the whole account rather than one chat, one item per integration, each its name and
 // then its statuses ("for each integration, there should be a single component and just statuses in it", the user, 15
 // Nov): pool's room for more sessions (pool.ts), then seat's, its live profile by name and that profile's own numbers,
@@ -55,14 +55,13 @@ export const StatusBar = observer(function StatusBar() {
   );
 });
 
-// A chat's dot for each session desk's host holds, working first.
+// A chat's dot for each session with a turn running.
 const Sessions = observer(function Sessions() {
-  const list = ordered(frame.data?.sessions ?? []), working = list.filter((s) => s.working).length;
-  const said = [working && `${working} working`, list.length - working && `${list.length - working} idle`].filter(Boolean).join(" · ");
+  const list = ordered(frame.data?.sessions ?? []);
   return (
-    <button className="status-item" type="button" title={said || "No sessions open"} onClick={(e) => openSessions(e.currentTarget)}>
+    <button className="status-item" type="button" title={list.length ? `${list.length} working` : "Nothing working"} onClick={(e) => openSessions(e.currentTarget)}>
       <span className="name">Sessions</span>
-      {list.length > 0 && <span className="session-dots">{list.map((s) => <i key={s.session} className={`live-dot ${s.working ? "working" : "idle"}`} />)}</span>}
+      {list.length > 0 && <span className="session-dots">{list.map((s) => <i key={s.session} className="live-dot working" />)}</span>}
     </button>
   );
 });

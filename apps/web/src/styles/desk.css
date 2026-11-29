@@ -724,7 +724,7 @@ a.nav-label { text-decoration: none; } a.nav-label:hover, a.nav-label.here { col
 .status-bar .status-item .name { font-weight: 500; color: var(--text-2); }
 .status-bar .status-item > span:not(.name) { display: flex; align-items: center; gap: 5px; }
 .status-bar .status-item .word { color: var(--text-4); }
-/* The Sessions item's dots (StatusBar.tsx): a chat's dot at 6px per session. A working dot holds still here and in the
+/* The Sessions item's dots (StatusBar.tsx): a chat's dot at 6px per session working. A working dot holds still here and in the
    list it opens (sessionList.tsx), in its plain colour ("just pure normal color", "just need the color is enough", the
    user, 16 Nov). */
 .status-bar .status-item > span.session-dots { gap: 3px; }
@@ -1029,15 +1029,14 @@ button.primary:disabled, button.primary:disabled:hover { background: var(--btn-p
    chat pill, which sits just above the bar and drew over its last row, and Auto switch's box always shown, since it is a
    setting rather than a value to filter by, as the mockup the user picked drew it (2 Nov). */
 .menu.profiles { z-index: 16; width: 300px; } .menu.profiles li .check { visibility: visible; }
-/* The sessions desk's host holds, from the window bar's Sessions item (frame/sessionList.tsx): over the corner's chat
-   pill as seat's profiles are, a menu row per session, its chat's dot, its title cut short, then how long it has worked
-   or been idle, as a menu row's shortcuts are; the × shows on the row under the mouse. */
+/* The sessions with a turn running, from the window bar's Sessions item (frame/sessionList.tsx): over the corner's chat
+   pill as seat's profiles are, a menu row per session, its chat's dot, its title cut short, then how long since it was
+   written to, as a menu row's shortcuts are; the × shows on the row under the mouse. */
 .menu.session-list { z-index: 16; width: 420px; }
 .menu.session-list ul { max-height: min(480px, 60vh); overflow: auto; padding-top: 4px; }
-.menu.session-list li.session-row:hover, .menu.session-list li.session-more:hover { background: var(--bg-pop-on); }
+.menu.session-list li.session-row:hover { background: var(--bg-pop-on); }
 .menu.session-list li.session-row .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu.session-list li.session-row.gone .name { color: var(--text-4); }
-.menu.session-list li.session-more { color: var(--text-3); }
 .menu.session-list .session-age { flex: none; font-size: 12px; color: var(--text-4); font-variant-numeric: tabular-nums; }
 .menu.session-list .session-close { flex: none; display: none; place-items: center; width: 22px; height: 22px; margin: 0 -4px 0 -2px; padding: 0;
                                     border: 0; border-radius: 5px; background: transparent; color: var(--text-3); }

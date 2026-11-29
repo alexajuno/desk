@@ -2,7 +2,7 @@
 // give new sessions (the user, 12 Nov: "i also want pool integration in desk. to display remaining resources, similar to
 // current seat's integration"; 15 Nov: "i think it's best to just show the room that pool allows"). desk reads pool's
 // `GET /room`, never its files, and gives the status bar a shape of its own: every piece of pool's reply is read in
-// `parse` below and nowhere else. The sessions desk runs are desk's own list (pages.ts, openNow), not pool's.
+// `parse` below and nowhere else. The sessions desk runs are desk's own list (pages.ts, workingNow), not pool's.
 export interface Pool {
   room: number; // GB pool can give new sessions now: free memory above its floor, less what running sessions may still grow into and what its rules keep
   floor: number; // GB
