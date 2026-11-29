@@ -31,7 +31,7 @@ import { halt, rising } from "./glide";
 import { useEvenPace, useFadeIn } from "./pace";
 import { clock, sent, whole } from "./time";
 import { Half, TABS } from "./Half";
-import { doneOf, Progress, stepsOf } from "../issues/Progress";
+import { doneOf, Progress, ProgressFoot, stepsOf } from "../issues/Progress";
 import { answeredBy, ClaudeAnswers, saidOf, YourComments } from "./ReviewCards";
 import { replyTo, YourReply } from "./YourReply";
 import * as opens from "./opening";
@@ -305,7 +305,7 @@ export const ChatView = observer(function ChatView({ s, runs }: { s: LiveSession
               </button>
             )}
             {nav === "pill" && <NavPill view={scroller} marks={marks} />}
-            {steps.some((step) => step.state !== "done") && <div className="progress-foot"><Progress steps={steps} live={s.working} /></div>}
+            {steps.some((step) => step.state !== "done") && <ProgressFoot steps={steps} live={s.working} />}
             <Running s={s} />
             {here && <LandsCard data={here} inInbox={!docked} />}
             {s.asks.map((a) => <AskCard key={a.id} s={s} ask={a} />)}

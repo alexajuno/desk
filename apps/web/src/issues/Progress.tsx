@@ -2,8 +2,11 @@
 // web behavior here and abandon the custom steps with whatever (e.g. the diagrams) within it" (the user, 21 Nov). The
 // list is the session's own, which the chat builds from its task calls (stepsOf): a row a task, each with its mark, a
 // check once done, a spinner while it is worked on and a dashed ring until then, the step in front brightest. A long list
-// shows a window of it, from the step before the one in front, with how many are above and how many are left.
+// shows a window of it, from the step before the one in front, with how many are above and how many are left. Over the
+// composer it folds to that step (ProgressFoot).
+import { useState } from "react";
 import type { Item } from "../sessions/live";
+import { CHEVRON } from "../ui/icons";
 
 export type PlanStep = { title: string; state: "todo" | "running" | "done" };
 
@@ -57,9 +60,7 @@ export function Progress({ steps: list, live }: { steps: PlanStep[]; live: boole
         {list.slice(from, from + SHOWN).map((s, n) => (
           <li key={`${from + n}:${s.title}`} className="progress-step" data-state={s.state}
             data-front={(running ? s.state === "running" : from + n === front) || undefined}>
-            <span className="progress-icon">
-              {isDone(s) ? <DoneMark /> : s.state === "running" ? live ? <span className="progress-spin" /> : <HeldMark /> : <TodoMark />}
-            </span>
+            <Mark s={s} live={live} />
             <span className="progress-words">{s.title}</span>
             <span className="sr-only">, {isDone(s) ? "done" : s.state === "running" ? "in progress" : "not done"}</span>
           </li>
@@ -67,6 +68,34 @@ export function Progress({ steps: list, live }: { steps: PlanStep[]; live: boole
       </ul>
       {left > 0 && <p className="progress-more">{left} more to go</p>}
     </div>
+  );
+}
+
+// The list over the composer, under a line that folds it to the step in front: on a phone the list "blocks the view"
+// (the user, 29 Nov), where it starts folded; wider it starts open. The count and the chevron keep their place in both.
+export function ProgressFoot({ steps, live }: { steps: PlanStep[]; live: boolean }) {
+  const [open, setOpen] = useState(() => !matchMedia("(max-width: 640px)").matches);
+  const front = steps.find((s) => s.state === "running") ?? steps.find((s) => !isDone(s));
+  return (
+    <div className={`progress-foot${open ? " open" : ""}`}>
+      <button type="button" className="progress-fold" aria-expanded={open} title={open ? "Fold to the step in front" : "Show every step"}
+        onClick={() => setOpen(!open)}>
+        {open || !front
+          ? <span className="progress-words">Progress</span>
+          : <><Mark s={front} live={live} /><span className="progress-words">{front.title}</span></>}
+        <span className="progress-count">{doneOf(steps)} of {steps.length}</span>
+        <span className="progress-chevron">{CHEVRON}</span>
+      </button>
+      {open && <Progress steps={steps} live={live} />}
+    </div>
+  );
+}
+
+function Mark({ s, live }: { s: PlanStep; live: boolean }) {
+  return (
+    <span className="progress-icon">
+      {isDone(s) ? <DoneMark /> : s.state === "running" ? live ? <span className="progress-spin" /> : <HeldMark /> : <TodoMark />}
+    </span>
   );
 }
 
