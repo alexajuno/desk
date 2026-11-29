@@ -14,7 +14,7 @@ import { frame, type OpenSession } from "../store/frame";
 import { closeMenu, openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 
-const TICK = 15_000; // ms between redraws of the ages while the list is open
+const TICK = 5_000; // ms between redraws of the ages while the list is open
 
 // Working first, the longest at it first; then idle, the last to stop first.
 export function ordered(list: OpenSession[]): OpenSession[] {
