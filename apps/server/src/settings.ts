@@ -1,5 +1,10 @@
-// desk's settings, as Linear's Settings pages keep them: one row each in the settings table. A setting with no row has
-// its default.
+// desk's settings, kept as VS Code keeps its own: one settings.json that holds only what differs from the defaults, under
+// VS Code's dotted names (FILE_NAMES), for the Settings page to change and for the user to edit by hand ("central
+// settings.json would do", "then move the database to settings.json for desk i suppose?", the user, 29 Nov). desk reads
+// it as it starts and again each time it changes, which the kernel tells desk (fs.watch), and a change from the page
+// writes the file whole into a new file put in its place, keeping every name desk does not know, such as an
+// extension's. Until 29 Nov the settings were rows of the settings table, which open() moves into the file once and
+// empties; the table stays for a branch from before, read by nothing.
 //
 //     sub_issue_auto_close   a parent closed as Done or Dropped closes its open sub-issues the same way
 //     parent_auto_close      the last open sub-issue closed closes its parent
@@ -13,7 +18,10 @@
 //
 // Linear keeps the first two in Settings > Team > Workflow (linear.app/docs/parent-and-sub-issues#status-automation);
 // desk has no teams, so they are Settings > Workflow. The sessions' three, the steps card and the stash are Settings > Preferences.
-import * as db from "./db.ts";
+import { existsSync, readFileSync, watch } from "node:fs";
+import { mkdir, rename, writeFile } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
+import { DATA_DIR, HOME, TEST } from "./config.ts";
 import { sql } from "./db.ts";
 
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
@@ -53,28 +61,113 @@ function wrong(name: keyof Settings, value: unknown): string {
 
 const known = (name: string): name is keyof Settings => name in DEFAULTS;
 
-// What the table holds, kept here as well, since every save of an issue asks (issues.ts, autoClose), inside its write.
-let held: Partial<Settings> = {};
+// Each setting's name in the file, VS Code's: the part of desk it belongs to, then the setting in camelCase.
+const FILE_NAMES: Record<keyof Settings, string> = {
+  chat_model: "chat.model", chat_effort: "chat.effort", command_details: "chat.commandDetails",
+  stash_back_on_send: "composer.stashBackOnSend", sub_issue_auto_close: "issues.subIssueAutoClose",
+  parent_auto_close: "issues.parentAutoClose", test_slots: "tests.slots",
+};
 
-// Read the settings, once, as desk starts.
+// The user's file, as VS Code's sits in ~/.config/Code/User; a test desk keeps its own in its copy of the data, which
+// the pool of test desks fills from the user's (pool.ts, copy), so that a test never writes the user's.
+export const USER_FILE = join(HOME, ".config", "desk", "settings.json");
+export const FILE = process.env.DESK_SETTINGS ?? (TEST ? join(DATA_DIR, "settings.json") : USER_FILE);
+const SETTLE = 200; // ms the file's events must stop for before it is read again, as a save comes as a few of them
+
+// The file's settings, kept here as well, since every save of an issue asks (issues.ts, autoClose), inside its write.
+let held: Partial<Settings> = {};
+let broken = ""; // why the file last failed to read, said once
+
+// The file as JSON, {} while there is none; throws when it does not read as an object.
+function raw(): Record<string, unknown> {
+  let text: string;
+  try {
+    text = readFileSync(FILE, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
+    throw error;
+  }
+  const value = JSON.parse(text);
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("it is not a JSON object");
+  return value;
+}
+
+// Read the file again; one that does not read keeps the settings it last gave, and a value that does not fit its
+// setting is left out, so it has its default, each said in the log.
+function read() {
+  let file: Record<string, unknown>;
+  try {
+    file = raw();
+    broken = "";
+  } catch (error) {
+    const why = (error as Error).message;
+    if (why !== broken) console.error(`desk: ${FILE} does not read, keeping the last settings: ${why}`);
+    broken = why;
+    return;
+  }
+  const next: Partial<Settings> = {};
+  for (const name of Object.keys(DEFAULTS) as (keyof Settings)[]) {
+    const value = file[FILE_NAMES[name]];
+    if (value === undefined) continue;
+    const why = wrong(name, value);
+    if (why) console.error(`desk: ${FILE}: ${FILE_NAMES[name]} is left at its default, since ${why}`);
+    else Object.assign(next, { [name]: value });
+  }
+  held = next;
+}
+
+// Read the settings as desk starts, moving the settings table's rows into the file first if there is no file yet, and
+// watch the file from then on.
 export async function open() {
+  if (!existsSync(FILE)) await moveRows();
+  read();
+  await mkdir(dirname(FILE), { recursive: true });
+  let settling: NodeJS.Timeout | undefined;
+  watch(dirname(FILE), (_, name) => {
+    if (name !== basename(FILE)) return;
+    clearTimeout(settling);
+    settling = setTimeout(read, SETTLE);
+  });
+}
+
+// The settings table's rows, written into a new file and taken out of the table, so that they move once.
+async function moveRows() {
   const rows = (await sql().query<{ name: string; value: unknown }>("select name, value from settings")).rows;
-  held = Object.fromEntries(rows.filter((r) => known(r.name) && !wrong(r.name as keyof Settings, r.value)).map((r) => [r.name, r.value]));
+  const kept = rows.filter((r) => known(r.name) && !wrong(r.name, r.value) && r.value !== DEFAULTS[r.name]);
+  if (!kept.length) return;
+  await save(Object.fromEntries(kept.map((r) => [FILE_NAMES[r.name as keyof Settings], r.value])));
+  await sql().query("delete from settings");
+}
+
+async function save(file: Record<string, unknown>) {
+  await mkdir(dirname(FILE), { recursive: true });
+  await writeFile(`${FILE}.desk`, `${JSON.stringify(file, null, 2)}\n`);
+  await rename(`${FILE}.desk`, FILE);
 }
 
 export const load = (): Settings => ({ ...DEFAULTS, ...held });
 
-// Set the named settings; a name desk does not know, or a value that does not fit it, is refused with why.
+// Set the named settings; a name desk does not know, or a value that does not fit it, is refused with why. A setting
+// set back to its default leaves the file, which holds only what differs from them; a file that does not read is
+// refused rather than written over.
 export async function set(changes: Record<string, unknown>): Promise<Settings> {
   for (const [name, value] of Object.entries(changes)) {
     if (!known(name)) throw new Error(`No setting ${name}. desk has: ${Object.keys(DEFAULTS).join(", ")}.`);
     const why = wrong(name, value);
     if (why) throw new Error(why);
   }
-  await db.write(async (tx) => {
-    for (const [name, value] of Object.entries(changes))
-      await tx.query("insert into settings values ($1, $2) on conflict (name) do update set value = excluded.value", [name, JSON.stringify(value)]);
-  });
+  let file: Record<string, unknown>;
+  try {
+    file = raw();
+  } catch (error) {
+    throw new Error(`${FILE} does not read (${(error as Error).message}), so desk leaves it alone. Fix it by hand.`);
+  }
+  for (const [name, value] of Object.entries(changes) as [keyof Settings, unknown][]) {
+    if (value === DEFAULTS[name]) delete file[FILE_NAMES[name]];
+    else file[FILE_NAMES[name]] = value;
+  }
+  await save(file);
   held = { ...held, ...changes };
+  for (const [name, value] of Object.entries(changes) as [keyof Settings, unknown][]) if (value === DEFAULTS[name]) delete held[name];
   return load();
 }

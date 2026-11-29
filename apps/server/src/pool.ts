@@ -9,6 +9,7 @@
 // its copy goes with it. As many slots run at once as Settings says (test_slots), and a slot opens only while more than
 // NEED of memory is free; while one waits on memory, the pool looks again each minute. Otherwise, like the line on 8790
 // before it, the pool looks on each word from the session host and when a grace runs out, never on a clock.
+import { existsSync } from "node:fs";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join, relative, resolve } from "node:path";
@@ -80,7 +81,7 @@ async function worktreeOf(branch: string): Promise<string> {
   throw new Refused(`No worktree of ${REPO} has ${branch} checked out. Test from the worktree you work in, with its branch.`);
 }
 
-// A fresh copy of the user’s data for the slot on this port: the files as they are now, and a copy of the database,
+// A fresh copy of the user’s data for the slot on this port: the files as they are now, the settings, and a copy of the database,
 // which the slot's desk loads into a new folder of its own, whose birth makes its chats' forks new (transcript.ts,
 // forkOf). Whatever an earlier slot on the port left goes first.
 const LEFT = new Set([".db", ".git", ".playwright-mcp"]); // the database comes as a dump; history and leftovers stay out
@@ -88,6 +89,8 @@ export async function copy(port: number): Promise<string> {
   const dir = dataOf(port);
   await drop(port);
   await cp(DATA_DIR, dir, { recursive: true, filter: (src) => !LEFT.has(relative(DATA_DIR, src)) });
+  // The user's settings, which a test desk reads from its copy of the data (settings.ts, FILE).
+  if (existsSync(settings.FILE)) await cp(settings.FILE, join(dir, "settings.json"));
   await mkdir(join(dir, ".db"), { recursive: true });
   await db.copyTo(dumpOf(port));
   return dir;
