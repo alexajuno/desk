@@ -14,16 +14,23 @@ export interface ChatRow {
   agent?: string; // an agent's chat with no issue: its agent
 }
 
+// A session a host holds now, as the bar's Sessions item lists it.
+export interface OpenSession {
+  session: string; title: string; issue: string | null; working: boolean;
+  since: number | null; // when it began working or went idle, in seconds
+}
+
 export interface FrameData {
   pinned: ChatRow[]; // the sessions the user pinned, in the order pinned
   chats: ChatRow[]; // the other sessions still in hand, the newest first
+  sessions: OpenSession[];
   live: Record<string, string>; // slug: where its session stands, for each open issue with one
 }
 
 // A frame with nothing in it. A frame from a desk of another version can lack a list this app reads, such as a tab
 // reopened on the app it last had while desk runs a newer or older commit (18 Oct: the sidebar's Agents crashed the
 // page); the list then draws empty until the tab reloads.
-const EMPTY: FrameData = { pinned: [], chats: [], live: {} };
+const EMPTY: FrameData = { pinned: [], chats: [], sessions: [], live: {} };
 
 class Frame {
   data: FrameData | null = null;

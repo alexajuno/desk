@@ -92,10 +92,8 @@
 .live-dot.idle { background: var(--state-review); }
 .live-dot.working { background: var(--state-running); animation: dock-breathe 2s ease-in-out infinite; }
 .live-dot.asks { background: var(--state-waiting); }
-/* pool's own (frame/poolSessions.tsx, StatusBar.tsx): the dot's hollow, for a session in pool's line and one that runs
-   outside the pool */
-.live-dot.waiting { background: none; box-shadow: inset 0 0 0 1.5px var(--warning); }
-.live-dot.outside { background: none; box-shadow: inset 0 0 0 1.5px var(--text-4); }
+/* The dot's hollow, for a session just closed in the bar's Sessions list (frame/sessionList.tsx) */
+.live-dot.closed { background: none; box-shadow: inset 0 0 0 1.5px var(--text-4); }
 
 /* the conversation, and its foot lying over its end, as claude.ai lays a chat out. The view keeps its height whatever
    the composer does, and keeps the scrollbar's room, so its width stays too. The conversation fills it when short, so

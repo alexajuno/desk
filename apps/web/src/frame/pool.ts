@@ -1,7 +1,6 @@
 // pool, the daemon that decides when an agent session may start, as desk's server reads it (poolstatus.ts there): the
-// room it can give new sessions, its line and brake, and how many sessions stand where, which the window's bar draws as
-// a dot each (StatusBar.tsx). A phone, which has no bar, shows the room under the model menu's Usage (sessions/models.ts).
-// The page asks again every 15 s while it is shown, so the dots follow the sessions' turns. One missed read (desk's own
+// room it can give new sessions, its line and brake, which the window's bar shows (StatusBar.tsx). A phone, which has no
+// bar, shows the room under the model menu's Usage (sessions/models.ts). One missed read (desk's own
 // server may be too busy to answer in time) leaves the last numbers where they are; only when reads have failed for
 // STALE_AFTER do they stop being true, and then the bar says "no reading" rather than draw nothing.
 import { action, makeObservable, observableRef } from "mobx";
@@ -11,12 +10,7 @@ export interface Pool {
   floor: number; // GB
   waiting: number;
   brake: string | null; // why new sessions are held back; null while they are not
-  dots: Record<Dot, number>; // the sessions pool holds, by where each stands, and those in its line
 }
-
-// Where a session stands, as its chat's dot (the Dock's Dot): working, a question for the user, idle, leased by
-// someone other than desk, or waiting in pool's line.
-export type Dot = "working" | "asks" | "idle" | "other" | "waiting";
 
 const STALE_AFTER = 3 * 60_000; // ms without a good read before the numbers are called old
 

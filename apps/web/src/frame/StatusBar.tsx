@@ -1,35 +1,36 @@
 // The bar along the window's bottom, as VS Code's status bar (1 Nov: "a bottom status bar like vs code"): the Help
 // menu's ? at its left end, where Linear keeps its Help button ("A. proceed", the user, 2 Nov, on two mockups, over the
-// bar under the page only, which hid the ? with the sidebar), and what holds for the whole account rather than one
-// chat, at its right end, one item per integration, each its name and then its statuses ("for each integration, there
-// should be a single component and just statuses in it", the user, 15 Nov): pool's, a dot for each session it holds and
-// the room for more (pool.ts; "less wordings and more visual indicator", the user, 15 Nov), then seat's, its live profile by name and that profile's own numbers, each after its grey word, a plan's
-// 5-hour and Week or api's credits left ("A", the user, 2 Nov, on three mockups, over every profile's numbers and one
-// number each). seat's item opens the profiles, each with its numbers, to make one live, and Auto switch, seat's own
-// switching; pool's opens every Claude Code session on the machine (poolSessions.tsx). Neither has a drop-down icon,
-// which made the numbers look like the choice ("there is no dropdown right?", the user, 15 Nov). desk asks the server for
-// seat's numbers each minute while the page is shown, and the server reads seat at most each half minute (seat.ts
-// there); pool's every 15 s, so that its dots follow the turns. A phone has no bar (phone.css): its
-// model menu shows the live profile and pool's room (sessions/models.ts).
+// bar under the page only, which hid the ? with the sidebar), and at its right end, first the sessions desk's host
+// holds, a dot each, which opens them as a list (sessionList.tsx; "a lot of time i don't know what's going on", the
+// user, 29 Nov), then what holds for the whole account rather than one chat, one item per integration, each its name and
+// then its statuses ("for each integration, there should be a single component and just statuses in it", the user, 15
+// Nov): pool's room for more sessions (pool.ts), then seat's, its live profile by name and that profile's own numbers,
+// each after its grey word, a plan's 5-hour and Week or api's credits left ("A", the user, 2 Nov, on three mockups, over
+// every profile's numbers and one number each). seat's item opens the profiles, each with its numbers, to make one live,
+// and Auto switch, seat's own switching. No item has a drop-down icon, which made the numbers look like the choice
+// ("there is no dropdown right?", the user, 15 Nov). The sessions come with the frame, as each turn starts and ends;
+// desk asks the server for seat's numbers and pool's room each minute while the page is shown, and the server reads
+// seat at most each half minute (seat.ts there). A phone has no bar (phone.css): its model menu shows the live profile
+// and pool's room (sessions/models.ts).
 import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
 import { Gauge } from "../sessions/Dock";
+import { frame } from "../store/frame";
 import { openMenu, toggled, type MenuItem } from "../ui/menu";
 import { HelpButton } from "./help";
-import { pools, room, type Dot, type Pool } from "./pool";
-import { openSessions } from "./poolSessions";
+import { pools, room, type Pool } from "./pool";
 import { dollars, meters, seats, type Profile, type Window } from "./seat";
+import { openSessions, ordered } from "./sessionList";
 
 export const StatusBar = observer(function StatusBar() {
   useEffect(() => {
     const shown = () => document.visibilityState === "visible";
     const load = () => void (shown() && Promise.all([seats.load(), pools.load()]));
     load();
-    const every = setInterval(() => shown() && void seats.load(), 60_000), often = setInterval(() => shown() && void pools.load(), 15_000);
+    const every = setInterval(load, 60_000);
     document.addEventListener("visibilitychange", load);
     return () => {
       clearInterval(every);
-      clearInterval(often);
       document.removeEventListener("visibilitychange", load);
     };
   }, []);
@@ -37,11 +38,12 @@ export const StatusBar = observer(function StatusBar() {
   return (
     <div className="status-bar">
       <HelpButton />
+      <Sessions />
       {pools.pool && (
-        <button className="status-item" type="button" title="Every Claude Code session on this machine" onClick={(e) => void openSessions(e.currentTarget)}>
+        <span className="status-item">
           <span className="name">Pool</span>
           {pools.old ? <NoReading at={pools.at} /> : <Room p={pools.pool} />}
-        </button>
+        </span>
       )}
       {live && (
         <button className="status-item" type="button" title="Switch profile" onClick={(e) => openProfiles(e.currentTarget)}>
@@ -53,20 +55,22 @@ export const StatusBar = observer(function StatusBar() {
   );
 });
 
-// pool's statuses: a dot for each session it holds, as its chat's dot, working first, then each one in its line as a
-// ring; then the room, amber while a session waits for it and red while the brake is on.
-const ORDER: Dot[] = ["working", "asks", "idle", "other", "waiting"];
-const SAID: Record<Dot, string> = { working: "working", asks: "waiting for you", idle: "idle", other: "not desk’s", waiting: "waiting for room" };
-
-function Room({ p }: { p: Pool }) {
-  const r = room(p), dots = ORDER.flatMap((d) => Array.from({ length: p.dots[d] }, () => d));
-  const said = ORDER.filter((d) => p.dots[d]).map((d) => `${p.dots[d]} ${SAID[d]}`).join(" · ");
+// A chat's dot for each session desk's host holds, working first.
+const Sessions = observer(function Sessions() {
+  const list = ordered(frame.data?.sessions ?? []), working = list.filter((s) => s.working).length;
+  const said = [working && `${working} working`, list.length - working && `${list.length - working} idle`].filter(Boolean).join(" · ");
   return (
-    <>
-      {dots.length > 0 && <span className="pool-dots" title={said}>{dots.map((d, i) => <i key={i} className={`live-dot ${d}`} />)}</span>}
-      <span className={`pool-room ${r.tone}`} title={r.about}>{r.text}</span>
-    </>
+    <button className="status-item" type="button" title={said || "No sessions open"} onClick={(e) => openSessions(e.currentTarget)}>
+      <span className="name">Sessions</span>
+      {list.length > 0 && <span className="session-dots">{list.map((s) => <i key={s.session} className={`live-dot ${s.working ? "working" : "idle"}`} />)}</span>}
+    </button>
   );
+});
+
+// pool's room, amber while a session waits for it and red while the brake is on.
+function Room({ p }: { p: Pool }) {
+  const r = room(p);
+  return <span className={`pool-room ${r.tone}`} title={r.about}>{r.text}</span>;
 }
 
 // Reads have failed for a while, so the last numbers are no longer true: say so, with when they were last read.
