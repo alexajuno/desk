@@ -31,6 +31,7 @@ import { halt, rising } from "./glide";
 import { useEvenPace, useFadeIn } from "./pace";
 import { clock, sent, whole } from "./time";
 import { Half, TABS } from "./Half";
+import { EditDiff } from "./EditDiff";
 import { doneOf, Progress, ProgressFoot, stepsOf } from "../issues/Progress";
 import { answeredBy, ClaudeAnswers, saidOf, YourComments } from "./ReviewCards";
 import { replyTo, YourReply } from "./YourReply";
@@ -783,8 +784,8 @@ const Steps = observer(function Steps({ s, items, running, live: isLive, details
 });
 
 // A fold's steps in order, a line each, but for Claude's commands, which draw as a terminal shows them, one block for
-// each run of them ("yep A", the user, 31 Oct, of two mockups). Whether the turn or the subagent still runs, which a
-// command with no output yet is running in.
+// each run of them ("yep A", the user, 31 Oct, of two mockups), and its edits, which draw the lines they changed
+// (EditDiff.tsx). Whether the turn or the subagent still runs, which a command with no output yet is running in.
 function StepList({ s, items, results, running }: { s: LiveSession; items: Item[]; results: Map<string, Item>; running: boolean }) {
   const runs: (Item | Item[])[] = [];
   for (const i of items) {
@@ -796,7 +797,9 @@ function StepList({ s, items, results, running }: { s: LiveSession; items: Item[
     <div key={r[0].key} className="cmds">
       {r.map((i) => <Command key={i.key} s={s} item={i} result={results.get(i.id!)} running={running} />)}
     </div>
-  ) : r.t === "thinking" ? <Thought key={r.key} text={r.text ?? ""} /> : <Step key={r.key} s={s} item={r} result={results.get(r.id!)} />);
+  ) : r.t === "thinking" ? <Thought key={r.key} text={r.text ?? ""} />
+    : results.get(r.id!)?.patch ? <EditDiff key={r.key} item={r} patch={results.get(r.id!)!.patch!} />
+    : <Step key={r.key} s={s} item={r} result={results.get(r.id!)} />);
 }
 
 // A command as a terminal shows it: what Claude said it does, the command after its prompt, then what it printed, a long

@@ -26,7 +26,11 @@ export interface Item {
   compact?: boolean; // a compaction's note, which the rail marks (ChatNav.tsx)
   sends?: string[]; // a message's: the other messages Claude Code read with it, as one, by the uuids they were sent with
   came?: Came; // what came in, which a chat desk started from it opens on
+  patch?: Patch; // an edit's result: the lines it changed
 }
+
+// An edit's lines (the server's transcript.ts): left is how many past them the chat is not sent.
+export interface Patch { added: number; deleted: number; hunks: { lines: [kind: " " | "+" | "-", old: number | null, now: number | null, text: string][] }[]; left?: number }
 
 // A Slack or mail thread, or an automation's run, as the chat desk started from it read it (the server's transcript.ts,
 // Came), drawn as a card at the chat's top (Came.tsx); or a followed thread's new messages, which woke the chat later

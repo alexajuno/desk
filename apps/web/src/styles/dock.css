@@ -547,6 +547,16 @@ p.step.busy { box-sizing: border-box; border: 0.5px solid transparent; }
 button.cmd-more { display: block; height: auto; padding: 0; border: 0; border-radius: 0; background: none; font: inherit; color: var(--text-4);
                   text-align: left; cursor: pointer; transition: color 0.1s; }
 button.cmd-more:hover { background: none; color: var(--text-2); }
+/* an edit's lines (EditDiff.tsx), drawn as Changes draws a file's, under the call's name and path, its numbers not for
+   picking */
+.edit { margin: 4px 0; padding: 0 6px; font-size: 12px; }
+.edit-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding: 2px 0; }
+.edit-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); color: var(--text-3); }
+.edit .diff-counts { flex: none; }
+.edit table.diff { font-size: 12.5px; line-height: 19px; }
+.edit table.diff .diff-no { cursor: auto; }
+.edit-skip td { color: var(--text-4); }
+.edit-left { margin: 0; color: var(--text-4); }
 .thought-text { margin: 2px 0 4px; padding: 0 6px; white-space: pre-wrap; font-size: 12px; line-height: 1.5; color: var(--text-3); }
 
 .working { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--text-3); }

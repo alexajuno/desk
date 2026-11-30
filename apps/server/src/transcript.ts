@@ -20,6 +20,7 @@ import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, s
 import { join } from "node:path";
 import { HOME } from "./config.ts";
 import * as uploads from "./uploads.ts";
+import type { Hunk } from "./changes.ts";
 
 export const PROJECTS = join(HOME, ".claude", "projects");
 
@@ -42,7 +43,14 @@ export interface Item {
   compact?: boolean; // a compaction's note: Claude knows what came before it only from its summary (the chat's rail marks it)
   sends?: string[]; // the other messages sent while a turn ran that Claude Code read with this one, as one, by their uuids
   came?: Came;
+  patch?: Patch; // an edit's result: the lines it changed, which the chat draws under the call
 }
+
+// An edit's lines, as changes.ts holds a file's: left is how many lines past them the chat is not sent.
+export interface Patch { added: number; deleted: number; hunks: Hunk[]; left?: number }
+
+// What an edit's chat row holds of its patch, so a generated file written whole can't swamp the chat.
+const PATCH_LINES = 400;
 
 // What came in, for a chat desk started from it (chats.ts, cameIn): a Slack or mail thread, read from the <desk-thread>
 // block behind the user's first words (threads.ts), or a run of an automation with no agent, from its <desk-push> block
@@ -266,6 +274,36 @@ function commandOutput(e: Entry, b: Entry, text: string): string | null {
   return b.is_error && /^Exit code \d+\n/.test(text) ? text : null;
 }
 
+// The lines an Edit or a Write changed, from what Claude Code gives its result beside the text (toolUseResult, as
+// commandOutput reads): its structuredPatch, or, for a file it created, which has none, the whole content as added. Null
+// for any other tool's result.
+function patchOf(e: Entry): Patch | null {
+  const r = e.toolUseResult ?? e.tool_use_result;
+  if (typeof r?.filePath !== "string") return null;
+  type Raw = { oldStart: number; newStart: number; lines: string[] };
+  let raw: Raw[] = Array.isArray(r.structuredPatch) ? r.structuredPatch : [];
+  if (r.type === "create" && typeof r.content === "string" && r.content)
+    raw = [{ oldStart: 0, newStart: 1, lines: r.content.replace(/\n$/, "").split("\n").map((l: string) => `+${l}`) }];
+  if (!raw.length) return null;
+  const patch: Patch = { added: 0, deleted: 0, hunks: [] };
+  let held = 0, left = 0;
+  for (const h of raw) {
+    let old = h.oldStart, now = h.newStart;
+    const hunk: Hunk = { header: "", lines: [] };
+    for (const line of h.lines) {
+      const kind = line[0];
+      if (kind !== " " && kind !== "+" && kind !== "-") continue; // "\ No newline at end of file"
+      if (kind === "+") patch.added++;
+      if (kind === "-") patch.deleted++;
+      const numbers = [kind === "+" ? null : old++, kind === "-" ? null : now++] as const;
+      if (held < PATCH_LINES) { hunk.lines.push([kind, ...numbers, line.slice(1)]); held++; }
+      else left++;
+    }
+    if (hunk.lines.length) patch.hunks.push(hunk);
+  }
+  return left ? { ...patch, left } : patch;
+}
+
 const short = (path: unknown) => String(path ?? "").replace(HOME, "~");
 
 // One line saying what a tool call does: the file, the command, the pattern.
@@ -471,8 +509,8 @@ function entryItems(e: Entry): Item[] {
     let images = 0, came: Came | null = null;
     (content as Entry[] ?? []).forEach((b, n) => {
       if (b.type === "tool_result") {
-        const text = resultText(b.content), output = commandOutput(e, b, text);
-        items.push({ t: "result", key: `${uuid}:r${n}`, id: b.tool_use_id, ...(output !== null ? ending(output, 4000) : { text: cut(text, 4000) }), error: Boolean(b.is_error) });
+        const text = resultText(b.content), output = commandOutput(e, b, text), patch = b.is_error ? null : patchOf(e);
+        items.push({ t: "result", key: `${uuid}:r${n}`, id: b.tool_use_id, ...(output !== null ? ending(output, 4000) : { text: cut(text, 4000) }), error: Boolean(b.is_error), ...(patch ? { patch } : {}) });
       } else if (b.type === "text") {
         const note = notice(b.text ?? "");
         if (note !== null) return void items.push(...noted(`${uuid}:${n}`, note));
