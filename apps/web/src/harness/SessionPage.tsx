@@ -23,7 +23,7 @@ const Session = observer(function Session({ id }: { id: string }) {
   return (
     <div className="harness">
       {/* Shown only: /model and /effort go to Claude Code as typed, which changes them (Dock.tsx, send). */}
-      <ChatView s={s} runs={runs && <span className="runs" title="Model and effort">{runs.name}{runs.effort && <span className="effort">{effortName(runs.effort)}</span>}</span>} />
+      <ChatView s={s} own runs={runs && <span className="runs" title="Model and effort">{runs.name}{runs.effort && <span className="effort">{effortName(runs.effort)}</span>}</span>} />
     </div>
   );
 });

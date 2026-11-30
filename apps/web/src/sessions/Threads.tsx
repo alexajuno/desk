@@ -6,7 +6,6 @@ import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState } from "react";
 import { postJson, reason } from "../api/http";
-import { dock } from "../store/dock";
 import { issues, type DiffComment, type DiffThread } from "../store/issues";
 import { GLYPH } from "../ui/icons";
 import { toast } from "../ui/toast";
@@ -21,13 +20,11 @@ function ago(at: number): string {
 }
 
 // A message from the server for the session, sent into the chat as the user's: false when it could not go.
-export async function toSession(message: string | null | undefined): Promise<boolean> {
+export async function toSession(session: string, message: string | null | undefined): Promise<boolean> {
   if (!message) return true;
-  if (!dock.session) {
-    toast("No chat to send it to");
-    return false;
-  }
-  return live(dock.session).send(message, []);
+  // A chat on its own page keeps its state apart from the docked one (live.ts, keyOf).
+  const own = Boolean(document.querySelector(`.harness .head-tabs[data-session="${session}"]`));
+  return live(session, own).send(message, []);
 }
 
 // Ask desk, and say why when it refuses.
@@ -127,7 +124,7 @@ const ThreadFoot = observer(function ThreadFoot({ t }: { t: DiffThread }) {
     const r = await ask<{ message: string | null }>(`/api/page/threads/${t.id}/reply`, { body: text });
     if (!r) return;
     setText("");
-    await toSession(r.message);
+    await toSession(t.session, r.message);
   }
   const resolved = t.resolved != null;
   return (
@@ -175,7 +172,7 @@ const ReviewBox = observer(function ReviewBox({ session, pending, close }: { ses
     setGoing(false);
     if (!r) return;
     close();
-    if (await toSession(r.message)) toast(`Review sent: ${r.sent} comment${r.sent === 1 ? "" : "s"}`);
+    if (await toSession(session, r.message)) toast(`Review sent: ${r.sent} comment${r.sent === 1 ? "" : "s"}`);
   }
   return (
     <div className="review-box" onKeyDown={(e) => {

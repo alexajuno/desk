@@ -18,10 +18,10 @@ export const TABS = [null, "steps", "changes", "issue"] as const satisfies reado
 export const tabsOf = (issue: boolean) => TABS.filter((tab) => issue || tab === null || tab === "changes");
 
 // list: the issue's steps as Dock.tsx draws them, which alone knows where each was sent in the chat.
-export const Half = observer(function Half({ tab, session, here, list }: { tab: Tab; session: string; here: IssuePageData | null; list: ReactNode }) {
+export const Half = observer(function Half({ tab, session, taken, here, list }: { tab: Tab; session: string; taken: number; here: IssuePageData | null; list: ReactNode }) {
   return (
     <section className="half" aria-label={tab[0].toUpperCase() + tab.slice(1)}>
-      {tab === "changes" ? <ChangesHalf session={session} />
+      {tab === "changes" ? <ChangesHalf session={session} taken={taken} />
         : tab === "steps" ? list ?? <p className="convo-empty">No steps yet.</p>
         : <div className="scroll"><IssueView data={here!} inChat /></div>}
     </section>
@@ -31,13 +31,14 @@ export const Half = observer(function Half({ tab, session, here, list }: { tab: 
 // The reply box takes the cursor once the tab has gone: until React has drawn the chat again, the box is display: none,
 // and a focus then does nothing.
 function focusComposer() {
-  const focus = () => document.querySelector<HTMLElement>(".dock .composer-input")?.focus();
+  const focus = () => document.querySelector<HTMLElement>(".dock .composer-input, .harness .composer-input")?.focus();
   focus();
   requestAnimationFrame(focus);
 }
 
-// The chat in the middle, while its head shows the tab.
-const tabbed = (tab: Tab | null) => (dock.center && dock.session && document.querySelector(`.dock .head-tabs .half-${tab ?? "chat"}`) ? dock.session : null);
+// The chat in the middle, or on its own page, while its head shows the tab.
+const tabbed = (tab: Tab | null) =>
+  document.querySelector(`:is(.dock, .harness) .head-tabs .half-${tab ?? "chat"}`)?.closest<HTMLElement>(".head-tabs")?.dataset.session ?? null;
 
 // 1 to 4: the tab at that place, the chat taking the keys back for its scroll. False where there are no tabs, so that
 // the key goes on.
@@ -45,7 +46,7 @@ export function tabKey(n: number): boolean {
   const tab = TABS[n - 1], session = tab === undefined ? null : tabbed(tab);
   if (!session || tab === undefined) return false;
   dock.setTab(session, tab);
-  if (!tab) requestAnimationFrame(() => document.querySelector<HTMLElement>(".dock .dock-scroll")?.focus({ preventScroll: true }));
+  if (!tab) requestAnimationFrame(() => document.querySelector<HTMLElement>(".dock .dock-scroll, .harness .dock-scroll")?.focus({ preventScroll: true }));
   return true;
 }
 
@@ -65,8 +66,9 @@ export function toggleTab(tab: Tab): boolean {
 // page or the Issues list, it opens one: the open issue's chat, else the chat you left; an issue with neither says so.
 // False only where there is no chat to go to, so that the key goes on to your browser.
 export function showChat(): boolean {
-  if (dock.center && dock.session) {
-    if (dock.tabs[dock.session]) dock.setTab(dock.session, null);
+  const here = tabbed(null) ?? (dock.center ? dock.session : null);
+  if (here) {
+    if (dock.tabs[here]) dock.setTab(here, null);
     focusComposer();
     return true;
   }

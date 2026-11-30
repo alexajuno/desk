@@ -157,7 +157,7 @@ export function SessionView({ id }: { id: string }) {
 // A session's chat. The harness's page gives its composer its own label for the model and effort (harness/SessionPage.tsx).
 // Your box to a thread the chat follows sits over its composer, once Reply on its card, or Claude's draft, opened it
 // (YourReply.tsx).
-export const ChatView = observer(function ChatView({ s, runs }: { s: LiveSession; runs?: ReactNode }) {
+export const ChatView = observer(function ChatView({ s, runs, own = false }: { s: LiveSession; runs?: ReactNode; own?: boolean }) {
   const id = s.id;
   useSplash(!s.loaded); // desk opening on a chat shows it with its conversation, never "Connecting…"
   useLayoutEffect(() => opens.mounted(id), [id]);
@@ -175,8 +175,10 @@ export const ChatView = observer(function ChatView({ s, runs }: { s: LiveSession
   // The chat in the middle, rather than the Inbox's pane showing the same chat.
   const docked = dock.center && dock.session === id;
   const page = chatPage.get(), here = m?.issue && page?.issue.slug === m.issue.slug ? page : null;
-  // The chat in the middle may be on another of its tabs, which then takes the chat's place (Half.tsx).
-  const kept = docked && m?.chat ? dock.tabs[id] : undefined;
+  // The chat in the middle, or on a page of its own (own), may be on another of its tabs, which then takes the chat's
+  // place (Half.tsx). A chat nothing is said in has none.
+  const tabbed = (docked || own) && Boolean(m?.chat || !quiet(s));
+  const kept = tabbed ? dock.tabs[id] : undefined;
   const tab = kept && tabsOf(Boolean(here)).includes(kept) ? kept : undefined;
   const steps = stepsOf(s.items, s.results);
 
@@ -284,7 +286,7 @@ export const ChatView = observer(function ChatView({ s, runs }: { s: LiveSession
   return (
     <div className="session-split">
       <div className="session-view">
-        <ChatHead s={s} docked={docked} />
+        <ChatHead s={s} docked={docked} tabbed={tabbed} />
         <div className="dock-scroll" ref={scrollRef} onScroll={onScroll} tabIndex={-1}>
           <div className="convo">
             {!s.loaded ? <p className="convo-empty">Connecting…</p>
@@ -317,7 +319,7 @@ export const ChatView = observer(function ChatView({ s, runs }: { s: LiveSession
         </div>
         {nav === "rail" && <ChatRail view={scroller} marks={marks} />}
       </div>
-      {tab && <Half tab={tab} session={id} here={here} list={tab === "steps" && steps.length ? (
+      {tab && <Half tab={tab} session={id} taken={s.results.size} here={here} list={tab === "steps" && steps.length ? (
         <div className="progress-half">
           <div className="progress-head">Progress<span className="progress-count">{doneOf(steps)} of {steps.length}</span></div>
           <Progress steps={steps} live={s.working} />
@@ -333,7 +335,7 @@ export const ChatView = observer(function ChatView({ s, runs }: { s: LiveSession
 // chat without its head, has its own. Where its work stands is in its Progress (issues/Progress.tsx). A chat with no issue is renamed in its title, and shows its folder, which only an issue's Properties would
 // show otherwise. Whether the chat works shows in the chat itself, its Working… line and its stop button (28 Oct: "the
 // header in chat interface looks kinda tight").
-const ChatHead = observer(function ChatHead({ s, docked }: { s: LiveSession; docked: boolean }) {
+const ChatHead = observer(function ChatHead({ s, docked, tabbed }: { s: LiveSession; docked: boolean; tabbed: boolean }) {
   const m = s.meta;
   const page = chatPage.get(), here = m?.issue && page?.issue.slug === m.issue.slug ? page : null;
   return (
@@ -344,8 +346,8 @@ const ChatHead = observer(function ChatHead({ s, docked }: { s: LiveSession; doc
           : <span>{m?.issue?.title ?? m?.title ?? ""}</span>}
         {!m?.issue && startsIn(s) && <span className="dock-folder" title={startsIn(s)}>{startsIn(s)}</span>}
       </div>
-      {m?.chat && docked && (
-        <span className="head-tabs" role="tablist" aria-label="Views">
+      {tabbed && (
+        <span className="head-tabs" role="tablist" aria-label="Views" data-session={s.id}>
           {tabsOf(Boolean(here)).map((tab) => <TabButton key={tab ?? "chat"} id={s.id} tab={tab} />)}
         </span>
       )}
@@ -751,8 +753,8 @@ const Steps = observer(function Steps({ s, items, running, live: isLive, details
   const [opened, setOpened] = useState<boolean | null>(null); // what a click chose, which outlasts the setting
   const open = opened ?? details;
   const setOpen = (to: boolean) => setOpened(to);
-  // A shut fold still shows its subagents, as Claude Code always shows an Agent block.
-  const agents = items.filter((i) => i.t === "tool" && (i.name === "Agent" || i.name === "Task"));
+  // A shut fold still shows its subagents and its edits, as Claude Code always shows an Agent block and a diff.
+  const kept = items.filter((i) => i.t === "tool" && (i.name === "Agent" || i.name === "Task" || s.results.get(i.id!)?.patch));
   const want = opening.get(), asked = Boolean(want) && items.some((i) => i.id === want);
   useEffect(() => { if (asked) setOpened(true); }, [asked]);
   const failed = items.some((i) => i.t === "tool" && s.results.get(i.id!)?.error);
@@ -769,9 +771,9 @@ const Steps = observer(function Steps({ s, items, running, live: isLive, details
       {!open && isLive && (now || pendingTool) && (
         <p className="steps-now">{now ? (now.kind === "thinking" ? "Thinking" : now.name ?? "Tool") : `${pendingTool!.name} ${pendingTool!.summary ?? ""}`}</p>
       )}
-      {!open && agents.length > 0 && (
+      {!open && kept.length > 0 && (
         <div className="steps-list">
-          {agents.map((i) => <AgentStep key={i.key} s={s} item={i} result={s.results.get(i.id!)} />)}
+          <StepList s={s} items={kept} results={s.results} running={s.working} />
         </div>
       )}
       {open && (

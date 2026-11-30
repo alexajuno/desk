@@ -13,7 +13,7 @@ import { dock } from "../store/dock";
 import { CHEVRON, GLYPH } from "../ui/icons";
 import { openMenu, toggled, type MenuItem } from "../ui/menu";
 import { toast } from "../ui/toast";
-import { live } from "./live";
+import { openSession } from "./Dock";
 import { ask, ReviewBar, ThreadRow, threadsOn, toSession } from "./Threads";
 
 type Line = [kind: " " | "+" | "-", old: number | null, now: number | null, text: string];
@@ -44,10 +44,10 @@ const UNCOMMITTED = "uncommitted";
 // whole visit, while the page marks the newest seen; "" when none was. Gone when you leave the chat, as what was read.
 const looked = observable.map<string, string>({}, { deep: false });
 
-// Read again at each tool step the chat takes (steps), as one may have changed a file.
-const useChanges = (session: string, steps: number) => {
+// Read again at each tool step the chat takes (taken), as one may have changed a file.
+const useChanges = (session: string, taken: number) => {
   const from = looked.get(session);
-  return usePage<ChangesData>(`/api/page/session/${session}/changes${from ? `?since=${encodeURIComponent(from)}` : ""}`, steps).data ?? null;
+  return usePage<ChangesData>(`/api/page/session/${session}/changes${from ? `?since=${encodeURIComponent(from)}` : ""}`, taken).data ?? null;
 };
 
 // Files ticked or unticked Reviewed on this page, by session, path and blob, over what desk last said: drawn at once,
@@ -154,8 +154,8 @@ const listed = observable.box(true);
 // A thread's lines in Changes, from its card in the chat: the tab opens on its step, and the thread scrolls into view,
 // opened if it was resolved (Threads.tsx).
 export function showThread(session: string, place: string, thread: string) {
-  if (!dock.session) return;
-  runInAction(() => { chosen.set(session, place || "all"); dock.setTab(dock.session!, "changes"); });
+  if (!document.querySelector(`.head-tabs[data-session="${session}"]`)) openSession(session); // from the Inbox, which has no tabs
+  runInAction(() => { chosen.set(session, place || "all"); dock.setTab(session, "changes"); });
   let tries = 0;
   const look = () => {
     const row = document.querySelector<HTMLElement>(`.changes [data-thread="${thread}"]`);
@@ -175,8 +175,8 @@ function viewOf(session: string, steps: StepDiff[], since: WholeDiff | null): st
 // their"): a bar of pills, Files, the step filter and its arrows, and how much it changed at its right; then the file
 // tree beside the files' cards, each scrolling by itself. "between steps, the same file can be changed... in the end, it's
 // still require to read the whole code change" (the user, 11 Nov), so All steps shows each file once.
-export const ChangesHalf = observer(function ChangesHalf({ session }: { session: string }) {
-  const data = useChanges(session, live(session)?.results.size ?? 0);
+export const ChangesHalf = observer(function ChangesHalf({ session, taken }: { session: string; taken: number }) {
+  const data = useChanges(session, taken);
   const newest = data?.steps.filter((s) => s.commit !== UNCOMMITTED).at(-1)?.commit;
   // The first answer of a visit says where Since you last looked starts; from then on, the newest commit shown is seen.
   useEffect(() => {
@@ -592,7 +592,7 @@ const CommentBox = observer(function CommentBox({ at, place, lines }: { at: File
     const r = await ask<{ message: string | null }>(`/api/page/session/${at.session}/comments`, { ...pickOf(place, at, lines), body: text.trim(), send });
     if (!r) return;
     dropPick();
-    if (send && (await toSession(r.message))) toast("Sent to the chat");
+    if (send && (await toSession(at.session, r.message))) toast("Sent to the chat");
   }
   return (
     <tr className="diff-comment">
