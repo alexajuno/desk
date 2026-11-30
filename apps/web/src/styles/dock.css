@@ -393,6 +393,24 @@ button.msg-copy:hover { background: var(--btn-ghost-hover); color: var(--text-1)
 .reply code { font: 12.5px/1.5 var(--mono); padding: 1px 4px; border-radius: 4px; background: var(--bg-raised); }
 .reply pre { padding: 10px 12px; border-radius: 8px; background: var(--bg-raised); overflow-x: auto; }
 .reply pre code { padding: 0; background: none; }
+/* A code block's Copy (lib/markdown.ts), Linear's code block toolbar with its one button (measured on a Linear issue,
+   30 Nov, light and dark): a round pill in the block's fill with a hairline edge, 2px round a 26px round button. It shows
+   0.1s after the mouse comes onto the block, and always on a phone. 4px in from the corner, which centres it on a
+   one-line block. A streaming reply has none, since each draw would replace it under the mouse. */
+.code-block { position: relative; margin: 0 0 10px; }
+.reply.body .code-block > pre { margin: 0; }
+.reply.agent-text .code-block:not(:last-child) { margin-bottom: 6px; }
+.code-actions { position: absolute; top: 4px; right: 4px; display: flex; padding: 2px; border: 0.5px solid var(--border-2); border-radius: 999px;
+                background: var(--bg-raised); opacity: 0; transition: opacity 0.04s ease-out; }
+.code-block:hover .code-actions { opacity: 1; transition-delay: 0.1s; }
+.code-actions:focus-within, .code-actions:has(.copied) { opacity: 1; }
+@media (hover: none) { .code-actions { opacity: 1; } }
+.reply.streaming .code-actions { display: none; }
+button.code-copy { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; background: transparent; color: var(--text-3); }
+button.code-copy:hover { background: var(--btn-ghost-hover); color: var(--text-1); }
+.code-copy svg { grid-area: 1 / 1; }
+.code-copy .tick, .code-copy.copied .copy { visibility: hidden; }
+.code-copy.copied .tick { visibility: visible; }
 /* A streaming reply, as claude.ai's (sessions/pace.ts): each piece fades in, its timing set where it is drawn, and the
    reply rises into place as it starts, on claude.ai's spring. */
 @keyframes reply-piece-in { from { opacity: 0; } }

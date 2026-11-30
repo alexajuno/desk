@@ -1,6 +1,7 @@
 // Claude's replies as HTML, drawn in the browser as they stream in. Raw HTML in a reply shows as text, and a link to
 // another site opens in a new tab.
 import MarkdownIt from "markdown-it";
+import { toClipboard } from "../issues/actions";
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: false });
 
@@ -68,6 +69,30 @@ document.addEventListener("load", (e) => {
   const img = e.target as Element;
   if (img instanceof HTMLImageElement && img.classList.contains("local-shot")) img.classList.add("loaded");
 }, true);
+
+// A code block's Copy, as Linear's on its own code blocks (read on linear.app, 30 Nov): a pill at the block's top
+// right with Linear's "Copy content" icon, which shows a tick for 2 s once copied, as a message's Copy does. The wrapper
+// holds it in place while a long line scrolls under it. It holds no text, so a reply's words read as before (pace.ts).
+const COPY = '<svg class="copy" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M11.75 15.077a3.25 3.25 0 0 0 3.25-3.25v-4.5a3.25 3.25 0 0 0-3.25-3.25h-4.5A3.25 3.25 0 0 0 4 7.327v4.5a3.25 3.25 0 0 0 3.25 3.25h4.5Zm1.75-3.25a1.75 1.75 0 0 1-1.75 1.75h-4.5a1.75 1.75 0 0 1-1.75-1.75v-4.5c0-.967.784-1.75 1.75-1.75h4.5c.966 0 1.75.783 1.75 1.75v4.5Z"/><path d="M10.957 1.941c.487.451.062 1.136-.602 1.136-.244 0-.472-.106-.678-.235a1.742 1.742 0 0 0-.927-.265h-4.5c-.477 0-.91.19-1.225.5H3v.025c-.31.316-.5.748-.5 1.225v4.5c0 .34.097.658.265.927.13.206.235.434.235.677 0 .665-.685 1.09-1.136.603A3.239 3.239 0 0 1 1 8.827v-4.5a3.25 3.25 0 0 1 3.25-3.25h4.5c.852 0 1.627.328 2.207.864Z"/></svg>';
+// GLYPH.check (icons.tsx), as markup, since a reply is built outside React.
+const TICK = '<svg class="tick" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.25l3 3 6-6.5"/></svg>';
+
+for (const name of ["fence", "code_block"] as const) {
+  const draw = md.renderer.rules[name]!;
+  md.renderer.rules[name] = (...args) =>
+    `<div class="code-block">${draw(...args)}<div class="code-actions"><button class="code-copy" type="button" title="Copy content">${COPY}${TICK}</button></div></div>\n`;
+}
+
+document.addEventListener("click", (e) => {
+  const button = (e.target as Element).closest?.(".code-copy");
+  const code = button?.closest(".code-block")?.querySelector("pre");
+  if (!button || !code) return;
+  // Without the block's last newline, so a command pasted into a terminal waits for Enter.
+  void toClipboard(code.textContent!.replace(/\n$/, "")).then(() => {
+    button.classList.add("copied");
+    setTimeout(() => button.classList.remove("copied"), 2000);
+  });
+});
 
 // A reply as HTML; given its chat, a local image path it names draws as a picture.
 export const markdown = (text: string, session?: string) => md.render(text, { session });

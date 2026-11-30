@@ -62,6 +62,7 @@ Where they disagree, `desk-ui` beats `linear-ui`, and `apps/web/src/styles/desk.
 - A chat lets go of its end only when you scroll up, since a chat opened cold grows as its pictures load. Then it shows Jump to latest (`.jump-latest`). Your pick, 31 Oct.
 - A chat with 5 or more of your messages has ChatGPT's table of contents: a rail on its right edge, left of the scrollbar's room, a bar per message, the one being read dark, listing them while the mouse is on it, and `{` `}` step through them (`sessions/ChatNav.tsx`). A compaction is a gap on the rail and a line in the list. The app gets a chat whole, never its last few hundred items, so every message is there to jump to: "i think just send all" (the user, 15 Nov).
 - Each message has claude.ai's Copy under it and its time beside it, since Linear has neither (`CopyMessage`, `.msg-time`).
+- A code block in a reply has Linear's code block toolbar with Copy alone (`.code-actions`, drawn by `lib/markdown.ts`), none while the reply streams.
 - The threads a chat follows are listed on its Issue tab, each with a switch that stops it waking the chat (`issues/Threads.tsx`), not on the thread's card: "it's likely would be in the session's title dropdown" (the user, 5 Nov). Closing the issue switches them off.
 - Claude's own commands are drawn in the chat as a terminal shows them, not copied into a tab (`Command` in `sessions/Dock.tsx`). Your pick, 31 Oct.
 
