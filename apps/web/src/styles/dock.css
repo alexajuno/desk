@@ -596,7 +596,7 @@ button.agent-more:hover { background: none; color: var(--text-2); }
 .progress-foot .progress { position: relative; box-sizing: border-box; max-height: calc(40vh - 40px); overflow-y: auto; padding: 12px; border-radius: 0 0 13px 13px;
                            scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent; }
 button.progress-fold { display: flex; align-items: center; gap: 8px; width: 100%; height: 38px; padding: 0 12px; border: 0; border-radius: 13px;
-                       background: none; font: 450 14px/20px var(--font); color: var(--text-1); white-space: nowrap; text-align: left; cursor: pointer; }
+                       background: none; font: 450 13px/20px var(--font); color: var(--text-1); white-space: nowrap; text-align: left; cursor: pointer; }
 button.progress-fold:hover { background: var(--bg-hover); }
 .progress-foot.open .progress-fold { height: 39px; border-bottom: 1px solid var(--border-2); border-radius: 13px 13px 0 0; }
 .progress-fold .progress-words { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -724,14 +724,14 @@ button.runs:hover { background: var(--bg-icon-hover); color: var(--text-1); }
 .half-btn.on { background: var(--bg-active); color: var(--text-1); }
 
 /* An issue's steps, its session's task list, as claude.ai draws a Claude Code session's plan (issues/Progress.tsx), its
-   sizes read from claude.ai's bundle: a row a step, its mark in a column of its own, the step in front brightest and the
+   sizes read from claude.ai's bundle but its text at desk's 13px, since claude.ai's 14px looked out of place: a row a step, its mark in a column of its own, the step in front brightest and the
    rest a step down, as are the marks of the steps done and not started. */
 .progress-half { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 16px 24px 24px; }
 .progress-half > * { max-width: 760px; margin-left: auto; margin-right: auto; }
 .progress-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; font: 500 13px/20px var(--font); color: var(--text-1); }
 .progress-count { font-weight: 450; color: var(--text-3); }
 .progress { display: flex; flex-direction: column; gap: 10px; }
-.progress-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; font: 450 14px/20px var(--font); }
+.progress-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; font: 450 13px/20px var(--font); }
 .progress-step { display: flex; align-items: flex-start; gap: 8px; color: var(--text-3); }
 .progress-step[data-front] { color: var(--text-1); }
 .progress-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 16px; height: 20px; color: var(--text-3); }
