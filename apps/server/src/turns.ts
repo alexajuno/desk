@@ -108,6 +108,9 @@ export function working(session: string): boolean {
 export const prompted = (session: string): number | null => (reporting ? rows.get(session)?.prompted ?? null : sessions.prompted(session));
 export const replied = (session: string): number | null => (reporting ? rows.get(session)?.replied ?? null : sessions.replied(session));
 
+// Whether the session ever had a turn, by the table alone, which holds it after Claude Code has deleted the transcript.
+export const talked = (session: string) => Boolean(rows.get(session)?.prompted || rows.get(session)?.replied);
+
 // When the session's last turn ended, however it ended. A transcript tells only the user's prompts and the replies,
 // whose latest stands in for it.
 export function ended(session: string): number | null {

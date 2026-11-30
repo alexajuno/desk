@@ -25,6 +25,7 @@ import { fill, HANDED } from "./prompts.ts";
 import type { Agent } from "./roster.ts";
 import * as settings from "./settings.ts";
 import * as transcripts from "./transcript.ts";
+import * as turns from "./turns.ts";
 
 export interface Chat {
   id: string;
@@ -538,9 +539,9 @@ export async function remove(session: string, deleted: boolean, dropped?: string
   return deleted && moves ? { dropped: i!.slug } : {};
 }
 
-// A chat nobody has written in yet: no issue, and no transcript, which its session writes only from its first message.
-// One desk started on a thread or a run has its message, though its transcript may not be written yet.
-export const empty = (chat: Chat) => !chat.issue && !chat.agent && !chat.bare && !chat.threads?.length && !chat.automation && !transcripts.pathOf(chat.session);
+// A chat nobody has written in yet: no issue, no turn, and no transcript, which its session writes from its first message.
+// A missing transcript alone says nothing, since Claude Code deletes old ones (cleanupPeriodDays). One desk started on a thread or a run has its message, though its transcript may not be written yet.
+export const empty = (chat: Chat) => !chat.issue && !chat.agent && !chat.bare && !chat.threads?.length && !chat.automation && !turns.talked(chat.session) && !transcripts.pathOf(chat.session);
 
 // Every chat as kept, to read, not to change: load() gives one to change.
 const chats = (): Chat[] => [...all().values()];
