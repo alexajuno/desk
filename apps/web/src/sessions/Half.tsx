@@ -1,7 +1,7 @@
-// A tab of an issue's chat, in the chat's place under its head (store/dock.ts): its Progress, its session's task list
-// (issues/Progress.tsx), its Changes, each step's diff (Changes.tsx), or the issue's page (IssueView.tsx). The head's
-// buttons pick it (Dock.tsx, ChatHead), and so do their keys: 1 to 4 out of a text box, as Linear's project page has
-// for its tabs, and Ctrl ⇧ L, Ctrl ⇧ S and Ctrl ⇧ G from the composer too.
+// A tab of a chat, in the chat's place under its head (store/dock.ts): its Changes, what its session did to code
+// (Changes.tsx), and, in an issue's chat, its Progress, the session's task list (issues/Progress.tsx), and the issue's
+// page (IssueView.tsx). The head's buttons pick it (Dock.tsx, ChatHead), and so do their keys: 1 to 4 out of a text box,
+// as Linear's project page has for its tabs, and Ctrl ⇧ L, Ctrl ⇧ S and Ctrl ⇧ G from the composer too.
 import { observer } from "mobx-react-lite";
 import type { ReactNode } from "react";
 import { dock, type Tab } from "../store/dock";
@@ -14,13 +14,16 @@ import { ChangesHalf } from "./Changes";
 // The tabs in their order in the head, which their number keys follow; null is the chat.
 export const TABS = [null, "steps", "changes", "issue"] as const satisfies readonly (Tab | null)[];
 
+// The tabs a chat has: Changes in every chat, the others where it has an issue.
+export const tabsOf = (issue: boolean) => TABS.filter((tab) => issue || tab === null || tab === "changes");
+
 // list: the issue's steps as Dock.tsx draws them, which alone knows where each was sent in the chat.
-export const Half = observer(function Half({ tab, here, list }: { tab: Tab; here: IssuePageData; list: ReactNode }) {
+export const Half = observer(function Half({ tab, session, here, list }: { tab: Tab; session: string; here: IssuePageData | null; list: ReactNode }) {
   return (
     <section className="half" aria-label={tab[0].toUpperCase() + tab.slice(1)}>
-      {tab === "steps" ? list ?? <p className="convo-empty">No steps yet.</p>
-        : tab === "changes" ? <ChangesHalf slug={here.issue.slug} />
-        : <div className="scroll"><IssueView data={here} inChat /></div>}
+      {tab === "changes" ? <ChangesHalf session={session} />
+        : tab === "steps" ? list ?? <p className="convo-empty">No steps yet.</p>
+        : <div className="scroll"><IssueView data={here!} inChat /></div>}
     </section>
   );
 });
@@ -33,13 +36,13 @@ function focusComposer() {
   requestAnimationFrame(focus);
 }
 
-// The chat in the middle, while its head shows the tabs, as an issue's chat's does.
-const tabbed = () => (dock.center && dock.session && document.querySelector(".dock .head-tabs") ? dock.session : null);
+// The chat in the middle, while its head shows the tab.
+const tabbed = (tab: Tab | null) => (dock.center && dock.session && document.querySelector(`.dock .head-tabs .half-${tab ?? "chat"}`) ? dock.session : null);
 
 // 1 to 4: the tab at that place, the chat taking the keys back for its scroll. False where there are no tabs, so that
 // the key goes on.
 export function tabKey(n: number): boolean {
-  const session = tabbed(), tab = TABS[n - 1];
+  const tab = TABS[n - 1], session = tab === undefined ? null : tabbed(tab);
   if (!session || tab === undefined) return false;
   dock.setTab(session, tab);
   if (!tab) requestAnimationFrame(() => document.querySelector<HTMLElement>(".dock .dock-scroll")?.focus({ preventScroll: true }));
@@ -47,10 +50,10 @@ export function tabKey(n: number): boolean {
 }
 
 // Ctrl ⇧ S, and Ctrl ⇧ G, VS Code's for its changes: the chat in the middle on its issue's steps or its Changes, or
-// back on the chat from that tab, the reply box taking the cursor. False where there are no tabs, so that the key goes
+// back on the chat from that tab, the reply box taking the cursor. False where it has no such tab, so that the key goes
 // on to your browser.
 export function toggleTab(tab: Tab): boolean {
-  const session = tabbed();
+  const session = tabbed(tab);
   if (!session) return false;
   const open = dock.tabs[session] === tab;
   dock.setTab(session, open ? null : tab);

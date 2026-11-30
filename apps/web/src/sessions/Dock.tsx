@@ -30,7 +30,7 @@ import { ComposerInput, type ComposerBox } from "./ComposerInput";
 import { halt, rising } from "./glide";
 import { useEvenPace, useFadeIn } from "./pace";
 import { clock, sent, whole } from "./time";
-import { Half, TABS } from "./Half";
+import { Half, tabsOf } from "./Half";
 import { EditDiff } from "./EditDiff";
 import { doneOf, Progress, ProgressFoot, stepsOf } from "../issues/Progress";
 import { answeredBy, ClaudeAnswers, saidOf, YourComments } from "./ReviewCards";
@@ -175,8 +175,9 @@ export const ChatView = observer(function ChatView({ s, runs }: { s: LiveSession
   // The chat in the middle, rather than the Inbox's pane showing the same chat.
   const docked = dock.center && dock.session === id;
   const page = chatPage.get(), here = m?.issue && page?.issue.slug === m.issue.slug ? page : null;
-  // The chat in the middle, an issue's, may be on another of its tabs, which then takes the chat's place (Half.tsx).
-  const tab = docked && m?.chat && here ? dock.tabs[id] : undefined;
+  // The chat in the middle may be on another of its tabs, which then takes the chat's place (Half.tsx).
+  const kept = docked && m?.chat ? dock.tabs[id] : undefined;
+  const tab = kept && tabsOf(Boolean(here)).includes(kept) ? kept : undefined;
   const steps = stepsOf(s.items, s.results);
 
   // Only the reader scrolling up lets go of the end, and coming back near it takes it again. A chat opened cold grows
@@ -316,7 +317,7 @@ export const ChatView = observer(function ChatView({ s, runs }: { s: LiveSession
         </div>
         {nav === "rail" && <ChatRail view={scroller} marks={marks} />}
       </div>
-      {tab && here && <Half tab={tab} here={here} list={tab === "steps" && steps.length ? (
+      {tab && <Half tab={tab} session={id} here={here} list={tab === "steps" && steps.length ? (
         <div className="progress-half">
           <div className="progress-head">Progress<span className="progress-count">{doneOf(steps)} of {steps.length}</span></div>
           <Progress steps={steps} live={s.working} />
@@ -343,9 +344,9 @@ const ChatHead = observer(function ChatHead({ s, docked }: { s: LiveSession; doc
           : <span>{m?.issue?.title ?? m?.title ?? ""}</span>}
         {!m?.issue && startsIn(s) && <span className="dock-folder" title={startsIn(s)}>{startsIn(s)}</span>}
       </div>
-      {m?.chat && docked && here && (
+      {m?.chat && docked && (
         <span className="head-tabs" role="tablist" aria-label="Views">
-          {TABS.map((tab) => <TabButton key={tab ?? "chat"} id={s.id} tab={tab} />)}
+          {tabsOf(Boolean(here)).map((tab) => <TabButton key={tab ?? "chat"} id={s.id} tab={tab} />)}
         </span>
       )}
       {here && docked && <HeadStep data={here} />}
@@ -403,7 +404,7 @@ const TASK_TOOLS = new Set(["TodoWrite", "TaskCreate", "TaskUpdate", "TaskGet", 
 // The items in the order drawn, the tool steps and thoughts between two replies folded into one row. A step that sent
 // the issue its plan, or in an older chat its card, leaves the fold and shows as what it sent. replied: what you sent
 // from your box to the chat's threads, oldest first, each a line where it went among the items.
-function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, replied: SentReply[] = []): Row[] {
+function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, session: string, replied: SentReply[] = []): Row[] {
   const rows: Row[] = [];
   let r = 0;
   const upto = (at: number) => {
@@ -414,7 +415,7 @@ function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, 
     const bash = item.t === "tool" && item.name === "Bash";
     const sent = bash ? sentBy(item, results.get(item.id!), slug) : [];
     // The session's answers on diff threads, one card for those in a row, as Changes shows them (ReviewCards.tsx).
-    const answered = bash ? answeredBy(item, results.get(item.id!), slug) : null;
+    const answered = bash ? answeredBy(item, results.get(item.id!), session) : null;
     if (answered) {
       const last = rows[rows.length - 1];
       if (last?.kind === "answers") { if (!last.threads.includes(answered)) last.threads.push(answered); }
@@ -489,7 +490,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
   const sends = s.results.size; // a send shows as what it sent once desk's answer to it is in
   const replied = repliedIn(s.items), went = replied.map((r) => r.id).join();
   // Only the rows that draw something, as the list wants every row to have a height.
-  const rows = useMemo(() => rowsOf(s.items, s.results, slug, replied).filter((r) => (r.kind !== "answers" || slug) && (r.kind !== "came" || r.item.came)),
+  const rows = useMemo(() => rowsOf(s.items, s.results, slug, s.id, replied).filter((r) => r.kind !== "came" || r.item.came),
     [s.items, sends, slug, went]); // eslint-disable-line react-hooks/exhaustive-deps
   // Desk keeps only the latest plan and card, which show at their last send; an earlier send is a line.
   const latest: Record<Section, number> = { Plan: -1, Result: -1 };
@@ -523,8 +524,8 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
   );
   const row = (r: Row, n: number) => {
     // One typed mid-turn is in the transcript once Claude takes it in, at its next step: by then it's sent, not queued.
-    if (r.kind === "you" && saidOf(r.item.text ?? "")) return <div key={r.item.key} className="you" data-at={r.item.key}><YourComments said={saidOf(r.item.text ?? "")!} slug={slug} /></div>;
-    if (r.kind === "answers") return <ClaudeAnswers key={r.key} threads={r.threads} at={r.at} slug={slug!} />;
+    if (r.kind === "you" && saidOf(r.item.text ?? "")) return <div key={r.item.key} className="you" data-at={r.item.key}><YourComments said={saidOf(r.item.text ?? "")!} session={s.id} /></div>;
+    if (r.kind === "answers") return <ClaudeAnswers key={r.key} threads={r.threads} at={r.at} session={s.id} />;
     if (r.kind === "you") return <You key={r.item.key} at={r.item.key} text={r.item.text ?? ""} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at} />;
     if (r.kind === "text") return <Reply key={r.item.key} at={r.item.key} msg={r.item.msg} text={r.item.text ?? ""} when={r.item.at} session={s.id} />;
     if (r.kind === "came") return <CameCard key={r.item.key} came={r.item.came!} at={r.item.at} reply={(thread) => replyTo(s.id, thread)} />;
@@ -1048,7 +1049,7 @@ function showAgent(s: LiveSession, tool: string) {
   const view = document.querySelector<HTMLElement>(".dock .dock-scroll, .harness .dock-scroll");
   if (!view) return;
   runInAction(() => opening.set(tool));
-  const row = rowsOf(s.items, s.results, null).find((r): r is Extract<Row, { kind: "steps" }> => r.kind === "steps" && r.items.some((i) => i.id === tool));
+  const row = rowsOf(s.items, s.results, null, s.id).find((r): r is Extract<Row, { kind: "steps" }> => r.kind === "steps" && r.items.some((i) => i.id === tool));
   reveal(view, row?.key ?? "", () => view.querySelector<HTMLElement>(`.step.agent[data-tool="${CSS.escape(tool)}"]`), (el) => {
     el.scrollIntoView({ block: "start", behavior: "instant" });
     el.classList.remove("brought");
@@ -1572,7 +1573,7 @@ const Composer = observer(function Composer({ s, runs }: { s: LiveSession; runs?
   );
 });
 
-// An issue's chat's tabs, icons in its head with their keys in their tooltips, the one shown lit: its own icon in the
+// A chat's tabs, icons in its head with their keys in their tooltips, the one shown lit: its own icon in the
 // chat, the steps', the Changes', and the sidebar's Issues icon for the issue ("icons like curently only, and give it
 // shortcuts probably", "we don't clone linear for this one though", the user, 17 Nov, over Linear's pills under the head).
 const TAB_BUTTONS = {

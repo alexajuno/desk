@@ -289,7 +289,7 @@ create table if not exists replies ( -- each reply to a thread as the user (repl
 -- never changes, so a thread stays on its lines for good. Its comments are the user's and the session's words on it.
 create table if not exists diff_threads (
   id text primary key, -- t-<random>, which the review's message names, for the session to answer on
-  issue text not null,
+  session text not null,
   place text not null, -- the step's place in the list when the thread was made: 2.1
   "commit" text not null, -- the step's commit, whose diff it sits on
   path text not null,
@@ -303,7 +303,6 @@ create table if not exists diff_threads (
   resolved_by text, -- you or claude
   fixed_in text -- the step that fixed it, when the session resolved it
 );
-create index if not exists diff_threads_issue on diff_threads (issue);
 create table if not exists diff_comments ( -- each comment on a thread, the user's or the session's
   id text primary key, -- c-<random>
   thread text not null,
@@ -333,10 +332,10 @@ create table if not exists inbox ( -- the Inbox's rows (inbox.ts): what each ses
   who text -- and who wrote last
 );
 create table if not exists meta (name text primary key, value text not null); -- what desk notes of itself, by name
--- What the user read of an issue's Changes (reviews.ts): each file ticked Reviewed, by git's id for it as it was then,
+-- What the user read of a session's Changes (reviews.ts): each file ticked Reviewed, by git's id for it as it was then,
 -- so that a later step changing it unticks it; and the newest commit Changes showed, for Since you last looked.
-create table if not exists reviewed (issue text not null, path text not null, blob text not null, primary key (issue, path, blob));
-create table if not exists changes_seen (issue text primary key, seen text not null);
+create table if not exists reviewed (session text not null, path text not null, blob text not null, primary key (session, path, blob));
+create table if not exists changes_seen (session text primary key, seen text not null);
 -- The rows a write changed, each by its table and key, noted by the triggers below in the write's transaction and taken
 -- out again before it commits (write): the push then sends those rows as they stand. Empty between writes.
 create table if not exists changed (kind text not null, key text not null, primary key (kind, key));
@@ -372,7 +371,9 @@ const FILLED: Record<string, string> = {
     union all select 'epic', project where project is not null)), '{}')`,
 };
 // Columns renamed, each once: an issue's tags became its labels on 17 Nov (labels.ts), the values kept.
-const RENAMED: [table: string, from: string, to: string][] = [["issues", "tags", "labels"]];
+// Changes and its threads, kept by issue until they became the session's, whose old rows name no session and show nowhere.
+const RENAMED: [table: string, from: string, to: string][] = [["issues", "tags", "labels"], ["diff_threads", "issue", "session"],
+  ["reviewed", "issue", "session"], ["changes_seen", "issue", "session"]];
 function added(d: DatabaseSync) {
   const has = (table: string, column: string) => d.prepare(`select 1 from pragma_table_info('${table}') where name = ?`).get(column);
   for (const [table, from, to] of RENAMED)
@@ -394,6 +395,8 @@ export async function open(): Promise<Db> {
   opened.exec("pragma journal_mode = wal; pragma synchronous = normal; pragma busy_timeout = 5000; pragma case_sensitive_like = true;");
   opened.exec(SCHEMA);
   added(opened);
+  // After the rename: a database from before it has no such column when SCHEMA runs.
+  opened.exec("drop index if exists diff_threads_issue; create index if not exists diff_threads_session on diff_threads (session);");
   opened.exec("update issues set state = 'running' where state = 'review'"); // In review left on 15 Nov (issues.ts, STATES)
   opened.exec("update issues set state = 'backlog' where state = 'triage'"); // and Triage on 16 Nov
   opened.exec(`update chats set cwd = (select folder from session_folders f where f.session = chats.session)

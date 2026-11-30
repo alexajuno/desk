@@ -41,11 +41,11 @@ export async function ask<T>(url: string, body: unknown, method = "POST"): Promi
   return res.json() as Promise<T>;
 }
 
-// The threads of an issue on one file of one commit, by the line each shows under: old:12 or new:40.
-export function threadsOn(slug: string, commit: string, path: string): Map<string, DiffThread[]> {
+// The threads of a session on one file of one commit, by the line each shows under: old:12 or new:40.
+export function threadsOn(session: string, commit: string, path: string): Map<string, DiffThread[]> {
   const by = new Map<string, DiffThread[]>();
   for (const t of issues.diffThreads.values()) {
-    if (t.issue !== slug || t.commit !== commit || t.path !== path) continue;
+    if (t.session !== session || t.commit !== commit || t.path !== path) continue;
     const k = `${t.side}:${t.line}`;
     by.set(k, [...(by.get(k) ?? []), t]);
   }
@@ -56,11 +56,11 @@ export function threadsOn(slug: string, commit: string, path: string): Map<strin
 const commentsOf = (thread: string): DiffComment[] =>
   [...issues.diffComments.values()].filter((c) => c.thread === thread).sort((a, b) => a.at - b.at);
 
-// The comments waiting in the user's review of the issue, and its threads still open.
-export function reviewOf(slug: string): { pending: DiffComment[]; open: number } {
-  const mine = new Set([...issues.diffThreads.values()].filter((t) => t.issue === slug).map((t) => t.id));
+// The comments waiting in the user's review of the session, and its threads still open.
+export function reviewOf(session: string): { pending: DiffComment[]; open: number } {
+  const mine = new Set([...issues.diffThreads.values()].filter((t) => t.session === session).map((t) => t.id));
   const pending = [...issues.diffComments.values()].filter((c) => mine.has(c.thread) && c.sent == null);
-  const open = [...issues.diffThreads.values()].filter((t) => t.issue === slug && t.resolved == null
+  const open = [...issues.diffThreads.values()].filter((t) => t.session === session && t.resolved == null
     && [...issues.diffComments.values()].some((c) => c.thread === t.id && c.sent != null)).length;
   return { pending, open };
 }
@@ -148,8 +148,8 @@ const ThreadFoot = observer(function ThreadFoot({ t }: { t: DiffThread }) {
 
 // In the Changes bar: the threads still open, and while comments wait, Review with their count and Submit review,
 // which opens a box for your words over them and sends them all as one message.
-export const ReviewBar = observer(function ReviewBar({ slug }: { slug: string }) {
-  const { pending, open } = reviewOf(slug);
+export const ReviewBar = observer(function ReviewBar({ session }: { session: string }) {
+  const { pending, open } = reviewOf(session);
   const [boxed, setBoxed] = useState(false);
   return (
     <>
@@ -159,19 +159,19 @@ export const ReviewBar = observer(function ReviewBar({ slug }: { slug: string })
           <span className="review-count">{pending.length}</span>Submit review
         </button>
       )}
-      {boxed && pending.length > 0 && <ReviewBox slug={slug} pending={pending} close={() => setBoxed(false)} />}
+      {boxed && pending.length > 0 && <ReviewBox session={session} pending={pending} close={() => setBoxed(false)} />}
     </>
   );
 });
 
-const ReviewBox = observer(function ReviewBox({ slug, pending, close }: { slug: string; pending: DiffComment[]; close: () => void }) {
+const ReviewBox = observer(function ReviewBox({ session, pending, close }: { session: string; pending: DiffComment[]; close: () => void }) {
   const [text, setText] = useState("");
   const [going, setGoing] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => box.current?.focus({ preventScroll: true }), []);
   async function submit() {
     setGoing(true);
-    const r = await ask<{ message: string; sent: number }>(`/api/page/issue/${slug}/review`, { body: text });
+    const r = await ask<{ message: string; sent: number }>(`/api/page/session/${session}/review`, { body: text });
     setGoing(false);
     if (!r) return;
     close();

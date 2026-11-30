@@ -513,30 +513,21 @@ export async function issuePage(slug: string) {
   return issuePageJson(all, slug);
 }
 
-// The issue's Changes: each build step's diff, from its commit, and the whole branch's (changes.ts).
-// With since, a step's commit, what the steps after it changed too: the page asks with the commit it found seen as it
-// opened Changes, so Since you last looked stays put while it marks the newest seen (Changes.tsx).
-export async function changesPage(slug: string, since: string) {
-  if (!(await store.exists(slug))) throw new HttpError(404, "That issue is gone.");
-  const i = await store.load(slug), steps = await changes.ofIssue(i);
-  return { steps, whole: await changes.wholeOf(i, steps), since: since ? await changes.wholeOf(i, steps, since) : null,
-    seen: await reviews.seen(slug), reviewed: await reviews.ticked(slug) };
+// A session's Changes: each commit's diff, what it has not committed, and the whole (changes.ts). With since, a commit,
+// what came after it too: the page asks with the commit it found seen as it opened Changes, so Since you last looked
+// stays put while it marks the newest seen (Changes.tsx).
+export async function changesPage(session: string, since: string) {
+  const { steps, whole, since: after } = await changes.ofSession(session, since || undefined);
+  return { steps, whole, since: after, seen: await reviews.seen(session), reviewed: await reviews.ticked(session) };
 }
 
-// A file one of the issue's build steps changed, whole as it stands at the step's commit, or at the last step's for the
-// whole branch's diff, for the lines its diff leaves out (Changes.tsx). Only such a file is read, so the page reads
-// nothing else of the repo.
-export async function changedFilePage(slug: string, commit: string, path: string) {
-  if (!(await store.exists(slug))) throw new HttpError(404, "That issue is gone.");
-  const i = await store.load(slug);
-  const steps = await changes.ofIssue(i);
-  const step = steps.find((s) => s.commit === commit);
-  if (!step) throw new HttpError(404, "No step of this issue has that commit.");
-  const whole = step === steps[steps.length - 1] ? await changes.wholeOf(i, steps) : null;
-  if (!(step.files.find((f) => f.path === path)?.length || whole?.files.find((f) => f.path === path)?.length))
-    throw new HttpError(404, "That step changed no such file, or left it with no lines.");
-  const lines = await changes.fileAt(agents.workdir(i), commit, path);
-  if (!lines) throw new HttpError(404, "git could not read that file.");
+// A file the session changed, whole as its diff leaves it: at the commit, or on disk for lines not committed, for the
+// lines its diff leaves out (Changes.tsx). Only a file the diffs hold is read, so the page reads nothing else.
+export async function changedFilePage(session: string, at: string, path: string, since: string) {
+  const source = (await changes.ofSession(session, since || undefined)).sources.get(`${at}\0${path}`);
+  if (!source) throw new HttpError(404, "The session's changes hold no such file.");
+  const lines = source.commit ? await changes.fileAt(source.cwd, source.commit, source.rel) : changes.onDisk(join(source.cwd, source.rel));
+  if (!lines) throw new HttpError(404, "That file could not be read.");
   return { lines };
 }
 

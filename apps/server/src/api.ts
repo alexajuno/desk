@@ -11,8 +11,8 @@
 //                                       the sections it holds
 //     GET    /api/issues/<slug>/sections/<name>   one section of the issue's document, as Markdown
 //     PUT    /api/issues/<slug>/sections/<name>   write it, the Markdown as the request's body; empty takes it out
-//     GET    /api/issues/<slug>/comments        the threads on its diff lines, each with its comments (comments.ts)
-//     POST   /api/issues/<slug>/comments/<thread>   its session's answer on a thread: body, and resolve with fixed_in once
+//     GET    /api/sessions/<id>/comments        the threads on its diff lines, each with its comments (comments.ts)
+//     POST   /api/sessions/<id>/comments/<thread>   the session's answer on a thread: body, and resolve with fixed_in once
 //                                                  a commit fixed it
 //     POST   /api/issues/<slug>/start   write its plan, then start its own session in the background
 //     POST   /api/issues/<slug>/test    a test desk for its branch, {"branch": ...}: its address, or its place in line
@@ -265,16 +265,11 @@ export function routes(app: FastifyInstance) {
     return reply.type("text/markdown; charset=utf-8").send(`${text}\n`);
   });
 
-  // The threads on the issue's diff lines, and the session's answer on one, which shows under the user's comment in
-  // Changes and in the chat where the call was made (comments.ts).
-  app.get("/api/issues/:slug/comments", async (req: FastifyRequest<{ Params: { slug: string } }>) => {
-    await loadIssue(req.params.slug);
-    return comments.list(req.params.slug);
-  });
-  app.post("/api/issues/:slug/comments/:thread", async (req: FastifyRequest<{ Params: { slug: string; thread: string } }>) => {
-    await loadIssue(req.params.slug);
-    return comments.answer(req.params.slug, req.params.thread, (req.body ?? {}) as Record<string, unknown>);
-  });
+  // The threads on a session's diff lines, and its answer on one, which shows under the user's comment in Changes and in
+  // the chat where the call was made (comments.ts).
+  app.get("/api/sessions/:slug/comments", async (req: FastifyRequest<{ Params: { slug: string } }>) => comments.list(req.params.slug));
+  app.post("/api/sessions/:slug/comments/:thread", async (req: FastifyRequest<{ Params: { slug: string; thread: string } }>) =>
+    comments.answer(req.params.slug, req.params.thread, (req.body ?? {}) as Record<string, unknown>));
 
   app.register(async (raw) => {
     // The Markdown comes as it is, whatever type curl gave it (--data-binary sends a form's), or as JSON's text.

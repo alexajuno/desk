@@ -77,11 +77,11 @@ export interface Reply {
   error: string;
 }
 
-// A thread on a step's diff lines and its comments (the server's comments.ts): the lines on the step's commit, by side
+// A thread on a session's diff lines and its comments (the server's comments.ts): the lines on a commit, by side
 // and number, and the user's and the session's words on them, a comment of the user's pending until its review goes.
 export interface DiffThread {
   id: string;
-  issue: string;
+  session: string;
   place: string;
   commit: string;
   path: string;

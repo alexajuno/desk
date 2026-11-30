@@ -1,5 +1,5 @@
-// An issue's Changes, a tab of its chat (Half.tsx): a card per commit on the branch its session works on, holding that
-// commit's diff (changes.ts). From 4 to 17 Nov it sat beside the chat, in a right half ("wanna bring
+// A chat's Changes, a tab of it (Half.tsx): a card per file of what its session committed and left uncommitted, in all or
+// one commit at a time (changes.ts). From 4 to 17 Nov it sat beside the chat, in a right half ("wanna bring
 // the changes tab to the right sidebar similar to diagrams and browser and all other things", the user, 4 Nov), until
 // the chat's views went back to tabs in its head. "we have diff show while coding, allowing user to catches the
 // problem early" (the user, 28 Oct). The lines are drawn as Linear Diffs draws them, measured on the demo on
@@ -13,11 +13,13 @@ import { dock } from "../store/dock";
 import { CHEVRON, GLYPH } from "../ui/icons";
 import { openMenu, toggled, type MenuItem } from "../ui/menu";
 import { toast } from "../ui/toast";
+import { live } from "./live";
 import { ask, ReviewBar, ThreadRow, threadsOn, toSession } from "./Threads";
 
 type Line = [kind: " " | "+" | "-", old: number | null, now: number | null, text: string];
 // A file's length is how many lines it has at the step's commit (changes.ts), there when its hidden lines can open.
-type FileDiff = { path: string; was?: string; blob?: string; gone?: true; added: number; deleted: number; binary?: true; cut?: true; length?: number; hunks: { header: string; lines: Line[] }[] };
+// A file's at names what its lines are of, a commit or an uncommitted file's blob, which a thread on them holds.
+export type FileDiff = { path: string; at: string; was?: string; blob?: string; gone?: true; added: number; deleted: number; binary?: true; cut?: true; length?: number; hunks: { header: string; lines: Line[] }[] };
 export type StepDiff = { place: string; title: string; commit: string; added: number; deleted: number; files: FileDiff[] };
 
 // A file with more changed lines than this starts folded, so one big file doesn't bury the rest.
@@ -28,41 +30,44 @@ const MORE_LINES = 20;
 // pnpm-lock.yaml, has 3,799 (step 1.3, 4 Nov).
 const WHOLE_LINES = 5000;
 
-// The whole branch's diff, each file once (changes.ts, wholeOf).
+// Everything the session changed, each file once (changes.ts, wholeOf).
 type WholeDiff = { base: string; commit: string; added: number; deleted: number; files: FileDiff[] };
 
-// What the page reads: each step's diff, the whole branch's, what changed since the commit the page asks with (since),
+// What the page reads: each step's diff, the whole, what changed since the commit the page asks with (since),
 // the newest commit Changes last showed (seen), and the files ticked Reviewed, each as path and blob joined by a NUL.
 type ChangesData = { steps: StepDiff[]; whole: WholeDiff | null; since: WholeDiff | null; seen: string | null; reviewed: string[] };
 
-// The commit Changes last showed as this visit to the chat began, per issue: Since you last looked starts there for the
+// The Uncommitted step's commit and place (changes.ts).
+const UNCOMMITTED = "uncommitted";
+
+// The commit Changes last showed as this visit to the chat began, per session: Since you last looked starts there for the
 // whole visit, while the page marks the newest seen; "" when none was. Gone when you leave the chat, as what was read.
 const looked = observable.map<string, string>({}, { deep: false });
 
-const useChanges = (slug: string) => {
-  const from = looked.get(slug);
-  return usePage<ChangesData>(`/api/page/issue/${slug}/changes${from ? `?since=${encodeURIComponent(from)}` : ""}`).data ?? null;
+// Read again at each tool step the chat takes (steps), as one may have changed a file.
+const useChanges = (session: string, steps: number) => {
+  const from = looked.get(session);
+  return usePage<ChangesData>(`/api/page/session/${session}/changes${from ? `?since=${encodeURIComponent(from)}` : ""}`, steps).data ?? null;
 };
 
-// Files ticked or unticked Reviewed on this page, by issue, path and blob, over what desk last said: drawn at once,
+// Files ticked or unticked Reviewed on this page, by session, path and blob, over what desk last said: drawn at once,
 // while desk keeps it (reviews.ts).
 const ticks = observable.map<string, boolean>({}, { deep: false });
-const tickKey = (slug: string, f: FileDiff) => `${slug}\0${f.path}\0${f.blob ?? "gone"}`;
-const isReviewed = (slug: string, f: FileDiff, kept: string[]) =>
-  ticks.get(tickKey(slug, f)) ?? kept.includes(`${f.path}\0${f.blob ?? "gone"}`);
+const tickKey = (session: string, f: FileDiff) => `${session}\0${f.path}\0${f.blob ?? "gone"}`;
+const isReviewed = (session: string, f: FileDiff, kept: string[]) =>
+  ticks.get(tickKey(session, f)) ?? kept.includes(`${f.path}\0${f.blob ?? "gone"}`);
 
-function tick(slug: string, f: FileDiff, on: boolean) {
-  runInAction(() => ticks.set(tickKey(slug, f), on));
-  void fetch(`/api/page/issue/${slug}/reviewed`, { method: "POST", headers: { "content-type": "application/json" },
+function tick(session: string, f: FileDiff, on: boolean) {
+  runInAction(() => ticks.set(tickKey(session, f), on));
+  void fetch(`/api/page/session/${session}/reviewed`, { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ path: f.path, blob: f.blob ?? null, on }) })
     .then((r) => { if (!r.ok) throw new Error(`desk answered ${r.status}`); })
-    .catch((e: Error) => { runInAction(() => ticks.delete(tickKey(slug, f))); toast(`Could not keep the tick: ${e.message}`); });
+    .catch((e: Error) => { runInAction(() => ticks.delete(tickKey(session, f))); toast(`Could not keep the tick: ${e.message}`); });
 }
 
-function see(slug: string, commit: string) {
-  void fetch(`/api/page/issue/${slug}/seen`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ commit }) });
+function see(session: string, commit: string) {
+  void fetch(`/api/page/session/${session}/seen`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ commit }) });
 }
-
 
 // Lines picked in a step's diff to comment on, as GitHub's + picks them: a click on a line's number picks the line, and
 // a drag along the numbers or a shift-click picks a range ("line selection effect similar to github's", the user, 28
@@ -91,7 +96,7 @@ const sideOf = ([kind, old, now]: Line) => (kind === "-" ? `old:${old}` : `new:$
 // which the message quotes to the session ("Step 2.1, apps/server/src/api.ts:222", then the diff block, prompts.ts).
 function pickOf(place: string, at: FileAt, lines: Line[]) {
   const [s0, n0] = sideOf(lines[0]).split(":"), [s1, n1] = sideOf(lines[lines.length - 1]).split(":");
-  return { place, commit: at.commit, path: at.path, start_side: s0, start_line: Number(n0), side: s1, line: Number(n1),
+  return { place: place === UNCOMMITTED ? "" : place, commit: at.commit, path: at.path, start_side: s0, start_line: Number(n0), side: s1, line: Number(n1),
     quote: lines.map((l) => l[0] + l[3]).join("\n") };
 }
 
@@ -140,17 +145,17 @@ export function Counts({ added, deleted }: { added: number; deleted: number }) {
   return <span className="diff-counts"><span className="diff-added">+{added}</span><span className="diff-deleted">−{deleted}</span></span>;
 }
 
-// Which part of the branch the tab shows, per issue, as Linear's Commit filter picks commits: "all", the whole branch,
-// or a commit's place. Unpicked, it is the whole branch, as the thing to approve.
+// Which part of the changes the tab shows, per session, as Linear's Commit filter picks commits: "all", the whole, or a
+// step's place. Unpicked, it is the whole, as the thing to approve.
 const chosen = observable.map<string, string>({}, { deep: false });
 // The file list beside the cards, which Linear's Files pill shows and hides.
 const listed = observable.box(true);
 
 // A thread's lines in Changes, from its card in the chat: the tab opens on its step, and the thread scrolls into view,
 // opened if it was resolved (Threads.tsx).
-export function showThread(slug: string, place: string, thread: string) {
+export function showThread(session: string, place: string, thread: string) {
   if (!dock.session) return;
-  runInAction(() => { if (place) chosen.set(slug, place); dock.setTab(dock.session!, "changes"); });
+  runInAction(() => { chosen.set(session, place || "all"); dock.setTab(dock.session!, "changes"); });
   let tries = 0;
   const look = () => {
     const row = document.querySelector<HTMLElement>(`.changes [data-thread="${thread}"]`);
@@ -160,8 +165,8 @@ export function showThread(slug: string, place: string, thread: string) {
   requestAnimationFrame(look);
 }
 
-function viewOf(slug: string, steps: StepDiff[], since: WholeDiff | null): string {
-  const pick = chosen.get(slug);
+function viewOf(session: string, steps: StepDiff[], since: WholeDiff | null): string {
+  const pick = chosen.get(session);
   if (pick === "all" || (pick === "since" && since) || steps.some((s) => s.place === pick)) return pick!;
   return "all";
 }
@@ -170,27 +175,27 @@ function viewOf(slug: string, steps: StepDiff[], since: WholeDiff | null): strin
 // their"): a bar of pills, Files, the step filter and its arrows, and how much it changed at its right; then the file
 // tree beside the files' cards, each scrolling by itself. "between steps, the same file can be changed... in the end, it's
 // still require to read the whole code change" (the user, 11 Nov), so All steps shows each file once.
-export const ChangesHalf = observer(function ChangesHalf({ slug }: { slug: string }) {
-  const data = useChanges(slug);
-  const newest = data?.steps[data.steps.length - 1]?.commit;
+export const ChangesHalf = observer(function ChangesHalf({ session }: { session: string }) {
+  const data = useChanges(session, live(session)?.results.size ?? 0);
+  const newest = data?.steps.filter((s) => s.commit !== UNCOMMITTED).at(-1)?.commit;
   // The first answer of a visit says where Since you last looked starts; from then on, the newest commit shown is seen.
   useEffect(() => {
     if (!data) return;
-    if (!looked.has(slug)) runInAction(() => looked.set(slug, data.seen ?? ""));
-    if (newest && newest !== data.seen) see(slug, newest);
-  }, [slug, data, newest]);
+    if (!looked.has(session)) runInAction(() => looked.set(session, data.seen ?? ""));
+    if (newest && newest !== data.seen) see(session, newest);
+  }, [session, data, newest]);
   if (!data) return <div className="changes-half"><p className="convo-empty">Reading the changes…</p></div>;
-  const { steps, whole, reviewed } = data, since = looked.get(slug) && data.since?.base === looked.get(slug) ? data.since : null;
-  if (!steps.length || !whole) return <div className="changes-half"><p className="convo-empty">No commit on the chat's branch yet.</p></div>;
-  const view = viewOf(slug, steps, since), step = steps.find((s) => s.place === view);
+  const { steps, whole, reviewed } = data, since = looked.get(session) && data.since?.base === looked.get(session) ? data.since : null;
+  if (!steps.length || !whole) return <div className="changes-half"><p className="convo-empty">This chat has changed no code yet.</p></div>;
+  const view = viewOf(session, steps, since), step = steps.find((s) => s.place === view);
   const branch = view === "since" ? since! : whole;
   const shown = step ? { place: step.place, commit: step.commit, files: step.files, added: step.added, deleted: step.deleted }
     : { place: "", commit: branch.commit, files: branch.files, added: branch.added, deleted: branch.deleted };
   const tree = treeOf(shown.files), files = filesOf(tree); // the cards in the tree's order, so the two read alike
-  const done = shown.files.filter((f) => isReviewed(slug, f, reviewed)).length;
+  const done = shown.files.filter((f) => isReviewed(session, f, reviewed)).length;
   const walk = (by: 1 | -1) => {
     const all = ["all", ...(since ? ["since"] : []), ...steps.map((s) => s.place)], at = all.indexOf(view);
-    runInAction(() => chosen.set(slug, all[(at + by + all.length) % all.length]));
+    runInAction(() => chosen.set(session, all[(at + by + all.length) % all.length]));
   };
   return (
     <div className="changes-half">
@@ -199,22 +204,22 @@ export const ChangesHalf = observer(function ChangesHalf({ slug }: { slug: strin
           onClick={() => runInAction(() => listed.set(!listed.get()))}>
           {GLYPH.files}Files<span className="changes-pill-n">{shown.files.length}</span>
         </button>
-        <StepFilter slug={slug} steps={steps} since={since} view={view} step={step} />
+        <StepFilter session={session} steps={steps} since={since} view={view} step={step} />
         <button type="button" className="changes-pill round" title="Previous step" onClick={() => walk(-1)}>{GLYPH.up}</button>
         <button type="button" className="changes-pill round" title="Next step" onClick={() => walk(1)}>{GLYPH.down}</button>
         <span className="changes-bar-at">
-          <ReviewBar slug={slug} />
+          <ReviewBar session={session} />
           <span className="changes-reviewed" title="Files ticked Reviewed">{done} / {shown.files.length} reviewed</span>
           <Counts added={shown.added} deleted={shown.deleted} />
         </span>
       </div>
       <div className="changes-body">
-        {listed.get() && <FileTree key={`${shown.commit}:${shown.place}`} tree={tree} done={(f) => isReviewed(slug, f, reviewed)} />}
+        {listed.get() && <FileTree key={`${shown.commit}:${shown.place}`} tree={tree} done={(f) => isReviewed(session, f, reviewed)} />}
         <div className="changes-half-scroll">
           <div className="changes" data-place={shown.place}>
             {files.map((f) => (
-              <FileCard key={`${shown.commit}:${f.path}`} f={f} place={shown.place} at={{ slug, commit: shown.commit, path: f.path }}
-                reviewed={isReviewed(slug, f, reviewed)} />
+              <FileCard key={`${shown.commit}:${f.path}`} f={f} place={shown.place} at={{ session, commit: f.at, path: f.path, since: view === "since" ? since!.base : "" }}
+                reviewed={isReviewed(session, f, reviewed)} />
             ))}
           </div>
         </div>
@@ -223,11 +228,11 @@ export const ChangesHalf = observer(function ChangesHalf({ slug }: { slug: strin
   );
 });
 
-// The step filter, as Linear's Commit filter: the whole branch, or one step's diff, picked from a menu.
+// The step filter, as Linear's Commit filter: the whole, or one step's diff, picked from a menu.
 // Since you last looked, under All steps, is what the steps after the commit Changes last showed changed, there only
 // when a step came since.
-const StepFilter = observer(function StepFilter({ slug, steps, since, view, step }: { slug: string; steps: StepDiff[]; since: WholeDiff | null; view: string; step?: StepDiff }) {
-  const pick = (to: string) => runInAction(() => chosen.set(slug, to));
+const StepFilter = observer(function StepFilter({ session, steps, since, view, step }: { session: string; steps: StepDiff[]; since: WholeDiff | null; view: string; step?: StepDiff }) {
+  const pick = (to: string) => runInAction(() => chosen.set(session, to));
   const after = since ? steps.length - steps.findIndex((s) => s.commit === since.base) - 1 : 0;
   const items = (): MenuItem[] => [
     { label: "All steps", hint: `${steps.length} ${steps.length === 1 ? "step" : "steps"}`, current: view === "all", run: () => pick("all"), group: 0 },
@@ -373,7 +378,7 @@ const FileCard = observer(function FileCard({ f, place, at, reviewed }: { f: Fil
   const slash = f.path.lastIndexOf("/");
   const rows = rowsOf(f, at, runs);
   const p = picked.get(), lit = p && p.place === place && p.path === f.path ? litOf(p, rows) : null;
-  const threads = threadsOn(at.slug, at.commit, f.path);
+  const threads = threadsOn(at.session, at.commit, f.path);
   return (
     <div className="change-file" data-path={f.path}>
       <div className="change-file-head">
@@ -384,7 +389,7 @@ const FileCard = observer(function FileCard({ f, place, at, reviewed }: { f: Fil
           <Counts added={f.added} deleted={f.deleted} />
         </button>
         <label className="change-reviewed" title={reviewed ? "Reviewed: untick when it needs reading again" : "Tick once you have read it"}>
-          <input type="checkbox" checked={reviewed} onChange={(e) => { tick(at.slug, f, e.target.checked); setOpen(!e.target.checked); }} />
+          <input type="checkbox" checked={reviewed} onChange={(e) => { tick(at.session, f, e.target.checked); setOpen(!e.target.checked); }} />
           <span className={`change-check${reviewed ? " checked" : ""}`}>{reviewed && GLYPH.check}</span>Reviewed
         </label>
         {canWhole && (
@@ -417,9 +422,10 @@ const FileCard = observer(function FileCard({ f, place, at, reviewed }: { f: Fil
   );
 });
 
-// Where a file of a step's diff is read: the issue, the step's commit and the file's path.
-type FileAt = { slug: string; commit: string; path: string };
-const fileKey = ({ slug, commit, path }: FileAt) => `${slug}\0${commit}\0${path}`;
+// Where a file of a diff is read: the session, what its lines are of (FileDiff.at), its path, and, in Since you last
+// looked, the commit that starts after.
+type FileAt = { session: string; commit: string; path: string; since: string };
+const fileKey = ({ session, commit, path }: FileAt) => `${session}\0${commit}\0${path}`;
 
 // The runs of lines a file's hunks leave out, in the file's numbers at the step's commit: one above each hunk, then one
 // under the last, down to the file's end. A run can be empty, as above a hunk that starts on line 1.
@@ -451,7 +457,7 @@ function readFile(at: FileAt): Promise<string[] | null> {
   if (had) return Promise.resolve(had);
   let got = asking.get(key);
   if (!got) {
-    got = fetch(`/api/page/issue/${at.slug}/changes/file?commit=${encodeURIComponent(at.commit)}&path=${encodeURIComponent(at.path)}`, { cache: "no-store" })
+    got = fetch(`/api/page/session/${at.session}/changes/file?${new URLSearchParams({ commit: at.commit, path: at.path, since: at.since })}`, { cache: "no-store" })
       .then(async (r) => {
         const body = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(body.detail ?? `desk answered ${r.status}`);
@@ -583,7 +589,7 @@ const CommentBox = observer(function CommentBox({ at, place, lines }: { at: File
   const text = words.get();
   async function keep(send: boolean) {
     if (!text.trim()) return;
-    const r = await ask<{ message: string | null }>(`/api/page/issue/${at.slug}/comments`, { ...pickOf(place, at, lines), body: text.trim(), send });
+    const r = await ask<{ message: string | null }>(`/api/page/session/${at.session}/comments`, { ...pickOf(place, at, lines), body: text.trim(), send });
     if (!r) return;
     dropPick();
     if (send && (await toSession(r.message))) toast("Sent to the chat");

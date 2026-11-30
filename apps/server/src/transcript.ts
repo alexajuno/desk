@@ -101,6 +101,19 @@ function reindex() {
 
 const listed = (session: string) => (index.get(session) ?? []).filter((p) => existsSync(p));
 
+// Every transcript file of a session, its subagents' among them.
+export function allOf(session: string): string[] {
+  pathOf(session); // lists them again when the list is old
+  return listed(session).flatMap((path) => {
+    const dir = join(path.slice(0, -".jsonl".length), "subagents");
+    try {
+      return [path, ...readdirSync(dir).filter((n) => n.endsWith(".jsonl")).map((n) => join(dir, n))];
+    } catch {
+      return [path];
+    }
+  });
+}
+
 // The session's transcript, the newest when it ran in several folders (a chat desk moved resumes in the next). One the
 // list lacks is looked for again at once, as one Claude Code began a moment ago.
 export function pathOf(session: string): string | null {

@@ -301,34 +301,34 @@ export async function create(): Promise<FastifyInstance> {
   // --- the pages' data
   app.get("/api/page/frame", async () => pages.framePage(sync.oldTabs()));
   app.get("/api/page/issue/:slug", async (req: Req) => pages.issuePage(req.params.slug));
-  app.get("/api/page/issue/:slug/changes", async (req: Req) => pages.changesPage(req.params.slug, req.query.since ?? ""));
-  // What the user read of an issue's Changes, as Linear's Diff view keeps it (reviews.ts): a file ticked Reviewed or
+  app.get("/api/page/session/:id/changes", async (req: Req) => pages.changesPage(req.params.id, req.query.since ?? ""));
+  // What the user read of a session's Changes, as Linear's Diff view keeps it (reviews.ts): a file ticked Reviewed or
   // unticked, by its blob, and the newest commit Changes showed. Only desk's page reads a diff.
-  app.post("/api/page/issue/:slug/reviewed", async (req: Req) => {
+  app.post("/api/page/session/:id/reviewed", async (req: Req) => {
     if (!fromPage(req)) throw new HttpError(403, "Only desk’s page ticks a file Reviewed.");
     const b = (req.body ?? {}) as { path?: unknown; blob?: unknown; on?: unknown };
     if (typeof b.path !== "string" || !b.path) throw new HttpError(422, "Send the file’s path.");
-    await reviews.tick(req.params.slug, b.path, typeof b.blob === "string" ? b.blob : null, b.on !== false);
+    await reviews.tick(req.params.id, b.path, typeof b.blob === "string" ? b.blob : null, b.on !== false);
     return { ok: true };
   });
-  app.post("/api/page/issue/:slug/seen", async (req: Req) => {
+  app.post("/api/page/session/:id/seen", async (req: Req) => {
     if (!fromPage(req)) throw new HttpError(403, "Only desk’s page marks Changes seen.");
     const commit = (req.body as { commit?: unknown } | null)?.commit;
     if (typeof commit !== "string" || !commit) throw new HttpError(422, "Send the commit Changes showed.");
-    await reviews.see(req.params.slug, commit);
+    await reviews.see(req.params.id, commit);
     return { ok: true };
   });
-  // The user's comments on a step's diff lines (comments.ts): a new thread, its words while pending, Submit review, a
+  // The user's comments on a session's diff lines (comments.ts): a new thread, its words while pending, Submit review, a
   // reply, resolve. What goes to the session comes back as message, which the page sends into the chat as the user's.
   const page = (req: FastifyRequest, what: string) => { if (!fromPage(req)) throw new HttpError(403, `Only desk’s page ${what}.`); };
   const body = (req: FastifyRequest) => (req.body ?? {}) as Record<string, unknown>;
-  app.post("/api/page/issue/:slug/comments", async (req: Req) => { page(req, "comments on a diff"); return comments.start(req.params.slug, body(req)); });
-  app.post("/api/page/issue/:slug/review", async (req: Req) => { page(req, "sends a review"); return comments.submit(req.params.slug, body(req).body); });
+  app.post("/api/page/session/:id/comments", async (req: Req) => { page(req, "comments on a diff"); return comments.start(req.params.id, body(req)); });
+  app.post("/api/page/session/:id/review", async (req: Req) => { page(req, "sends a review"); return comments.submit(req.params.id, body(req).body); });
   app.patch("/api/page/comments/:id", async (req: Req) => { page(req, "edits a comment"); return comments.edit(req.params.id, body(req).body); });
   app.delete("/api/page/comments/:id", async (req: Req) => { page(req, "drops a comment"); await comments.drop(req.params.id); return { ok: true }; });
   app.post("/api/page/threads/:id/reply", async (req: Req) => { page(req, "replies on a thread"); return comments.yours(req.params.id, body(req).body); });
   app.post("/api/page/threads/:id/resolve", async (req: Req) => { page(req, "resolves a thread"); return comments.resolve(req.params.id, body(req).on !== false); });
-  app.get("/api/page/issue/:slug/changes/file", async (req: Req) => pages.changedFilePage(req.params.slug, req.query.commit ?? "", req.query.path ?? ""));
+  app.get("/api/page/session/:id/changes/file", async (req: Req) => pages.changedFilePage(req.params.id, req.query.commit ?? "", req.query.path ?? "", req.query.since ?? ""));
   app.get("/api/page/issues", async (req) => pages.issuesPage(rawQuery(req)));
   app.get("/api/page/agent/:name", async (req: Req) => pages.agentPage(req.params.name));
   app.get("/api/page/search/fields", async () => fields.fields());
