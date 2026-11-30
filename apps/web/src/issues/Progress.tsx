@@ -71,15 +71,27 @@ export function Progress({ steps: list, live }: { steps: PlanStep[]; live: boole
   );
 }
 
-// The list over the composer, under a line that folds it to the step in front: on a phone the list "blocks the view"
-// (the user, 29 Nov), where it starts folded; wider it starts open. The count and the chevron keep their place in both.
-export function ProgressFoot({ steps, live }: { steps: PlanStep[]; live: boolean }) {
-  const [open, setOpen] = useState(() => !matchMedia("(max-width: 640px)").matches);
+// What this browser keeps of the card over the composer: each chat's own open or folded, and your last choice in any.
+const keptOpen = (): { last?: boolean; chats?: Record<string, boolean> } => JSON.parse(localStorage.progressOpen ?? "{}");
+
+// The list over the composer, under a line that folds it to the step in front. The count and the chevron keep their
+// place in both. A chat opens it as you left it there, else as you last had it anywhere, as claude.ai does with its
+// session panel's sections; before any click it starts folded on a phone, where the list "blocks the view" (the user,
+// 29 Nov), and open wider.
+export function ProgressFoot({ session, steps, live }: { session: string; steps: PlanStep[]; live: boolean }) {
+  const [open, setOpen] = useState<boolean>(() => {
+    const kept = keptOpen();
+    return kept.chats?.[session] ?? kept.last ?? !matchMedia("(max-width: 640px)").matches;
+  });
+  const toggle = () => {
+    localStorage.progressOpen = JSON.stringify({ last: !open, chats: { ...keptOpen().chats, [session]: !open } });
+    setOpen(!open);
+  };
   const front = steps.find((s) => s.state === "running") ?? steps.find((s) => !isDone(s));
   return (
     <div className={`progress-foot${open ? " open" : ""}`}>
       <button type="button" className="progress-fold" aria-expanded={open} title={open ? "Fold to the step in front" : "Show every step"}
-        onClick={() => setOpen(!open)}>
+        onClick={toggle}>
         {open || !front
           ? <span className="progress-words">Progress</span>
           : <><Mark s={front} live={live} /><span className="progress-words">{front.title}</span></>}
