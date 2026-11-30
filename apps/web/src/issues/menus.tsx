@@ -16,16 +16,16 @@ export function fieldMenu(slug: string, field: Field, current: string, where: Wh
     // The page may redraw its anchor, so the next menu opens where this one was.
     const box = where.anchor?.getBoundingClientRect(), at = box ? { x: box.left, y: box.bottom + 4 } : where;
     await setField(slug, field, v);
-    if (field === "state" && v === "waiting") waitingMenu(slug, "", at); // a wait says on whom
+    if (field === "state" && v === "waiting") waitingMenu("", at, (who) => setField(slug, "waiting_on", who)); // a wait says on whom
   });
 }
 
 // Who or what a waiting issue waits on, typed in any language; Enter saves it, an empty one clears it.
-export function waitingMenu(slug: string, current: string, where: Where) {
+export function waitingMenu(current: string, where: Where, set: (who: string) => unknown) {
   openMenu({
     ...where, filter: "input", className: "folders", query: current, placeholder: "Waiting on whom, for what…",
     items: () => [], empty: "Enter saves it, such as QA on #570",
-    onEnter: (typed) => setField(slug, "waiting_on", typed.trim()),
+    onEnter: (typed) => set(typed.trim()),
   });
 }
 
@@ -101,9 +101,9 @@ export function parentPicker(current: string | null, exclude: string, where: Whe
 // Works in, for an issue or a new chat: your repos and the folders used before, or a path typed. Tab completes as a
 // shell does: what the rows share, so proj gives ~/projects/ rather than the first row's ~/projects/adblock/, and the
 // row in focus, with its /, once they share nothing more than what was typed.
-export function folderMenu(current: string, anchor: Element, set: (folder: string) => unknown) {
+export function folderMenu(current: string, anchor: Element, set: (folder: string) => unknown, onClose?: () => void) {
   openMenu({
-    anchor, filter: "input", className: "folders", placeholder: "Search repos, or type ~/path…", empty: "No folder matches",
+    anchor, onClose, filter: "input", className: "folders", placeholder: "Search repos, or type ~/path…", empty: "No folder matches",
     items: async (q) => ((await (await fetch(`/api/folders?q=${encodeURIComponent(q)}`)).json()) as string[])
       .map((path) => ({ icon: GLYPH.folder, label: path, current: path === current, run: () => set(path) })),
     onTab: (item, setQuery, shown, typed) => {

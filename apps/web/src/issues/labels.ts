@@ -30,15 +30,26 @@ function inUse(): [string, string][] {
   return [...count].sort((a, b) => b[1] - a[1]).map(([t]) => t.split(/:(.*)/s).slice(0, 2) as [string, string]);
 }
 
-// The menu, for an issue or a list's selection: a filter on top, the labels every one of them has ticked, each unticked
-// to take it away, then the others in use; typing key:value offers to add it, as Linear offers to create the label
-// typed. A key holds one value, so picking another value of a key an issue has replaces it.
-export function labelMenu(slugs: string[], where: Pick<MenuOptions, "anchor" | "x" | "y" | "center" | "icon">) {
+type Where = Pick<MenuOptions, "anchor" | "x" | "y" | "center" | "icon" | "onClose">;
+
+// The menu, for an issue or a list's selection, the labels every one of them has ticked.
+export function labelMenu(slugs: string[], where: Where) {
   const labelsOf = (slug: string) => Object.entries(issues.bySlug.get(slug)?.labels ?? {});
-  const now = () => labelsOf(slugs[0]).filter(([k, v]) => slugs.every((slug) => issues.bySlug.get(slug)?.labels?.[k] === v));
   const change = (value: string) => (slugs.length === 1 ? setField(slugs[0], "label", value) : setFields(slugs, "label", value));
-  const set = (k: string, v: string) => change(`${k}:${v}`);
-  const unset = (k: string) => change(`${k}:`);
+  picker(() => labelsOf(slugs[0]).filter(([k, v]) => slugs.every((slug) => issues.bySlug.get(slug)?.labels?.[k] === v)),
+    (k, v) => change(`${k}:${v}`), (k) => change(`${k}:`), where);
+}
+
+// The same menu for labels not saved yet, as the new issue panel's.
+export function draftLabelMenu(read: () => Record<string, string>, write: (labels: Record<string, string>) => void, where: Where) {
+  picker(() => Object.entries(read()), (k, v) => write({ ...read(), [k]: v }),
+    (k) => write(Object.fromEntries(Object.entries(read()).filter(([x]) => x !== k))), where);
+}
+
+// A filter on top, the labels it has ticked, each unticked to take it away, then the others in use; typing key:value
+// offers to add it, as Linear offers to create the label typed. A key holds one value, so picking another value of a key
+// it has replaces it.
+function picker(now: () => [string, string][], set: (k: string, v: string) => unknown, unset: (k: string) => unknown, where: Where) {
   openMenu({
     ...where, className: "labels-menu", filter: "input", placeholder: "Add a label, as project:desk…",
     empty: "Type key:value to add a label",

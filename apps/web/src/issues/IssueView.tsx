@@ -317,8 +317,8 @@ const Chips = observer(function Chips({ p }: { p: IssueRow }) {
       </Pick>
       {p.state === "waiting" && (
         <button className={`field-chip waiting-pick${p.waiting_on ? "" : " unset"}`} type="button" data-slug={p.slug} data-value={p.waiting_on ?? ""} title="Who or what it waits on"
-          onClick={(e) => { if (!toggled(e.currentTarget)) waitingMenu(p.slug, p.waiting_on ?? "", { anchor: e.currentTarget }); }}>
-          <svg className="glyph" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"><circle cx="8" cy="8" r="5.75" /><path d="M8 5v3l2 1.25" /></svg>
+          onClick={(e) => { if (!toggled(e.currentTarget)) waitingMenu(p.waiting_on ?? "", { anchor: e.currentTarget }, (who) => setField(p.slug, "waiting_on", who)); }}>
+          {GLYPH.clock}
           <span>{p.waiting_on || "Waiting on"}</span>
         </button>
       )}
@@ -371,7 +371,7 @@ function Properties({ data, p }: { data: IssuePageData; p: IssueRow }) {
           {/* Who or what the issue waits on, and since when (issues.STATES). */}
           <div className="label">Waiting on</div>
           <button className="prop waiting-pick" type="button" data-slug={p.slug} data-value={p.waiting_on ?? ""} title="Who or what it waits on"
-            onClick={(e) => { if (!toggled(e.currentTarget)) waitingMenu(p.slug, p.waiting_on ?? "", { anchor: e.currentTarget }); }}>
+            onClick={(e) => { if (!toggled(e.currentTarget)) waitingMenu(p.waiting_on ?? "", { anchor: e.currentTarget }, (who) => setField(p.slug, "waiting_on", who)); }}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style={{ color: "var(--text-3)" }} stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"><circle cx="8" cy="8" r="5.75" /><path d="M8 5v3l2 1.25" /></svg>
             <span className={p.waiting_on ? undefined : "muted"}>{p.waiting_on || "Who or what?"}</span>
           </button>

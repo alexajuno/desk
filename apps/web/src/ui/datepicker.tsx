@@ -19,10 +19,11 @@ export interface DateOptions {
   current: string | null;
   kinds?: Kind[];
   set: (text: string | null) => unknown; // null takes the date out
+  onClose?: () => void;
 }
 
 export function datePicker(o: DateOptions) {
-  openMenu({ anchor: o.anchor, className: "date-pick", items: () => [], render: () => <DatePick o={o} /> });
+  openMenu({ anchor: o.anchor, onClose: o.onClose, className: "date-pick", items: () => [], render: () => <DatePick o={o} /> });
 }
 
 function DatePick({ o }: { o: DateOptions }) {

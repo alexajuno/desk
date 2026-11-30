@@ -1,6 +1,5 @@
 // The new issue panel: Linear's create panel, measured on linear.app on 2026-10-14 (desk.js openCreator). A title, a
-// description, chips that open the same status, priority and parent menus as the rest of desk, the labels of the list
-// group whose + opened it,
+// description, chips that open the same menus as an issue's own, a list group's + presetting what the group says,
 // and a Create more switch beside the Create issue button. C, the sidebar's pencil and Add sub-issue open it. Enter in
 // the title moves to the description, Ctrl+Enter creates, Esc closes, and what you typed waits in localStorage as a
 // draft until it is created, as Linear keeps its drafts. Its keys are read on the window in the capture phase, ahead
@@ -9,17 +8,22 @@ import { observer } from "mobx-react-lite";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
-import { valueMenu, parentPicker } from "../issues/menus";
+import { draftLabelMenu, hue } from "../issues/labels";
+import { folderMenu, parentPicker, valueMenu, waitingMenu } from "../issues/menus";
 import { nameOf, type Field } from "../lib/desk";
 import { keyOf } from "../lib/keys";
+import { label as dayLabel } from "../lib/periods";
+import { datePicker } from "../ui/datepicker";
 import { fieldIcon, GLYPH } from "../ui/icons";
 import { closeMenu, menus, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { reloadPages, ui, type CreatorPreset } from "../store/ui";
 import { showChat } from "../sessions/Half";
 
-const BLANK = { title: "", body: "", state: "backlog", priority: "none", parent: "", parentTitle: "", labels: {} as Record<string, string> };
+const BLANK = { title: "", body: "", state: "backlog", priority: "none", waiting_on: "", due: "", folder: "", parent: "", parentTitle: "",
+  labels: {} as Record<string, string> };
 type Draft = typeof BLANK;
+type Chip = Field | "waiting" | "labels" | "due" | "folder" | "parent";
 
 export const CreatorHost = observer(function CreatorHost() {
   const preset = ui.creator;
@@ -50,7 +54,8 @@ function Creator({ preset }: { preset: CreatorPreset }) {
     if (s.current.sending) return;
     s.current.sending = true;
     const res = await postJson("/api/issues", {
-      title: name, body: d.body, state: d.state, priority: d.priority, parent: d.parent || null, labels: d.labels,
+      title: name, body: d.body, state: d.state, priority: d.priority, waiting_on: d.state === "waiting" ? d.waiting_on : null,
+      due: d.due || null, folder: d.folder || null, parent: d.parent || null, labels: d.labels,
     });
     s.current.sending = false;
     if (!res.ok) { toast(await reason(res)); return; }
@@ -65,11 +70,23 @@ function Creator({ preset }: { preset: CreatorPreset }) {
   }
 
   // A chip's menu is desk's own; when it closes, the caret goes back to the box it left.
-  function choose(field: Field | "parent", anchor: Element) {
-    const where = { anchor, onClose: () => { if (ui.creator) (s.current.box ?? title.current)?.focus(); } };
-    const set = (changes: Partial<Draft>) => setDraft((now) => ({ ...now, ...changes }));
-    if (field === "parent") parentPicker(draft.parent, "", where, (slug, name) => set({ parent: slug, parentTitle: name }));
-    else valueMenu(field, draft[field], where, (value) => set({ [field]: value }));
+  function choose(what: Chip, anchor: Element) {
+    // x and y keep a menu in place when its chip goes, as the unset Labels chip does at the first tick.
+    const { left, bottom } = anchor.getBoundingClientRect();
+    const back = () => { if (ui.creator) (s.current.box ?? title.current)?.focus(); };
+    const where = { anchor, x: left, y: bottom + 4, onClose: back };
+    // The draft changes ahead of the render, since an open menu reads it again as soon as it ticks a label.
+    const set = (changes: Partial<Draft>) => { s.current.draft = { ...s.current.draft, ...changes }; setDraft(s.current.draft); };
+    const waiting = () => waitingMenu(s.current.draft.waiting_on, where, (who) => set({ waiting_on: who }));
+    if (what === "waiting") waiting();
+    else if (what === "labels") draftLabelMenu(() => s.current.draft.labels ?? {}, (labels) => set({ labels }), where);
+    else if (what === "due") datePicker({ anchor, title: "Due date", current: draft.due || null, kinds: ["day"], set: (day) => set({ due: day ?? "" }), onClose: back });
+    else if (what === "folder") folderMenu(draft.folder, anchor, (folder) => set({ folder }), back);
+    else if (what === "parent") parentPicker(draft.parent, "", where, (slug, name) => set({ parent: slug, parentTitle: name }));
+    else valueMenu(what, draft[what], where, (value) => {
+      set({ [what]: value });
+      if (value === "waiting" && draft.state !== "waiting") waiting(); // a wait says on whom
+    });
   }
 
   // Esc's keyup closes too, for when an input method kept its keydown; Tab stays inside the panel.
@@ -108,9 +125,10 @@ function Creator({ preset }: { preset: CreatorPreset }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const unset = { priority: draft.priority === "none", parent: !draft.parent };
-  const chip = (field: Field | "parent", titleText: string, content: React.ReactNode, isUnset = false) => (
-    <button type="button" className={`field-chip${isUnset ? " unset" : ""}`} data-field={field} title={titleText}
-      onClick={(e) => { if (!toggled(e.currentTarget)) choose(field, e.currentTarget); }}>{content}</button>
+  const labels = Object.entries(draft.labels ?? {});
+  const chip = (what: Chip, titleText: string, content: React.ReactNode, isUnset = false, key?: string) => (
+    <button key={key} type="button" className={`field-chip${isUnset ? " unset" : ""}`} data-field={what} title={titleText}
+      onClick={(e) => { if (!toggled(e.currentTarget)) choose(what, e.currentTarget); }}>{content}</button>
   );
   return (
     <div className="creator" onMouseDown={(e) => { if (e.target === e.currentTarget && !menus.justClosed) close(); }}>
@@ -127,13 +145,12 @@ function Creator({ preset }: { preset: CreatorPreset }) {
         <div className="create-fields">
           {chip("state", "Change status", <>{fieldIcon("state", draft.state)}<span>{nameOf("state", draft.state)}</span></>)}
           {chip("priority", "Change priority", <>{fieldIcon("priority", draft.priority)}<span>{unset.priority ? "Priority" : nameOf("priority", draft.priority)}</span></>, unset.priority)}
+          {draft.state === "waiting" && chip("waiting", "Who or what it waits on", <>{GLYPH.clock}<span>{draft.waiting_on || "Waiting on"}</span></>, !draft.waiting_on)}
+          {labels.map(([k, v]) => chip("labels", "Change labels", <><span className={`label-dot ${hue(`${k}:${v}`)}`} /><span>{k}:{v}</span></>, false, k))}
+          {!labels.length && chip("labels", "Add labels", <>{GLYPH.label}<span>Labels</span></>, true)}
+          {chip("due", "Set due date", <>{GLYPH.calendar}<span>{draft.due ? dayLabel(draft.due) : "Due date"}</span></>, !draft.due)}
+          {chip("folder", "Pick the folder the issue's session starts in; ~ until you pick one", <>{GLYPH.folder}<span>{draft.folder || "Folder"}</span></>, !draft.folder)}
           {chip("parent", "Set parent", <>{GLYPH.parent}<span>{unset.parent ? "Parent" : draft.parentTitle || draft.parent}</span></>, unset.parent)}
-          {Object.entries(draft.labels ?? {}).map(([k, v]) => (
-            <button key={k} type="button" className="field-chip" title="Take this label off"
-              onClick={() => setDraft((now) => ({ ...now, labels: Object.fromEntries(Object.entries(now.labels ?? {}).filter(([x]) => x !== k)) }))}>
-              {GLYPH.label}<span>{k}:{v}</span>
-            </button>
-          ))}
         </div>
         <footer>
           <label className="switch"><input type="checkbox" role="switch" checked={more}
