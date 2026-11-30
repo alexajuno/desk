@@ -43,6 +43,7 @@ import * as periods from "./periods.ts";
 import * as pool from "./pool.ts";
 import * as stacks from "./stacks.ts";
 import { HttpError } from "./pages.ts";
+import { fill, HANDED } from "./prompts.ts";
 import * as roster from "./roster.ts";
 import { tableOfBoxes } from "./boxes.ts";
 import { find } from "./search.ts";
@@ -296,7 +297,8 @@ export function routes(app: FastifyInstance) {
   });
 
   // A session asks to move into another folder, so that Claude Code loads what it loads from there (bin/move, which prints
-  // says).
+  // says). The note waits in the host while the turn ends, then starts the session in the folder, with no message of the
+  // user's.
   app.post("/api/sessions/:slug/move", async (req: Req) => {
     const id = req.params.slug, typed = str(((req.body ?? {}) as Record<string, unknown>).folder).trim();
     const folder = resolve(expand(typed));
@@ -306,7 +308,8 @@ export function routes(app: FastifyInstance) {
     if (chats.same(folder, chats.runsIn(chat))) return { says: `This chat runs in ${folder} already.` };
     if ((await hosted.holds(id))?.tasks) throw new HttpError(409, "A task still runs in the background.");
     await chats.moveTo(chat, typed);
-    return { says: `desk moves this chat into ${folder} once this turn ends: its next message resumes it there.` };
+    if (await hosted.holds(id)) await hosted.send(id, fill(HANDED, { who: "bin/move", note: `This chat runs in ${folder} now.` }));
+    return { says: `desk moves this chat into ${folder} once this turn ends, then resumes it there.` };
   });
 
   app.get("/api/agents", async () => roster.list().map(({ name, description }) => ({ name, description })));
