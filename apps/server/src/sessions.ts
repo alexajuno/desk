@@ -286,15 +286,6 @@ export async function rows(query = "") {
   return { found: found.sort((a, b) => Number(b.busy) - Number(a.busy) || b.moved.getTime() - a.moved.getTime()), words };
 }
 
-// --- opening one -----------------------------------------------------------------------------------------------------
-
-// Ctrl Shift O and New session: an agent chat in desk's panel. One nobody has written in yet is reused, so empty chats
-// never pile up and none is ever removed: desk's reaper used to remove them, and on 17 Oct a restart, which forgot the
-// open panels, took one while the user wrote its first message ("Its folder is gone").
-export async function newSession(): Promise<chats.Chat> {
-  return chats.agentChats().find((c) => !c.deleted && chats.empty(c)) ?? chats.newChat();
-}
-
 // A chat as rows() finds it.
 export type Found = Awaited<ReturnType<typeof rows>>["found"][number];
 

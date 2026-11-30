@@ -231,7 +231,8 @@ export function hostOptions(chat: Chat, cwd = runsIn(chat)): hosted.StartOptions
 }
 
 // A new chat, with no session running: its first message starts one, as what the message makes it (live.ts, send),
-// under the id it has from now.
+// under the id it has from now. Each New session makes its own: one nobody writes in shows in no list and stays, since
+// reusing one can hand back another chat's folder and model, and removing one can take one being written.
 export async function newChat(): Promise<Chat> {
   const chat: Chat = { id: newId(), kind: "panel", title: "New chat", created: now(), session: randomUUID() };
   await save(chat);

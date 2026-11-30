@@ -713,7 +713,7 @@ export async function create(): Promise<FastifyInstance> {
 
   // --- sessions: the corner's history, and New session
   // New session: a new chat, opened in the panel, whose session starts with its first message.
-  app.post("/sessions/new", async () => ({ id: (await sessions.newSession()).session }));
+  app.post("/sessions/new", async () => ({ id: (await chats.newChat()).session }));
 
   // --- the session panel (live.ts): its socket, and what it sends. Only desk's own page may write into a session.
   const sessionOf = (req: Req) => {
