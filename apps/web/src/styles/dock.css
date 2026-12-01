@@ -603,24 +603,15 @@ button.agent-more:hover { background: none; color: var(--text-2); }
 .reply.body.agent-text { margin: 2px 0 6px; padding: 0 6px; font-size: 13px; line-height: 20px; color: var(--text-2); }
 .reply.agent-text p, .reply.agent-text ul, .reply.agent-text ol, .reply.agent-text pre { margin-bottom: 6px; }
 
-/* A chat's task list above the composer while a task is left (ProgressFoot in issues/Progress.tsx): a card as wide and as
-   framed as the composer, so the list reads as its own block (the user: "the section isn't clearly indicated"), under a
-   head that folds it to the step in front, the count and the chevron at its end; a long list scrolls under that head. */
-.progress-foot { flex: none; box-sizing: border-box; width: min(760px, calc(100% - 48px)); margin: 0 auto 10px;
+.progress-foot { flex: none; box-sizing: border-box; width: min(760px, calc(100% - 48px)); margin: 0 auto 10px; padding: 12px 0;
                  border: 1px solid var(--border-2); border-radius: 14px; background: var(--bg-raised); }
 /* positioned, so the rows' sr-only words scroll with the list: left to the foot, they stretch the conversation below the
    composer */
-.progress-foot .progress { position: relative; box-sizing: border-box; max-height: calc(40vh - 40px); overflow-y: auto; padding: 12px; border-radius: 0 0 13px 13px;
-                           scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent; }
-button.progress-fold { display: flex; align-items: center; gap: 8px; width: 100%; height: 38px; padding: 0 12px; border: 0; border-radius: 13px;
-                       background: none; font: 450 13px/20px var(--font); color: var(--text-1); white-space: nowrap; text-align: left; cursor: pointer; }
-button.progress-fold:hover { background: var(--bg-hover); }
-.progress-foot.open .progress-fold { height: 39px; border-bottom: 1px solid var(--border-2); border-radius: 13px 13px 0 0; }
-.progress-fold .progress-words { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.progress-foot.open .progress-fold .progress-words { font: 500 13px/20px var(--font); }
-.progress-fold .progress-count { flex: none; margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; }
-.progress-chevron { display: inline-flex; flex: none; color: var(--text-3); transform: rotate(-90deg); transition: transform .15s; }
-.progress-foot.open .progress-chevron { transform: rotate(90deg); }
+.progress-foot .progress-list { position: relative; max-height: 80px; padding: 0 12px; overflow-y: auto; overscroll-behavior: contain;
+                                scroll-snap-type: y mandatory; scroll-behavior: smooth; scrollbar-width: none; }
+.progress-foot .progress-step { scroll-snap-align: start; transition: opacity .15s; }
+.progress-foot .progress-list:not([data-reading]) .progress-step:not([data-front]) { opacity: .45; }
+.progress-foot .progress-words { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* what waits on the user, in the foot above the composer: a permission, or Claude's questions as buttons */
 .ask { flex: none; box-sizing: border-box; width: min(760px, calc(100% - 48px)); max-height: 45vh; overflow: auto; margin: 0 auto 8px; padding: 12px;
@@ -762,6 +753,8 @@ button.runs:hover { background: var(--bg-icon-hover); color: var(--text-1); }
 
 @media (prefers-reduced-motion: reduce) {
   .dock, .panel { transition: none; }
+  .progress-foot .progress-list { scroll-behavior: auto; }
+  .progress-foot .progress-step { transition: none; }
   .session-view, .convo > *, .ask, .running, .running-dot, .live-dot.working, .spark, .progress-spin::after { animation: none; }
 }
 /* Inline code, in a message and in the composer alike: one fill (--code-bg), a shade off what is around it, no edge,

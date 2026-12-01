@@ -1,12 +1,9 @@
 // A chat's task list drawn as claude.ai draws a Claude Code session's plan, cloned from its bundle: "just clone claude
 // web behavior here and abandon the custom steps with whatever (e.g. the diagrams) within it" (the user, 21 Nov). The
 // list is the session's own, which the chat builds from its task calls (stepsOf): a row a task, each with its mark, a
-// check once done, a spinner while it is worked on and a dashed ring until then, the step in front brightest. A long list
-// shows a window of it, from the step before the one in front, with how many are above and how many are left. Over the
-// composer it folds to that step (ProgressFoot).
-import { useState } from "react";
+// check once done, a spinner while it is worked on and a dashed ring until then, the step in front brightest.
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Item } from "../sessions/live";
-import { CHEVRON } from "../ui/icons";
 
 export type PlanStep = { title: string; state: "todo" | "running" | "done" };
 
@@ -47,10 +44,13 @@ const SHOWN = 12;
 const isDone = (s: PlanStep) => s.state === "done";
 export const doneOf = (steps: PlanStep[]) => steps.filter(isDone).length;
 
+const frontOf = (list: PlanStep[]) => {
+  const running = list.findIndex((s) => s.state === "running");
+  return running < 0 ? list.findIndex((s) => !isDone(s)) : running;
+};
+
 export function Progress({ steps: list, live }: { steps: PlanStep[]; live: boolean }) {
-  const running = list.some((s) => s.state === "running");
-  // The step in front: the one being worked on, else the first not done; past the end once all are.
-  const front = running ? list.findIndex((s) => s.state === "running") : list.findIndex((s) => !isDone(s));
+  const front = frontOf(list);
   const from = Math.max(0, Math.min((front < 0 ? list.length : front) - 1, list.length - SHOWN));
   const left = list.slice(from + SHOWN).filter((s) => !isDone(s)).length;
   return (
@@ -58,12 +58,7 @@ export function Progress({ steps: list, live }: { steps: PlanStep[]; live: boole
       {from > 0 && <p className="progress-more">{from} earlier {from === 1 ? "step" : "steps"}</p>}
       <ul className="progress-list">
         {list.slice(from, from + SHOWN).map((s, n) => (
-          <li key={`${from + n}:${s.title}`} className="progress-step" data-state={s.state}
-            data-front={(running ? s.state === "running" : from + n === front) || undefined}>
-            <Mark s={s} live={live} />
-            <span className="progress-words">{s.title}</span>
-            <span className="sr-only">, {isDone(s) ? "done" : s.state === "running" ? "in progress" : "not done"}</span>
-          </li>
+          <Step key={`${from + n}:${s.title}`} s={s} front={s.state === "running" || from + n === front} live={live} />
         ))}
       </ul>
       {left > 0 && <p className="progress-more">{left} more to go</p>}
@@ -71,35 +66,64 @@ export function Progress({ steps: list, live }: { steps: PlanStep[]; live: boole
   );
 }
 
-// What this browser keeps of the card over the composer: each chat's own open or folded, and your last choice in any.
-const keptOpen = (): { last?: boolean; chats?: Record<string, boolean> } => JSON.parse(localStorage.progressOpen ?? "{}");
-
-// The list over the composer, under a line that folds it to the step in front. The count and the chevron keep their
-// place in both. A chat opens it as you left it there, else as you last had it anywhere, as claude.ai does with its
-// session panel's sections; before any click it starts folded on a phone, where the list "blocks the view" (the user,
-// 29 Nov), and open wider.
-export function ProgressFoot({ session, steps, live }: { session: string; steps: PlanStep[]; live: boolean }) {
-  const [open, setOpen] = useState<boolean>(() => {
-    const kept = keptOpen();
-    return kept.chats?.[session] ?? kept.last ?? !matchMedia("(max-width: 640px)").matches;
-  });
-  const toggle = () => {
-    localStorage.progressOpen = JSON.stringify({ last: !open, chats: { ...keptOpen().chats, [session]: !open } });
-    setOpen(!open);
-  };
-  const front = steps.find((s) => s.state === "running") ?? steps.find((s) => !isDone(s));
+function Step({ s, front, live, tip }: { s: PlanStep; front: boolean; live: boolean; tip?: string }) {
   return (
-    <div className={`progress-foot${open ? " open" : ""}`}>
-      <button type="button" className="progress-fold" aria-expanded={open} title={open ? "Fold to the step in front" : "Show every step"}
-        onClick={toggle}>
-        {open || !front
-          ? <span className="progress-words">Progress</span>
-          : <><Mark s={front} live={live} /><span className="progress-words">{front.title}</span></>}
-        <span className="progress-count">{doneOf(steps)} of {steps.length}</span>
-        <span className="progress-chevron">{CHEVRON}</span>
-      </button>
-      {open && <Progress steps={steps} live={live} />}
-    </div>
+    <li className="progress-step" data-state={s.state} data-front={front || undefined} title={tip}>
+      <Mark s={s} live={live} />
+      <span className="progress-words">{s.title}</span>
+      <span className="sr-only">, {isDone(s) ? "done" : s.state === "running" ? "in progress" : "not done"}</span>
+    </li>
+  );
+}
+
+const TOUCH_IDLE = 3000;
+
+export function ProgressFoot({ steps, live }: { steps: PlanStep[]; live: boolean }) {
+  const view = useRef<HTMLUListElement>(null);
+  const [reading, setReading] = useState(false);
+  const idle = useRef(0);
+  const drawn = useRef(false);
+  const front = frontOf(steps);
+  const from = Math.max(0, front - 1);
+  const place = useRef((_: ScrollBehavior) => {});
+  place.current = (behavior) => {
+    const list = view.current!;
+    if (!reading) list.scrollTo({ top: (list.children[from] as HTMLElement | undefined)?.offsetTop ?? 0, behavior });
+  };
+  useLayoutEffect(() => {
+    place.current(drawn.current ? "auto" : "instant");
+    drawn.current = true;
+  }, [from, steps.length, reading]);
+  useEffect(() => {
+    const list = view.current!;
+    let hidden = false;
+    const shown = new ResizeObserver(() => {
+      if (hidden && list.clientHeight) place.current("instant");
+      hidden = !list.clientHeight;
+    });
+    shown.observe(list);
+    return () => {
+      shown.disconnect();
+      clearTimeout(idle.current);
+    };
+  }, []);
+  const read = () => {
+    clearTimeout(idle.current);
+    setReading(true);
+  };
+  const touch = () => {
+    read();
+    idle.current = window.setTimeout(() => setReading(false), TOUCH_IDLE);
+  };
+  return (
+    <section className="progress-foot" aria-label="Progress">
+      <ul className="progress-list" ref={view} tabIndex={-1} data-reading={reading || undefined} onWheel={read} onTouchMove={touch}
+        onPointerLeave={(e) => { if (e.pointerType === "mouse") setReading(false); }}>
+        {steps.map((s, n) => (
+          <Step key={`${n}:${s.title}`} s={s} front={s.state === "running" || n === front} live={live} tip={s.title} />
+        ))}
+      </ul>
+    </section>
   );
 }
 

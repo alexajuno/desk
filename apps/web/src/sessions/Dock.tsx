@@ -309,7 +309,7 @@ export const ChatView = observer(function ChatView({ s, runs, own = false }: { s
               </button>
             )}
             {nav === "pill" && <NavPill view={scroller} marks={marks} />}
-            {steps.some((step) => step.state !== "done") && <ProgressFoot session={id} steps={steps} live={s.working} />}
+            {steps.some((step) => step.state !== "done") && <ProgressFoot key={id} steps={steps} live={s.working} />}
             <Running s={s} />
             {here && <LandsCard data={here} inInbox={!docked} />}
             {s.asks.map((a) => <AskCard key={a.id} s={s} ask={a} />)}
