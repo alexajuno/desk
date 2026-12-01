@@ -79,8 +79,7 @@ async function nameOf(main: string): Promise<string> {
   return stack.name;
 }
 
-const GO_ON = "Tick the step you committed as waiting in your steps, and go on to the next step: desk messages you here with " +
-  "the result, at once or after your turn. When you have nothing left to code, end your turn on Waiting on the stack.";
+const TOLD = "desk messages you here with the result, at once or after your turn.";
 
 // The issue's session asks for a check of its worktree's code: the pool runs it now in a free pod, or it waits for one,
 // and the message says which, and why. A check takes the worktree as it stands when it starts, so asking while one waits
@@ -92,8 +91,8 @@ export async function ask(i: Issue, worktree: string): Promise<{ message: string
   const c = await pool<Pooled>("POST", "/checks", { worktree, callback: `http://127.0.0.1:${PORT}/api/issues/${i.slug}/check/result` });
   await sql().query("insert into pool_checks (id, slug, desk, worktree, asked) values ($1, $2, $3, $4, $5) on conflict (id) do nothing", [c.id, i.slug, PORT, worktree, now()]);
   const place = (await line()).filter((x) => x.repo === c.repo && x.started === null).findIndex((x) => x.id === c.id) + 1;
-  if (c.started !== null) return { message: `Checking now: ${c.repo}’s pool runs your worktree’s code in pod ${c.pod}, as it stands, uncommitted files included. ${GO_ON}`, place: 0 };
-  return { message: `Queued, number ${place} in line for ${c.repo}’s pool${c.why ? ` (${c.why})` : ""}: it checks your worktree as it stands when a pod is free. ${GO_ON}`, place };
+  if (c.started !== null) return { message: `Checking now: ${c.repo}’s pool runs your worktree’s code in pod ${c.pod}, as it stands, uncommitted files included. ${TOLD}`, place: 0 };
+  return { message: `Queued, number ${place} in line for ${c.repo}’s pool${c.why ? ` (${c.why})` : ""}: it checks your worktree as it stands when a pod is free. ${TOLD}`, place };
 }
 
 // The pool's line, the checks waiting and running.

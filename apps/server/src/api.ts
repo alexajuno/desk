@@ -14,7 +14,7 @@
 //     GET    /api/sessions/<id>/comments        the threads on its diff lines, each with its comments (comments.ts)
 //     POST   /api/sessions/<id>/comments/<thread>   the session's answer on a thread: body, and resolve with fixed_in once
 //                                                  a commit fixed it
-//     POST   /api/issues/<slug>/start   write its plan, then start its own session in the background
+//     POST   /api/issues/<slug>/start   start its own session in the background
 //     POST   /api/issues/<slug>/test    a test desk for its branch, {"branch": ...}: its address, or its place in line
 //                                       (pool.ts); 8790 keeps running main
 //     DELETE /api/issues/<slug>/test    give it back, or leave the line, handing the desk to the next in line
@@ -257,8 +257,7 @@ export function routes(app: FastifyInstance) {
     return { ...asJson(i, true), ...(closed.length ? { closed } : {}) };
   });
 
-  // One section of the issue's document: Context, Plan, or any other. A session writes its plan here, as Markdown, from
-  // a draft it keeps where it likes: curl -X PUT --data-binary @<draft>.
+  // One section of the issue's document: Context or any other, as Markdown: curl -X PUT --data-binary @<file>.
   app.get("/api/issues/:slug/sections/:name", async (req: SectionReq, reply) => {
     const text = store.section(await loadIssue(req.params.slug), req.params.name);
     if (!text) throw new HttpError(404, `${req.params.slug} has no ## ${req.params.name} section.`);
@@ -338,25 +337,19 @@ export function routes(app: FastifyInstance) {
     }
   });
 
-  // Write the plan, when one comes, into the issue, then start its session on it: the one it already has, told go as the
-  // user would in its chat, or a new one, on the issue.
+  // Start the issue's session: the one it already has, told go as the user would in its chat, or a new one, on the issue.
   app.post("/api/issues/:slug/start", async (req: Req) => {
     const slug = req.params.slug, i = await loadIssue(slug);
-    const body = (req.body ?? {}) as Record<string, unknown>;
-    const plan = str(body.plan), had = chats.sessionOfIssue(slug);
+    const had = chats.sessionOfIssue(slug);
     if (!(i.state === "backlog" || (i.state === "waiting" && !had) || (i.state === "running" && had)))
-      throw new HttpError(409, `${slug} is ${i.state}; only a backlog issue, a waiting one with no session, or one in progress that its session has only planned, can start.`);
-    if (plan.trim()) {
-      store.setSection(i, "Plan", plan);
-      await store.save(i);
-    }
+      throw new HttpError(409, `${slug} is ${i.state}; only a backlog issue, a waiting one with no session, or one in progress with a session, can start.`);
     try {
       if (had) await agents.go(i);
       else await agents.start(i);
     } catch (error) {
       if (error instanceof agents.TrustError)
-        throw new HttpError(409, `Workspace not trusted. The plan is saved; tell the user to open /issue/${slug} and press Trust folder, then start again.`);
-      throw new HttpError(502, `The plan is saved, but the session did not start: ${(error as Error).message}`);
+        throw new HttpError(409, `Workspace not trusted. Tell the user to open /issue/${slug} and press Trust folder, then start again.`);
+      throw new HttpError(502, `The session did not start: ${(error as Error).message}`);
     }
     i.state = "running";
     await store.save(i);
