@@ -10,13 +10,12 @@
 // Each message passes the door (take): an edit, a deletion, a join, a topic change and the user's own message are dropped
 // there and never written. Everything else is, the channels in their sidebar's "non-work" section too since 6 Nov ("just
 // take literally all messages", the user), which until then desk never wrote ("i think currently there are a few
-// channels in work category and DMs, that's all matter", 2 Nov): such a message carries a note saying so. Every message is written, and one in a channel that does not name the user (no @mention, no @here, no
-// handle or first name, not a reply in their thread) is dropped here by code (take, namesUser): other people's talk, which the firewall's
-// Claude read as the user's. The rest is written unjudged, for the firewall's Claude to judge: since 6 Nov a rule
-// pops nothing up by itself ("whatever doesn't need my action or my acknowledge that benefits me, don't let it
-// through"). A DM or group DM from a person, an @mention of the user and a reply in a thread they wrote in carry the
-// rule's name as a note (why), which the judge reads as a hint and then writes over. A thread attached to a chat comes in
-// from any channel, and goes to that chat rather than to a rule or the firewall (the server's notices.ts, add).
+// channels in work category and DMs, that's all matter", 2 Nov): such a message carries a note saying so. A message in a
+// channel that does not name the user (no @mention, no @here, no handle or first name, not a reply in their thread) is
+// kept and never shown, dropped here by code (take, namesUser): other people's talk, which a model read as the user's.
+// The rest waits for the gate (gate.ts). A DM or group DM from a person, an @mention of the user and a reply in a thread
+// they wrote in carry the rule's name as a note, which the gate reads as a hint. A thread attached to a chat comes in
+// from any channel, and goes to that chat rather than to the gate (the server's notices.ts, add).
 //
 // What came while no socket was open, a desk that was down, a socket that closed or one Slack refused, desk reads back
 // (readBack): once a socket opens, and each minute while none does. A login that ended (SignedOut) the Inbox says once
@@ -39,7 +38,7 @@ const WORKSPACE = "https://ownego.slack.com";
 const profile = () => process.env.DESK_CHROME_PROFILE || join(homedir(), ".config/google-chrome/Profile 2"); // as the app's
 const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
 const NON_WORK = "non-work"; // the sidebar section the user keeps their non-work channels in
-const NON_WORK_NOTE = "non-work channel"; // the note beside such a message for the firewall's judge, which reads it as a hint (firewall.ts, shown)
+const NON_WORK_NOTE = "non-work channel"; // the note beside such a message, which the gate reads as a hint (gate.ts, shown)
 const REFRESH = 10 * 60_000; // how often the channels and the sidebar are read again
 const QUIET = 90_000; // a socket that says nothing this long, pings unanswered, is taken as dead
 
@@ -303,11 +302,11 @@ async function textOf(m: Message) {
 // subtype is an edit, a deletion, a join or leave, a topic, purpose or name change, a pin: dropped at the door.
 const KEPT = new Set([undefined, "bot_message", "file_share", "thread_broadcast", "me_message"]);
 
-const UNADDRESSED = "not addressed to you"; // the why of a channel message that does not name the user
+const UNADDRESSED = "not addressed to you"; // the note on a channel message that does not name the user
 
 // Whether a channel message names the user: @here, @channel, @everyone or a user group (Slack's <!here>, <!subteam^…>), the
 // user's handle, or their first name. "giao" is also a Vietnamese word (to hand over), so some messages pass that need not:
-// the judge drops them, as before.
+// the gate drops them.
 function namesUser(raw: string): boolean {
   if (/<!(here|channel|everyone|subteam)/i.test(raw)) return true;
   const handle = login?.handle?.replace(/[^\w]/g, "") ?? "";
@@ -331,10 +330,8 @@ async function take(m: Message): Promise<boolean> {
     : mentioned ? "@you"
     : reply && (await wroteIn(m.channel, m.thread_ts!, m.parent_user_id)) ? "a reply in your thread"
     : null; // a work channel, or an app's DM
-  // A channel message that does not name the user is other people's talk: dropped here by code, kept and hidden, with no
-  // call to the firewall's Claude, which read a bare "c check thử nhá" or "a cho e ké pr này" as the user's (6 Nov, #tib-devs).
-  // What still goes to the judge: a DM, an @mention, a reply in the user's thread, @here / @channel / a user group, and
-  // their name or handle in the text. A thread a chat follows skips this too (notices.ts, add).
+  // A channel message that does not name the user is other people's talk: dropped here by code, with no call to the gate,
+  // whose model read a bare "c check thử nhá" or "a cho e ké pr này" as the user's (6 Nov, #tib-devs).
   const unaddressed = at.kind === "channel" && verdict === null && !namesUser(raw);
   return inbox.add({
     id: `slack:${m.channel}:${m.ts}`,
@@ -472,7 +469,7 @@ export async function myName(): Promise<string> {
 // thread you follow, and its own client moves them with conversations.mark and subscriptions.thread.mark, which take the
 // user's session as they are (tried on 3 Nov: a thread's mark moved onto the one reply desk had shown). A mark only ever
 // moves on, over the messages desk showed you (shown, by their notices' ids) and those that need no reading, your own,
-// an edit or a join, and stops before the first other one, such as one the firewall dropped: Slack still says what you
+// an edit or a join, and stops before the first other one, such as one the gate dropped: Slack still says what you
 // have not read. A channel's own mark moves only over the thread's first message, as a thread row shows no other.
 //
 // A thread's own row (whole) opens on the thread as Slack holds it (messages, above), so there every message up to the

@@ -1,7 +1,7 @@
 // The thread a Slack thread's, DM's or mail thread's Inbox row opens on the right (the server's
-// notices.ts and pages.ts, threadRow): what came in from Slack or Gmail that the firewall let through, now or later
+// notices.ts and pages.ts, threadRow): what came in from Slack or Gmail and passed to you
 // (the desk issue "desk as my notification center", 2 Nov; its row is InboxPage.tsx's ThreadRow). It opens on what's
-// new since you last opened it, under the message that answers, the firewall's line on why it reached you between, and
+// new since you last opened it, under the message that answers, with the line on why a mail reached you between, and
 // folds the rest of the thread into one line that opens it whole (opening; the desk issue "Inbox Slack pane: open on
 // what's new", 16 Nov). A Slack thread is read whole from Slack, your own messages too, with their reactions and files
 // (the server's threads.ts, pane); a mail thread is what desk got of it.
@@ -83,8 +83,6 @@ function sizeOf(bytes: number | null) {
   return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
 }
 
-// The door's whys (the server's notices.ts, RULED), as the line on why it reached you says them.
-const RULED: Record<string, string> = { "a DM": "a DM to you", "a group DM": "a group DM with you", "@you": "it mentions you", "a reply in your thread": "a reply in your thread" };
 
 const SMILE = <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><circle cx="8" cy="8" r="5.75" /><path d="M5.75 9.5c.5.8 1.3 1.25 2.25 1.25s1.75-.45 2.25-1.25" /><path d="M6 6.5h.01M10 6.5h.01" strokeWidth="1.8" /></svg>;
 // The chat icon of desk's sidebar (ui/icons.tsx, chat), on Ask Claude
@@ -310,7 +308,8 @@ function ThreadBody({ row, page: { data, reload }, seen }: { row: InboxRow; page
     runInAction(() => bar.set(mine));
     return () => runInAction(() => { if (bar.get() === mine) bar.set(null); });
   }, [row.slug, kind, out, app]);
-  // Why it reached you: its newest ask that needs you, though a later reply came after it, else its newest message's
+  // Why it reached you, where its judge said (a mail, not a Slack message): its newest ask that needs you, though a later
+  // reply came after it, else its newest message's
   const judged = [...all].reverse().find((n) => n.verdict === "now") ?? [...all].reverse().find((n) => n.verdict === "later");
   if (!last || !open) return <div className="thread-view" />;
   const from = all.findIndex((n) => n.id === open.first); // gone from the thread, it shows whole
@@ -329,7 +328,6 @@ function ThreadBody({ row, page: { data, reload }, seen }: { row: InboxRow; page
   };
   // A reply in a thread of a DM's, among the DM's own messages, says so; a channel's thread is all one thread
   const dm = row.slug.split(":").length === 2;
-  const why = judged ? RULED[judged.why] ?? judged.why : "";
   const reactionsOf = (n: Message) => clicked.get(n.id) ?? n.reactions;
   // Yours on the message, added or taken back: on Slack's pill, its quick bar and its picker alike
   const react = async (n: Message, name: string, image?: string) => {
@@ -355,11 +353,11 @@ function ThreadBody({ row, page: { data, reload }, seen }: { row: InboxRow; page
                 <div className="thread-fold"><button type="button" title="Show the whole thread" onClick={unfold}>
                   {folded} earlier message{folded === 1 ? "" : "s"}</button></div>
               )}
-              {judged && n.id === whyAt && (
+              {judged?.why && n.id === whyAt && (
                 <div className="thread-why">
                   <span className="why-tag">{judged.verdict === "now" ? "Now" : "Later"}</span>
-                  <span className="why-text">{why || (judged.verdict === "now" ? "needs you" : "can wait")}</span>
-                  <span className="why-by">{RULED[judged.why] ? "by rule" : "by Claude"}</span>
+                  <span className="why-text">{judged.why}</span>
+                  <span className="why-by">by Claude</span>
                 </div>
               )}
               <div className="thread-msg">

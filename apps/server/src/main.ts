@@ -70,7 +70,7 @@ if (CONNECT) {
     return ids;
   });
   jira.start(); // and the Jira tickets a chat follows, read each minute
-  firewall.start(); // and Claude judges what no rule settled, each minute
+  firewall.start(); // and Claude judges the mail, each minute
 }
 
 let stopping = false;

@@ -1,11 +1,12 @@
-// What comes in from Slack and Gmail, each message or mail a notice, with the firewall's verdict on it: now (it pops
-// up), later (it waits in the Inbox, unread) or dropped. desk is the user's notification center: "a layer in desk handles
-// noti filtering, that only when sth worth notified about that it pops up and carry it on with me" (the user, 2 Nov;
-// the desk issue "desk as my notification center"). The connectors write a notice as it comes, the firewall judges it,
-// and the Inbox shows one row per thread holding a notice now or later (pages.ts, threadRow), or, for a thread a chat
-// follows, its newest such notice on the chat's row (withNews).
+// What comes in from Slack and Gmail, each message or mail a notice with a verdict: now (it pops up), later (it waits in
+// the Inbox, unread) or dropped. desk is the user's notification center: "a layer in desk handles noti filtering, that
+// only when sth worth notified about that it pops up and carry it on with me" (the user, 2 Nov; the desk issue "desk as
+// my notification center"). The connectors write a notice as it comes. A mail the firewall judges (firewall.ts); a Slack
+// message its extension's gate passes, as now, or drops (extensions/slack). The Inbox shows one row per thread holding a
+// notice now or later (pages.ts, threadRow), or, for a thread a chat follows, its newest such notice on the chat's row
+// (withNews).
 //
-// A thread a chat follows skips the firewall: its notice goes to that chat, which judges it knowing the issue, as now,
+// A thread a chat follows skips both: its notice goes to that chat, which judges it knowing the issue, as now,
 // later or noted (nothing for the user), once desk wakes it with the thread's new messages (wakes.ts).
 //
 // What a rule drops at the door (an edit, a join, a reaction, a non-work channel's but an @you) is never written. Every
@@ -63,9 +64,6 @@ export async function judge(id: string, verdict: Verdict, why: string) {
   judged();
 }
 
-// The whys slack.ts's door writes on what a rule lets through as now: the Inbox's line shows such a message's own text.
-export const RULED = new Set(["a DM", "a group DM", "@you", "a reply in your thread"]);
-
 // The notices the Inbox shows: now or later, a mail as a Slack message, and a dropped one never. Until 3 Nov a mail
 // judged later waited for the 08:00 report (bin/mail-daily), up to a day: "later in inbox but no popup is good enough"
 // (the user, 3 Nov, of a YC co-founder invite that came at 10:53). Only now pops up (store/inbox.ts).
@@ -90,9 +88,10 @@ export async function newest(source: Notice["source"]): Promise<number | null> {
   return r.rows[0]?.at == null ? null : Number(r.rows[0].at);
 }
 
-// The notices the firewall has yet to judge, oldest first: those of a thread a chat follows are the chat's.
-export async function unjudged(): Promise<Notice[]> {
-  return (await sql().query<Record<string, unknown>>("select * from notices where verdict is null and chat is null order by at")).rows.map(asNotice);
+// One source's notices yet to be judged, mail's by the firewall and Slack's by its extension's gate, oldest first: those
+// of a thread a chat follows are the chat's.
+export async function unjudged(source: Notice["source"]): Promise<Notice[]> {
+  return (await sql().query<Record<string, unknown>>("select * from notices where source = $1 and verdict is null and chat is null order by at", [source])).rows.map(asNotice);
 }
 
 // The notices waiting to wake the chat following their thread, oldest first.

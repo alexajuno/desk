@@ -59,8 +59,20 @@ export interface InboxMessage {
   dropped?: boolean; // kept, never shown
 }
 
+// A message added with no verdict yet, which the extension decides: one of a thread a chat follows is the chat's instead.
+export interface InboxWaiting {
+  id: string;
+  place: string;
+  who: string;
+  text: string;
+  at: number;
+  note: string;
+}
+
 export interface InboxSource {
   add(message: InboxMessage): Promise<boolean>; // true when new
+  waiting(): Promise<InboxWaiting[]>; // oldest first
+  decide(id: string, passes: boolean): Promise<void>; // one that passes pops up; one that does not is never shown
   followed(): string[]; // the threads attached to a chat, which the extension reads from anywhere
   loginEnded(why: string): Promise<void>; // the Inbox says so, once
   loginHolds(): Promise<void>;
@@ -84,6 +96,12 @@ export function register(owner: string, id: SourceId, provider: InboxProvider): 
     async add({ note, dropped, ...message }) {
       if (!on()) return false;
       return notices.add({ ...message, source: id, verdict: dropped ? "dropped" : null, why: note ?? "" });
+    },
+    async waiting() {
+      return on() ? (await notices.unjudged(id)).map(({ id, place, who, text, at, why }) => ({ id, place, who, text, at, note: why })) : [];
+    },
+    async decide(message, passes) {
+      if (on() && message.startsWith(`${id}:`)) await notices.judge(message, passes ? "now" : "dropped", "");
     },
     followed: () => [...chats.attached()].filter((t) => t.startsWith(`${id}:`)),
     async loginEnded(why) { if (on()) await logins.end(id, why); },

@@ -238,8 +238,8 @@ export async function notifications(given: Map<string, Issue>, keep = ""): Promi
 }
 
 // A Slack thread's, DM's or mail thread's row, from its newest notice the Inbox shows (notices.ts): its place as the
-// title, as Linear's row names the issue, a DM by its sender and a mail by its subject; then who wrote, and what it needs
-// from you as the firewall's Claude put it, or the message itself where a rule let it through ("a DM" says nothing).
+// title, as Linear's row names the issue, a DM by its sender and a mail by its subject; then who wrote, and the message
+// itself, or for a mail what it needs from you as the firewall put it.
 // Its why is the notice's verdict, now or later, which the app's pop-up reads (store/inbox.ts). Opening it reads it,
 // as any row; it leaves the Inbox once its notices are pruned (notices.ts, KEEP_DAYS).
 //
@@ -253,12 +253,12 @@ function threadRow(n: notices.Notice): inbox.Want {
   };
 }
 
-// What a thread's newest message needs from you, as the firewall's Claude put it, or the message itself where a rule let
-// it through: a mail's body, not its subject.
+// What a notice's row says of it: why the one who judged it said it reaches you (the firewall of a mail, the chat
+// following its thread), else the message itself, a mail's body rather than its subject.
 function whatOf(n: notices.Notice) {
   const [first, ...rest] = n.text.split("\n");
   const said = (n.source === "mail" ? rest.join(" ") : first).trim() || first;
-  return n.why && !notices.RULED.has(n.why) ? n.why : said;
+  return n.why || said;
 }
 
 // A chat's row, which for desk's agent chat is its issue's, carrying the newest message of the threads it follows,

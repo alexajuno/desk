@@ -82,7 +82,7 @@ export async function startChat(thread: string, text: string): Promise<chats.Cha
   const newest = shown[shown.length - 1];
   const judged = [...shown].reverse().find((n) => n.verdict === "now") ?? [...shown].reverse().find((n) => n.verdict === "later");
   const message = fill(ON_THREAD, {
-    text: text.trim(), id: thread, kind: kindOf(newest), verdict: judged?.verdict ?? "later", why: judged?.why || "no reason given",
+    text: text.trim(), id: thread, kind: kindOf(newest), judged: judged?.why ? `, as ${judged.verdict}: ${judged.why}` : "", // a Slack message has no why
     where: WHERE[newest.source], link: newest.link || "none kept", thread: asText(await whole(thread)),
   });
   return chats.onThread(thread, titleOf(newest), message);

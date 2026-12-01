@@ -381,7 +381,7 @@ export async function create(): Promise<FastifyInstance> {
     const thread = await threadOf(req, false);
     try {
       const chat = await chats.letGo(req.params.id, thread);
-      return { thread, follows: chat.threads ?? [], says: `This chat no longer follows ${thread}: its next message goes through desk’s firewall to a row of its own.` };
+      return { thread, follows: chat.threads ?? [], says: `This chat no longer follows ${thread}: its next message is judged for a row of its own.` };
     } catch (error) {
       if (error instanceof chats.NotFollowed) throw new HttpError(404, error.message);
       throw error;
