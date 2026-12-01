@@ -1,7 +1,7 @@
 // The firewall: the mail that came in unjudged, judged by Claude once a minute as now (it pops up), later (it waits) or
 // dropped (an ordinary mail: kept, never shown). "a layer in desk handles noti filtering, that only when sth worth
 // notified about that it pops up and carry it on with me" (the user, 2 Nov; the desk issue "desk as my notification
-// center"). Slack's messages pass a gate of their own (extensions/slack).
+// center"). Slack's messages are not judged (notices.ts).
 //
 // Mail is judged as ~/projects/automations/bin/mail-daily judges it, with the same ordinary topics, the secretary's
 // (~/.claude/agents/secretary.md, "## Ordinary topics"; muse's copy until it left on 19 Nov), read again on each call so that a topic the

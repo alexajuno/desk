@@ -8,14 +8,12 @@
 //   3. It opens Slack's own socket, rtm.connect, with the cookie, and Slack pushes each new message as it comes.
 //
 // Each message passes the door (take): an edit, a deletion, a join, a topic change and the user's own message are dropped
-// there and never written. Everything else is, the channels in their sidebar's "non-work" section too since 6 Nov ("just
-// take literally all messages", the user), which until then desk never wrote ("i think currently there are a few
-// channels in work category and DMs, that's all matter", 2 Nov): such a message carries a note saying so. A message in a
-// channel that does not name the user (no @mention, no @here, no handle or first name, not a reply in their thread) is
-// kept and never shown, dropped here by code (take, namesUser): other people's talk, which a model read as the user's.
-// The rest waits for the gate (gate.ts). A DM or group DM from a person, an @mention of the user and a reply in a thread
-// they wrote in carry the rule's name as a note, which the gate reads as a hint. A thread attached to a chat comes in
-// from any channel, and goes to that chat rather than to the gate (the server's notices.ts, add).
+// there and never written. Everything else is, from every channel ("just take literally all messages", the user, 6 Nov).
+// A message in a channel that does not name the user (no @mention, no @here, no handle or first name, not a reply in
+// their thread) is kept and never shown, dropped by code (take, namesUser): other people's talk. The rest waits in the
+// Inbox with no pop-up, no model reading it: "maye just remove the gate altogether. i'll handle the noti in slack app
+// insetad" (the user, 1 Dec). A thread attached to a chat comes in from any channel, and goes to that chat (the server's
+// notices.ts, add).
 //
 // What came while no socket was open, a desk that was down, a socket that closed or one Slack refused, desk reads back
 // (readBack): once a socket opens, and each minute while none does. A login that ended (SignedOut) the Inbox says once
@@ -37,9 +35,7 @@ import { WebSocket } from "ws";
 const WORKSPACE = "https://ownego.slack.com";
 const profile = () => process.env.DESK_CHROME_PROFILE || join(homedir(), ".config/google-chrome/Profile 2"); // as the app's
 const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
-const NON_WORK = "non-work"; // the sidebar section the user keeps their non-work channels in
-const NON_WORK_NOTE = "non-work channel"; // the note beside such a message, which the gate reads as a hint (gate.ts, shown)
-const REFRESH = 10 * 60_000; // how often the channels and the sidebar are read again
+const REFRESH = 10 * 60_000; // how often the channels are read again
 const QUIET = 90_000; // a socket that says nothing this long, pings unanswered, is taken as dead
 
 // What Slack sends for a message, the parts desk reads.
@@ -74,7 +70,6 @@ interface SlackFile {
 interface Place {
   kind: "dm" | "group" | "channel";
   name: string; // #imagenhub, DM, group DM with a, b
-  nonWork: boolean;
 }
 
 // The login ended: the cookie is gone, or Slack no longer takes it.
@@ -184,38 +179,36 @@ async function call(method: string, params: Record<string, string> = {}): Promis
   throw new Error(`${method}: ${answer.error}`);
 }
 
-// ---- Where a message is: the user's channels and group DMs, and the sidebar's non-work section
+// ---- Where a message is: the user's channels and group DMs
 
 async function loadPlaces() {
-  const sections = (await call("users.channelSections.list")).channel_sections as { name?: string; channel_ids_page?: { channel_ids?: string[] } }[];
-  const nonWork = new Set(sections.find((s) => s.name?.trim().toLowerCase() === NON_WORK)?.channel_ids_page?.channel_ids ?? []);
   const next = new Map<string, Place>();
   let cursor = "";
   do {
     const r = await call("users.conversations", { types: "public_channel,private_channel,mpim", exclude_archived: "true", limit: "500", cursor });
-    for (const c of r.channels) next.set(c.id, placeOf(c, nonWork.has(c.id)));
+    for (const c of r.channels) next.set(c.id, placeOf(c));
     cursor = r.response_metadata?.next_cursor || "";
   } while (cursor);
   places = next;
   wrote = new Map();
 }
 
-function placeOf(c: Record<string, any>, nonWork: boolean): Place {
-  if (c.is_im) return { kind: "dm", name: "DM", nonWork };
+function placeOf(c: Record<string, any>): Place {
+  if (c.is_im) return { kind: "dm", name: "DM" };
   if (c.is_mpim) {
     // mpdm-giaolh--minhnt--chinhdt-1: the people in it, the user left out
     const who = String(c.name).replace(/^mpdm-/, "").replace(/-\d+$/, "").split("--").filter((h) => h !== login?.handle);
-    return { kind: "group", name: `group DM with ${who.join(", ")}`, nonWork };
+    return { kind: "group", name: `group DM with ${who.join(", ")}` };
   }
-  return { kind: "channel", name: `#${c.name}`, nonWork };
+  return { kind: "channel", name: `#${c.name}` };
 }
 
 async function place(channel: string): Promise<Place> {
-  if (channel.startsWith("D")) return { kind: "dm", name: "DM", nonWork: false };
+  if (channel.startsWith("D")) return { kind: "dm", name: "DM" };
   const known = places.get(channel);
   if (known) return known;
-  // A channel joined or a group DM started since the last read: in no section yet, so not non-work
-  const found = placeOf((await call("conversations.info", { channel })).channel, false);
+  // A channel joined or a group DM started since the last read
+  const found = placeOf((await call("conversations.info", { channel })).channel);
   places.set(channel, found);
   return found;
 }
@@ -228,7 +221,7 @@ export async function channelOf(channel: string): Promise<{ kind: Place["kind"];
   const known = places.get(channel);
   if (known) return { kind: known.kind, member: true };
   const c = (await call("conversations.info", { channel })).channel;
-  return { kind: placeOf(c, false).kind, member: Boolean(c.is_member) };
+  return { kind: placeOf(c).kind, member: Boolean(c.is_member) };
 }
 
 async function nameOf(user: string) {
@@ -302,11 +295,8 @@ async function textOf(m: Message) {
 // subtype is an edit, a deletion, a join or leave, a topic, purpose or name change, a pin: dropped at the door.
 const KEPT = new Set([undefined, "bot_message", "file_share", "thread_broadcast", "me_message"]);
 
-const UNADDRESSED = "not addressed to you"; // the note on a channel message that does not name the user
-
 // Whether a channel message names the user: @here, @channel, @everyone or a user group (Slack's <!here>, <!subteam^…>), the
-// user's handle, or their first name. "giao" is also a Vietnamese word (to hand over), so some messages pass that need not:
-// the gate drops them.
+// user's handle, or their first name. "giao" is also a Vietnamese word (to hand over), so some messages show that need not.
 function namesUser(raw: string): boolean {
   if (/<!(here|channel|everyone|subteam)/i.test(raw)) return true;
   const handle = login?.handle?.replace(/[^\w]/g, "") ?? "";
@@ -324,15 +314,9 @@ async function take(m: Message): Promise<boolean> {
   const at = await place(m.channel);
   const thread = at.kind === "channel" ? `slack:${m.channel}:${m.thread_ts ?? m.ts}` : `slack:${m.channel}`;
   const app = fromApp(m), raw = rawOf(m), mentioned = raw.includes(`<@${login.me}>`);
-  const verdict =
-    !app && at.kind === "dm" ? "a DM"
-    : !app && at.kind === "group" ? "a group DM"
-    : mentioned ? "@you"
-    : reply && (await wroteIn(m.channel, m.thread_ts!, m.parent_user_id)) ? "a reply in your thread"
-    : null; // a work channel, or an app's DM
-  // A channel message that does not name the user is other people's talk: dropped here by code, with no call to the gate,
-  // whose model read a bare "c check thử nhá" or "a cho e ké pr này" as the user's (6 Nov, #tib-devs).
-  const unaddressed = at.kind === "channel" && verdict === null && !namesUser(raw);
+  // A channel message that does not name the user is other people's talk
+  const unaddressed = at.kind === "channel" && !mentioned && !namesUser(raw)
+    && !(reply && (await wroteIn(m.channel, m.thread_ts!, m.parent_user_id)));
   return inbox.add({
     id: `slack:${m.channel}:${m.ts}`,
     thread,
@@ -342,7 +326,6 @@ async function take(m: Message): Promise<boolean> {
     link: linkOf(m),
     at: Number(m.ts),
     dropped: unaddressed,
-    note: unaddressed ? UNADDRESSED : verdict ?? (at.nonWork ? NON_WORK_NOTE : ""),
   });
 }
 
@@ -362,7 +345,7 @@ async function read(id: string): Promise<Message[]> {
 
 const whoOf = async (m: Message) => (m.user === login!.me ? "you" : fromApp(m) ? await appOf(m) : await nameOf(m.user ?? ""));
 
-// The thread for a chat on its Inbox row and the gate (the server's threads.ts, whole): who wrote each message, the
+// The thread for a chat on its Inbox row (the server's threads.ts, whole): who wrote each message, the
 // user as "you", and its words with its files named.
 export async function thread(id: string): Promise<{ who: string; at: number; text: string }[]> {
   return Promise.all((await read(id)).map(async (m) => ({ who: await whoOf(m), at: Number(m.ts), text: await textOf(m) })));
@@ -469,7 +452,7 @@ export async function myName(): Promise<string> {
 // thread you follow, and its own client moves them with conversations.mark and subscriptions.thread.mark, which take the
 // user's session as they are (tried on 3 Nov: a thread's mark moved onto the one reply desk had shown). A mark only ever
 // moves on, over the messages desk showed you (shown, by their notices' ids) and those that need no reading, your own,
-// an edit or a join, and stops before the first other one, such as one the gate dropped: Slack still says what you
+// an edit or a join, and stops before the first other one, such as one desk dropped: Slack still says what you
 // have not read. A channel's own mark moves only over the thread's first message, as a thread row shows no other.
 //
 // A thread's own row (whole) opens on the thread as Slack holds it (messages, above), so there every message up to the
@@ -550,7 +533,7 @@ function readBack(): Promise<number> {
       const followed = (await call("subscriptions.thread.getView", { limit: "50" })).threads as { root_msg?: Message & { latest_reply?: string } }[];
       const read = new Set<string>();
       for (const { root_msg: root } of followed ?? []) {
-        if (!root?.channel || !(Number(root.latest_reply) > Number(from))) continue; // a non-work one's: the door keeps an @you
+        if (!root?.channel || !(Number(root.latest_reply) > Number(from))) continue;
         const r = await call("conversations.replies", { channel: root.channel, ts: root.thread_ts ?? root.ts, oldest: from, limit: "200" });
         read.add(`slack:${root.channel}:${root.thread_ts ?? root.ts}`);
         for (const m of r.messages as Message[]) if (m.ts !== root.ts && (await take_(m, root.channel))) written++;
@@ -607,7 +590,7 @@ async function session(on: () => boolean) {
         live = true;
         polled = false;
         const channels = [...places.values()].filter((p) => p.kind === "channel");
-        console.log(`slack: connected as ${login?.handle}, ${channels.filter((p) => !p.nonWork).length} work channels and ${channels.filter((p) => p.nonWork).length} non-work`);
+        console.log(`slack: connected as ${login?.handle}, ${channels.length} channels`);
         void readBack().then((n) => { if (n) console.log(`slack: read back ${n} that came while desk was not listening`); },
           (e) => console.error(`slack: reading back, ${e.message}`));
       }

@@ -2,14 +2,14 @@
 // the Inbox, unread) or dropped. desk is the user's notification center: "a layer in desk handles noti filtering, that
 // only when sth worth notified about that it pops up and carry it on with me" (the user, 2 Nov; the desk issue "desk as
 // my notification center"). The connectors write a notice as it comes. A mail the firewall judges (firewall.ts); a Slack
-// message its extension's gate passes, as now, or drops (extensions/slack). The Inbox shows one row per thread holding a
+// message is later as it comes, or dropped at its door, so desk never pops one up (extensions/slack). The Inbox shows one row per thread holding a
 // notice now or later (pages.ts, threadRow), or, for a thread a chat follows, its newest such notice on the chat's row
 // (withNews).
 //
-// A thread a chat follows skips both: its notice goes to that chat, which judges it knowing the issue, as now,
+// A thread a chat follows skips that: its notice goes to that chat, which judges it knowing the issue, as now,
 // later or noted (nothing for the user), once desk wakes it with the thread's new messages (wakes.ts).
 //
-// What a rule drops at the door (an edit, a join, a reaction, a non-work channel's but an @you) is never written. Every
+// What a rule drops at the door (an edit, a join, a reaction) is never written. Every
 // mail is, the ordinary ones too, since bin/mail-daily lists each mail of the day with its topic. A notice is kept
 // KEEP_DAYS, enough for bin/mail-daily after a few days off. The app holds the Inbox's rows, not these: it asks for a thread's notices
 // when one is opened.
@@ -88,8 +88,7 @@ export async function newest(source: Notice["source"]): Promise<number | null> {
   return r.rows[0]?.at == null ? null : Number(r.rows[0].at);
 }
 
-// One source's notices yet to be judged, mail's by the firewall and Slack's by its extension's gate, oldest first: those
-// of a thread a chat follows are the chat's.
+// One source's notices yet to be judged, oldest first: those of a thread a chat follows are the chat's.
 export async function unjudged(source: Notice["source"]): Promise<Notice[]> {
   return (await sql().query<Record<string, unknown>>("select * from notices where source = $1 and verdict is null and chat is null order by at", [source])).rows.map(asNotice);
 }
@@ -104,10 +103,12 @@ export async function carried(ids: string[], wake: string) {
   await sql().query("update notices set wake = $2 where id = any($1)", [ids, wake]);
 }
 
-// The notices back to their source's own judge, as their chat no longer follows their thread.
+// The notices a chat no longer follows: mail back to the firewall, a Slack message to the Inbox.
 export async function toFirewall(ids: string[]) {
   // A Jira or GitHub notice has no Inbox row to go to (desk takes only what a chat follows): it is dropped
-  await sql().query("update notices set chat = null, verdict = case when source in ('jira', 'github') then 'dropped' else verdict end where id = any($1) and wake is null", [ids]);
+  await sql().query(`update notices set chat = null, verdict = case when source in ('jira', 'github') then 'dropped'
+    when source = 'slack' then 'later' else verdict end where id = any($1) and wake is null`, [ids]);
+  judged();
 }
 
 // The chat's verdict on the notices a wake carried, again each time it changes its mind.

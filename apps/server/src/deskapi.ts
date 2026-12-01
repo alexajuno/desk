@@ -7,4 +7,4 @@ export {
   Disposable, ExtensionMode, QuickPickItemKind, StatusBarAlignment, StatusBarItem, ThemeColor,
   type ExtensionContext, type Memento, type QuickPickItem,
 } from "./extensions.ts";
-export type { InboxMessage, InboxProvider, InboxSource, InboxWaiting, Reaction, Said, Shown } from "./sources.ts";
+export type { InboxMessage, InboxProvider, InboxSource, Reaction, Said, Shown } from "./sources.ts";

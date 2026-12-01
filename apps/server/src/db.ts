@@ -403,6 +403,8 @@ export async function open(): Promise<Db> {
     where cwd is null and session in (select session from session_folders)`); // where its chat runs (chats.ts, runsIn)
   // How far Slack was heard, now the Slack extension's own state (extensions.ts, memento).
   opened.exec("update or ignore meta set name = 'extension slack heard' where name = 'slack heard'");
+  // A Slack message left unjudged by the gate that was, which nothing would show
+  opened.exec("update notices set verdict = 'later' where source = 'slack' and verdict is null and chat is null");
   opened.exec(triggers(opened));
   opened.exec("delete from changed;"); // what a write cut short by a crash noted
   db = opened;
