@@ -1,9 +1,7 @@
 // The search, one box for everything over the page you are on, and Linear's Cmd K: what you can do beside what you can
 // find (actions.tsx), opened by / or Ctrl K. The O menus' box (frame/open.tsx, desk.css's .menu.command), 720px wide,
 // 13% down the window, with no dimming. One list, with no tab per kind ("omnibox should be leaner: it has no tab to
-// select", the user, 17 Nov): the actions first, then a group per kind, Chats first, each its best 5 under its heading;
-// before anything is typed, New chat and New issue over the chats that are live, or on an issue or a chat, its own
-// actions alone, under its chip. The server finds every kind but the settings (pages.ts, searchPage), which the app
+// select", the user, 17 Nov). The server finds every kind but the settings (pages.ts, searchPage), which the app
 // finds itself (settings.ts). The arrows move, Enter opens the thing where it lives or runs the action, and Esc or a
 // click outside closes the box, leaving you where you were. A filter is typed into the bar as key:value, state:done, by
 // the names each kind keeps its fields under (the server's fields.ts); Space or Enter at its end turns it into a chip at
@@ -26,7 +24,8 @@ import { GLYPH, Ring, StateIcon } from "../ui/icons";
 import { closeMenu } from "../ui/menu";
 import { catchKeys, takeCaught } from "./catcher";
 import { catalog, findChats } from "./chats";
-import { findSettings } from "./settings";
+import { picks } from "./picks";
+import { escape, findSettings } from "./settings";
 import { appActions, matching, subjectActions, subjectNow, type Action, type Subject } from "./actions";
 
 type Kind = "chats" | "issues" | "settings";
@@ -57,6 +56,51 @@ interface Hit {
   path?: string; // where a setting opens
 }
 interface Group { kind: Kind; count: number; hits: Hit[] }
+interface Section { key: string; heading?: string; count?: string; hits: Hit[] }
+
+const actionRow = (a: Action, title = a.label): Hit => ({ kind: "action", key: `action:${a.id}`, title, snippet: "", act: a });
+
+function commandSections(needle: string, subject: Subject | null): Section[] {
+  const actions = [...subjectActions(subject), ...appActions()];
+  const settings = findSettings(needle, false, true).hits;
+  if (needle) {
+    const found = [
+      ...matching(actions, needle, true).map((m) => ({ score: m.score, hit: actionRow(m.action) })),
+      ...settings.map((hit) => ({ score: hit.score, hit: hit as Hit })),
+    ].sort((a, b) => b.score - a.score);
+    return [{ key: "commands", hits: found.map((f) => f.hit) }];
+  }
+  const own = subject?.kind === "issue" ? "Issue" : "Chat";
+  const grouped = new Map<string, Hit[]>();
+  for (const a of actions) {
+    const group = a.group ?? own;
+    grouped.set(group, [...(grouped.get(group) ?? []), actionRow(a, a.short)]);
+  }
+  return [
+    ...[...grouped].map(([heading, hits]) => ({ key: heading, heading, hits })),
+    { key: "settings", heading: "Settings", hits: settings },
+  ];
+}
+
+function remembered(needle: string, commands: boolean, subject: Subject | null, listed: Hit[]): Hit | undefined {
+  for (const key of picks.last(needle, commands)) {
+    const there = listed.find((h) => h.key === key);
+    if (there) return there;
+    if (key.startsWith("action:")) {
+      const a = [...subjectActions(subject), ...appActions()].find((x) => `action:${x.id}` === key);
+      if (a) return actionRow(a);
+    } else if (key.startsWith("setting/")) {
+      const hit = findSettings("", false).hits.find((h) => h.key === key);
+      if (hit) return hit;
+    } else if (key.startsWith("chat/")) {
+      const row = catalog.rows.find((c) => `chat/${c.id}` === key);
+      if (row) return findChats([row], needle, 1).hits[0] ?? findChats([row], "", 1).hits[0];
+    } else {
+      const issue = issues.bySlug.get(key);
+      if (issue) return { kind: "issue", key, title: escape(issue.title), snippet: "", issue };
+    }
+  }
+}
 
 // Each kind's fields, as the server's fields.ts names them, asked for as the box opens (step 2.1): which key:value
 // turns into a chip, and the labels and icons its values show.
@@ -255,7 +299,9 @@ const SearchView = observer(function SearchView() {
   // A key:value whose key some kind has is a filter; any other, as a link's http:, is a word.
   const isFilter = (text: string) => { const f = filterOf(text); return !!f && !!fieldOf(fields, "", f.key); };
   const typed = query.split(/\s+/).filter(Boolean);
-  const words = typed.filter((t) => !isFilter(t)).join(" "), filtered = chips.length > 0 || typed.some(isFilter);
+  const commands = !chips.length && query.startsWith(">");
+  const words = commands ? query.slice(1).trim() : typed.filter((t) => !isFilter(t)).join(" ");
+  const filtered = !commands && (chips.length > 0 || typed.some(isFilter));
 
   useEffect(() => {
     fetch("/api/page/search/fields").then((res) => res.json()).then((f: Fields) => { known = f; setFields(f); });
@@ -263,6 +309,7 @@ const SearchView = observer(function SearchView() {
 
   useEffect(() => {
     void catalog.load();
+    void picks.load();
     visit = { opened: performance.now(), keys: 0, serverMs: null, query: "", tab: "", picked: {} };
     return tellVisit;
   }, []);
@@ -275,12 +322,13 @@ const SearchView = observer(function SearchView() {
   }
 
   // Chats, in Chats and All with no filter, since the browser holds no chat's fields.
-  const local = !filtered && (tab === "chats" || !tab);
+  const local = !commands && !filtered && (tab === "chats" || !tab);
 
   // The server is asked once the keys stop, and an older question is called off: each one it takes while typing queued
   // behind the last, on one thread, so the last key's answer took 0.3 to 2.4 s in a real browser (5 Nov). Chats wait
   // longest, since their titles are already listed.
   useEffect(() => {
+    if (commands) return;
     const off = new AbortController();
     const timer = setTimeout(() => {
       const asked = performance.now();
@@ -292,7 +340,7 @@ const SearchView = observer(function SearchView() {
         .catch((error) => { if (error.name !== "AbortError") throw error; });
     }, local ? CHATS_WAIT : /\S/.test(q) ? WAIT : 0);
     return () => { clearTimeout(timer); off.abort(); };
-  }, [q, tab, local]);
+  }, [q, tab, local, commands]);
 
   // Chats' titles found here, then what the server found that they lack, once it answers this search. All holds the best
   // 5 of a kind with words, as the server does.
@@ -313,16 +361,25 @@ const SearchView = observer(function SearchView() {
   }, [titled, answer, answered, words, filtered, tab, limit]);
 
   // Linear's command menu: the subject's actions alone until something is typed; with none, New chat and New issue over
-  // the chats; typed, the actions holding the words, then what was found.
-  const acts = filtered ? [] : words ? matching([...subjectActions(subject), ...appActions()], words).slice(0, ACTIONS)
+  // the chats.
+  const acts = filtered ? [] : words ? matching([...subjectActions(subject), ...appActions()], words).slice(0, ACTIONS).map((m) => m.action)
     : subject ? subjectActions(subject) : appActions().slice(0, 2);
-  const actRows: Hit[] = acts.map((a) => ({ kind: "action", key: `action:${a.id}`, title: a.label, snippet: "", act: a }));
   const shown = subject && !words && !filtered ? [] : (groups ?? []).filter((g) => g.hits.length);
-  const rows = [...actRows, ...shown.flatMap((g) => g.hits)];
+  const found: Section[] = commands ? commandSections(words, subject) : [
+    { key: "actions", hits: acts.map((a) => actionRow(a)) },
+    ...shown.map((g) => ({
+      key: g.kind, heading: KINDS.find((k) => k.kind === g.kind)!.name,
+      count: g.count > g.hits.length ? `${many(g.hits.length)} of ${many(g.count)}` : many(g.count), hits: g.hits,
+    })),
+  ];
+  const top = words && !filtered ? remembered(words, commands, subject, found.flatMap((s) => s.hits)) : undefined;
+  const sections: Section[] = (top ? [{ key: "top", hits: [top] }, ...found.map((s) => ({ ...s, hits: s.hits.filter((h) => h.key !== top.key) }))] : found)
+    .filter((s) => s.hits.length);
+  const rows = sections.flatMap((s) => s.hits);
   const focused = rows.find((h) => h.key === at) ?? rows[0];
 
   // The menu under the caret, unless Esc closed it for this word, and its offer in focus, the first for a new word.
-  const offered = menuAt(query, caret, fields, tab);
+  const offered = commands ? null : menuAt(query, caret, fields, tab);
   const word = offered ? `${offered.start}:${offered.typed}` : "";
   const menu = offered && word !== shut ? offered : null;
   const litAt = menu && lit.at === word ? Math.min(lit.i, menu.offers.length - 1) : 0;
@@ -356,7 +413,7 @@ const SearchView = observer(function SearchView() {
   // Space or Enter at the end of a filter turns it into a chip.
   function chipAt(): boolean {
     const box = input.current, end = box?.selectionStart ?? -1, text = box?.value ?? ""; // the box's own, ahead of a draw
-    if (!box || end !== box.selectionEnd || /^\S/.test(text.slice(end))) return false;
+    if (!box || text.startsWith(">") || end !== box.selectionEnd || /^\S/.test(text.slice(end))) return false;
     return chipOf(text, text.slice(0, end).search(/\S*$/), end);
   }
   // An offer taken, by Tab, Enter among values, or a click: a field's name and colon, typed for its value to follow; a
@@ -453,36 +510,20 @@ const SearchView = observer(function SearchView() {
     }
   });
 
-  const list: ReactNode[] = actRows.map((h) => (
-    <li key={h.key} className={`action${h === focused ? " on" : ""}`} onMouseMove={() => { if (h !== focused) setAt(h.key); }}
-      onMouseDown={(e) => { if (e.button === 0) openHit(h, rows.indexOf(h)); }}>
+  const row = (h: Hit) => (
+    <li key={h.key} className={[h.kind === "action" && "action", h === focused && "on"].filter(Boolean).join(" ") || undefined}
+      onMouseMove={() => { if (h !== focused) setAt(h.key); }} onMouseDown={(e) => { if (e.button === 0) openHit(h, rows.indexOf(h)); }}>
       <span className="ic">{icon(h)}</span>
-      <span className="t">{h.act!.label}</span>
-      {h.act!.hint && <span className="keys">{keysOf(h.act!.hint)}</span>}
+      {h.act ? <span className="t">{h.title}</span> : <span className="t" dangerouslySetInnerHTML={{ __html: h.title }} />}
+      {h.snippet && <span className="m" dangerouslySetInnerHTML={{ __html: h.snippet }} />}
+      {h.act ? h.act.hint && <span className="keys">{keysOf(h.act.hint)}</span> : <span className="w">{where(h)}</span>}
     </li>
-  ));
-  for (const g of shown) {
-    {
-      const name = KINDS.find((k) => k.kind === g.kind)!.name;
-      list.push(
-        <li key={`h-${g.kind}`} className="heading">
-          {name}<span className="all">{g.count > g.hits.length ? `${many(g.hits.length)} of ${many(g.count)}` : many(g.count)}</span>
-        </li>,
-      );
-    }
-    for (const h of g.hits) {
-      list.push(
-        <li key={h.key} className={h === focused ? "on" : undefined} onMouseMove={() => { if (h !== focused) setAt(h.key); }}
-          onMouseDown={(e) => { if (e.button === 0) openHit(h, rows.indexOf(h)); }}>
-          <span className="ic">{icon(h)}</span>
-          <span className="t" dangerouslySetInnerHTML={{ __html: h.title }} />
-          {h.snippet && <span className="m" dangerouslySetInnerHTML={{ __html: h.snippet }} />}
-          <span className="w">{where(h)}</span>
-        </li>,
-      );
-    }
-  }
-  if (groups && !rows.length) list.push(<li key="empty" className="empty">{!answered ? "Searching…" : filtered ? "No results with these filters" : "No results"}</li>);
+  );
+  const list: ReactNode[] = sections.flatMap((s) => [
+    s.heading && <li key={`h-${s.key}`} className="heading">{s.heading}{s.count && <span className="all">{s.count}</span>}</li>,
+    ...s.hits.map(row),
+  ]);
+  if (!rows.length && (commands || groups)) list.push(<li key="empty" className="empty">{!commands && !answered ? "Searching…" : filtered ? "No results with these filters" : "No results"}</li>);
 
   // A chip is red in a kind that has no such field, which searches it as words (step 1.3): Issues have no status.
   const kindName = KINDS.find((k) => k.kind === tab)?.name;
@@ -524,6 +565,9 @@ const SearchView = observer(function SearchView() {
       <ul>{list}</ul>
       <div className="menu-foot">
         <button type="button" onClick={() => { if (focused) openHit(focused, rows.indexOf(focused)); }}><kbd>↵</kbd>Open</button>
+        {!commands && !chips.length && (
+          <button type="button" onClick={() => { retype(`>${query}`, query.length + 1); input.current?.focus(); }}><kbd>&gt;</kbd>Commands</button>
+        )}
       </div>
       {menu && createPortal(
         <div ref={menuEl} className="at-menu s-menu" role="listbox" aria-label={menu.heading} onMouseDown={(e) => e.preventDefault()}>
@@ -544,6 +588,6 @@ const SearchView = observer(function SearchView() {
 });
 
 export const SearchHost = observer(function SearchHost() {
-  useEffect(() => { void catalog.load(); }, []); // so that the first / finds its chats at once
+  useEffect(() => { void catalog.load(); void picks.load(); }, []); // so that the first / finds its chats at once
   return search.open ? createPortal(<SearchView />, document.body) : null;
 });

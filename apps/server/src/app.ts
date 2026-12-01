@@ -333,6 +333,7 @@ export async function create(): Promise<FastifyInstance> {
   app.get("/api/page/agent/:name", async (req: Req) => pages.agentPage(req.params.name));
   app.get("/api/page/search/fields", async () => fields.fields());
   app.post("/api/page/search/log", async (req: Req) => { await searchlog.add(req.body ?? {}); return { ok: true }; });
+  app.get("/api/page/search/picks", async () => ({ picks: await searchlog.picks() }));
   app.get("/api/page/search/log", async (req: Req) => ({ searches: await searchlog.recent(Number(req.query.days) || 7) }));
   app.post("/api/page/slow-open", async (req: Req) => { page(req, "reports a slow open"); live.slowOpen(body(req)); return { ok: true }; });
   app.get("/api/page/search/chats", async () => ({ chats: await sessions.catalog() }));

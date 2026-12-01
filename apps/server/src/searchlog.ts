@@ -32,3 +32,9 @@ export async function recent(days: number) {
   const { rows } = await sql().query<{ at: number }>("select * from search_log where at > $1 order by at desc limit 1000", [Date.now() / 1000 - days * 86400]);
   return rows.map((r) => ({ ...r, at: new Date(r.at * 1000).toISOString() }));
 }
+
+export async function picks() {
+  const { rows } = await sql().query<{ query: string; kind: string; picked: string; at: number }>(
+    "select query, picked_kind as kind, picked, at from search_log where picked is not null and at > $1 order by at", [Date.now() / 1000 - 90 * 86400]);
+  return rows;
+}

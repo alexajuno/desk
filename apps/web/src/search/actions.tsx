@@ -16,9 +16,11 @@ import { ui } from "../store/ui";
 import { datePicker } from "../ui/datepicker";
 import { CHATS_ICON, EXTENSIONS_ICON, fieldIcon, GLYPH, INBOX_ICON, ISSUES_ICON } from "../ui/icons";
 import { openIssue } from "../frame/open";
+import { scoreWords } from "./fuzzy";
+import { picks } from "./picks";
 
 // `also`: the other words it answers to, as Linear's and Raycast's do ("create" finds New issue).
-export interface Action { id: string; icon: ReactNode; label: string; also?: string; hint?: string; run: () => unknown }
+export interface Action { id: string; icon: ReactNode; label: string; also?: string; hint?: string; group?: string; short?: string; run: () => unknown }
 export type Subject = { kind: "issue"; slug: string; title: string } | { kind: "chat"; session: string; title: string };
 
 // What the box acts on as it opens, as Linear's: the issue row in focus, else the open issue, else the chat open on
@@ -84,26 +86,31 @@ export const subjectActions = (s: Subject | null): Action[] =>
 // The app's own, each with the key it stands in for (frame/Frame.tsx's keydown), then the commands the running
 // extensions contribute, as VS Code's palette lists them, "Seat: Switch Profile" (store/extensions.ts).
 export function appActions(): Action[] {
+  const goTo = (short: string) => ({ group: "Go to", short });
   return [
-    { id: "new-chat", icon: GLYPH.chat, label: "New chat", also: "create add start session", hint: "Ctrl ⇧ O", run: () => newSession() },
-    { id: "new-issue", icon: GLYPH.pencil, label: "New issue", also: "create add file task ticket", hint: "C", run: () => ui.openCreator() },
-    { id: "open-issue", icon: GLYPH.circle, label: "Open issue…", also: "find jump", hint: "O then I", run: openIssue },
-    { id: "go-inbox", icon: INBOX_ICON, label: "Go to inbox", hint: "G then I", run: () => go("/inbox") },
-    { id: "go-issues", icon: ISSUES_ICON, label: "Go to issues", hint: "G then E", run: () => go("/issues") },
-    { id: "go-chats", icon: CHATS_ICON, label: "Go to chats", hint: "G then C", run: () => go("/chats") },
-    { id: "go-extensions", icon: EXTENSIONS_ICON, label: "Go to extensions", also: "pool seat", hint: "G then X", run: () => go("/extensions") },
-    { id: "settings", icon: GLYPH.sliders, label: "Open settings", also: "preferences config", hint: "Ctrl ,", run: () => go("/settings") },
-    { id: "keys", icon: GLYPH.keys, label: "Keyboard shortcuts", also: "keys hotkeys keybindings help", hint: "Ctrl /", run: () => ui.setKeys(true) },
-    ...extensions.commands.map((c) => ({ id: `command:${c.command}`, icon: EXTENSIONS_ICON, label: c.title, run: () => runCommand(c.command) })),
+    { id: "new-chat", icon: GLYPH.chat, label: "New chat", also: "create add start session", hint: "Ctrl ⇧ O", group: "Create", run: () => newSession() },
+    { id: "new-issue", icon: GLYPH.pencil, label: "New issue", also: "create add file task ticket", hint: "C", group: "Create", run: () => ui.openCreator() },
+    { id: "go-inbox", icon: INBOX_ICON, label: "Go to inbox", hint: "G then I", ...goTo("Inbox"), run: () => go("/inbox") },
+    { id: "go-issues", icon: ISSUES_ICON, label: "Go to issues", hint: "G then E", ...goTo("Issues"), run: () => go("/issues") },
+    { id: "go-chats", icon: CHATS_ICON, label: "Go to chats", hint: "G then C", ...goTo("Chats"), run: () => go("/chats") },
+    { id: "go-extensions", icon: EXTENSIONS_ICON, label: "Go to extensions", also: "pool seat", hint: "G then X", ...goTo("Extensions"), run: () => go("/extensions") },
+    { id: "open-issue", icon: GLYPH.circle, label: "Open issue…", also: "find jump", hint: "O then I", ...goTo("Open issue…"), run: openIssue },
+    { id: "settings", icon: GLYPH.sliders, label: "Open settings", also: "preferences config", hint: "Ctrl ,", ...goTo("Settings"), run: () => go("/settings") },
+    { id: "keys", icon: GLYPH.keys, label: "Keyboard shortcuts", also: "keys hotkeys keybindings help", hint: "Ctrl /", ...goTo("Keyboard shortcuts"), run: () => ui.setKeys(true) },
+    ...extensions.commands.map((c) => {
+      const [, group, short] = /^(.*?): (.*)$/.exec(c.title) ?? [null, "Extensions", c.title];
+      return { id: `command:${c.command}`, icon: EXTENSIONS_ICON, label: c.title, group, short, run: () => runCommand(c.command) };
+    }),
   ];
 }
 
-// The actions holding every word typed, in their name or the words they also answer to, as Linear's: those whose
-// name starts with what is typed first.
-export function matching(actions: Action[], query: string): Action[] {
+export function matching(actions: Action[], query: string, loose = false): { action: Action; score: number }[] {
   const phrase = fold(query).trim(), words = phrase.split(/\s+/).filter(Boolean);
-  if (!words.length) return actions;
-  const name = (a: Action) => fold(a.label), all = (a: Action) => `${name(a)} ${fold(a.also ?? "")}`;
-  return actions.filter((a) => words.every((w) => all(a).includes(w)))
-    .sort((a, b) => Number(!name(a).startsWith(phrase)) - Number(!name(b).startsWith(phrase)));
+  const found = actions.flatMap((action) => {
+    const all = fold(`${action.label} ${action.also ?? ""}`);
+    const m = scoreWords(words, action.label, (w) => all.includes(w), loose);
+    return m ? [{ action, score: m.score + picks.bonus(`action:${action.id}`) }] : [];
+  });
+  const later = (a: Action) => Number(!fold(a.label).startsWith(phrase));
+  return found.sort((a, b) => b.score - a.score || later(a.action) - later(b.action));
 }
