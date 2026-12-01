@@ -49,6 +49,10 @@ affects their work, and in their job search an interview, a test, an offer or a 
 - it is an acknowledgement that benefits them: their work approved, merged, thanked or praised, or a decision made that \
 changes what they do.
 
+Everything else is "dropped". That includes news and digests, announcements that change nothing for the user, bot and \
+alert noise that needs no action from them, and other people's conversations that do not involve them. Relevance comes \
+first: a mail that is not about the user, their code, their tasks or their people is dropped, however useful it looks.
+
 - "now": it pops up at once, breaking the user's focus. Only what needs the user today and costs something if it waits \
 until they next look.
 - "later": it waits, unread, in desk's Inbox until the user looks, with no pop-up. What gets through but can wait.
