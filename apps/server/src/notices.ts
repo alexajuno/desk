@@ -104,7 +104,7 @@ export async function carried(ids: string[], wake: string) {
   await sql().query("update notices set wake = $2 where id = any($1)", [ids, wake]);
 }
 
-// The notices back to the firewall, as their chat no longer follows their thread.
+// The notices back to their source's own judge, as their chat no longer follows their thread.
 export async function toFirewall(ids: string[]) {
   // A Jira or GitHub notice has no Inbox row to go to (desk takes only what a chat follows): it is dropped
   await sql().query("update notices set chat = null, verdict = case when source in ('jira', 'github') then 'dropped' else verdict end where id = any($1) and wake is null", [ids]);
