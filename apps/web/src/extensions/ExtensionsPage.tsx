@@ -1,20 +1,20 @@
 // The Extensions tab, as VS Code's Extensions view ("we need an extension tab", "just clone their design", the user, 29
-// Nov), drawn as Linear's Integrations: each extension a card of its icon, its name, its switch and its description, and
-// its own page, the same head over its settings and its commands, all read from its manifest (the server's
-// extensions.ts). The switch is VS Code's Enable and Disable, whether desk runs it ("a toggle for all extension that desk
+// Nov). The switch is VS Code's Enable and Disable, whether desk runs it ("a toggle for all extension that desk
 // connects to it or not similar to vscode's", the user, 29 Nov); the list says nothing of how a program stands, which
 // its status bar item shows ("on extension's listing, i don't think we should display status there"). A setting is
 // drawn from its JSON Schema as VS Code's Settings draws one: a switch for a boolean, a menu for an enum, a text field
 // for a string or a number, which shows the default dimmed while settings.json leaves it out, and a list as its items,
 // to edit in settings.json.
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { observer } from "mobx-react-lite";
 import { useParams } from "react-router";
 import { reason } from "../api/http";
-import { go, Go } from "../app/nav";
+import { Go } from "../app/nav";
 import { useSplash } from "../app/splash";
 import { Bar } from "../frame/Bar";
-import { Row, Section, Switch, TextField } from "../settings/SettingsPage";
+import { Row, Switch, TextField } from "../settings/SettingsPage";
 import { runCommand } from "../store/extensions";
+import { ui } from "../store/ui";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 
@@ -59,8 +59,9 @@ export function ExtensionsPage() {
     fetch("/api/extensions").then(async (res) => (res.ok ? setList(await res.json()) : toast(await reason(res))), () => toast("desk did not answer"));
   }, []);
   useSplash(!list);
-  const open = list?.find((e) => e.name === id);
-  useEffect(() => { document.title = `${open?.displayName ?? "Extensions"} · desk`; }, [open]);
+  const picked = list?.find((e) => e.name === id);
+  const open = picked ?? list?.[0];
+  useEffect(() => { document.title = `${picked?.displayName ?? "Extensions"} · desk`; }, [picked]);
   const took = (e: Extension | null) => e && setList((l) => l?.map((x) => (x.name === e.name ? e : x)) ?? l);
   const turn = async (e: Extension, on: boolean) => {
     took({ ...e, on });
@@ -68,72 +69,71 @@ export function ExtensionsPage() {
   };
   return (
     <>
-      <Bar crumb={open
-        ? <><Go to="/extensions">Extensions</Go><span className="sep">›</span><span>{open.displayName}</span></>
-        : <span className="bar-title">Extensions</span>} />
+      <Bar
+        crumb={<>
+          <span className="ext-bar-head"><Go className="ext-bar-name" to="/extensions">Extensions</Go></span>
+          {open && <span className={`ext-crumb${picked ? "" : " unpicked"}`}><span className="sep">›</span><span>{open.displayName}</span></span>}
+        </>}
+        tools={picked && <span className="ext-bar-switch" title={`desk runs ${picked.displayName}`}><Switch id={`ext-bar-${picked.name}`} on={picked.on} change={(on) => void turn(picked, on)} /></span>}
+      />
       <div className="scroll">
-        {list && (open
-          ? <Page e={open} turn={(on) => void turn(open, on)} took={took} />
-          : <Cards list={list} turn={(e, on) => void turn(e, on)} />)}
+        {list && (
+          <div className={`ext-split${picked ? " picked" : ""}`}>
+            <div className="ext-list">
+              {list.map((e) => <ExtensionRow key={e.name} e={e} open={e.name === open?.name} turn={(on) => void turn(e, on)} />)}
+            </div>
+            <div className="ext-open">{open && <Detail key={open.name} e={open} took={took} />}</div>
+          </div>
+        )}
       </div>
     </>
   );
 }
 
-function Tile({ e, big }: { e: Extension; big?: boolean }) {
-  return <span className={`ext-tile${big ? " big" : ""}`} dangerouslySetInnerHTML={{ __html: e.icon ?? "" }} />;
-}
-
-function Cards({ list, turn }: { list: Extension[]; turn: (e: Extension, on: boolean) => void }) {
+const ExtensionRow = observer(function ExtensionRow({ e, open, turn }: { e: Extension; open: boolean; turn: (on: boolean) => void }) {
   return (
-    <div className="settings">
-      <h1>Extensions</h1>
-      <p className="set-lead">Programs on this machine that desk connects to</p>
-      <div className="ext-grid">
-        {list.map((e) => (
-          <div key={e.name} className={`ext-card${e.on ? "" : " off"}`} role="link" tabIndex={0} onClick={() => go(`/extensions/${e.name}`)}
-            onKeyDown={(k) => { if (k.key === "Enter" && k.target === k.currentTarget) go(`/extensions/${e.name}`); }}>
-            <span className="ext-top">
-              <Tile e={e} />
-              <span className="ext-name">{e.displayName}</span>
-              <span className="ext-switch" onClick={(m: MouseEvent) => m.stopPropagation()} title={`desk runs ${e.displayName}`}>
-                <Switch id={`ext-${e.name}`} on={e.on} change={(on) => turn(e, on)} />
-              </span>
-            </span>
-            <span className="ext-about">{e.description}</span>
-          </div>
-        ))}
-      </div>
+    <div className={`ext-slot${e.on ? "" : " off"}`}>
+      <Go className={`item ext-row${open ? " selected-ext" : ""}${ui.focused === e.name ? " focus" : ""}`} to={`/extensions/${e.name}`} data-key={e.name}
+        onMouseMove={() => { if (ui.focused !== e.name) ui.focus(e.name, true); }}>
+        <span className="ext-tile" dangerouslySetInnerHTML={{ __html: e.icon ?? "" }} />
+        <span className="ext-lines"><span className="ext-name">{e.displayName}</span><span className="ext-about">{e.description}</span></span>
+      </Go>
+      <span className="ext-switch" title={`desk runs ${e.displayName}`}><Switch id={`ext-${e.name}`} on={e.on} change={turn} /></span>
     </div>
+  );
+});
+
+function Group({ title, about, children }: { title: string; about: string; children: ReactNode }) {
+  return (
+    <section className="ext-group">
+      <h3>{title}<span>{about}</span></h3>
+      <ul className="ext-rows">{children}</ul>
+    </section>
   );
 }
 
-function Page({ e, turn, took }: { e: Extension; turn: (on: boolean) => void; took: (e: Extension | null) => void }) {
+function Detail({ e, took }: { e: Extension; took: (e: Extension | null) => void }) {
   const save = async (key: string, value: unknown) => {
     const next = await send(`/api/extensions/${e.name}/settings`, "PATCH", { [key]: value });
     took(next);
     return next !== null;
   };
   return (
-    <div className={`settings ext-page${e.on ? "" : " off"}`}>
-      <div className="ext-head">
-        <Tile e={e} big />
-        <div className="ext-words"><div className="ext-title">{e.displayName}</div><div className="ext-lead">{e.description}</div></div>
-        <span className="ext-switch" title={`desk runs ${e.displayName}`}><Switch id={`ext-${e.name}`} on={e.on} change={turn} /></span>
-      </div>
+    <div className="ext-detail">
+      <p className="ext-lead">{e.description}</p>
       {e.settings.length > 0 && (
-        <Section title="Settings" about={`Kept in ${e.file}, beside desk's own`}>
+        <Group title="Settings" about={`in ${e.file}`}>
           {e.settings.map((s) => <SettingRow key={s.key} s={s} file={e.file} save={save} />)}
-        </Section>
+        </Group>
       )}
       {e.commands.length > 0 && (
-        <Section title="Commands" about="Also in the command menu, Ctrl K">
+        <Group title="Commands" about="also in the command menu, Ctrl K">
           {e.commands.map((c) => (
             <Row key={c.command} id={c.command} title={c.title} about={c.command}>
               <button id={c.command} type="button" className="set-pick" disabled={!e.on} onClick={() => void runCommand(c.command)}>Run</button>
             </Row>
           ))}
-        </Section>
+        </Group>
       )}
     </div>
   );
@@ -152,10 +152,12 @@ function SettingRow({ s, file, save }: { s: Setting; file: string; save: (key: s
     </Row>
   );
   if (type === "array" || type === "object") return (
-    <>
-      <Row id={id} title={titleOf(s.key)} about={s.description}><span className="ext-value">Edit in {file.split("/").pop()}</span></Row>
-      {[s.value].flat().map((item, n) => <li key={n} className={`set-row ext-item${s.set ? "" : " fallback"}`}>{JSON.stringify(item)}</li>)}
-    </>
+    <Row id={id} title={titleOf(s.key)} about={s.description}>
+      <span className="ext-value">Edit in {file.split("/").pop()}</span>
+      <div className={`ext-code${s.set ? "" : " fallback"}`}>
+        {[s.value].flat().map((item, n) => <div key={n}>{JSON.stringify(item, null, 1).replace(/\n\s*/g, " ")}</div>)}
+      </div>
+    </Row>
   );
   // A number field sends a number. The default typed in takes the setting out of settings.json, as desk's own.
   const number = type === "number" || type === "integer";
