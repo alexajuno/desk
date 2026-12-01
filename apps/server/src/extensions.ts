@@ -23,6 +23,7 @@ import { HOME, REPO, TEST } from "./config.ts";
 import { sql } from "./db.ts";
 import { HttpError } from "./httperror.ts";
 import * as settings from "./settings.ts";
+import * as sources from "./sources.ts";
 import * as sync from "./sync.ts";
 
 export const DIR = join(REPO, "extensions");
@@ -96,7 +97,14 @@ export const ExtensionMode = { Production: 1, Development: 2, Test: 3 } as const
 export type ExtensionMode = (typeof ExtensionMode)[keyof typeof ExtensionMode];
 export const QuickPickItemKind = { Separator: -1, Default: 0 } as const;
 
+// VS Code's Memento, what an extension keeps of itself across restarts.
+export interface Memento {
+  get<T>(key: string, fallback?: T): T | undefined;
+  update(key: string, value: unknown): Promise<void>;
+}
+
 export interface ExtensionContext {
+  globalState: Memento;
   subscriptions: { dispose(): unknown }[];
   extensionPath: string;
   extensionMode: ExtensionMode;
@@ -330,6 +338,20 @@ settings.onChange((names) => {
   }
 });
 
+// Each extension's state in meta, read once as it activates, since a Memento's get answers at once.
+async function memento(owner: string): Promise<Memento> {
+  const prefix = `extension ${owner} `;
+  const rows = (await sql().query<{ name: string; value: string }>("select name, value from meta where name like $1", [`${prefix}%`])).rows;
+  const kept = new Map<string, unknown>(rows.map((r) => [r.name.slice(prefix.length), JSON.parse(r.value)]));
+  return {
+    get: <T>(key: string, fallback?: T) => (kept.has(key) ? (kept.get(key) as T) : fallback),
+    async update(key, value) {
+      kept.set(key, value);
+      await sql().query("insert into meta values ($1, $2) on conflict (name) do update set value = excluded.value", [prefix + key, JSON.stringify(value)]);
+    },
+  };
+}
+
 // --- the API, one for each extension, as VS Code makes one for each (deskapi.ts) ---------------------------------------
 
 export function api(owner: string) {
@@ -340,6 +362,10 @@ export function api(owner: string) {
       showInformationMessage: (text: string) => message(owner, text),
       showWarningMessage: (text: string) => message(owner, text),
       showErrorMessage: (text: string) => message(owner, text),
+    },
+    // desk's own, as VS Code has no inbox: a place whose messages come into desk's Inbox (sources.ts).
+    inbox: {
+      registerSource: (id: sources.SourceId, provider: sources.InboxProvider) => sources.register(owner, id, provider),
     },
     commands: {
       registerCommand(id: string, run: (...args: unknown[]) => unknown) {
@@ -396,7 +422,8 @@ function readAll() {
 }
 
 async function activate(e: Extension) {
-  const context: ExtensionContext = { subscriptions: [], extensionPath: e.dir, extensionMode: TEST ? ExtensionMode.Test : ExtensionMode.Production };
+  const context: ExtensionContext = { globalState: await memento(e.name), subscriptions: [], extensionPath: e.dir,
+    extensionMode: TEST ? ExtensionMode.Test : ExtensionMode.Production };
   e.running = { context };
   try {
     if (!e.manifest.main) return;
@@ -429,6 +456,7 @@ async function deactivate(e: Extension) {
   for (const item of shown) if (item.owner === e.name) shown.delete(item);
   for (const [id, c] of commands) if (c.owner === e.name) commands.delete(id);
   for (const l of configListeners) if (l.owner === e.name) configListeners.delete(l);
+  sources.disposeOf(e.name);
   barChanged();
 }
 
