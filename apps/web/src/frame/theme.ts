@@ -1,4 +1,4 @@
-// Theme: a palette, Linear's or one of the user's, Paper or oneui (localStorage.palette, from Settings › Preferences), and light or dark
+// Theme: a palette, Linear's or one of the user's, Paper or oneui (localStorage.palette), and light or dark
 // as the system is, unless pinned to one in this browser (localStorage.theme). index.html sets both before the page
 // draws; this keeps them current when the system or another tab changes them. desk.css reads html[data-palette] and
 // html[data-theme].
@@ -8,16 +8,17 @@ const systemLight = matchMedia("(prefers-color-scheme: light)");
 // hex, since a meta tag reads no CSS variable.
 const BAR: Record<string, [string, string]> = { linear: ["#121213", "#f9f9fa"], paper: ["#1d1815", "#f9f5ed"], oneui: ["#0a0a0d", "#fcfcff"] }; // colour-ok
 
-export function applyTheme() {
+export function previewTheme(picked: string | undefined, mode: string | undefined) {
   const root = document.documentElement;
-  const palette: string = localStorage.palette in BAR ? localStorage.palette : "linear";
+  const palette = picked && picked in BAR ? picked : "linear";
   root.dataset.palette = palette;
-  root.dataset.theme = ["light", "dark"].includes(localStorage.theme) ? localStorage.theme
-    : systemLight.matches ? "light" : "dark";
+  root.dataset.theme = mode === "light" || mode === "dark" ? mode : systemLight.matches ? "light" : "dark";
   const [dark, light] = BAR[palette];
   document.querySelector('meta[name=theme-color][media*="dark"]')?.setAttribute("content", dark);
   document.querySelector('meta[name=theme-color][media*="light"]')?.setAttribute("content", light);
 }
+
+export const applyTheme = () => previewTheme(localStorage.palette, localStorage.theme);
 
 export function watchTheme() {
   applyTheme();

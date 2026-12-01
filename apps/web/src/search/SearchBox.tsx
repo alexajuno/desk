@@ -2,7 +2,7 @@
 // find (actions.tsx), opened by / or Ctrl K. The O menus' box (frame/open.tsx, desk.css's .menu.command), 720px wide,
 // 13% down the window, with no dimming. One list, with no tab per kind ("omnibox should be leaner: it has no tab to
 // select", the user, 17 Nov). The server finds every kind but the settings (pages.ts, searchPage), which the app
-// finds itself (settings.ts). The arrows move, Enter opens the thing where it lives or runs the action, and Esc or a
+// finds itself (settings.ts). The arrows move, and Esc or a
 // click outside closes the box, leaving you where you were. A filter is typed into the bar as key:value, state:done, by
 // the names each kind keeps its fields under (the server's fields.ts); Space or Enter at its end turns it into a chip at
 // the bar's start; Backspace right after the chips turns the last one back into text. As a filter is typed, a menu
@@ -19,6 +19,7 @@ import type { IssueRow } from "../lib/desk";
 import { keyOf } from "../lib/keys";
 import { CROSS, iconOf } from "../lists/parts";
 import { openSession } from "../sessions/Dock";
+import { pickSetting } from "../settings/choices";
 import { issues } from "../store/issues";
 import { GLYPH, Ring, StateIcon } from "../ui/icons";
 import { closeMenu } from "../ui/menu";
@@ -53,7 +54,6 @@ interface Hit {
   issue?: IssueRow | Pick<IssueRow, "slug" | "state"> | null; // an issue's, or a chat's issue: only these two from the browser's list
   date?: string;
   section?: string; // a setting's page
-  path?: string; // where a setting opens
 }
 interface Group { kind: Kind; count: number; hits: Hit[] }
 interface Section { key: string; heading?: string; count?: string; hits: Hit[] }
@@ -251,7 +251,7 @@ function openHit(h: Hit, rank: number) {
   closeSearch();
   if (h.kind === "chat") openSession(h.session!, h.issue?.slug);
   else if (h.kind === "issue") go(`/issue/${h.issue!.slug}`);
-  else go(h.path!);
+  else pickSetting(h.key.slice("setting/".length), h.title.replace(/<\/?mark>/g, ""));
 }
 
 const stateOf = (i: Pick<IssueRow, "slug" | "state">) => issues.bySlug.get(i.slug)?.state ?? i.state;

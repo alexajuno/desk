@@ -11,7 +11,6 @@ export interface SettingHit {
   title: string; // HTML, the words found marked, as the server's hits are
   snippet: string; // what its row says of it, where a word the name lacks was found
   section: string; // its page's name
-  path: string; // its page, at its row
   score: number;
 }
 
@@ -53,7 +52,7 @@ export function findSettings(query: string, filtered: boolean, loose = false): {
     const missing = words.map(pattern).filter((p) => !has(p, s.title));
     const key = `setting/${s.id}`;
     const hit: SettingHit = { kind: "setting", key, title: marked(s.title, [], m.positions),
-      snippet: missing.some((p) => has(p, s.about)) ? marked(s.about, words.map(pattern)) : "", section: page, path: `/settings/${s.page}#${s.id}`,
+      snippet: missing.some((p) => has(p, s.about)) ? marked(s.about, words.map(pattern)) : "", section: page,
       score: words.length ? m.score + picks.bonus(key) : 0 };
     return [hit];
   });

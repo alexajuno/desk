@@ -10,7 +10,7 @@ import { usePage } from "../api/page";
 import { reason } from "../api/http";
 import { deskPath, Go } from "../app/nav";
 import { Bar } from "../frame/Bar";
-import { applyTheme } from "../frame/theme";
+import { look, PALETTES, patchSettings, setPalette, setTheme, SLOTS, THEMES } from "./choices";
 import { useEditorKeys } from "../issues/IssueView";
 import { EFFORTS, effortName, loadModels, type Model } from "../sessions/models";
 import { ui } from "../store/ui";
@@ -93,23 +93,12 @@ export function Section({ title, about, children }: { title?: string; about?: st
   );
 }
 
-// A setting's row, named as SETTINGS names it, or as it says itself. A setting
-// opened from search comes in at #<its id>, and its row comes into view with a moment's ring, as a chat's message does
-// (.brought); the row knows, since a page's rows may come only once its settings are in.
+// A setting's row, named as SETTINGS names it, or as it says itself.
 export function Row({ id, title = SETTING.get(id)?.title ?? id, about = SETTING.get(id)?.about, children }: {
   id: string; title?: string; about?: string; children: ReactNode;
 }) {
-  const { hash } = useLocation(), row = useRef<HTMLLIElement>(null);
-  useEffect(() => {
-    const at = row.current;
-    if (!at || decodeURIComponent(hash.slice(1)) !== id) return;
-    at.scrollIntoView({ block: "center" });
-    at.classList.remove("brought");
-    void at.offsetWidth; // the same setting opened again rings again
-    at.classList.add("brought");
-  }, [hash, id]);
   return (
-    <li ref={row} className="set-row">
+    <li className="set-row">
       <div className="set-text"><label htmlFor={id}>{title}</label>{about && <span>{about}</span>}</div>
       {children}
     </li>
@@ -147,10 +136,6 @@ export function TextField({ id, value, save, clean = (typed) => typed, placehold
   );
 }
 
-const THEMES: [string, string][] = [["system", "System preference"], ["light", "Light"], ["dark", "Dark"]];
-const PALETTES: [string, string][] = [["linear", "Linear"], ["paper", "Paper"], ["oneui", "oneui"]];
-const SLOTS = [1, 2, 3, 4]; // settings.ts, MAX_SLOTS
-
 const CHEVRON_DOWN = <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg>;
 
 // The settings, as the server has them, and a change that shows at once and goes back if the server refuses it.
@@ -161,7 +146,7 @@ function useSettings(): [Settings | null, (changes: Partial<Settings>) => Promis
   const change = async (changes: Partial<Settings>) => {
     if (!shown) return;
     setShown({ ...shown, ...changes });
-    const res = await fetch("/api/settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(changes) });
+    const res = await patchSettings(changes);
     if (!res.ok) {
       toast(await reason(res));
       setShown(shown);
@@ -214,29 +199,15 @@ function Sessions() {
   );
 }
 
-function Preferences() {
-  const [shown, change] = useSettings();
-  const [theme, setTheme] = useState(() => (["light", "dark"].includes(localStorage.theme) ? localStorage.theme : "system"));
-  const pick = (to: string) => {
-    if (to === "system") delete localStorage.theme;
-    else localStorage.theme = to;
-    applyTheme();
-    setTheme(to);
-  };
-  const [palette, setPalette] = useState(() => document.documentElement.dataset.palette ?? "linear");
-  const pickPalette = (to: string) => {
-    if (to === "linear") delete localStorage.palette;
-    else localStorage.palette = to;
-    applyTheme();
-    setPalette(to);
-  };
+const Preferences = observer(function Preferences() {
+  const { theme, palette } = look;
   return (
     <Section title="Interface and theme">
       <Row id="theme">
         <button id="theme" type="button" className="set-pick" onClick={(e) => {
           if (toggled(e.currentTarget)) return;
           openMenu({ anchor: e.currentTarget, items: () => THEMES.map(([value, label]) => ({
-            icon: GLYPH[value as keyof typeof GLYPH], label, current: value === theme, run: () => pick(value) })) });
+            icon: GLYPH[value as keyof typeof GLYPH], label, current: value === theme, run: () => setTheme(value) })) });
         }}>
           {THEMES.find(([value]) => value === theme)?.[1]}
           {CHEVRON_DOWN}
@@ -246,7 +217,7 @@ function Preferences() {
         <button id="palette" type="button" className="set-pick" onClick={(e) => {
           if (toggled(e.currentTarget)) return;
           openMenu({ anchor: e.currentTarget, items: () => PALETTES.map(([value, label]) => ({
-            label, current: value === palette, run: () => pickPalette(value) })) });
+            label, current: value === palette, run: () => setPalette(value) })) });
         }}>
           {PALETTES.find(([value]) => value === palette)?.[1]}
           {CHEVRON_DOWN}
@@ -254,7 +225,7 @@ function Preferences() {
       </Row>
     </Section>
   );
-}
+});
 
 // The composer's stash (sessions/Dock.tsx, Composer): whether it comes back as the next message is entered.
 function ComposerPrefs() {

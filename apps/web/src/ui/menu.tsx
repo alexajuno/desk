@@ -63,6 +63,7 @@ export interface MenuOptions {
   onEnter?: (typed: string) => void;
   onTab?: (item: MenuItem | undefined, setQuery: (text: string) => void, shown: MenuItem[], query: string) => void;
   onArrow?: (step: number) => void;
+  onActive?: (item: MenuItem) => void;
   onClose?: () => void;
   // A popover of its own in the menu's place, such as the date picker, instead of a list: it keeps the menu's placing,
   // Escape and click outside, and handles its other keys itself. items is then unused.
@@ -224,6 +225,10 @@ function MenuView({ o }: { o: MenuOptions }) {
       removeEventListener("keyup", onKey, true);
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (shown?.[at]) o.onActive?.(shown[at]);
+  }, [shown, at]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useLayoutEffect(() => {
     if (el.current && !o.center) place(el.current, o); // the command menu's CSS places it
