@@ -46,7 +46,7 @@ Create one. Only the title is required; a new issue waits in the backlog with no
 curl -s "http://127.0.0.1:8790/api/issues" --json '{"title": "Fix the login redirect", "priority": "high", "folder": "~/projects/site", "body": "## Context\n\nThe user, 14 Oct: \"after login it lands on /\""}'
 ```
 
-Attach this chat to an issue by filing it with `"chat"` (with no `state`, it waits in the backlog where the chat runs), the chat's id, `$CLAUDE_CODE_SESSION_ID`. desk moves the chat into the issue's folder once its turn ends. A chat with an open issue of its own cannot file another with its id (409).
+Attach this chat to an issue by filing it with `"chat"`, the chat's id, `$CLAUDE_CODE_SESSION_ID`. With no `state`, the issue waits in the backlog and the chat stays where it runs. desk moves the chat into the issue's folder once its turn ends. A chat with an open issue of its own cannot file another with its id (409).
 
 ```bash
 curl -s "http://127.0.0.1:8790/api/issues" --json '{"title": "Fix the login redirect", "state": "running", "folder": "~/projects/site", "chat": "'"$CLAUDE_CODE_SESSION_ID"'"}'
