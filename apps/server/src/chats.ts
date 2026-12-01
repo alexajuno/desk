@@ -404,7 +404,7 @@ export function followerOf(thread: string, issues: Map<string, Issue>): Chat | n
 }
 
 // Every thread attached to a chat not deleted, as Slack's door lets them in from a non-work channel too, and its
-// read-back reads each (slack.ts).
+// read-back reads each (extensions/slack).
 export const attached = (): Set<string> => new Set([...all().values()].filter((c) => !c.deleted).flatMap((c) => c.threads ?? []));
 
 // The same, reading the issue of the chat it is attached to.

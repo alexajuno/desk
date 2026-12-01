@@ -16,30 +16,27 @@
 // pops nothing up by itself ("whatever doesn't need my action or my acknowledge that benefits me, don't let it
 // through"). A DM or group DM from a person, an @mention of the user and a reply in a thread they wrote in carry the
 // rule's name as a note (why), which the judge reads as a hint and then writes over. A thread attached to a chat comes in
-// from any channel, and goes to that chat rather than to a rule or the firewall (notices.ts, add).
+// from any channel, and goes to that chat rather than to a rule or the firewall (the server's notices.ts, add).
 //
 // What came while no socket was open, a desk that was down, a socket that closed or one Slack refused, desk reads back
 // (readBack): once a socket opens, and each minute while none does. A login that ended (SignedOut) the Inbox says once
-// (logins.ts), and desk tries it again each minute, so that one made again in Chrome is picked up within the minute.
+// (the server's logins.ts), and desk tries it again each minute, so that one made again in Chrome is picked up within
+// the minute.
 //
 // Nothing here logs or keeps the cookie or the token outside this process's memory, nor a message's text outside the
-// notices table: the slack skill's rule.
+// Inbox's own table: the slack skill's rule.
 import { execFile } from "node:child_process";
 import { createDecipheriv, pbkdf2Sync } from "node:crypto";
 import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
+import type { InboxSource, Memento, Shown } from "desk";
 import { WebSocket } from "ws";
-import * as chats from "./chats.ts";
-import { HOME } from "./config.ts";
-import { sql } from "./db.ts";
-import * as logins from "./logins.ts";
-import * as notices from "./notices.ts";
 
 const WORKSPACE = "https://ownego.slack.com";
-const profile = () => process.env.DESK_CHROME_PROFILE || join(HOME, ".config/google-chrome/Profile 2"); // as the app's
+const profile = () => process.env.DESK_CHROME_PROFILE || join(homedir(), ".config/google-chrome/Profile 2"); // as the app's
 const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
 const NON_WORK = "non-work"; // the sidebar section the user keeps their non-work channels in
 const NON_WORK_NOTE = "non-work channel"; // the note beside such a message for the firewall's judge, which reads it as a hint (firewall.ts, shown)
@@ -89,7 +86,9 @@ let places = new Map<string, Place>();
 const names = new Map<string, string>();
 let wrote = new Map<string, boolean>(); // channel:thread_ts, whether the user started or wrote in that thread
 let socket: WebSocket | null = null;
-let stopped = false;
+let inbox: InboxSource; // desk's, and what the extension keeps of itself: start sets both before anything reaches Slack
+let kept: Memento;
+let run = 0; // each start's and stop's number, so that a loop switched off ends, though switched on again meanwhile
 
 // ---- The login: Chrome's cookie, then the page's token
 
@@ -159,12 +158,12 @@ async function signIn() {
   const auth = await call("auth.test");
   login.me = auth.user_id as string;
   login.handle = auth.user as string;
-  await logins.holds("slack");
+  await inbox.loginHolds();
 }
 
 // A refusal only a new login mends, told once; the error, to throw.
 function ended(e: SignedOut) {
-  void logins.end("slack", e.message).catch((x) => console.error("slack: keeping the login's end,", x.message));
+  void inbox.loginEnded(e.message).catch((x) => console.error("slack: keeping the login's end,", x.message));
   return e;
 }
 
@@ -315,14 +314,13 @@ function namesUser(raw: string): boolean {
   return new RegExp(`${handle ? `${handle}|` : ""}\\bgiao\\b`, "iu").test(raw);
 }
 
-// A message from the socket, or from a channel's history, through the door: the notice it makes, written, or null when
-// the door dropped it, or it was written already.
-export async function take(m: Message): Promise<notices.Notice | null> {
-  if (m.type !== "message" || m.hidden || !KEPT.has(m.subtype) || !m.channel || !m.ts || !login) return null;
+// A message from the socket, or from a channel's history, through the door into the Inbox: true when it is new there.
+async function take(m: Message): Promise<boolean> {
+  if (m.type !== "message" || m.hidden || !KEPT.has(m.subtype) || !m.channel || !m.ts || !login) return false;
   const reply = Boolean(m.thread_ts && m.thread_ts !== m.ts);
   if (m.user === login.me) {
     if (m.thread_ts) wrote.set(`${m.channel}:${m.thread_ts}`, true);
-    return null;
+    return false;
   }
   const at = await place(m.channel);
   const thread = at.kind === "channel" ? `slack:${m.channel}:${m.thread_ts ?? m.ts}` : `slack:${m.channel}`;
@@ -338,19 +336,17 @@ export async function take(m: Message): Promise<notices.Notice | null> {
   // What still goes to the judge: a DM, an @mention, a reply in the user's thread, @here / @channel / a user group, and
   // their name or handle in the text. A thread a chat follows skips this too (notices.ts, add).
   const unaddressed = at.kind === "channel" && verdict === null && !namesUser(raw);
-  const n: notices.Notice = {
+  return inbox.add({
     id: `slack:${m.channel}:${m.ts}`,
-    source: "slack",
     thread,
     place: at.name,
     who: app ? await appOf(m) : await nameOf(m.user ?? ""),
     text: await textOf(m),
     link: linkOf(m),
     at: Number(m.ts),
-    verdict: unaddressed ? "dropped" : null, // otherwise the firewall's Claude judges it, the rule's note beside it as a hint (firewall.ts, shown)
-    why: unaddressed ? UNADDRESSED : verdict ?? (at.nonWork ? NON_WORK_NOTE : ""),
-  };
-  return (await notices.add(n)) ? n : null;
+    dropped: unaddressed,
+    note: unaddressed ? UNADDRESSED : verdict ?? (at.nonWork ? NON_WORK_NOTE : ""),
+  });
 }
 
 // ---- A thread, whole
@@ -369,8 +365,8 @@ async function read(id: string): Promise<Message[]> {
 
 const whoOf = async (m: Message) => (m.user === login!.me ? "you" : fromApp(m) ? await appOf(m) : await nameOf(m.user ?? ""));
 
-// The thread for a chat on its Inbox row and the gate (threads.ts, whole): who wrote each message, the user as "you",
-// and its words with its files named.
+// The thread for a chat on its Inbox row and the gate (the server's threads.ts, whole): who wrote each message, the
+// user as "you", and its words with its files named.
 export async function thread(id: string): Promise<{ who: string; at: number; text: string }[]> {
   return Promise.all((await read(id)).map(async (m) => ({ who: await whoOf(m), at: Number(m.ts), text: await textOf(m) })));
 }
@@ -379,23 +375,6 @@ export async function thread(id: string): Promise<{ who: string; at: number; tex
 // with reply box", the user, 3 Nov; the desk issue "A chat from a Slack message, mail or event starts with its context",
 // step 1.8): each message with its reactions, how many and whether one is the user's, and its files as cards, by name,
 // kind and size, with their address in Slack; desk draws no image of them.
-export interface Shown {
-  id: string; // slack:<channel>:<ts>, as its notice's
-  who: string;
-  at: number;
-  text: string; // its words, its files left to the cards
-  link: string;
-  mine: boolean;
-  reactions: Reaction[];
-  files: { name: string; kind: string; size: number | null; link: string }[];
-}
-export interface Reaction {
-  name: string; // Slack's, such as +1 or eyes, with ::skin-tone-2 after it for a tone
-  count: number;
-  mine: boolean;
-  image?: string; // the workspace's own emoji, its picture's address
-}
-
 export async function messages(id: string): Promise<Shown[]> {
   const kept = await read(id), custom = kept.some((m) => m.reactions?.length) ? await customEmoji() : new Map<string, string>();
   return Promise.all(kept.map(async (m) => ({
@@ -533,27 +512,20 @@ export async function markRead(thread: string, shown: Set<string>, whole = false
 // ---- What came while desk was not listening
 
 // A desk that was down, a socket that closed, or one Slack refused: desk reads back what came meanwhile, from how far it
-// last heard Slack (heard), kept in meta so that a restart reads back from where it stopped, BACK at most. Each
+// last heard Slack (HEARD), kept in the extension's state so that a restart reads back from where it stopped, BACK at most. Each
 // conversation whose newest message is past the mark (client.counts, as Slack's own client asks) is read from there, and
 // each thread the user follows with a reply past it (subscriptions.thread.getView: the threads they started, wrote in or
 // were mentioned in, as Slack's Threads view lists them), and each channel thread attached to a chat, which the user
-// may not follow in Slack (chats.ts, attached); each message goes through the door as one from the socket would, and
-// one written already is left as it was (notices.add).
+// may not follow in Slack (the handle's followed); each message goes through the door as one from the socket would, and
+// one written already is left as it was.
 const BACK = 3 * 86400; // seconds: a weekend away
 const OVERLAP = 60; // seconds read again before the mark, since Slack lists a message a little after its time
 const EVERY = 60_000; // how often desk reads back while no socket is open
-const HEARD = "slack heard";
-
-async function heard(): Promise<number | null> {
-  const r = await sql().query<{ value: string }>("select value from meta where name = $1", [HEARD]);
-  return r.rows[0] ? Number(r.rows[0].value) : null;
-}
+const HEARD = "heard";
 
 // Slack heard up to this time, in seconds; a mark never goes back.
 async function hear(at: number) {
-  await sql().query(`insert into meta values ($1, $2) on conflict (name) do update
-    set value = case when cast(meta.value as double precision) >= cast(excluded.value as double precision) then meta.value else excluded.value end`,
-    [HEARD, String(at)]);
+  if (at > kept.get<number>(HEARD, 0)!) await kept.update(HEARD, at);
 }
 
 let reading: Promise<number> | null = null;
@@ -563,7 +535,7 @@ function readBack(): Promise<number> {
   reading ??= (async () => {
     try {
       const began = Date.now() / 1000;
-      const from = String(Math.max((await heard()) ?? began, began - BACK) - OVERLAP);
+      const from = String(Math.max(kept.get<number>(HEARD) ?? began, began - BACK) - OVERLAP);
       const take_ = (m: Message, channel: string) => take({ ...m, type: "message", channel });
       let written = 0;
       const counts = await call("client.counts", {});
@@ -586,9 +558,9 @@ function readBack(): Promise<number> {
         read.add(`slack:${root.channel}:${root.thread_ts ?? root.ts}`);
         for (const m of r.messages as Message[]) if (m.ts !== root.ts && (await take_(m, root.channel))) written++;
       }
-      for (const id of chats.attached()) {
+      for (const id of inbox.followed()) {
         const [, channel, ts] = id.split(":");
-        if (!id.startsWith("slack:") || !ts || read.has(id)) continue; // a DM's came with client.counts
+        if (!ts || read.has(id)) continue; // a DM's came with client.counts
         const r = await call("conversations.replies", { channel, ts, oldest: from, limit: "200" }).catch((e) => {
           console.error(`slack: reading back an attached thread, ${e.message}`); // its channel left, or the thread deleted
           return { messages: [] };
@@ -611,10 +583,11 @@ let polled = false; // whether the log said desk reads back each minute, since a
 
 // One socket's life: signed in, the places read, rtm.connect's socket open until it closes. Resolves when it does.
 // Once Slack says hello, desk reads back what came since it last heard Slack, and marks it heard as the socket lives.
-async function session() {
+async function session(on: () => boolean) {
   if (!login) await signIn();
   await loadPlaces();
   const { url } = await call("rtm.connect");
+  if (!on()) return;
   await new Promise<void>((resolve) => {
     const ws = new WebSocket(url, { headers: { cookie: login!.cookie, "user-agent": UA } });
     socket = ws;
@@ -651,7 +624,7 @@ async function session() {
       clearInterval(refresh);
       socket = null;
       live = false;
-      if (!stopped) console.log(`slack: the socket closed (${code})`);
+      if (on()) console.log(`slack: the socket closed (${code})`);
       resolve();
     });
   });
@@ -659,44 +632,40 @@ async function session() {
 
 let polling: ReturnType<typeof setInterval> | null = null;
 
-// Keeps a socket open while desk runs: after one closes, the next opens 5 s later, the wait doubling up to 5 minutes
-// while they keep failing, and back to 5 s after one that lasted; a login that ended is tried again each minute, so that
-// one made again in Chrome is picked up within the minute. While no socket is open but the login holds, as when Slack
-// refuses the socket, desk reads back what came each minute instead.
-export function start() {
+// Keeps a socket open while the extension runs: after one closes, the next opens 5 s later, the wait doubling up to 5
+// minutes while they keep failing, and back to 5 s after one that lasted; a login that ended is tried again each minute,
+// so that one made again in Chrome is picked up within the minute. While no socket is open but the login holds, as when
+// Slack refuses the socket, desk reads back what came each minute instead.
+export function start(source: InboxSource, state: Memento) {
+  inbox = source;
+  kept = state;
+  const mine = ++run, on = () => mine === run;
   polling = setInterval(() => {
-    if (stopped || live || !login || reading) return;
+    if (live || !login || reading) return;
     if (!polled) console.log("slack: no socket, reading back each minute until one opens");
     polled = true;
     readBack().then((n) => { if (n) console.log(`slack: read back ${n}`); }, (e) => console.error(`slack: reading back, ${e.message}`));
   }, EVERY);
   void (async () => {
     let wait = 5_000;
-    while (!stopped) {
+    while (on()) {
       const began = Date.now();
       let signedOut = false;
       try {
-        await session();
+        await session(on);
       } catch (e) {
         signedOut = e instanceof SignedOut;
         console.error(`slack: ${(e as Error).message}`);
       }
       if (Date.now() - began > 5 * 60_000) wait = 5_000;
-      await new Promise((r) => setTimeout(r, signedOut ? EVERY : wait));
+      await new Promise((r) => setTimeout(r, signedOut ? EVERY : wait).unref());
       wait = Math.min(wait * 2, 5 * 60_000);
     }
   })();
 }
 
 export function stop() {
-  stopped = true;
+  run++;
   if (polling) clearInterval(polling);
   socket?.close();
-}
-
-// For a script trying the door on a channel's history: signs in and reads the places, as a socket's session does.
-export async function ready() {
-  if (!login) await signIn();
-  await loadPlaces();
-  return { places, call };
 }

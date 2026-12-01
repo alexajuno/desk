@@ -22,7 +22,6 @@ import * as pages from "./pages.ts";
 import * as render from "./render.ts";
 import * as sessions from "./sessions.ts";
 import * as settings from "./settings.ts";
-import * as slack from "./slack.ts";
 import * as sync from "./sync.ts";
 import * as threads from "./threads.ts";
 import * as turns from "./turns.ts";
@@ -44,7 +43,6 @@ await turns.load(); // what each session does, as the session host last told des
 await inbox.load();
 const app = await create();
 await sync.start();
-await extensions.start(); // after the sync, which takes what they show
 await wakes.start(); // a followed thread's new messages wake its chat, each minute, on a test desk's made-up ones too
 // Once a host's code lands, a host of it starts beside the older one, at once, so that no new chat waits for its start
 // (1 Nov: "i start a new chat from ctrl shift o and there was a few seconds delay"); the older one quits once it holds
@@ -57,12 +55,14 @@ inbox.onRead(threads.seen); // what you read in desk is read in Slack
 await replies.recover(); // a reply a stop caught on its way says so on its card
 await logins.load(); // a Slack or Gmail login that ended keeps its one row (pages.ts, loginRow)
 logins.onChange(sync.frameChanged);
+// After the sync, which takes what they show, and after the wakes and the logins, since one that brings messages in
+// (Slack) routes a followed thread's to its chat and tells of its login from its start.
+await extensions.start();
 setInterval(() => void notices.prune().catch((error) => console.error("pruning the notices", error)), 3600_000);
 setInterval(render.pruneDrawn, 86_400_000).unref();
 await stacks.start(); // a check desk's restart cut short runs again; a test desk's line starts empty
 if (!TEST) pool.start(); // the test desks' line moves on its own
 if (CONNECT) {
-  slack.start(); // Slack's messages come in as notices (notices.ts)
   mail.start(); // and Gmail's mail, read each minute
   jira.followWith(async () => {
     const ids: string[] = [];
@@ -80,7 +80,6 @@ async function stop() {
   // Sockets stay open as long as a tab does: close them, and the pages reconnect to the desk that comes next.
   sync.closeAll();
   turns.stop();
-  slack.stop();
   mail.stop();
   jira.stop();
   firewall.stop();

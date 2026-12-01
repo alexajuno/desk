@@ -25,7 +25,7 @@ export interface Reaction {
   image?: string; // the workspace's own emoji, its picture's address
 }
 
-// The thread a Slack message is a reply in, by its thread's ts, read from its link (the server's slack.ts, linkOf); none
+// The thread a Slack message is a reply in, by its thread's ts, read from its link (extensions/slack, linkOf); none
 // for a message straight in its channel or DM, a thread's first message included.
 export const threadOf = (m: Message) => m.link.match(/[?&]thread_ts=(\d+\.\d+)/)?.[1] ?? null;
 

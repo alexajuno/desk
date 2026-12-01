@@ -1,0 +1,15 @@
+{
+  "name": "slack",
+  "displayName": "Slack",
+  "description": "Brings your Slack messages into the Inbox, and sends your replies",
+  "version": "1.0.0",
+  "type": "module",
+  "icon": "icon.svg",
+  "main": "./extension.ts",
+  "dependencies": {
+    "ws": "^8.22.0"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
+  }
+}

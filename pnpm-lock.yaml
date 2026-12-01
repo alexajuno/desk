@@ -130,6 +130,20 @@ importers:
         specifier: ^8.3.4
         version: 8.3.4(@types/node@26.6.5)(yaml@2.9.1)
 
+  extensions/pool: {}
+
+  extensions/seat: {}
+
+  extensions/slack:
+    dependencies:
+      ws:
+        specifier: ^8.22.0
+        version: 8.22.0
+    devDependencies:
+      '@types/ws':
+        specifier: ^8.18.2
+        version: 8.18.2
+
 packages:
 
   '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.301':

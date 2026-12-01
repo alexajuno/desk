@@ -19,13 +19,8 @@ import * as mail from "./mail.ts";
 import * as notices from "./notices.ts";
 import { fill, ON_THREAD } from "./prompts.ts";
 import * as replies from "./replies.ts";
-import * as slack from "./slack.ts";
-
-export interface Said {
-  who: string;
-  at: number; // seconds
-  text: string;
-}
+import * as sources from "./sources.ts";
+import type { Said, Shown } from "./sources.ts";
 
 export const IS = /^(slack|mail|jira|github):[\w.:-]+$/;
 
@@ -54,7 +49,10 @@ export async function whole(thread: string): Promise<Said[]> {
   if (CONNECT) {
     try {
       if (thread.startsWith("github:")) return await github.thread(thread);
-      return thread.startsWith("slack:") ? await slack.thread(thread) : thread.startsWith("jira:") ? await jira.thread(thread) : await mail.thread(thread);
+      if (thread.startsWith("jira:")) return await jira.thread(thread);
+      if (thread.startsWith("mail:")) return await mail.thread(thread);
+      const slack = sources.get("slack");
+      if (slack) return await slack.thread(thread);
     } catch (e) {
       console.error(`threads: reading a ${thread.split(":")[0]} thread, ${(e as Error).message}`); // its name and text stay out of the log
     }
@@ -93,11 +91,11 @@ export async function startChat(thread: string, text: string): Promise<chats.Cha
 // ---- The thread in its pane
 
 // What the thread's pane in the Inbox lists (pages.ts, threadPage), oldest first. A Slack thread is read whole from
-// Slack, so that the pane shows what Slack's tab would: the user's own messages, reactions and files too (slack.ts,
+// Slack, so that the pane shows what Slack's tab would: the user's own messages, reactions and files too (extensions/slack,
 // messages). Each keeps its notice's verdict and why, for the line on why it reached you, and a notice Slack's read
 // leaves out, a reply in a DM's own thread, stays. What the user sent from desk is Slack's copy, said to be from desk,
 // or, until Slack has it, desk's (replies.ts). A mail thread, and a Slack one Slack does not answer, is its notices.
-export interface Message extends Omit<slack.Shown, "link"> {
+export interface Message extends Omit<Shown, "link"> {
   source: notices.Notice["source"];
   place: string;
   link: string;
@@ -114,8 +112,9 @@ export async function pane(thread: string): Promise<Message[]> {
   const sent = await replies.sentIn(thread);
   const tsOf = (link: string) => link.match(/\/p(\d{10})(\d{6})/)?.slice(1).join(".");
   const sentAt = new Set(sent.map((r) => tsOf(r.link)).filter(Boolean));
-  let read: slack.Shown[] | null = null;
-  if (source === "slack" && CONNECT) {
+  let read: Shown[] | null = null;
+  const slack = sources.get("slack");
+  if (source === "slack" && CONNECT && slack) {
     try {
       read = await slack.messages(thread);
     } catch (e) {
@@ -144,22 +143,22 @@ export async function pane(thread: string): Promise<Message[]> {
 }
 
 // Your name in Slack, for your avatar's initial in the pane; none for a mail thread or on a test desk.
-export const myName = async (thread: string) => (CONNECT && thread.startsWith("slack:") ? slack.myName().catch(() => "") : "");
+export const myName = async (thread: string) => (CONNECT && thread.startsWith("slack:") ? (await sources.get("slack")?.myName().catch(() => "")) ?? "" : "");
 
 // The workspace's own emoji, for the pane's picker; none on a test desk.
-export const workspaceEmoji = async () => (CONNECT ? slack.workspaceEmoji().catch(() => ({})) : {});
+export const workspaceEmoji = async () => (CONNECT ? (await sources.get("slack")?.emoji().catch(() => ({}))) ?? {} : {});
 
 // A test desk's made-up reactions and files, by notice, as POST /api/notices gives them (app.ts): it reads no Slack.
-const madeUp = new Map<string, Pick<slack.Shown, "reactions" | "files">>();
-export function makeUp(id: string, extras: Pick<slack.Shown, "reactions" | "files">) {
+const madeUp = new Map<string, Pick<Shown, "reactions" | "files">>();
+export function makeUp(id: string, extras: Pick<Shown, "reactions" | "files">) {
   madeUp.set(id, extras);
 }
 
-// Your reaction on a message in the pane, added (on) or taken back, as you in Slack (slack.ts, react). Only your click
+// Your reaction on a message in the pane, added (on) or taken back, as you in Slack (extensions/slack, react). Only your click
 // in desk's page sends it (app.ts): Claude has no call that acts in Slack. A test desk, which reaches no Slack, changes
 // its made-up reactions instead, and logs what it would have done.
 export async function react(message: string, name: string, on: boolean) {
-  if (CONNECT) return slack.react(message, name, on);
+  if (CONNECT) return sources.need("slack").react(message, name, on);
   const extras = madeUp.get(message) ?? { reactions: [], files: [] };
   const r = extras.reactions.find((x) => x.name === name);
   if (!r && on) extras.reactions.push({ name, count: 1, mine: true });
@@ -181,7 +180,8 @@ export class Refused extends Error {}
 // A Slack channel's kind, and whether the user is in it: from Slack, else guessed from what desk wrote down, a DM's id
 // starting with D and a group DM's thread having no ts.
 async function channelKind(channel: string): Promise<{ kind: string; member: boolean }> {
-  if (CONNECT) {
+  const slack = sources.get("slack");
+  if (CONNECT && slack) {
     try {
       return await slack.channelOf(channel);
     } catch (e) {
@@ -233,7 +233,7 @@ export async function idOf(given: string, attaching: boolean): Promise<string> {
 
 // ---- Read in desk, read in Slack
 
-// The Slack threads Inbox rows showed you, read in Slack too as the rows turn read (inbox.ts, onRead; slack.ts,
+// The Slack threads Inbox rows showed you, read in Slack too as the rows turn read (inbox.ts, onRead; extensions/slack,
 // markRead): a thread's own row shows its notices, all but the dropped ones, and a chat's row the threads the chat
 // follows, whose messages its wakes drew in the chat as cards, so only those a wake carried. A mail stays unread in
 // Gmail, whose login desk holds to read only. Each thread once at a time, in order, so that two reads in a row never
@@ -259,5 +259,5 @@ async function markRead(thread: string, whole: boolean) {
     console.log(`threads: would mark ${thread} read in Slack over ${shown.length} shown${whole ? " and the thread up to it" : ""}, the newest ${shown[shown.length - 1].id}`);
     return;
   }
-  await slack.markRead(thread, new Set(shown.map((n) => n.id)), whole);
+  await sources.get("slack")?.markRead(thread, new Set(shown.map((n) => n.id)), whole);
 }

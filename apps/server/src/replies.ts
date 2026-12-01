@@ -14,7 +14,7 @@ import * as db from "./db.ts";
 import { HttpError } from "./httperror.ts";
 import * as mail from "./mail.ts";
 import * as notices from "./notices.ts";
-import * as slack from "./slack.ts";
+import * as sources from "./sources.ts";
 
 export interface Reply {
   id: string;
@@ -113,7 +113,7 @@ async function deliver(source: Reply["source"], thread: string, body: string, in
   if (!CONNECT) done = { state: "kept", link: "", error: "" };
   else {
     try {
-      done = { state: "sent", link: source === "slack" ? await slack.post(thread, body, into) : await mail.send(thread, body), error: "" };
+      done = { state: "sent", link: source === "slack" ? await sources.need("slack").post(thread, body, into) : await mail.send(thread, body), error: "" };
     } catch (e) {
       done = { state: "failed", link: "", error: (e as Error).message };
     }

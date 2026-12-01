@@ -401,6 +401,8 @@ export async function open(): Promise<Db> {
   opened.exec("update issues set state = 'backlog' where state = 'triage'"); // and Triage on 16 Nov
   opened.exec(`update chats set cwd = (select folder from session_folders f where f.session = chats.session)
     where cwd is null and session in (select session from session_folders)`); // where its chat runs (chats.ts, runsIn)
+  // How far Slack was heard, now the Slack extension's own state (extensions.ts, memento).
+  opened.exec("update or ignore meta set name = 'extension slack heard' where name = 'slack heard'");
   opened.exec(triggers(opened));
   opened.exec("delete from changed;"); // what a write cut short by a crash noted
   db = opened;
