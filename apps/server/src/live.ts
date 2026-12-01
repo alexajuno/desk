@@ -288,12 +288,13 @@ function content(m: Sent): hosted.Content {
 
 // A chat idle a while compacts before your next message, so that your message and every reply after it re-read a short
 // context rather than the whole conversation: "i still want auto compaction from desk. just that if the session is idle
-// after a while. that's the simplified rule" (the user, 15 Nov), the one rule left once compacting at a break went that
-// day. After an hour away the prompt cache, which desk's sessions keep for an hour, has expired, and the whole context
-// would be written to it again anyway. Until 30 Oct any message to a chat over 300k compacted it too, which put a
+// after a while. that's the simplified rule" (the user, 15 Nov), the one rule desk keeps of its own since compacting at a
+// break went that day; a session may also ask for its own (api.ts).
+// After an hour away the prompt cache, which desk's sessions keep for an hour, has expired, and the whole context would be
+// written to it again anyway. Until 30 Oct any message to a chat over 300k compacted it too, which put a
 // compaction of about 76 s in front of a message just typed: "300k is kinda a hard cap without caring what's going on".
 const AWAY = 3600; // seconds since the chat's last turn ended
-const OVER = 100_000; // tokens a chat holds for coming back to compact it
+export const OVER = 100_000; // tokens a chat holds for compacting it to be worth it, coming back or when it asks
 
 // Only a message you type, between turns: not a command of your own, nor one sent to the turn running now.
 function compactsFirst(id: string, m: Sent): boolean {

@@ -11,6 +11,8 @@
 //                                       the sections it holds
 //     GET    /api/issues/<slug>/sections/<name>   one section of the issue's document, as Markdown
 //     PUT    /api/issues/<slug>/sections/<name>   write it, the Markdown as the request's body; empty takes it out
+//     POST   /api/sessions/<id>/move            the session's own move into another folder, {"folder": ...} (bin/move)
+//     POST   /api/sessions/<id>/compact         the session's own compaction, {"focus": ...}, as its turn ends (bin/compact)
 //     GET    /api/sessions/<id>/comments        the threads on its diff lines, each with its comments (comments.ts)
 //     POST   /api/sessions/<id>/comments/<thread>   the session's answer on a thread: body, and resolve with fixed_in once
 //                                                  a commit fixed it
@@ -35,6 +37,7 @@ import * as agents from "./agents.ts";
 import * as chats from "./chats.ts";
 import * as comments from "./comments.ts";
 import * as hosted from "./hosted.ts";
+import { OVER } from "./live.ts";
 import { HOME, TEST } from "./config.ts";
 import * as db from "./db.ts";
 import * as store from "./issues.ts";
@@ -304,6 +307,19 @@ export function routes(app: FastifyInstance) {
     await chats.moveTo(chat, typed);
     if (await hosted.holds(id)) await hosted.send(id, fill(HANDED, { who: "bin/move", note: `This chat runs in ${folder} now.` }));
     return { says: `desk moves this chat into ${folder} once this turn ends, then resumes it there.` };
+  });
+
+  // A session asks to compact itself, as Claude Code gives it no way to run /compact (bin/compact, which prints says).
+  // The host sends it as the turn ends, then a note that carries the session on, with no message of the user's. A short
+  // context stays as it is.
+  app.post("/api/sessions/:slug/compact", async (req: Req) => {
+    const id = req.params.slug, focus = str(((req.body ?? {}) as Record<string, unknown>).focus).trim();
+    if (!focus) throw new HttpError(422, "Say what the summary must keep: focus.");
+    if (!(await hosted.holds(id))) throw new HttpError(404, "desk runs no such session.");
+    const { tokens } = await hosted.context(id);
+    if (tokens <= OVER) return { says: `Not compacting: the context holds ${tokens} tokens, and under ${OVER} it is not worth it. Carry on.` };
+    await hosted.compact(id, focus, fill(HANDED, { who: "bin/compact", note: "The conversation was compacted." }));
+    return { says: "desk compacts this chat once this turn ends, then resumes it. End the turn now." };
   });
 
   app.get("/api/agents", async () => roster.list().map(({ name, description }) => ({ name, description })));

@@ -266,6 +266,9 @@ export const runs = async (id: string) => (await call<{ runs: { model: string; e
 // came meanwhile start it again there. Refused while a task runs in the background, which would end with the process.
 export const move = (id: string, cwd: string) => call<HostRow>(at(id), "POST", `/sessions/${id}/move`, { cwd });
 
+// /compact goes in as the session's turn ends, and the note once the compaction has (host.ts).
+export const compact = (id: string, focus: string, note: string) => call<HostRow>(at(id), "POST", `/sessions/${id}/compact`, { focus, note });
+
 // The session's event stream from the host holding it (host.ts says what comes over it).
 export const events = (id: string) => new WebSocket(`ws+unix://${at(id)}:/sessions/${id}/events`);
 

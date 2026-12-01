@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Compact the Claude Code session this runs in, which the session cannot do itself: bin/compact "<what to keep>", from its
+# own Bash (the self-compact skill). desk sends /compact as the turn ends, then resumes the session. A session in a
+# terminal only the user can compact, so it prints what to type.
+set -euo pipefail
+focus=${1:?usage: bin/compact \"<what the summary must keep>\"}
+id=${CLAUDE_CODE_SESSION_ID:?run it from a Claude Code session}
+desk=${DESK_URL:-http://127.0.0.1:8790}
+
+answer=$(jq -n --arg focus "$focus" '{$focus}' |
+  curl -sS --max-time 20 -w '\n%{http_code}' --json @- "$desk/api/sessions/$id/compact" 2>&1) || true
+code=${answer##*$'\n'} body=${answer%$'\n'*}
+case $code in
+  200) jq -r .says <<<"$body" ;;
+  404) echo "desk does not run this session, so only the user can compact it. Give them this to type:"
+       echo "  /compact $focus" ;;
+  *) jq -r '.detail // .' <<<"$body" 2>/dev/null || echo "$body"; exit 1 ;;
+esac

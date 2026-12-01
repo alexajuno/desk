@@ -30,6 +30,7 @@
 //   - take() hears everything Claude Code says, passes it on, and notes when each turn starts and ends.
 //   - Idle for IDLE_CLOSE, the process ends. The transcript stays, and desk's next message resumes it.
 //   - A move ends the process once its turn ends; messages that came meanwhile start it again in the new folder.
+//   - A compaction the session asked for goes in as its turn ends, and the note that carries it on once that ends.
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
@@ -76,6 +77,7 @@ interface Session extends Streamed {
   o: StartOptions; // as it started, for a move to start it again the same way in another folder
   q: Query;
   inbox: SDKUserMessage[]; // messages not yet read by Claude Code
+  after: string[]; // messages that wait for a turn to end, one for each end: a /compact the session asked for, and its note
   wake: (() => void) | null;
   working: boolean;
   since: number; // when it last started or finished a turn
@@ -146,7 +148,7 @@ function userMessage(content: Content, uuid?: string, priority?: SDKUserMessage[
 function start(o: StartOptions, waiting: SDKUserMessage[] = []): Session {
   const id = o.id ?? randomUUID();
   // The message and where to resume at are for this start alone: a later one, as after a move, takes the session whole.
-  const s: Session = { id, o: { ...o, id, message: undefined, uuid: undefined, resumeAt: undefined }, q: null as unknown as Query, inbox: [...waiting], wake: null, working: false,
+  const s: Session = { id, o: { ...o, id, message: undefined, uuid: undefined, resumeAt: undefined }, q: null as unknown as Query, inbox: [...waiting], after: [], wake: null, working: false,
     since: Date.now(), heard: Date.now(), prompted: null, replied: null, finished: null, spent: null, watchers: new Set(), closing: false,
     moving: null, closed: false, ended: Promise.resolve(), ...streamed.nothing() };
   // The first message waits in the inbox before the SDK first reads it, which it does as query() starts.
@@ -220,6 +222,11 @@ function take(s: Session, m: SDKMessage) {
   if (m.subtype === "success") s.replied = s.finished;
   s.spent = spentOf(m) ?? s.spent;
   tell(s);
+  const waited = s.after.shift();
+  if (waited) {
+    s.inbox.push(userMessage(waited));
+    s.wake?.();
+  }
   if (!s.inbox.length || s.closing || s.moving) setWorking(s, false);
   if (s.moving) close(s);
 }
@@ -354,6 +361,7 @@ app.post<{ Params: { id: string }; Body: { uuid: string } }>("/sessions/:id/with
 app.post<{ Params: { id: string } }>("/sessions/:id/interrupt", async (req) => {
   const s = find(req.params.id);
   s.inbox.length = 0; // Esc in the terminal drops what waits too
+  s.after.length = 0;
   await s.q.interrupt();
   return row(s);
 });
@@ -367,6 +375,15 @@ app.post<{ Params: { id: string }; Body: { cwd: string } }>("/sessions/:id/move"
   if (s.tasks.size) throw Object.assign(new Error(`Still running: ${tasksOf(s).map((t) => t.description).join("; ")}.`), { statusCode: 409 });
   s.moving = cwd;
   if (!s.working) close(s);
+  return row(s);
+});
+
+// A session cannot run /compact itself: Claude Code reads it as a message, between turns. So the session asks during a
+// turn, /compact goes in as that turn ends, and the note once the compaction has, which carries the session on. The note
+// waits for that end: read during the compaction, the host would say the turn ended with the note still to answer.
+app.post<{ Params: { id: string }; Body: { focus: string; note: string } }>("/sessions/:id/compact", async (req) => {
+  const s = find(req.params.id);
+  s.after = [`/compact ${req.body.focus}`, req.body.note];
   return row(s);
 });
 
