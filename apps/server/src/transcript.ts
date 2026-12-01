@@ -654,6 +654,56 @@ export function resultOf(session: string, tool: string): string | null {
   return null;
 }
 
+// What the user or desk sent, as an entry of its own: not a tool's result, nor what Claude Code adds itself.
+function prompt(e: Entry): boolean {
+  if (e.type !== "user" || e.isSidechain || e.isMeta || e.isCompactSummary) return false;
+  const content = e.message?.content;
+  return typeof content === "string" || (Array.isArray(content) && !content.some((b: Entry) => b.type === "tool_result"));
+}
+
+// The entries of the conversation as it stands. A session resumed at an earlier entry, as for an edited message
+// (host.ts, resumeAt) or Esc Esc in a terminal, goes on in the same transcript: its next prompt names as its parent an
+// entry from before the prompts it replaces. Those, and all that followed them, stay in the file and are left out here.
+function current(entries: Entry[]): Entry[] {
+  const kept: Entry[] = [], at = new Map<string, number>(), prompts: number[] = [];
+  for (const e of entries) {
+    if (prompt(e)) {
+      const parent = at.get(e.parentUuid);
+      if (parent !== undefined && (prompts.at(-1) ?? -1) > parent) {
+        for (const gone of kept.splice(parent + 1)) if (at.get(gone.uuid)! > parent) at.delete(gone.uuid);
+        while ((prompts.at(-1) ?? -1) > parent) prompts.pop();
+      }
+      prompts.push(kept.length);
+    }
+    if (e.uuid && !at.has(e.uuid)) at.set(e.uuid, kept.length);
+    kept.push(e);
+  }
+  return kept;
+}
+
+// Where an edit of the message with this uuid takes the session back to, the entry before it, and the message as it was
+// sent. Claude Code finds an entry to resume at only since its last compaction.
+export function editPoint(session: string, uuid: string): { at: string; content: unknown } {
+  const path = pathOf(session);
+  const entries = path ? current(read(path, 0)[0]) : [];
+  const n = entries.findIndex((e) => e.uuid === uuid && prompt(e));
+  if (n < 0) throw new Error("That message is no longer in the conversation.");
+  if (entries.slice(n).some((e) => e.subtype === "compact_boundary")) throw new Error("Claude compacted the conversation since that message, so it can’t be edited.");
+  if (!entries.slice(0, n).some((e) => e.type === "assistant")) throw new Error("The first message can’t be edited: start a new chat instead.");
+  return { at: String(entries[n].parentUuid), content: entries[n].message.content };
+}
+
+// A message sent again in new words: its images, the lines naming its files and the thread under it go with them.
+export function reworded(content: unknown, text: string): string | Entry[] {
+  const blocks: Entry[] = Array.isArray(content) ? content : [];
+  const was = typeof content === "string" ? content : blocks.filter((b) => b.type === "text").map((b) => String(b.text)).join("\n\n");
+  const thread = THREAD.exec(was)?.[0].trim();
+  const next = [text.trim(), uploads.lines(was.replace(THREAD, "")), thread].filter(Boolean).join("\n\n");
+  const images = blocks.filter((b) => b.type === "image");
+  if (!next && !images.length) throw new Error("Nothing to send.");
+  return images.length ? [...images, ...(next ? [{ type: "text", text: next }] : [])] : next;
+}
+
 // The session's whole conversation, and where its transcript was read to. Whole, so that every message you typed is
 // there to jump back to: until 15 Nov it was the last 400 items, tool calls and results included, which showed only 5
 // to 20 of the 28 to 120 messages typed in the 8 biggest chats ("i think just send all", the user, 15 Nov). The biggest
@@ -665,5 +715,5 @@ export function items(session: string): [Item[], string | null, number] {
   // Each once: Claude Code writes some entries again after a compaction, under the same uuid (seen 19 Oct: a queued
   // watch event and a compact boundary), as the live panel already takes them (live.ts, fresh).
   const keys = new Set<string>();
-  return [entries.flatMap(itemsOf).filter((i) => !keys.has(i.key) && keys.add(i.key)), path, to];
+  return [current(entries).flatMap(itemsOf).filter((i) => !keys.has(i.key) && keys.add(i.key)), path, to];
 }

@@ -67,6 +67,8 @@ export interface StartOptions {
   agent?: string;
   settings?: Record<string, unknown>;
   message?: Content;
+  uuid?: string; // the message's, by which the panel that sent it knows it in the transcript
+  resumeAt?: string; // resume only up to this entry of the transcript, leaving what followed it (an edited message)
 }
 
 interface Session extends Streamed {
@@ -143,16 +145,18 @@ function userMessage(content: Content, uuid?: string, priority?: SDKUserMessage[
 
 function start(o: StartOptions, waiting: SDKUserMessage[] = []): Session {
   const id = o.id ?? randomUUID();
-  const s: Session = { id, o: { ...o, id, message: undefined }, q: null as unknown as Query, inbox: [...waiting], wake: null, working: false,
+  // The message and where to resume at are for this start alone: a later one, as after a move, takes the session whole.
+  const s: Session = { id, o: { ...o, id, message: undefined, uuid: undefined, resumeAt: undefined }, q: null as unknown as Query, inbox: [...waiting], wake: null, working: false,
     since: Date.now(), heard: Date.now(), prompted: null, replied: null, finished: null, spent: null, watchers: new Set(), closing: false,
     moving: null, closed: false, ended: Promise.resolve(), ...streamed.nothing() };
   // The first message waits in the inbox before the SDK first reads it, which it does as query() starts.
-  if (o.message) s.inbox.push(userMessage(o.message));
+  if (o.message) s.inbox.push(userMessage(o.message, o.uuid));
   s.q = query({
     prompt: inbox(s),
     options: {
       cwd: o.cwd,
       ...(o.resume ? { resume: id } : { sessionId: id }),
+      ...(o.resumeAt ? { resumeSessionAt: o.resumeAt } : {}),
       // Without it, the SDK gives Claude a bare system prompt instead of Claude Code's.
       systemPrompt: { type: "preset", preset: "claude_code" },
       ...(o.model ? { model: o.model } : {}),

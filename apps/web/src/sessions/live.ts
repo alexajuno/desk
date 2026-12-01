@@ -23,6 +23,7 @@ export interface Item {
   error?: boolean;
   images?: number;
   files?: string[]; // the names of the files attached by path
+  queued?: boolean; // a message of yours Claude read in the middle of a turn
   compact?: boolean; // a compaction's note, which the rail marks (ChatNav.tsx)
   sends?: string[]; // a message's: the other messages Claude Code read with it, as one, by the uuids they were sent with
   came?: Came; // what came in, which a chat desk started from it opens on
@@ -140,6 +141,7 @@ export class LiveSession {
   private retry: number | null = null;
   private check: number | null = null; // for messages still pending after the turn ended
   private moving: Promise<void> = Promise.resolve(); // a new chat starting again in the folder picked, which its first message waits for
+  private editing: Pending | null = null; // an edit's new message, pending once the server drops what it replaces
 
   constructor(id: string, harness: boolean) {
     this.id = id;
@@ -213,6 +215,15 @@ export class LiveSession {
       case "items":
         this.take(e.items as Item[]);
         break;
+      // An edit, here or in another tab, took the conversation back to before the message `key`.
+      case "rewound": {
+        const at = this.items.findIndex((i) => i.key === e.key);
+        if (at >= 0) this.items = this.items.slice(0, at);
+        this.partial = [];
+        this.pending = this.editing && this.editing.key === e.uuid ? [this.editing] : [];
+        if (this.pending.length) this.setWorking(true);
+        break;
+      }
       case "stream": {
         const { msg, index, kind, name, text } = e as unknown as Block;
         let b = this.partial.find((x) => x.msg === msg && x.index === index);
@@ -331,6 +342,19 @@ export class LiveSession {
     return res.ok;
   }
 
+  // An earlier message sent again in new words: the conversation goes back to before it, as in claude.ai.
+  async edit(key: string, text: string): Promise<boolean> {
+    const p = { key: crypto.randomUUID(), text: text.trim(), attached: [], at: Date.now() };
+    this.editing = p;
+    const res = await postJson(`${this.at}/edit`, { key, text, uuid: p.key });
+    this.editing = null;
+    if (!res.ok) {
+      this.took(this.pending.filter((x) => x.key === p.key));
+      toast(await reason(res));
+    }
+    return res.ok;
+  }
+
   // ↑ in the composer, as in Claude Code's terminal: the messages queued while Claude works come back from its queue,
   // joined, for the user to edit. One Claude has read already stays in the chat; one not sent comes back as it is.
   async withdraw(): Promise<{ text: string; attached: Attachment[] } | null> {
@@ -365,7 +389,7 @@ export class LiveSession {
   }
 
   took(back: Pending[]) {
-    this.pending = this.pending.filter((p) => !back.includes(p));
+    this.pending = this.pending.filter((p) => !back.some((b) => b.key === p.key));
   }
 
   // A message not sent, sent again as it was.

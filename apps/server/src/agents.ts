@@ -174,6 +174,24 @@ export async function tell(session: string, content: hosted.Content, uuid?: stri
   await hosted.start({ ...(await resumeOptions(session)), message: content });
 }
 
+// Take a session back to the entry `at` of its transcript and give it the message from there, as an edit of an earlier
+// message does: its process ends, whatever turn it runs, and starts again. cut is called between the two, once the old
+// process has written all it will.
+export async function resumeFrom(session: string, at: string, message: hosted.Content, uuid: string, cut: () => void) {
+  const held = await hosted.holds(session);
+  if (held) {
+    if (held.working) await hosted.interrupt(session);
+    if ((await hosted.holds(session))?.tasks) throw new Error("It still runs something in the background, which an edit would end.");
+    await hosted.close(session);
+  } else {
+    const row = await liveRow(session, true);
+    if (row.kind === "interactive" && row.pid) throw new Error("This session is open in a terminal. Close it there, then try again.");
+  }
+  const options = await resumeOptions(session);
+  cut();
+  await hosted.start({ ...options, resumeAt: at, message, uuid });
+}
+
 // How the host brings a session back: in the folder it runs in, and a desk agent chat with its own prompt and flags.
 export async function resumeOptions(session: string): Promise<hosted.StartOptions> {
   const chats = await import("./chats.ts");

@@ -524,11 +524,13 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     <You key={p.key} text={p.text} thumbs={p.attached.filter((a) => a.url).map((a) => a.url!)} files={p.attached.filter((a) => !a.url).map((a) => a.name)} queued={s.working && p.mid && !p.lost} lost={p.lost} onSend={() => void s.resend(p)}
       onSendNow={p === lastQueued ? () => void s.sendNow("", []) : undefined} />
   );
+  const editable = useMemo(() => editableIn(s.items), [s.items]);
   const row = (r: Row, n: number) => {
     // One typed mid-turn is in the transcript once Claude takes it in, at its next step: by then it's sent, not queued.
     if (r.kind === "you" && saidOf(r.item.text ?? "")) return <div key={r.item.key} className="you" data-at={r.item.key}><YourComments said={saidOf(r.item.text ?? "")!} session={s.id} /></div>;
     if (r.kind === "answers") return <ClaudeAnswers key={r.key} threads={r.threads} at={r.at} session={s.id} />;
-    if (r.kind === "you") return <You key={r.item.key} at={r.item.key} text={r.item.text ?? ""} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at} />;
+    if (r.kind === "you") return <You key={r.item.key} at={r.item.key} text={r.item.text ?? ""} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at}
+      onEdit={editable.has(r.item.key) ? (text) => s.edit(r.item.key, text) : undefined} />;
     if (r.kind === "text") return <Reply key={r.item.key} at={r.item.key} msg={r.item.msg} text={r.item.text ?? ""} when={r.item.at} session={s.id} />;
     if (r.kind === "came") return <CameCard key={r.item.key} came={r.item.came!} at={r.item.at} reply={(thread) => replyTo(s.id, thread)} />;
     if (r.kind === "replied") return <RepliedLine key={r.key} reply={r.reply} />;
@@ -600,13 +602,34 @@ const LandsCard = observer(function LandsCard({ data, inInbox }: { data: IssuePa
 // Whether the card holds the step: the issue waits on Approve and its session gave the steps to run.
 const landsShown = (data: IssuePageData) => Boolean(data.reviewing && data.lands?.steps.length);
 
+// The messages you can edit: yours since the last compaction, but not the chat's first, a command, or one typed while
+// Claude worked, which it read in the middle of a turn (the server's transcript.ts, editPoint).
+function editableIn(items: Item[]): Set<string> {
+  const keys = new Set<string>();
+  let answered = false;
+  for (const i of items) {
+    if (i.t === "note" && i.compact) keys.clear();
+    else if (i.t === "text" || i.t === "tool") answered = true;
+    else if (i.t === "you" && answered && !i.queued && !i.text?.startsWith("/")) keys.add(i.key);
+  }
+  return keys;
+}
+
 const LONG = 600; // characters past which a message shows its first lines only, as claude.ai shows a long paste
 
-function You({ at, text, thumbs, files, when, queued, lost, onSend, onSendNow }: { at?: string; text: string; thumbs?: string[]; files?: string[]; when?: number;
-  queued?: boolean; lost?: boolean; onSend?: () => void; onSendNow?: () => void }) {
+function You({ at, text, thumbs, files, when, queued, lost, onSend, onSendNow, onEdit }: { at?: string; text: string; thumbs?: string[]; files?: string[]; when?: number;
+  queued?: boolean; lost?: boolean; onSend?: () => void; onSendNow?: () => void; onEdit?: (text: string) => Promise<boolean> }) {
   const [all, setAll] = useState(false);
   const [big, setBig] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const long = text.length > LONG && !all;
+  if (editing && onEdit) {
+    return (
+      <div className="you" data-at={at}>
+        <EditMessage text={text} bare={!thumbs?.length && !files?.length} onSend={onEdit} onCancel={() => setEditing(false)} />
+      </div>
+    );
+  }
   return (
     <div className={`you${queued || lost ? " queued" : ""}`} data-at={at}>
       <div className={`you-bubble${long ? " folded" : ""}`}>
@@ -625,7 +648,7 @@ function You({ at, text, thumbs, files, when, queued, lost, onSend, onSendNow }:
         document.body,
       )}
       {long && <button className="you-more" type="button" onClick={() => setAll(true)}>Show all</button>}
-      {text && <CopyMessage text={text} when={when} />}
+      {text && <CopyMessage text={text} when={when} onEdit={onEdit && (() => setEditing(true))} />}
       {queued && (
         <span className="you-queued">
           {GLYPH.clock}Queued
@@ -638,6 +661,41 @@ function You({ at, text, thumbs, files, when, queued, lost, onSend, onSendNow }:
           <button className="you-more" type="button" title="Send it again" onClick={onSend}>Send</button>
         </span>
       )}
+    </div>
+  );
+}
+
+// A message of yours opened in its place to be edited, as claude.ai's: Enter sends it, Esc leaves it as it was. Once
+// sent, the chat drops it and all after it. bare: it has no image or file, so it needs words.
+function EditMessage({ text, bare, onSend, onCancel }: { text: string; bare: boolean; onSend: (text: string) => Promise<boolean>; onCancel: () => void }) {
+  const [draft, setDraft] = useState(text);
+  const [sending, setSending] = useState(false);
+  const can = !sending && (!bare || Boolean(draft.trim()));
+  const send = async () => {
+    if (!can) return;
+    setSending(true);
+    if (!(await onSend(draft))) setSending(false);
+  };
+  return (
+    <div className="you-edit">
+      <textarea aria-label="Edit message" value={draft} autoFocus onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            void send();
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation(); // the frame's Esc would leave the box and keep it open
+            onCancel();
+          }
+        }} />
+      <div className="you-edit-foot">
+        <span className="you-edit-note">Only the chat goes back. Files stay as they are.</span>
+        <button className="ghost small" type="button" title="Cancel  Esc" onClick={onCancel} disabled={sending}>Cancel</button>
+        <button className="primary small" type="button" title="Send  Enter" onClick={() => void send()} disabled={!can}>{sending ? "Sending…" : "Send"}</button>
+      </div>
     </div>
   );
 }
@@ -658,7 +716,7 @@ const Reply = function Reply({ at, msg, text: all, when, session, streaming = fa
 // a reply's as its Markdown, and shows a tick for 2 s. It shows while the mouse is on the message, in room kept for it,
 // so nothing moves ("add a copy msg button under the msg similar to claude", the user, 1 Nov). The message's time shows
 // beside it, at the message's outer edge, the whole date in its tooltip ("i want timestamp under each msg", 1 Nov).
-function CopyMessage({ text, when }: { text: string; when?: number }) {
+function CopyMessage({ text, when, onEdit }: { text: string; when?: number; onEdit?: () => void }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -668,6 +726,7 @@ function CopyMessage({ text, when }: { text: string; when?: number }) {
   return (
     <div className="msg-actions">
       {when ? <time className="msg-time" dateTime={new Date(when).toISOString()} title={whole(when)}>{sent(when)}</time> : null}
+      {onEdit && <button className="msg-edit" type="button" title="Edit" aria-label="Edit" onClick={onEdit}>{GLYPH.pencil}</button>}
       <button className={`msg-copy${copied ? " copied" : ""}`} type="button" title="Copy" onClick={() => void toClipboard(text).then(() => setCopied(true))}>
         {copied ? GLYPH.check : GLYPH.copy}
       </button>

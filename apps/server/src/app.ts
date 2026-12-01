@@ -740,6 +740,17 @@ export async function create(): Promise<FastifyInstance> {
       throw new HttpError(409, (error as Error).message);
     }
   });
+  app.post("/api/live/:id/edit", async (req: Req) => {
+    mustBePage(req);
+    const { key, text, uuid } = (req.body ?? {}) as unknown as Partial<live.Edit>;
+    if (!key || typeof text !== "string" || !uuid) throw new HttpError(422, "Which message, and what should it say?");
+    try {
+      await live.edit(sessionOf(req), { key, text, uuid });
+      return { ok: true };
+    } catch (error) {
+      throw new HttpError(409, (error as Error).message);
+    }
+  });
   app.post("/api/live/:id/withdraw", async (req: Req) => {
     mustBePage(req);
     const { uuid } = (req.body ?? {}) as unknown as { uuid?: string };

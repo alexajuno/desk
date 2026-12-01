@@ -35,6 +35,14 @@ function free(dir: string, name: string): string {
   }
 }
 
+// The lines at a message's end naming its files, as attach wrote them.
+export function lines(text: string): string {
+  const all = text.trim().split("\n");
+  let n = all.length;
+  while (n && all[n - 1].startsWith(LINE)) n--;
+  return all.slice(n).join("\n");
+}
+
 // A message as the user typed it, and the names of the files attached to it.
 export function split(text: string): { text: string; files: string[] } {
   const lines = text.split("\n"), files: string[] = [];

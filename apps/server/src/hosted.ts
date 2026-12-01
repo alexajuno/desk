@@ -59,6 +59,8 @@ export interface StartOptions {
   agent?: string;
   settings?: Record<string, unknown>;
   message?: Content;
+  uuid?: string;
+  resumeAt?: string;
 }
 
 // The version a host of the code checked out now would report (host.ts computes it the same way).

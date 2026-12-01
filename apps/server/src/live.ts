@@ -38,7 +38,8 @@ import * as uploads from "./uploads.ts";
 export const SESSION_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 const visible = new Map<WebSocket, string>(); // the panels showing now, and their sessions
-const panels = new Map<WebSocket, [string, () => void]>(); // each open panel's session, and its look again
+// Each open panel's session, its look again, and its dropping of what an edit replaces.
+const panels = new Map<WebSocket, [string, () => void, (key: string, uuid: string) => void]>();
 
 // Something an open panel shows may have moved: the sessions named, or null for any (sync.ts). Each of their panels
 // looks again.
@@ -249,7 +250,14 @@ export async function connect(ws: WebSocket, id: string) {
       looking = null;
     })();
   };
-  panels.set(ws, [id, look]);
+  // An edit took the conversation back to before the message `key` (edit): the panel drops that and all after it, once
+  // it has what the old process wrote last.
+  const rewind = (key: string, uuid: string) => {
+    gained();
+    held = [];
+    say({ type: "rewound", key, uuid });
+  };
+  panels.set(ws, [id, look, rewind]);
   look(); // what moved while it said hello
 
   const end = () => {
@@ -316,6 +324,33 @@ export async function send(id: string, sent: Sent): Promise<void> {
   if (compactsFirst(id, m)) await agents.tell(id, "/compact"); // the host's inbox reads it first, then the message below
   await agents.tell(id, content(m), m.uuid, m.now);
   moved([id]); // the host holds it now: its panels join its stream
+}
+
+export interface Edit {
+  key: string; // the message edited, by its uuid in the transcript
+  text: string;
+  uuid: string; // the new message's
+}
+
+// Edit an earlier message, as claude.ai does: the conversation goes back to before it, and Claude reads the new words
+// from there. Only the conversation: what Claude did since, to files or elsewhere, stays done.
+export async function edit(id: string, { key, text, uuid }: Edit): Promise<void> {
+  if (switches(text)) throw new Error("/clear starts a new session, which this chat can’t follow: start a new chat instead.");
+  const point = transcript.editPoint(id, key);
+  const message = transcript.reworded(point.content, text);
+  const open = () => [...panels].filter(([, [session]]) => session === id);
+  let cut = false;
+  try {
+    await agents.resumeFrom(id, point.at, message, uuid, () => {
+      cut = true;
+      for (const [, [, , rewind]] of open()) rewind(key, uuid);
+    });
+  } catch (error) {
+    // They connect again, and take the conversation as the transcript has it.
+    if (cut) for (const [ws] of open()) ws.close();
+    throw error;
+  }
+  moved([id]);
 }
 
 // Take back a message Claude has not read yet (the composer's ↑): true when it never will.
