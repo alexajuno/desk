@@ -1,34 +1,31 @@
-// What comes in from Slack and Gmail, each message or mail a notice with a verdict: now (it pops up), later (it waits in
+// What comes in from Slack, Jira and GitHub, each message a notice with a verdict: now (it pops up), later (it waits in
 // the Inbox, unread) or dropped. desk is the user's notification center: "a layer in desk handles noti filtering, that
 // only when sth worth notified about that it pops up and carry it on with me" (the user, 2 Nov; the desk issue "desk as
-// my notification center"). The connectors write a notice as it comes. A mail the firewall judges (firewall.ts); a Slack
-// message is later as it comes, or dropped at its door, so desk never pops one up (extensions/slack). The Inbox shows one row per thread holding a
-// notice now or later (pages.ts, threadRow), or, for a thread a chat follows, its newest such notice on the chat's row
-// (withNews).
+// my notification center"). The connectors write a notice as it comes. A Slack message is later as it comes, or dropped
+// at its door, so desk never pops one up (extensions/slack). The Inbox shows one row per thread holding a notice now or
+// later (pages.ts, threadRow), or, for a thread a chat follows, its newest such notice on the chat's row (withNews).
 //
 // A thread a chat follows skips that: its notice goes to that chat, which judges it knowing the issue, as now,
 // later or noted (nothing for the user), once desk wakes it with the thread's new messages (wakes.ts).
 //
-// What a rule drops at the door (an edit, a join, a reaction) is never written. Every
-// mail is, the ordinary ones too, since bin/mail-daily lists each mail of the day with its topic. A notice is kept
-// KEEP_DAYS, enough for bin/mail-daily after a few days off. The app holds the Inbox's rows, not these: it asks for a thread's notices
-// when one is opened.
+// What a rule drops at the door (an edit, a join, a reaction) is never written. A notice is kept KEEP_DAYS. The app
+// holds the Inbox's rows, not these: it asks for a thread's notices when one is opened.
 import { sql } from "./db.ts";
 
 export type Verdict = "now" | "later" | "dropped" | "noted"; // noted: a chat's, for a message with nothing for the user
 
 export interface Notice {
-  id: string; // slack:<channel>:<ts>, or mail:<Gmail's id>
-  source: "slack" | "mail" | "jira" | "github";
-  thread: string; // its DM, Slack thread or mail thread
-  place: string; // #imagenhub, a DM, a group DM, mail
+  id: string; // slack:<channel>:<ts>
+  source: "slack" | "jira" | "github";
+  thread: string; // its DM or Slack thread
+  place: string; // #imagenhub, a DM, a group DM
   who: string;
   text: string;
   link: string;
   at: number; // seconds
   verdict: Verdict | null;
   why: string;
-  chat?: string | null; // the chat following its thread, which judges it in the firewall's place (wakes.ts)
+  chat?: string | null; // the chat following its thread, which judges it (wakes.ts)
   wake?: string | null; // the wake that gave it to that chat
 }
 
@@ -59,38 +56,13 @@ export async function add(n: Omit<Notice, "verdict" | "why"> & Partial<Pick<Noti
   return added;
 }
 
-export async function judge(id: string, verdict: Verdict, why: string) {
-  await sql().query("update notices set verdict = $2, why = $3 where id = $1", [id, verdict, why]);
-  judged();
-}
-
-// The notices the Inbox shows: now or later, a mail as a Slack message, and a dropped one never. Until 3 Nov a mail
-// judged later waited for the 08:00 report (bin/mail-daily), up to a day: "later in inbox but no popup is good enough"
-// (the user, 3 Nov, of a YC co-founder invite that came at 10:53). Only now pops up (store/inbox.ts).
+// The notices the Inbox shows: now or later, and a dropped one never. Only now pops up (store/inbox.ts).
 const SHOWN = "verdict in ('now', 'later')";
 
 // Each thread holding a notice the Inbox shows, by its newest such notice: one Inbox row each.
 export async function threads(): Promise<Notice[]> {
   return (await sql().query<Record<string, unknown>>(`select * from (select *, row_number() over (partition by thread order by at desc, id desc) as n
     from notices where ${SHOWN}) t where n = 1 order by thread`)).rows.map(asNotice);
-}
-
-// Which of these ids are written already, as a poll asks before it fetches what it has not seen.
-export async function known(ids: string[]): Promise<Set<string>> {
-  if (!ids.length) return new Set();
-  const r = await sql().query<{ id: string }>("select id from notices where id = any($1)", [ids]);
-  return new Set(r.rows.map((x) => x.id));
-}
-
-// When the newest notice of one source was sent, or null when none is written.
-export async function newest(source: Notice["source"]): Promise<number | null> {
-  const r = await sql().query<{ at: unknown }>("select max(at) as at from notices where source = $1", [source]);
-  return r.rows[0]?.at == null ? null : Number(r.rows[0].at);
-}
-
-// One source's notices yet to be judged, oldest first: those of a thread a chat follows are the chat's.
-export async function unjudged(source: Notice["source"]): Promise<Notice[]> {
-  return (await sql().query<Record<string, unknown>>("select * from notices where source = $1 and verdict is null and chat is null order by at", [source])).rows.map(asNotice);
 }
 
 // The notices waiting to wake the chat following their thread, oldest first.
@@ -103,11 +75,11 @@ export async function carried(ids: string[], wake: string) {
   await sql().query("update notices set wake = $2 where id = any($1)", [ids, wake]);
 }
 
-// The notices a chat no longer follows: mail back to the firewall, a Slack message to the Inbox.
+// The notices a chat no longer follows: a Slack message goes to the Inbox.
 export async function toFirewall(ids: string[]) {
   // A Jira or GitHub notice has no Inbox row to go to (desk takes only what a chat follows): it is dropped
   await sql().query(`update notices set chat = null, verdict = case when source in ('jira', 'github') then 'dropped'
-    when source = 'slack' then 'later' else verdict end where id = any($1) and wake is null`, [ids]);
+    else 'later' end where id = any($1) and wake is null`, [ids]);
   judged();
 }
 
@@ -126,11 +98,6 @@ export async function ofThread(thread: string): Promise<Notice[]> {
 // The thread a notice is in, by the notice's id, or null when desk never wrote it down or pruned it.
 export async function threadOf(id: string): Promise<string | null> {
   return (await sql().query<{ thread: string }>("select thread from notices where id = $1", [id])).rows[0]?.thread ?? null;
-}
-
-// The notices of one source that came in since a time, oldest first, as bin/mail-daily reads the day's mail.
-export async function since(source: Notice["source"], at: number): Promise<Notice[]> {
-  return (await sql().query<Record<string, unknown>>("select * from notices where source = $1 and at >= $2 order by at", [source, at])).rows.map(asNotice);
 }
 
 export async function prune() {

@@ -141,7 +141,7 @@ create table if not exists chats ( -- desk's chats (chats.ts): each a session, a
   named text,
   "from" text,
   automation text,
-  threads json, -- the Slack threads, DMs and mail threads it follows (chats.ts, follow)
+  threads json, -- the Slack threads, DMs, Jira tickets and pull requests it follows (chats.ts, follow)
   unsubscribed json, -- those whose new messages wait rather than wake it (chats.ts, setSubscribed)
   seen double precision,
   deleted text, -- when the user deleted it: out of sight, its row and transcript kept
@@ -226,17 +226,17 @@ create table if not exists search_log ( -- each time the search's box opened: wh
   keys integer not null default 0, -- changes to what was typed
   server_ms integer -- how long the server took on the last search it answered
 );
-create table if not exists notices ( -- each Slack message and mail that came in, and the firewall's verdict (notices.ts)
-  id text primary key, -- slack:<channel>:<ts>, or mail:<Gmail's id>
-  source text not null, -- slack or mail
-  thread text not null, -- its DM, Slack thread or mail thread: one Inbox row each
-  place text not null, -- #imagenhub, a DM, a group DM, mail
+create table if not exists notices ( -- each Slack, Jira and GitHub message that came in, and its verdict (notices.ts)
+  id text primary key, -- slack:<channel>:<ts>
+  source text not null, -- slack, jira or github
+  thread text not null, -- its DM or Slack thread: one Inbox row each
+  place text not null, -- #imagenhub, a DM, a group DM
   who text not null, -- who sent it
-  text text not null, -- the message; a mail's subject and start
-  link text not null default '', -- opens it in Slack or Gmail
+  text text not null, -- the message
+  link text not null default '', -- opens it in Slack
   at double precision not null, -- when it was sent, in seconds
   verdict text, -- now, later or dropped, or noted by a chat; null until the firewall, or the chat following it, judged it
-  why text not null default '', -- the firewall's line, the chat's, or a mail's topic
+  why text not null default '', -- the chat's line
   chat text, -- the chat it went to rather than the firewall
   wake text -- the wake that carried it to the chat (wakes.ts)
 );
@@ -275,15 +275,15 @@ create table if not exists wakes ( -- each time a thread's new messages woke the
 create index if not exists wakes_session on wakes (session, at);
 create table if not exists replies ( -- each reply to a thread as the user (replies.ts): Claude's draft, then what the user's Send posted
   id text primary key, -- reply-<random>
-  thread text not null, -- the Slack thread, DM or mail thread it answers, as notices.thread
-  source text not null, -- slack or mail
+  thread text not null, -- the Slack thread or DM it answers, as notices.thread
+  source text not null, -- slack
   text text not null, -- what goes out, as the user left it on the card or wrote it in their box
   whom text not null default '', -- where it goes, as the card says: in #imagenhub, in minhnt's thread; to Talent team <talent@…>
   state text not null, -- draft, sending, sent, failed, or kept: a test desk sends nothing
   at double precision not null, -- when Claude drafted it, or the user wrote it in their box, in seconds
   sent double precision, -- when it went
-  link text not null default '', -- opens it in Slack or Gmail, once sent
-  error text not null default '' -- why Slack or Gmail refused it
+  link text not null default '', -- opens it in Slack, once sent
+  error text not null default '' -- why Slack refused it
 );
 -- The threads on a step's diff lines, as GitHub's review threads (comments.ts): each held by the step's commit, which
 -- never changes, so a thread stays on its lines for good. Its comments are the user's and the session's words on it.
@@ -328,7 +328,7 @@ create table if not exists inbox ( -- the Inbox's rows (inbox.ts): what each ses
   read double precision, -- when you read it, in seconds; null while unread
   gone double precision, -- when you deleted it
   marked double precision, -- when you marked it unread
-  source text, -- a Slack thread's or a mail thread's row (notices.ts): where it came from
+  source text, -- a Slack thread's row (notices.ts): where it came from
   who text -- and who wrote last
 );
 create table if not exists meta (name text primary key, value text not null); -- what desk notes of itself, by name
@@ -405,6 +405,11 @@ export async function open(): Promise<Db> {
   opened.exec("update or ignore meta set name = 'extension slack heard' where name = 'slack heard'");
   // A Slack message left unjudged by the gate that was, which nothing would show
   opened.exec("update notices set verdict = 'later' where source = 'slack' and verdict is null and chat is null");
+  // Mail left desk on 2 Dec: its notices, replies, login and followed threads go with it.
+  opened.exec(`delete from notices where source = 'mail'; delete from replies where source = 'mail'; delete from meta where name = 'login ended mail';
+    delete from inbox where id like 'mail:%' or id = 'login:mail';
+    update chats set threads = (select json_group_array(value) from json_each(chats.threads) where value not like 'mail:%')
+      where threads like '%"mail:%'`);
   opened.exec(triggers(opened));
   opened.exec("delete from changed;"); // what a write cut short by a crash noted
   db = opened;

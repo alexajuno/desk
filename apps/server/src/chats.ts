@@ -42,7 +42,7 @@ export interface Chat {
   named?: string; // the title the user gave it, or its automation's, over Claude Code's
   from?: string; // the script whose message started it (push)
   automation?: string; // the automation whose run it was, by slug, while desk ran automations (until 11 Nov)
-  threads?: string[]; // the Slack threads, DMs and mail threads it follows (follow): the one it started on, and any attached since
+  threads?: string[]; // the Slack threads and DMs, Jira tickets and pull requests it follows (follow): the one it started on, and any attached since
   unsubscribed?: string[]; // those of its threads whose new messages wait rather than wake it (setSubscribed)
   seen?: number; // when the user last opened it, in seconds; the sidebar's Chats sat in this order until 17 Nov. Until 19 Oct the Inbox's read, which its table keeps since (inbox.ts)
   deleted?: string; // when the user deleted it (remove)
@@ -373,7 +373,7 @@ async function cameIn(message: string, more: Partial<Chat>): Promise<Chat> {
   return chat;
 }
 
-// A chat on a Slack thread's, DM's or mail thread's Inbox row (threads.ts), named after the thread until it files its
+// A chat on a Slack thread's or DM's Inbox row (threads.ts), named after the thread until it files its
 // issue, which follows the thread from its start, so that it never hangs on the model remembering a call. One started
 // before 3 Nov stays bare: a chat never changes kind.
 export const onThread = (thread: string, title: string, message: string) => cameIn(message, { threads: [thread], named: title });

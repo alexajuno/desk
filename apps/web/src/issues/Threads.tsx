@@ -10,14 +10,13 @@ import { toast } from "../ui/toast";
 interface FollowedThread {
   id: string;
   chat: string;
-  source: "slack" | "mail" | "jira" | "github";
+  source: "slack" | "jira" | "github";
   name: string;
   kind: string;
   on: boolean;
   waiting: number;
 }
 
-const ENVELOPE = <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><rect x="1.75" y="3.25" width="12.5" height="9.5" rx="1.5" /><path d="M2.25 4l5.75 4.5L13.75 4" /></svg>;
 
 export function Threads({ slug }: { slug: string }) {
   const [list, setList] = useState<FollowedThread[]>([]);
@@ -38,7 +37,7 @@ export function Threads({ slug }: { slug: string }) {
       <div className="section-label">Threads</div>
       {list.map((t) => (
         <div className="details-thread" key={t.id}>
-          <span className="details-thread-icon">{t.source === "mail" ? ENVELOPE : t.source === "jira" ? jiraMark(12) : t.source === "github" ? githubMark(12) : slackMark(12)}</span>
+          <span className="details-thread-icon">{t.source === "jira" ? jiraMark(12) : t.source === "github" ? githubMark(12) : slackMark(12)}</span>
           <span className="details-thread-name" title={t.name}>{t.name}</span>
           {t.kind && <span className="details-thread-kind">{t.kind}</span>}
           {!t.on && <span className="details-thread-off">Unsubscribed{t.waiting > 0 && ` · ${t.waiting} ${t.waiting === 1 ? "message" : "messages"} waiting`}</span>}

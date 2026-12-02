@@ -1,10 +1,10 @@
-// The thread a Slack thread's, DM's or mail thread's Inbox row opens on the right (the server's
-// notices.ts and pages.ts, threadRow): what came in from Slack or Gmail and passed to you
+// The thread a Slack thread's or DM's Inbox row opens on the right (the server's
+// notices.ts and pages.ts, threadRow): what came in from Slack and passed to you
 // (the desk issue "desk as my notification center", 2 Nov; its row is InboxPage.tsx's ThreadRow). It opens on what's
-// new since you last opened it, under the message that answers, with the line on why a mail reached you between, and
+// new since you last opened it, under the message that answers, with the line on why a message reached you between, and
 // folds the rest of the thread into one line that opens it whole (opening; the desk issue "Inbox Slack pane: open on
 // what's new", 16 Nov). A Slack thread is read whole from Slack, your own messages too, with their reactions and files
-// (the server's threads.ts, pane); a mail thread is what desk got of it.
+// (the server's threads.ts, pane).
 //
 // A Slack message shows its reactions as pills, the emoji and how many, yours with an accent edge, and its files as
 // cards, by name, kind and size, with Open in Slack and no preview ("a lot of messages i have to react and reply within
@@ -13,7 +13,7 @@
 // your click sends it. The pane shows the change at once and reads the thread again behind it.
 //
 // The box under it sends where the toggle in its foot says (ReplyBox). Yours: what you write posts to Slack as you on
-// Enter, or on Ctrl Enter sends from Gmail, since a mail runs long, and shows in the thread at once (the server's
+// Enter, and shows in the thread at once (the server's
 // replies.ts, yours): "we have to make the reply cheap enough, mechanically i suppose?" (the user, 3 Nov; mockup 5 of
 // step 1.8). Claude's: what you write starts a chat with Claude on the thread, which only you see (the server's
 // threads.ts: "pops up and carry it on with me", the user, 2 Nov). From then on the row opens on that chat, which opens on a card of the thread as Claude read it,
@@ -22,10 +22,10 @@
 // withNews), and the pane goes with it.
 //
 // A reply the chat's Claude drafted, when you asked, opens in your box above that chat's composer (sessions/YourReply.tsx;
-// the server's replies.ts), yours to edit, and only your Enter or Send there posts it to Slack or sends it from Gmail as
+// the server's replies.ts), yours to edit, and only your Enter or Send there posts it to Slack as
 // you: Claude has no call that sends.
 //
-// A Slack or Gmail login that ended has a row of its own (the server's logins.ts and pages.ts, loginRow), which opens on
+// A Slack login that ended has a row of its own (the server's logins.ts and pages.ts, loginRow), which opens on
 // what to do (LoginView), picked from two mockups over a strip above the Inbox's list, which the phone hides.
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
@@ -41,18 +41,16 @@ import { charOf, emojiGroups } from "./emoji";
 import { threadOf, whereTo, type Message, type Reaction, type Where } from "./where";
 
 
-const ENVELOPE = <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><rect x="1.75" y="3.25" width="12.5" height="9.5" rx="1.5" /><path d="M2.25 4l5.75 4.5L13.75 4" /></svg>;
-const ENVELOPE_14 = <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"><rect x="1.75" y="3.25" width="12.5" height="9.5" rx="1.5" /><path d="M2.25 4l5.75 4.5L13.75 4" /></svg>;
 const OUT = <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3" /></svg>;
 
 const SMILE_PLUS = <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M13.6 7.2A5.75 5.75 0 1 1 8.8 2.3" /><path d="M5.75 9.5c.5.8 1.3 1.25 2.25 1.25s1.75-.45 2.25-1.25" /><path d="M6 6.5h.01M10 6.5h.01" strokeWidth="1.8" /><path d="M12.5 1.5v4M10.5 3.5h4" /></svg>;
 const FILE = <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M9 1.75H4.75a1.25 1.25 0 0 0-1.25 1.25v10c0 .69.56 1.25 1.25 1.25h6.5c.69 0 1.25-.56 1.25-1.25V5.25z" /><path d="M9 1.75v3.5h3.5" /></svg>;
 
-// A thread's row's badge: Slack's mark, a mail's envelope, and a login's key.
+// A thread's row's badge: Slack's mark, and a login's key.
 const KEY = <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="5.5" cy="10.5" r="3" /><path d="M7.7 8.3 13.5 2.5M11 5l2 2" /></svg>;
 
 const isLogin = (r: InboxRow) => r.slug.startsWith("login:");
-export const badgeOf = (r: InboxRow) => (isLogin(r) ? KEY : r.source === "mail" ? ENVELOPE : slackMark(10));
+export const badgeOf = (r: InboxRow) => (isLogin(r) ? KEY : slackMark(10));
 export const initial = (who: string | null | undefined) => (who ?? "?").trim().slice(0, 1).toUpperCase() || "?";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -66,7 +64,6 @@ function when(at: number) {
 
 // What the thread is, beside its name: a channel's thread by whose it is, as Slack's own head says.
 function kindOf(n: Message, root: Message | undefined, thread: string) {
-  if (n.source === "mail") return n.place === "mail" ? "Mail" : `Mail${n.place.slice(4)}`;
   if (n.place === "DM") return "DM · Slack";
   if (n.place.startsWith("group DM")) return "Group DM · Slack";
   const whose = thread.split(":").length === 3 && root ? (root.who === "you" ? "your thread" : `${root.who}’s thread`) : "";
@@ -90,7 +87,7 @@ const CHAT = <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"
 const SEND = <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" /></svg>;
 
 // What the open thread puts in the Inbox's top bar (InboxPage, ThreadCrumb and ThreadTools): what it is beside its
-// name, and Open in Slack or Gmail at the bar's right, where an issue's actions sit, so that it never scrolls away ("the
+// name, and Open in Slack at the bar's right, where an issue's actions sit, so that it never scrolls away ("the
 // top bar ... is not sticky, which scrolling down to bottom and i can't click", the user, 16 Nov).
 const bar = observable.box<{ thread: string; kind: string; out: string; app: string } | null>(null, { deep: false });
 
@@ -141,14 +138,14 @@ const ThreadPane = observer(function ThreadPane({ row }: { row: InboxRow }) {
 
 // A login that ended: since when, what refused it, and what mends it. The row leaves once desk is signed in again.
 function LoginView({ row }: { row: InboxRow }) {
-  const { data } = usePage<{ login?: { source: "slack" | "mail"; at: number; why: string } }>(`/api/page/thread?id=${encodeURIComponent(row.slug)}`, String(row.at));
-  const login = data?.login, slack = row.source === "slack";
+  const { data } = usePage<{ login?: { source: "slack"; at: number; why: string } }>(`/api/page/thread?id=${encodeURIComponent(row.slug)}`, String(row.at));
+  const login = data?.login;
   return (
     <div className="thread-pane">
       <div className="thread-view">
         <div className="thread-head">
-          <div className="thread-name"><span className="thread-place">{row.title}</span><span className="thread-kind">{slack ? "Slack" : "Mail"}</span></div>
-          {slack && <button type="button" className="thread-out" onClick={() => window.open("https://ownego.slack.com", "_blank", "noopener")}>{OUT}Open Slack</button>}
+          <div className="thread-name"><span className="thread-place">{row.title}</span><span className="thread-kind">Slack</span></div>
+          <button type="button" className="thread-out" onClick={() => window.open("https://ownego.slack.com", "_blank", "noopener")}>{OUT}Open Slack</button>
         </div>
         {login && (
           <div className="thread-why">
@@ -157,23 +154,20 @@ function LoginView({ row }: { row: InboxRow }) {
             <span className="why-by">since {when(login.at)}</span>
           </div>
         )}
-        <p className="login-text">{slack
-          ? "desk reads your Slack login from your Chrome, Profile 2. Log in to Slack there once: desk tries again each minute, and once it holds, reads back what came in meanwhile. Until then nothing from Slack reaches you here."
-          : "desk reads Gmail with the login mail/gmail-muse in pass, and Google no longer takes its refresh token: it was revoked or expired. Put a new one there, from the same client: desk tries again each minute, and once it holds, reads from where it stopped. Until then no mail reaches you here."}</p>
+        <p className="login-text">desk reads your Slack login from your Chrome, Profile 2. Log in to Slack there once: desk tries again each minute, and once it holds, reads back what came in meanwhile. Until then nothing from Slack reaches you here.</p>
         <p className="login-text login-note">This row leaves on its own once desk is signed in again.</p>
       </div>
     </div>
   );
 }
 
-// The box under the thread, which sends where its toggle says: to Slack or Gmail as you, or to Claude, whose chat on
+// The box under the thread, which sends where its toggle says: to Slack as you, or to Claude, whose chat on
 // the thread only you see ("maybe just need icon only. as a toggle style", the user, 16 Nov, over two tabs with words).
 // The toggle sits in the box's foot, so it stays in reach however far the thread scrolls ("the top bar on either
 // choosing to reply within desk or using claude is not sticky", the user, 16 Nov). Tab flips it and the placeholder
 // says where the text goes, which stays as you wrote it when you flip.
 //
-// Yours: Enter posts to Slack, Shift Enter makes a new line; a mail's Enter makes a new line and Ctrl Enter sends it
-// from Gmail. What you sent shows in the thread at once, as from desk until Slack's copy is read; a refusal keeps your
+// Yours: Enter posts to Slack, Shift Enter makes a new line. What you sent shows in the thread at once, as from desk until Slack's copy is read; a refusal keeps your
 // text, with the reason under it, to send again. Claude's: Enter starts the chat, and the pane turns to it.
 function ReplyBox({ row, to }: { row: InboxRow; to: Where }) {
   const [text, setText] = useState("");
@@ -181,7 +175,6 @@ function ReplyBox({ row, to }: { row: InboxRow; to: Where }) {
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
-  const mail = to.source === "mail";
   const flip = (on: boolean) => {
     setClaude(on);
     setRefused("");
@@ -221,7 +214,6 @@ function ReplyBox({ row, to }: { row: InboxRow; to: Where }) {
       el?.setSelectionRange(at + emoji.length, at + emoji.length);
     });
   };
-  const yours = mail ? "Reply from Gmail" : "Reply in Slack";
   return (
     <div className="composer">
       <div className="composer-text">
@@ -233,7 +225,7 @@ function ReplyBox({ row, to }: { row: InboxRow; to: Where }) {
             if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
               e.preventDefault();
               flip(!claude);
-            } else if (e.key === "Enter" && (mail && !claude ? e.ctrlKey || e.metaKey : !e.shiftKey)) {
+            } else if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               void send();
             } else if (e.key === "Escape") {
@@ -246,15 +238,15 @@ function ReplyBox({ row, to }: { row: InboxRow; to: Where }) {
       {refused && <div className="reply-refused">{refused}</div>}
       <div className="composer-foot" onMouseDown={(e) => e.preventDefault()}>
         <span className="reply-mode" role="group" aria-label="Send to">
-          <button type="button" className={claude ? "" : "on"} aria-pressed={!claude} title={`${yours}  Tab`} onClick={() => flip(false)}>
-            {mail ? ENVELOPE_14 : slackMark(14)}</button>
+          <button type="button" className={claude ? "" : "on"} aria-pressed={!claude} title="Reply in Slack  Tab" onClick={() => flip(false)}>
+            {slackMark(14)}</button>
           <button type="button" className={claude ? "on" : ""} aria-pressed={claude} title="Ask Claude, only you see it  Tab" onClick={() => flip(true)}>
             {CHAT}</button>
         </span>
-        {!mail && !claude && <button className="emoji" type="button" title="Emoji" onClick={(e) => pickEmoji(e.currentTarget, put)}>{SMILE}</button>}
+        {!claude && <button className="emoji" type="button" title="Emoji" onClick={(e) => pickEmoji(e.currentTarget, put)}>{SMILE}</button>}
         <span className="spacer" />
         <button className="send" type="button" disabled={!text.trim() || busy}
-          title={claude ? "Ask Claude  Enter" : mail ? "Send from Gmail  Ctrl Enter" : "Send to Slack  Enter"}
+          title={claude ? "Ask Claude  Enter" : "Send to Slack  Enter"}
           onClick={() => void send()}>{SEND}</button>
       </div>
     </div>
@@ -274,7 +266,7 @@ function opening(all: Message[], seen: number | null): { first: string; context:
   return { first: all[i].id, context: context >= 0 ? all[context].id : null };
 }
 
-// The thread itself, what it is and Open in Slack or Gmail in the Inbox's top bar: what's new, under the line folding
+// The thread itself, what it is and Open in Slack in the Inbox's top bar: what's new, under the line folding
 // the rest, which opens it whole. The pane sits at its foot, by the box, as a chat does, and what opens above keeps the
 // messages where they were.
 function ThreadBody({ row, page: { data, reload }, seen }: { row: InboxRow; page: { data: Page | null; reload: () => unknown }; seen: number | null }) {
@@ -301,14 +293,14 @@ function ThreadBody({ row, page: { data, reload }, seen }: { row: InboxRow; page
   }, [whole]);
   // The bar's part: what it is, and its newest link (a reply of yours a test desk kept has none)
   const kind = last ? kindOf(last, all[0], row.slug) : "";
-  const out = [...all].reverse().find((n) => n.link)?.link ?? "", app = last?.source === "mail" ? "Gmail" : "Slack";
+  const out = [...all].reverse().find((n) => n.link)?.link ?? "", app = "Slack";
   useEffect(() => {
     if (!kind) return;
     const mine = { thread: row.slug, kind, out, app };
     runInAction(() => bar.set(mine));
     return () => runInAction(() => { if (bar.get() === mine) bar.set(null); });
   }, [row.slug, kind, out, app]);
-  // Why it reached you, where its judge said (a mail, not a Slack message): its newest ask that needs you, though a later
+  // Why it reached you, where its judge said: its newest ask that needs you, though a later
   // reply came after it, else its newest message's
   const judged = [...all].reverse().find((n) => n.verdict === "now") ?? [...all].reverse().find((n) => n.verdict === "later");
   if (!last || !open) return <div className="thread-view" />;
@@ -344,7 +336,6 @@ function ThreadBody({ row, page: { data, reload }, seen }: { row: InboxRow; page
     <div className="thread-view foot" ref={view}>
       <div className="thread-msgs">
         {shown.map((n) => {
-          const [first, ...rest] = n.text.split("\n");
           const reacts = n.source === "slack" && n.id.startsWith("slack:"); // a reply only desk has yet takes none
           const reactions = reactionsOf(n);
           return (
@@ -370,9 +361,7 @@ function ThreadBody({ row, page: { data, reload }, seen }: { row: InboxRow; page
                 <span className={`thread-avatar${n.mine ? " me" : ""}`}>{initial(n.mine && data?.me ? data.me : n.who)}</span>
                 <div className="thread-body">
                   <div className="thread-meta"><span className="thread-who">{n.who}</span><span className="thread-at">{when(n.at)}{dm && threadOf(n) && " · in a thread"}{n.desk && (n.link ? " · from desk" : " · kept, a test desk sends nothing")}</span></div>
-                  {n.source === "mail"
-                    ? <div className="thread-text"><strong>{first}</strong>{rest.length > 0 && <>{"\n"}{rest.join("\n")}</>}</div>
-                    : n.text && <div className="thread-text">{n.text}</div>}
+                  {n.text && <div className="thread-text">{n.text}</div>}
                   {n.files.map((f, i) => (
                     <div className="file-card" key={i}>
                       {FILE}<span className="file-name">{f.name}</span>

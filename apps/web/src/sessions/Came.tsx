@@ -80,16 +80,15 @@ export function CameCard({ came, at, reply }: { came: Came; at?: number; reply?:
 // reads the thread, as of your own messages in Slack: it wakes nothing.
 export function RepliedLine({ reply }: { reply: Reply }) {
   const at = (reply.sent ?? reply.at) * 1000;
-  const where = reply.source === "mail" ? "Gmail" : "Slack";
   return (
     <div className="replied">
       <div className="replied-head">
-        <span className="replied-icon">{reply.source === "mail" ? ENVELOPE : slackMark(12)}</span>
+        <span className="replied-icon">{slackMark(12)}</span>
         <span className="replied-what"><b>You replied</b> {reply.whom}</span>
         <time className="replied-at" title={whole(at)}>· {sent(at)}</time>
         {reply.state === "kept" && <span className="replied-at">· kept, a test desk sends nothing</span>}
         <span className="spacer" />
-        {reply.link && <button className="ghost came-out" type="button" onClick={() => window.open(reply.link, "_blank", "noopener")}>{OUT}Open in {where}</button>}
+        {reply.link && <button className="ghost came-out" type="button" onClick={() => window.open(reply.link, "_blank", "noopener")}>{OUT}Open in Slack</button>}
       </div>
       <Folded text={reply.text} className="replied-text" />
     </div>

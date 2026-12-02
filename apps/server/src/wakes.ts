@@ -1,7 +1,7 @@
 // A thread's new messages wake the chat following it, which judges them knowing the issue, in the firewall's place: now
 // (the issue's row comes up unread and pops up), later (unread, no pop-up) or noted (nothing for the user: the row
 // stays as it was). "each msg wakes the chat with context is fine" (the user, 3 Nov), A of three, over the firewall
-// judging first and the chat never waking; the desk issue "A chat from a Slack message, mail or event starts with its
+// judging first and the chat never waking; the desk issue "A chat from a Slack message or event starts with its
 // context, then we file the issue", step 1.5.
 //
 //   1. The door writes a message of a followed thread for its chat, unjudged (notices.ts, add), the user's own left out.

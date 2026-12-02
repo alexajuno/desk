@@ -1,10 +1,10 @@
-// Whether desk's way into Slack and Gmail still holds. A login that ended, as only a new login mends, is told to the
+// Whether desk's way into Slack still holds. A login that ended, as only a new login mends, is told to the
 // user once: one Inbox row, which pops up once and stays until desk is signed in again, then leaves on its own (the desk
 // issue "desk as my notification center", 2 Nov, step 1.2: "when your Slack login ends, desk tells you once"; pages.ts,
 // loginRow). It is kept in meta, so that a restart neither tells it again nor forgets it.
 import { sql } from "./db.ts";
 
-export type Source = "slack" | "mail";
+export type Source = "slack";
 
 export interface Ended {
   source: Source;

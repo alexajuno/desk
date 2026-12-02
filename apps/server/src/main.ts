@@ -8,9 +8,7 @@ import * as extensions from "./extensions.ts";
 import * as hosted from "./hosted.ts";
 import * as inbox from "./inbox.ts";
 import * as logins from "./logins.ts";
-import * as firewall from "./firewall.ts";
 import * as jira from "./jira.ts";
-import * as mail from "./mail.ts";
 import * as store from "./issues.ts";
 import * as models from "./models.ts";
 import * as notices from "./notices.ts";
@@ -53,7 +51,7 @@ setInterval(keepCurrent, 10_000);
 notices.onJudged(sync.frameChanged); // a notice let through makes or moves its thread's Inbox row (pages.ts)
 inbox.onRead(threads.seen); // what you read in desk is read in Slack
 await replies.recover(); // a reply a stop caught on its way says so on its card
-await logins.load(); // a Slack or Gmail login that ended keeps its one row (pages.ts, loginRow)
+await logins.load(); // a Slack login that ended keeps its one row (pages.ts, loginRow)
 logins.onChange(sync.frameChanged);
 // After the sync, which takes what they show, and after the wakes and the logins, since one that brings messages in
 // (Slack) routes a followed thread's to its chat and tells of its login from its start.
@@ -63,14 +61,12 @@ setInterval(render.pruneDrawn, 86_400_000).unref();
 await stacks.start(); // a check desk's restart cut short runs again; a test desk's line starts empty
 if (!TEST) pool.start(); // the test desks' line moves on its own
 if (CONNECT) {
-  mail.start(); // and Gmail's mail, read each minute
   jira.followWith(async () => {
     const ids: string[] = [];
     for (const t of chats.attached()) if (t.startsWith("jira:") && (await chats.follower(t))) ids.push(t);
     return ids;
   });
   jira.start(); // and the Jira tickets a chat follows, read each minute
-  firewall.start(); // and Claude judges the mail, each minute
 }
 
 let stopping = false;
@@ -80,9 +76,7 @@ async function stop() {
   // Sockets stay open as long as a tab does: close them, and the pages reconnect to the desk that comes next.
   sync.closeAll();
   turns.stop();
-  mail.stop();
   jira.stop();
-  firewall.stop();
   wakes.stop();
   const late = setTimeout(() => process.exit(0), 5000);
   try {

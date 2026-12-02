@@ -7,8 +7,8 @@
 // issue's status sits where Linear draws who acted, since every row's session would look the same (19 Oct: "there is
 // nobody"), then a dot while unread, the issue's title, then what the session did and how long ago. Opening a row
 // reads it, for every tab, and so does anything new on it while it is open. With Show unreads only, a row you read
-// stays until you leave the Inbox, so that reading never moves the list. A row may be a Slack or mail thread the
-// firewall let through (?i=slack:… or mail:…), whose messages open on the right (Thread.tsx), until a chat follows it
+// stays until you leave the Inbox, so that reading never moves the list. A row may be a Slack thread that
+// came through (?i=slack:…), whose messages open on the right (Thread.tsx), until a chat follows it
 // and its news comes on the chat's row, the issue's for desk's agent chat. A row may instead be a chat with no issue,
 // one of the user's agents or a bare one (?i=<chat id>), whose chat opens on the right. The top
 // bar splits at the list's edge: over the list, "Inbox" with its ⋯ menu, and at the list's right edge Show unreads
@@ -241,8 +241,8 @@ const ChatRow = observer(function ChatRow({ n, open, query }: { n: InboxRow; ope
   );
 });
 
-// A Slack thread's, DM's or mail thread's row (the server's pages.ts, threadRow), Linear's: the avatar of who wrote,
-// here their initial, with a badge for where; the place as its title (a channel, a DM's sender, a mail's subject); who
+// A Slack thread's or DM's row (the server's pages.ts, threadRow), Linear's: the avatar of who wrote,
+// here their initial, with a badge for where; the place as its title (a channel, a DM's sender); who
 // wrote and what it needs from you under it. Picked from two mockups, "who first" over the source's icon (2 Nov,
 // mock-1-who.png in the desk issue "desk as my notification center").
 const ThreadRow = observer(function ThreadRow({ n, open, query }: { n: InboxRow; open: boolean; query: string }) {

@@ -1,9 +1,9 @@
-// Your box above the composer of a chat that follows a Slack or mail thread. Reply on a thread's card in the talk
+// Your box above the composer of a chat that follows a Slack thread. Reply on a thread's card in the talk
 // (Came.tsx) opens it on that card's thread, under the steps, over the composer, which stays Claude's: two boxes for two
 // jobs, the one above going to Slack, the composer to Claude ("next", the user, 3 Nov, on mockup 6 of step 1.9: "we
 // have to make the reply cheap enough, mechanically i suppose?"). Its head says where it goes, read from the thread as
 // its Inbox pane reads it (inbox/where.ts). It is the pane's box: Enter posts to Slack as you, Shift Enter makes a new
-// line, a mail's Ctrl Enter sends it from Gmail (the server's replies.ts, yours), and Claude has no call that sends. Esc
+// line (the server's replies.ts, yours), and Claude has no call that sends. Esc
 // or × closes it, keeping your text for the next time it opens on that thread; one box at a time, Reply on another
 // thread's card switching it. Sent, it closes, and the reply shows as a line in the talk where you sent it (Came.tsx,
 // RepliedLine), drawn from the replies the app holds, costing no turn. A refusal keeps your text, with the reason.
@@ -19,7 +19,6 @@ import { whereTo, type Message, type Where } from "../inbox/where";
 import { issues, type Reply } from "../store/issues";
 import { slackMark } from "../ui/icons";
 
-const ENVELOPE = <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><rect x="1.75" y="3.25" width="12.5" height="9.5" rx="1.5" /><path d="M2.25 4l5.75 4.5L13.75 4" /></svg>;
 const X = <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>;
 
 const box = observable({
@@ -37,7 +36,7 @@ const keep = action((thread: string, text: string, of: string) => { if (text) bo
 // A draft as Claude last put it: a newer one on the thread keeps its id and takes a new time.
 const keyOf = (r: Reply) => `${r.id}:${r.at}`;
 
-// Claude's drafts on the threads the chat follows, not sent yet, the newest first; one Slack or Gmail refused too.
+// Claude's drafts on the threads the chat follows, not sent yet, the newest first; one Slack refused too.
 function draftsOf(session: string): Reply[] {
   const threads = [...issues.chats.values()].find((c) => c.session === session)?.threads ?? [];
   if (!threads.length) return [];
@@ -87,7 +86,6 @@ function Box({ session, thread, asked, draft, more }: { session: string; thread:
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState("");
   const ref = useRef<HTMLTextAreaElement>(null);
-  const mail = (to?.source ?? draft?.source ?? (thread.startsWith("mail:") ? "mail" : "slack")) === "mail";
   const sending = busy || draft?.state === "sending";
   useEffect(() => {
     let live = true;
@@ -133,7 +131,7 @@ function Box({ session, thread, asked, draft, more }: { session: string; thread:
     setBusy(false);
     if (!res.ok) return refuse(await reason(res));
     const { state, error } = (await res.json()) as { state: Reply["state"]; error?: string };
-    if (state === "failed") return refuse(`${mail ? "Gmail" : "Slack"} refused it: ${error}`);
+    if (state === "failed") return refuse(`Slack refused it: ${error}`);
     keep(thread, "", "");
     close(); // it shows in the talk where you sent it
   };
@@ -144,12 +142,12 @@ function Box({ session, thread, asked, draft, more }: { session: string; thread:
     keep(thread, "", "");
     close();
   };
-  const failed = refused || (draft?.state === "failed" ? `${mail ? "Gmail" : "Slack"} refused it: ${draft.error}` : "");
-  const how = mail ? "Ctrl Enter sends it from Gmail as you, Enter makes a new line." : "Enter posts it to Slack as you, Shift Enter makes a new line.";
+  const failed = refused || (draft?.state === "failed" ? `Slack refused it: ${draft.error}` : "");
+  const how = "Enter posts it to Slack as you, Shift Enter makes a new line.";
   return (
     <div className="reply-card your-reply">
       <div className="reply-head">
-        <span className="reply-icon">{mail ? ENVELOPE : slackMark(12)}</span>
+        <span className="reply-icon">{slackMark(12)}</span>
         <span className="reply-as">Reply as you</span>
         <span className="reply-whom">{to?.whom || draft?.whom || ""}</span>
         <span className="spacer" />
@@ -169,7 +167,7 @@ function Box({ session, thread, asked, draft, more }: { session: string; thread:
         }}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing) return; // a Vietnamese or other IME word still being typed
-          if (e.key === "Enter" && (mail ? e.ctrlKey || e.metaKey : !e.shiftKey)) {
+          if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
             void send();
           } else if (e.key === "Escape") {
@@ -181,8 +179,8 @@ function Box({ session, thread, asked, draft, more }: { session: string; thread:
       <div className="reply-foot">
         <span className={`reply-note${failed ? " failed" : ""}`}>{failed || (draft ? `Yours to edit. ${how}` : how)}</span>
         {draft && <button className="ghost" type="button" disabled={sending} onClick={() => void discard()}>Discard</button>}
-        <button className="primary" type="button" title={mail ? "Send from Gmail  Ctrl Enter" : "Send to Slack  Enter"} disabled={!text.trim() || sending}
-          onClick={() => void send()}>{sending ? "Sending…" : mail ? "Send from Gmail" : "Send to Slack"}</button>
+        <button className="primary" type="button" title="Send to Slack  Enter" disabled={!text.trim() || sending}
+          onClick={() => void send()}>{sending ? "Sending…" : "Send to Slack"}</button>
       </div>
     </div>
   );

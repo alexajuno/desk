@@ -24,6 +24,6 @@ export const PORT = Number(process.env.PORT ?? 8790);
 // (2 Nov: "usually people name it app environment = prod, local ... here probably we have main and test").
 export const ENV = process.env.DESK_ENV === "test" ? "test" : "main";
 export const TEST = ENV === "test";
-// Whether desk connects to Slack and Gmail and listens (extensions/slack, mail.ts): the user's desk does, and a test desk only when told
+// Whether desk connects to Slack and listens (extensions/slack): the user's desk does, and a test desk only when told
 // with DESK_CONNECT=1, so that two desks never pop the same message up twice. DESK_CONNECT=0 keeps any desk off them.
 export const CONNECT = process.env.DESK_CONNECT ? process.env.DESK_CONNECT === "1" : !TEST;

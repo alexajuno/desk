@@ -341,7 +341,7 @@ export async function create(): Promise<FastifyInstance> {
   app.get("/api/page/file/:slug/:name", async (req: Req) => pages.filePage(req.params.slug, req.params.name));
   // The Inbox's rows, newest first, for an agent or a script: the app holds them itself (inbox.ts).
   app.get("/api/inbox", async () => pages.inboxRows());
-  // A Slack thread's or a mail thread's messages, as its Inbox row opens them: the app holds no notices.
+  // A Slack thread's messages, as its Inbox row opens them: the app holds no notices.
   app.get("/api/page/thread", async (req: Req) => pages.threadPage(req.query.id ?? ""));
   // Writing in a thread's open row starts its chat, which carries the thread (threads.ts); the row opens on the chat.
   app.post("/api/threads/chat", async (req: Req) => {
@@ -351,7 +351,7 @@ export async function create(): Promise<FastifyInstance> {
     sync.frameChanged();
     return { chat: chat.id, session: chat.session };
   });
-  // The thread as it stands now, for its chat's Claude to read again: from Slack or Gmail, the user's own messages too.
+  // The thread as it stands now, for its chat's Claude to read again: from Slack, the user's own messages too.
   // A thread a chat follows reads on after desk pruned its notices.
   app.get("/api/threads/:id", async (req: Req, reply: FastifyReply) => {
     const id = req.params.id;
@@ -472,28 +472,13 @@ export async function create(): Promise<FastifyInstance> {
   });
   // The workspace's own emoji, for the pane's picker, by name, each its picture's address; none on a test desk.
   app.get("/api/slack/emoji", async () => ({ emoji: await threads.workspaceEmoji() }));
-  // The firewall's verdict on each mail that came since a time, for ~/projects/automations/bin/mail-daily, which reads them at 08:00
-  // rather than judging the day's mail again (firewall.ts): by Gmail's own id, now (it popped up, and its row is in the
-  // Inbox), later (its row in the Inbox, with no pop-up, and worth the report), dropped (an ordinary topic, the why naming it), or null while the firewall has yet
-  // to judge it. A mail desk does not list, as one from before KEEP_DAYS or while desk was down long, has no verdict here.
-  // No mail's text: bin/mail-daily reads that from Gmail.
-  app.get("/api/mail/verdicts", async (req: Req) => {
-    const since = Number(req.query.since ?? Date.now() / 1000 - 86400);
-    if (!Number.isFinite(since)) throw new HttpError(400, "since is a time in seconds, as Unix counts it.");
-    return {
-      mails: (await notices.since("mail", since)).map((n) => ({
-        id: n.id.slice("mail:".length), thread: n.thread.slice("mail:".length), at: n.at, verdict: n.verdict, why: n.why,
-      })),
-    };
-  });
-  // A made-up login that ended, or held again, on a test desk, which connects to neither Slack nor Gmail (logins.ts).
+  // A made-up login that ended, or held again, on a test desk, which connects to no Slack (logins.ts).
   app.post("/api/logins", async (req: Req) => {
     if (!TEST) throw new HttpError(403, "Only a test desk takes a made-up login.");
-    const b = (req.body ?? {}) as { source?: string; ended?: boolean; why?: string };
-    const source = b.source === "mail" ? "mail" : "slack";
-    if (b.ended === false) await logins.holds(source);
-    else await logins.end(source, typeof b.why === "string" && b.why ? b.why : "made up, on a test desk");
-    return { ended: logins.of(source) };
+    const b = (req.body ?? {}) as { ended?: boolean; why?: string };
+    if (b.ended === false) await logins.holds("slack");
+    else await logins.end("slack", typeof b.why === "string" && b.why ? b.why : "made up, on a test desk");
+    return { ended: logins.of("slack") };
   });
   // The verdict of the chat a thread's new messages woke, as its turn ends (wakes.ts): now, later or noted, with the
   // line its row shows after who wrote where.
@@ -515,16 +500,16 @@ export async function create(): Promise<FastifyInstance> {
     if (!Number.isFinite(days) || days <= 0) throw new HttpError(400, "days is a number of days back, such as 7.");
     return wakes.report(Math.min(days, wakes.DAYS));
   });
-  // A made-up notice, on a test desk alone, which connects to neither Slack nor Gmail (config.ts, CONNECT): a test of
+  // A made-up notice, on a test desk alone, which connects to no Slack (config.ts, CONNECT): a test of
   // the Inbox's rows and pop-ups writes its own. 8790's come only from its connectors.
   app.post("/api/notices", async (req: Req) => {
     if (!TEST) throw new HttpError(403, "Only a test desk takes made-up notices.");
     const b = (req.body ?? {}) as Record<string, unknown>;
     const text = (k: string) => (typeof b[k] === "string" ? (b[k] as string) : "");
-    const source = b.source === "mail" ? "mail" : b.source === "jira" ? "jira" : b.source === "github" ? "github" : "slack";
+    const source = b.source === "jira" ? "jira" : b.source === "github" ? "github" : "slack";
     const id = text("id") || `${source}:test:${Date.now()}`;
     const verdict = ["now", "later", "dropped"].includes(text("verdict")) ? (text("verdict") as notices.Verdict) : null;
-    const n = { id, source, thread: text("thread") || id, place: text("place") || (source === "mail" ? "mail" : source === "jira" ? "IGH-333" : source === "github" ? "qikify/genai-api#1" : "DM"), who: text("who") || "someone",
+    const n = { id, source, thread: text("thread") || id, place: text("place") || (source === "jira" ? "IGH-333" : source === "github" ? "qikify/genai-api#1" : "DM"), who: text("who") || "someone",
       text: text("text"), link: text("link"), at: typeof b.at === "number" ? b.at : Date.now() / 1000, verdict, why: text("why") } as const;
     // Its made-up reactions and files, for the thread's pane, which reads them from Slack on 8790 (threads.ts, pane)
     const list = (k: string) => (Array.isArray(b[k]) ? (b[k] as Record<string, unknown>[]).filter((x) => x && typeof x === "object") : []);

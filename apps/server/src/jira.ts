@@ -1,7 +1,7 @@
 // A Jira ticket a chat follows, read each minute, each change written as a notice for that chat (notices.ts, wakes.ts):
 // "jira should be bounded the same way as slack: on changes on ticket design, wakes the chat up and update code" (the
 // user, 9 Nov; the desk issue "Follow a Jira ticket like a Slack thread"). A ticket is a thread, jira:<KEY>, attached to
-// a chat as a Slack or mail thread is (threads.ts, idOf). Jira Cloud pushes only to a public address and needs an admin,
+// a chat as a Slack thread is (threads.ts, idOf). Jira Cloud pushes only to a public address and needs an admin,
 // and desk runs on localhost, so desk polls ("polling is valid", the user, 9 Nov).
 //
 // It asks Jira about the followed tickets only: one search for when each was last updated, then the whole ticket, with

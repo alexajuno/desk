@@ -82,7 +82,7 @@ function valueOf(store: IssueStore, r: InboxRow, name: string): string {
 
 function labelOf(store: IssueStore, name: string, v: string): string {
   if (name === "type") return TYPES[v] ?? v;
-  if (name === "from") return v === "issue" ? "Issue sessions" : v === "chat" ? "Chats" : v === "slack" ? "Slack" : v === "mail" ? "Mail" : v;
+  if (name === "from") return v === "issue" ? "Issue sessions" : v === "chat" ? "Chats" : v === "slack" ? "Slack" : v;
   if (name === "status") return v === "none" ? "No status" : STATE_NAMES[v as keyof typeof STATE_NAMES] ?? v;
   if (name === "priority") return PRIORITY_NAMES[v as keyof typeof PRIORITY_NAMES] ?? v;
   if (v === "none") return `No ${name}`;

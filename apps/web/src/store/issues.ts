@@ -38,7 +38,7 @@ export interface Chat {
   from: string | null; // the script whose message started it
   automation: string | null; // the automation whose run it was, while desk ran automations (until 11 Nov)
   deleted: string | null; // when the user deleted it: out of sight
-  threads?: string[] | null; // the Slack and mail threads it follows (the server's chats.ts), whose Claude's drafts open in its box (sessions/YourReply.tsx)
+  threads?: string[] | null; // the Slack, Jira and GitHub threads it follows (the server's chats.ts), whose Claude's drafts open in its box (sessions/YourReply.tsx)
 }
 
 // A row of the Inbox (the server's inbox.ts): what a session last did for you, or a thread or
@@ -58,18 +58,18 @@ export interface InboxRow {
   read: number | null; // when you read it, in seconds; null while unread
   gone?: number | null; // when you deleted it: out of the Inbox until something newer comes
   marked?: number | null; // when you marked it unread
-  source?: "slack" | "mail" | null; // a Slack thread's, DM's or mail thread's row (the server's notices.ts); its why is now or later
+  source?: "slack" | "jira" | "github" | null; // a Slack thread's or DM's row (the server's notices.ts); its why is now or later
   who?: string | null; // who wrote the thread's newest message
 }
 
-// A reply to a Slack thread, DM or mail thread, as the user (the server's replies.ts): Claude's draft on the card above
+// A reply to a Slack thread or DM, as the user (the server's replies.ts): Claude's draft on the card above
 // the thread's composer, then what the user's Send posted.
 export interface Reply {
   id: string;
   thread: string; // the thread's Inbox row's slug
-  source: "slack" | "mail";
+  source: "slack";
   text: string;
-  whom: string; // where it goes: "in #imagenhub, in minhnt's thread", "to Talent team <talent@…>"
+  whom: string; // where it goes: "in #imagenhub, in minhnt's thread"
   state: "draft" | "sending" | "sent" | "failed" | "kept"; // kept: a test desk sends nothing
   at: number;
   sent: number | null;

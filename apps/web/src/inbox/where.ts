@@ -1,10 +1,10 @@
-// A Slack or mail thread's messages as its pane reads them (the server's threads.ts, pane, through /api/page/thread),
+// A Slack thread's messages as its pane reads them (the server's threads.ts, pane, through /api/page/thread),
 // and where your reply to it goes, which your box says: the Inbox's pane under the thread (Thread.tsx), and the box
 // above the composer of the chat that follows it (sessions/YourReply.tsx).
 
 export interface Message {
   id: string;
-  source: "slack" | "mail";
+  source: "slack";
   place: string;
   who: string;
   text: string;
@@ -30,20 +30,18 @@ export interface Reaction {
 export const threadOf = (m: Message) => m.link.match(/[?&]thread_ts=(\d+\.\d+)/)?.[1] ?? null;
 
 export interface Where {
-  source: "slack" | "mail";
+  source: "slack";
   whom: string; // after "Reply as you" and "You replied": "in #imagenhub, in minhnt’s thread", "to chinhdt"
   placeholder: string;
   in?: string; // the thread of a DM's or group DM's the reply goes into, by its ts (the server's replies.ts, yours)
 }
 
-// Where your reply goes: in whose thread in which channel, to whom in a DM or by mail. A mail goes to the thread's last
-// sender who is not you, as Gmail's Reply. In a DM or a group DM it goes where the talk is: into the thread its newest
+// Where your reply goes: in whose thread in which channel, or to whom in a DM. In a DM or a group DM it goes where the talk is: into the thread its newest
 // message is a reply in, else straight in it ("currently reply to a in-thread msg isn't sent in the same thread", the
 // user, 16 Nov).
 export function whereTo(thread: string, all: Message[]): Where {
   const last = all[all.length - 1], root = all[0], source = last.source;
   const them = [...all].reverse().find((n) => !n.mine)?.who ?? last.who;
-  if (source === "mail") return { source, whom: `to ${them}`, placeholder: `Reply to ${them}` };
   const hangs = thread.split(":").length === 2 ? threadOf(last) : null;
   if (hangs) {
     const started = all.find((n) => n.id.endsWith(`:${hangs}`)), whose = started ? (started.mine ? "your" : `${started.who}’s`) : "the";
