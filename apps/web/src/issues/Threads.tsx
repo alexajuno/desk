@@ -4,13 +4,13 @@
 // user, 5 Nov, on a thread that kept waking a chat whose job was done). Read each time the tab opens, and after each
 // switch, so that its count of waiting messages holds.
 import { useCallback, useEffect, useState } from "react";
-import { githubMark, jiraMark, slackMark } from "../ui/icons";
+import { githubMark, jiraMark } from "../ui/icons";
 import { toast } from "../ui/toast";
 
 interface FollowedThread {
   id: string;
   chat: string;
-  source: "slack" | "jira" | "github";
+  source: "jira" | "github";
   name: string;
   kind: string;
   on: boolean;
@@ -37,7 +37,7 @@ export function Threads({ slug }: { slug: string }) {
       <div className="section-label">Threads</div>
       {list.map((t) => (
         <div className="details-thread" key={t.id}>
-          <span className="details-thread-icon">{t.source === "jira" ? jiraMark(12) : t.source === "github" ? githubMark(12) : slackMark(12)}</span>
+          <span className="details-thread-icon">{t.source === "jira" ? jiraMark(12) : githubMark(12)}</span>
           <span className="details-thread-name" title={t.name}>{t.name}</span>
           {t.kind && <span className="details-thread-kind">{t.kind}</span>}
           {!t.on && <span className="details-thread-off">Unsubscribed{t.waiting > 0 && ` · ${t.waiting} ${t.waiting === 1 ? "message" : "messages"} waiting`}</span>}

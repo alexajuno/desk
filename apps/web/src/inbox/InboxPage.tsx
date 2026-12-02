@@ -7,9 +7,8 @@
 // issue's status sits where Linear draws who acted, since every row's session would look the same (19 Oct: "there is
 // nobody"), then a dot while unread, the issue's title, then what the session did and how long ago. Opening a row
 // reads it, for every tab, and so does anything new on it while it is open. With Show unreads only, a row you read
-// stays until you leave the Inbox, so that reading never moves the list. A row may be a Slack thread that
-// came through (?i=slack:…), whose messages open on the right (Thread.tsx), until a chat follows it
-// and its news comes on the chat's row, the issue's for desk's agent chat. A row may instead be a chat with no issue,
+// stays until you leave the Inbox, so that reading never moves the list. The news of a thread a chat follows (a Jira
+// ticket, a pull request) comes on the chat's row, the issue's for desk's agent chat. A row may be a chat with no issue,
 // one of the user's agents or a bare one (?i=<chat id>), whose chat opens on the right. The top
 // bar splits at the list's edge: over the list, "Inbox" with its ⋯ menu, and at the list's right edge Show unreads
 // only, Filter and Display options, as Linear's (measured on linear.app on 19 Oct), their keys in actions.ts; the open
@@ -37,7 +36,6 @@ import { GLYPH, StateIcon } from "../ui/icons";
 import { toggled } from "../ui/menu";
 import { DISPLAY_ICON, FILTER_ICON, inboxMenu, MORE_ICON, rowHref, UNREADS_ICON } from "./actions";
 import { listing } from "./listing";
-import { badgeOf, chatOf, initial, startedOn, ThreadCrumb, ThreadTools, ThreadView } from "./Thread";
 
 // A due date's notifications (the server's pages.ts), which no session sent.
 const DEADLINE = new Set(["due soon", "overdue"]);
@@ -98,14 +96,13 @@ export const InboxPage = observer(function InboxPage() {
   }, [drawn]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => listView.clear(), []);
 
-  // The row open on the right: a thread no chat follows yet, or a chat. desk is chat first (8 Nov: "on selecting noti or
+  // The row open on the right: a chat. desk is chat first (8 Nov: "on selecting noti or
   // inbox, just open the chat directly instead of issue first"), so an issue's row opens its session's chat too; its page
-  // opens only for a row with no session. Once the pane shows a chat it stays on it while the chat's row moves: a thread's row leaves for its
-  // chat's once you write in it, and a chat's row turns into its issue's once the chat files one.
+  // opens only for a row with no session. Once the pane shows a chat it stays on it while the chat's row moves: a chat's
+  // row turns into its issue's once the chat files one.
   const here = i ? [...issues.inbox.values()].find((r) => r.slug === i) : undefined;
-  const thread = here?.source && !here.session ? here : undefined;
   const kept = useRef(new Map<string, string>()).current; // the chat each row's pane showed, by the row's slug
-  const talk = thread ? undefined : here?.session ?? kept.get(i) ?? startedOn(i);
+  const talk = here?.session ?? kept.get(i);
   if (talk) kept.set(i, talk);
   const chat = talk ? [...issues.inbox.values()].find((r) => r.session === talk) : undefined;
   useEffect(() => {
@@ -126,7 +123,7 @@ export const InboxPage = observer(function InboxPage() {
   // The list's rows are drawn only near the view, by react-virtuoso in the list's own scroller (18 Nov: an Inbox of 1400
   // rows drew them all, as a chat did, Dock.tsx). J, K and Backspace step from a row to its neighbour, which stays drawn.
   const [list, setList] = useState<HTMLDivElement | null>(null);
-  const shownRows = rows.filter((n) => (n.source && !n.session) || !n.issue || issues.bySlug.has(n.slug));
+  const shownRows = rows.filter((n) => !n.issue || issues.bySlug.has(n.slug));
   useEffect(() => { document.title = "Inbox · desk"; }, []);
   // The open issue's pane starts at its top for each notification, and keeps its place while the same one redraws.
   useLayoutEffect(() => { pane.current?.scrollTo(0, 0); }, [open?.issue.slug]);
@@ -150,10 +147,9 @@ export const InboxPage = observer(function InboxPage() {
               {listView.displayOpen && <DisplayPanel view={view} />}
             </span>
           </span>
-          {(p || chat || thread) && <><span className="sep">›</span><span className="inbox-crumb">{p ? p.title : thread ? thread.title : chat!.agent ? `${chat!.agent}: ${chat!.title}` : chat!.title}</span>
-            {thread && <ThreadCrumb thread={thread.slug} />}</>}
+          {(p || chat) && <><span className="sep">›</span><span className="inbox-crumb">{p ? p.title : chat!.agent ? `${chat!.agent}: ${chat!.title}` : chat!.title}</span></>}
         </>}
-        tools={thread ? <ThreadTools thread={thread.slug} /> : p && (
+        tools={p && (
           <>
             {/* An issue's chat open here has no head of its own: its Go or Approve sits here, as in the chat's head. */}
             {talk && open?.issue.slug === i && <HeadStep data={open} inInbox />}
@@ -172,14 +168,13 @@ export const InboxPage = observer(function InboxPage() {
               {list && shownRows.length > 0 && (
                 <Virtuoso customScrollParent={list} data={shownRows} computeItemKey={(_, n) => n.id} increaseViewportBy={400}
                   itemContent={(_, n) => {
-                    if (n.source && !n.session) return <ThreadRow n={n} open={i === n.slug} query={query} />;
                     if (!n.issue) return <ChatRow n={n} open={i === n.slug} query={query} />;
                     return <IssueNotice n={n} issue={issues.bySlug.get(n.slug)!} open={i} query={query} />;
                   }} />
               )}
             </div>
-            <div className={`inbox-open${talk || (thread && chatOf(thread)) ? " chat-open" : ""}`} data-keep-scroll="same" ref={pane}>
-              {thread ? <ThreadView key={thread.slug} row={thread} /> : talk ? <SessionView key={talk} id={talk} /> : open ? <IssueView data={open} inInbox /> : !waiting && (
+            <div className={`inbox-open${talk ? " chat-open" : ""}`} data-keep-scroll="same" ref={pane}>
+              {talk ? <SessionView key={talk} id={talk} /> : open ? <IssueView data={open} inInbox /> : !waiting && (
                 <div className="inbox-empty">
                   {/* Linear's empty Inbox drawing, its strokes in desk's own text colours */}
                   <svg width="98" height="100" viewBox="0 0 78 80" fill="none" aria-hidden="true">
@@ -236,24 +231,6 @@ const ChatRow = observer(function ChatRow({ n, open, query }: { n: InboxRow; ope
       <span className="lines">
         <span className="line"><span className="dot" aria-label="Unread" /><span className="title">{n.title}</span></span>
         <span className="line sub"><span className="says">{n.source ? n.says : `${agent ?? "Chat"} ${n.says}`}</span><span className="age" title={dayAndTime(n.at)}>{ago(n.at)}</span></span>
-      </span>
-    </Go>
-  );
-});
-
-// A Slack thread's or DM's row (the server's pages.ts, threadRow), Linear's: the avatar of who wrote,
-// here their initial, with a badge for where; the place as its title (a channel, a DM's sender); who
-// wrote and what it needs from you under it. Picked from two mockups, "who first" over the source's icon (2 Nov,
-// mock-1-who.png in the desk issue "desk as my notification center").
-const ThreadRow = observer(function ThreadRow({ n, open, query }: { n: InboxRow; open: boolean; query: string }) {
-  return (
-    <Go className={`item inbox-row thread-row${open ? " selected" : ""}${n.read !== null || open ? " read" : ""}${ui.focused === n.slug ? " focus" : ""}`}
-      to={rowHref(query, n.slug)} title={n.title} data-key={n.slug} data-row-key={n.id} data-waits={n.waits} data-why={n.why}
-      onMouseMove={() => { if (ui.focused !== n.slug) ui.focus(n.slug, true); }}>
-      <span className="avatar agent" aria-label={n.who ?? ""}>{initial(n.who)}<span className="badge">{badgeOf(n)}</span></span>
-      <span className="lines">
-        <span className="line"><span className="dot" aria-label="Unread" /><span className="title">{n.title}</span></span>
-        <span className="line sub"><span className="says">{n.says}</span><span className="age" title={dayAndTime(n.at)}>{ago(n.at)}</span></span>
       </span>
     </Go>
   );

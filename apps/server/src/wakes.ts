@@ -29,7 +29,6 @@ import * as agents from "./agents.ts";
 import * as chats from "./chats.ts";
 import { sql } from "./db.ts";
 import * as gate from "./gate.ts";
-import * as store from "./issues.ts";
 import * as notices from "./notices.ts";
 import { fill, WAKE } from "./prompts.ts";
 import * as threads from "./threads.ts";
@@ -89,15 +88,6 @@ export async function answeredAt(ids: string[]): Promise<Map<string, number>> {
   if (!ids.length) return new Map();
   const r = await sql().query<{ id: string; answered: unknown }>("select id, answered from wakes where id = any($1) and answered is not null", [ids]);
   return new Map(r.rows.map((w) => [w.id, Number(w.answered)]));
-}
-
-// Whether the session's turn is a thread's: its last message a wake, with no word from the user since. Claude drafts a
-// reply to a thread only when the user asks for one ("a lot of messages i have to react and reply within the chat. AI
-// response is not a good choice", the user, 3 Nov), so desk refuses a draft in such a turn, holding the rule without
-// trusting the skill (app.ts, PUT /api/threads/<id>/draft).
-export function inWake(session: string): boolean {
-  const w = latest.get(session);
-  return Boolean(w && !w.error && w.at > (turns.prompted(session) ?? 0));
 }
 
 export class NoWake extends Error {}
@@ -185,21 +175,20 @@ async function wake(chat: chats.Chat, carried: notices.Notice[]) {
 }
 
 // One round: each chat with new messages, idle and asking nothing, woken with those of one of its threads; those of a
-// thread it no longer follows, let go, its chat deleted or a DM whose issue closed, go to the firewall for a row of
-// their own.
+// thread it no longer follows, let go or its chat deleted, are dropped.
 async function round() {
   await close();
   gate.keepSpare(chats.attached().size > 0);
   const waiting = await notices.forChats();
   if (!waiting.length) return;
-  const issues = await store.loadAll(), asks = await turns.asking();
+  const asks = await turns.asking();
   const byChat = new Map<string, notices.Notice[]>();
   for (const n of waiting) byChat.set(n.chat!, [...(byChat.get(n.chat!) ?? []), n]);
   for (const [id, mine] of byChat) {
     const chat = chats.exists(id) ? chats.load(id) : null;
-    const follows = new Set(chat ? chats.follows(chat, issues) : []);
+    const follows = new Set(chat ? chats.follows(chat) : []);
     const gone = mine.filter((n) => !follows.has(n.thread));
-    if (gone.length) await notices.toFirewall(gone.map((n) => n.id));
+    if (gone.length) await notices.drop(gone.map((n) => n.id));
     // An unsubscribed thread's wait, unwoken, until the user subscribes again (chats.ts, setSubscribed)
     const kept = mine.filter((n) => follows.has(n.thread) && !chat?.unsubscribed?.includes(n.thread));
     if (!chat || !kept.length || turns.working(chat.session) || asks.has(chat.session)) continue;
@@ -280,7 +269,7 @@ export async function start() {
   const r = await sql().query<Record<string, unknown>>(
     "select * from (select *, row_number() over (partition by session order by at desc) as n from wakes) t where n = 1 order by session");
   for (const row of r.rows) latest.set(String(row.session), asWake(row));
-  notices.routeWith(async (thread) => (await chats.follower(thread))?.id ?? null);
+  notices.routeWith(async (thread) => chats.follower(thread)?.id ?? null);
   gate.keepSpare(chats.attached().size > 0); // warm by the first round's wake
   const tick = async () => {
     if (busy) return;

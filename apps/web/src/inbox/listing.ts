@@ -71,7 +71,7 @@ const folderName = (path: string | null) => (path ? path.replace(/\/+$/, "").rep
 // status, and comes From its agent, or from "chat". Project is the issue's project label (the server's labels.ts).
 function valueOf(store: IssueStore, r: InboxRow, name: string): string {
   if (name === "type") return typeOf(r);
-  if (name === "from") return r.issue ? "issue" : (!r.session && r.source) || r.agent || "chat";
+  if (name === "from") return r.issue ? "issue" : r.agent || "chat";
   const i = r.issue ? store.bySlug.get(r.slug) : undefined;
   if (!i) return "none";
   if (name === "status") return i.state;
@@ -82,7 +82,7 @@ function valueOf(store: IssueStore, r: InboxRow, name: string): string {
 
 function labelOf(store: IssueStore, name: string, v: string): string {
   if (name === "type") return TYPES[v] ?? v;
-  if (name === "from") return v === "issue" ? "Issue sessions" : v === "chat" ? "Chats" : v === "slack" ? "Slack" : v;
+  if (name === "from") return v === "issue" ? "Issue sessions" : v === "chat" ? "Chats" : v;
   if (name === "status") return v === "none" ? "No status" : STATE_NAMES[v as keyof typeof STATE_NAMES] ?? v;
   if (name === "priority") return PRIORITY_NAMES[v as keyof typeof PRIORITY_NAMES] ?? v;
   if (v === "none") return `No ${name}`;

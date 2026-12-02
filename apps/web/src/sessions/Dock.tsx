@@ -3,8 +3,7 @@
 // or stops it (Ctrl C). A chat opens to read, with desk's keys, unless nothing is said in it yet; I or Enter goes into
 // the composer and Esc leaves it, as vim's modes. An issue's chat has tabs in its head, its steps, its Changes and the
 // issue, each in the chat's place (Half.tsx); store/dock.ts says where each stands. Any chat shows its task list above
-// the composer until every task is done (issues/Progress.tsx). A chat that follows a Slack or mail thread has your box to it above the composer, which Reply
-// on the thread's card opens (YourReply.tsx).
+// the composer until every task is done (issues/Progress.tsx).
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { createContext, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
@@ -20,11 +19,11 @@ import { useLive as useIssueLive } from "../issues/useLive";
 import { folderMenu } from "../issues/menus";
 import { toClipboard } from "../issues/actions";
 import { dock, type Layout, type Tab } from "../store/dock";
-import { issues, type Reply as SentReply } from "../store/issues";
+import { issues } from "../store/issues";
 import { CHEVRON, GLYPH, ISSUES_ICON } from "../ui/icons";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
-import { CameCard, RepliedLine } from "./Came";
+import { CameCard } from "./Came";
 import { ChatRail, FROM, listed, marksOf, NavPill, reveal, yoursIn } from "./ChatNav";
 import { ComposerInput, type ComposerBox } from "./ComposerInput";
 import { halt, rising } from "./glide";
@@ -34,7 +33,6 @@ import { Half, tabsOf } from "./Half";
 import { EditDiff } from "./EditDiff";
 import { doneOf, Progress, ProgressFoot, stepsOf } from "../issues/Progress";
 import { answeredBy, ClaudeAnswers, saidOf, YourComments } from "./ReviewCards";
-import { replyTo, YourReply } from "./YourReply";
 import * as opens from "./opening";
 import { held as heldChats, live, renameChat, useLive, type Ask, type Attachment, type Block, type Item, type LiveSession, type Status, type Task } from "./live";
 import { EFFORTS, effortName, loadModels, runsMenu, tokens, warm, type Runs as RunsShown } from "./models";
@@ -155,8 +153,6 @@ export function SessionView({ id }: { id: string }) {
 }
 
 // A session's chat. The harness's page gives its composer its own label for the model and effort (harness/SessionPage.tsx).
-// Your box to a thread the chat follows sits over its composer, once Reply on its card, or Claude's draft, opened it
-// (YourReply.tsx).
 export const ChatView = observer(function ChatView({ s, runs, own = false }: { s: LiveSession; runs?: ReactNode; own?: boolean }) {
   const id = s.id;
   useSplash(!s.loaded); // desk opening on a chat shows it with its conversation, never "Connecting…"
@@ -313,7 +309,6 @@ export const ChatView = observer(function ChatView({ s, runs, own = false }: { s
             <Running s={s} />
             {here && <LandsCard data={here} inInbox={!docked} />}
             {s.asks.map((a) => <AskCard key={a.id} s={s} ask={a} />)}
-            <YourReply session={id} />
             <Composer s={s} runs={runs} />
           </div>
         </div>
@@ -386,7 +381,6 @@ type Row =
   | { kind: "text"; item: Item }
   | { kind: "note"; item: Item }
   | { kind: "came"; item: Item }
-  | { kind: "replied"; key: string; reply: SentReply }
   | { kind: "steps"; key: string; items: Item[] }
   | { kind: "sent"; key: string; section: Section }
   | { kind: "answers"; key: string; threads: string[]; at?: number };
@@ -404,16 +398,10 @@ function sentBy(tool: Item, result: Item | undefined, slug: string | null): Sect
 const TASK_TOOLS = new Set(["TodoWrite", "TaskCreate", "TaskUpdate", "TaskGet", "TaskList"]);
 
 // The items in the order drawn, the tool steps and thoughts between two replies folded into one row. A step that sent
-// the issue its plan, or in an older chat its card, leaves the fold and shows as what it sent. replied: what you sent
-// from your box to the chat's threads, oldest first, each a line where it went among the items.
-function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, session: string, replied: SentReply[] = []): Row[] {
+// the issue its plan, or in an older chat its card, leaves the fold and shows as what it sent.
+function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, session: string): Row[] {
   const rows: Row[] = [];
-  let r = 0;
-  const upto = (at: number) => {
-    for (; r < replied.length && (replied[r].sent ?? replied[r].at) * 1000 <= at; r++) rows.push({ kind: "replied", key: `replied:${replied[r].id}`, reply: replied[r] });
-  };
   for (const item of items) {
-    if (item.at) upto(item.at);
     const bash = item.t === "tool" && item.name === "Bash";
     const sent = bash ? sentBy(item, results.get(item.id!), slug) : [];
     // The session's answers on diff threads, one card for those in a row, as Changes shows them (ReviewCards.tsx).
@@ -435,19 +423,7 @@ function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, 
       else rows.push({ kind: "steps", key: item.key, items: [item] });
     } else if (item.t === "you" || item.t === "text" || item.t === "note" || item.t === "came") rows.push({ kind: item.t, item } as Row);
   }
-  upto(Infinity);
   return rows;
-}
-
-// What you sent from your box to the threads the chat's cards are from (the replies the app holds), since its first card
-// of each came: the line in the talk costs no turn.
-function repliedIn(items: Item[]): SentReply[] {
-  const since = new Map<string, number>();
-  for (const i of items) if (i.t === "came" && i.came?.thread && i.at && !since.has(i.came.thread)) since.set(i.came.thread, i.at);
-  if (!since.size) return [];
-  return [...issues.replies.values()]
-    .filter((r) => (r.state === "sent" || r.state === "kept") && (r.sent ?? r.at) * 1000 >= (since.get(r.thread) ?? Infinity))
-    .sort((a, b) => (a.sent ?? a.at) - (b.sent ?? b.at));
 }
 
 // An issue's chat: its conversation, with the plan its session sent, and an older chat's card, drawn from the issue's
@@ -490,10 +466,9 @@ const ContextFold = observer(function ContextFold({ page }: { page: IssuePageDat
 const Conversation = observer(function Conversation({ s, page, slug }: { s: LiveSession; page: IssuePageData | null; slug: string | null }) {
   const details = usePage<{ command_details: boolean }>("/api/settings").data?.command_details ?? true;
   const sends = s.results.size; // a send shows as what it sent once desk's answer to it is in
-  const replied = repliedIn(s.items), went = replied.map((r) => r.id).join();
   // Only the rows that draw something, as the list wants every row to have a height.
-  const rows = useMemo(() => rowsOf(s.items, s.results, slug, s.id, replied).filter((r) => r.kind !== "came" || r.item.came),
-    [s.items, sends, slug, went]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = useMemo(() => rowsOf(s.items, s.results, slug, s.id).filter((r) => r.kind !== "came" || r.item.came),
+    [s.items, sends, slug]); // eslint-disable-line react-hooks/exhaustive-deps
   // Desk keeps only the latest plan and card, which show at their last send; an earlier send is a line.
   const latest: Record<Section, number> = { Plan: -1, Result: -1 };
   rows.forEach((r, n) => { if (r.kind === "sent") latest[r.section] = n; });
@@ -532,8 +507,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     if (r.kind === "you") return <You key={r.item.key} at={r.item.key} text={r.item.text ?? ""} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at}
       onEdit={editable.has(r.item.key) ? (text) => s.edit(r.item.key, text) : undefined} />;
     if (r.kind === "text") return <Reply key={r.item.key} at={r.item.key} msg={r.item.msg} text={r.item.text ?? ""} when={r.item.at} session={s.id} />;
-    if (r.kind === "came") return <CameCard key={r.item.key} came={r.item.came!} at={r.item.at} reply={(thread) => replyTo(s.id, thread)} />;
-    if (r.kind === "replied") return <RepliedLine key={r.key} reply={r.reply} />;
+    if (r.kind === "came") return <CameCard key={r.item.key} came={r.item.came!} at={r.item.at} />;
     if (r.kind === "sent") return <Sent key={r.key} at={r.key} page={page} section={r.section} latest={n === latest[r.section]} />;
     if (r.kind === "note") {
       const agent = r.item.id ? s.items.find((i) => i.t === "tool" && i.id === r.item.id && (i.name === "Agent" || i.name === "Task")) : undefined;

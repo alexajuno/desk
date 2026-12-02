@@ -27,10 +27,8 @@ import * as hosted from "./hosted.ts";
 import { HttpError } from "./pages.ts";
 import * as searchlog from "./searchlog.ts";
 import * as sessions from "./sessions.ts";
-import * as logins from "./logins.ts";
 import * as notices from "./notices.ts";
 import * as sync from "./sync.ts";
-import * as replies from "./replies.ts";
 import * as threads from "./threads.ts";
 import { tailnetName } from "./tailnet.ts";
 import * as labels from "./labels.ts";
@@ -341,17 +339,7 @@ export async function create(): Promise<FastifyInstance> {
   app.get("/api/page/file/:slug/:name", async (req: Req) => pages.filePage(req.params.slug, req.params.name));
   // The Inbox's rows, newest first, for an agent or a script: the app holds them itself (inbox.ts).
   app.get("/api/inbox", async () => pages.inboxRows());
-  // A Slack thread's messages, as its Inbox row opens them: the app holds no notices.
-  app.get("/api/page/thread", async (req: Req) => pages.threadPage(req.query.id ?? ""));
-  // Writing in a thread's open row starts its chat, which carries the thread (threads.ts); the row opens on the chat.
-  app.post("/api/threads/chat", async (req: Req) => {
-    if (!fromPage(req)) throw new HttpError(403, "Only desk’s page starts a thread’s chat.");
-    const { thread, text } = (req.body ?? {}) as { thread?: string; text?: string };
-    const chat = await threads.startChat(String(thread ?? ""), String(text ?? ""));
-    sync.frameChanged();
-    return { chat: chat.id, session: chat.session };
-  });
-  // The thread as it stands now, for its chat's Claude to read again: from Slack, the user's own messages too.
+  // The thread as it stands now, for its chat's Claude to read again.
   // A thread a chat follows reads on after desk pruned its notices.
   app.get("/api/threads/:id", async (req: Req, reply: FastifyReply) => {
     const id = req.params.id;
@@ -382,7 +370,7 @@ export async function create(): Promise<FastifyInstance> {
     const thread = await threadOf(req, false);
     try {
       const chat = await chats.letGo(req.params.id, thread);
-      return { thread, follows: chat.threads ?? [], says: `This chat no longer follows ${thread}: its next message is judged for a row of its own.` };
+      return { thread, follows: chat.threads ?? [], says: `This chat no longer follows ${thread}: its later messages are dropped.` };
     } catch (error) {
       if (error instanceof chats.NotFollowed) throw new HttpError(404, error.message);
       throw error;
@@ -404,27 +392,12 @@ export async function create(): Promise<FastifyInstance> {
       throw error;
     }
   });
-  // A reply to the thread, as the user, only on their word (replies.ts): the Claude of the chat following it, asked by the
-  // user, puts its draft in their box above the composer, the text as the request's body, as a section's; the user's
-  // Enter or Send there, from desk's page alone, posts it, the text as they left it. Claude has no call that sends. A
-  // draft in a turn the thread's new message started is refused, since nobody asked for it (wakes.ts, inWake).
   app.register(async (raw) => {
     raw.removeContentTypeParser("application/x-www-form-urlencoded");
     raw.addContentTypeParser("*", { parseAs: "string" }, (_req, body, done) => done(null, body));
-    raw.put("/api/threads/:id/draft", async (req: Req) => {
-      const id = req.params.id;
-      if (!threads.IS.test(id)) throw new HttpError(404, "No such thread.");
-      if (id.startsWith("jira:")) throw new HttpError(422, "desk posts nothing to Jira: a comment on a ticket is yours to write, or the chat’s with your word through the jira skill.");
-      if (id.startsWith("github:")) throw new HttpError(422, "desk posts nothing to GitHub: a comment or a review on a pull request is yours to write, or the chat’s with your word through gh.");
-      const chat = await chats.follower(id);
-      if (!chat) throw new HttpError(404, "No chat follows this thread, so no box would show your draft: follow it from this chat first, as the desk skill's threads.md says.");
-      if (wakes.inWake(chat.session)) throw new HttpError(409, "This turn is the thread's: its new message started it, not the user, who asked for no reply. desk takes a draft only in a turn the user started. Say in your line what you would answer, if anything: they ask for a draft when they want one.");
-      const text = typeof req.body === "string" ? req.body : String(((req.body ?? {}) as { text?: unknown }).text ?? "");
-      const r = await replies.draft(id, text);
-      return { reply: r.id, whom: r.whom, says: `It is in the user's box above their composer${r.whom ? `, ${r.whom}` : ""}, tagged Claude's draft: they may edit it, and only their Enter posts it. A newer one you put replaces it.` };
-    });
     // mailhook's events, a JSON line each, from its subscriber in ~/projects/mailhook/subscribers.toml: those on a pull
-    // request a chat follows become that chat's notices, and the rest are dropped (github.ts).
+    // request a chat follows become that chat's notices, and the rest are dropped (github.ts). A body is read as text,
+    // whatever its content type says.
     raw.post("/api/mailhook", async (req: Req) => {
       let events: github.Event[];
       try {
@@ -436,49 +409,6 @@ export async function create(): Promise<FastifyInstance> {
       for (const t of chats.attached()) if (t.startsWith("github:") && (await chats.follower(t))) followed.add(t);
       return github.take(events, followed);
     });
-  });
-  app.post("/api/replies/:id/send", async (req: Req) => {
-    if (!fromPage(req)) throw new HttpError(403, "Only your Send on its card in desk sends a reply.");
-    const { text, in: into } = (req.body ?? {}) as { text?: unknown; in?: unknown };
-    const r = await replies.send(req.params.id, String(text ?? ""), typeof into === "string" ? into : "");
-    return { state: r.state, link: r.link, error: r.error };
-  });
-  // Your own reply, from the box under the thread's pane or above the composer of the chat following it: it goes at
-  // once, as you, from desk's page alone (replies.ts, yours). whom is where the box said it goes, kept on the reply once
-  // desk pruned the thread's notices; in, the thread of a DM's it goes into, which the box read from the DM.
-  app.post("/api/threads/:id/send", async (req: Req) => {
-    if (!fromPage(req)) throw new HttpError(403, "Only your box in desk sends a reply.");
-    const id = req.params.id;
-    if (!threads.IS.test(id) || (!(await notices.ofThread(id)).length && !(await chats.follower(id)))) throw new HttpError(404, "No such thread.");
-    if (id.startsWith("jira:") || id.startsWith("github:")) throw new HttpError(422, `desk posts nothing to ${threads.WHERE[id.startsWith("jira:") ? "jira" : "github"]}.`);
-    const { text, whom, in: into } = (req.body ?? {}) as { text?: unknown; whom?: unknown; in?: unknown };
-    const r = await replies.yours(id, String(text ?? ""), typeof whom === "string" ? whom : "", typeof into === "string" ? into : "");
-    return { state: r.state, link: r.link };
-  });
-  app.delete("/api/replies/:id", async (req: Req) => {
-    if (!fromPage(req)) throw new HttpError(403, "Only its card in desk discards a reply.");
-    await replies.discard(req.params.id);
-    return { discarded: true };
-  });
-  // Your click on a reaction in a thread's pane, or on an emoji under the mouse: added or taken back in Slack as you
-  // (threads.ts, react). Only desk's page sends it, as only your Send posts a reply: Claude has no call that acts in Slack.
-  app.post("/api/reactions", async (req: Req) => {
-    if (!fromPage(req)) throw new HttpError(403, "Only your click in desk reacts in Slack.");
-    const { message, name, on } = (req.body ?? {}) as { message?: unknown; name?: unknown; on?: unknown };
-    if (typeof message !== "string" || !/^slack:[A-Z0-9]+:\d+\.\d+$/.test(message)) throw new HttpError(400, "message is a Slack message's id, slack:<channel>:<ts>.");
-    if (typeof name !== "string" || !/^[\w+'.-]+(::skin-tone-[2-6])?$/.test(name)) throw new HttpError(400, "name is the emoji's name in Slack, such as eyes or +1.");
-    await threads.react(message, name, on !== false);
-    return { reacted: on !== false };
-  });
-  // The workspace's own emoji, for the pane's picker, by name, each its picture's address; none on a test desk.
-  app.get("/api/slack/emoji", async () => ({ emoji: await threads.workspaceEmoji() }));
-  // A made-up login that ended, or held again, on a test desk, which connects to no Slack (logins.ts).
-  app.post("/api/logins", async (req: Req) => {
-    if (!TEST) throw new HttpError(403, "Only a test desk takes a made-up login.");
-    const b = (req.body ?? {}) as { ended?: boolean; why?: string };
-    if (b.ended === false) await logins.holds("slack");
-    else await logins.end("slack", typeof b.why === "string" && b.why ? b.why : "made up, on a test desk");
-    return { ended: logins.of("slack") };
   });
   // The verdict of the chat a thread's new messages woke, as its turn ends (wakes.ts): now, later or noted, with the
   // line its row shows after who wrote where.
@@ -500,23 +430,17 @@ export async function create(): Promise<FastifyInstance> {
     if (!Number.isFinite(days) || days <= 0) throw new HttpError(400, "days is a number of days back, such as 7.");
     return wakes.report(Math.min(days, wakes.DAYS));
   });
-  // A made-up notice, on a test desk alone, which connects to no Slack (config.ts, CONNECT): a test of
+  // A made-up notice, on a test desk alone, which connects to nothing (config.ts, CONNECT): a test of
   // the Inbox's rows and pop-ups writes its own. 8790's come only from its connectors.
   app.post("/api/notices", async (req: Req) => {
     if (!TEST) throw new HttpError(403, "Only a test desk takes made-up notices.");
     const b = (req.body ?? {}) as Record<string, unknown>;
     const text = (k: string) => (typeof b[k] === "string" ? (b[k] as string) : "");
-    const source = b.source === "jira" ? "jira" : b.source === "github" ? "github" : "slack";
+    const source = b.source === "github" ? "github" : "jira";
     const id = text("id") || `${source}:test:${Date.now()}`;
     const verdict = ["now", "later", "dropped"].includes(text("verdict")) ? (text("verdict") as notices.Verdict) : null;
-    const n = { id, source, thread: text("thread") || id, place: text("place") || (source === "jira" ? "IGH-333" : source === "github" ? "qikify/genai-api#1" : "DM"), who: text("who") || "someone",
+    const n = { id, source, thread: text("thread") || id, place: text("place") || (source === "jira" ? "IGH-333" : "qikify/genai-api#1"), who: text("who") || "someone",
       text: text("text"), link: text("link"), at: typeof b.at === "number" ? b.at : Date.now() / 1000, verdict, why: text("why") } as const;
-    // Its made-up reactions and files, for the thread's pane, which reads them from Slack on 8790 (threads.ts, pane)
-    const list = (k: string) => (Array.isArray(b[k]) ? (b[k] as Record<string, unknown>[]).filter((x) => x && typeof x === "object") : []);
-    threads.makeUp(id, {
-      reactions: list("reactions").map((r) => ({ name: String(r.name ?? "+1"), count: Number(r.count ?? 1), mine: r.mine === true })),
-      files: list("files").map((f) => ({ name: String(f.name ?? "a file"), kind: String(f.kind ?? "File"), size: typeof f.size === "number" ? f.size : null, link: String(f.link ?? "") })),
-    });
     return { added: await notices.add(n) };
   });
   // The Inbox's ⋯ menu, U and Backspace (Linear's): rows read, or unread again, or deleted, by their ids; with none,

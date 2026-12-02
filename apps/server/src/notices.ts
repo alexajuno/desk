@@ -1,12 +1,10 @@
-// What comes in from Slack, Jira and GitHub, each message a notice with a verdict: now (it pops up), later (it waits in
+// What comes in from Jira and GitHub, each message a notice with a verdict: now (it pops up), later (it waits in
 // the Inbox, unread) or dropped. desk is the user's notification center: "a layer in desk handles noti filtering, that
 // only when sth worth notified about that it pops up and carry it on with me" (the user, 2 Nov; the desk issue "desk as
-// my notification center"). The connectors write a notice as it comes. A Slack message is later as it comes, or dropped
-// at its door, so desk never pops one up (extensions/slack). The Inbox shows one row per thread holding a notice now or
-// later (pages.ts, threadRow), or, for a thread a chat follows, its newest such notice on the chat's row (withNews).
-//
-// A thread a chat follows skips that: its notice goes to that chat, which judges it knowing the issue, as now,
-// later or noted (nothing for the user), once desk wakes it with the thread's new messages (wakes.ts).
+// my notification center"). The connectors write a notice as it comes. Only a thread a chat follows has any: its notice
+// goes to that chat, which judges it knowing the issue, as now, later or noted (nothing for the user), once desk wakes it
+// with the thread's new messages (wakes.ts). The Inbox shows the newest notice judged now or later on the chat's row
+// (pages.ts, withNews).
 //
 // What a rule drops at the door (an edit, a join, a reaction) is never written. A notice is kept KEEP_DAYS. The app
 // holds the Inbox's rows, not these: it asks for a thread's notices when one is opened.
@@ -15,10 +13,10 @@ import { sql } from "./db.ts";
 export type Verdict = "now" | "later" | "dropped" | "noted"; // noted: a chat's, for a message with nothing for the user
 
 export interface Notice {
-  id: string; // slack:<channel>:<ts>
-  source: "slack" | "jira" | "github";
-  thread: string; // its DM or Slack thread
-  place: string; // #imagenhub, a DM, a group DM
+  id: string; // jira:… or github:…
+  source: "jira" | "github";
+  thread: string; // jira:<KEY> or github:<owner>:<repo>:<number>
+  place: string; // the ticket's key, or the pull request's name
   who: string;
   text: string;
   link: string;
@@ -75,11 +73,10 @@ export async function carried(ids: string[], wake: string) {
   await sql().query("update notices set wake = $2 where id = any($1)", [ids, wake]);
 }
 
-// The notices a chat no longer follows: a Slack message goes to the Inbox.
-export async function toFirewall(ids: string[]) {
-  // A Jira or GitHub notice has no Inbox row to go to (desk takes only what a chat follows): it is dropped
-  await sql().query(`update notices set chat = null, verdict = case when source in ('jira', 'github') then 'dropped'
-    else 'later' end where id = any($1) and wake is null`, [ids]);
+// The notices a chat no longer follows: they have no Inbox row to go to (desk takes only what a chat follows), so they
+// are dropped.
+export async function drop(ids: string[]) {
+  await sql().query("update notices set chat = null, verdict = 'dropped' where id = any($1) and wake is null", [ids]);
   judged();
 }
 

@@ -2,9 +2,8 @@
 // imports it, which extensions.ts names in this module's address (its resolve hook), so that what it makes is its own.
 import { api } from "./extensions.ts";
 
-export const { window, commands, workspace, inbox } = api(new URL(import.meta.url).searchParams.get("extension") ?? "");
+export const { window, commands, workspace } = api(new URL(import.meta.url).searchParams.get("extension") ?? "");
 export {
   Disposable, ExtensionMode, QuickPickItemKind, StatusBarAlignment, StatusBarItem, ThemeColor,
   type ExtensionContext, type Memento, type QuickPickItem,
 } from "./extensions.ts";
-export type { InboxMessage, InboxProvider, InboxSource, Reaction, Said, Shown } from "./sources.ts";

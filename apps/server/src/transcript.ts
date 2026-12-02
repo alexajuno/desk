@@ -62,7 +62,6 @@ export interface Came {
   name: string; // a channel, a DM's sender, a group DM's people, a mail's subject, an automation's title
   kind: string; // Slack thread, Slack DM, Slack group DM, Mail thread, Automation
   link?: string; // the thread in Slack or Gmail, none on a thread's chat from before 3 Nov or an automation's run
-  thread?: string; // desk's id for a Slack or mail thread, which the card's Reply opens your box on (Came.tsx)
   said: Said[]; // oldest first: a thread's messages, or what gave a run its work, its who saying which
   fresh?: boolean; // a followed thread's new messages, which woke the chat later in its talk (wakes.ts)
 }
@@ -351,7 +350,7 @@ const SAID = new RegExp(`(?:^|\\n\\n)([^\\n]+), (${MONTHS.join("|")}) (\\d{1,2})
 function threadCame(content: string, sent: number): Came | null {
   const block = BLOCK.exec(content);
   if (!block) return null;
-  const thread = block[1], source = block[2] as Came["source"], fresh = Boolean(block[3]), body = block[4];
+  const source = block[2] as Came["source"], fresh = Boolean(block[3]), body = block[4];
   const what = (fresh ? /^(?:A new message|\d+ new messages) in (.+?), which this chat follows\. / : /^desk's firewall let (.+?) through to the user/).exec(body)?.[1] ?? "";
   const [kind, name] = namedBy(what, source);
   const link = / Its link in (?:Slack|Gmail|Jira|GitHub): (\S+?)\.\s/.exec(body)?.[1];
@@ -360,7 +359,7 @@ function threadCame(content: string, sent: number): Came | null {
   const heads = [...messages.matchAll(SAID)];
   const year = new Date(sent).getFullYear(), month = new Date(sent).getMonth();
   return {
-    source, name, kind, ...(link ? { link } : {}), thread,
+    source, name, kind, ...(link ? { link } : {}),
     said: heads.map((h, n) => {
       const m = MONTHS.indexOf(h[2]);
       const at = new Date(m > month ? year - 1 : year, m, Number(h[3]), Number(h[4]), Number(h[5])).getTime() / 1000;

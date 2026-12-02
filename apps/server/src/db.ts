@@ -38,9 +38,8 @@ export interface Db {
 // rows it holds, when not all: a deleted issue is not the app's.
 const HELD: Record<string, { key: string; hidden: string[]; live?: string }> = {
   issues: { key: "slug", hidden: ["body", "updated", "deleted_at", "team", "project", "milestone"], live: "deleted_at is null" },
-  chats: { key: "id", hidden: ["folder", "cwd", "seen"] }, // threads: shown since 3 Nov, for Claude's draft on one (YourReply.tsx)
+  chats: { key: "id", hidden: ["folder", "cwd", "seen", "threads"] }, // threads: shown from 3 Nov until 2 Dec, for Claude's Slack draft on one
   inbox: { key: "id", hidden: [] },
-  replies: { key: "id", hidden: [] },
   diff_threads: { key: "id", hidden: [] }, // comments.ts: the threads on a step's diff lines, and what is said on them
   diff_comments: { key: "id", hidden: [] },
 };
@@ -141,7 +140,7 @@ create table if not exists chats ( -- desk's chats (chats.ts): each a session, a
   named text,
   "from" text,
   automation text,
-  threads json, -- the Slack threads, DMs, Jira tickets and pull requests it follows (chats.ts, follow)
+  threads json, -- the Jira tickets and pull requests it follows (chats.ts, follow)
   unsubscribed json, -- those whose new messages wait rather than wake it (chats.ts, setSubscribed)
   seen double precision,
   deleted text, -- when the user deleted it: out of sight, its row and transcript kept
@@ -226,16 +225,16 @@ create table if not exists search_log ( -- each time the search's box opened: wh
   keys integer not null default 0, -- changes to what was typed
   server_ms integer -- how long the server took on the last search it answered
 );
-create table if not exists notices ( -- each Slack, Jira and GitHub message that came in, and its verdict (notices.ts)
-  id text primary key, -- slack:<channel>:<ts>
-  source text not null, -- slack, jira or github
-  thread text not null, -- its DM or Slack thread: one Inbox row each
-  place text not null, -- #imagenhub, a DM, a group DM
+create table if not exists notices ( -- each Jira and GitHub message that came in, and its verdict (notices.ts)
+  id text primary key,
+  source text not null, -- jira or github
+  thread text not null, -- jira:<KEY> or github:<owner>:<repo>:<number>
+  place text not null, -- the ticket's key, or the pull request's name
   who text not null, -- who sent it
   text text not null, -- the message
-  link text not null default '', -- opens it in Slack
+  link text not null default '', -- opens it where it lives
   at double precision not null, -- when it was sent, in seconds
-  verdict text, -- now, later or dropped, or noted by a chat; null until the firewall, or the chat following it, judged it
+  verdict text, -- now, later or dropped, or noted by a chat; null until the chat following it judged it
   why text not null default '', -- the chat's line
   chat text, -- the chat it went to rather than the firewall
   wake text -- the wake that carried it to the chat (wakes.ts)
@@ -273,18 +272,6 @@ create table if not exists wakes ( -- each time a thread's new messages woke the
   gate_ms double precision -- how long its check took, in milliseconds
 );
 create index if not exists wakes_session on wakes (session, at);
-create table if not exists replies ( -- each reply to a thread as the user (replies.ts): Claude's draft, then what the user's Send posted
-  id text primary key, -- reply-<random>
-  thread text not null, -- the Slack thread or DM it answers, as notices.thread
-  source text not null, -- slack
-  text text not null, -- what goes out, as the user left it on the card or wrote it in their box
-  whom text not null default '', -- where it goes, as the card says: in #imagenhub, in minhnt's thread; to Talent team <talent@…>
-  state text not null, -- draft, sending, sent, failed, or kept: a test desk sends nothing
-  at double precision not null, -- when Claude drafted it, or the user wrote it in their box, in seconds
-  sent double precision, -- when it went
-  link text not null default '', -- opens it in Slack, once sent
-  error text not null default '' -- why Slack refused it
-);
 -- The threads on a step's diff lines, as GitHub's review threads (comments.ts): each held by the step's commit, which
 -- never changes, so a thread stays on its lines for good. Its comments are the user's and the session's words on it.
 create table if not exists diff_threads (
@@ -328,7 +315,7 @@ create table if not exists inbox ( -- the Inbox's rows (inbox.ts): what each ses
   read double precision, -- when you read it, in seconds; null while unread
   gone double precision, -- when you deleted it
   marked double precision, -- when you marked it unread
-  source text, -- a Slack thread's row (notices.ts): where it came from
+  source text, -- where the news on a chat's row came from (pages.ts, withNews)
   who text -- and who wrote last
 );
 create table if not exists meta (name text primary key, value text not null); -- what desk notes of itself, by name
@@ -401,15 +388,18 @@ export async function open(): Promise<Db> {
   opened.exec("update issues set state = 'backlog' where state = 'triage'"); // and Triage on 16 Nov
   opened.exec(`update chats set cwd = (select folder from session_folders f where f.session = chats.session)
     where cwd is null and session in (select session from session_folders)`); // where its chat runs (chats.ts, runsIn)
-  // How far Slack was heard, now the Slack extension's own state (extensions.ts, memento).
-  opened.exec("update or ignore meta set name = 'extension slack heard' where name = 'slack heard'");
-  // A Slack message left unjudged by the gate that was, which nothing would show
-  opened.exec("update notices set verdict = 'later' where source = 'slack' and verdict is null and chat is null");
-  // Mail left desk on 2 Dec: its notices, replies, login and followed threads go with it.
-  opened.exec(`delete from notices where source = 'mail'; delete from replies where source = 'mail'; delete from meta where name = 'login ended mail';
+  // Mail left desk on 2 Dec: its notices, login and followed threads go with it.
+  opened.exec(`delete from notices where source = 'mail'; delete from meta where name = 'login ended mail';
     delete from inbox where id like 'mail:%' or id = 'login:mail';
     update chats set threads = (select json_group_array(value) from json_each(chats.threads) where value not like 'mail:%')
       where threads like '%"mail:%'`);
+  // Slack left desk on 2 Dec: its notices, replies table, login, heard mark, switch and followed threads go with it.
+  opened.exec(`delete from notices where source = 'slack'; drop table if exists replies;
+    delete from meta where name in ('login ended slack', 'extension slack heard', 'slack heard');
+    delete from extensions_off where name = 'slack';
+    delete from inbox where id like 'slack:%' or id = 'login:slack';
+    update chats set threads = (select json_group_array(value) from json_each(chats.threads) where value not like 'slack:%')
+      where threads like '%"slack:%'`);
   opened.exec(triggers(opened));
   opened.exec("delete from changed;"); // what a write cut short by a crash noted
   db = opened;

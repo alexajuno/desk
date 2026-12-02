@@ -8,10 +8,6 @@ export const ON_ISSUE = "{title}\n{base}/issue/{slug}\n\n{body}";
 // (transcript.ts, PUSH). A chat it starts gets the issue after it.
 export const HANDED = "<desk-push from=\"{who}\">\n{note}\n</desk-push>";
 
-// A chat from a thread's Inbox row (threads.ts): the user's words, then the thread, in a block the chat draws as its
-// card (transcript.ts, THREAD), which reads it by these words.
-export const ON_THREAD = "{text}\n\n<desk-thread id=\"{id}\">\ndesk's firewall let {kind} through to the user{judged}. Its link in {where}: {link}.\n\nThe thread, oldest first, as {where} holds it now:\n\n{thread}\n</desk-thread>";
-
 // A thread's new messages, which wake the chat following it (wakes.ts), drawn as a card in the same way.
 export const WAKE = "<desk-thread id=\"{id}\" wake=\"{wake}\">\n{count} in {kind}, which this chat follows. Its link in {where}: {link}.\n\nThe new messages, oldest first:\n\n{thread}\n</desk-thread>";
 

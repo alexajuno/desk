@@ -4,8 +4,7 @@
 // description, icon, main, and contributes.configuration and contributes.commands), and the module main names, whose
 // activate(context) desk calls as it starts and whose deactivate() it calls when the extension is switched off. The
 // module imports desk's API as `import * as desk from "desk"`, as one of VS Code's imports "vscode" (deskapi.ts): the
-// window's status bar items, quick picks and messages, commands, a source of the Inbox's messages (sources.ts), which is
-// desk's own since VS Code has no inbox, and the settings, which live in desk's settings.json under the names the
+// window's status bar items, quick picks and messages, commands, and the settings, which live in desk's settings.json under the names the
 // manifest contributes (settings.ts). desk keeps which extensions are switched off, as VS Code keeps
 // it apart from the settings, and runs every other one ("a toggle for all extension that desk connects to it or not
 // similar to vscode's", the user, 29 Nov). An extension runs inside desk's process, as VS Code's extension host runs
@@ -24,7 +23,6 @@ import { HOME, REPO, TEST } from "./config.ts";
 import { sql } from "./db.ts";
 import { HttpError } from "./httperror.ts";
 import * as settings from "./settings.ts";
-import * as sources from "./sources.ts";
 import * as sync from "./sync.ts";
 
 export const DIR = join(REPO, "extensions");
@@ -364,10 +362,6 @@ export function api(owner: string) {
       showWarningMessage: (text: string) => message(owner, text),
       showErrorMessage: (text: string) => message(owner, text),
     },
-    // desk's own, as VS Code has no inbox: a place whose messages come into desk's Inbox (sources.ts).
-    inbox: {
-      registerSource: (id: sources.SourceId, provider: sources.InboxProvider) => sources.register(owner, id, provider),
-    },
     commands: {
       registerCommand(id: string, run: (...args: unknown[]) => unknown) {
         if (commands.has(id)) throw new Error(`command '${id}' already exists`);
@@ -457,7 +451,6 @@ async function deactivate(e: Extension) {
   for (const item of shown) if (item.owner === e.name) shown.delete(item);
   for (const [id, c] of commands) if (c.owner === e.name) commands.delete(id);
   for (const l of configListeners) if (l.owner === e.name) configListeners.delete(l);
-  sources.disposeOf(e.name);
   barChanged();
 }
 

@@ -42,7 +42,7 @@ export interface Chat {
   named?: string; // the title the user gave it, or its automation's, over Claude Code's
   from?: string; // the script whose message started it (push)
   automation?: string; // the automation whose run it was, by slug, while desk ran automations (until 11 Nov)
-  threads?: string[]; // the Slack threads and DMs, Jira tickets and pull requests it follows (follow): the one it started on, and any attached since
+  threads?: string[]; // the Jira tickets and pull requests it follows (follow): the one it started on, and any attached since
   unsubscribed?: string[]; // those of its threads whose new messages wait rather than wake it (setSubscribed)
   seen?: number; // when the user last opened it, in seconds; the sidebar's Chats sat in this order until 17 Nov. Until 19 Oct the Inbox's read, which its table keeps since (inbox.ts)
   deleted?: string; // when the user deleted it (remove)
@@ -373,47 +373,24 @@ async function cameIn(message: string, more: Partial<Chat>): Promise<Chat> {
   return chat;
 }
 
-// A chat on a Slack thread's or DM's Inbox row (threads.ts), named after the thread until it files its
-// issue, which follows the thread from its start, so that it never hangs on the model remembering a call. One started
-// before 3 Nov stays bare: a chat never changes kind.
-export const onThread = (thread: string, title: string, message: string) => cameIn(message, { threads: [thread], named: title });
-
 // --- the threads a chat follows --------------------------------------------------------------------------------------
 // A chat follows the threads attached to it, with no end: "attach slack threads to a chat, and it'll follow that thread
 // forever" (the user, 3 Nov), the attachment living on the chat, not on desk's copy of the messages, which goes after 14
-// days (notices.ts). desk attaches the one a chat starts on (onThread); the chat's model attaches any other and lets one
-// go, on the user's word (follow, letGo). A thread is one chat's, since its messages go somewhere: attaching it moves it.
-// A deleted chat follows none, and a DM is followed only while the chat's issue is open, since a DM has no end and would
-// bring every later message from that person here.
-
-const DM = /^slack:[^:]+$/; // a DM's or a group DM's, the whole DM
-const CLOSED = new Set(["done", "dropped"]);
+// days (notices.ts). The chat's model attaches a thread and lets one go, on the user's word (follow, letGo). A thread is
+// one chat's, since its messages go somewhere: attaching it moves it. A deleted chat follows none.
 
 // The threads the chat follows now, of those attached to it.
-export function follows(chat: Chat, issues: Map<string, Issue>): string[] {
-  if (chat.deleted) return [];
-  const closed = Boolean(chat.issue) && CLOSED.has(issues.get(chat.issue!)?.state ?? "");
-  return (chat.threads ?? []).filter((t) => !closed || !DM.test(t));
-}
+export const follows = (chat: Chat): string[] => (chat.deleted ? [] : chat.threads ?? []);
 
 // The chat following the thread, or null: the newest the thread is attached to, as one from before 3 Nov may share it.
-export function followerOf(thread: string, issues: Map<string, Issue>): Chat | null {
+export function follower(thread: string): Chat | null {
   const found = [...all().values()].filter((c) => c.threads?.includes(thread)).sort((a, b) => b.created.localeCompare(a.created))
-    .find((c) => follows(c, issues).includes(thread));
+    .find((c) => follows(c).includes(thread));
   return found ? structuredClone(found) : null;
 }
 
-// Every thread attached to a chat not deleted, whose channel threads Slack's
-// read-back reads (extensions/slack).
+// Every thread attached to a chat not deleted.
 export const attached = (): Set<string> => new Set([...all().values()].filter((c) => !c.deleted).flatMap((c) => c.threads ?? []));
-
-// The same, reading the issue of the chat it is attached to.
-export async function follower(thread: string): Promise<Chat | null> {
-  const slugs = [...all().values()].filter((c) => c.issue && c.threads?.includes(thread)).map((c) => c.issue!);
-  const issues = new Map<string, Issue>();
-  for (const slug of new Set(slugs)) if (await store.exists(slug)) issues.set(slug, await store.load(slug));
-  return followerOf(thread, issues);
-}
 
 // One thread, one chat: the chat's threads leave every other chat they were attached to, in the chat's write. Gives
 // those chats.

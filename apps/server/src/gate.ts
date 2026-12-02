@@ -22,7 +22,6 @@ import type * as chats from "./chats.ts";
 import * as store from "./issues.ts";
 import type * as notices from "./notices.ts";
 import { which } from "./proc.ts";
-import type { Said } from "./sources.ts";
 import * as threads from "./threads.ts";
 
 export type Gate = "wake" | "skip" | "failed"; // failed wakes the chat, as when torn
@@ -136,7 +135,7 @@ export async function judge(chat: chats.Chat, carried: notices.Notice[]): Promis
   const failed = (why: string): Judged => ({ gate: "failed", why: cut(why, 300), cost: null, ms: Date.now() - began });
   try {
     const earlier = (await threads.whole(carried[0].thread)).filter((s) => s.at < carried[0].at).slice(-EARLIER);
-    const said = (list: Said[]) => threads.asText(list.map((s) => ({ ...s, text: cut(s.text, TEXT) })));
+    const said = (list: threads.Said[]) => threads.asText(list.map((s) => ({ ...s, text: cut(s.text, TEXT) })));
     const message = [await documentOf(chat), `# The thread: ${threads.kindOf(carried[carried.length - 1])}`,
       `## Earlier messages\n\n${earlier.length ? said(earlier) : "(none)"}`, `## New messages\n\n${said(carried)}`].join("\n\n");
     let mine = spare;

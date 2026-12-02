@@ -12,7 +12,6 @@ import * as github from "./github.ts";
 import * as store from "./issues.ts";
 import { byRank, CLOSED, type Issue } from "./issues.ts";
 import * as inbox from "./inbox.ts";
-import * as logins from "./logins.ts";
 import * as land from "./land.ts";
 import * as live_ from "./live.ts";
 import * as notices from "./notices.ts";
@@ -187,7 +186,6 @@ export async function notifications(given: Map<string, Issue>, keep = ""): Promi
   const wanted: inbox.Want[] = [];
   const shownThreads = new Map((await notices.threads()).map((n) => [n.thread, n]));
   const answered = await wakes.answeredAt([...shownThreads.values()].flatMap((n) => (n.wake ? [n.wake] : [])));
-  const followed = new Set<string>(); // the threads a chat follows here, which have no row of their own
   for (const h of held(all)) {
     // Its own last word to you: a turn on a thread's new messages, which you did not ask for, leaves it (wakes.ts)
     const i = h.issue, replied = wakes.own(h.session, turns.replied(h.session));
@@ -201,8 +199,7 @@ export async function notifications(given: Map<string, Issue>, keep = ""): Promi
       // A turn a script's message started, of an agent whose news goes up its chain, stays in its chat under Agents: "i can't afford to take a look at all agents" (the user, 12 Nov).
       if (why === "agent wrote" && h.chat && unasked(h.chat)) why = "";
     }
-    const follows = h.chat ? chats.follows(h.chat, all) : [];
-    for (const thread of follows) followed.add(thread);
+    const follows = h.chat ? chats.follows(h.chat) : [];
     // A chat of an agent whose front matter says `desk-inbox: none` never makes a row, whoever started its turn, you
     // included: it stays in its chat.
     if (!i && h.chat?.agent && roster.find(h.chat.agent)?.inbox === "none") continue;
@@ -231,87 +228,47 @@ export async function notifications(given: Map<string, Issue>, keep = ""): Promi
       says: late ? `Overdue since ${periods.label(i.due)}` : today ? "Due today" : "Due tomorrow", kind: "needs", waits: false,
       at: late ? at(1) : at(-1), looked: 0, seed: null, source: null, who: null });
   }
-  for (const n of shownThreads.values()) if (!followed.has(n.thread)) wanted.push(threadRow(n));
-  for (const l of logins.all()) wanted.push(loginRow(l));
   await inbox.take(wanted);
   return inbox.listed(keep);
 }
 
-// A Slack thread's or DM's row, from its newest notice the Inbox shows (notices.ts): its place as the title, as
-// Linear's row names the issue, a DM by its sender; then who wrote, and the message itself.
-// Its why is the notice's verdict, now or later, which the app's pop-up reads (store/inbox.ts). Opening it reads it,
-// as any row; it leaves the Inbox once its notices are pruned (notices.ts, KEEP_DAYS).
-//
 // A thread a chat follows (chats.ts, follows) has no row of its own: its news is on the chat's row (withNews).
-function threadRow(n: notices.Notice): inbox.Want {
-  const what = whatOf(n);
-  return {
-    id: n.thread, slug: n.thread, issue: false, session: null, title: threads.titleOf(n), agent: null, why: n.verdict!,
-    says: n.place === "DM" ? what : `${n.who}: ${what}`, kind: "needs", waits: false, at: n.at, looked: 0, seed: null,
-    source: n.source, who: n.who,
-  };
-}
-
 // What a notice's row says of it: why the chat following its thread said it reaches you, else the message itself.
 function whatOf(n: notices.Notice) {
   return n.why || n.text.split("\n")[0];
 }
 
 // A chat's row, which for desk's agent chat is its issue's, carrying the newest message of the threads it follows,
-// newer than its own last word: "chinhdt in #imagenhub: still failing on flux-dev", by the chat's verdict once the
-// message woke it (wakes.ts), now popping up and later waiting unread, as the thread's own row did; one it noted
+// newer than its own last word: "minhnt in IGH-333: still failing on flux-dev", by the chat's verdict once the
+// message woke it (wakes.ts), now popping up and later waiting unread; one it noted
 // leaves the row as it was. It stays a review row while Approve waits, only its second line taking the news; a
 // question or a landing stuck it never covers (the desk issue "A chat from a Slack message or event starts with
 // its context", 3 Nov). The title and the read stay the chat's: you read the news by opening the chat. Its time is
 // when it reached you, once the chat judged it, as the message may have waited out a long turn: newer than the chat's
 // last word by then, and a now pops up only while fresh.
 function withNews(want: inbox.Want, n: notices.Notice, at: number): inbox.Want {
-  const where = n.place === "DM" ? "a DM" : n.place.startsWith("group DM") ? "a group DM" : n.place;
-  return { ...want, why: n.verdict!, says: `${n.who} in ${where}: ${whatOf(n)}`, at, waits: false, source: n.source, who: n.who };
-}
-
-// A Slack login that ended (logins.ts): one row, which pops up once as a thread's now does, from when desk
-// first found it, and waits until desk is signed in again, then leaves. Opening it says what to do (inbox/Thread.tsx).
-function loginRow(l: logins.Ended): inbox.Want {
-  return {
-    id: `login:${l.source}`, slug: `login:${l.source}`, issue: false, session: null, title: "Slack login ended", agent: null,
-    why: "now", says: "desk: log in to Slack in your Chrome", kind: "needs", waits: true, at: l.at,
-    looked: 0, seed: null, source: l.source, who: "Slack",
-  };
+  return { ...want, why: n.verdict!, says: `${n.who} in ${n.place}: ${whatOf(n)}`, at, waits: false, source: n.source, who: n.who };
 }
 
 // The Inbox's rows, newest first, as /api/inbox lists them, each named by who: a row from a chat with no issue names
 // its agent, or "Chat".
 export const inboxRows = async () => (await notifications(await store.loadAll())).map((r) => ({
   slug: r.slug, title: r.title, why: r.why, says: r.says, url: `/inbox?i=${encodeURIComponent(r.slug)}`, unread: r.read === null,
-  ...(r.issue ? {} : { who: r.id.startsWith("login:") ? "desk" : r.source && !r.session ? `${r.who} on Slack` : r.agent ?? "Chat" }),
+  ...(r.issue ? {} : { who: r.agent ?? "Chat" }),
 }));
 
 // The threads an issue's chats follow, as its details list them, each with its switch (issues/Threads.tsx): its name, what
 // kind it is, whether it wakes its chat, and how many of its messages wait for that.
 export async function issueThreads(slug: string) {
   const all = await store.loadAll();
-  return { threads: await Promise.all(chats.allOfIssue(slug).flatMap((chat) => chats.follows(chat, all).map(async (id) => {
-    const said = await notices.ofThread(id), first = said[0];
+  return { threads: await Promise.all(chats.allOfIssue(slug).flatMap((chat) => chats.follows(chat).map(async (id) => {
+    const said = await notices.ofThread(id);
     const source = id.slice(0, id.indexOf(":")) as notices.Notice["source"];
-    const kind = source === "jira" ? "ticket" : source === "github" ? "pull request" : !first ? "" : first.place === "DM" ? "DM" : first.place.startsWith("group DM") ? "group DM" : `${first.who}’s thread`;
-    const name = source === "jira" ? id.slice(5) : source === "github" ? github.nameOf(id) : first ? threads.titleOf(first) : "A thread";
+    const kind = source === "jira" ? "ticket" : "pull request";
+    const name = source === "jira" ? id.slice(5) : github.nameOf(id);
     return { id, chat: chat.id, source, name, kind,
       on: !chat.unsubscribed?.includes(id), waiting: said.filter((n) => n.chat === chat.id && !n.wake && !n.verdict).length };
   }))) };
-}
-
-// A Slack thread's or DM's messages, oldest first, as its Inbox row opens them; the dropped ones left out.
-export async function threadPage(thread: string) {
-  if (thread.startsWith("login:")) { // a login that ended, as its row opens it
-    const ended = logins.of(thread.slice("login:".length) as logins.Source);
-    if (!ended) throw new HttpError(404, "That login holds.");
-    return { thread, notices: [], login: ended };
-  }
-  if (!thread.startsWith("slack:")) throw new HttpError(404, "No such thread.");
-  const messages = await threads.pane(thread); // read whole from Slack, with what the user sent from desk (threads.ts)
-  if (!messages.length) throw new HttpError(404, "No such thread.");
-  return { thread, messages, me: await threads.myName(thread) };
 }
 
 // The sidebar's Pinned and Chats, each session with its issue's state and whether it works now; the app adds whether it

@@ -38,11 +38,9 @@ export interface Chat {
   from: string | null; // the script whose message started it
   automation: string | null; // the automation whose run it was, while desk ran automations (until 11 Nov)
   deleted: string | null; // when the user deleted it: out of sight
-  threads?: string[] | null; // the Slack, Jira and GitHub threads it follows (the server's chats.ts), whose Claude's drafts open in its box (sessions/YourReply.tsx)
 }
 
-// A row of the Inbox (the server's inbox.ts): what a session last did for you, or a thread or
-// a deadline, and whether you read it. The sidebar's count, the Inbox's list and each dot all read these.
+// A row of the Inbox (the server's inbox.ts): what a session last did for you, or a deadline, and whether you read it. The sidebar's count, the Inbox's list and each dot all read these.
 export interface InboxRow {
   id: string; // the session's id, or a row's own key
   slug: string; // what the row opens: the issue's slug, or the id of a chat with no issue
@@ -58,23 +56,8 @@ export interface InboxRow {
   read: number | null; // when you read it, in seconds; null while unread
   gone?: number | null; // when you deleted it: out of the Inbox until something newer comes
   marked?: number | null; // when you marked it unread
-  source?: "slack" | "jira" | "github" | null; // a Slack thread's or DM's row (the server's notices.ts); its why is now or later
+  source?: "jira" | "github" | null; // where the news on a chat's row came from (the server's pages.ts, withNews); its why is now or later
   who?: string | null; // who wrote the thread's newest message
-}
-
-// A reply to a Slack thread or DM, as the user (the server's replies.ts): Claude's draft on the card above
-// the thread's composer, then what the user's Send posted.
-export interface Reply {
-  id: string;
-  thread: string; // the thread's Inbox row's slug
-  source: "slack";
-  text: string;
-  whom: string; // where it goes: "in #imagenhub, in minhnt's thread"
-  state: "draft" | "sending" | "sent" | "failed" | "kept"; // kept: a test desk sends nothing
-  at: number;
-  sent: number | null;
-  link: string;
-  error: string;
 }
 
 // A thread on a session's diff lines and its comments (the server's comments.ts): the lines on a commit, by side
@@ -109,7 +92,7 @@ export interface DiffComment {
 interface Change { seq: number; kind: string; key: string; row: Record<string, unknown> | null }
 
 export type SyncMessage =
-  | { type: "snapshot"; log: string; seq: number; rows: { issues: Issue[]; chats?: Chat[]; inbox?: InboxRow[]; replies?: Reply[]; diff_threads?: DiffThread[]; diff_comments?: DiffComment[] } }
+  | { type: "snapshot"; log: string; seq: number; rows: { issues: Issue[]; chats?: Chat[]; inbox?: InboxRow[]; diff_threads?: DiffThread[]; diff_comments?: DiffComment[] } }
   | { type: "changes"; after: number; changes: Change[] }
   | { type: "files"; slugs: string[] };
 
@@ -119,7 +102,6 @@ export class IssueStore {
   bySlug = observable.map<string, Issue>();
   chats = observable.map<string, Chat>(); // by id
   inbox = observable.map<string, InboxRow>(); // by id
-  replies = observable.map<string, Reply>(); // by id
   diffThreads = observable.map<string, DiffThread>(); // by id
   diffComments = observable.map<string, DiffComment>(); // by id
   files = observable.map<string, number>(); // slug: how many times its other files changed (a plan, a result)
@@ -142,7 +124,6 @@ export class IssueStore {
       this.bySlug.replace(message.rows.issues.map((i) => [i.slug, i]));
       this.chats.replace((message.rows.chats ?? []).map((c) => [c.id, c])); // none from a desk before the table
       this.inbox.replace((message.rows.inbox ?? []).map((r) => [r.id, r]));
-      this.replies.replace((message.rows.replies ?? []).map((r) => [r.id, r]));
       this.diffThreads.replace((message.rows.diff_threads ?? []).map((t) => [t.id, t]));
       this.diffComments.replace((message.rows.diff_comments ?? []).map((c) => [c.id, c]));
       this.log = message.log;
@@ -150,7 +131,7 @@ export class IssueStore {
       return true;
     }
     if (message.after !== this.seq) return false;
-    const tables: Record<string, Map<string, unknown>> = { issues: this.bySlug, chats: this.chats, inbox: this.inbox, replies: this.replies,
+    const tables: Record<string, Map<string, unknown>> = { issues: this.bySlug, chats: this.chats, inbox: this.inbox,
       diff_threads: this.diffThreads, diff_comments: this.diffComments };
     for (const c of message.changes) {
       const table = tables[c.kind]; // a table this app does not hold yet is a newer desk's

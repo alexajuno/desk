@@ -7,12 +7,10 @@ import * as db from "./db.ts";
 import * as extensions from "./extensions.ts";
 import * as hosted from "./hosted.ts";
 import * as inbox from "./inbox.ts";
-import * as logins from "./logins.ts";
 import * as jira from "./jira.ts";
 import * as store from "./issues.ts";
 import * as models from "./models.ts";
 import * as notices from "./notices.ts";
-import * as replies from "./replies.ts";
 import * as pins from "./pins.ts";
 import * as pool from "./pool.ts";
 import * as stacks from "./stacks.ts";
@@ -21,7 +19,6 @@ import * as render from "./render.ts";
 import * as sessions from "./sessions.ts";
 import * as settings from "./settings.ts";
 import * as sync from "./sync.ts";
-import * as threads from "./threads.ts";
 import * as turns from "./turns.ts";
 import * as wakes from "./wakes.ts";
 import * as web from "./web.ts";
@@ -48,13 +45,8 @@ await wakes.start(); // a followed thread's new messages wake its chat, each min
 const keepCurrent = () => void hosted.keepCurrent().catch(() => {});
 keepCurrent();
 setInterval(keepCurrent, 10_000);
-notices.onJudged(sync.frameChanged); // a notice let through makes or moves its thread's Inbox row (pages.ts)
-inbox.onRead(threads.seen); // what you read in desk is read in Slack
-await replies.recover(); // a reply a stop caught on its way says so on its card
-await logins.load(); // a Slack login that ended keeps its one row (pages.ts, loginRow)
-logins.onChange(sync.frameChanged);
-// After the sync, which takes what they show, and after the wakes and the logins, since one that brings messages in
-// (Slack) routes a followed thread's to its chat and tells of its login from its start.
+notices.onJudged(sync.frameChanged); // a notice judged now or later moves its chat's Inbox row (pages.ts, withNews)
+// After the sync, which takes what the extensions show (extensions.ts).
 await extensions.start();
 setInterval(() => void notices.prune().catch((error) => console.error("pruning the notices", error)), 3600_000);
 setInterval(render.pruneDrawn, 86_400_000).unref();
