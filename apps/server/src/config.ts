@@ -1,7 +1,7 @@
 // Where desk keeps things. The data lives outside the code repo (DESK_DATA, default ~/.local/share/desk), so working on
 // desk's code in a worktree, or merging it, never touches the issues.
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const expand = (path: string) => (path.startsWith("~") ? join(homedir(), path.slice(1)) : path);
@@ -17,6 +17,7 @@ export const UPLOADS_DIR = join(DATA_DIR, "uploads"); // the files attached in a
 export const DB_FILE = resolve(expand(process.env.DESK_DB ?? join(DATA_DIR, ".db", "desk.sqlite")));
 // The code repo: apps/server/src is three levels under it.
 export const REPO = resolve(fileURLToPath(new URL("../../..", import.meta.url)));
+export const EXT = extname(fileURLToPath(import.meta.url));
 export const PORT = Number(process.env.PORT ?? 8790);
 // Which desk this is: main, the one the user works in, or test, a slot's desk (pool.ts) that runs a branch on a copy of
 // the data and leaves the user's things alone: its line stays off, Approve runs no

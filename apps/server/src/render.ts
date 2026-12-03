@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
-import { HOME } from "./config.ts";
+import { EXT, HOME } from "./config.ts";
 import { turnDown, wrapLabels } from "./narrow.ts";
 
 // A ```d2 block, and its caption: what follows "d2" on its fence line, such as ```d2 Today.
@@ -121,7 +121,7 @@ function* drawing(source: string): Generator<Ask, { html: string; ok: boolean },
 // the diagram and by the code that draws it, so a change to how desk draws draws them anew.
 const drawn = new Map<string, string>();
 const DRAWN_DIR = join(HOME, ".cache", "desk", "d2");
-const DRAWN_BY = ["render.ts", "narrow.ts", "d2read.ts"].reduce((h, f) => h.update(readFileSync(new URL(`./${f}`, import.meta.url))),
+const DRAWN_BY = ["render", "narrow", "d2read"].reduce((h, f) => h.update(readFileSync(new URL(`./${f}${EXT}`, import.meta.url))),
   createHash("sha1")).digest("hex");
 const fileOf = (source: string) => join(DRAWN_DIR, `${createHash("sha1").update(DRAWN_BY).update(source).digest("hex")}.html`);
 

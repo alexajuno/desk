@@ -34,6 +34,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
+import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { query, type Query, type SDKMessage, type SDKResultMessage, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import Fastify from "fastify";
@@ -49,7 +50,8 @@ const DESK = option("--desk"); // desk, which the host tells what each session d
 // desk compares this with its own copy of the files, and starts a host of the new code beside this one when they differ;
 // this one then drains, taking no new session, and desk asks it to quit once it holds none (hosted.ts, whose CODE lists
 // the same files).
-const VERSION = ["./host.ts", "./streamed.ts"].reduce((h, f) => h.update(readFileSync(fileURLToPath(new URL(f, import.meta.url)))), createHash("sha1"))
+const EXT = extname(fileURLToPath(import.meta.url));
+const VERSION = ["./host", "./streamed"].reduce((h, f) => h.update(readFileSync(fileURLToPath(new URL(f + EXT, import.meta.url)))), createHash("sha1"))
   .digest("hex").slice(0, 12);
 // The user's own Claude Code, the one their terminal runs, rather than the copy the SDK's package carries.
 const CLAUDE = execFileSync("sh", ["-c", "command -v claude"], { encoding: "utf8" }).trim();

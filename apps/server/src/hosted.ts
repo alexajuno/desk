@@ -15,17 +15,17 @@ import { request as httpRequest } from "node:http";
 import { basename, dirname, join } from "node:path";
 import { spawn } from "node:child_process";
 import { WebSocket } from "ws";
-import { HOME, PORT, REPO } from "./config.ts";
+import { EXT, HOME, PORT, REPO } from "./config.ts";
 import { sleep, which } from "./proc.ts";
 import { pathOf } from "./transcript.ts";
 
 const RUN = process.env.XDG_RUNTIME_DIR || "/tmp";
 const NAMED = new RegExp(`^desk-host-${PORT}-([0-9a-f]{12})\\.sock$`);
 const socketOf = (version: string) => join(RUN, `desk-host-${PORT}-${version}.sock`);
-const HOST = join(REPO, "apps", "server", "src", "host.ts");
+const HOST = join(REPO, "apps", "server", "src", `host${EXT}`);
 // The files a host runs, whose content is its version: the same list as host.ts's VERSION, or desk takes every host for
 // an older one and starts another beside it, on the same socket, each time one says hello.
-const CODE = ["host.ts", "streamed.ts"].map((f) => join(dirname(HOST), f));
+const CODE = ["host", "streamed"].map((f) => join(dirname(HOST), f + EXT));
 const LOG = join(HOME, ".cache", "desk", `host-${PORT}.log`);
 const UNIT = `desk-host-${PORT}`;
 
