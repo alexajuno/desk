@@ -13,9 +13,9 @@
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f9f9fa" />
     <title>desk</title>
     <script>
-      // Set before the page draws, as base.html does: the palette (Linear's unless Paper or oneui is picked), the theme (the
+      // Set before the page draws, as base.html does: the palette, the theme (the
       // system's, unless pinned in this browser), and read mode. frame/theme.ts keeps them current.
-      document.documentElement.dataset.palette = ["paper", "oneui"].includes(localStorage.palette) ? localStorage.palette : "linear";
+      document.documentElement.dataset.palette = ["paper", "oneui", "terminal"].includes(localStorage.palette) ? localStorage.palette : "linear";
       document.documentElement.dataset.theme = ["light", "dark"].includes(localStorage.theme) ? localStorage.theme
         : matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
       if (localStorage.readMode) document.documentElement.classList.add("read-mode");

@@ -22,7 +22,7 @@
 /* desk's colours come in two layers: roles, which every theme sets, and the component tokens
    in this block, each defaulting to a role, so a new theme sets only the roles. Linear's blocks after this one also
    set each component token to the value measured on linear.app, so Linear looks as measured. html[data-palette]
-   (linear, paper or oneui) and html[data-theme] (dark or light) pick the theme; index.html and frame/theme.ts set both. */
+   and html[data-theme] (dark or light) pick the theme; index.html and frame/theme.ts set both. */
 :root {
   --font: "Inter Variable", "Inter", "SF Pro Display", -apple-system, system-ui, sans-serif;
   --mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, monospace;

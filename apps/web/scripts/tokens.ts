@@ -12,11 +12,11 @@ const declare = (...sets: Record<string, string>[]) => {
 };
 
 const css = [
-  ":root[data-palette=oneui] {",
+  ":root[data-palette=oneui], :root[data-palette=terminal] {",
   ...declare(tokens.palette, tokens.dark, tokens["desk-dark"]),
   "}",
   "",
-  ":root[data-palette=oneui][data-theme=light] {",
+  ":root[data-palette=oneui][data-theme=light], :root[data-palette=terminal][data-theme=light] {",
   ...declare(tokens.light, tokens["desk-light"]),
   "}",
   "",
