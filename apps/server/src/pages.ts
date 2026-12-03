@@ -26,7 +26,7 @@ import * as threads from "./threads.ts";
 import * as turns from "./turns.ts";
 import * as views from "./views.ts";
 import * as wakes from "./wakes.ts";
-import { nearDay, parseLocal, shortDate, waited } from "./when.ts";
+import { nearDay, parseLocal, shortDate, shortDateTime, waited } from "./when.ts";
 
 import { HttpError } from "./httperror.ts";
 export { HttpError };
@@ -295,7 +295,7 @@ function chatsNow(all: Map<string, Issue>) {
     // when it last moved, in ms, for Chats' Ordering by Last active
     active: Math.max(moved(h), created(h)),
     // when it began, the order Chats lists them in, at the row's right end as an issue's date is
-    created_short: shortDate(h.chat?.created ?? h.issue?.created ?? ""),
+    created_short: shortDateTime(h.chat?.created ?? h.issue?.created ?? ""),
     // An agent's chat, with no issue, carries its agent's name, which the sidebar shows as a tag after its title
     ...(!h.issue && h.chat?.agent ? { agent: h.chat.agent } : {}),
   });
