@@ -16,6 +16,7 @@ import { ui } from "../store/ui";
 import { datePicker } from "../ui/datepicker";
 import { CHATS_ICON, EXTENSIONS_ICON, fieldIcon, GLYPH, INBOX_ICON, ISSUES_ICON } from "../ui/icons";
 import { openIssue } from "../frame/open";
+import { openSessions } from "../frame/sessionList";
 import { scoreWords } from "./fuzzy";
 import { picks } from "./picks";
 
@@ -93,6 +94,7 @@ export function appActions(): Action[] {
     { id: "go-inbox", icon: INBOX_ICON, label: "Go to inbox", hint: "G then I", ...goTo("Inbox"), run: () => go("/inbox") },
     { id: "go-issues", icon: ISSUES_ICON, label: "Go to issues", hint: "G then E", ...goTo("Issues"), run: () => go("/issues") },
     { id: "go-chats", icon: CHATS_ICON, label: "Go to chats", hint: "G then C", ...goTo("Chats"), run: () => go("/chats") },
+    { id: "go-sessions", icon: CHATS_ICON, label: "Open sessions", also: "working replied waiting attention", hint: "G then S", ...goTo("Sessions"), run: () => openSessions(document.querySelector<HTMLElement>(".sessions-open")) },
     { id: "go-extensions", icon: EXTENSIONS_ICON, label: "Go to extensions", also: "pool seat", hint: "G then X", ...goTo("Extensions"), run: () => go("/extensions") },
     { id: "open-issue", icon: GLYPH.circle, label: "Open issue…", also: "find jump", hint: "O then I", ...goTo("Open issue…"), run: openIssue },
     { id: "settings", icon: GLYPH.sliders, label: "Open settings", also: "preferences config", hint: "Ctrl ,", ...goTo("Settings"), run: () => go("/settings") },
