@@ -26,6 +26,7 @@ import { toast } from "../ui/toast";
 import { CameCard } from "./Came";
 import { ChatRail, FROM, listed, marksOf, NavPill, reveal, yoursIn } from "./ChatNav";
 import { ComposerInput, type ComposerBox } from "./ComposerInput";
+import { openContext } from "./ContextCard";
 import { halt, rising } from "./glide";
 import { useEvenPace, useFadeIn } from "./pace";
 import { clock, sent, whole } from "./time";
@@ -1669,12 +1670,14 @@ const StartIn = observer(function StartIn({ s }: { s: LiveSession }) {
 // account, so they sit in the window's bar, as the live profile's (frame/StatusBar.tsx; 1 Nov: "so only 5hourly usage
 // and weekly usage move to global status bar"). The chip's menu shows all three again.
 const Used = observer(function Used({ s }: { s: LiveSession }) {
+  const [open, setOpen] = useState(false);
   const context = s.meta?.usage?.context;
   if (!context) return null;
   return (
-    <span className="used">
+    <button type="button" className={open ? "used open" : "used"}
+      onClick={(e) => { if (openContext(e.currentTarget, s, () => setOpen(false))) setOpen(true); }}>
       <Gauge word="Context" percent={context.percent} title={`Context · ${tokens(context.tokens)} of ${tokens(context.max)}`} />
-    </span>
+    </button>
   );
 });
 

@@ -424,8 +424,11 @@ app.get<{ Params: { id: string } }>("/sessions/:id/commands", async (req) => {
 
 // How full the session's context is, as /context counts it.
 app.get<{ Params: { id: string } }>("/sessions/:id/context", async (req) => {
-  const { totalTokens, maxTokens, percentage } = await find(req.params.id).q.getContextUsage();
-  return { tokens: totalTokens, max: maxTokens, percent: percentage };
+  const { totalTokens, maxTokens, percentage, categories } = await find(req.params.id).q.getContextUsage();
+  const parts = categories.filter((c) => c.kind === "used" && c.tokens > 0).map(({ name, tokens }) => ({ name, tokens }))
+    .sort((a, b) => b.tokens - a.tokens);
+  const buffer = categories.filter((c) => c.kind === "buffer").reduce((n, c) => n + c.tokens, 0);
+  return { tokens: totalTokens, max: maxTokens, percent: percentage, parts, buffer };
 });
 
 app.get<{ Params: { id: string } }>("/sessions/:id/events", { websocket: true }, (ws, req) => {

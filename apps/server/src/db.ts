@@ -198,6 +198,7 @@ create table if not exists sessions ( -- what each session does, as the session 
   tokens double precision, -- the tokens its model calls read so far, fresh or from the cache
   context_tokens double precision, -- how full its context is, as Claude Code last counted it (models.ts)
   context_max double precision, -- out of how many
+  context_parts json,
   context_at double precision, -- when it counted, in seconds
   updated double precision not null -- when desk last wrote it
 );
@@ -350,6 +351,7 @@ const ADDED: [table: string, column: string, kind: string][] = [
   ["chats", "labels", "json"],
   ["issues", "labels", "json"],
   ["steps", "active", "text"],
+  ["sessions", "context_parts", "json"],
 ];
 // Run once, as its column is added: what fills it from the columns it replaces.
 const FILLED: Record<string, string> = {

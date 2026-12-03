@@ -663,6 +663,19 @@ button.runs:hover { background: var(--bg-icon-hover); color: var(--text-1); }
 .used > span { display: flex; align-items: center; gap: 5px; height: 28px; padding: 0 6px; border-radius: 6px; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; cursor: default; }
 .used > span:hover { background: var(--bg-icon-hover); color: var(--text-1); }
 .used .word { margin-right: 2px; color: var(--text-4); }
+button.used { height: auto; padding: 0; border: 0; border-radius: 6px; background: none; font: inherit; }
+.used.open > span { background: var(--bg-icon-hover); color: var(--text-1); }
+.menu.context-card { width: 320px; }
+.context-head { display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 12px; }
+.context-name { font-weight: 500; color: var(--text-1); }
+.context-total, .context-tokens { font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.context-bar { display: flex; gap: 1.5px; height: 6px; margin: 0 12px 12px; overflow: hidden; border-radius: 3px; background: var(--bg-hover); }
+.context-bar > span { flex: none; min-width: 1.5px; background: var(--text-5); }
+.context-bar > span.lit { background: var(--text-1); }
+.context-bar > .context-buffer { margin-left: auto; background: var(--border-2); }
+.context-legend { display: grid !important; grid-template-columns: 1fr 1fr; column-gap: 4px; }
+.menu .context-legend li { gap: 6px; height: 28px; cursor: default; color: var(--text-2); }
+.menu .context-legend li:hover { background: var(--bg-pop-on); }
 .start-in .glyph, .stashed .glyph { width: 14px; height: 14px; }
 .start-in, .stashed { flex: 0 1 auto; min-width: 0; }
 .start-in > span, .stashed > span { overflow: hidden; text-overflow: ellipsis; }

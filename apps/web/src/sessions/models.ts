@@ -32,6 +32,8 @@ export interface Context {
   tokens: number;
   max: number;
   percent: number;
+  parts?: { name: string; tokens: number }[];
+  buffer?: number;
 }
 
 // How full the session's context is, as last counted; null before desk counted it.
@@ -40,7 +42,7 @@ async function loadContext(session: string): Promise<Context | null> {
   return res.ok ? ((await res.json()) as Context | null) : null;
 }
 
-export const tokens = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1000)}k`);
+export const tokens = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : `${n}`);
 
 export interface Runs {
   model: string;
