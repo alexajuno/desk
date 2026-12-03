@@ -12,7 +12,7 @@ Claude Code loads a project's instructions from the folder its process starts in
 3. Run it, alone, as the last call of your turn:
 
    ```bash
-   ~/projects/desk/bin/move ~/projects/<name>
+   desk move ~/projects/<name>
    ```
 
 4. Do what it prints. When desk moves the session, end the turn in one line saying where you are going: desk then resumes the conversation there with a `<desk-push from="bin/move">` message, with no word from the user, and you carry on with what they asked, without repeating what you already did. When the move was all they asked, say you are there in one line. When it prints a command for the user instead, the session runs in a terminal: give them that command and stop.

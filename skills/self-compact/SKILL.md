@@ -11,7 +11,7 @@ Claude Code gives a session no way to run `/compact`, so desk sends it for you a
 2. Finish the tool calls you need, then run this, alone, as the last call of your turn:
 
    ```bash
-   ~/projects/desk/bin/compact "<what the next piece is, and what the summary must keep for it>"
+   desk compact "<what the next piece is, and what the summary must keep for it>"
    ```
 
 3. Do what it prints:
