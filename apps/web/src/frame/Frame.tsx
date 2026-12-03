@@ -195,6 +195,7 @@ function onKeyDown(e: KeyboardEvent) {
   }
 
   const focused = focusedRow();
+  const entered = focused ?? (key === "enter" && !(e.target as Element).closest?.("button") ? document.querySelector<HTMLElement>(".inbox-row.selected") : null);
   // Linear's Shift ↑ ↓: the selection grows from the row in focus, a row at a time.
   if (e.shiftKey && (e.key === "ArrowDown" || e.key === "ArrowUp") && selectable(ui.focused)) {
     ui.select([ui.focused!]);
@@ -215,13 +216,14 @@ function onKeyDown(e: KeyboardEvent) {
     }
     e.preventDefault();
   }
-  else if (e.key === "Enter" && focused) {
-    if (focused.dataset.session) openSession(focused.dataset.session);
+  else if (e.key === "Enter" && entered) {
+    e.preventDefault();
+    if (entered.dataset.session) openSession(entered.dataset.session);
     // In the Inbox, Enter goes into the issue's chat at once, open beside the list or not ("enter open the chat
     // directly", the user, 28 Oct). An issue with no chat yet opens beside the list, and once open says it has none.
-    else if (focused.matches(".inbox-row[data-slug]") && (focused.matches(".selected") || issues.sessionOf(focused.dataset.slug!)))
-      openIssueSession(focused.dataset.slug!);
-    else go(focused.getAttribute("href")!);
+    else if (entered.matches(".inbox-row[data-slug]") && (entered.matches(".selected") || issues.sessionOf(entered.dataset.slug!)))
+      openIssueSession(entered.dataset.slug!);
+    else go(entered.getAttribute("href")!);
   }
   // Enter in a chat opened to read goes into its composer, as I does: the Inbox's Enter Enter types.
   else if (e.key === "Enter" && !e.shiftKey && focusComposer()) e.preventDefault(); // so the Enter is not typed in
