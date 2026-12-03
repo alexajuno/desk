@@ -37,7 +37,7 @@
 /* A d2 block: its drawing, and under it its source while the caret is in it, or until it is drawn. */
 .d2-block { position: relative; }
 .d2-block .d2-edit { position: absolute; top: 8px; right: 8px; height: 24px; padding: 0 8px; border: 0.5px solid var(--border-pop);
-                     border-radius: 6px; background: var(--bg-pop); color: var(--text-2); font: 500 12px var(--font); cursor: pointer;
+                     border-radius: 6px; background: var(--bg-pop); color: var(--text-2); font: 500 var(--font-size-xs) var(--font); cursor: pointer;
                      opacity: 0; transition: opacity 0.15s; }
 .d2-block:hover .d2-edit { opacity: 1; }
 .d2-block .d2-edit:hover { color: var(--text-1); }
@@ -51,9 +51,9 @@
 .toolbar { display: flex; gap: 2px; padding: 4px; z-index: 10; background: var(--bg-pop); border: 0.5px solid var(--border-pop);
            border-radius: 8px; box-shadow: var(--shadow-pop); }
 .toolbar button { display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: 6px;
-                  background: none; color: var(--text-2); font: 500 13px var(--font); cursor: pointer; }
+                  background: none; color: var(--text-2); font: 500 var(--font-size-sm) var(--font); cursor: pointer; }
 .toolbar button:hover, .toolbar button.on { background: var(--bg-pop-on); color: var(--text-1); }
-.toolbar button code { background: none; border: 0; padding: 0; font-size: 12px; }
+.toolbar button code { background: none; border: 0; padding: 0; font-size: var(--font-size-xs); }
 
 /* A link takes a hand even while typing, and a click on it while typing brings up Linear's link bar over it (measured
    on linear.app on 2026-10-19, dark and light): the address in a 12px field, a rule, then 14px icons 10px apart,
@@ -62,7 +62,7 @@
 .link-bar { display: flex; align-items: center; padding: 4px; z-index: 10; background: var(--bg-tip); border: 0.5px solid var(--border-link-bar);
             border-radius: 8px; box-shadow: var(--shadow-panel); }
 .link-bar input { width: 211px; height: 28px; box-sizing: border-box; margin: 0 4px 0 0; padding: 6px 12px; border: 0;
-                  border-right: 1px solid var(--rule-link-bar); background: none; outline: none; font: 400 12px var(--font); color: var(--text-tip); }
+                  border-right: 1px solid var(--rule-link-bar); background: none; outline: none; font: 400 var(--font-size-xs) var(--font); color: var(--text-tip); }
 .link-bar button { position: relative; display: grid; place-items: center; width: 14px; height: 14px; margin: 0 5px; padding: 0; border: 0;
                    background: none; color: var(--text-tip-key); cursor: default; }
 .link-bar button::before { content: ""; position: absolute; inset: -4px; }
