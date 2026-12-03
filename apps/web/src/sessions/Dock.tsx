@@ -1192,6 +1192,13 @@ const Questions = observer(function Questions({ s, ask }: { s: LiveSession; ask:
 
 interface Pick { label: string; hint?: string; insert: string }
 
+const valuesIn = (hint = "") => /^[[<]?\s*([\w.-]+(?:\s*\|\s*[\w.-]+)+)/.exec(hint)?.[1].split("|").map((v) => v.trim()) ?? [];
+
+async function valuePicks(command: string, hint?: string): Promise<Pick[]> {
+  if (command === "model") return (await loadModels().catch(() => [])).map((m) => ({ label: m.value, hint: m.name, insert: `${m.value} ` }));
+  return valuesIn(hint).map((v) => ({ label: v, hint: command === "effort" ? EFFORTS.find(([e]) => e === v)?.[1] : undefined, insert: `${v} ` }));
+}
+
 // The user's agents (GET /api/agents), asked once a page: @ at the start of a new desk chat offers them.
 let agentList: Promise<Pick[]> | null = null;
 const agentPicks = () => (agentList ??= fetch("/api/agents").then((r) => r.json())
@@ -1200,8 +1207,10 @@ const agentPicks = () => (agentList ??= fetch("/api/agents").then((r) => r.json(
 
 // A word being typed that the composer completes: a / at the start, or after a space once a letter follows it, as
 // Claude Code's terminal does; or an @ after a space.
-function tokenAt(text: string, caret: number): { kind: "/" | "@"; start: number; word: string } | null {
+function tokenAt(text: string, caret: number): { kind: "/" | "@" | "value"; start: number; word: string; command?: string } | null {
   const before = text.slice(0, caret);
+  const value = /(^|\s)\/([\w:.-]+)\s+([\w.-]*)$/.exec(before);
+  if (value) return { kind: "value", start: before.length - value[3].length, word: value[3], command: value[2] };
   const slash = /^\/([\w:.-]*)$/.exec(before) ?? /\s\/([\w:.-]+)$/.exec(before);
   if (slash) return { kind: "/", start: before.length - slash[1].length - 1, word: slash[1] };
   const at = /(^|\s)@([^\s]*)$/.exec(before);
@@ -1360,14 +1369,16 @@ const Composer = observer(function Composer({ s, runs }: { s: LiveSession; runs?
   const [token, setToken] = useState<ReturnType<typeof tokenAt>>(null);
   const box = useRef<ComposerBox>(null);
   const commands = useRef<Promise<Pick[]> | null>(null);
+  const hints = useRef(new Map<string, string | undefined>());
   const [known, setKnown] = useState<Set<string> | null>(null); // the names / takes, once asked
   const asked = useRef(0);
   // Messages waiting for Claude's next step, or not sent, which ↑ takes back.
   const queued = s.pending.some((p) => (s.working && p.mid) || p.lost);
 
   const commandList = () => (commands.current ??= fetch(`/api/live/${s.id}/commands`).then((r) => r.json())
-    .then((list: { name: string; description: string }[]) => {
+    .then((list: { name: string; description: string; argumentHint?: string }[]) => {
       setKnown(new Set(list.map((c) => c.name)));
+      hints.current = new Map(list.map((c) => [c.name, c.argumentHint]));
       return list.map((c) => ({ label: `/${c.name}`, hint: c.description, insert: `/${c.name} ` }));
     })
     .catch(() => (commands.current = null, [])));
@@ -1393,7 +1404,12 @@ const Composer = observer(function Composer({ s, runs }: { s: LiveSession; runs?
     if (!t) return setPicks([]);
     const n = ++asked.current;
     let list: Pick[];
-    if (t.kind === "/") {
+    if (t.kind === "value") {
+      await commandList();
+      const w = t.word.toLowerCase(), all = hints.current.has(t.command!) ? await valuePicks(t.command!, hints.current.get(t.command!)) : [];
+      list = all.some((p) => p.label.toLowerCase() === w) ? [] : all.filter((p) => p.label.toLowerCase().includes(w))
+        .sort((a, b) => Number(!a.label.toLowerCase().startsWith(w)) - Number(!b.label.toLowerCase().startsWith(w)));
+    } else if (t.kind === "/") {
       const w = t.word.toLowerCase();
       list = (await commandList()).filter((c) => c.label.slice(1).toLowerCase().includes(w))
         .sort((a, b) => Number(!a.label.slice(1).toLowerCase().startsWith(w)) - Number(!b.label.slice(1).toLowerCase().startsWith(w))).slice(0, 12);
@@ -1419,6 +1435,7 @@ const Composer = observer(function Composer({ s, runs }: { s: LiveSession; runs?
     setPicks([]);
     setToken(null);
     requestAnimationFrame(() => box.current?.setCaret(token.start + p.insert.length));
+    void complete(tokenAt(next, token.start + p.insert.length));
   }
 
   async function send() {

@@ -402,7 +402,7 @@ export async function files(id: string, q: string): Promise<string[]> {
     .sort((a, b) => a.length - b.length || (a < b ? -1 : 1)).slice(0, 30);
 }
 
-interface Command { name: string; description: string }
+interface Command { name: string; description: string; argumentHint?: string }
 
 // Skills in a skills folder: each one's name and the first line of its description.
 function skillsIn(dir: string): Command[] {
@@ -411,8 +411,8 @@ function skillsIn(dir: string): Command[] {
     const file = join(dir, name, "SKILL.md");
     if (!existsSync(file)) return [];
     const head = /^---\n([\s\S]*?)\n---/.exec(readFileSync(file, "utf8"))?.[1] ?? "";
-    const description = /^description:\s*(.*)$/m.exec(head)?.[1]?.replace(/^["']|["']$/g, "") ?? "";
-    return [{ name, description }];
+    const field = (key: string) => new RegExp(`^${key}:\\s*(.*)$`, "m").exec(head)?.[1]?.replace(/^["']|["']$/g, "") ?? "";
+    return [{ name, description: field("description"), argumentHint: field("argument-hint") || undefined }];
   });
 }
 
@@ -420,9 +420,9 @@ function skillsIn(dir: string): Command[] {
 // runsIn), and /compact it sends on, so that the name is marked before a first turn starts the host. Worded as Claude
 // Code lists them.
 const COMPOSERS: Command[] = [
-  { name: "compact", description: "Clear conversation history but keep a summary in context. Optional: /compact [instructions for summarizing]" },
-  { name: "model", description: "Set the AI model for Claude Code" },
-  { name: "effort", description: "Set effort level for model usage" },
+  { name: "compact", description: "Clear conversation history but keep a summary in context. Optional: /compact [instructions for summarizing]", argumentHint: "<optional custom summarization instructions>" },
+  { name: "model", description: "Set the AI model for Claude Code", argumentHint: "<model>" },
+  { name: "effort", description: "Set effort level for model usage", argumentHint: "<low|medium|high|xhigh|max|auto|ultracode [on|off]>" },
 ];
 
 // Claude Code's /clear, with its other names /new and /reset, starts a new session in a new transcript, which the chat,
@@ -437,7 +437,7 @@ const switches = (text: string) => SWITCHES.has(/^\s*\/([\w-]+)(?:\s|$)/.exec(te
 export async function commands(id: string): Promise<Command[]> {
   if (await hosted.holds(id)) {
     try {
-      return (await hosted.commands(id)).filter((c) => !SWITCHES.has(c.name)).map((c) => ({ name: c.name, description: c.description }));
+      return (await hosted.commands(id)).filter((c) => !SWITCHES.has(c.name)).map((c) => ({ name: c.name, description: c.description, argumentHint: c.argumentHint }));
     } catch {
       // closed meanwhile
     }
