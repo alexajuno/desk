@@ -18,7 +18,7 @@ import "./styles/sessions.css";
 import "./styles/dock.css";
 import "./styles/phone.css";
 import "./styles/harness.css";
-import "./styles/terminal.css";
+import "./styles/jetbrains.css";
 import "./index.css";
 
 watchTheme();

@@ -1,0 +1,239 @@
+/* JetBrains, cloned from the IDEs' Islands theme (Islands Dark and Light, the default since 2025.3), read from
+   intellij-community's platform/platform-resources/src/themes/islands/ManyIslands{Dark,Light}.theme.json on 3 Dec 2026:
+   "i think it would be better if we get into jetbrain products to see how components are themed and clone from there,
+   since the font is jetbrain" (the user, 3 Dec). The window is grey, the page an opaque island on it with 10px corners
+   (Island.arc 20), and menus, tips and cards are solid. Each value names the Islands colour it copies. The IDE sets its
+   interface in Inter and only its editor in JetBrains Mono; desk sets everything in the mono font, the reason the user
+   wanted the theme. Drawn in Penpot first: desk › Design system, page jetbrains-theme. */
+
+@font-face { font-family: "JetBrains Mono"; src: url("/fonts/JetBrainsMono-Medium.ttf") format("truetype");
+             font-weight: 500; font-style: normal; font-display: block; }
+@font-face { font-family: "JetBrains Mono"; src: url("/fonts/JetBrainsMono-SemiBold.ttf") format("truetype");
+             font-weight: 600; font-style: normal; font-display: block; }
+@font-face { font-family: "JetBrains Mono"; src: url("/fonts/JetBrainsMono-Bold.ttf") format("truetype");
+             font-weight: 700; font-style: normal; font-display: block; }
+
+/* The Islands palette, the same in dark and light */
+:root[data-palette=jetbrains] {
+  --gray-10: #191a1c; --gray-20: #212326; --gray-30: #26282c; --gray-40: #33353b; --gray-50: #40434a; --gray-60: #4c4f56;
+  --gray-70: #5f6269; --gray-80: #73767c; --gray-90: #8b8e94; --gray-100: #9fa2a8; --gray-110: #b5b7bd; --gray-120: #c3c5cb;
+  --gray-130: #d1d3d9; --gray-140: #dddfe4; --gray-150: #e9eaee; --gray-160: #f7f8f9;
+  --blue-40: #233558; --blue-50: #2a4371; --blue-60: #2e4d89; --blue-70: #2f5eb9; --blue-80: #3871e1; --blue-90: #538af9;
+  --blue-100: #71a1fe; --blue-130: #bdd3ff; --blue-140: #d0dffe; --blue-150: #e3ebfe;
+  --green-40: #203b2a; --green-70: #2a6e47; --green-80: #338555; --green-90: #4e9d6c; --green-100: #6db083; --green-140: #cde5d1; --green-150: #e2efe2;
+  --red-40: #56272b; --red-70: #a4414a; --red-80: #c54e58; --red-90: #e4656e; --red-100: #f57e84; --red-140: #ffd6d6; --red-150: #ffe5e5;
+  --yellow-70: #875817; --yellow-80: #a56906; --yellow-90: #c28013; --yellow-100: #d59637; --yellow-140: #fadbb3;
+  --orange-70: #964e37; --orange-80: #b45e43; --orange-90: #cf7659; --orange-140: #fed6ca;
+  --purple-70: #6c4ebb; --purple-80: #8060db; --purple-90: #967bef; --purple-100: #a894f6; --purple-140: #e2dbfc;
+  --teal-70: #2a6c67; --teal-80: #31827b; --teal-90: #4b9b93; --teal-140: #cde4e0;
+  --font: "JetBrains Mono", ui-monospace, monospace;
+  --mono: var(--font);
+  /* The IDE's 13px, its small 12px for what is secondary, and 16px for a page's title */
+  --font-size-xs: 12px;
+  --font-size-sm: 13px;
+  --font-size-md: 13px;
+  --font-size-lg: 13px;
+  --font-size-xl: 16px;
+  --font-size-2xl: 16px;
+  --radius-panel: 10px;
+  --shadow-panel: none;
+}
+
+/* JetBrains, dark: Islands Dark */
+:root[data-palette=jetbrains] {
+  --bg-app: var(--gray-30);                 /* main-window-bg */
+  --bg-panel: var(--gray-10);               /* tool-window-bg, editor-bg */
+  --bg-raised: var(--gray-20);              /* layer-0-bg-inline */
+  --bg-hover: rgb(255 255 255 / 0.09);      /* core-bg-transparent-hovered */
+  --bg-active: rgb(255 255 255 / 0.16);     /* core-bg-transparent-pressed */
+  --border-1: var(--gray-30);               /* layer-0-border */
+  --border-2: var(--gray-40);               /* layer-1-border, popup-border */
+  --border-3: var(--gray-50);               /* control-border */
+  --text-1: var(--gray-130);                /* text-default */
+  --text-2: var(--gray-120);
+  --text-3: var(--gray-100);                /* text-muted */
+  --text-4: var(--gray-80);                 /* text-secondary */
+  --text-5: var(--gray-60);                 /* text-disabled */
+  --accent: var(--blue-80);                 /* accent-brand-bg */
+  --accent-hover: var(--blue-90);
+  --on-accent: #ffffff;                     /* text-over-accent */
+  --accent-text: var(--blue-100);           /* text-link */
+  --link: var(--blue-100);
+  --selection: var(--blue-50);              /* selection-bg-active */
+  --success: var(--green-100);              /* text-success */
+  --warning: var(--yellow-100);             /* text-warning */
+  --danger: var(--red-100);                 /* text-error */
+  --info: var(--blue-90);
+  --diff-add: var(--green-40);              /* accent-success-bg-secondary */
+  --diff-remove: var(--red-40);             /* accent-error-bg-secondary */
+  --shadow-pop: rgb(0 0 0 / 0.5) 0 6px 20px;
+  --shadow-modal: var(--shadow-pop);
+  --overlay: rgb(0 0 0 / 0.5);
+  /* component tokens: every surface opaque */
+  --bg-pop: var(--gray-30);                 /* popup-bg */
+  --bg-pop-on: var(--blue-50);              /* a menu's lit row: selection-bg-active */
+  --bg-cmd-on: var(--blue-50);
+  --border-pop: var(--gray-40);             /* popup-border */
+  --bg-tip: var(--gray-40);                 /* feedback-bg */
+  --border-tip: var(--gray-40);
+  --border-tip-key: rgb(255 255 255 / 0.23); /* inlay-border */
+  --text-tip-key: var(--gray-100);
+  --bg-card: var(--gray-20);                /* tool-window-bg-inline */
+  --btn: var(--bg-panel);                   /* Button: no fill, a control-border ring */
+  --btn-side: var(--bg-panel);
+  --btn-hover: var(--gray-30);
+  --btn-ghost-hover: var(--bg-hover);
+  --btn-ghost-on: var(--bg-active);
+  --ring-btn: var(--gray-50);               /* control-border */
+  --ring-btn-hover: var(--gray-70);         /* control-border-raised */
+  --bg-tab-on: var(--blue-40);              /* tab-selected-bg-active */
+  --bg-filter-box: var(--bg-panel);         /* control-bg */
+  --border-filter-box: var(--gray-50);
+  --border-field: var(--gray-50);
+  --border-field-hover: var(--gray-70);
+  --bg-selected: var(--blue-50);
+  --bg-selected-hover: var(--blue-60);
+  --bg-dp-on: var(--blue-50);
+  --switch-off: var(--gray-60);             /* toggle-off-bg, laid on the panel */
+  --switch-knob: #ffffff;                   /* toggle-on-notch */
+  --code-bg: var(--gray-40);                /* inlay-bg, laid on the panel */
+  --you-bg: var(--gray-30);                 /* your message, a card one layer up */
+  --you-border: transparent;
+  --state-waiting: var(--purple-100);
+  --on-fill: #ffffff;
+  --state-cross: var(--on-fill);
+  --icon-cutout: var(--on-fill);
+  color-scheme: dark;
+}
+
+/* JetBrains, light: Islands Light */
+:root[data-palette=jetbrains][data-theme=light] {
+  --bg-app: var(--gray-150);                /* main-window-bg */
+  --bg-panel: #ffffff;                      /* tool-window-bg, editor-bg */
+  --bg-raised: var(--gray-160);             /* tool-window-bg-inline */
+  --bg-hover: rgb(0 0 0 / 0.07);            /* core-bg-transparent-hovered */
+  --bg-active: rgb(0 0 0 / 0.125);          /* core-bg-transparent-pressed */
+  --border-1: var(--gray-150);
+  --border-2: var(--gray-140);
+  --border-3: var(--gray-130);              /* control-border */
+  --text-1: #000000;                        /* text-default */
+  --text-2: var(--gray-20);
+  --text-3: var(--gray-70);                 /* text-muted */
+  --text-4: var(--gray-80);                 /* text-secondary */
+  --text-5: var(--gray-100);                /* text-disabled */
+  --accent-hover: var(--blue-70);
+  --accent-text: var(--blue-70);            /* text-link */
+  --link: var(--blue-70);
+  --selection: var(--blue-140);             /* selection-bg-active */
+  --success: var(--green-80);
+  --warning: var(--yellow-80);
+  --danger: var(--red-80);
+  --info: var(--blue-80);
+  --diff-add: var(--green-150);
+  --diff-remove: var(--red-150);
+  --shadow-pop: rgb(0 0 0 / 0.12) 0 6px 20px;
+  --overlay: rgb(0 0 0 / 0.25);
+  --bg-pop: #ffffff;                        /* popup-bg */
+  --bg-pop-on: var(--blue-140);
+  --bg-cmd-on: var(--blue-140);
+  --border-pop: var(--gray-150);            /* popup-border */
+  --bg-tip: #ffffff;                        /* feedback-bg */
+  --border-tip: var(--gray-130);            /* feedback-border */
+  --border-tip-key: rgb(0 0 0 / 0.27);
+  --text-tip-key: var(--gray-70);
+  --bg-card: var(--gray-160);
+  --btn-hover: var(--gray-160);
+  --ring-btn: var(--gray-130);
+  --ring-btn-hover: var(--gray-110);
+  --bg-tab-on: var(--blue-150);
+  --border-filter-box: var(--gray-130);
+  --border-field: var(--gray-130);
+  --border-field-hover: var(--gray-110);
+  --bg-selected: var(--blue-140);
+  --bg-selected-hover: var(--blue-130);
+  --bg-dp-on: var(--blue-140);
+  --switch-off: var(--gray-130);
+  --code-bg: var(--gray-150);
+  --you-bg: var(--gray-160);
+  --you-border: var(--gray-150);
+  --state-running: var(--yellow-90);
+  --state-waiting: var(--purple-80);
+  color-scheme: light;
+}
+
+/* Labels as the IDE's secondary badges (Badge.*SecondaryBackground): the hue's 70 step at 70% with its 140 step's
+   words in dark, its 80 step at 16% with its 70 step's words in light, 4px corners, no dot. */
+:root[data-palette=jetbrains] {
+  --badge-0: var(--blue-70) 70%;   --badge-0-text: var(--blue-140);
+  --badge-1: var(--teal-70) 70%;   --badge-1-text: var(--teal-140);
+  --badge-2: var(--green-70) 70%;  --badge-2-text: var(--green-140);
+  --badge-3: var(--yellow-70) 70%; --badge-3-text: var(--yellow-140);
+  --badge-4: var(--orange-70) 70%; --badge-4-text: var(--orange-140);
+  --badge-5: var(--red-70) 70%;    --badge-5-text: var(--red-140);
+  --badge-6: var(--purple-70) 70%; --badge-6-text: var(--purple-140);
+  --badge-7: var(--gray-60) 70%;   --badge-7-text: var(--gray-140);
+}
+:root[data-palette=jetbrains][data-theme=light] {
+  --badge-0: var(--blue-80) 16%;   --badge-0-text: var(--blue-70);
+  --badge-1: var(--teal-80) 16%;   --badge-1-text: var(--teal-70);
+  --badge-2: var(--green-80) 16%;  --badge-2-text: var(--green-70);
+  --badge-3: var(--yellow-90) 16%; --badge-3-text: var(--yellow-70);
+  --badge-4: var(--orange-80) 16%; --badge-4-text: var(--orange-70);
+  --badge-5: var(--red-80) 16%;    --badge-5-text: var(--red-70);
+  --badge-6: var(--purple-80) 16%; --badge-6-text: var(--purple-70);
+  --badge-7: var(--gray-80) 16%;   --badge-7-text: var(--gray-70);
+}
+
+/* The rules below change components only at the specificity of the rule they replace (:where() adds none), so a
+   more particular rule, such as the Inbox's two-line row or a board's card, keeps its own size. */
+
+/* The page an island on the window, with no edge, as the IDE's tool windows; the bar under its title has no rule */
+:where(:root[data-palette=jetbrains]) :is(.panel, .dock) { border-color: transparent; }
+:where(:root[data-palette=jetbrains]) .bar { border-bottom-color: transparent; }
+:where(:root[data-palette=jetbrains]) .splash-panel { border-color: transparent; }
+
+/* The rail: the open page's icon on the accent, as the IDE marks its open tool window (ToolWindow.Button
+   .selectedBackground), in place of the bridge reaching out to it */
+:root[data-palette=jetbrains] .rail-bridge { display: none; }
+:root[data-palette=jetbrains] .rail .nav-item.here { background: var(--accent); border-radius: 6px; }
+:root[data-palette=jetbrains] .rail .nav-item.here svg { color: var(--on-accent); }
+
+/* The window's bar: its items as the IDE's status bar widgets, words with no box until hovered */
+:where(:root[data-palette=jetbrains]) .status-bar .status-item { border-color: transparent; border-radius: 4px; }
+
+/* Rows: the IDE's 24px list rows, at 28px for desk's status icons, lit with 4px corners */
+:where(:root[data-palette=jetbrains]) .item { height: 28px; border-radius: 4px; }
+:where(:root[data-palette=jetbrains]) .group { height: 28px; border-radius: 6px; }
+
+:where(:root[data-palette=jetbrains]) .label-chip { height: 18px; padding: 0 6px; border-radius: 4px; box-shadow: none;
+                                                     font-size: var(--font-size-xs); }
+:where(:root[data-palette=jetbrains]) .label-dot { display: none; }
+:root[data-palette=jetbrains] .label-chip:has(> .hue-0) { background: color-mix(in srgb, var(--badge-0), transparent); color: var(--badge-0-text); }
+:root[data-palette=jetbrains] .label-chip:has(> .hue-1) { background: color-mix(in srgb, var(--badge-1), transparent); color: var(--badge-1-text); }
+:root[data-palette=jetbrains] .label-chip:has(> .hue-2) { background: color-mix(in srgb, var(--badge-2), transparent); color: var(--badge-2-text); }
+:root[data-palette=jetbrains] .label-chip:has(> .hue-3) { background: color-mix(in srgb, var(--badge-3), transparent); color: var(--badge-3-text); }
+:root[data-palette=jetbrains] .label-chip:has(> .hue-4) { background: color-mix(in srgb, var(--badge-4), transparent); color: var(--badge-4-text); }
+:root[data-palette=jetbrains] .label-chip:has(> .hue-5) { background: color-mix(in srgb, var(--badge-5), transparent); color: var(--badge-5-text); }
+:root[data-palette=jetbrains] .label-chip:has(> .hue-6) { background: color-mix(in srgb, var(--badge-6), transparent); color: var(--badge-6-text); }
+:root[data-palette=jetbrains] .label-chip:has(> .hue-7) { background: color-mix(in srgb, var(--badge-7), transparent); color: var(--badge-7-text); }
+
+/* A row’s due date and what it waits on as words, the wait in Waiting’s colour */
+:where(:root[data-palette=jetbrains]) .item .due-chip { height: auto; padding: 0; box-shadow: none; }
+:where(:root[data-palette=jetbrains]) .item :is(.waiting-on, .waiting-for) { color: var(--state-waiting); }
+
+/* Your message: a card across the column, one layer up, as the IDE's AI chat draws a prompt */
+:root[data-palette=jetbrains] .you { align-items: stretch; }
+:root[data-palette=jetbrains] .you-bubble { max-width: none; border-radius: 8px; background: var(--you-bg); border-color: var(--you-border); }
+:root[data-palette=jetbrains] .you-edit { border-radius: 8px; }
+
+/* Code: inline code on the inlay's fill with 4px corners; a block as the editor, edged */
+:where(:root[data-palette=jetbrains]) :is(.you-bubble, .reply, .context-body, .composer-input) code { border-radius: 4px; }
+:where(:root[data-palette=jetbrains]) .reply pre { border-radius: 6px; border: 1px solid var(--border-2); }
+
+/* The composer as the IDE's text area: 8px corners on the panel, its edge the accent, 2px, while focused */
+:where(:root[data-palette=jetbrains]) .composer { border-radius: 8px; background: var(--bg-panel); border-color: var(--border-3); }
+:where(:root[data-palette=jetbrains]) .composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+:root[data-palette=jetbrains] :is(.send, .stop) { border-radius: 4px; }
+
+/* Buttons with the IDE's 4px corners (Button.arc 8), where a button sets no shape of its own */
+:where(:root[data-palette=jetbrains]) button { border-radius: 4px; }

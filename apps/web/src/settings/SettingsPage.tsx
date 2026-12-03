@@ -35,7 +35,7 @@ export const TITLES: Record<string, string> = Object.fromEntries(PAGES.flatMap((
 // finds them by it (search/settings.ts).
 export const SETTINGS = [
   { page: "preferences", section: "Interface and theme", id: "theme", title: "Interface theme", about: "Follow the system, or keep desk light or dark" },
-  { page: "preferences", section: "Interface and theme", id: "palette", title: "Palette", about: "Linear's colours, or your own Paper, oneui or Terminal" },
+  { page: "preferences", section: "Interface and theme", id: "palette", title: "Palette", about: "Linear's colours, or your own Paper and oneui, or JetBrains' Islands" },
   { page: "preferences", section: "Composer", id: "stash_back_on_send", title: "Bring the stash back on send",
     about: "What Ctrl S put away comes back into the box as soon as you send the next message, as in Claude Code. Off, it waits for Ctrl S" },
   { page: "preferences", section: "Sessions", id: "test_slots", title: "Test desks at once",

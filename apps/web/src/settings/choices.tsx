@@ -8,7 +8,7 @@ import { openMenu, type MenuItem } from "../ui/menu";
 import { toast } from "../ui/toast";
 
 export const THEMES: [string, string][] = [["system", "System preference"], ["light", "Light"], ["dark", "Dark"]];
-export const PALETTES: [string, string][] = [["linear", "Linear"], ["paper", "Paper"], ["oneui", "oneui"], ["terminal", "Terminal"]];
+export const PALETTES: [string, string][] = [["linear", "Linear"], ["paper", "Paper"], ["oneui", "oneui"], ["jetbrains", "JetBrains"]];
 export const SLOTS = [1, 2, 3, 4];
 
 export const look = observable({

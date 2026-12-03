@@ -15,7 +15,8 @@
     <script>
       // Set before the page draws, as base.html does: the palette, the theme (the
       // system's, unless pinned in this browser), and read mode. frame/theme.ts keeps them current.
-      document.documentElement.dataset.palette = ["paper", "oneui", "terminal"].includes(localStorage.palette) ? localStorage.palette : "linear";
+      if (localStorage.palette === "terminal") localStorage.palette = "jetbrains"; // Terminal became JetBrains on 3 Dec
+      document.documentElement.dataset.palette = ["paper", "oneui", "jetbrains"].includes(localStorage.palette) ? localStorage.palette : "linear";
       document.documentElement.dataset.theme = ["light", "dark"].includes(localStorage.theme) ? localStorage.theme
         : matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
       if (localStorage.readMode) document.documentElement.classList.add("read-mode");

@@ -1,4 +1,4 @@
-:root[data-palette=oneui], :root[data-palette=terminal] {
+:root[data-palette=oneui] {
   --ink-50: #fcfcff;
   --ink-100: #f3f3f5;
   --ink-200: #e6e6ea;
@@ -121,7 +121,7 @@
   --diff-remove: var(--red-900);
 }
 
-:root[data-palette=oneui][data-theme=light], :root[data-palette=terminal][data-theme=light] {
+:root[data-palette=oneui][data-theme=light] {
   --bg-app: var(--ink-100);
   --bg-panel: var(--ink-50);
   --bg-raised: rgba(10,10,13,0.04);
