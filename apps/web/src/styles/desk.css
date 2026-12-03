@@ -19,7 +19,7 @@
 @font-face { font-family: "Inter Variable"; src: url("/fonts/InterVariable.ttf") format("truetype");
              font-weight: 100 900; font-style: normal; font-display: block; }
 
-/* desk's colours come in two layers (.claude/rules/ui.md): roles, which every theme sets, and the component tokens
+/* desk's colours come in two layers: roles, which every theme sets, and the component tokens
    in this block, each defaulting to a role, so a new theme sets only the roles. Linear's blocks after this one also
    set each component token to the value measured on linear.app, so Linear looks as measured. html[data-palette]
    (linear, paper or oneui) and html[data-theme] (dark or light) pick the theme; index.html and frame/theme.ts set both. */
@@ -494,50 +494,14 @@
 
 /* oneui, the user's theme after their phone's One UI (~/projects/designs/oneui, 19 Nov 2026): One UI's cool greys
    and its one blue, sampled from the phone's Settings (ground #f3f3f5, cards #fcfcff, blue #387aff), cards with big
-   soft corners and soft shadows, true black in dark. Its ramps are the palette; the roles read them as its roles.json
-   says, and the component tokens follow the roles. */
-:root[data-palette=oneui] {
-  --ink-50: #fcfcff; --ink-100: #f3f3f5; --ink-200: #e6e6ea; --ink-300: #d7d7db; --ink-400: #b7b7bb; --ink-500: #929296; --ink-600: #717175; --ink-700: #55555a; --ink-800: #303034; --ink-900: #1a1a1e; --ink-950: #0a0a0d;
-  --blue-50: #f6f9fe; --blue-100: #e6efff; --blue-200: #d2e2ff; --blue-300: #bad2ff; --blue-400: #7caaff; --blue-500: #5f94ff; --blue-600: #387aff; --blue-700: #1f50be; --blue-800: #133a90; --blue-900: #0c2459; --blue-950: #041337;
-  --red-50: #fff4f3; --red-100: #fee9e6; --red-200: #ffd6d2; --red-300: #febfb9; --red-400: #fe9088; --red-500: #f3625d; --red-600: #cc3d3d; --red-700: #a9131f; --red-800: #810010; --red-900: #4c1010; --red-950: #320003;
-  --amber-50: #fff6e7; --amber-100: #feecce; --amber-200: #faddad; --amber-300: #ffc762; --amber-400: #e3a939; --amber-500: #c58d04; --amber-600: #9b6e00; --amber-700: #775403; --amber-800: #583d01; --amber-900: #382500; --amber-950: #201300;
-  --orange-50: #fef7f3; --orange-100: #feeadf; --orange-200: #fed8c4; --orange-300: #ffc2a0; --orange-400: #ff9556; --orange-500: #eb7007; --orange-600: #ba5702; --orange-700: #9a4a00; --orange-800: #6b2f01; --orange-900: #441b00; --orange-950: #280d00;
-  --green-50: #e5ffe9; --green-100: #ccfdd4; --green-200: #bff0c7; --green-300: #82ec9c; --green-400: #64cf80; --green-500: #45b164; --green-600: #158f44; --green-700: #046e30; --green-800: #015122; --green-900: #023313; --green-950: #001d07;
-  --teal-50: #ddfffe; --teal-100: #c4fbfa; --teal-200: #b7eded; --teal-300: #6de8e7; --teal-400: #4bcaca; --teal-500: #21adad; --teal-600: #078989; --teal-700: #016869; --teal-800: #024d4d; --teal-900: #013030; --teal-950: #011b1b;
-  --violet-50: #f8f5fe; --violet-100: #f1ebfe; --violet-200: #e6dafe; --violet-300: #d9c6fe; --violet-400: #c29fff; --violet-500: #a87eeb; --violet-600: #875cc6; --violet-700: #6a3ea5; --violet-800: #522288; --violet-900: #2f1d4a; --violet-950: #1c0934;
-}
+   soft corners and soft shadows, true black in dark. */
 
 /* oneui, dark */
 :root[data-palette=oneui] {
-  --bg-app: #000;
-  --bg-panel: var(--ink-950);
-  /* The tints laid on a panel are see-through, so the glass shows through a group's head or a hovered row; each is
-     as strong over the panel as the solid step it stands for (raised ink-900, hover ink-800, active ink-700). What
-     floats over other content keeps a solid colour of its own (the dark-only block, and light's white cards). */
-  --bg-raised: color-mix(in srgb, var(--ink-50) 7%, transparent);
-  --bg-hover: color-mix(in srgb, var(--ink-50) 16%, transparent);
-  --bg-active: color-mix(in srgb, var(--ink-50) 31%, transparent);
-  --border-1: var(--ink-900);
-  --border-2: var(--ink-800);
-  --border-3: var(--ink-700);
-  --text-1: var(--ink-50);
-  --text-2: var(--ink-100);
-  --text-3: var(--ink-400);
-  --text-4: var(--ink-500);
-  --text-5: var(--ink-600);
-  /* the same blue in both modes, as the phone keeps it, with white on it: APCA 71 to near-black's 38 */
-  --accent: var(--blue-600);
-  --accent-hover: var(--blue-500);
-  --on-accent: #fff;
-  --accent-text: var(--blue-400);
-  --link: var(--blue-400);
-  --selection: color-mix(in srgb, var(--blue-600) 40%, transparent);
-  --success: var(--green-400);
-  --warning: var(--amber-400);
-  --danger: var(--red-400);
-  --info: var(--blue-400);
-  --diff-add: var(--green-900);
-  --diff-remove: var(--red-900);
+  --bg-pop: var(--bg-card);
+  --bg-tip: var(--bg-card);
+  --btn: var(--bg-card);
+  --btn-side: var(--bg-card);
   --shadow-panel: lch(0 0 0 / 0.5) 0 1px 3px;
   --shadow-pop: lch(0 0 0 / 0.55) 0 10px 36px, lch(0 0 0 / 0.4) 0 2px 8px;
   --shadow-modal: var(--shadow-pop);
@@ -557,27 +521,13 @@
     var(--mesh, none) center / cover fixed, var(--bg-panel);
   --bridge-fill: color-mix(in srgb, var(--bg-panel) calc((1 - (1 - var(--glass-panel)) / (1 - var(--glass-app))) * 100%), transparent);
   color-scheme: dark;
-  /* Status icons, measured as one set with measure.py (theme-design): Done is the brand blue, as vivid as the phone
-     draws it, so it never reads as text; review green-500, since at green-400 a white tick scored APCA 42; waiting
-     violet, apart from Done's blue. */
-  --state-running: var(--amber-400);
-  --state-review: var(--green-500);
-  --state-done: var(--blue-600);
-  --state-waiting: var(--violet-400);
-  --on-fill: #fff;
   --state-cross: var(--on-fill);
   --icon-cutout: var(--on-fill);
   --switch-knob: var(--on-fill);
 }
 
-/* oneui, dark only: what the light block below does not set again, so it would carry into light. A card, a menu and
-   a button are solid ink-900, the step raised's tint stands for, so what lights up inside them takes ink-800. */
+/* oneui, dark only: what the light block below does not set again, so it would carry into light. */
 :root[data-palette=oneui]:not([data-theme=light]) {
-  --bg-pop: var(--ink-900);
-  --bg-tip: var(--ink-900);
-  --bg-card: var(--ink-900);
-  --btn: var(--ink-900);
-  --btn-side: var(--ink-900);
   --bg-pop-on: var(--ink-800);
   --bg-cmd-on: var(--ink-800);
   --btn-hover: var(--ink-800);
@@ -585,48 +535,11 @@
 
 /* oneui, light */
 :root[data-palette=oneui][data-theme=light] {
-  /* raised a step darker than the panel, as Linear's light theme does; menus, tips, modals, cards and buttons are
-     white cards on it, as One UI's are */
-  --bg-raised: color-mix(in srgb, var(--ink-950) 4%, transparent);
-  --bg-pop: #fff;
-  --bg-tip: #fff;
-  --bg-card: #fff;
-  --btn: #fff;
-  --btn-side: #fff;
-  --bg-app: var(--ink-100);
-  --bg-panel: var(--ink-50);
-  --bg-hover: color-mix(in srgb, var(--ink-950) 9%, transparent);
-  --bg-active: color-mix(in srgb, var(--ink-950) 15%, transparent);
-  --border-1: var(--ink-200);
-  --border-2: var(--ink-300);
-  --border-3: var(--ink-400);
-  --text-1: var(--ink-950);
-  --text-2: var(--ink-900);
-  --text-3: var(--ink-700);
-  --text-4: var(--ink-600);
-  --text-5: var(--ink-500);
-  --accent: var(--blue-600);
-  --accent-hover: var(--blue-700);
-  --accent-text: var(--blue-700);
-  --link: var(--blue-700);
-  --selection: color-mix(in srgb, var(--blue-600) 21%, transparent);
-  /* warning is orange on light grounds: amber dark enough for 4.5:1 reads as brown-grey (chroma 9.6) */
-  --success: var(--green-700);
-  --warning: var(--orange-700);
-  --danger: var(--red-700);
-  --info: var(--blue-700);
-  --diff-add: var(--green-100);
-  --diff-remove: var(--red-100);
   --glass-app: 0.55;
   --glass-panel: 0.75;
   --shadow-panel: lch(0 0 0 / 0.04) 0 2px 8px, lch(0 0 0 / 0.03) 0 1px 1px;
   --shadow-pop: lch(0 0 0 / 0.1) 0 10px 36px, lch(0 0 0 / 0.05) 0 2px 8px;
   --overlay: color-mix(in srgb, var(--ink-950) 25%, transparent);
-  /* status icons at 600's lightness, 3:1 or more on a hovered row */
-  --state-running: var(--orange-600);
-  --state-review: var(--green-600);
-  --state-done: var(--blue-600);
-  --state-waiting: var(--violet-600);
   color-scheme: light;
 }
 

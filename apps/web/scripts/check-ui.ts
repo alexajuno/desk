@@ -1,4 +1,4 @@
-// Keeps desk's colours on its tokens (.claude/rules/ui.md): a colour written out (#hex, rgb(), lch(), color-mix of no
+// Keeps desk's colours on its tokens: a colour written out (#hex, rgb(), lch(), color-mix of no
 // variable...) is allowed only as a custom property's value in a theme's block, a :root selector with nothing under
 // it, as the top of desk.css holds them. In a .ts or .tsx file it needs a `colour-ok` comment on its line, saying why
 // it cannot be a variable. Run it with `pnpm --filter web check`, which runs it after the types.
@@ -53,5 +53,5 @@ for (const file of files(src)) {
 }
 
 for (const f of found) console.log(f);
-console.log(found.length ? `${found.length} colours outside desk's tokens: use a role (.claude/rules/ui.md)` : "every colour is a token");
+console.log(found.length ? `${found.length} colours outside desk's tokens: use a role (the penpot skill's to-code.md)` : "every colour is a token");
 process.exit(found.length ? 1 : 0);
