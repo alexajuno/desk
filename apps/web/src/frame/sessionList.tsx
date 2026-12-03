@@ -1,56 +1,121 @@
-// The sessions with a turn running, which the window bar's Sessions item opens (StatusBar.tsx): "a lot of time i don't
-// know what's going on" (the user, 29 Nov). They come with the frame, which desk sends as each turn starts and ends
-// (store/frame.ts), so the list follows them with nothing read of its own. Each is a line with its chat's dot, its title
-// and how long since the user last wrote to it. A click opens its chat; its × ends the process, which its next message
-// starts again. A closed row keeps its place, greyed, saying Closing… then Closed, until the list closes: dropped at once,
-// the list shrank from its top, as it hangs from the bar, and slid the next row's × under the mouse (desk issue "Closing a
-// session looks weird with pool integration", 16 Nov).
+// A click opens its chat; its × ends the process, which its next message starts again. A closed row keeps its place,
+// greyed, saying Closing… then Closed, until the list closes: dropped at once, the list shrank from its top, as it hangs
+// from the bar, and slid the next row's × under the mouse (desk issue "Closing a session looks weird with pool
+// integration", 16 Nov).
 import { observer } from "mobx-react-lite";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { postJson, reason } from "../api/http";
 import { CROSS } from "../lists/parts";
 import { openSession } from "../sessions/Dock";
 import { frame, type OpenSession } from "../store/frame";
-import { closeMenu, openMenu, toggled } from "../ui/menu";
+import { issues } from "../store/issues";
+import { closeMenu, menus, openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 
-const TICK = 5_000; // ms between redraws of the ages while the list is open
+const TICK = 5_000;
+const HOVER_OPEN = 150;
+const HOVER_CLOSE = 300;
 
-// The longest at it first.
 export const ordered = (list: OpenSession[]) => [...list].sort((a, b) => (a.since ?? 0) - (b.since ?? 0));
 
-export function openSessions(anchor: HTMLElement) {
-  if (toggled(anchor)) return;
-  openMenu({ anchor, className: "session-list", items: () => [], render: () => <List /> });
+export type Need = "waiting" | "replied" | "working";
+export interface Entry { session: string; title: string; issue: string | null; need: Need; at: number | null }
+
+const GROUPS: [Need, string][] = [["waiting", "Waiting for you"], ["replied", "Replied"], ["working", "Working"]];
+const DOT: Record<Need, string> = { waiting: "asks", replied: "replied", working: "working" };
+
+export function needing(): Entry[] {
+  const rows = [...issues.inbox.values()]
+    .filter((r) => r.session && !r.gone && (r.waits || r.read === null))
+    .sort((a, b) => b.at - a.at);
+  const all: Entry[] = [
+    ...rows.filter((r) => r.waits).map((r) => ({ session: r.session!, title: r.title, issue: r.issue ? r.slug : null, need: "waiting" as const, at: r.at })),
+    ...rows.filter((r) => !r.waits).map((r) => ({ session: r.session!, title: r.title, issue: r.issue ? r.slug : null, need: "replied" as const, at: r.at })),
+    ...ordered(frame.data?.sessions ?? []).map((s) => ({ session: s.session, title: s.title, issue: s.issue, need: "working" as const, at: s.since })),
+  ];
+  const seen = new Set<string>();
+  return all.filter((e) => !seen.has(e.session) && seen.add(e.session));
 }
 
+export const dotOf = (need: Need) => DOT[need];
+
+const isOpen = () => menus.current?.className === "session-list";
+let hovered = false;
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+const show = (anchor: HTMLElement) => openMenu({ anchor, className: "session-list", items: () => [], render: () => <List /> });
+
+export function openSessions(anchor: HTMLElement | null) {
+  clearTimeout(timer);
+  const was = isOpen();
+  hovered = false;
+  if (anchor && !was && !toggled(anchor)) show(anchor);
+}
+
+export function enterSessions(anchor: HTMLElement) {
+  clearTimeout(timer);
+  if (!isOpen()) timer = setTimeout(() => { show(anchor); hovered = true; }, HOVER_OPEN);
+}
+
+export function leaveSessions() {
+  clearTimeout(timer);
+  if (isOpen() && hovered) timer = setTimeout(() => { if (isOpen() && hovered) closeMenu(); }, HOVER_CLOSE);
+}
+
+addEventListener("mousedown", (e) => {
+  if (hovered && isOpen() && (e.target as Element).closest?.(".sessions-open")) e.stopPropagation();
+}, true);
+
 type Phase = "closing" | "closed";
-interface Row { s: OpenSession; phase?: Phase }
-interface Gone { s: OpenSession; phase: Phase; at: number } // at: its place in the list when it was closed
+interface Row { e: Entry; phase?: Phase }
+interface Gone { e: Entry; phase: Phase; at: number }
+
+const typing = (el: Element | null) => el?.closest?.("input, textarea, select, [contenteditable]");
 
 const List = observer(function List() {
-  const [gone, setGone] = useState<ReadonlyMap<string, Gone>>(new Map()); // by session
+  const [gone, setGone] = useState<ReadonlyMap<string, Gone>>(new Map());
+  const [at, setAt] = useState(0);
   const [, tick] = useState(0);
   useEffect(() => {
     const every = setInterval(() => tick((n) => n + 1), TICK);
     return () => clearInterval(every);
   }, []);
-  const shown = ordered(frame.data?.sessions ?? []).filter((s) => !gone.has(s.session));
-  const rows: Row[] = shown.map((s) => ({ s }));
-  for (const g of [...gone.values()].sort((a, b) => a.at - b.at)) rows.splice(Math.min(g.at, rows.length), 0, { s: g.s, phase: g.phase });
-  // The menu places itself as it opens and on a resize (ui/menu.tsx): a list that grew or shrank is placed again.
+  const shown = needing().filter((e) => !gone.has(e.session));
+  const rows: Row[] = shown.map((e) => ({ e }));
+  for (const g of [...gone.values()].sort((a, b) => a.at - b.at)) rows.splice(Math.min(g.at, rows.length), 0, { e: g.e, phase: g.phase });
   useLayoutEffect(() => void dispatchEvent(new Event("resize")), [rows.length]);
-  // desk answers once the process has ended, which takes a few seconds (the server's hosted.ts, close).
-  const close = async (s: OpenSession) => {
-    const at = shown.indexOf(s);
+  const open = (e: Entry) => {
+    closeMenu();
+    openSession(e.session, e.issue);
+  };
+  const keys = useRef({ rows, at, open });
+  keys.current = { rows, at, open };
+  useEffect(() => {
+    function onKey(ev: KeyboardEvent) {
+      if (ev.ctrlKey || ev.metaKey || ev.altKey || typing(document.activeElement)) return;
+      const { rows, at, open } = keys.current, k = ev.key.toLowerCase();
+      const live = rows.filter((r) => !r.phase);
+      if (k === "j" || ev.key === "ArrowDown") setAt(Math.min(at + 1, rows.length - 1));
+      else if (k === "k" || ev.key === "ArrowUp") setAt(Math.max(at - 1, 0));
+      else if (ev.key === "Enter" && rows[at] && !rows[at].phase) open(rows[at].e);
+      else if (/^[1-9]$/.test(ev.key) && live[+ev.key - 1]) open(live[+ev.key - 1].e);
+      else return;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+    }
+    addEventListener("keydown", onKey, true);
+    return () => removeEventListener("keydown", onKey, true);
+  }, []);
+  const close = async (e: Entry) => {
+    const place = shown.indexOf(e);
     const mark = (phase: Phase | null) => setGone((g) => {
       const next = new Map(g);
-      if (phase) next.set(s.session, { s, phase, at: g.get(s.session)?.at ?? at });
-      else next.delete(s.session);
+      if (phase) next.set(e.session, { e, phase, at: g.get(e.session)?.at ?? place });
+      else next.delete(e.session);
       return next;
     });
     mark("closing");
-    const res = await postJson(`/api/sessions/${encodeURIComponent(s.session)}/close`);
+    const res = await postJson(`/api/sessions/${encodeURIComponent(e.session)}/close`);
     if (!res.ok) {
       mark(null);
       toast(await reason(res));
@@ -58,28 +123,35 @@ const List = observer(function List() {
     }
     mark("closed");
   };
+  let group: Need | null = null;
   return (
-    <ul>
-      {rows.map((r) => <Line key={r.s.session} row={r} close={close} />)}
-      {!rows.length && <li className="empty">Nothing working</li>}
+    <ul onMouseEnter={() => clearTimeout(timer)} onMouseLeave={leaveSessions}>
+      {rows.map((r, i) => {
+        const heading = r.e.need !== group ? GROUPS.find(([need]) => need === r.e.need)![1] : null;
+        group = r.e.need;
+        return (
+          <Fragment key={r.e.session}>
+            {heading && <li className="heading" role="presentation">{heading}</li>}
+            <Line row={r} on={i === at} hover={() => setAt(i)} open={open} close={close} />
+          </Fragment>
+        );
+      })}
+      {!rows.length && <li className="empty">Nothing needs you</li>}
     </ul>
   );
 });
 
-function Line({ row, close }: { row: Row; close: (s: OpenSession) => void }) {
-  const { s, phase } = row;
-  const open = () => {
-    closeMenu();
-    openSession(s.session, s.issue);
-  };
+function Line({ row, on, hover, open, close }: { row: Row; on: boolean; hover: () => void; open: (e: Entry) => void; close: (e: Entry) => void }) {
+  const { e, phase } = row;
   return (
-    <li className={`session-row${phase ? " gone" : ""}`} onClick={open} title={phase ? "Closed: its next message starts it again" : "Open its chat"}>
-      <i className={`live-dot ${phase ? "closed" : "working"}`} />
-      <span className="name">{s.title || "Untitled"}</span>
-      <span className="session-age">{phase === "closing" ? "Closing…" : phase === "closed" ? "Closed" : s.since === null ? "" : age(s.since)}</span>
-      {!phase && (
+    <li className={`session-row${phase ? " gone" : ""}${on ? " on" : ""}${e.need === "working" ? "" : " unread"}`} onMouseMove={hover}
+      onClick={() => { if (!phase) open(e); }} title={phase ? "Closed: its next message starts it again" : "Open its chat"}>
+      <i className={`live-dot ${phase ? "closed" : DOT[e.need]}`} />
+      <span className="name">{e.title || "Untitled"}</span>
+      <span className="session-age">{phase === "closing" ? "Closing…" : phase === "closed" ? "Closed" : e.at === null ? "" : age(e.at)}</span>
+      {!phase && e.need === "working" && (
         <button className="session-close" type="button" title="Close its process; its next message starts it again"
-          onClick={(e) => { e.stopPropagation(); void close(s); }}>
+          onClick={(ev) => { ev.stopPropagation(); void close(e); }}>
           {CROSS}
         </button>
       )}

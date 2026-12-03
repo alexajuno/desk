@@ -92,6 +92,7 @@
 .live-dot.idle { background: var(--state-review); }
 .live-dot.working { background: var(--state-running); animation: dock-breathe 2s ease-in-out infinite; }
 .live-dot.asks { background: var(--state-waiting); }
+.live-dot.replied { background: var(--accent); }
 /* The dot's hollow, for a session just closed in the bar's Sessions list (frame/sessionList.tsx) */
 .live-dot.closed { background: none; box-shadow: inset 0 0 0 1.5px var(--text-4); }
 
