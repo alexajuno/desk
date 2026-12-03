@@ -148,7 +148,7 @@ function onKeyDown(e: KeyboardEvent) {
     if (step) { step.click(); e.preventDefault(); }
     // Ctrl ⌫ on the chat in focus, on Chats, deletes it, not the issue open.
     else if (chatKey(e)) e.preventDefault();
-    // Out of its composer, which keeps Ctrl U and Ctrl D its own (Dock).
+    // Out of its composer, which keeps Ctrl U its own (Dock).
     else if ((key === "d" || key === "u") && halfPage(key === "d" ? 1 : -1)) e.preventDefault();
     else if (key === "z" && undoList().length) { undo(); e.preventDefault(); }
     // Linear's Ctrl A: the whole list on screen, filtered as it is.

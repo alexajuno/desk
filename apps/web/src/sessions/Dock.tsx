@@ -1512,13 +1512,6 @@ const Composer = observer(function Composer({ s, runs }: { s: LiveSession; runs?
     for (const a of adding) void a.ready?.then((read) => read || setAttached((now) => now.filter((x) => x !== a)));
   }
 
-  // Ctrl D: the folder chip's menu, which a new chat has until its first message.
-  function pickFolder(from: HTMLElement) {
-    const chip = from.closest(".composer")?.querySelector<HTMLButtonElement>(".start-in");
-    if (chip) chip.click();
-    else toast("A chat's folder is picked before its first message.");
-  }
-
   return (
     <div className="composer" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void attach(e.dataTransfer.files); }}>
       {picks.length > 0 && (
@@ -1577,9 +1570,6 @@ const Composer = observer(function Composer({ s, runs }: { s: LiveSession; runs?
             } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyU") {
               e.preventDefault(); // Slack's key to upload a file, and not the browser's page source
               picker.current?.click();
-            } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyD") {
-              e.preventDefault(); // D for directory, and not the browser's bookmark
-              pickFolder(el.el()!);
             } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyS") {
               e.preventDefault(); // and not the browser's Save page
               swapStash();
@@ -1647,7 +1637,7 @@ const startsIn = (s: LiveSession) => (fresh(s) && !s.meta?.picked ? "~" : s.meta
 const StartIn = observer(function StartIn({ s }: { s: LiveSession }) {
   const now = startsIn(s);
   return (
-    <button className="runs start-in" type="button" title="The folder this chat runs in  Ctrl D"
+    <button className="runs start-in" type="button" title="The folder this chat runs in"
       onClick={(e) => { if (!toggled(e.currentTarget)) folderMenu(now, e.currentTarget, (f) => {
         s.startIn(f);
         requestAnimationFrame(focusComposer); // back to typing the first message
