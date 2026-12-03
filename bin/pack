@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+bin/build
+rm -rf out
+out=out/package
+(cd apps/server && pnpm exec tsc --noEmit false --outDir ../../$out --rootDir ../.. --rewriteRelativeImportExtensions --allowImportingTsExtensions false --removeComments)
+rm -rf $out/extensions
+mkdir -p $out/apps/web $out/bin $out/docs
+cp -r apps/web/dist $out/apps/web/dist
+cp -r skills $out/skills
+cp bin/desk bin/move bin/compact bin/stack-composer $out/bin/
+cp README.md $out/
+cp -r docs/images $out/docs/images
+jq --slurpfile server apps/server/package.json '{
+  name: "@alexajuno/desk", version, description, repository, homepage, keywords,
+  type: "module",
+  bin: { desk: "bin/desk" },
+  engines: { node: ">=24" },
+  os: ["linux"],
+  dependencies: $server[0].dependencies
+} | with_entries(select(.value != null))' package.json >$out/package.json
+(cd out && npm pack ./package)

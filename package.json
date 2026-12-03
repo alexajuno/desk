@@ -1,7 +1,21 @@
 {
   "name": "desk",
+  "version": "0.1.0",
+  "description": "A workspace for working with Claude Code: issues, their documents and the chats that work them, in one place",
   "private": true,
   "packageManager": "pnpm@10.32.1",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alexajuno/desk.git"
+  },
+  "homepage": "https://github.com/alexajuno/desk",
+  "keywords": [
+    "claude",
+    "claude-code",
+    "agents",
+    "issues",
+    "workspace"
+  ],
   "scripts": {
     "build": "pnpm --filter web build",
     "dev": "pnpm --filter web dev"
