@@ -396,11 +396,16 @@ app.post<{ Params: { id: string } }>("/sessions/:id/close", async (req) => {
   return {};
 });
 
-// The model and effort for the session's next request, the turn running now included, as /model and /effort do.
+// The model and effort for the session's next request, the turn running now included, as /model and /effort do. An
+// effort is also saved for the model in the user's settings.json, as /effort saves it, so that Claude Code gives it to
+// the next session on that model; max is for this session alone, and a Claude Code too old to save leaves it so.
 app.post<{ Params: { id: string }; Body: { model?: string; effort?: StartOptions["effort"] } }>("/sessions/:id/settings", async (req) => {
   const s = find(req.params.id), { model, effort } = req.body;
   if (model) await s.q.setModel(model);
-  if (effort) await s.q.applyFlagSettings({ effortLevel: effort });
+  if (effort) {
+    await s.q.applyFlagSettings({ effortLevel: effort });
+    if (effort !== "max") await s.q.updateSettings("userSettings", { effortLevel: effort }).catch((e: Error) => console.error(`desk host: ${s.id} did not save its effort: ${e.message}`));
+  }
   send(s, { type: "runs" });
   return row(s);
 });

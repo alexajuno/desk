@@ -2,7 +2,6 @@ import { observable, runInAction } from "mobx";
 import type { ReactNode } from "react";
 import { reason } from "../api/http";
 import { applyTheme, previewTheme } from "../frame/theme";
-import { EFFORTS, loadModels } from "../sessions/models";
 import { reloadPages } from "../store/ui";
 import { GLYPH } from "../ui/icons";
 import { openMenu, type MenuItem } from "../ui/menu";
@@ -58,10 +57,7 @@ async function choicesOf(id: string): Promise<Choice[]> {
     ({ label, current: value === now[id], run: () => void save({ [id]: value }) });
   if (typeof now[id] === "boolean") return [choice(true, "On"), choice(false, "Off")];
   if (id === "test_slots") return SLOTS.map((n) => choice(n, String(n)));
-  const models = await loadModels();
-  if (id === "chat_model") return models.map((m) => choice(m.value, m.name));
-  const model = models.find((m) => m.value === now.chat_model);
-  return EFFORTS.filter(([value]) => !model || model.efforts.includes(value)).map(([value, label]) => choice(value, label));
+  return [];
 }
 
 export function pickSetting(id: string, title: string) {

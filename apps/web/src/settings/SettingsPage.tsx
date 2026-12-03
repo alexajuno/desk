@@ -1,7 +1,7 @@
 // Settings, as Linear's (linear.app/<workspace>/settings, measured 17 Oct): its own sidebar in place of the app's, with
 // Back to app and a list of pages, and each page a 640px column of cards, one row per setting. desk keeps what it
 // has a setting for: Preferences (the theme, how an issue's steps card starts, whether the stash comes back on the next
-// message, the model and effort a new chat starts with, and how many test desks sessions may run at once) and Workflows & automations (the two auto-close toggles). The server's settings are settings.ts. Linear keeps the auto-close toggles under each team; desk
+// message, and how many test desks sessions may run at once) and Workflows & automations (the two auto-close toggles). The server's settings are settings.ts. Linear keeps the auto-close toggles under each team; desk
 // has no teams, so they are desk's.
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -12,7 +12,6 @@ import { deskPath, Go } from "../app/nav";
 import { Bar } from "../frame/Bar";
 import { look, PALETTES, patchSettings, setPalette, setTheme, SLOTS, THEMES } from "./choices";
 import { useEditorKeys } from "../issues/IssueView";
-import { EFFORTS, effortName, loadModels, type Model } from "../sessions/models";
 import { ui } from "../store/ui";
 import { GLYPH } from "../ui/icons";
 import { openMenu, toggled } from "../ui/menu";
@@ -21,8 +20,6 @@ import { toast } from "../ui/toast";
 interface Settings {
   sub_issue_auto_close: boolean;
   parent_auto_close: boolean;
-  chat_model: string;
-  chat_effort: string;
   stash_back_on_send: boolean;
   test_slots: number;
   command_details: boolean;
@@ -41,8 +38,6 @@ export const SETTINGS = [
   { page: "preferences", section: "Interface and theme", id: "palette", title: "Palette", about: "Linear's colours, or your own Paper or oneui" },
   { page: "preferences", section: "Composer", id: "stash_back_on_send", title: "Bring the stash back on send",
     about: "What Ctrl S put away comes back into the box as soon as you send the next message, as in Claude Code. Off, it waits for Ctrl S" },
-  { page: "preferences", section: "Sessions", id: "chat_model", title: "Model", about: "The model a new chat or issue session starts with" },
-  { page: "preferences", section: "Sessions", id: "chat_effort", title: "Effort", about: "How hard a new chat or issue session thinks before it answers" },
   { page: "preferences", section: "Sessions", id: "test_slots", title: "Test desks at once",
     about: "How many sessions may test a branch at once, each on its own copy of your data, while more than 4 GB of memory is free" },
   { page: "preferences", section: "Sessions", id: "command_details", title: "Show command details",
@@ -155,34 +150,12 @@ function useSettings(): [Settings | null, (changes: Partial<Settings>) => Promis
   return [shown, change];
 }
 
-// What a new chat or issue session starts on; the chip by a chat's Send changes it for that chat alone.
+// How sessions run; a new one starts on what Claude Code gives it, and the chip by a chat's Send changes that for the chat.
 function Sessions() {
   const [shown, change] = useSettings();
-  const [list, setList] = useState<Model[]>([]);
-  useEffect(() => { loadModels().then(setList, (e) => toast((e as Error).message)); }, []);
   if (!shown) return null;
-  const model = list.find((m) => m.value === shown.chat_model);
-  const efforts = model ? EFFORTS.filter(([value]) => model.efforts.includes(value)) : EFFORTS;
   return (
     <Section title="Sessions">
-      <Row id="chat_model">
-        <button id="chat_model" type="button" className="set-pick" onClick={(e) => {
-          if (toggled(e.currentTarget)) return;
-          openMenu({ anchor: e.currentTarget, items: () => list.map((m) => ({ label: m.name, current: m.value === shown.chat_model, run: () => change({ chat_model: m.value }) })) });
-        }}>
-          {model?.name ?? shown.chat_model}
-          {CHEVRON_DOWN}
-        </button>
-      </Row>
-      <Row id="chat_effort">
-        <button id="chat_effort" type="button" className="set-pick" onClick={(e) => {
-          if (toggled(e.currentTarget)) return;
-          openMenu({ anchor: e.currentTarget, items: () => efforts.map(([value, label]) => ({ label, current: value === shown.chat_effort, run: () => change({ chat_effort: value }) })) });
-        }}>
-          {effortName(shown.chat_effort)}
-          {CHEVRON_DOWN}
-        </button>
-      </Row>
       <Row id="test_slots">
         <button id="test_slots" type="button" className="set-pick" onClick={(e) => {
           if (toggled(e.currentTarget)) return;

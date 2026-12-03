@@ -1,17 +1,19 @@
 // The model and effort each session runs on, which the composer's chip shows and changes. A session's pick is kept in
 // the session_models table, by session id, so it holds when the host starts the session again. The chat desk starts for
-// an issue, a thread or an agent starts on Settings > Preferences (settings.ts), or the agent's own, and keeps it as its
-// pick; a session with no pick, such as a chat the user opens or one from a terminal, runs on what Claude Code itself
-// starts it on.
+// an agent starts on the model and effort its file names, if it does, and keeps them as its pick. Any other new chat
+// has no pick and starts on what Claude Code gives it under the user's settings.json, whose `model` desk updates when
+// the user switches the model (remember), as Claude Code's own /model does, and whose effort Claude Code itself saves
+// for the model when desk passes it on (host.ts, settings).
 //
 // The models, and the effort Claude Code gives each under the user's settings, come from Claude Code itself, asked by
 // one started only for the question, with no message, no hooks and no transcript, so it costs nothing and leaves no
 // trace. desk asks it here rather than in the session host, which may still run older code, and keeps the answers, with
 // each session's context, so the menu never waits on one.
 import { statSync } from "node:fs";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { query, type ModelInfo, type Query, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
-import { HOME } from "./config.ts";
+import { HOME, TEST } from "./config.ts";
 import * as db from "./db.ts";
 import { sql } from "./db.ts";
 import * as hosted from "./hosted.ts";
@@ -53,6 +55,21 @@ export async function open() {
 
 export const pickOf = (session: string): Pick => picks[session] ?? {};
 
+// The model the user switches to becomes the default of every new session, as Claude Code's own /model does: it goes into
+// the user's settings.json as `model`, which Claude Code reads as each session starts. desk keeps no copy. The SDK has no
+// call to write it (updateSettings takes only the effort), so desk edits the file itself, whole, into a new file put in
+// its place, keeping everything else in it. A test desk leaves the user's file alone, unless DESK_CLAUDE_SETTINGS names
+// another.
+const SETTINGS = process.env.DESK_CLAUDE_SETTINGS ?? (TEST ? "" : join(HOME, ".claude", "settings.json"));
+
+async function remember(model: string) {
+  if (!SETTINGS) return;
+  const file = JSON.parse(await readFile(SETTINGS, "utf8")) as Record<string, unknown>; // one that does not read is left alone
+  if (file.model === model) return;
+  await writeFile(`${SETTINGS}.desk`, `${JSON.stringify({ ...file, model }, null, 2)}\n`);
+  await rename(`${SETTINGS}.desk`, SETTINGS);
+}
+
 export const keep = (session: string, pick: Pick) => save(session, { ...picks[session], ...fit(pick) });
 
 // Kept here before the table, so that a pick made while this one is written, such as /effort right after /model, adds
@@ -70,7 +87,10 @@ async function save(session: string, pick: Pick) {
 // the model's own, which drops the effort picked. "Model 'x' not found" leaves the pick as it was.
 export async function ran(session: string, run: { command: string; args: string; said: string }) {
   const arg = run.args.toLowerCase(); // Claude Code takes /model Sonnet and /effort HIGH
-  if (run.command === "model" && arg && run.said.startsWith("Set model to")) await keep(session, { model: arg });
+  if (run.command === "model" && arg && run.said.startsWith("Set model to")) {
+    await keep(session, { model: arg });
+    await remember(arg).catch((e: Error) => console.error(`desk: the model is not saved as the default: ${e.message}`));
+  }
   else if (run.command === "effort" && run.said.startsWith("Set effort level to")) await keep(session, { effort: arg as Effort });
   else if (run.command === "effort" && run.said.startsWith("Effort level set to auto")) await save(session, { ...pickOf(session), effort: undefined });
 }
@@ -90,6 +110,7 @@ export async function change(session: string, pick: Pick): Promise<void> {
   if (pick.model !== undefined && !(await all()).some((m) => m.value === pick.model)) throw new Error(`Claude Code has no model ${pick.model}.`);
   if (pick.effort !== undefined && !EFFORTS.includes(pick.effort)) throw new Error(`Effort is one of ${EFFORTS.join(", ")}.`);
   await keep(session, pick);
+  if (pick.model) await remember(pick.model).catch((e: Error) => console.error(`desk: the model is not saved as the default: ${e.message}`));
   const row = await hosted.holds(session);
   if (!row) return;
   try {

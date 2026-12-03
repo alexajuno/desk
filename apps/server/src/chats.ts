@@ -23,7 +23,6 @@ import type { Issue } from "./issues.ts";
 import * as models from "./models.ts";
 import { fill, HANDED } from "./prompts.ts";
 import type { Agent } from "./roster.ts";
-import * as settings from "./settings.ts";
 import * as transcripts from "./transcript.ts";
 import * as turns from "./turns.ts";
 
@@ -241,12 +240,6 @@ export async function newChat(): Promise<Chat> {
 
 const newId = () => `chat-${randomBytes(4).toString("hex")}`;
 
-// What a new chat runs on: Settings > Preferences.
-const preferred = (): models.Pick => {
-  const s = settings.load();
-  return { model: s.chat_model, effort: s.chat_effort };
-};
-
 // A new chat on the issue, in its folder and bound to it from the start, which works on the message at once: Plan's,
 // Start's, or another chat's handing work on. A chat works its one issue ("each guy handles one thing and communicate
 // and tell the others to handle the rest", the user, 29 Oct).
@@ -267,7 +260,6 @@ export function onIssue(i: Issue, message: string, more: Partial<Chat> = {}): Pr
 async function startOnIssue(i: Issue, message: string, more: Partial<Chat>): Promise<Chat> {
   const folder = resolve(agents.workdir(i));
   const chat: Chat = { id: newId(), kind: "panel", title: i.title, created: now(), session: randomUUID(), issue: i.slug, folder, cwd: folder, ...more };
-  await models.keep(chat.session, preferred());
   await hosted.start({ ...(hostOptions(chat)), message });
   await save(chat);
   return chat;
@@ -301,18 +293,16 @@ export async function handOn(i: Issue, note: string, sender: Chat | null): Promi
 
 const AGENT_SETTINGS = { outputStyle: "default" }; // as `psy` and bin/coach start theirs
 
-// The agent's own model and effort, else a desk chat's (Settings > Preferences).
-function agentRuns(agent: Agent): models.Pick {
-  const s = settings.load();
-  return { model: agent.model ?? s.chat_model, effort: agent.effort ?? s.chat_effort };
-}
+// The agent's own model and effort, as its file names them; what it leaves out is Claude Code's to give, from the user's
+// settings.json (models.ts).
+const agentRuns = (agent: Agent): models.Pick => ({ ...(agent.model && { model: agent.model }), ...(agent.effort && { effort: agent.effort }) });
 
 // A new chat with the agent, or a bare one with none, its session started in the host, with a first message when given
 // one.
 export async function agentChat(agent: Agent | null, message?: hosted.Content, more: Partial<Chat> = {}): Promise<Chat> {
   const chat: Chat = { id: newId(), kind: "panel", ...(agent ? { agent: agent.name, title: agent.name } : { bare: true, title: "Chat" }), created: now(),
     session: randomUUID(), cwd: HOME, ...more };
-  await models.keep(chat.session, agent ? agentRuns(agent) : preferred());
+  if (agent) await models.keep(chat.session, agentRuns(agent));
   await hosted.start({ ...(hostOptions(chat)), ...(message ? { message } : {}) });
   await save(chat);
   return chat;
@@ -367,7 +357,6 @@ export async function push(agent: Agent, text: string, from: string): Promise<Ch
 // with no agent started a bare Chat, which did real work with no issue to show for it.
 async function cameIn(message: string, more: Partial<Chat>): Promise<Chat> {
   const chat: Chat = { id: newId(), kind: "panel", title: "New chat", created: now(), session: randomUUID(), ...more };
-  await models.keep(chat.session, preferred());
   await hosted.start({ ...(hostOptions(chat)), message });
   await save(chat, (tx) => takeFrom(tx, chat));
   return chat;

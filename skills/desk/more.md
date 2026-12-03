@@ -9,7 +9,7 @@ curl -s "http://127.0.0.1:8790/api/settings"
 curl -s "http://127.0.0.1:8790/api/settings" -X PATCH --json '{"parent_auto_close": true}'
 ```
 
-The same settings hold `chat_model` and `chat_effort`, the model (an alias such as `opus` or `sonnet`) and the effort (`low`, `medium`, `high`, `xhigh` or `max`) a new desk chat starts on, from Settings › Preferences. An agent's chat keeps the agent's own.
+desk has no setting for the model or effort a new chat starts on, and keeps none of its own. Switching the model in a chat writes it into the user's `~/.claude/settings.json` as `model`, as Claude Code's `/model` does, and the effort is saved there for the model by Claude Code itself; a new chat starts on what that file holds. An agent's chat starts on the model and effort its file names, if it names any.
 
 An agent's `desk-inbox: none` front matter keeps its turns out of the Inbox, whoever started them: they stay in its chat.
 
