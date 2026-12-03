@@ -100,6 +100,8 @@
   --you-bg: var(--gray-30);                 /* your message, a card one layer up */
   --you-border: transparent;
   --state-waiting: var(--purple-100);
+  --text-cmd-hint: var(--text-3);           /* a search group's count: text-4 sat at 2.7:1 on its heading */
+  --diff-line-no: var(--text-3);            /* text-4 sat at 2.7:1 on an added line's green */
   --on-fill: #ffffff;
   --state-cross: var(--on-fill);
   --icon-cutout: var(--on-fill);
