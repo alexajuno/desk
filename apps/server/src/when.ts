@@ -16,8 +16,12 @@ export const shortDate = (iso: string | null | undefined) => {
 // strftime("%b %-d, %H:%M"): "Oct 16, 19:26".
 export const dayAndTime = (d: Date) => `${MONTHS[d.getMonth()]} ${d.getDate()}, ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 
-// A short date with its time, as the Chats list writes when a chat began: "Oct 16 19:26".
-export const shortDateTime = (iso: string | null | undefined) => (iso ? dayAndTime(parseLocal(String(iso))).replace(",", "") : "");
+// A chat's start as the Chats list writes it, the time before the date so the hour reads apart from the day: "19:26 Oct 16".
+export function shortDateTime(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = parseLocal(String(iso)), two = (n: number) => String(n).padStart(2, "0");
+  return `${two(d.getHours())}:${two(d.getMinutes())} ${MONTHS[d.getMonth()]} ${d.getDate()}`;
+}
 
 // How long ago, as Linear's Inbox writes it: now, 5m, 13h, 3d, 2w.
 export function ago(when: Date): string {
