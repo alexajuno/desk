@@ -13,16 +13,14 @@
 // What desk last looked at, per ticket, is kept in meta, so that a restart or a stop catches what changed meanwhile, and
 // a ticket just attached starts from the moment desk first saw it, not from its history.
 //
-// The login is the user's Atlassian API token, `pass show dev/atlassian-api-token`, as the jira skill; nothing here
-// logs or keeps it outside this process's memory, nor a ticket's text outside the notices table.
+// Nothing here logs the Atlassian API token or keeps it outside this process's memory, nor a ticket's text outside the notices table.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { sql } from "./db.ts";
 import * as notices from "./notices.ts";
+import * as settings from "./settings.ts";
 
-const SITE = "https://ownego.atlassian.net";
-const API = `${SITE}/rest/api/2`;
-const EMAIL = "giolynx104@gmail.com";
+const site = () => String(settings.value("jira.site") ?? "").replace(/\/+$/, "");
 const EVERY = 60_000;
 const OVERLAP = 5; // seconds read back from the last look, as Jira's clock and ours differ a little
 const LONG = 3000; // characters of one change a chat gets
@@ -35,14 +33,16 @@ let said = ""; // the last error logged, so that one that repeats each minute is
 
 async function login(): Promise<string> {
   if (auth) return auth;
-  const { stdout } = await promisify(execFile)("pass", ["show", "dev/atlassian-api-token"], { timeout: 30_000 });
-  auth = `Basic ${Buffer.from(`${EMAIL}:${stdout.trim()}`).toString("base64")}`;
+  const email = settings.value("jira.email"), command = settings.value("jira.tokenCommand");
+  if (!site() || typeof email !== "string" || typeof command !== "string") throw new Error("Jira is not set up: set jira.site, jira.email and jira.tokenCommand in desk’s settings.json.");
+  const { stdout } = await promisify(execFile)("sh", ["-c", command], { timeout: 30_000 });
+  auth = `Basic ${Buffer.from(`${email}:${stdout.trim()}`).toString("base64")}`;
   return auth;
 }
 
 async function call(path: string, params: Record<string, string>): Promise<Record<string, any>> {
   for (let tries = 0; ; tries++) {
-    const r = await fetch(`${API}/${path}?${new URLSearchParams(params)}`, { headers: { authorization: await login(), accept: "application/json" }, signal: AbortSignal.timeout(60_000) });
+    const r = await fetch(`${site()}/rest/api/2/${path}?${new URLSearchParams(params)}`, { headers: { authorization: await login(), accept: "application/json" }, signal: AbortSignal.timeout(60_000) });
     if (r.status === 401 && tries === 0) {
       auth = null; // the token may have been renewed: read it again once
       continue;
@@ -78,7 +78,7 @@ export function lineDiff(before: string, after: string): string {
 type Change = Omit<notices.Notice, "verdict" | "why">;
 
 export function changesOf(key: string, ticket: Record<string, any>, since: number): Change[] {
-  const link = `${SITE}/browse/${key}`, thread = `jira:${key}`, out: Change[] = [];
+  const link = `${site()}/browse/${key}`, thread = `jira:${key}`, out: Change[] = [];
   const base = { source: "jira" as const, thread, place: key, link };
   for (const h of (ticket.changelog?.histories ?? []) as Record<string, any>[]) {
     const at = seconds(h.created);

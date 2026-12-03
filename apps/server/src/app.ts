@@ -9,7 +9,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import * as agents from "./agents.ts";
 import * as api from "./api.ts";
 import * as chats from "./chats.ts";
-import { HOME, TEST } from "./config.ts";
+import { expand, HOME, TEST } from "./config.ts";
 import * as fields from "./fields.ts";
 import * as github from "./github.ts";
 import * as store from "./issues.ts";
@@ -27,6 +27,7 @@ import * as hosted from "./hosted.ts";
 import { HttpError } from "./pages.ts";
 import * as searchlog from "./searchlog.ts";
 import * as sessions from "./sessions.ts";
+import * as settings from "./settings.ts";
 import * as notices from "./notices.ts";
 import * as sync from "./sync.ts";
 import * as threads from "./threads.ts";
@@ -183,10 +184,10 @@ const isDir = (path: string) => {
   }
 };
 
-// Git repos under ~/projects, three levels deep, cached for a minute.
 function repos(): string[] {
   if (Date.now() / 1000 - reposCache[0] < 60) return reposCache[1];
-  const found: string[] = [], stack: [string, number][] = [[join(HOME, "projects"), 0]];
+  const roots = settings.value("folders.roots");
+  const found: string[] = [], stack: [string, number][] = (Array.isArray(roots) ? roots.map(String) : ["~/projects"]).map((root) => [expand(root), 0]);
   while (stack.length) {
     const [folder, depth] = stack.pop()!;
     let entries: string[];
