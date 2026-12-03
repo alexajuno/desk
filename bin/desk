@@ -5,13 +5,14 @@ main=$root/apps/server/src/main.js
 [ -f "$main" ] || main=$root/apps/server/src/main.ts
 unit=$HOME/.config/systemd/user/desk.service
 skills=$HOME/.claude/skills
+rules=$HOME/.claude/rules
 
 usage() {
   cat <<EOF
 desk, a workspace for working with Claude Code
 
   desk                   run desk on http://127.0.0.1:${PORT:-8790}
-  desk install           run desk in the background from now on, and give Claude its skills
+  desk install           run desk in the background from now on, and give Claude its rules and skills
   desk uninstall         undo desk install; your issues stay in ~/.local/share/desk
   desk move <folder>     move the Claude Code session this runs in to another folder
   desk compact "<keep>"  compact the Claude Code session this runs in
@@ -22,7 +23,7 @@ install() {
   command -v systemctl >/dev/null || { echo "desk install needs systemd. Run desk in a terminal instead." >&2; exit 1; }
   command -v claude >/dev/null || echo "desk runs your Claude Code: install it first (https://claude.com/claude-code)." >&2
   [ -L "$unit" ] && { echo "desk already runs as a service, from $(realpath "$unit")." >&2; exit 1; }
-  mkdir -p "$(dirname "$unit")" "$skills"
+  mkdir -p "$(dirname "$unit")" "$skills" "$rules"
   cat >"$unit" <<EOF
 [Unit]
 Description=desk on 127.0.0.1:8790
@@ -46,6 +47,14 @@ EOF
       ln -sfn "${skill%/}" "$skills/$name"
     fi
   done
+  for rule in "$root"/rules/*.md; do
+    name=$(basename "$rule")
+    if [ -e "$rules/$name" ] && [ "$(realpath "$rules/$name")" != "$(realpath "$rule")" ]; then
+      echo "Left ~/.claude/rules/$name as it is: it is not desk's."
+    else
+      ln -sfn "$rule" "$rules/$name"
+    fi
+  done
   echo "desk runs on http://127.0.0.1:8790"
 }
 
@@ -58,6 +67,10 @@ uninstall() {
   for skill in "$root"/skills/*/; do
     name=$(basename "$skill")
     if [ -L "$skills/$name" ] && [ "$(realpath "$skills/$name")" = "$(realpath "$skill")" ]; then rm -f "$skills/$name"; fi
+  done
+  for rule in "$root"/rules/*.md; do
+    name=$(basename "$rule")
+    if [ -L "$rules/$name" ] && [ "$(realpath "$rules/$name")" = "$(realpath "$rule")" ]; then rm -f "$rules/$name"; fi
   done
   echo "desk is uninstalled. Your issues stay in ~/.local/share/desk."
 }

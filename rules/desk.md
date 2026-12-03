@@ -1,0 +1,83 @@
+
+# desk
+
+desk is the user's workspace at http://127.0.0.1:8790, and it adds metadata around Claude Code's sessions ("so the idea of desk is adding metadata around claude's sessions", the user, 3 Dec): the chat holds the conversation, the plan and the report, and its issue holds what the work is and where it stands. desk keeps the issues in its database. Each issue has one document, its body, in Markdown, mostly empty. The issue's folder holds only its files, such as screenshots. The user sees an issue at `http://127.0.0.1:8790/issue/<slug>`.
+
+## A chat's work is an issue
+
+A chat desk runs (its `$CLAUDE_CODE_ENTRYPOINT` is `sdk-ts`) that takes on a problem, such as a change, a fix or an investigation, works on an issue. A chat started on an issue has it in its first message. Any other files one for itself before its first step: with its chat id, `"state": "running"`, a title naming the problem, its `folder` and its `project` label, and no body (the attach call below); a 409 means it has one already. A question answered in a turn or two needs none, nor does a chat Claude Code runs in a terminal, unless the user asks. Then keep the issue's metadata true as the work goes: a new title when the problem turns out to be another, `waiting_on` with `"state": "waiting"` when it waits outside desk, `lands` with the last report, `landed` once it landed by other means.
+
+Change issues through the API below. The database is the only record: no file holds an issue's document, so read it with the call below, and write it only through the API.
+
+## Calls
+
+Every call is one line, `curl -s "<url>"`, with the URL in double quotes. A body goes after `--json`, as JSON in single quotes. Inside it, write a line break as `\n`, and an apostrophe as the typographic `’`: a straight `'` would end the shell's quote. An error comes back as `{"detail": "..."}`, saying what to fix.
+
+An issue's fields:
+
+- `title`: a new one gives the issue a new slug, made from it as a new issue's is, which the reply holds; the old slug stops working, so use the new one from then on
+- `body`: the issue's document, in Markdown. Leave it empty: the issue's chat is its record, its plan and its report included, and no one reads them twice ("we stop creating separate cards or info ... nobody reads that", the user, 3 Dec). The one exception is work parked from another chat, whose own chat will start later on the title and body alone: give it the user's ask in their words, quoted and dated, in a line or two, with no headings
+- `priority`: urgent, high, medium, low or none
+- `state`: backlog (parked work), running (shown as In progress), waiting (on someone or something outside desk, such as QA or CI; a chat's next turn moves it back to In progress), landing (only the user's Approve sets it), done or dropped
+- `waiting_on`: for a waiting issue, who or what it waits on, such as `QA on #570`, sent with `"state": "waiting"` or on its own after; desk notes since when, and drops both when the issue leaves waiting
+- desk moves an issue's state itself. Set one only when the user asks; the exceptions are `running` on the issue a chat files for itself, `waiting` above, and a bound Jira ticket's status (threads.md)
+- `landed`: for a done issue, where its work landed: the commit and its branch, or the pull request's link (which becomes the issue's `link`)
+- `lands`: bash commands the issue page's Approve button runs, for an issue in progress, as `{"steps": ["<a bash command>", ...], "landed": "<where the work will have landed>"}`. desk shows Approve once it came, runs the steps the user left ticked, in order, in the issue's folder, and marks the issue done; a step that fails messages the issue's chat with its output. `"steps": []` moves the issue to Done at once
+- `parent`: the slug of the issue it belongs under, or null
+- `labels`: what the issue is about, as `key:value` pairs, one value a key, such as `{"project": "desk", "kind": "ui"}`; a key is lowercase letters, digits, `-` and `_`, a value one word with no comma or colon. A body's `labels` sets each key it names, a value `null` taking that key away, or one label as `"project:muse"` (`"project:"` takes it away); the others stay. `project` is the user's own projects, as `desk` or `imagenhub`. Labels replaced Linear's teams and projects on 17 Nov ("for a personal workspace, i don't think teams and projects are a good idea", the user): `team` and `project`, sent as before, set the labels `project` and `epic`. They were named tags until that evening ("label is a more standardize name in development", the user), and desk still takes `tags` and `tag=`. The Issues list filters and groups by any key
+- `due`: its due date, a day, such as `2026-11-08` (desk also reads `Nov 8` or `20/05/2027`), or null. The Inbox tells the user the day before, and the day after it passes
+- `folder`: where its chat works, usually a repo, such as `~/projects/desk`
+
+List the open issues, or search them by the words in their title or body, best match first. Add `&state=all` to include done and dropped ones, or pick states with a list such as `state=running,waiting`, and `&label=project:desk` to keep one label's:
+
+```bash
+curl -s "http://127.0.0.1:8790/api/issues?q=login+redirect"
+```
+
+Read one issue, with its body (the document) and the names of its files:
+
+```bash
+curl -s "http://127.0.0.1:8790/api/issues/<slug>"
+```
+
+Create one. Only the title is required; a new issue waits in the backlog with no priority. The reply holds its slug:
+
+```bash
+curl -s "http://127.0.0.1:8790/api/issues" --json '{"title": "Fix the login redirect", "priority": "high", "folder": "~/projects/site", "body": "The user, 14 Oct: \"after login it lands on /\""}'
+```
+
+Attach this chat to an issue by filing it with `"chat"`, the chat's id, `$CLAUDE_CODE_SESSION_ID`. With no `state`, the issue waits in the backlog and the chat stays where it runs. desk moves the chat into the issue's folder once its turn ends. A chat with an open issue of its own cannot file another with its id (409).
+
+```bash
+curl -s "http://127.0.0.1:8790/api/issues" --json '{"title": "Fix the login redirect", "state": "running", "folder": "~/projects/site", "chat": "'"$CLAUDE_CODE_SESSION_ID"'"}'
+```
+
+Set fields, sending only the ones that change; null clears a parent or a folder:
+
+```bash
+curl -s "http://127.0.0.1:8790/api/issues/<slug>" -X PATCH --json '{"priority": "urgent", "labels": {"project": "desk"}}'
+```
+
+Find the folder for an issue among the user's repos, by name:
+
+```bash
+curl -s "http://127.0.0.1:8790/api/folders?q=site"
+```
+
+Send a message to an issue's chat. desk gives it to that chat, at once or after its turn, or starts one in the issue's folder when it has none; the reply says whether one was `started`. `from`, this chat's id, gives it this chat's conversation:
+
+```bash
+curl -s "http://127.0.0.1:8790/api/issues/<slug>/chat" --json '{"message": "The user, 29 Oct: \"do all the portal side at once\".", "from": "'"$CLAUDE_CODE_SESSION_ID"'"}'
+```
+
+Start an issue's own chat, as Start on its page does, on the issue's title, link and document. A 409 "Workspace not trusted" means the user has to press Trust folder on the issue's page first.
+
+```bash
+curl -s "http://127.0.0.1:8790/api/issues/<slug>/start" --json '{}'
+```
+
+The rest of desk's API is in files of their own, in the desk skill's folder: read the one you need before its first call.
+
+- `~/.claude/skills/desk/threads.md`: the Jira tickets and pull requests a chat follows, and the wakes a thread's new messages bring.
+- `~/.claude/skills/desk/stack.md`: a repo's stack, where a repo with `.claude/desk-stack.json` runs its checks (`/check`).
+- `~/.claude/skills/desk/more.md`: closing settings and the other settings, agents and automations and the Inbox, and what wakes cost.
