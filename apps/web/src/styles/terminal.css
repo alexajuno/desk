@@ -48,6 +48,9 @@
 :root[data-palette=terminal] .item { height: 32px; }
 
 :root[data-palette=terminal] .label-chip { height: auto; padding: 0; box-shadow: none; border-radius: 0; }
+:root[data-palette=terminal] .row-labels { gap: 12px; }
+:root[data-palette=terminal] .item .due-chip { height: auto; padding: 0; box-shadow: none; }
+:root[data-palette=terminal] .item :is(.waiting-on, .waiting-for) { color: var(--state-waiting); }
 :root[data-palette=terminal] .label-dot { display: none; }
 :root[data-palette=terminal] .label-chip:has(> .hue-0) { color: var(--hue-0); }
 :root[data-palette=terminal] .label-chip:has(> .hue-1) { color: var(--hue-1); }
