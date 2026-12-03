@@ -380,6 +380,7 @@ type Row =
   | { kind: "you"; item: Item }
   | { kind: "text"; item: Item }
   | { kind: "note"; item: Item }
+  | { kind: "thought"; item: Item }
   | { kind: "came"; item: Item }
   | { kind: "steps"; key: string; items: Item[] }
   | { kind: "sent"; key: string; section: Section }
@@ -397,7 +398,7 @@ function sentBy(tool: Item, result: Item | undefined, slug: string | null): Sect
 // claude.ai does.
 const TASK_TOOLS = new Set(["TodoWrite", "TaskCreate", "TaskUpdate", "TaskGet", "TaskList"]);
 
-// The items in the order drawn, the tool steps and thoughts between two replies folded into one row. A step that sent
+// The items in the order drawn, the tool steps between two replies folded into one row. A step that sent
 // the issue its plan, or in an older chat its card, leaves the fold and shows as what it sent.
 function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, session: string): Row[] {
   const rows: Row[] = [];
@@ -417,7 +418,11 @@ function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, 
       continue;
     }
     if (item.t === "tool" && TASK_TOOLS.has(item.name ?? "")) continue;
-    if (item.t === "tool" || item.t === "thinking") {
+    if (item.t === "thinking") {
+      if (item.text?.trim()) rows.push({ kind: "thought", item });
+      continue;
+    }
+    if (item.t === "tool") {
       const last = rows[rows.length - 1];
       if (last?.kind === "steps") last.items.push(item);
       else rows.push({ kind: "steps", key: item.key, items: [item] });
@@ -507,6 +512,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     if (r.kind === "you") return <You key={r.item.key} at={r.item.key} text={r.item.text ?? ""} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at}
       onEdit={editable.has(r.item.key) ? (text) => s.edit(r.item.key, text) : undefined} />;
     if (r.kind === "text") return <Reply key={r.item.key} at={r.item.key} msg={r.item.msg} text={r.item.text ?? ""} when={r.item.at} session={s.id} />;
+    if (r.kind === "thought") return <ThoughtRow key={r.item.key} text={r.item.text ?? ""} />;
     if (r.kind === "came") return <CameCard key={r.item.key} came={r.item.came!} at={r.item.at} />;
     if (r.kind === "sent") return <Sent key={r.key} at={r.key} page={page} section={r.section} latest={n === latest[r.section]} />;
     if (r.kind === "note") {
@@ -897,6 +903,16 @@ function Thought({ text }: { text: string }) {
         <span className="step-what">{text.trim().split("\n")[0]}</span>
       </button>
       {open && <div className="thought-text">{text}</div>}
+    </div>
+  );
+}
+
+function ThoughtRow({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className={`thought-row${open ? " open" : ""}`} onClick={() => { if (!window.getSelection()?.toString()) setOpen(!open); }}>
+      <span className="thought-mark" aria-hidden="true" />
+      <div className="thought-body">{text.trim()}</div>
     </div>
   );
 }

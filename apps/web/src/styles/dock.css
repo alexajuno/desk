@@ -551,6 +551,11 @@ button.cmd-more:hover { background: none; color: var(--text-2); }
 .edit table.diff .diff-no { cursor: auto; }
 .edit-skip td { color: var(--text-4); }
 .edit-left { margin: 0; color: var(--text-4); }
+.thought-row { display: flex; gap: 10px; margin: 8px 0; padding: 0 6px; font-size: 13px; line-height: 20px; color: var(--text-2); cursor: pointer; }
+.thought-mark { flex: none; width: 5px; height: 5px; margin-top: 7.5px; border-radius: 50%; background: var(--text-4); }
+.thought-row:hover .thought-mark { background: var(--text-3); }
+.thought-body { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.thought-row.open .thought-body { display: block; overflow: visible; }
 .thought-text { margin: 2px 0 4px; padding: 0 6px; white-space: pre-wrap; font-size: 12px; line-height: 1.5; color: var(--text-3); }
 
 .working { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--text-3); }
