@@ -30,7 +30,7 @@ const Card = observer(function Card({ s }: { s: LiveSession }) {
         <ul className="context-legend">
           {parts.map((p) => (
             <li key={p.name} onMouseEnter={() => setLit(p.name)} onMouseLeave={() => setLit(null)}>
-              <span className="name">{p.name}</span>
+              <span className="name" title={p.name}>{p.name}</span>
               <span className="context-tokens">{tokens(p.tokens)}</span>
             </li>
           ))}

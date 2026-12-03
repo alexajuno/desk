@@ -673,8 +673,8 @@ button.used { height: auto; padding: 0; border: 0; border-radius: 6px; backgroun
 .context-bar > span { flex: none; min-width: 1.5px; background: var(--text-5); }
 .context-bar > span.lit { background: var(--text-1); }
 .context-bar > .context-buffer { margin-left: auto; background: var(--border-2); }
-.context-legend { display: grid !important; grid-template-columns: 1fr 1fr; column-gap: 4px; }
-.menu .context-legend li { gap: 6px; height: 28px; cursor: default; color: var(--text-2); }
+.context-legend { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 4px; }
+.menu .context-legend li { min-width: 0; gap: 6px; height: 28px; cursor: default; color: var(--text-2); }
 .menu .context-legend li:hover { background: var(--bg-pop-on); }
 .start-in .glyph, .stashed .glyph { width: 14px; height: 14px; }
 .start-in, .stashed { flex: 0 1 auto; min-width: 0; }
