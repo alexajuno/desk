@@ -736,21 +736,15 @@ button.used { height: auto; padding: 0; border: 0; border-radius: 6px; backgroun
 .half-btn > svg { width: 16px; height: 16px; }
 .half-btn.on { background: var(--bg-active); color: var(--text-1); }
 
-/* An issue's steps, its session's task list, as claude.ai draws a Claude Code session's plan (issues/Progress.tsx), its
-   sizes read from claude.ai's bundle but its text at desk's 13px, since claude.ai's 14px looked out of place: a row a step, its mark in a column of its own, the step in front brightest and the
+/* A chat's task list, as claude.ai draws a Claude Code session's plan (issues/Progress.tsx), its sizes read from
+   claude.ai's bundle but its text at desk's 13px, since claude.ai's 14px looked out of place: a row a step, its mark in a column of its own, the step in front brightest and the
    rest a step down, as are the marks of the steps done and not started. */
-.progress-half { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 16px 24px 24px; }
-.progress-half > * { max-width: 760px; margin-left: auto; margin-right: auto; }
-.progress-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; font: 500 13px/20px var(--font); color: var(--text-1); }
-.progress-count { font-weight: 450; color: var(--text-3); }
-.progress { display: flex; flex-direction: column; gap: 10px; }
 .progress-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; font: 450 13px/20px var(--font); }
 .progress-step { display: flex; align-items: flex-start; gap: 8px; color: var(--text-3); }
 .progress-step[data-front] { color: var(--text-1); }
 .progress-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 16px; height: 20px; color: var(--text-3); }
 .progress-step[data-state=running] .progress-icon { color: inherit; }
 .progress-words { min-width: 0; overflow-wrap: anywhere; }
-.progress-more { margin: 0; padding-left: 24px; font: 450 12px/17px var(--font); color: var(--text-3); }
 /* claude.ai's spinner: a faint track and an arc fading in along it, cut to a ring by the mask */
 .progress-spin { position: relative; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text-1) 8%, transparent); }
 .progress-spin::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(transparent 40%, var(--text-4));

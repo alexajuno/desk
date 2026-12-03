@@ -1,9 +1,8 @@
 // A tab of a chat, in the chat's place under its head (store/dock.ts): its Changes, what its session did to code
-// (Changes.tsx), and, in an issue's chat, its Progress, the session's task list (issues/Progress.tsx), and the issue's
-// page (IssueView.tsx). The head's buttons pick it (Dock.tsx, ChatHead), and so do their keys: 1 to 4 out of a text box,
-// as Linear's project page has for its tabs, and Ctrl ⇧ L, Ctrl ⇧ S and Ctrl ⇧ G from the composer too.
+// (Changes.tsx), and, in an issue's chat, the issue's page (IssueView.tsx). The head's buttons pick it (Dock.tsx,
+// ChatHead), and so do their keys: 1 to 3 out of a text box, as Linear's project page has for its tabs, and Ctrl ⇧ L and
+// Ctrl ⇧ G from the composer too.
 import { observer } from "mobx-react-lite";
-import type { ReactNode } from "react";
 import { dock, type Tab } from "../store/dock";
 import { issues } from "../store/issues";
 import { IssueView, type IssuePageData } from "../issues/IssueView";
@@ -12,17 +11,15 @@ import { toast } from "../ui/toast";
 import { ChangesHalf } from "./Changes";
 
 // The tabs in their order in the head, which their number keys follow; null is the chat.
-export const TABS = [null, "steps", "changes", "issue"] as const satisfies readonly (Tab | null)[];
+export const TABS = [null, "changes", "issue"] as const satisfies readonly (Tab | null)[];
 
 // The tabs a chat has: Changes in every chat, the others where it has an issue.
 export const tabsOf = (issue: boolean) => TABS.filter((tab) => issue || tab === null || tab === "changes");
 
-// list: the issue's steps as Dock.tsx draws them, which alone knows where each was sent in the chat.
-export const Half = observer(function Half({ tab, session, taken, here, list }: { tab: Tab; session: string; taken: number; here: IssuePageData | null; list: ReactNode }) {
+export const Half = observer(function Half({ tab, session, taken, here }: { tab: Tab; session: string; taken: number; here: IssuePageData | null }) {
   return (
     <section className="half" aria-label={tab[0].toUpperCase() + tab.slice(1)}>
       {tab === "changes" ? <ChangesHalf session={session} taken={taken} />
-        : tab === "steps" ? list ?? <p className="convo-empty">No steps yet.</p>
         : <div className="scroll"><IssueView data={here!} inChat /></div>}
     </section>
   );
@@ -40,7 +37,7 @@ function focusComposer() {
 const tabbed = (tab: Tab | null) =>
   document.querySelector(`:is(.dock, .harness) .head-tabs .half-${tab ?? "chat"}`)?.closest<HTMLElement>(".head-tabs")?.dataset.session ?? null;
 
-// 1 to 4: the tab at that place, the chat taking the keys back for its scroll. False where there are no tabs, so that
+// 1 to 3: the tab at that place, the chat taking the keys back for its scroll. False where there are no tabs, so that
 // the key goes on.
 export function tabKey(n: number): boolean {
   const tab = TABS[n - 1], session = tab === undefined ? null : tabbed(tab);
@@ -50,8 +47,7 @@ export function tabKey(n: number): boolean {
   return true;
 }
 
-// Ctrl ⇧ S, and Ctrl ⇧ G, VS Code's for its changes: the chat in the middle on its issue's steps or its Changes, or
-// back on the chat from that tab, the reply box taking the cursor. False where it has no such tab, so that the key goes
+// Ctrl ⇧ G, VS Code's for its changes: the chat in the middle on its Changes, or back on the chat from that tab, the reply box taking the cursor. False where it has no such tab, so that the key goes
 // on to your browser.
 export function toggleTab(tab: Tab): boolean {
   const session = tabbed(tab);

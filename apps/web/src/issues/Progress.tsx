@@ -38,35 +38,14 @@ export function stepsOf(items: Item[], results: Map<string, Item>): PlanStep[] {
 const TASK_WRITES = new Set(["TodoWrite", "TaskCreate", "TaskUpdate"]);
 const stateOf = (status: unknown): PlanStep["state"] => (status === "completed" ? "done" : status === "in_progress" ? "running" : "todo");
 
-// The rows in sight at once, as claude.ai keeps.
-const SHOWN = 12;
-
 const isDone = (s: PlanStep) => s.state === "done";
-export const doneOf = (steps: PlanStep[]) => steps.filter(isDone).length;
 
 const frontOf = (list: PlanStep[]) => {
   const running = list.findIndex((s) => s.state === "running");
   return running < 0 ? list.findIndex((s) => !isDone(s)) : running;
 };
 
-export function Progress({ steps: list, live }: { steps: PlanStep[]; live: boolean }) {
-  const front = frontOf(list);
-  const from = Math.max(0, Math.min((front < 0 ? list.length : front) - 1, list.length - SHOWN));
-  const left = list.slice(from + SHOWN).filter((s) => !isDone(s)).length;
-  return (
-    <div className="progress">
-      {from > 0 && <p className="progress-more">{from} earlier {from === 1 ? "step" : "steps"}</p>}
-      <ul className="progress-list">
-        {list.slice(from, from + SHOWN).map((s, n) => (
-          <Step key={`${from + n}:${s.title}`} s={s} front={s.state === "running" || from + n === front} live={live} />
-        ))}
-      </ul>
-      {left > 0 && <p className="progress-more">{left} more to go</p>}
-    </div>
-  );
-}
-
-function Step({ s, front, live, tip }: { s: PlanStep; front: boolean; live: boolean; tip?: string }) {
+function Step({ s, front, live, tip }: { s: PlanStep; front: boolean; live: boolean; tip: string }) {
   return (
     <li className="progress-step" data-state={s.state} data-front={front || undefined} title={tip}>
       <Mark s={s} live={live} />

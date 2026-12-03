@@ -1,7 +1,7 @@
 // A session's chat, in the middle of the screen, drawn as claude.ai draws a chat: replies stream in as Markdown, tool
 // steps fold under one line, questions come as buttons, and the composer queues a message while Claude works (Enter)
 // or stops it (Ctrl C). A chat opens to read, with desk's keys, unless nothing is said in it yet; I or Enter goes into
-// the composer and Esc leaves it, as vim's modes. An issue's chat has tabs in its head, its steps, its Changes and the
+// the composer and Esc leaves it, as vim's modes. An issue's chat has tabs in its head, its Changes and the
 // issue, each in the chat's place (Half.tsx); store/dock.ts says where each stands. Any chat shows its task list above
 // the composer until every task is done (issues/Progress.tsx).
 import { observable, runInAction } from "mobx";
@@ -32,7 +32,7 @@ import { useEvenPace, useFadeIn } from "./pace";
 import { clock, sent, whole } from "./time";
 import { Half, tabsOf } from "./Half";
 import { EditDiff } from "./EditDiff";
-import { doneOf, Progress, ProgressFoot, stepsOf } from "../issues/Progress";
+import { ProgressFoot, stepsOf } from "../issues/Progress";
 import { answeredBy, ClaudeAnswers, saidOf, YourComments } from "./ReviewCards";
 import * as opens from "./opening";
 import { held as heldChats, live, renameChat, useLive, type Ask, type Attachment, type Block, type Item, type LiveSession, type Status, type Task } from "./live";
@@ -315,12 +315,7 @@ export const ChatView = observer(function ChatView({ s, runs, own = false }: { s
         </div>
         {nav === "rail" && <ChatRail view={scroller} marks={marks} />}
       </div>
-      {tab && <Half tab={tab} session={id} taken={s.results.size} here={here} list={tab === "steps" && steps.length ? (
-        <div className="progress-half">
-          <div className="progress-head">Progress<span className="progress-count">{doneOf(steps)} of {steps.length}</span></div>
-          <Progress steps={steps} live={s.working} />
-        </div>
-      ) : null} />}
+      {tab && <Half tab={tab} session={id} taken={s.results.size} here={here} />}
     </div>
   );
 });
@@ -328,7 +323,7 @@ export const ChatView = observer(function ChatView({ s, runs, own = false }: { s
 
 // The chat's head: its issue's status and title, and at its right the issue's tabs (TabButton), then the issue's next
 // step, Go or Approve (1 Nov: "the approve button is not there, but i have to tab to issue"); the Inbox, which shows a
-// chat without its head, has its own. Where its work stands is in its Progress (issues/Progress.tsx). A chat with no issue is renamed in its title, and shows its folder, which only an issue's Properties would
+// chat without its head, has its own. Where its work stands is in its task list above the composer (issues/Progress.tsx). A chat with no issue is renamed in its title, and shows its folder, which only an issue's Properties would
 // show otherwise. Whether the chat works shows in the chat itself, its Working… line and its stop button (28 Oct: "the
 // header in chat interface looks kinda tight").
 const ChatHead = observer(function ChatHead({ s, docked, tabbed }: { s: LiveSession; docked: boolean; tabbed: boolean }) {
@@ -395,7 +390,7 @@ function sentBy(tool: Item, result: Item | undefined, slug: string | null): Sect
   return [...(tool.input ?? "").matchAll(SECTION)].filter((m) => m[1] === slug).map((m) => m[2] as Section);
 }
 
-// Claude Code's task tools, whose list the Progress tab draws (issues/Progress.tsx), so the chat leaves them out, as
+// Claude Code's task tools, whose list the chat draws above its composer (issues/Progress.tsx), so the chat's own flow leaves them out, as
 // claude.ai does.
 const TASK_TOOLS = new Set(["TodoWrite", "TaskCreate", "TaskUpdate", "TaskGet", "TaskList"]);
 
@@ -1626,13 +1621,12 @@ const Composer = observer(function Composer({ s, runs }: { s: LiveSession; runs?
 });
 
 // A chat's tabs, icons in its head with their keys in their tooltips, the one shown lit: its own icon in the
-// chat, the steps', the Changes', and the sidebar's Issues icon for the issue ("icons like curently only, and give it
+// chat, the Changes', and the sidebar's Issues icon for the issue ("icons like curently only, and give it
 // shortcuts probably", "we don't clone linear for this one though", the user, 17 Nov, over Linear's pills under the head).
 const TAB_BUTTONS = {
   chat: { icon: GLYPH.chat, label: "Chat", keys: "1 or Ctrl ⇧ L" },
-  steps: { icon: GLYPH.steps, label: "Progress", keys: "2 or Ctrl ⇧ S" },
-  changes: { icon: GLYPH.changes, label: "Changes", keys: "3 or Ctrl ⇧ G" },
-  issue: { icon: ISSUES_ICON, label: "Issue", keys: "4" },
+  changes: { icon: GLYPH.changes, label: "Changes", keys: "2 or Ctrl ⇧ G" },
+  issue: { icon: ISSUES_ICON, label: "Issue", keys: "3" },
 } as const;
 
 const TabButton = observer(function TabButton({ id, tab }: { id: string; tab: Tab | null }) {

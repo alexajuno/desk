@@ -8,7 +8,7 @@
 //
 // The chat you left is remembered in this browser.
 //
-// An issue's chat has tabs, icons at its head's right with a key each: the chat, its issue's steps, its Changes, each
+// An issue's chat has tabs, icons at its head's right with a key each: the chat, its Changes, each
 // step's diff, and the issue itself, one at a time in the chat's place (sessions/Half.tsx). They took the place of a right
 // half beside the chat, and of the issue's details dropped open under its head: "tab switching between chat and steps
 // and changes and i also wanna move issue detail there to be a tab", "a single header bar is enough already" (the user,
@@ -16,9 +16,10 @@
 import { action, computed, makeObservable, observable } from "mobx";
 
 export type Layout = "page" | "chat";
-// A tab of an issue's chat other than the chat itself: its Progress (issues/Progress.tsx), its changes, each step's diff
-// (sessions/Changes.tsx), or the issue's page (issues/IssueView.tsx).
-export type Tab = "steps" | "changes" | "issue";
+// A tab of an issue's chat other than the chat itself: its changes, each step's diff (sessions/Changes.tsx), or the
+// issue's page (issues/IssueView.tsx). The Progress tab went on 3 Dec ("remove progress page in desk's chat, since it's
+// no use anymore", the user): the task list stays above the composer.
+export type Tab = "changes" | "issue";
 
 const saved = (() => {
   try {
