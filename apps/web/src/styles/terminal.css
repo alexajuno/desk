@@ -13,8 +13,12 @@
   --font-size-lg: 13.5px;
   --font-size-xl: 16px;
   --font-size-2xl: 16px;
+  /* oneui's blocks (desk.css) give Terminal its solid menus, tips and buttons; its glass window and panels, laid over
+     the mesh, are replaced by the panel's plain colour, so nothing behind shows through. */
   --radius-panel: 0px;
   --app-fill: var(--bg-panel);
+  --panel-fill: var(--bg-panel);
+  --bridge-fill: var(--bg-panel);
   --shadow-panel: none;
   --code-bg: transparent;
   --hue-0: var(--blue-400);
@@ -29,6 +33,7 @@
 }
 
 :root[data-palette=terminal][data-theme=light] {
+  --shadow-panel: none;   /* oneui's light block sets its own */
   --hue-0: var(--blue-700);
   --hue-1: var(--teal-700);
   --hue-2: var(--green-700);
@@ -40,17 +45,19 @@
   color-scheme: light;
 }
 
+/* The rules below change components only at the specificity of the rule they replace (:where() adds none), so a
+   more particular rule, such as the Inbox's two-line row or a board's card, keeps its own size. */
 @media (min-width: 641px) {
   :root[data-palette=terminal] :is(.panel, .dock) { top: 0; right: 0; border: 0; border-left: 0.5px solid var(--border-2);
                                                      border-bottom: 0.5px solid var(--border-2); }
 }
 
-:root[data-palette=terminal] .item { height: 32px; }
+:where(:root[data-palette=terminal]) .item { height: 32px; }
 
-:root[data-palette=terminal] .label-chip { height: auto; padding: 0; box-shadow: none; border-radius: 0; }
-:root[data-palette=terminal] .row-labels { gap: 12px; }
-:root[data-palette=terminal] .item .due-chip { height: auto; padding: 0; box-shadow: none; }
-:root[data-palette=terminal] .item :is(.waiting-on, .waiting-for) { color: var(--state-waiting); }
+:where(:root[data-palette=terminal]) .label-chip { height: auto; padding: 0; box-shadow: none; border-radius: 0; }
+:where(:root[data-palette=terminal]) .row-labels { gap: 12px; }
+:where(:root[data-palette=terminal]) .item .due-chip { height: auto; padding: 0; box-shadow: none; }
+:where(:root[data-palette=terminal]) .item :is(.waiting-on, .waiting-for) { color: var(--state-waiting); }
 :root[data-palette=terminal] .label-dot { display: none; }
 :root[data-palette=terminal] .label-chip:has(> .hue-0) { color: var(--hue-0); }
 :root[data-palette=terminal] .label-chip:has(> .hue-1) { color: var(--hue-1); }
@@ -70,5 +77,5 @@
   padding: 0; margin: 0; border: 0; border-radius: 0; background: none; font-size: inherit; color: var(--accent-text);
 }
 
-:root[data-palette=terminal] .composer { border-radius: 4px; background: none; }
+:where(:root[data-palette=terminal]) .composer { border-radius: 4px; }
 :where(:root[data-palette=terminal]) button { border-radius: 4px; }

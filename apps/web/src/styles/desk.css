@@ -500,10 +500,11 @@
 
 /* oneui, the user's theme after their phone's One UI (~/projects/designs/oneui, 19 Nov 2026): One UI's cool greys
    and its one blue, sampled from the phone's Settings (ground #f3f3f5, cards #fcfcff, blue #387aff), cards with big
-   soft corners and soft shadows, true black in dark. */
+   soft corners and soft shadows, true black in dark. Terminal (terminal.css) takes these blocks too, then lays
+   its own flat window and panels over them. */
 
 /* oneui, dark */
-:root[data-palette=oneui] {
+:root[data-palette=oneui], :root[data-palette=terminal] {
   --bg-pop: var(--bg-card);
   --bg-tip: var(--bg-card);
   --btn: var(--bg-card);
@@ -533,14 +534,14 @@
 }
 
 /* oneui, dark only: what the light block below does not set again, so it would carry into light. */
-:root[data-palette=oneui]:not([data-theme=light]) {
+:root[data-palette=oneui]:not([data-theme=light]), :root[data-palette=terminal]:not([data-theme=light]) {
   --bg-pop-on: var(--ink-800);
   --bg-cmd-on: var(--ink-800);
   --btn-hover: var(--ink-800);
 }
 
 /* oneui, light */
-:root[data-palette=oneui][data-theme=light] {
+:root[data-palette=oneui][data-theme=light], :root[data-palette=terminal][data-theme=light] {
   --glass-app: 0.55;
   --glass-panel: 0.75;
   --shadow-panel: lch(0 0 0 / 0.04) 0 2px 8px, lch(0 0 0 / 0.03) 0 1px 1px;
