@@ -1,6 +1,6 @@
 // The gate: a cheap judge in front of a chat that follows a thread. Waking the chat costs $0.10 to $0.15 on a long chat,
 // as its model reads the chat's whole talk again (wakes.ts, costed), and most of a busy thread is "thanks", "ok" or side
-// talk, so Haiku reads the new messages with the issue's document instead, a few thousand tokens, and says wake or skip
+// talk, so Haiku reads the new messages instead, a few thousand tokens, and says wake or skip
 // ("we still need a firewall inside slack attached chat to avoid to answer messages that's not contribute new info?",
 // "go with haiku i suppose", the user, 3 Nov; the desk issue "A chat from a Slack message, mail or event starts with its
 // context, then we file the issue", step 1.6).
@@ -37,19 +37,18 @@ const TIMEOUT = 60_000;
 const SPARE_AGE = 3600_000; // a spare older than this starts again, as Claude Code may have updated since
 const TEXT = 1500; // characters of one message, as the firewall's
 const EARLIER = 20; // the thread's messages before the new ones the gate reads, for what they answer
-const DOCUMENT = 12_000; // characters of the issue's document
 
 const ASK = `You are the gate in front of an issue's chat. The user follows a Slack thread, a DM, a mail thread, a Jira ticket \
 or a GitHub pull request from that chat, and each new message in it would wake the chat: an expensive model reading the \
-chat's whole talk again. You read the issue's document and the thread instead, and decide whether the new messages are \
+chat's whole talk again. You read the issue's title and the thread instead, and decide whether the new messages are \
 worth waking it for.
 
-Wake it when a new message tells something the issue's document does not already hold, such as a new error, another \
+Wake it when a new message tells something the earlier messages do not already hold, such as a new error, another \
 model or place failing, a fix that works or does not, a deadline, a decision or a changed ask; when it asks the user or \
 the issue something; or when it answers what the issue waits on.
 
 Skip it when the new messages add nothing to the issue: thanks, ok, an emoji, a greeting, talk about something else, or \
-what the document already holds said again.
+what the earlier messages already hold said again.
 
 When torn, wake: a wrong wake costs a few cents, a wrong skip costs the user a message they needed.
 
@@ -113,12 +112,10 @@ export function stop() {
 
 const cut = (text: string, at: number) => (text.length > at ? `${text.slice(0, at)}…` : text);
 
-// What the issue already holds, in short: its title and state, its Context and Plan.
-async function documentOf(chat: chats.Chat): Promise<string> {
+async function titleOf(chat: chats.Chat): Promise<string> {
   if (!chat.issue || !(await store.exists(chat.issue))) return `# The chat: ${chat.named || chat.title || "untitled"}, with no issue yet`;
   const i = await store.load(chat.issue);
-  const parts = [`# The issue: ${i.title} (${i.state})`, store.section(i, "Context"), store.section(i, "Plan")];
-  return cut(parts.filter(Boolean).join("\n\n"), DOCUMENT);
+  return `# The issue: ${i.title} (${i.state})`;
 }
 
 // The gate's answer: its first word, skip or wake; anything else wakes, as when torn.
@@ -136,7 +133,7 @@ export async function judge(chat: chats.Chat, carried: notices.Notice[]): Promis
   try {
     const earlier = (await threads.whole(carried[0].thread)).filter((s) => s.at < carried[0].at).slice(-EARLIER);
     const said = (list: threads.Said[]) => threads.asText(list.map((s) => ({ ...s, text: cut(s.text, TEXT) })));
-    const message = [await documentOf(chat), `# The thread: ${threads.kindOf(carried[carried.length - 1])}`,
+    const message = [await titleOf(chat), `# The thread: ${threads.kindOf(carried[carried.length - 1])}`,
       `## Earlier messages\n\n${earlier.length ? said(earlier) : "(none)"}`, `## New messages\n\n${said(carried)}`].join("\n\n");
     let mine = spare;
     if (spent(mine)) {

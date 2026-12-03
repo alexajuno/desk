@@ -16,7 +16,7 @@ Every call is one line, `curl -s "<url>"`, with the URL in double quotes. A body
 An issue's fields:
 
 - `title`: a new one gives the issue a new slug, made from it as a new issue's is, which the reply holds; the old slug stops working, so use the new one from then on
-- `body`: the issue's document, Markdown under `##` headings. `## Context` is what the user asks, in a line or two, in their words, quoted and dated, not their whole message. A body sent to an issue sets the sections it holds, and the others stay
+- `body`: the issue's document, in Markdown. Leave it empty: the issue's chat is its record, its plan and its report included, and no one reads them twice ("we stop creating separate cards or info ... nobody reads that", the user, 3 Dec). The one exception is work parked from another chat, whose own chat will start later on the title and body alone: give it the user's ask in their words, quoted and dated, in a line or two, with no headings
 - `priority`: urgent, high, medium, low or none
 - `state`: backlog (parked work), running (shown as In progress), waiting (on someone or something outside desk, such as QA or CI; a chat's next turn moves it back to In progress), landing (only the user's Approve sets it), done or dropped
 - `waiting_on`: for a waiting issue, who or what it waits on, such as `QA on #570`, sent with `"state": "waiting"` or on its own after; desk notes since when, and drops both when the issue leaves waiting
@@ -43,7 +43,7 @@ curl -s "http://127.0.0.1:8790/api/issues/<slug>"
 Create one. Only the title is required; a new issue waits in the backlog with no priority. The reply holds its slug:
 
 ```bash
-curl -s "http://127.0.0.1:8790/api/issues" --json '{"title": "Fix the login redirect", "priority": "high", "folder": "~/projects/site", "body": "## Context\n\nThe user, 14 Oct: \"after login it lands on /\""}'
+curl -s "http://127.0.0.1:8790/api/issues" --json '{"title": "Fix the login redirect", "priority": "high", "folder": "~/projects/site", "body": "The user, 14 Oct: \"after login it lands on /\""}'
 ```
 
 Attach this chat to an issue by filing it with `"chat"`, the chat's id, `$CLAUDE_CODE_SESSION_ID`. With no `state`, the issue waits in the backlog and the chat stays where it runs. desk moves the chat into the issue's folder once its turn ends. A chat with an open issue of its own cannot file another with its id (409).
@@ -56,13 +56,6 @@ Set fields, sending only the ones that change; null clears a parent or a folder:
 
 ```bash
 curl -s "http://127.0.0.1:8790/api/issues/<slug>" -X PATCH --json '{"priority": "urgent", "labels": {"project": "desk"}}'
-```
-
-Write one section of the document, with the Markdown as the request's body. Its own headings start at `###`, since a `##` would start another section; an empty one takes the section out. GET reads it back. desk draws ```` ```d2 ```` blocks.
-
-```bash
-curl -s "http://127.0.0.1:8790/api/issues/<slug>/sections/<name>" -X PUT --data-binary @<file>
-curl -s "http://127.0.0.1:8790/api/issues/<slug>/sections/<name>"
 ```
 
 Find the folder for an issue among the user's repos, by name:

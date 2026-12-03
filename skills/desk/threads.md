@@ -7,8 +7,8 @@ curl -s "http://127.0.0.1:8790/api/chats/<chat id>/threads" --json '{"thread": "
 curl -s "http://127.0.0.1:8790/api/chats/<chat id>/threads" -X DELETE --json '{"thread": "jira:IGH-123"}'
 ```
 
-Each new message in a thread your chat follows comes to you: desk gathers a minute of them, the user's own left out (but not on a Jira ticket, where theirs count), and gives them to you in a `<desk-thread wake="…">` block, once your turn ends if you are at work. The user has not seen it. Read it against your work, and end that turn on the call below, with the block's `wake` id, and leave the issue's state as it is, but for a bound Jira ticket's status, above: a thread's message is not the user's. `now` makes the issue's row unread and pops it up, for someone who needs the user today; `later` makes it unread, with no pop-up; `noted` leaves the row as it was, for a message with nothing for the user. When torn, pick later; a turn with no call counts as later. `why` is the row's line after who wrote where; leave it out to show the message itself.
+Each new message in a thread your chat follows comes to you: desk gathers a minute of them, the user's own left out (but not on a Jira ticket, where theirs count), and gives them to you in a `<desk-thread wake="…">` block, once your turn ends if you are at work. The user has not seen it. Read it against your work, and end that turn on the call below, with the block's `wake` id, and leave the issue's state as it is, but for a bound Jira ticket's status, above: a thread's message is not the user's. `now` makes the issue's row unread and pops it up, for someone who needs the user today; `later` makes it unread, with no pop-up; `noted` leaves the row as it was, for a message with nothing for the user. When torn, pick later; a turn with no call counts as later.
 
 ```bash
-curl -s "http://127.0.0.1:8790/api/wakes/<wake id>" --json '{"verdict": "now", "why": "flux-dev fails too, which the plan left out"}'
+curl -s "http://127.0.0.1:8790/api/wakes/<wake id>" --json '{"verdict": "now"}'
 ```
