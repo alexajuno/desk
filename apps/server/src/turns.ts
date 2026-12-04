@@ -58,9 +58,9 @@ interface State {
 
 // The table, as desk last wrote it: desk is its one writer, so the copy here is what the table holds.
 const rows = new Map<string, Row>();
-// How many agents run beside each open session's turn, as its host last said: not in the table, since every host says
-// it again in its hello.
-const agents = new Map<string, number>();
+// How many agents run beside each open session's turn, as its host last said, or null from a host before 4 Dec, which
+// does not say: not in the table, since every host says it again in its hello.
+const agents = new Map<string, number | null>();
 // A host of this code tells desk: the table is current. False while an older host runs, until a host says hello.
 let reporting = false;
 // Each host's socket, with what it said: the version of its code (null from a host before 2 Nov), and the sessions
@@ -136,8 +136,9 @@ export async function asking(): Promise<Set<string>> {
   return new Set(reporting ? [...rows.values()].filter((r) => r.open && r.asks).map((r) => r.id) : []);
 }
 
-// The sessions a host holds now, each with how many agents run beside its turn; none until a host has said hello.
-export const open = (): (Pick<Row, "id" | "working" | "prompted"> & { agents: number })[] =>
+// The sessions a host holds now, each with how many agents run beside its turn (null when its host does not say); none
+// until a host has said hello.
+export const open = (): (Pick<Row, "id" | "working" | "prompted"> & { agents: number | null })[] =>
   reporting ? [...rows.values()].filter((r) => r.open).map(({ id, working, prompted }) => ({ id, working, prompted, agents: agents.get(id) ?? 0 })) : [];
 
 // Whether a host holds the session's process now.
@@ -163,7 +164,7 @@ async function upsert(tx: db.Db, s: State): Promise<Row> {
 }
 
 // What the host said of the agents beside each turn, kept before the write that tells the listeners.
-const heardAgents = (states: State[]) => { for (const s of states) agents.set(s.id, s.open ? s.agents ?? 0 : 0); };
+const heardAgents = (states: State[]) => { for (const s of states) agents.set(s.id, s.open ? s.agents ?? null : 0); };
 
 async function upsertAll(tx: db.Db, states: State[]): Promise<Row[]> {
   const written: Row[] = [];

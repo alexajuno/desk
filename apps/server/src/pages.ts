@@ -9,6 +9,7 @@ import * as chats from "./chats.ts";
 import { ISSUES_DIR } from "./config.ts";
 import * as fields from "./fields.ts";
 import * as github from "./github.ts";
+import * as hosted from "./hosted.ts";
 import * as store from "./issues.ts";
 import { byRank, CLOSED, type Issue } from "./issues.ts";
 import * as inbox from "./inbox.ts";
@@ -314,10 +315,13 @@ function chatsNow(all: Map<string, Issue>) {
 // ("there are sessions, i think they are running subagents yet they ain't listed", the user, 4 Dec). The host closes an
 // idle one within a couple of minutes (host.ts, IDLE_CLOSE), so idle ones are not listed: "i find maybe this idle
 // listing is redundant" (the user, 29 Nov); nor is one idle with only a background command or monitor, which may run
-// as long as the session lives, such as a dev server, and which its chat shows.
-function workingNow(all: Map<string, Issue>) {
+// as long as the session lives, such as a dev server, and which its chat shows. A host from before 4 Dec does not say
+// its agents, and holds a session for as long as one runs: its own list counts every background task, a command's too.
+async function workingNow(all: Map<string, Issue>) {
   const bySession = new Map(held(all).map((h) => [h.session, h]));
-  return turns.open().filter((r) => r.working || r.agents).map((r) => {
+  const open = turns.open(), unsaid = open.some((r) => !r.working && r.agents === null);
+  const tasks = new Map(unsaid ? (await hosted.sessions()).map((h) => [h.id, h.tasks]) : []);
+  return open.filter((r) => r.working || (r.agents ?? tasks.get(r.id))).map((r) => {
     const h = bySession.get(r.id);
     return { session: r.id, title: h?.issue?.title ?? (h?.chat ? chatTitle(h.chat) : sessions.titleOf(r.id)), issue: h?.issue?.slug ?? null,
       since: r.prompted };
@@ -450,7 +454,7 @@ export async function framePage(old = false, all?: Map<string, Issue>) {
   await notifications(all); // and writes what the Inbox's rows say now
   return {
     ...chatsNow(all),
-    sessions: workingNow(all),
+    sessions: await workingNow(all),
     live: Object.fromEntries([...all.values()].filter((i) => sessionOf(i) && !CLOSED.has(i.state)).map((i) => [i.slug, talkOf(i)])),
     ...(old ? {
       inbox: inbox.unreadCount(),
