@@ -548,6 +548,10 @@ async function deactivate(e: Extension) {
   for (const item of shown) if (item.owner === e.name) shown.delete(item);
   for (const [id, c] of commands) if (c.owner === e.name) commands.delete(id);
   for (const l of configListeners) if (l.owner === e.name) configListeners.delete(l);
+  for (const [id, p] of mcp) if (p.owner === e.name) {
+    mcp.delete(id);
+    await quietly(`MCP server ${id}`, () => claudemcp.drop(id, e.name));
+  }
   barChanged();
 }
 
