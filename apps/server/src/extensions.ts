@@ -19,6 +19,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import * as claudemcp from "./claudemcp.ts";
 import { EXT, HOME, REPO, TEST } from "./config.ts";
 import { sql } from "./db.ts";
@@ -578,6 +580,41 @@ export async function configure(name: string, changes: Record<string, unknown>) 
 
 // What the Extensions page draws of one (extensions/ExtensionsPage.tsx there): its manifest's words and icon, whether
 // it runs, its settings in their order with the value each holds, and its commands.
+const where = (uri: Uri) => {
+  const u = new URL(uri.toString());
+  return u.host + u.pathname;
+};
+
+function servers(e: Extension) {
+  return (e.manifest.contributes?.mcpServerDefinitionProviders ?? []).map((c) => {
+    const p = mcp.get(c.id);
+    const mine = p?.owner === e.name ? p : null;
+    return { id: c.id, label: mine?.server?.label ?? c.label, url: mine?.server ? where(mine.server.uri) : null, error: mine?.error ?? null };
+  });
+}
+
+async function listTools(s: McpHttpServerDefinition) {
+  const client = new Client({ name: "desk", version: "1" });
+  try {
+    await client.connect(new StreamableHTTPClientTransport(new URL(s.uri.toString()), { requestInit: { headers: s.headers } }), { timeout: 10_000 });
+    return (await client.listTools(undefined, { timeout: 10_000 })).tools.map((t) => ({ name: t.name, description: t.description ?? "" }));
+  } finally {
+    await client.close();
+  }
+}
+
+export async function tools(name: string) {
+  if (!all.has(name)) throw new HttpError(404, `No extension named ${name}.`);
+  const running = [...mcp].filter(([, p]) => p.owner === name && p.server);
+  return Promise.all(running.map(async ([id, p]) => {
+    try {
+      return { id, tools: await listTools(p.server!) };
+    } catch (error) {
+      return { id, error: `desk could not list its tools: ${(error as Error).message}` };
+    }
+  }));
+}
+
 function page(e: Extension) {
   const m = e.manifest, icon = m.icon && join(e.dir, m.icon);
   return {
@@ -588,6 +625,7 @@ function page(e: Extension) {
       .sort(([, a], [, b]) => (a.order ?? Infinity) - (b.order ?? Infinity))
       .map(([key, p]) => ({ key, ...p, value: valueOf(key), set: settings.value(key) !== undefined })),
     commands: m.contributes?.commands ?? [],
+    mcp: servers(e),
   };
 }
 

@@ -758,6 +758,7 @@ export async function create(): Promise<FastifyInstance> {
   };
   app.get("/api/extensions", async () => extensions.list());
   app.get("/api/extensions/:name", async (req: Req) => extensions.one(req.params.name));
+  app.get("/api/extensions/:name/tools", async (req: Req) => extensions.tools(req.params.name));
   app.put("/api/extensions/:name", async (req: Req) => {
     mustBeDesk(req);
     const { on } = (req.body ?? {}) as unknown as { on?: boolean };

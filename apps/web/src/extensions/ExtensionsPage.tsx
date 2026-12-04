@@ -38,6 +38,13 @@ interface Extension {
   file: string; // the settings.json it is set in
   settings: Setting[];
   commands: { command: string; title: string; category?: string }[];
+  mcp: { id: string; label: string; url: string | null; error: string | null }[];
+}
+
+interface Listed {
+  id: string;
+  tools?: { name: string; description: string }[];
+  error?: string;
 }
 
 // A setting's name as VS Code's Settings shows it, from its key's last part: "pool.idleStop" is "Idle stop".
@@ -121,6 +128,7 @@ function Detail({ e, took }: { e: Extension; took: (e: Extension | null) => void
   return (
     <div className="ext-detail">
       <p className="ext-lead">{e.description}</p>
+      {e.mcp.length > 0 && <Tools e={e} />}
       {e.settings.length > 0 && (
         <Group title="Settings" about={`in ${e.file}`}>
           {e.settings.map((s) => <SettingRow key={s.key} s={s} file={e.file} save={save} />)}
@@ -137,6 +145,29 @@ function Detail({ e, took }: { e: Extension; took: (e: Extension | null) => void
       )}
     </div>
   );
+}
+
+function Tools({ e }: { e: Extension }) {
+  const [listed, setListed] = useState<Listed[] | null>(null);
+  useEffect(() => {
+    setListed(null);
+    if (!e.on) return;
+    let live = true;
+    fetch(`/api/extensions/${e.name}/tools`).then((res) => (res.ok ? res.json() : null)).then((l: Listed[] | null) => live && setListed(l), () => {});
+    return () => { live = false; };
+  }, [e.name, e.on]);
+  return e.mcp.map((m) => {
+    const got = listed?.find((l) => l.id === m.id);
+    const about = !e.on ? "listed once desk runs it"
+      : m.error ?? got?.error ?? (got?.tools ? `${got.tools.length}, from ${m.url}` : m.url ? `from ${m.url}` : "");
+    return (
+      <Group key={m.id} title="Tools" about={about}>
+        {got?.tools?.map((t) => (
+          <li key={t.name} className="ext-tool"><span className="ext-tool-name">{t.name}</span><span className="ext-tool-about">{t.description}</span></li>
+        ))}
+      </Group>
+    );
+  });
 }
 
 function SettingRow({ s, file, save }: { s: Setting; file: string; save: (key: string, value: unknown) => Promise<boolean> }) {

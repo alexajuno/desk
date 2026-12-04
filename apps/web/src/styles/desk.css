@@ -1556,6 +1556,10 @@ button.set-pick svg { color: var(--text-3); }
 .ext-rows .set-row:has(.ext-code) { flex-wrap: wrap; align-items: flex-start; row-gap: 8px; }
 .ext-rows .set-row:has(.ext-code) .set-text { flex-basis: 0; }
 .ext-field { flex: none; display: flex; align-items: center; }
+.ext-tool { position: relative; display: flex; align-items: baseline; gap: 16px; padding: 8px 0; }
+.ext-tool + .ext-tool::before { content: ""; position: absolute; top: 0; left: 0; right: 0; border-top: 1px solid var(--border-1); }
+.ext-tool-name { flex: none; width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--font-size-xs)/16px var(--mono); color: var(--text-1); }
+.ext-tool-about { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-xs); line-height: 16px; color: var(--text-3); }
 .ext-field .set-input { width: 120px; text-align: right; }
 .ext-value { flex: none; font-size: var(--font-size-xs); color: var(--text-4); }
 .ext-code { flex-basis: 100%; min-width: 0; box-sizing: border-box; padding: 9px 12px; border-radius: 8px; background: var(--bg-raised);
