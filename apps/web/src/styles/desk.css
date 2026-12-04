@@ -665,6 +665,7 @@ a.nav-label { text-decoration: none; } a.nav-label:hover, a.nav-label.here { col
    parents keep their width up to a cap (a shrink of a fraction of a pixel would already cut "Issues" to "Issu…") */
 .bar .crumb { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar a.crumb { flex-shrink: 0; max-width: 35%; }
+.crumb-id { margin-right: 6px; }
 .scroll { flex: 1; overflow: auto; }
 .page { padding: 12px 8px 120px; }
 

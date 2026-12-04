@@ -334,7 +334,7 @@ const ChatHead = observer(function ChatHead({ s, docked, tabbed }: { s: LiveSess
       {here && <HeadStatus issue={here.issue} />}
       <div className="dock-title">
         {m?.chat && !m.issue ? <Title line title={m.title} save={(t) => renameChat(s.id, t)} />
-          : <span>{m?.issue?.title ?? m?.title ?? ""}</span>}
+          : <span>{m?.issue && issues.idOf(m.issue.slug) && <span className="crumb-id">{issues.idOf(m.issue.slug)}</span>}{m?.issue?.title ?? m?.title ?? ""}</span>}
         {!m?.issue && startsIn(s) && <span className="dock-folder" title={startsIn(s)}>{startsIn(s)}</span>}
       </div>
       {tabbed && (

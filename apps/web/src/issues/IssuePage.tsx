@@ -1,10 +1,11 @@
 // An issue's page (templates/issue.html): the top bar's crumb and its … button, then the issue (IssueView).
 import { observer } from "mobx-react-lite";
 import { Fragment, useEffect, useRef } from "react";
-import { useParams } from "react-router";
+import { Navigate, useParams } from "react-router";
 import { usePage } from "../api/page";
 import { Go } from "../app/nav";
 import { Bar } from "../frame/Bar";
+import { ID } from "../lib/desk";
 import { issues } from "../store/issues";
 import { toggled } from "../ui/menu";
 import { MORE_ICON } from "../ui/icons";
@@ -28,6 +29,9 @@ export const IssuePage = observer(function IssuePage() {
   useLive(shown, reload);
 
   const p = shown && painted(shown.issue);
+  const current = ID.test(slug) ? issues.slugOfId(slug) : null;
+  if (current) return <Navigate to={`/issue/${current}`} replace />;
+  const id = p && issues.idOf(p.slug);
   return (
     <>
       <Bar
@@ -35,7 +39,7 @@ export const IssuePage = observer(function IssuePage() {
           <>
             <Go className="crumb" to="/issues">Issues</Go>
             {shown.trail.map((a) => (<Fragment key={a.slug}><span className="sep">›</span><Go className="crumb" to={`/issue/${a.slug}`}>{a.title}</Go></Fragment>))}
-            <span className="sep">›</span><span className="crumb">{p.title}</span>
+            <span className="sep">›</span><span className="crumb">{id && <span className="crumb-id">{id}</span>}{p.title}</span>
           </>
         ) : null}
         tools={

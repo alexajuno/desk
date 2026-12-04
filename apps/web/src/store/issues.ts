@@ -1,5 +1,5 @@
 import { makeAutoObservable, observable } from "mobx";
-import type { Priority, State } from "../lib/desk";
+import { ID, KEY, type Priority, type State } from "../lib/desk";
 
 // The rows desk syncs (the server's sync.ts and db.ts): every issue, chat and Inbox row, each as its table
 // holds it, less what the app is not sent. The app works out what it shows from these, as a list and its count from the same rows, so the
@@ -8,6 +8,7 @@ import type { Priority, State } from "../lib/desk";
 // An issue: every field of its issue.md but the description.
 export interface Issue {
   slug: string;
+  num: number | null;
   title: string;
   priority: Priority;
   state: State;
@@ -156,6 +157,17 @@ export class IssueStore {
       if (!had || had.created < c.created) made.set(c.issue, c);
     }
     return made;
+  }
+
+  idOf(slug: string): string | null {
+    const num = this.bySlug.get(slug)?.num;
+    return num ? `${KEY}-${num}` : null;
+  }
+
+  slugOfId(id: string): string | null {
+    const num = Number(ID.exec(id)?.[1]);
+    for (const i of this.bySlug.values()) if (i.num === num) return i.slug;
+    return null;
   }
 
   // The session of the issue's chat, or null when it has none.

@@ -19,6 +19,9 @@ export const nameOf = (field: Field, value: string): string =>
   (field === "priority" ? PRIORITY_NAMES : STATE_NAMES)[value as never] ?? value;
 
 // Vietnamese titles match without their marks: "viec" finds "việc".
+export const KEY = "DESK";
+export const ID = new RegExp(`^${KEY}-(\\d+)$`, "i");
+
 export const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").toLowerCase();
 
 // "Oct 16" for "2026-10-16T19:26:20", read as local time, as desk writes a short date (the server's when.ts, shortDate).

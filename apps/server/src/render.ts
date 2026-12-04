@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
-import { EXT, HOME } from "./config.ts";
+import { EXT, HOME, KEY } from "./config.ts";
 import { turnDown, wrapLabels } from "./narrow.ts";
 
 // A ```d2 block, and its caption: what follows "d2" on its fence line, such as ```d2 Today.
@@ -380,11 +380,41 @@ function pythonLooseness(tokens: Token[], lines: string[]) {
   }
 }
 
+const MENTION = new RegExp(`\\b${KEY}-\\d+\\b`, "g");
+
+function mentions(state: { tokens: Token[]; Token: new (type: string, tag: string, nesting: -1 | 0 | 1) => Token }) {
+  for (const block of state.tokens) {
+    if (block.type !== "inline" || !block.children) continue;
+    const out: Token[] = [];
+    let inLink = 0;
+    for (const t of block.children) {
+      if (t.type === "link_open") inLink++;
+      if (t.type === "link_close") inLink--;
+      const found = t.type === "text" && !inLink ? [...t.content.matchAll(MENTION)] : [];
+      if (!found.length) { out.push(t); continue; }
+      let at = 0;
+      const text = (content: string) => { const piece = new state.Token("text", "", 0); piece.content = content; out.push(piece); };
+      for (const m of found) {
+        if (m.index > at) text(t.content.slice(at, m.index));
+        const open = new state.Token("link_open", "a", 1);
+        open.attrSet("href", `/issue/${m[0]}`);
+        out.push(open);
+        text(m[0]);
+        out.push(new state.Token("link_close", "a", -1));
+        at = m.index + m[0].length;
+      }
+      if (at < t.content.length) text(t.content.slice(at));
+    }
+    block.children = out;
+  }
+}
+
 function markdown(base: string) {
   const md = new MarkdownIt({ html: true, linkify: false, typographer: false });
   md.disable(["strikethrough"]); // Python-Markdown has no ~~
   // Python-Markdown strips a code span's text of all its spaces at both ends (inlinepatterns.py, BacktickInlineProcessor).
   md.renderer.rules.code_inline = (tokens, idx) => `<code>${escapeHtml(tokens[idx].content.trim())}</code>`;
+  md.core.ruler.push("mentions", mentions);
   // A relative link or image points at the folder it was written in: plan.md's [card](review-card.md) means the
   // issue's file, also when plan.md shows on the issue page rather than on its own page.
   if (base) {

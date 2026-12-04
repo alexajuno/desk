@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 import { go } from "../app/nav";
 import { fold } from "../lib/desk";
-import { copy, remove, setField } from "../issues/actions";
+import { copyId, copyUrl, remove, setField } from "../issues/actions";
 import { fieldMenu, parentPicker } from "../issues/menus";
 import { labelMenu } from "../issues/labels";
 import { chatActions } from "../lists/ChatsPage";
@@ -63,8 +63,8 @@ function issueActions(slug: string): Action[] {
     { id: "parent", icon: GLYPH.parent, label: "Set parent…", run: () => parentPicker(i.parent, slug, inBox(GLYPH.parent), (to) => { if (to !== (i.parent || "")) setField(slug, "parent", to); }) },
     { id: "sub", icon: GLYPH.plus, label: "Add sub-issue", also: "create child", run: () => ui.openCreator({ parent: slug, parentTitle: i.title }) },
     ...(session ? [{ id: "chat", icon: GLYPH.chat, label: "Open chat", also: "session", hint: "I", run: () => openSession(session, slug) }] : []),
-    { id: "link", icon: GLYPH.link, label: "Copy link", also: "url share", run: () => copy(`${location.origin}/issue/${slug}`, "Link copied") },
-    { id: "id", icon: GLYPH.id, label: "Copy ID", run: () => copy(slug, "ID copied") },
+    { id: "link", icon: GLYPH.link, label: "Copy issue URL", also: "link share", run: () => copyUrl(slug) },
+    { id: "id", icon: GLYPH.id, label: "Copy issue ID", run: () => copyId(slug) },
     { id: "delete", icon: GLYPH.trash, label: "Delete issue", also: "remove trash", hint: "Ctrl ⌫", run: () => remove(slug, here) },
   ];
 }

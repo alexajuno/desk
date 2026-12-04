@@ -9,7 +9,7 @@
 import { existsSync, mkdirSync, opendirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ISSUES_DIR, PROJECTS_DIR, TEAMS_DIR } from "./config.ts";
+import { ISSUES_DIR, KEY, PROJECTS_DIR, TEAMS_DIR } from "./config.ts";
 import * as db from "./db.ts";
 import { sql, type Db } from "./db.ts";
 import * as settings from "./settings.ts";
@@ -240,7 +240,6 @@ export async function exists(slug: string, q: Db = sql()): Promise<boolean> {
 // collides with a new one.
 const taken = async (slug: string, q: Db) => (await q.query("select 1 from issues where slug = $1", [slug])).rows.length > 0;
 
-export const KEY = "DESK";
 export const idOf = (i: Pick<Issue, "num">) => `${KEY}-${i.num}`;
 const ID = new RegExp(`^${KEY}-(\\d+)$`, "i");
 export const isId = (ref: string) => ID.test(ref);

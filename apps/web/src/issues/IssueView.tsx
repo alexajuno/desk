@@ -16,7 +16,7 @@ import { showFolded } from "../ui/folds";
 import { toast } from "../ui/toast";
 import { reloadPages, ui } from "../store/ui";
 import { issues } from "../store/issues";
-import { copy, setField, setFolder } from "./actions";
+import { copyId, copyUrl, setField, setFolder } from "./actions";
 import { openSession } from "../sessions/Dock";
 import { fieldMenu, folderMenu, waitingMenu } from "./menus";
 import { datePicker } from "../ui/datepicker";
@@ -221,7 +221,8 @@ function Actions({ p, step, trust, act, inChat }: {
   const session = p.session, chat = session && !inChat ? () => openSession(session, p.slug) : null;
   return (
     <div className="issue-acts">
-      <button className="act" type="button" title="Copy link" onClick={() => copy(`${location.origin}/issue/${p.slug}`, "Link copied")}>{GLYPH.link}</button>
+      <button className="act" type="button" title="Copy issue URL" onClick={() => copyUrl(p.slug)}>{GLYPH.link}</button>
+      <button className="act" type="button" title="Copy issue ID" onClick={() => copyId(p.slug)}>{GLYPH.id}</button>
       {chat && !step.button?.chat && <button className="act open-chat" type="button" title="Open the issue's chat  I" onClick={chat}>{GLYPH.chat}</button>}
       <StepButtons p={p} step={step} trust={trust} act={act} chat={chat} />
     </div>

@@ -4,6 +4,7 @@ import { deskPath, go } from "../app/nav";
 import type { Field } from "../lib/desk";
 import { toast } from "../ui/toast";
 import { reloadPages, ui } from "../store/ui";
+import { issues } from "../store/issues";
 
 type Settable = Field | "title" | "body" | "waiting_on" | "due" | "parent" | "label";
 
@@ -58,6 +59,13 @@ export async function setFolder(slug: string, folder: string) {
 export async function copy(text: string, done: string) {
   await toClipboard(text);
   toast(done);
+}
+
+export const copyUrl = (slug: string) => copy(`${location.origin}/issue/${issues.idOf(slug) ?? slug}`, "Link copied");
+
+export function copyId(slug: string) {
+  const id = issues.idOf(slug) ?? slug;
+  return copy(id, `"${id}" copied to clipboard`);
 }
 
 export async function toClipboard(text: string) {

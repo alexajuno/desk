@@ -5,7 +5,7 @@ import { GLYPH, StateIcon, fieldIcon } from "../ui/icons";
 import { issues } from "../store/issues";
 import { openMenu, type MenuItem, type MenuOptions } from "../ui/menu";
 import { ui } from "../store/ui";
-import { copy, remove, setField } from "./actions";
+import { copyId, copyUrl, remove, setField } from "./actions";
 import { openSession } from "../sessions/Dock";
 
 type Where = Pick<MenuOptions, "anchor" | "x" | "y" | "onClose" | "center" | "icon">;
@@ -69,8 +69,8 @@ export function actionsMenu(issue: ActionTarget, where: Where, here: string | nu
     ...(session ? [
       { group: 1, icon: GLYPH.chat, label: "Open chat", hint: "I", key: "i", run: () => openSession(session, issue.slug) },
     ] : []),
-    { group: 1, icon: GLYPH.link, label: "Copy link", run: () => copy(`${location.origin}/issue/${issue.slug}`, "Link copied") },
-    { group: 1, icon: GLYPH.id, label: "Copy ID", run: () => copy(issue.slug, "ID copied") },
+    { group: 1, icon: GLYPH.link, label: "Copy issue URL", run: () => copyUrl(issue.slug) },
+    { group: 1, icon: GLYPH.id, label: "Copy issue ID", run: () => copyId(issue.slug) },
     { group: 2, icon: GLYPH.trash, label: "Delete", hint: "Ctrl ⌫", run: () => remove(issue.slug, here) },
   ];
   openMenu({ ...where, className: "actions", items: () => items });
