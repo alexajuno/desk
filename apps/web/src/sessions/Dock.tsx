@@ -187,7 +187,7 @@ export const ChatView = observer(function ChatView({ s, runs, own = false }: { s
   const sentAt = useRef(0); // when a message you sent from the end took the view down to it
   const onScroll = () => {
     const el = scroller.current!;
-    if (rising(el)) stuck.current = false; // J, K, Ctrl U and the rest, up (glide.ts)
+    if (rising(el)) stuck.current = false; // J, K and the rest, up (glide.ts)
     else if (el.scrollHeight - el.scrollTop - el.clientHeight < 80) stuck.current = true;
     // The composer emptying as you send a message that wrapped shrinks the foot, which pulls the view up a few px as the
     // message comes below: that is no reader scrolling up (below).

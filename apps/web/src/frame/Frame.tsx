@@ -85,10 +85,8 @@ const chatHere = () =>
 // The chat the other scroll keys move: that one, else the one open beside the Inbox's list.
 const chatView = () => chatHere() ?? document.querySelector<HTMLElement>(".chat-open .dock-scroll");
 
-// Vim's Ctrl D and Ctrl U: the chat half a screen down or up, in 0.2 s. False when no chat is open, for the browser's own
-// key.
 function halfPage(by: 1 | -1) {
-  const view = chatView();
+  const view = chatHere();
   if (view) ease(view, (by * view.clientHeight) / 2, 200);
   return Boolean(view);
 }
@@ -149,8 +147,6 @@ function onKeyDown(e: KeyboardEvent) {
     if (step) { step.click(); e.preventDefault(); }
     // Ctrl ⌫ on the chat in focus, on Chats, deletes it, not the issue open.
     else if (chatKey(e)) e.preventDefault();
-    // Out of its composer, which keeps Ctrl U its own (Dock).
-    else if ((key === "d" || key === "u") && halfPage(key === "d" ? 1 : -1)) e.preventDefault();
     else if (key === "z" && undoList().length) { undo(); e.preventDefault(); }
     // Linear's Ctrl A: the whole list on screen, filtered as it is.
     else if (key === "a" && document.querySelector(".tree .item[data-slug]")) { selectAll(); e.preventDefault(); }
@@ -236,6 +232,7 @@ function onKeyDown(e: KeyboardEvent) {
     ui.openCreator({});
     e.preventDefault();
   }
+  else if ((key === "u" || key === "d") && !e.shiftKey && halfPage(key === "d" ? 1 : -1)) e.preventDefault();
   // Linear's Inbox keys: U marks the notification read or unread, Backspace deletes it, Shift Backspace every read one.
   else if (key === "u" && !e.shiftKey && toggleRead()) e.preventDefault();
   else if ((e.key === "Backspace" || e.key === "Delete") && e.shiftKey && deleteReadKey()) e.preventDefault();
