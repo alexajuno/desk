@@ -327,7 +327,7 @@ function workingNow(all: Map<string, Issue>) {
 
 export function issueJson(i: Issue) {
   return {
-    slug: i.slug, title: i.title, state: i.state, priority: i.priority, parent: i.parent, due: i.due, labels: i.labels ?? {}, folder: i.folder,
+    id: store.idOf(i), slug: i.slug, title: i.title, state: i.state, priority: i.priority, parent: i.parent, due: i.due, labels: i.labels ?? {}, folder: i.folder,
     link: i.link, session: sessionOf(i), waiting_on: i.waiting_on, waiting_since: i.waiting_since,
     waiting_since_short: shortDate(i.waiting_since), waited: i.state === "waiting" ? waited(i.waiting_since) : "",
     created: i.created, created_short: shortDate(i.created),

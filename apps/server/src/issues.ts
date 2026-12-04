@@ -35,6 +35,7 @@ export const CLOSED = new Set(["done", "dropped"]);
 
 export interface Issue {
   slug: string;
+  num: number | null;
   title: string;
   priority: string;
   state: string;
@@ -55,7 +56,7 @@ export interface Issue {
 }
 
 // The issues table's columns besides the slug and the body.
-const FIELDS = ["title", "priority", "state", "parent", "due", "labels", "folder", "link", "landing", "landed",
+const FIELDS = ["num", "title", "priority", "state", "parent", "due", "labels", "folder", "link", "landing", "landed",
   "lands", "waiting_on", "waiting_since", "updated", "created", "deleted_at"] as const;
 
 export const now = (d = new Date()) => {
@@ -64,7 +65,7 @@ export const now = (d = new Date()) => {
 };
 
 export function blank(slug: string, title: string): Issue {
-  return { slug, title, priority: "none", state: "backlog", parent: null, due: null, labels: null, folder: null, link: null,
+  return { slug, num: null, title, priority: "none", state: "backlog", parent: null, due: null, labels: null, folder: null, link: null,
     landing: null, landed: null, lands: null, waiting_on: null, waiting_since: null,
     updated: null, created: now(), deleted_at: null, body: "" };
 }
@@ -239,6 +240,17 @@ export async function exists(slug: string, q: Db = sql()): Promise<boolean> {
 // collides with a new one.
 const taken = async (slug: string, q: Db) => (await q.query("select 1 from issues where slug = $1", [slug])).rows.length > 0;
 
+export const KEY = "DESK";
+export const idOf = (i: Pick<Issue, "num">) => `${KEY}-${i.num}`;
+const ID = new RegExp(`^${KEY}-(\\d+)$`, "i");
+export const isId = (ref: string) => ID.test(ref);
+
+export async function slugOf(ref: string, q: Db = sql()): Promise<string> {
+  const n = ref.match(ID)?.[1];
+  if (!n) return ref;
+  return (await q.query<{ slug: string }>("select slug from issues where num = $1", [Number(n)])).rows[0]?.slug ?? ref;
+}
+
 export async function load(slug: string, q: Db = sql()): Promise<Issue> {
   const row = (await q.query<Issue>("select * from issues where slug = $1 and deleted_at is null", [slug])).rows[0];
   if (!row) throw new Error(`No issue ${slug}`);
@@ -246,6 +258,7 @@ export async function load(slug: string, q: Db = sql()): Promise<Issue> {
 }
 
 async function upsert(tx: Db, i: Issue) {
+  i.num ??= (await tx.query<{ num: number }>("select coalesce(max(num), 0) + 1 as num from issues")).rows[0].num;
   const cols = ["slug", ...FIELDS, "body"];
   const values = [i.slug, ...FIELDS.map((f) => i[f]), i.body];
   await tx.query(

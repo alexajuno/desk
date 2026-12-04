@@ -239,6 +239,10 @@ async function folders(q: string): Promise<string[]> {
 export async function create(): Promise<FastifyInstance> {
   const app = Fastify({ bodyLimit: 32 * 1024 * 1024, forceCloseConnections: true });
   await app.register(formbody);
+  app.addHook("preHandler", async (req) => {
+    const params = req.params as Record<string, string> | undefined;
+    if (params?.slug && store.isId(params.slug)) params.slug = await store.slugOf(params.slug);
+  });
   await app.register(websocket);
 
   // A JSON body may be empty, as curl -X POST with no data sends it.

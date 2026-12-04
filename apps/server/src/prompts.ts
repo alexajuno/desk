@@ -2,7 +2,7 @@
 // from the user's own CLAUDE.md, rules and skills, the desk skill's included. {name} is filled in by fill().
 
 // An issue's chat's first message: the issue as its page shows it.
-export const ON_ISSUE = "{title}\n{base}/issue/{slug}\n\n{body}";
+export const ON_ISSUE = "{title}\n{base}/issue/{id}\n\n{body}";
 
 // Work one chat hands on to another issue's (chats.ts, handOn), which the chat shows only as who sent it
 // (transcript.ts, PUSH). A chat it starts gets the issue after it.

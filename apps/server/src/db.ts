@@ -49,6 +49,7 @@ const HELD: Record<string, { key: string; hidden: string[]; live?: string }> = {
 const SCHEMA = `
 create table if not exists issues (
   slug text primary key,
+  num integer,
   title text not null,
   priority text not null default 'none',
   state text not null default 'backlog',
@@ -350,6 +351,7 @@ const ADDED: [table: string, column: string, kind: string][] = [
   ["chats", "noted", "double precision"],
   ["chats", "labels", "json"],
   ["issues", "labels", "json"],
+  ["issues", "num", "integer"],
   ["steps", "active", "text"],
   ["sessions", "context_parts", "json"],
 ];
@@ -358,6 +360,8 @@ const FILLED: Record<string, string> = {
   // An issue's team and its Linear project become its labels, project:<team> and epic:<project> (labels.ts).
   "issues.labels": `update issues set labels = nullif((select json_group_object(k, v) from (select 'project' k, team v where team is not null
     union all select 'epic', project where project is not null)), '{}')`,
+  "issues.num": `update issues set num = (select count(*) from issues o where o.created < issues.created
+    or (o.created = issues.created and o.slug <= issues.slug))`,
 };
 // Columns renamed, each once: an issue's tags became its labels on 17 Nov (labels.ts), the values kept.
 // Changes and its threads, kept by issue until they became the session's, whose old rows name no session and show nowhere.
@@ -384,6 +388,7 @@ export async function open(): Promise<Db> {
   opened.exec("pragma journal_mode = wal; pragma synchronous = normal; pragma busy_timeout = 5000; pragma case_sensitive_like = true;");
   opened.exec(SCHEMA);
   added(opened);
+  opened.exec("create unique index if not exists issues_num on issues (num)");
   // After the rename: a database from before it has no such column when SCHEMA runs.
   opened.exec("drop index if exists diff_threads_issue; create index if not exists diff_threads_session on diff_threads (session);");
   opened.exec("update issues set state = 'running' where state = 'review'"); // In review left on 15 Nov (issues.ts, STATES)

@@ -57,7 +57,7 @@ const OPEN = store.STATES.filter((s) => s !== "done" && s !== "dropped");
 
 export function asJson(i: Issue, full = false) {
   const data: Record<string, unknown> = {
-    slug: i.slug, title: i.title, state: i.state, priority: i.priority, parent: i.parent, due: i.due, labels: i.labels ?? {}, folder: i.folder,
+    id: store.idOf(i), slug: i.slug, title: i.title, state: i.state, priority: i.priority, parent: i.parent, due: i.due, labels: i.labels ?? {}, folder: i.folder,
     session: chats.sessionOfIssue(i.slug), created: i.created, url: `/issue/${i.slug}`, // its chat's session
   };
   if (i.state === "waiting") Object.assign(data, { waiting_on: i.waiting_on, waiting_since: i.waiting_since });
@@ -109,6 +109,7 @@ async function apply(i: Issue, fields: Record<string, string | null>) {
   // landedState).
   if (i.state === "landing" && fields.state === "done") Object.assign(fields, await store.landedState(i));
   if ("title" in fields && !fields.title) throw new HttpError(422, "title cannot be empty");
+  if (fields.parent) fields.parent = await store.slugOf(fields.parent);
   const parent = fields.parent;
   if (parent) {
     const all = await store.loadAll();
