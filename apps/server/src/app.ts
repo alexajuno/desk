@@ -606,7 +606,7 @@ export async function create(): Promise<FastifyInstance> {
     if (!(await store.move(i, { state: "landing", landing: store.now() }))) return stay("Someone else moved the issue meanwhile.");
     const { ran, ok, restart } = await land.runSteps(i, lands.steps, skip);
     if (ok) {
-      const last = ran.filter((r) => !r.skipped).at(-1);
+      const last = ran.slice(0, lands.steps.length).filter((r) => !r.skipped).at(-1);
       const landed = lands.landed || last?.output.split("\n").at(-1) || (last ? "steps ran" : "nothing to land");
       const pr = landed.match(api.PULL);
       await store.move(i, { ...(await store.landedState(i)), landed, ...(pr && !i.link && { link: pr[0] }) });
