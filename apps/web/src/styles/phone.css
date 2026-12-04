@@ -59,8 +59,8 @@
      would turn on nothing. */
   .notify-ask { display: none; }
 
-  /* The picture viewer's help line names a wheel, a mouse and keys, which a phone has not (27 Oct: "since it's
-     applicable on wide screen (desktop, laptop)"). */
+  /* The picture viewer's counter walks with keys, which a phone has not (27 Oct: "since it's applicable on wide
+     screen (desktop, laptop)"). */
   .viewer-help { display: none; }
 
   /* A project's page: the column fills the screen, and its properties wrap. */
