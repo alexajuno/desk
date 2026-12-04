@@ -1,7 +1,7 @@
 
 # desk
 
-desk is the user's workspace at http://127.0.0.1:8790, and it adds metadata around Claude Code's sessions ("so the idea of desk is adding metadata around claude's sessions", the user, 3 Dec): the chat holds the conversation, the plan and the report, and its issue holds what the work is and where it stands. desk keeps the issues in its database. Each issue has one document, its body, in Markdown, mostly empty. The issue's folder holds only its files, such as screenshots. The user sees an issue at `http://127.0.0.1:8790/issue/<slug>`.
+desk is the user's workspace at http://127.0.0.1:8790, and it adds metadata around Claude Code's sessions ("so the idea of desk is adding metadata around claude's sessions", the user, 3 Dec): the chat holds the conversation, the plan and the report, and its issue holds what the work is and where it stands. desk keeps the issues in its database. Each issue has one document, its body, in Markdown, mostly empty. The issue's folder holds only its files, such as screenshots. Each issue has an ID, `DESK-<n>`, that never changes, and a slug that follows its title. The user sees it at `http://127.0.0.1:8790/issue/DESK-<n>`, and every call below takes the ID wherever it shows `<slug>`. `DESK-<n>` written in an issue's body or a chat message links that issue, so refer to another issue by its ID.
 
 ## A chat's work is an issue
 
@@ -15,7 +15,7 @@ Every call is one line, `curl -s "<url>"`, with the URL in double quotes. A body
 
 An issue's fields:
 
-- `title`: a new one gives the issue a new slug, made from it as a new issue's is, which the reply holds; the old slug stops working, so use the new one from then on
+- `title`: a new one gives the issue a new slug, made from it as a new issue's is, which the reply holds; the old slug stops working, while its ID stays
 - `body`: the issue's document, in Markdown. Leave it empty: the issue's chat is its record, its plan and its report included, and no one reads them twice ("we stop creating separate cards or info ... nobody reads that", the user, 3 Dec). The one exception is work parked from another chat, whose own chat will start later on the title and body alone: give it the user's ask in their words, quoted and dated, in a line or two, with no headings
 - `priority`: urgent, high, medium, low or none
 - `state`: backlog (parked work), running (shown as In progress), waiting (on someone or something outside desk, such as QA or CI; a chat's next turn moves it back to In progress), landing (only the user's Approve sets it), done or dropped
@@ -23,7 +23,7 @@ An issue's fields:
 - desk moves an issue's state itself. Set one only when the user asks; the exceptions are `running` on the issue a chat files for itself, `waiting` above, and a bound Jira ticket's status (threads.md)
 - `landed`: for a done issue, where its work landed: the commit and its branch, or the pull request's link (which becomes the issue's `link`)
 - `lands`: bash commands the issue page's Approve button runs, for an issue in progress, as `{"steps": ["<a bash command>", ...], "landed": "<where the work will have landed>"}`. desk shows Approve once it came, runs the steps the user left ticked, in order, in the issue's folder, and marks the issue done; a step that fails messages the issue's chat with its output. `"steps": []` moves the issue to Done at once
-- `parent`: the slug of the issue it belongs under, or null
+- `parent`: the ID or slug of the issue it belongs under, or null
 - `labels`: what the issue is about, as `key:value` pairs, one value a key, such as `{"project": "desk", "kind": "ui"}`; a key is lowercase letters, digits, `-` and `_`, a value one word with no comma or colon. A body's `labels` sets each key it names, a value `null` taking that key away, or one label as `"project:muse"` (`"project:"` takes it away); the others stay. `project` is the user's own projects, as `desk` or `imagenhub`. Labels replaced Linear's teams and projects on 17 Nov ("for a personal workspace, i don't think teams and projects are a good idea", the user): `team` and `project`, sent as before, set the labels `project` and `epic`. They were named tags until that evening ("label is a more standardize name in development", the user), and desk still takes `tags` and `tag=`. The Issues list filters and groups by any key
 - `due`: its due date, a day, such as `2026-11-08` (desk also reads `Nov 8` or `20/05/2027`), or null. The Inbox tells the user the day before, and the day after it passes
 - `folder`: where its chat works, usually a repo, such as `~/projects/desk`
@@ -40,7 +40,7 @@ Read one issue, with its body (the document) and the names of its files:
 curl -s "http://127.0.0.1:8790/api/issues/<slug>"
 ```
 
-Create one. Only the title is required; a new issue waits in the backlog with no priority. The reply holds its slug:
+Create one. Only the title is required; a new issue waits in the backlog with no priority. The reply holds its ID and slug:
 
 ```bash
 curl -s "http://127.0.0.1:8790/api/issues" --json '{"title": "Fix the login redirect", "priority": "high", "folder": "~/projects/site", "body": "The user, 14 Oct: \"after login it lands on /\""}'
