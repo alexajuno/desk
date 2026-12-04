@@ -492,10 +492,11 @@ export function api(owner: string) {
 const API = pathToFileURL(fileURLToPath(new URL(`./deskapi${EXT}`, import.meta.url))).href;
 registerHooks({
   resolve(specifier, context, next) {
-    if (specifier !== "desk") return next(specifier, context);
     const path = context.parentURL?.startsWith("file:") ? relative(DIR, fileURLToPath(context.parentURL)) : "";
     const owner = path && !path.startsWith("..") ? path.split(sep)[0]! : "";
-    return { url: `${API}?extension=${encodeURIComponent(owner)}`, shortCircuit: true };
+    if (specifier === "desk") return { url: `${API}?extension=${encodeURIComponent(owner)}`, shortCircuit: true };
+    if (owner && /^(@|[^./#])/.test(specifier) && !/^[a-z][a-z0-9+.-]*:/i.test(specifier)) return next(specifier, { ...context, parentURL: import.meta.url });
+    return next(specifier, context);
   },
 });
 

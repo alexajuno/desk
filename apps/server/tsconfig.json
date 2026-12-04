@@ -18,6 +18,9 @@
     "paths": {
       "desk": [
         "./src/deskapi.ts"
+      ],
+      "@modelcontextprotocol/sdk/*": [
+        "./node_modules/@modelcontextprotocol/sdk/dist/esm/*"
       ]
     }
   },
