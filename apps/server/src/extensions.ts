@@ -615,6 +615,7 @@ export async function tools(name: string) {
     try {
       return { id, tools: await listTools(p.server!) };
     } catch (error) {
+      if ((error as { code?: unknown }).code === 401) return { id, error: "It asks for a sign-in, which Claude Code makes and desk cannot: run /mcp in claude to sign in." };
       return { id, error: `desk could not list its tools: ${(error as Error).message}` };
     }
   }));

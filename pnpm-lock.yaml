@@ -135,6 +135,8 @@ importers:
 
   extensions/drawio: {}
 
+  extensions/penpot: {}
+
   extensions/pool: {}
 
   extensions/seat: {}
