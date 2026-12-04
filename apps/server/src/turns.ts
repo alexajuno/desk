@@ -139,7 +139,7 @@ export async function asking(): Promise<Set<string>> {
 // The sessions a host holds now, each with how many agents run beside its turn (null when its host does not say); none
 // until a host has said hello.
 export const open = (): (Pick<Row, "id" | "working" | "prompted"> & { agents: number | null })[] =>
-  reporting ? [...rows.values()].filter((r) => r.open).map(({ id, working, prompted }) => ({ id, working, prompted, agents: agents.get(id) ?? 0 })) : [];
+  reporting ? [...rows.values()].filter((r) => r.open).map(({ id, working, prompted }) => ({ id, working, prompted, agents: agents.get(id) ?? null })) : [];
 
 // Whether a host holds the session's process now.
 export const hosting =async (session: string): Promise<boolean> => (reporting ? Boolean(rows.get(session)?.open) : Boolean(await hosted.holds(session)));
