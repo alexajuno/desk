@@ -53,10 +53,14 @@ interface State {
   asks?: number; // always 0 from a host of this code, which asks the user nothing
   cost?: number | null;
   tokens?: number | null;
+  agents?: number; // subagents and workflows running beside the turn, absent from a host before 4 Dec
 }
 
 // The table, as desk last wrote it: desk is its one writer, so the copy here is what the table holds.
 const rows = new Map<string, Row>();
+// How many agents run beside each open session's turn, as its host last said: not in the table, since every host says
+// it again in its hello.
+const agents = new Map<string, number>();
 // A host of this code tells desk: the table is current. False while an older host runs, until a host says hello.
 let reporting = false;
 // Each host's socket, with what it said: the version of its code (null from a host before 2 Nov), and the sessions
@@ -132,9 +136,9 @@ export async function asking(): Promise<Set<string>> {
   return new Set(reporting ? [...rows.values()].filter((r) => r.open && r.asks).map((r) => r.id) : []);
 }
 
-// The sessions a host holds now; none until a host has said hello.
-export const open = (): Pick<Row, "id" | "working" | "prompted">[] =>
-  reporting ? [...rows.values()].filter((r) => r.open).map(({ id, working, prompted }) => ({ id, working, prompted })) : [];
+// The sessions a host holds now, each with how many agents run beside its turn; none until a host has said hello.
+export const open = (): (Pick<Row, "id" | "working" | "prompted"> & { agents: number })[] =>
+  reporting ? [...rows.values()].filter((r) => r.open).map(({ id, working, prompted }) => ({ id, working, prompted, agents: agents.get(id) ?? 0 })) : [];
 
 // Whether a host holds the session's process now.
 export const hosting =async (session: string): Promise<boolean> => (reporting ? Boolean(rows.get(session)?.open) : Boolean(await hosted.holds(session)));
@@ -158,6 +162,9 @@ async function upsert(tx: db.Db, s: State): Promise<Row> {
     s.cost ?? null, s.tokens ?? null, Date.now() / 1000])).rows[0];
 }
 
+// What the host said of the agents beside each turn, kept before the write that tells the listeners.
+const heardAgents = (states: State[]) => { for (const s of states) agents.set(s.id, s.open ? s.agents ?? 0 : 0); };
+
 async function upsertAll(tx: db.Db, states: State[]): Promise<Row[]> {
   const written: Row[] = [];
   for (const s of states) written.push(await upsert(tx, s));
@@ -176,6 +183,7 @@ function kept(written: Row[]) {
     const was = rows.get(r.id)?.working ?? false;
     if (was !== r.working) chats.moved(r.id);
     if (was && !r.working) ended.push(r.id);
+    if (!r.open) agents.delete(r.id);
     rows.set(r.id, r);
   }
   if (written.length) changed(written.map((r) => r.id), ended);
@@ -218,6 +226,7 @@ async function hello(ws: WebSocket, version: string | undefined, states: State[]
   // Those no host holds now ended while desk was away. Every host's, not this one's alone: when desk starts, each host
   // says hello on its own, and the others' sessions would show closed for a moment, as a turn's end.
   const held = new Set([...[...links.values()].flatMap((l) => [...l.holds]), ...(await hosted.sessions(true)).map((r) => r.id)]);
+  heardAgents(states);
   kept(await db.write(async (tx) => [...(await closeAll(tx, [...held])).rows, ...(await upsertAll(tx, states))]));
   if (!reporting) {
     await catchUp();
@@ -234,6 +243,7 @@ async function word(ws: WebSocket, s: State) {
   if (s.open) link?.holds.add(s.id);
   else link?.holds.delete(s.id);
   if (!s.open && elsewhere(ws, s.id)) return;
+  heardAgents([s]);
   kept([await db.write((tx) => upsert(tx, s))]);
 }
 

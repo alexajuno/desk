@@ -309,14 +309,15 @@ function chatsNow(all: Map<string, Issue>) {
   };
 }
 
-// The sessions with a turn running now, for the bar's Sessions item, each by the title the sidebar gives it, with when
-// the user last wrote to it, in seconds. The host closes an idle one within a couple of minutes (host.ts, IDLE_CLOSE), so
-// idle ones are not listed: "i find maybe this idle listing is redundant" (the user, 29 Nov); nor is one idle with a
-// background command, which its chat shows and which wakes it as it ends: "just let subagents and backgroud work in the
-// session they are" (the user, 29 Nov).
+// The sessions working now, for the bar's Sessions item, each by the title the sidebar gives it, with when the user last
+// wrote to it, in seconds: a turn runs, or a subagent or workflow it left in the background does, since it still works
+// ("there are sessions, i think they are running subagents yet they ain't listed", the user, 4 Dec). The host closes an
+// idle one within a couple of minutes (host.ts, IDLE_CLOSE), so idle ones are not listed: "i find maybe this idle
+// listing is redundant" (the user, 29 Nov); nor is one idle with only a background command or monitor, which may run
+// as long as the session lives, such as a dev server, and which its chat shows.
 function workingNow(all: Map<string, Issue>) {
   const bySession = new Map(held(all).map((h) => [h.session, h]));
-  return turns.open().filter((r) => r.working).map((r) => {
+  return turns.open().filter((r) => r.working || r.agents).map((r) => {
     const h = bySession.get(r.id);
     return { session: r.id, title: h?.issue?.title ?? (h?.chat ? chatTitle(h.chat) : sessions.titleOf(r.id)), issue: h?.issue?.slug ?? null,
       since: r.prompted };
