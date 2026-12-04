@@ -4,7 +4,9 @@
 // remove it. Ctrl+click opens it either way. Its address shows in a tooltip (ui/tooltip.ts), from content.ts's data-tip.
 import { Extension, getMarkRange } from "@tiptap/core";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
-import type { EditorView } from "@tiptap/pm/view";
+import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
+import { MENTION } from "../lib/desk";
+import { issues } from "../store/issues";
 import { go } from "../app/nav";
 import { unfoldTo } from "../ui/folds";
 
@@ -25,6 +27,11 @@ export function openLink(href: string, newTab = false) {
   else go(url.pathname + url.search + url.hash);
 }
 
+const titleOf = (id: string) => {
+  const slug = issues.slugOfId(id);
+  return (slug && issues.bySlug.get(slug)?.title) || id;
+};
+
 const linkAt = (view: EditorView, e: MouseEvent) => {
   const a = (e.target as Element).closest?.<HTMLAnchorElement>("a[href]");
   return a && view.dom.contains(a) ? a : null;
@@ -36,6 +43,19 @@ export const Links = Extension.create({
   addProseMirrorPlugins() {
     let opening: HTMLAnchorElement | null = null; // the link a press began on, opened if the press ends on it
     return [
+      new Plugin({
+        props: {
+          decorations(state) {
+            const found: Decoration[] = [];
+            state.doc.descendants((node, pos, parent) => {
+              if (!node.isText || parent?.type.spec.code || node.marks.some((m) => m.type.name === "link" || m.type.name === "code")) return;
+              for (const m of node.text!.matchAll(MENTION))
+                found.push(Decoration.inline(pos + m.index, pos + m.index + m[0].length, { nodeName: "a", href: `/issue/${m[0]}`, "data-tip": titleOf(m[0]) }));
+            });
+            return DecorationSet.create(state.doc, found);
+          },
+        },
+      }),
       new Plugin<boolean>({
         key: linkBar,
         state: {

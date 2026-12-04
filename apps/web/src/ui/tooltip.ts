@@ -1,3 +1,6 @@
+import { ID } from "../lib/desk";
+import { issues } from "../store/issues";
+
 // Linear's tooltip, in place of the browser's, for every element with a title (measured on linear.app, 2026-10-15),
 // as desk.js draws it. A title reads "Label  Keys": two spaces, then the keys, each drawn as a cap, and "then" between
 // the keys of a sequence, or "or" between two ways, as a word. A title of several lines draws a row per line, its
@@ -98,6 +101,13 @@ export function hideTip(fade = true) {
 export const tipShownFor = () => tipFor;
 
 export function installTooltips() {
+  document.addEventListener("mouseover", (e) => {
+    const a = (e.target as Element).closest?.<HTMLElement>("a[href^='/issue/']");
+    const id = a?.getAttribute("href")!.slice("/issue/".length) ?? "";
+    if (!a || a.dataset.tip || !ID.test(id)) return;
+    const slug = issues.slugOfId(id), title = slug && issues.bySlug.get(slug)?.title;
+    if (title) a.dataset.tip = title;
+  }, true);
   document.addEventListener("mouseover", (e) => {
     const el = (e.target as Element).closest?.(`[title], [data-tip], .group-toggle, ${SIDE_LINK}`) as HTMLElement | null ?? null;
     if (el === tipFor) return;

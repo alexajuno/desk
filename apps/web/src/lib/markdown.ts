@@ -2,22 +2,13 @@
 // another site opens in a new tab.
 import MarkdownIt from "markdown-it";
 import { toClipboard } from "../issues/actions";
-import { issues } from "../store/issues";
-import { ID, KEY } from "./desk";
+import { KEY } from "./desk";
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: false });
 
 md.linkify.add(`${KEY.toLowerCase()}-`, {
   validate: (text, pos) => (text.slice(pos - KEY.length - 1, pos) === `${KEY}-` ? /^\d+\b/.exec(text.slice(pos))?.[0].length ?? 0 : 0),
   normalize: (match) => { match.url = `/issue/${match.raw}`; },
-});
-
-document.addEventListener("mouseover", (e) => {
-  const a = (e.target as Element | null)?.closest?.("a[href]");
-  const id = a?.getAttribute("href")?.match(/^\/issue\/([^/?#]+)$/)?.[1];
-  if (!a || !id || !ID.test(id) || a.hasAttribute("title")) return;
-  const slug = issues.slugOfId(id), title = slug && issues.bySlug.get(slug)?.title;
-  if (title) a.setAttribute("title", title);
 });
 
 // A link an agent writes to desk on its own machine, http://localhost:8790/issue/x as desk's prompts give it: this

@@ -21,6 +21,7 @@ export const nameOf = (field: Field, value: string): string =>
 // Vietnamese titles match without their marks: "viec" finds "việc".
 export const KEY = "DESK";
 export const ID = new RegExp(`^${KEY}-(\\d+)$`, "i");
+export const MENTION = new RegExp(`\\b${KEY}-\\d+\\b`, "g");
 
 export const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").toLowerCase();
 
