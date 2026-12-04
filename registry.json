@@ -1,0 +1,38 @@
+{
+  "servers": [
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "dev.desk/penpot",
+        "title": "Penpot",
+        "description": "Draws and reads designs in Penpot, through its MCP",
+        "version": "1.0.0",
+        "websiteUrl": "https://help.penpot.app/mcp/",
+        "repository": { "url": "https://github.com/penpot/penpot", "source": "github" },
+        "remotes": [{ "type": "streamable-http", "url": "https://design.penpot.app/mcp/stream" }]
+      },
+      "_meta": { "dev.desk": { "extension": "penpot", "official": true } }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "dev.desk/drawio",
+        "title": "draw.io",
+        "description": "Draws diagrams live in draw.io, through its MCP",
+        "version": "1.0.0",
+        "websiteUrl": "https://www.drawio.com",
+        "repository": { "url": "https://github.com/lgazo/drawio-mcp-server", "source": "github" },
+        "packages": [
+          {
+            "registryType": "npm",
+            "identifier": "drawio-mcp-server",
+            "version": "2.6.0",
+            "transport": { "type": "streamable-http", "url": "http://127.0.0.1:{port}/mcp" }
+          }
+        ]
+      },
+      "_meta": { "dev.desk": { "extension": "drawio", "official": true } }
+    }
+  ],
+  "metadata": { "count": 2 }
+}

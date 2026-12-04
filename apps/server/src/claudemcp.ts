@@ -1,18 +1,21 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { DATA_DIR, HOME, TEST } from "./config.ts";
 import { sql } from "./db.ts";
 import { run, which } from "./proc.ts";
 
-export interface McpServer {
-  type: "http";
-  url: string;
-  headers?: Record<string, string>;
-}
+export type McpServer =
+  | { type: "http" | "sse"; url: string; headers?: Record<string, string> }
+  | { type: "stdio"; command: string; args?: string[]; env?: Record<string, string> };
 
 const DIR = TEST ? join(DATA_DIR, "claude") : process.env.CLAUDE_CONFIG_DIR;
 const FILE = join(DIR ?? HOME, ".claude.json");
+
+export const SHOWN = FILE.startsWith(`${HOME}/`) ? `~${FILE.slice(HOME.length)}` : FILE;
 
 export function servers(): Record<string, unknown> {
   if (!existsSync(FILE)) return {};
@@ -42,7 +45,7 @@ function serial<T>(f: () => Promise<T>): Promise<T> {
 }
 
 const key = (name: string) => `mcp ${name}`;
-const ownerOf = async (name: string) => (await sql().query<{ value: string }>("select value from meta where name = $1", [key(name)])).rows[0]?.value;
+export const ownerOf = async (name: string) => (await sql().query<{ value: string }>("select value from meta where name = $1", [key(name)])).rows[0]?.value;
 const own = (name: string, owner: string) =>
   sql().query("insert into meta values ($1, $2) on conflict (name) do update set value = excluded.value", [key(name), owner]);
 
@@ -62,3 +65,25 @@ export const drop = (name: string, owner: string) => serial(async () => {
   if (servers()[name] !== undefined) await claude(["remove", name]);
   await sql().query("delete from meta where name = $1", [key(name)]);
 });
+
+export async function owners(): Promise<Map<string, string>> {
+  const rows = (await sql().query<{ name: string; value: string }>("select name, value from meta where name like 'mcp %'")).rows;
+  return new Map(rows.map((r) => [r.name.slice(4), r.value]));
+}
+
+export async function tools(server: McpServer) {
+  if (server.type === "stdio") return null;
+  const client = new Client({ name: "desk", version: "1" });
+  const url = new URL(server.url), requestInit = { headers: server.headers };
+  try {
+    await client.connect(server.type === "sse" ? new SSEClientTransport(url, { requestInit }) : new StreamableHTTPClientTransport(url, { requestInit }), { timeout: 10_000 });
+    return (await client.listTools(undefined, { timeout: 10_000 })).tools.map((t) => ({ name: t.name, description: t.description ?? "" }));
+  } finally {
+    await client.close();
+  }
+}
+
+export function failed(error: unknown): string {
+  if ((error as { code?: unknown }).code === 401) return "It asks for a sign-in, which Claude Code makes and desk cannot: run /mcp in claude to sign in.";
+  return `desk could not list its tools: ${(error as Error).message}`;
+}

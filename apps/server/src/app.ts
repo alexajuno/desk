@@ -23,6 +23,7 @@ import * as pins from "./pins.ts";
 import * as reviews from "./reviews.ts";
 import * as comments from "./comments.ts";
 import * as extensions from "./extensions.ts";
+import * as registry from "./registry.ts";
 import * as hosted from "./hosted.ts";
 import { HttpError } from "./pages.ts";
 import * as searchlog from "./searchlog.ts";
@@ -770,6 +771,20 @@ export async function create(): Promise<FastifyInstance> {
     const body = req.body as unknown;
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError(422, "Send the settings by name, as {\"pool.floor\": \"3G\"}; null puts one back to its default.");
     return extensions.configure(req.params.name, body as Record<string, unknown>);
+  });
+  app.get("/api/registry", async (req: Req) => registry.search(req.query.q ?? ""));
+  app.get("/api/registry/server", async (req: Req) => registry.one(req.query.name ?? ""));
+  app.post("/api/registry/install", async (req: Req) => {
+    mustBeDesk(req);
+    const { name } = (req.body ?? {}) as unknown as { name?: unknown };
+    if (typeof name !== "string" || !name) throw new HttpError(422, "Send the server's name in its registry, as {\"name\": \"io.draw/mcp\"}.");
+    return registry.install(name);
+  });
+  app.get("/api/claude/servers", async () => registry.claudes());
+  app.get("/api/claude/servers/:name/tools", async (req: Req) => registry.toolsOf(req.params.name));
+  app.delete("/api/claude/servers/:name", async (req: Req) => {
+    mustBeDesk(req);
+    return registry.uninstall(req.params.name);
   });
   app.post("/api/commands/:id", async (req: Req) => {
     mustBeDesk(req);

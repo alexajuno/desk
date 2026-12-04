@@ -19,9 +19,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import * as claudemcp from "./claudemcp.ts";
+import * as registry from "./registry.ts";
 import { EXT, HOME, REPO, TEST } from "./config.ts";
 import { sql } from "./db.ts";
 import { HttpError } from "./httperror.ts";
@@ -49,6 +48,7 @@ export interface Property {
 interface Manifest {
   name: string;
   displayName?: string;
+  version?: string;
   description?: string;
   icon?: string;
   main?: string;
@@ -598,25 +598,14 @@ function servers(e: Extension) {
   });
 }
 
-async function listTools(s: McpHttpServerDefinition) {
-  const client = new Client({ name: "desk", version: "1" });
-  try {
-    await client.connect(new StreamableHTTPClientTransport(new URL(s.uri.toString()), { requestInit: { headers: s.headers } }), { timeout: 10_000 });
-    return (await client.listTools(undefined, { timeout: 10_000 })).tools.map((t) => ({ name: t.name, description: t.description ?? "" }));
-  } finally {
-    await client.close();
-  }
-}
-
 export async function tools(name: string) {
   if (!all.has(name)) throw new HttpError(404, `No extension named ${name}.`);
   const running = [...mcp].filter(([, p]) => p.owner === name && p.server);
   return Promise.all(running.map(async ([id, p]) => {
     try {
-      return { id, tools: await listTools(p.server!) };
+      return { id, tools: (await claudemcp.tools(toClaude(p.server!))) ?? [] };
     } catch (error) {
-      if ((error as { code?: unknown }).code === 401) return { id, error: "It asks for a sign-in, which Claude Code makes and desk cannot: run /mcp in claude to sign in." };
-      return { id, error: `desk could not list its tools: ${(error as Error).message}` };
+      return { id, error: claudemcp.failed(error) };
     }
   }));
 }
@@ -625,6 +614,7 @@ function page(e: Extension) {
   const m = e.manifest, icon = m.icon && join(e.dir, m.icon);
   return {
     name: e.name, displayName: m.displayName ?? e.name, description: m.description ?? "", on: e.running !== null,
+    version: m.version ?? null, registry: registry.ofExtension(e.name),
     icon: icon && icon.endsWith(".svg") && existsSync(icon) ? readFileSync(icon, "utf8") : null,
     file: settings.FILE.startsWith(`${HOME}/`) ? `~${settings.FILE.slice(HOME.length)}` : settings.FILE,
     settings: Object.entries(m.contributes?.configuration?.properties ?? {})
