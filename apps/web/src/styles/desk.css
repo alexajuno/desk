@@ -1566,6 +1566,24 @@ button.set-pick svg { color: var(--text-3); }
 .ext-code { flex-basis: 100%; min-width: 0; box-sizing: border-box; padding: 9px 12px; border-radius: 8px; background: var(--bg-raised);
             font: 12px/18px var(--mono); color: var(--text-2); overflow-wrap: anywhere; }
 .ext-code.fallback { color: var(--text-3); }
+.ext-search { position: relative; display: block; margin: 0 10px 4px; }
+.ext-search > svg { position: absolute; left: 10px; top: 8px; color: var(--text-3); pointer-events: none; }
+.ext-search input[type=text] { padding-left: 32px; }
+.ext-section h3 { display: flex; align-items: baseline; gap: 12px; min-width: 0; margin: 14px 18px 6px; white-space: nowrap; font: 500 var(--font-size-xs)/16px var(--font); color: var(--text-3); }
+.ext-section h3 span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 450; color: var(--text-4); }
+.ext-slot.wide .item.ext-row { padding-right: 84px; }
+.ext-installed { font-size: var(--font-size-xs); color: var(--text-4); }
+.ext-empty { margin: 4px 18px; font-size: var(--font-size-xs); color: var(--text-4); }
+.ext-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.ext-head .ext-tile { width: 40px; height: 40px; }
+.ext-head .ext-tile svg { width: 20px; height: 20px; }
+.ext-head-name { font: 500 var(--font-size-sm)/18px var(--font); color: var(--text-1); }
+.ext-head-line { display: flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; font: 450 var(--font-size-xs)/16px var(--font); color: var(--text-3); }
+.ext-head-line svg { flex: none; width: 14px; height: 14px; color: var(--accent-text); }
+.ext-mono, .ext-link { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-xs); line-height: 16px; }
+.ext-mono { font-family: var(--mono); color: var(--text-1); }
+.ext-link { color: var(--text-3); text-decoration: none; }
+.ext-link:hover { color: var(--text-1); }
 @media (max-width: 769px) {
   .ext-split { grid-template-columns: minmax(0, 1fr); }
   .ext-split.picked .ext-list, .ext-split:not(.picked) .ext-open { display: none; }
