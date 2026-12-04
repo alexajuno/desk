@@ -1,0 +1,36 @@
+{
+  "name": "penpot",
+  "displayName": "Penpot",
+  "description": "Draws and reads designs in Penpot, through its MCP",
+  "version": "1.0.0",
+  "type": "module",
+  "icon": "icon.svg",
+  "main": "./extension.ts",
+  "contributes": {
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "penpot",
+        "label": "Penpot"
+      }
+    ],
+    "configuration": {
+      "title": "Penpot",
+      "properties": {
+        "penpot.address": {
+          "type": "string",
+          "default": "https://design.penpot.app",
+          "pattern": "^https?://[^/?#]+/?$",
+          "patternErrorMessage": "a Penpot address, such as https://design.penpot.app",
+          "description": "Address of your Penpot, design.penpot.app or your own",
+          "order": 1
+        },
+        "penpot.tokenCommand": {
+          "type": "string",
+          "default": "",
+          "description": "A command that prints your MCP key, from Your account, Integrations, MCP Server in Penpot, such as pass show penpot/mcp-key. With none, Claude Code asks you to sign in to Penpot, and the bar shows no tabs",
+          "order": 2
+        }
+      }
+    }
+  }
+}
