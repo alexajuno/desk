@@ -693,7 +693,7 @@ a.nav-label { text-decoration: none; } a.nav-label:hover, a.nav-label.here { col
 .item:hover, .item.focus { background: var(--bg-raised); }
 .item .title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item .icon, .prop .icon { display: inline-flex; align-items: center; justify-content: center; }
-.item .icon { width: 22px; height: 22px; margin: 0 -3px; border-radius: 4px; cursor: pointer; }
+.item .icon { flex: none; width: 22px; height: 22px; margin: 0 -3px; border-radius: 4px; cursor: pointer; }
 .item .icon:hover { background: var(--bg-active); }
 .item .spacer { flex: 1; }
 /* A waiting issue's row says who it waits on, and for how long: the list to chase */
@@ -1507,8 +1507,8 @@ button.set-pick svg { color: var(--text-3); }
             box-shadow: inset 0 0 0 0.5px var(--border-3); font-size: var(--font-size-xs); color: var(--text-2); white-space: nowrap; }
 .due-chip .glyph { width: 14px; height: 14px; color: var(--text-3); }
 /* Linear's labels on a row (issues/Tree.tsx, LabelChips): the due chip's pill, a dot in one of Linear's label colours,
-   which it keeps in both light and dark. They shrink before the title does, and hide when the row is too narrow. */
-.row-labels { display: inline-flex; gap: 6px; min-width: 0; overflow: hidden; flex: 0 1 auto; }
+   which it keeps in both light and dark. They hide when the row is too narrow. */
+.row-labels { display: inline-flex; gap: 6px; flex: none; }
 .label-chip { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px 0 7px; border-radius: 9999px; flex: none;
               box-shadow: inset 0 0 0 0.5px var(--border-3); font-size: var(--font-size-xs); color: var(--text-2); white-space: nowrap; cursor: default; }
 .label-chip { max-width: 200px; } .label-chip > span:last-child { overflow: hidden; text-overflow: ellipsis; }
