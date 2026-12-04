@@ -1,0 +1,64 @@
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { DATA_DIR, HOME, TEST } from "./config.ts";
+import { sql } from "./db.ts";
+import { run, which } from "./proc.ts";
+
+export interface McpServer {
+  type: "http";
+  url: string;
+  headers?: Record<string, string>;
+}
+
+const DIR = TEST ? join(DATA_DIR, "claude") : process.env.CLAUDE_CONFIG_DIR;
+const FILE = join(DIR ?? HOME, ".claude.json");
+
+export function servers(): Record<string, unknown> {
+  if (!existsSync(FILE)) return {};
+  return (JSON.parse(readFileSync(FILE, "utf8")).mcpServers ?? {}) as Record<string, unknown>;
+}
+
+function env() {
+  const e: NodeJS.ProcessEnv = {};
+  for (const [k, v] of Object.entries(process.env)) if (!k.startsWith("CLAUDE")) e[k] = v;
+  if (DIR) e.CLAUDE_CONFIG_DIR = DIR;
+  return e;
+}
+
+async function claude(args: string[], input?: string) {
+  const bin = which("claude");
+  if (!bin) throw new Error("no claude on desk's PATH");
+  if (DIR) mkdirSync(DIR, { recursive: true });
+  const r = await run([bin, "mcp", ...args, "-s", "user"], { env: env(), input, timeout: 30 });
+  if (r.code) throw new Error(`claude mcp ${args[0]} ${args[1]}: ${(r.stderr || r.stdout).trim()}`);
+}
+
+let queue: Promise<unknown> = Promise.resolve();
+function serial<T>(f: () => Promise<T>): Promise<T> {
+  const next = queue.then(f);
+  queue = next.catch(() => {});
+  return next;
+}
+
+const key = (name: string) => `mcp ${name}`;
+const ownerOf = async (name: string) => (await sql().query<{ value: string }>("select value from meta where name = $1", [key(name)])).rows[0]?.value;
+const own = (name: string, owner: string) =>
+  sql().query("insert into meta values ($1, $2) on conflict (name) do update set value = excluded.value", [key(name), owner]);
+
+export const put = (name: string, server: McpServer, owner: string) => serial(async () => {
+  const now = servers()[name];
+  if (isDeepStrictEqual(now, server)) return void (await own(name, owner));
+  if (now !== undefined) {
+    if ((await ownerOf(name)) !== owner) throw new Error(`Claude Code already has an MCP server named ${name} that desk did not add for ${owner}, so desk left it as it is.`);
+    await claude(["remove", name]);
+  }
+  await claude(["add-json", name, "-"], JSON.stringify(server));
+  await own(name, owner);
+});
+
+export const drop = (name: string, owner: string) => serial(async () => {
+  if ((await ownerOf(name)) !== owner) return;
+  if (servers()[name] !== undefined) await claude(["remove", name]);
+  await sql().query("delete from meta where name = $1", [key(name)]);
+});

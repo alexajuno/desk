@@ -2,8 +2,8 @@
 // imports it, which extensions.ts names in this module's address (its resolve hook), so that what it makes is its own.
 import { api } from "./extensions.ts";
 
-export const { window, commands, workspace } = api(new URL(import.meta.url).searchParams.get("extension") ?? "");
+export const { window, commands, workspace, lm } = api(new URL(import.meta.url).searchParams.get("extension") ?? "");
 export {
-  Disposable, ExtensionMode, QuickPickItemKind, StatusBarAlignment, StatusBarItem, ThemeColor,
-  type ExtensionContext, type Memento, type QuickPickItem,
+  Disposable, EventEmitter, ExtensionMode, McpHttpServerDefinition, QuickPickItemKind, StatusBarAlignment, StatusBarItem, ThemeColor, Uri,
+  type Event, type ExtensionContext, type McpServerDefinitionProvider, type Memento, type QuickPickItem,
 } from "./extensions.ts";

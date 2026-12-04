@@ -19,6 +19,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import * as claudemcp from "./claudemcp.ts";
 import { EXT, HOME, REPO, TEST } from "./config.ts";
 import { sql } from "./db.ts";
 import { HttpError } from "./httperror.ts";
@@ -52,6 +53,7 @@ interface Manifest {
   contributes?: {
     configuration?: { title?: string; properties?: Record<string, Property> };
     commands?: { command: string; title: string; category?: string }[];
+    mcpServerDefinitionProviders?: { id: string; label: string }[];
   };
 }
 
@@ -86,6 +88,56 @@ export class ThemeColor {
   constructor(id: string) {
     this.id = id;
   }
+}
+
+export type Event<T> = (listener: (e: T) => unknown) => Disposable;
+
+export class EventEmitter<T = void> {
+  #listeners = new Set<(e: T) => unknown>();
+  readonly event: Event<T> = (listener) => {
+    this.#listeners.add(listener);
+    return new Disposable(() => this.#listeners.delete(listener));
+  };
+  fire(e: T) {
+    for (const l of this.#listeners) l(e);
+  }
+  dispose() {
+    this.#listeners.clear();
+  }
+}
+
+export class Uri {
+  readonly #value: string;
+  private constructor(value: string) {
+    this.#value = value;
+  }
+  static parse(value: string) {
+    return new Uri(new URL(value).href);
+  }
+  toString() {
+    return this.#value;
+  }
+}
+
+export class McpHttpServerDefinition {
+  label: string;
+  uri: Uri;
+  headers: Record<string, string>;
+  version?: string;
+  constructor(label: string, uri: Uri, headers: Record<string, string> = {}, version?: string) {
+    this.label = label;
+    this.uri = uri;
+    this.headers = headers;
+    this.version = version;
+  }
+}
+
+type Maybe<T> = T | undefined | Promise<T | undefined>;
+
+export interface McpServerDefinitionProvider {
+  onDidChangeMcpServerDefinitions?: Event<void>;
+  provideMcpServerDefinitions(): Maybe<McpHttpServerDefinition[]>;
+  resolveMcpServerDefinition?(server: McpHttpServerDefinition): Maybe<McpHttpServerDefinition>;
 }
 
 export const StatusBarAlignment = { Left: 1, Right: 2 } as const;
@@ -165,6 +217,32 @@ export class StatusBarItem {
 const shown = new Set<StatusBarItem>();
 const commands = new Map<string, { owner: string; run: (...args: unknown[]) => unknown }>();
 const configListeners = new Set<{ owner: string; listener: (e: { affectsConfiguration(section: string): boolean }) => unknown }>();
+
+interface Provided {
+  owner: string;
+  provider: McpServerDefinitionProvider;
+  server: McpHttpServerDefinition | null;
+  error: string | null;
+}
+const mcp = new Map<string, Provided>();
+
+const toClaude = (s: McpHttpServerDefinition): claudemcp.McpServer =>
+  ({ type: "http", url: s.uri.toString(), ...(Object.keys(s.headers).length ? { headers: s.headers } : {}) });
+
+async function provide(id: string, p: Provided) {
+  try {
+    let server: McpHttpServerDefinition | undefined = ((await p.provider.provideMcpServerDefinitions()) ?? [])[0];
+    if (server && p.provider.resolveMcpServerDefinition) server = await p.provider.resolveMcpServerDefinition(server);
+    if (mcp.get(id) !== p) return;
+    p.server = server ?? null;
+    if (server) await claudemcp.put(id, toClaude(server), p.owner);
+    else await claudemcp.drop(id, p.owner);
+    p.error = null;
+  } catch (error) {
+    p.error = (error as Error).message;
+    console.error(`desk: ${p.owner}'s MCP server ${id}`, error);
+  }
+}
 
 // --- the window's part, sent to the apps -------------------------------------------------------------------------------
 
@@ -376,6 +454,22 @@ export function api(owner: string) {
         const command = commands.get(id);
         if (!command) throw new Error(`command '${id}' not found`);
         return (await command.run(...args)) as T;
+      },
+    },
+    lm: {
+      registerMcpServerDefinitionProvider(id: string, provider: McpServerDefinitionProvider) {
+        if (!all.get(owner)?.manifest.contributes?.mcpServerDefinitionProviders?.some((p) => p.id === id))
+          throw new Error(`${owner} does not contribute the MCP server definition provider ${id} in its package.json`);
+        if (mcp.has(id)) throw new Error(`MCP server definition provider '${id}' already exists`);
+        const p: Provided = { owner, provider, server: null, error: null };
+        mcp.set(id, p);
+        const changed = provider.onDidChangeMcpServerDefinitions?.(() => void provide(id, p));
+        void provide(id, p);
+        return new Disposable(() => {
+          changed?.dispose();
+          if (mcp.get(id) === p) mcp.delete(id);
+          return claudemcp.drop(id, owner);
+        });
       },
     },
     workspace: {
