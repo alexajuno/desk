@@ -84,7 +84,7 @@ export class Teammates {
   get rows(): MateRow[] {
     if (!this.list.length) return [];
     const idle = this.list.filter((m) => !m.working);
-    if (this.hidden && this.selected === null && !this.idleOpen) return [{ kind: "fold", count: idle.length }];
+    if (this.hidden && !this.idleOpen && (this.selected === null || this.selected === FOLD)) return [{ kind: "fold", count: idle.length }];
     const kept = new Set((this.idleOpen ? idle : idle.slice(0, IDLE_SHOWN)).map((m) => m.name));
     const rows: MateRow[] = this.list.filter((m) => m.working || kept.has(m.name)).map((mate) => ({ kind: "mate", mate }));
     const folded = idle.length - kept.size;
