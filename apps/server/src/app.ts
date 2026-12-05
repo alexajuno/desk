@@ -50,7 +50,7 @@ type Req = FastifyRequest<{ Params: Record<string, string>; Querystring: Record<
 // turn, such as a session dropping its own issue as a duplicate mid-turn, and closes once idle. Not awaited:
 // told inside the write, and the host answers once the process ends, 15 s at most.
 store.onClose((slugs) => {
-  for (const chat of slugs.flatMap(chats.allOfIssue)) {
+  for (const chat of slugs.flatMap(chats.everyOfIssue)) {
     void (async () => {
       const row = await hosted.holds(chat.session);
       if (row && !row.working) await hosted.close(row.id);

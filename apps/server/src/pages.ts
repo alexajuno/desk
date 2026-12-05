@@ -121,7 +121,7 @@ interface Held { session: string; issue: Issue | null; chat: chats.Chat | null }
 function held(all: Map<string, Issue>): Held[] {
   const found: Held[] = [], had = new Set<string>();
   for (const chat of chats.agentChats()) {
-    if (!chat.session || had.has(chat.session)) continue;
+    if (!chat.session || chat.lead || had.has(chat.session)) continue;
     had.add(chat.session);
     const issue = (chat.issue && all.get(chat.issue)) || null;
     if (chat.deleted && !(issue && chats.AT_WORK.has(issue.state))) continue;

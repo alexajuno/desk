@@ -65,6 +65,9 @@ interface Meta {
   agent: string | null; // the agent a chat is with
   bare: boolean; // a Chat: no agent, and no issue to file (chats.ts)
   picked: boolean; // a new chat's folder, picked in its composer (chats.ts, startIn)
+  lead: string | null;
+  lead_issue: string | null;
+  teammate: string | null;
   runs: Runs; // the model and effort, for the composer's chip
   usage: ReturnType<typeof models.outright>; // the context, the 5 hours and the week, shown outright in the composer
 }
@@ -86,7 +89,8 @@ export async function meta(id: string, applied: Applied | null = null): Promise<
   const chat = chats.agentChatOf(id);
   const all = await store.shown();
   // The chat's own issue: the first issue naming the session took a done issue a chat had left for its next (29 Oct).
-  const issue = (chat?.issue && all.get(chat.issue)) || null;
+  const lead = chat?.lead ? chats.all().get(chat.lead) ?? null : null;
+  const issue = (!chat?.lead && chat?.issue && all.get(chat.issue)) || null;
   const row = await agents.shownRow(id);
   // A chat the host runs is where desk last started it: a listing from before its composer picked a folder still names
   // the old one (26 Oct). A process of the user's own, such as one resumed in a terminal, is where it runs.
@@ -99,6 +103,7 @@ export async function meta(id: string, applied: Applied | null = null): Promise<
     // the user's own title.
     title: issue?.title || chat?.named || (chat?.bare ? chatTitleOf(id) : "") || (chat && chat.title !== "New chat" ? chat.title : "") || titleOf(id) || "New session",
     issue: issue ? { slug: issue.slug, title: issue.title, state: issue.state } : null,
+    lead: lead?.session ?? null, lead_issue: chat?.lead ? lead?.issue ?? chat.issue ?? null : null, teammate: chat?.teammate ?? null,
     runs: await runsOf(id, applied),
     usage: models.outright(id),
   };

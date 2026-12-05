@@ -247,7 +247,7 @@ export function state(live: agents.Row): string {
 async function issuesBySession(): Promise<Map<string, Issue>> {
   const everything = await store.loadAll();
   const found = new Map<string, Issue>();
-  for (const chat of chats.agentChats()) if (chat.issue && everything.has(chat.issue)) found.set(chat.session, everything.get(chat.issue)!);
+  for (const chat of chats.agentChats()) if (chat.issue && !chat.lead && everything.has(chat.issue)) found.set(chat.session, everything.get(chat.issue)!);
   return found;
 }
 
@@ -262,7 +262,7 @@ export const index = () => sessiontext.readIn([...refresh().values()]);
 export async function rows(query = "") {
   const t = refresh(), issues = await issuesBySession(), live = await agents.live();
   const desks = new Map(chats.agentChats().map((c) => [c.session, c]));
-  const deleted = new Set(chats.agentChats().filter((c) => c.deleted).map((c) => c.session)); // out of sight (chats.ts, remove)
+  const deleted = new Set(chats.agentChats().filter((c) => c.deleted || c.lead).map((c) => c.session)); // out of sight (chats.ts, remove)
   const run = (row: TableRow) => row.kind === "script" || row.kind === "background" || /^\/tmp(\/|$)/.test(row.cwd ?? "");
   let found: { id: string; title: string; folder: string; moved: Date; created: Date; state: string; busy: boolean; issue: Issue | null;
     agent: string | null; automation: string | null }[] = [];

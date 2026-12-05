@@ -45,6 +45,8 @@ export interface Chat {
   unsubscribed?: string[]; // those of its threads whose new messages wait rather than wake it (setSubscribed)
   seen?: number; // when the user last opened it, in seconds; the sidebar's Chats sat in this order until 17 Nov. Until 19 Oct the Inbox's read, which its table keeps since (inbox.ts)
   deleted?: string; // when the user deleted it (remove)
+  lead?: string;
+  teammate?: string;
 }
 
 export class NoChat extends Error {}
@@ -85,7 +87,7 @@ function chatsByIssue(): Map<string, Chat> {
   if (byIssue) return byIssue;
   const made = new Map<string, Chat>();
   for (const chat of all().values()) {
-    if (!chat.issue || !KINDS.has(chat.kind ?? "")) continue;
+    if (!chat.issue || chat.lead || !KINDS.has(chat.kind ?? "")) continue;
     const had = made.get(chat.issue);
     if (!had || had.created < chat.created) made.set(chat.issue, chat);
   }
@@ -96,7 +98,9 @@ function chatsByIssue(): Map<string, Chat> {
 export const sessionOfIssue = (slug: string): string | null => chatsByIssue().get(slug)?.session ?? null;
 
 // Every desk chat that works the issue, the newest and the ones before it.
-export const allOfIssue = (slug: string): Chat[] => [...all().values()].filter((c) => c.issue === slug && KINDS.has(c.kind ?? ""));
+export const allOfIssue = (slug: string): Chat[] => [...all().values()].filter((c) => c.issue === slug && !c.lead && KINDS.has(c.kind ?? ""));
+
+export const everyOfIssue = (slug: string): Chat[] => [...all().values()].filter((c) => c.issue === slug && KINDS.has(c.kind ?? ""));
 
 // The issue the session's chat works, or null.
 export const issueOfSession = (session: string | null | undefined): string | null => (session ? ofSession(session)?.issue ?? null : null);
@@ -137,7 +141,7 @@ const now = () => store.now();
 
 // --- the table -------------------------------------------------------------------------------------------------------
 
-const COLUMNS = ["id", "kind", "title", "created", "updated", "session", "issue", "folder", "cwd", "agent", "bare", "named", "from", "automation", "threads", "unsubscribed", "seen", "deleted"] as const;
+const COLUMNS = ["id", "kind", "title", "created", "updated", "session", "issue", "folder", "cwd", "agent", "bare", "named", "from", "automation", "threads", "unsubscribed", "seen", "deleted", "lead", "teammate"] as const;
 
 const UPSERT = `insert into chats (${COLUMNS.map((c) => `"${c}"`).join(", ")})
   values (${COLUMNS.map((_, n) => `$${n + 1}`).join(", ")})
@@ -203,7 +207,7 @@ export async function bind(chat: Chat, i: Issue) {
   chat.issue = i.slug;
   delete chat.deleted; // a chat at work is in sight
   chat.folder = chat.cwd = i.folder ? resolve(agents.workdir(i)) : was;
-  const earlier = [...all().values()].filter((c) => c.id !== chat.id && c.issue === i.slug);
+  const earlier = [...all().values()].filter((c) => c.id !== chat.id && !c.lead && c.issue === i.slug);
   const before = earlier.flatMap((c) => c.threads ?? []), off = earlier.flatMap((c) => c.unsubscribed ?? []);
   if (before.length) chat.threads = [...new Set([...(chat.threads ?? []), ...before])];
   if (off.length) chat.unsubscribed = [...new Set([...(chat.unsubscribed ?? []), ...off])];

@@ -350,6 +350,8 @@ create trigger ${table}_changed after update on ${table} when ${columns.map((c) 
 const ADDED: [table: string, column: string, kind: string][] = [
   ["chats", "noted", "double precision"],
   ["chats", "labels", "json"],
+  ["chats", "lead", "text"],
+  ["chats", "teammate", "text"],
   ["issues", "labels", "json"],
   ["issues", "num", "integer"],
   ["steps", "active", "text"],
