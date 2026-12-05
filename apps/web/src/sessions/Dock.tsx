@@ -455,9 +455,9 @@ const ContextFold = observer(function ContextFold({ page }: { page: IssuePageDat
   return (
     <div className={`steps context${open ? " open" : ""}`}>
       <button className="steps-head" type="button" onClick={() => setOpen(!open)}>
-        <svg className="steps-caret" width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M3 1.5l4 3.5-4 3.5z" /></svg>
         <span className="context-name">Context</span>
         {!open && <span className="context-first">{first}</span>}
+        {CHEVRON}
       </button>
       {open && <div className="reply body context-body" dangerouslySetInnerHTML={{ __html: html }} />}
     </div>
@@ -799,9 +799,9 @@ const Steps = observer(function Steps({ s, items, running, live: isLive, details
   return (
     <div className={`steps${open ? " open" : ""}${isLive ? " live" : ""}`}>
       <button className="steps-head" type="button" onClick={() => setOpen(!open)}>
-        <svg className="steps-caret" width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M3 1.5l4 3.5-4 3.5z" /></svg>
         <span>{summed([...items, ...running]) || "Working"}</span>
         {failed && <span className="steps-failed">a step failed</span>}
+        {CHEVRON}
       </button>
       {!open && isLive && (now || pendingTool) && (
         <p className="steps-now">{now ? (now.kind === "thinking" ? "Thinking" : now.name ?? "Tool") : `${pendingTool!.name} ${pendingTool!.summary ?? ""}`}</p>
@@ -907,7 +907,6 @@ function ThoughtRow({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
   return (
     <div className={`thought-row${open ? " open" : ""}`} onClick={() => { if (!window.getSelection()?.toString()) setOpen(!open); }}>
-      <span className="thought-mark" aria-hidden="true" />
       <div className="thought-body">{text.trim()}</div>
     </div>
   );
@@ -1045,8 +1044,8 @@ function AgentNote({ s, note }: { s: LiveSession; note: Item }) {
   return (
     <div className={`steps agent-note${open ? " open" : ""}`}>
       <button className="steps-head" type="button" onClick={() => setOpen(!open)}>
-        <svg className="steps-caret" width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M3 1.5l4 3.5-4 3.5z" /></svg>
         <span>{note.text}</span>
+        {CHEVRON}
       </button>
       {open && <AgentSteps s={s} tool={note.id!} />}
     </div>

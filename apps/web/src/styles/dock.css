@@ -501,16 +501,17 @@ li.chat-nav-compact::before, li.chat-nav-compact::after { content: ""; flex: 1; 
 .context .steps-head { width: 100%; }
 .context-name { flex: none; font-weight: 500; color: var(--text-2); }
 .context-first { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.context-body.reply.body { margin: 6px 0 0 20px; font-size: var(--font-size-md); line-height: 22px; color: var(--text-2); }
-.steps-head { height: auto; min-height: 26px; max-width: 100%; padding: 3px 8px 3px 2px; gap: 6px; border-radius: 6px; background: transparent;
+.context-body.reply.body { margin: 6px 0 0 6px; font-size: var(--font-size-md); line-height: 22px; color: var(--text-2); }
+.steps-head { height: auto; min-height: 26px; max-width: 100%; padding: 3px 6px; gap: 4px; border-radius: 6px; background: transparent;
               font: 450 var(--font-size-sm)/20px var(--font); color: var(--text-3); white-space: normal; text-align: left; }
 .steps-head:hover { background: var(--btn-ghost-hover); color: var(--text-2); }
 .steps-caret { flex: none; transition: transform 0.15s ease; }
-.steps.open .steps-caret { transform: rotate(90deg); }
+.steps-head .chev { flex: none; transition: transform 0.15s ease; }
+.steps.open > .steps-head .chev { transform: rotate(90deg); }
 .steps-failed { color: var(--state-waiting); }
-.steps-now { width: fit-content; max-width: calc(100% - 20px); margin: 0 0 0 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-xs); color: var(--text-4);
+.steps-now { width: fit-content; max-width: calc(100% - 6px); margin: 0 0 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-xs); color: var(--text-4);
              animation: dock-fade 0.2s ease; }
-.steps-list { display: flex; flex-direction: column; gap: 1px; margin: 4px 0 0 7px; padding-left: 10px; border-left: 1px solid var(--border-2);
+.steps-list { display: flex; flex-direction: column; gap: 1px; margin: 4px 0 0 6px; padding-left: 10px; border-left: 1px solid var(--border-2);
               animation: dock-fade 0.15s ease; }
 /* a step still running is "busy", not "running", which is the foot's box below: a busy step still being written is a bare
    p drawn as a step's line, and one waiting on its result is a div holding a .step-line of its own */
@@ -552,9 +553,8 @@ button.cmd-more:hover { background: none; color: var(--text-2); }
 .edit table.diff .diff-no { cursor: auto; }
 .edit-skip td { color: var(--text-4); }
 .edit-left { margin: 0; color: var(--text-4); }
-.thought-row { display: flex; gap: 10px; margin: 8px 0; padding: 0 6px; font-size: var(--font-size-sm); line-height: 20px; color: var(--text-2); cursor: pointer; }
-.thought-mark { flex: none; width: 5px; height: 5px; margin-top: 7.5px; border-radius: 50%; background: var(--text-4); }
-.thought-row:hover .thought-mark { background: var(--text-3); }
+.thought-row { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--border-1); border-radius: 12px; font-size: var(--font-size-sm); line-height: 20px; color: var(--text-2); cursor: pointer; }
+.thought-row:hover { border-color: var(--border-2); }
 .thought-body { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .thought-row.open .thought-body { display: block; overflow: visible; }
 .thought-text { margin: 2px 0 4px; padding: 0 6px; white-space: pre-wrap; font-size: var(--font-size-xs); line-height: 1.5; color: var(--text-3); }
