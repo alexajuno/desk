@@ -44,6 +44,8 @@ export interface Item {
   sends?: string[]; // the other messages sent while a turn ran that Claude Code read with this one, as one, by their uuids
   came?: Came;
   patch?: Patch; // an edit's result: the lines it changed, which the chat draws under the call
+  from?: string;
+  kind?: string;
 }
 
 // An edit's lines, as changes.ts holds a file's: left is how many lines past them the chat is not sent.
@@ -453,12 +455,30 @@ function notice(text: string): Item | null {
 
 const noted = (key: string, note: Item): Item[] => (note.text ? [{ ...note, key }] : []);
 
+const MATE = /^(?:(the lead)|teammate ([a-z0-9-]{1,30})( finished)?)$/;
+
+export interface Mate {
+  from: string;
+  kind: "finished" | "message";
+  text: string;
+}
+
+export function mateOf(content: string): Mate | null {
+  const push = PUSH.exec(content);
+  const who = push && MATE.exec(push[1]);
+  if (!push || !who) return null;
+  const text = content.slice(push[0].length).replace(/^\n/, "").replace(/\n<\/desk-push>\s*$/, "");
+  return { from: who[1] ? "lead" : who[2], kind: who[3] ? "finished" : "message", text };
+}
+
 // A script's message (PUSH), sent at once or while a turn ran: an automation's run as the card of what came in, any
 // other as who sent it. Null for anything else. Until 15 Nov one sent while a turn ran was drawn as the user's message,
 // its <desk-push> tag and all.
 function pushed(key: string, content: string, at: number): Item[] | null {
   const push = PUSH.exec(content);
   if (!push) return null;
+  const mate = mateOf(content);
+  if (mate) return [{ t: "mate", key, ...mate }];
   const run = runCame(content, at);
   return [run ? { t: "came", key: `${key}:came`, came: run, at } : { t: "note", key, text: `Sent by ${push[1]}` }];
 }
@@ -658,6 +678,45 @@ function prompt(e: Entry): boolean {
   if (e.type !== "user" || e.isSidechain || e.isMeta || e.isCompactSummary) return false;
   const content = e.message?.content;
   return typeof content === "string" || (Array.isArray(content) && !content.some((b: Entry) => b.type === "tool_result"));
+}
+
+export interface Turn {
+  began: number | null;
+  steps: number;
+  step: string | null;
+  text: string | null;
+}
+
+const TAIL = 128 * 1024;
+const tails = new Map<string, [string, number, Turn | null]>();
+
+export function turnIn(entries: Entry[]): Turn | null {
+  let start = -1;
+  entries.forEach((e, n) => {
+    if (prompt(e)) start = n;
+  });
+  if (start < 0) return null;
+  const items = entries.slice(start + 1).flatMap(itemsOf);
+  const tools = items.filter((i) => i.t === "tool");
+  const last = tools.at(-1);
+  const text = items.filter((i) => i.t === "text").at(-1)?.text?.trim();
+  return { began: Date.parse(entries[start].timestamp ?? "") || null, steps: tools.length,
+    step: last ? cut(`${last.name} ${last.summary ?? ""}`.trim(), 100) : null, text: text || null };
+}
+
+export function turnOf(session: string): Turn | null {
+  const path = pathOf(session);
+  if (!path) return null;
+  const size = statSync(path).size, known = tails.get(session);
+  if (known && known[0] === path && known[1] === size) return known[2];
+  let found: Turn | null = null;
+  for (let window = TAIL; ; window *= 4) {
+    const from = Math.max(0, size - window);
+    found = turnIn(read(path, from)[0]);
+    if (found || from === 0) break;
+  }
+  tails.set(session, [path, size, found]);
+  return found;
 }
 
 // The entries of the conversation as it stands. A session resumed at an earlier entry, as for an edited message
