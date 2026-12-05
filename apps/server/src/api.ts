@@ -16,6 +16,7 @@
 //     GET    /api/sessions/<id>/comments        the threads on its diff lines, each with its comments (comments.ts)
 //     POST   /api/sessions/<id>/comments/<thread>   the session's answer on a thread: body, and resolve with fixed_in once
 //                                                  a commit fixed it
+//     POST   /api/issues/<slug>/chat    hand work on to its chat: message, from, and model for a chat this call starts
 //     POST   /api/issues/<slug>/start   start its own session in the background
 //     POST   /api/issues/<slug>/test    a test desk for its branch, {"branch": ...}: its address, or its place in line
 //                                       (pool.ts); 8790 keeps running main
@@ -383,6 +384,8 @@ export function routes(app: FastifyInstance) {
     if (!message) throw new HttpError(422, "message is required: what the issue's chat should know and do", [{ type: "missing", loc: ["body", "message"], msg: "Field required", input: req.body ?? null }]);
     if (!["backlog", "running", "waiting"].includes(i.state))
       throw new HttpError(409, `${slug} is ${i.state}; only an issue in the backlog, in progress or waiting takes work.`);
+    const model = str(body.model).trim();
+    if (model && !/^[\w.\[\]-]{1,80}$/.test(model)) throw new HttpError(422, "model is a model's name, such as sonnet or opus");
     const sender = from ? chats.found(from) : null; // by its id, or its session's, $CLAUDE_CODE_SESSION_ID
     if (from && !sender) throw new HttpError(404, `No such chat: ${from}`);
     if (sender?.issue === slug) throw new HttpError(409, `${from} works ${slug} itself: carry on there.`);
@@ -390,7 +393,7 @@ export function routes(app: FastifyInstance) {
       throw new HttpError(422, "Set the issue's folder first (PATCH folder; find it with /api/folders?q=<name>).");
     let handed;
     try {
-      handed = await chats.handOn(i, message, sender);
+      handed = await chats.handOn(i, message, sender, model ? { model } : {});
     } catch (error) {
       throw new HttpError(502, `The message did not reach ${slug}'s chat: ${(error as Error).message}`);
     }

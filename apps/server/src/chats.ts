@@ -249,17 +249,18 @@ const newId = () => `chat-${randomBytes(4).toString("hex")}`;
 // of Start, 5.6 s after the first, gave an issue two chats, which wrote over each other's steps.
 const starting = new Map<string, Promise<Chat>>();
 
-export function onIssue(i: Issue, message: string, more: Partial<Chat> = {}): Promise<Chat> {
+export function onIssue(i: Issue, message: string, more: Partial<Chat> = {}, pick: models.Pick = {}): Promise<Chat> {
   const going = starting.get(i.slug);
   if (going) return going;
-  const start = startOnIssue(i, message, more).finally(() => starting.delete(i.slug));
+  const start = startOnIssue(i, message, more, pick).finally(() => starting.delete(i.slug));
   starting.set(i.slug, start);
   return start;
 }
 
-async function startOnIssue(i: Issue, message: string, more: Partial<Chat>): Promise<Chat> {
+async function startOnIssue(i: Issue, message: string, more: Partial<Chat>, pick: models.Pick): Promise<Chat> {
   const folder = resolve(agents.workdir(i));
   const chat: Chat = { id: newId(), kind: "panel", title: i.title, created: now(), session: randomUUID(), issue: i.slug, folder, cwd: folder, ...more };
+  if (pick.model || pick.effort) await models.keep(chat.session, pick);
   await hosted.start({ ...(hostOptions(chat)), message });
   await save(chat);
   return chat;
@@ -272,8 +273,9 @@ export function ofIssue(slug: string): Chat | null {
 }
 
 // Work handed on to the issue's chat, by the chat that found it (sender) or by whoever calls: the issue's chat takes the
-// note at once, or after its turn, and an issue with no chat gets one in its folder, on the note and then the issue.
-export async function handOn(i: Issue, note: string, sender: Chat | null): Promise<{ chat: Chat; started: boolean }> {
+// note at once, or after its turn, and an issue with no chat gets one in its folder, on the note and then the issue. The
+// pick (a worker on Sonnet, say) is the model and effort a chat started here runs on; a chat that exists keeps its own.
+export async function handOn(i: Issue, note: string, sender: Chat | null, pick: models.Pick = {}): Promise<{ chat: Chat; started: boolean }> {
   const of = sender?.issue && (await store.exists(sender.issue)) ? (await store.load(sender.issue)).title : sender?.named || sender?.title;
   const who = (sender ? `the chat on “${of}”` : "another session").replace(/["<>\n]/g, " ");
   const handed = fill(HANDED, { who, note: note.trim() });
@@ -283,7 +285,7 @@ export async function handOn(i: Issue, note: string, sender: Chat | null): Promi
     await agents.tell(chat.session, handed);
     return { chat, started: false };
   }
-  return { chat: await onIssue(i, `${handed}\n\n${agents.issueText(i)}`, sender ? { from: sender.id } : {}), started: true };
+  return { chat: await onIssue(i, `${handed}\n\n${agents.issueText(i)}`, sender ? { from: sender.id } : {}, pick), started: true };
 }
 
 // --- chats with the user's agents ------------------------------------------------------------------------------------
