@@ -37,6 +37,8 @@ import { answeredBy, ClaudeAnswers, saidOf, YourComments } from "./ReviewCards";
 import * as opens from "./opening";
 import { held as heldChats, live, renameChat, useLive, type Ask, type Attachment, type Block, type Item, type LiveSession, type Status, type Task } from "./live";
 import { EFFORTS, effortName, loadModels, runsMenu, tokens, warm, type Runs as RunsShown } from "./models";
+import { stopMate, useTeammates, type Teammates } from "./mates";
+import { STOP_ICON, TeammatesPanel } from "./Teammates";
 
 // The chat that takes the cursor: the one openSession opened. It takes it as it comes on screen, which a view transition
 // can make a frame or more after the address changes, or at once when it is there already (SessionView says where).
@@ -57,6 +59,12 @@ export function focusComposer() {
   const box = document.querySelector<HTMLElement>(".dock .composer-input, .harness .composer-input, .chat-open .composer-input, .chat-open .composer textarea");
   box?.focus();
   return Boolean(box);
+}
+
+export function interruptTeammate() {
+  const stop = document.querySelector<HTMLButtonElement>(".harness.teammate .composer .stop");
+  stop?.click();
+  return Boolean(stop);
 }
 
 // New session: an agent chat, in the middle. Its page is the harness's (harness/SessionPage.tsx).
@@ -174,10 +182,13 @@ export const ChatView = observer(function ChatView({ s, runs, own = false }: { s
   const page = chatPage.get(), here = m?.issue && page?.issue.slug === m.issue.slug ? page : null;
   // The chat in the middle, or on a page of its own (own), may be on another of its tabs, which then takes the chat's
   // place (Half.tsx). A chat nothing is said in has none.
-  const tabbed = (docked || own) && Boolean(m?.chat || !quiet(s));
+  const tabbed = (docked || own) && Boolean(m?.chat || m?.lead || !quiet(s));
   const kept = tabbed ? dock.tabs[id] : undefined;
   const tab = kept && tabsOf(Boolean(here)).includes(kept) ? kept : undefined;
-  const steps = stepsOf(s.items, s.results);
+  const mates = useTeammates(s);
+  const teams = Boolean(mates?.list.length);
+  const steps = teams ? mates!.steps : stepsOf(s.items, s.results);
+  const planOn = teams ? mates!.tasksOn : steps.some((step) => step.state !== "done");
 
   // Only the reader scrolling up lets go of the end, and coming back near it takes it again. A chat opened cold grows
   // as its pictures load, between a scroll to its end and that scroll's own event, which then finds it far from the
@@ -306,11 +317,12 @@ export const ChatView = observer(function ChatView({ s, runs, own = false }: { s
               </button>
             )}
             {nav === "pill" && <NavPill view={scroller} marks={marks} />}
-            {steps.some((step) => step.state !== "done") && <ProgressFoot key={id} steps={steps} live={s.working} />}
+            {planOn && steps.length > 0 && <ProgressFoot key={id} steps={steps} live={s.working || Boolean(mates?.working)} teams={teams} />}
+            {mates && <TeammatesPanel mates={mates} />}
             <Running s={s} />
             {here && <LandsCard data={here} inInbox={!docked} />}
             {s.asks.map((a) => <AskCard key={a.id} s={s} ask={a} />)}
-            <Composer s={s} runs={runs} />
+            <Composer s={s} runs={runs} mates={teams ? mates : null} />
           </div>
         </div>
         {nav === "rail" && <ChatRail view={scroller} marks={marks} />}
@@ -329,6 +341,7 @@ export const ChatView = observer(function ChatView({ s, runs, own = false }: { s
 const ChatHead = observer(function ChatHead({ s, docked, tabbed }: { s: LiveSession; docked: boolean; tabbed: boolean }) {
   const m = s.meta;
   const page = chatPage.get(), here = m?.issue && page?.issue.slug === m.issue.slug ? page : null;
+  if (m?.lead) return <MateHead s={s} tabbed={tabbed} />;
   return (
     <header className="dock-head">
       {here && <HeadStatus issue={here.issue} />}
@@ -344,6 +357,41 @@ const ChatHead = observer(function ChatHead({ s, docked, tabbed }: { s: LiveSess
       )}
       {here && docked && <HeadStep data={here} />}
     </header>
+  );
+});
+
+const BACK = (
+  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 4L6 8l4 4" /></svg>
+);
+
+const MateHead = observer(function MateHead({ s, tabbed }: { s: LiveSession; tabbed: boolean }) {
+  const m = s.meta!;
+  const back = () => openSession(m.lead!, m.lead_issue);
+  return (
+    <header className="dock-head mate-head">
+      <div className="mate-title">
+        <button className="mate-back" type="button" title="Back to the lead chat" onClick={back}>{BACK}Lead chat</button>
+        <span className="mate-name">{m.teammate}</span>
+        {m.runs && <span className="mate-model">{m.runs.name}</span>}
+        <MateState s={s} />
+      </div>
+      {tabbed && (
+        <span className="head-tabs" role="tablist" aria-label="Views" data-session={s.id}>
+          {tabsOf(false).map((tab) => <TabButton key={tab ?? "chat"} id={s.id} tab={tab} />)}
+        </span>
+      )}
+      <button className="mate-stop" type="button" title="Stop teammate" onClick={() => void stopMate(m.lead!, m.teammate!).then((ok) => ok && back())}>{STOP_ICON}<span>Stop teammate</span></button>
+    </header>
+  );
+});
+
+const MateState = observer(function MateState({ s }: { s: LiveSession }) {
+  useTick(s.working);
+  return (
+    <span className="mate-state">
+      <span className={`mate-dot ${s.working ? "working" : "idle"}`} aria-hidden="true" />
+      {s.working ? `Working${Date.now() - s.since >= 1000 ? ` · ${elapsed(s.since)}` : ""}` : "Idle"}
+    </span>
   );
 });
 
@@ -715,7 +763,7 @@ function CopyMessage({ text, when, onEdit }: { text: string; when?: number; onEd
 }
 
 // Draws again each second while on, for a time that runs.
-function useTick(on = true) {
+export function useTick(on = true) {
   const [, tick] = useState(0);
   useEffect(() => {
     if (!on) return;
@@ -725,7 +773,7 @@ function useTick(on = true) {
 }
 
 // How long since a moment: 12s, 3m 4s, 1h 5m.
-function elapsed(from: number): string {
+export function elapsed(from: number): string {
   const secs = Math.max(0, Math.round((Date.now() - from) / 1000));
   return secs < 60 ? `${secs}s` : secs < 3600 ? `${Math.floor(secs / 60)}m ${secs % 60}s` : `${Math.floor(secs / 3600)}h ${Math.floor(secs / 60) % 60}m`;
 }
@@ -1363,7 +1411,7 @@ const keepDraft = (id: string, text: string) => keep("composerDrafts", id, text)
 // cursor was.
 interface Stash { text: string; attached: Attached[]; caret: number }
 
-const Composer = observer(function Composer({ s, runs }: { s: LiveSession; runs?: ReactNode }) {
+const Composer = observer(function Composer({ s, runs, mates }: { s: LiveSession; runs?: ReactNode; mates?: Teammates | null }) {
   const [text, setText] = useState(() => drafts()[s.id] ?? "");
   useEffect(() => keepDraft(s.id, text), [s.id, text]);
   const [attached, setAttached] = useState<Attached[]>([]);
@@ -1574,11 +1622,17 @@ const Composer = observer(function Composer({ s, runs }: { s: LiveSession; runs?
       )}
       <div className="composer-text">
         <ComposerInput box={box} value={text} known={known} onFiles={(files) => void attach(files)}
-          placeholder={s.working ? "Queue a message for when it's ready…" : "Reply…"}
+          placeholder={s.meta?.teammate ? `Message ${s.meta.teammate}` : s.working ? "Queue a message for when it's ready…" : "Reply…"}
           onChange={(next, caret) => { setText(next); void complete(tokenAt(next, caret)); }}
           onKey={(e) => {
             const el = box.current!;
-            if (picks.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+            if (mates?.key(e, !text.trim() && !attached.length, (m) => openSession(m.session))) {
+              e.preventDefault();
+              if (e.key === "Escape") e.stopPropagation();
+            } else if (mates && e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyT") {
+              e.preventDefault();
+              mates.toggleTasks();
+            } else if (picks.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
               e.preventDefault();
               setAt(e.key === "ArrowDown" ? (at + 1) % picks.length : (at <= 0 ? picks.length : at) - 1);
             } else if (picks.length && (e.key === "Tab" || (e.key === "Enter" && at >= 0))) {
@@ -1608,6 +1662,7 @@ const Composer = observer(function Composer({ s, runs }: { s: LiveSession; runs?
               e.preventDefault();
               e.stopPropagation(); // the frame's Esc would also leave the page: that is the next Esc's to do
               if (picks.length) setPicks([]);
+              else if (s.meta?.teammate && s.working) void s.interrupt();
               else el.blur();
             }
           }} />
@@ -1628,8 +1683,9 @@ const Composer = observer(function Composer({ s, runs }: { s: LiveSession; runs?
         <span className="spacer" />
         <Used s={s} />
         {runs ?? <Runs s={s} />}
+        {s.working && s.meta?.teammate && <span className="mate-esc">Esc</span>}
         {s.working && (
-          <button className="stop" type="button" title="Stop  Ctrl C" onClick={() => void s.interrupt()}>
+          <button className="stop" type="button" title={s.meta?.teammate ? "Stop  Esc or Ctrl C" : "Stop  Ctrl C"} onClick={() => void s.interrupt()}>
             <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><rect x="1" y="1" width="8" height="8" rx="1.5" /></svg>
           </button>
         )}

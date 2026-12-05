@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Item } from "../sessions/live";
 
-export type PlanStep = { title: string; state: "todo" | "running" | "done" };
+export type PlanStep = { title: string; state: "todo" | "running" | "done"; owner?: string | null; blockedBy?: string[] };
 
 // A session's task list, built from its own task calls as claude.ai builds it: TodoWrite sends the whole list,
 // TaskCreate adds a task under the id its result names ("Task #3 created…"), and TaskUpdate changes or deletes one by that
@@ -39,6 +39,7 @@ const TASK_WRITES = new Set(["TodoWrite", "TaskCreate", "TaskUpdate"]);
 const stateOf = (status: unknown): PlanStep["state"] => (status === "completed" ? "done" : status === "in_progress" ? "running" : "todo");
 
 const isDone = (s: PlanStep) => s.state === "done";
+const isBlocked = (s: PlanStep) => s.state === "todo" && Boolean(s.blockedBy?.length);
 
 const frontOf = (list: PlanStep[]) => {
   const running = list.findIndex((s) => s.state === "running");
@@ -50,14 +51,15 @@ function Step({ s, front, live, tip }: { s: PlanStep; front: boolean; live: bool
     <li className="progress-step" data-state={s.state} data-front={front || undefined} title={tip}>
       <Mark s={s} live={live} />
       <span className="progress-words">{s.title}</span>
-      <span className="sr-only">, {isDone(s) ? "done" : s.state === "running" ? "in progress" : "not done"}</span>
+      {isBlocked(s) ? <span className="progress-owner">blocked by {s.blockedBy!.join(", ")}</span> : s.owner ? <span className="progress-owner">{s.owner}</span> : null}
+      <span className="sr-only">, {isDone(s) ? "done" : s.state === "running" ? "in progress" : isBlocked(s) ? "blocked" : "not done"}</span>
     </li>
   );
 }
 
 const TOUCH_IDLE = 3000;
 
-export function ProgressFoot({ steps, live }: { steps: PlanStep[]; live: boolean }) {
+export function ProgressFoot({ steps, live, teams = false }: { steps: PlanStep[]; live: boolean; teams?: boolean }) {
   const view = useRef<HTMLUListElement>(null);
   const [reading, setReading] = useState(false);
   const idle = useRef(0);
@@ -95,7 +97,7 @@ export function ProgressFoot({ steps, live }: { steps: PlanStep[]; live: boolean
     idle.current = window.setTimeout(() => setReading(false), TOUCH_IDLE);
   };
   return (
-    <section className="progress-foot" aria-label="Progress">
+    <section className="progress-foot" aria-label="Progress" data-teams={teams || undefined}>
       <ul className="progress-list" ref={view} tabIndex={-1} data-reading={reading || undefined} onWheel={read} onTouchMove={touch}
         onPointerLeave={(e) => { if (e.pointerType === "mouse") setReading(false); }}>
         {steps.map((s, n) => (
@@ -109,7 +111,7 @@ export function ProgressFoot({ steps, live }: { steps: PlanStep[]; live: boolean
 function Mark({ s, live }: { s: PlanStep; live: boolean }) {
   return (
     <span className="progress-icon">
-      {isDone(s) ? <DoneMark /> : s.state === "running" ? live ? <span className="progress-spin" /> : <HeldMark /> : <TodoMark />}
+      {isDone(s) ? <DoneMark /> : s.state === "running" ? live ? <span className="progress-spin" /> : <HeldMark /> : isBlocked(s) ? <HeldMark /> : <TodoMark />}
     </span>
   );
 }

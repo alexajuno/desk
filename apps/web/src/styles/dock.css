@@ -601,6 +601,47 @@ button.agent-more:hover { background: none; color: var(--text-2); }
 .progress-foot .progress-step { scroll-snap-align: start; transition: opacity .15s; }
 .progress-foot .progress-list:not([data-reading]) .progress-step:not([data-front]) { opacity: .45; }
 .progress-foot .progress-words { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.progress-owner { flex: 0 1 auto; min-width: 0; max-width: 55%; margin-left: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); }
+.progress-step[data-front] .progress-owner { color: var(--text-2); }
+.progress-foot[data-teams] .progress-list { max-height: 140px; }
+.progress-foot[data-teams] .progress-list:not([data-reading]) .progress-step:not([data-front]) { opacity: 1; }
+
+.mates { flex: none; box-sizing: border-box; width: min(760px, calc(100% - 48px)); margin: 0 auto 8px; padding: 0 4px; font-size: var(--font-size-xs); color: var(--text-3);
+         animation: dock-rise 0.18s ease; }
+.mates-head { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; white-space: nowrap; }
+.mates-title { flex: none; font-weight: 500; color: var(--text-1); }
+.mates-state { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mates-keys { display: flex; flex: none; gap: 12px; margin-left: auto; }
+.mates-keys button { height: auto; padding: 0; border: 0; border-radius: 0; background: none; font: inherit; color: inherit; }
+.mates-keys button:hover { background: none; color: var(--text-1); }
+.mates-row { position: relative; display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px; border-radius: 6px; white-space: nowrap; cursor: pointer; }
+.mates-row:hover, .mates-row.on { background: var(--bg-hover); }
+.mates-name { flex: none; font-weight: 500; color: var(--text-1); }
+.mates-fold .mates-name { color: var(--text-2); }
+.mates-tool { flex: none; color: var(--text-2); }
+.mates-rest { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-3); }
+.mates-time { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; }
+.mates-chev { display: inline-flex; flex: none; margin-left: auto; }
+.mates-stop { position: absolute; top: 1px; right: 4px; width: 24px; height: 24px; padding: 0; justify-content: center; border-radius: 6px; background: none; color: var(--text-3); opacity: 0; }
+.mates-stop:hover { background: var(--bg-active); color: var(--text-1); }
+.mates-row:hover .mates-stop, .mates-row.on .mates-stop { opacity: 1; }
+.mates-row:hover .mates-time, .mates-row.on .mates-time { visibility: hidden; }
+.mate-dot { flex: none; box-sizing: border-box; width: 6px; height: 6px; border-radius: 50%; }
+.mate-dot.working { background: var(--state-running); animation: dock-breathe 2s ease-in-out infinite; }
+.mate-dot.idle { box-shadow: inset 0 0 0 1.25px var(--text-4); }
+.mate-head { padding-left: 8px; }
+.mate-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; font: 500 var(--font-size-sm) var(--font); }
+.mate-back { flex: none; gap: 4px; height: 28px; padding: 0 8px 0 4px; border-radius: 6px; background: none; font: 450 var(--font-size-sm) var(--font); color: var(--text-1); }
+.mate-back:hover { background: var(--bg-icon-hover); }
+.mate-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-1); }
+.mate-model { flex: none; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 9999px; background: var(--bg-hover); font: 450 var(--font-size-xs) var(--font); color: var(--text-2); }
+.mate-state { flex: none; display: inline-flex; align-items: center; gap: 6px; font: 450 var(--font-size-xs) var(--font); font-variant-numeric: tabular-nums; color: var(--text-3); }
+.mate-stop { flex: none; gap: 6px; height: 28px; padding: 0 8px; border-radius: 6px; background: none; font: 450 var(--font-size-sm) var(--font); color: var(--text-1); }
+.mate-stop:hover { background: var(--bg-icon-hover); }
+.mate-esc { flex: none; font-size: var(--font-size-xs); color: var(--text-3); }
+@media (prefers-reduced-motion: reduce) {
+  .mates, .mate-dot.working { animation: none; }
+}
 
 /* what waits on the user, in the foot above the composer: a permission, or Claude's questions as buttons */
 .ask { flex: none; box-sizing: border-box; width: min(760px, calc(100% - 48px)); max-height: 45vh; overflow: auto; margin: 0 auto 8px; padding: 12px;

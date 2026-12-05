@@ -23,7 +23,7 @@ import { datePicker } from "../ui/datepicker";
 import { ToastHost, toast } from "../ui/toast";
 import { closeViewer, openNearest, openPicture, stepViewer, viewerOpen } from "../ui/viewer";
 import { commentKey, dropPick } from "../sessions/Changes";
-import { arrange, Dock, focusComposer, newSession, openSession } from "../sessions/Dock";
+import { arrange, Dock, focusComposer, interruptTeammate, newSession, openSession } from "../sessions/Dock";
 import { ease, glide, jump, letGo, LINE } from "../sessions/glide";
 import { stepMessage } from "../sessions/ChatNav";
 import { showChat, tabKey, toggleTab } from "../sessions/Half";
@@ -135,6 +135,7 @@ function onKeyDown(e: KeyboardEvent) {
   if (e.key === "Escape" && ui.selected.size && !typing(e.target)) { ui.clearSelection(); return; } // before Esc goes back
   if (e.key === "Escape" && !typing(e.target) && dropPick()) return; // lines picked in a diff, before Esc goes back
   if (typing(e.target)) { if (e.key === "Escape") (e.target as HTMLElement).blur(); return; }
+  if (e.key === "Escape" && interruptTeammate()) return;
   const key = e.key.toLowerCase();
 
   // Linear's Ctrl ⇧ ↑: the open issue's parent.

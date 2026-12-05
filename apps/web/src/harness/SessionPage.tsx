@@ -21,7 +21,7 @@ const Session = observer(function Session({ id }: { id: string }) {
   const title = s.meta?.title ?? "Session", runs = s.meta?.runs;
   useEffect(() => { document.title = `${title} · desk`; }, [title]);
   return (
-    <div className="harness">
+    <div className={`harness${s.meta?.lead ? " teammate" : ""}`}>
       {/* Shown only: /model and /effort go to Claude Code as typed, which changes them (Dock.tsx, send). */}
       <ChatView s={s} own runs={runs && <span className="runs" title="Model and effort">{runs.name}{runs.effort && <span className="effort">{effortName(runs.effort)}</span>}</span>} />
     </div>
