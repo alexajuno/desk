@@ -1,7 +1,7 @@
 // A chat's task list drawn as claude.ai draws a Claude Code session's plan, cloned from its bundle: "just clone claude
-// web behavior here and abandon the custom steps with whatever (e.g. the diagrams) within it" (the user, 21 Nov). The
-// list is the session's own, which the chat builds from its task calls (stepsOf): a row a task, each with its mark, a
-// check once done, a spinner while it is worked on and a dashed ring until then, the step in front brightest.
+// web behavior here and abandon the custom steps with whatever (e.g. the diagrams) within it" (the user, 21 Nov). A row a
+// task, each with its mark, a check once done, a spinner while it is worked on and a dashed ring until then, the step
+// in front brightest.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Item } from "../sessions/live";
 
