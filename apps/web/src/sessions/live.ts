@@ -9,7 +9,7 @@ import type { Context } from "./models";
 import * as opening from "./opening";
 
 export interface Item {
-  t: "you" | "text" | "thinking" | "tool" | "result" | "note" | "came";
+  t: "you" | "text" | "thinking" | "tool" | "result" | "note" | "came" | "mate";
   key: string;
   msg?: string;
   text?: string;
@@ -28,6 +28,8 @@ export interface Item {
   sends?: string[]; // a message's: the other messages Claude Code read with it, as one, by the uuids they were sent with
   came?: Came; // what came in, which a chat desk started from it opens on
   patch?: Patch; // an edit's result: the lines it changed
+  from?: string;
+  kind?: "finished" | "message";
 }
 
 // An edit's lines (the server's transcript.ts): left is how many past them the chat is not sent.
@@ -89,6 +91,9 @@ export interface Meta {
   picked: boolean; // a new chat's folder, picked in its composer
   runs: { model: string; name: string; effort: string; efforts?: string[] }; // for the composer's chip
   usage?: { context: Context | null }; // shown outright in the composer; none from a desk before 31 Oct
+  lead?: string;
+  lead_issue?: string | null;
+  teammate?: string;
 }
 
 // A file attached in the composer. An image Claude takes inline (PNG, JPEG, GIF, WebP) has a thumbnail and goes in the

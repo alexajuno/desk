@@ -34,7 +34,7 @@ const AT_WORK = new Set<State>(["running", "waiting", "landing"]);
 // issue still in the backlog is dropped with it.
 type At = Pick<MenuOptions, "anchor" | "x" | "y" | "center" | "icon">;
 export function chatActions(c: ChatRow, pinned: boolean) {
-  const isChat = [...issues.chats.values()].some((chat) => chat.session === c.session);
+  const isChat = [...issues.chats.values()].some((chat) => !chat.lead && chat.session === c.session);
   const working = c.issue && AT_WORK.has(issues.bySlug.get(c.issue.slug)?.state ?? c.issue.state);
   return {
     pin: () => void pinChat(c.session, !pinned),

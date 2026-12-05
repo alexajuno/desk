@@ -39,6 +39,8 @@ export interface Chat {
   from: string | null; // the script whose message started it
   automation: string | null; // the automation whose run it was, while desk ran automations (until 11 Nov)
   deleted: string | null; // when the user deleted it: out of sight
+  lead?: string | null;
+  teammate?: string | null;
 }
 
 // A row of the Inbox (the server's inbox.ts): what a session last did for you, or a deadline, and whether you read it. The sidebar's count, the Inbox's list and each dot all read these.
@@ -152,7 +154,7 @@ export class IssueStore {
   get chatOfIssue(): Map<string, Chat> {
     const made = new Map<string, Chat>();
     for (const c of this.chats.values()) {
-      if (!c.issue || !(c.kind === "panel" || c.kind === "window")) continue;
+      if (!c.issue || c.lead || !(c.kind === "panel" || c.kind === "window")) continue;
       const had = made.get(c.issue);
       if (!had || had.created < c.created) made.set(c.issue, c);
     }

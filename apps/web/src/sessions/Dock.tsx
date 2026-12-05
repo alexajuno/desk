@@ -378,6 +378,7 @@ type Row =
   | { kind: "note"; item: Item }
   | { kind: "thought"; item: Item }
   | { kind: "came"; item: Item }
+  | { kind: "mate"; item: Item }
   | { kind: "steps"; key: string; items: Item[] }
   | { kind: "sent"; key: string; section: Section }
   | { kind: "answers"; key: string; threads: string[]; at?: number };
@@ -422,7 +423,7 @@ function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, 
       const last = rows[rows.length - 1];
       if (last?.kind === "steps") last.items.push(item);
       else rows.push({ kind: "steps", key: item.key, items: [item] });
-    } else if (item.t === "you" || item.t === "text" || item.t === "note" || item.t === "came") rows.push({ kind: item.t, item } as Row);
+    } else if (item.t === "you" || item.t === "text" || item.t === "note" || item.t === "came" || item.t === "mate") rows.push({ kind: item.t, item } as Row);
   }
   return rows;
 }
@@ -501,7 +502,10 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
       onSendNow={p === lastQueued ? () => void s.sendNow("", []) : undefined} />
   );
   const editable = useMemo(() => editableIn(s.items), [s.items]);
+  const brief = s.meta?.lead && (s.items[0]?.t === "mate" || s.items[0]?.t === "you") ? s.items[0].key : null;
   const row = (r: Row, n: number) => {
+    if ((r.kind === "you" || r.kind === "mate") && r.item.key === brief) return <MateNote key={r.item.key} s={s} label="Brief from the lead" text={r.item.text ?? ""} />;
+    if (r.kind === "mate") return <MateNote key={r.item.key} s={s} label={mateLabel(r.item)} text={r.item.text ?? ""} open={r.item.kind === "finished"} />;
     // One typed mid-turn is in the transcript once Claude takes it in, at its next step: by then it's sent, not queued.
     if (r.kind === "you" && saidOf(r.item.text ?? "")) return <div key={r.item.key} className="you" data-at={r.item.key}><YourComments said={saidOf(r.item.text ?? "")!} session={s.id} /></div>;
     if (r.kind === "answers") return <ClaudeAnswers key={r.key} threads={r.threads} at={r.at} session={s.id} />;
@@ -1044,6 +1048,21 @@ function AgentNote({ s, note }: { s: LiveSession; note: Item }) {
         {CHEVRON}
       </button>
       {open && <AgentSteps s={s} tool={note.id!} />}
+    </div>
+  );
+}
+
+const mateLabel = (item: Item) => item.kind === "finished" ? `Agent "${item.from}" finished` : `Message from ${item.from === "lead" ? "the lead" : item.from}`;
+
+function MateNote({ s, label, text, open: shown = false }: { s: LiveSession; label: string; text: string; open?: boolean }) {
+  const [open, setOpen] = useState(shown);
+  return (
+    <div className={`steps agent-note${open ? " open" : ""}`}>
+      <button className="steps-head" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span>{label}</span>
+        {CHEVRON}
+      </button>
+      {open && <AgentText text={text} session={s.id} />}
     </div>
   );
 }
