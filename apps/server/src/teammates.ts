@@ -27,7 +27,7 @@ export const finishedNote = (name: string, text: string | null) =>
 
 export async function send(session: string, to: string, message: string): Promise<void> {
   const me = chats.agentChatOf(session);
-  if (!me) throw new NoMate("desk runs no such session.");
+  if (!me || me.deleted) throw new NoMate("desk runs no such session.");
   const lead = me.lead ? chats.all().get(me.lead) : me;
   const mates = lead ? chats.teammatesOf(lead.id) : [];
   const target = to === "lead" ? (me.lead ? lead?.session : undefined) : mates.find((c) => c.teammate === to && c.id !== me.id)?.session;
