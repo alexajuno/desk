@@ -19,6 +19,7 @@ import * as render from "./render.ts";
 import * as sessions from "./sessions.ts";
 import * as settings from "./settings.ts";
 import * as sync from "./sync.ts";
+import * as teammates from "./teammates.ts";
 import * as turns from "./turns.ts";
 import * as wakes from "./wakes.ts";
 import * as web from "./web.ts";
@@ -38,6 +39,7 @@ await turns.load(); // what each session does, as the session host last told des
 await inbox.load();
 const app = await create();
 await sync.start();
+teammates.start();
 await wakes.start(); // a followed thread's new messages wake its chat, each minute, on a test desk's made-up ones too
 // Once a host's code lands, a host of it starts beside the older one, at once, so that no new chat waits for its start
 // (1 Nov: "i start a new chat from ctrl shift o and there was a few seconds delay"); the older one quits once it holds

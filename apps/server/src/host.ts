@@ -69,6 +69,7 @@ export interface StartOptions {
   additionalDirectories?: string[];
   agent?: string;
   settings?: Record<string, unknown>;
+  env?: Record<string, string>;
   message?: Content;
   uuid?: string; // the message's, by which the panel that sent it knows it in the transcript
   resumeAt?: string; // resume only up to this entry of the transcript, leaving what followed it (an edited message)
@@ -168,6 +169,7 @@ function start(o: StartOptions, waiting: SDKUserMessage[] = []): Session {
       ...(o.additionalDirectories?.length ? { additionalDirectories: o.additionalDirectories } : {}),
       ...(o.agent ? { agent: o.agent } : {}),
       ...(o.settings ? { settings: o.settings } : {}),
+      ...(o.env ? { env: { ...process.env, ...o.env } } : {}),
       includePartialMessages: true,
       pathToClaudeCodeExecutable: CLAUDE,
     },

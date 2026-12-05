@@ -51,8 +51,10 @@ import { fill, HANDED } from "./prompts.ts";
 import * as roster from "./roster.ts";
 import { tableOfBoxes } from "./boxes.ts";
 import { find } from "./search.ts";
+import { EFFORTS, type Effort } from "./settings.ts";
 import * as settings from "./settings.ts";
 import * as labels from "./labels.ts";
+import * as teammates from "./teammates.ts";
 
 const OPEN = store.STATES.filter((s) => s !== "done" && s !== "dropped");
 
@@ -322,6 +324,50 @@ export function routes(app: FastifyInstance) {
     if (tokens <= OVER) return { says: `Not compacting: the context holds ${tokens} tokens, and under ${OVER} it is not worth it. Carry on.` };
     await hosted.compact(id, focus, fill(HANDED, { who: "bin/compact", note: "The conversation was compacted." }));
     return { says: "desk compacts this chat once this turn ends, then resumes it. End the turn now." };
+  });
+
+  app.post("/api/sessions/:slug/teammates", async (req: Req) => {
+    const id = req.params.slug, body = (req.body ?? {}) as Record<string, unknown>;
+    const name = str(body.name).trim(), message = str(body.message).trim(), model = str(body.model).trim() || "sonnet", effort = str(body.effort).trim();
+    const lead = chats.agentChatOf(id);
+    if (!lead) throw new HttpError(404, "desk runs no such session.");
+    if (!lead.issue || lead.lead) throw new HttpError(409, "Only a chat that works an issue, and is no teammate itself, starts teammates: file its issue first.");
+    const problem = teammates.nameProblem(name);
+    if (problem) throw new HttpError(422, problem);
+    if (!message) throw new HttpError(422, "message is required: the teammate's brief.");
+    if (!/^[\w.\[\]-]{1,80}$/.test(model)) throw new HttpError(422, "model is a model's name, such as sonnet or opus");
+    if (effort && !EFFORTS.includes(effort as Effort)) throw new HttpError(422, `effort is one of ${EFFORTS.join(", ")}.`);
+    const typed = str(body.folder).trim(), folder = typed ? resolve(expand(typed)) : chats.runsIn(lead);
+    if (!isDir(folder)) throw new HttpError(422, `No folder ${typed || folder}. Find one with GET /api/folders?q=<name>.`);
+    try {
+      const chat = await chats.addTeammate(lead, name, message, { model, ...(effort && { effort: effort as Effort }) }, folder);
+      return { chat: chat.id, session: chat.session, name };
+    } catch (error) {
+      if (error instanceof chats.NameTaken) throw new HttpError(409, error.message);
+      throw new HttpError(502, `The teammate did not start: ${(error as Error).message}`);
+    }
+  });
+
+  app.post("/api/sessions/:slug/send", async (req: Req) => {
+    const body = (req.body ?? {}) as Record<string, unknown>, to = str(body.to).trim(), message = str(body.message).trim();
+    if (!to) throw new HttpError(422, "to is required: a teammate's name, or lead from a teammate.");
+    if (!message) throw new HttpError(422, "message is required.");
+    try {
+      await teammates.send(req.params.slug, to, message);
+    } catch (error) {
+      if (error instanceof teammates.NoMate) throw new HttpError(404, error.message);
+      throw new HttpError(502, `The message did not reach ${to}: ${(error as Error).message}`);
+    }
+    return { delivered: true };
+  });
+
+  app.delete("/api/sessions/:slug/teammates/:name", async (req: FastifyRequest<{ Params: { slug: string; name: string } }>) => {
+    const lead = chats.agentChatOf(req.params.slug);
+    if (!lead) throw new HttpError(404, "desk runs no such session.");
+    const mate = chats.teammatesOf(lead.id).find((c) => c.teammate === req.params.name);
+    if (!mate) throw new HttpError(404, `No teammate ${req.params.name}.`);
+    await chats.stopTeammate(mate);
+    return { stopped: true };
   });
 
   app.get("/api/agents", async () => roster.list().map(({ name, description }) => ({ name, description })));

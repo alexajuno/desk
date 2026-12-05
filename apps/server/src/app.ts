@@ -31,6 +31,7 @@ import * as sessions from "./sessions.ts";
 import * as settings from "./settings.ts";
 import * as notices from "./notices.ts";
 import * as sync from "./sync.ts";
+import * as teammates from "./teammates.ts";
 import * as threads from "./threads.ts";
 import { tailnetName } from "./tailnet.ts";
 import * as labels from "./labels.ts";
@@ -832,6 +833,8 @@ export async function create(): Promise<FastifyInstance> {
     return reply.header("cache-control", "no-cache").type(type).send(readFileSync(file));
   });
   app.get("/api/live/:id/context", async (req: Req) => models.context(sessionOf(req)));
+  app.get("/api/live/:id/teammates", async (req: Req) => teammates.list(sessionOf(req)));
+  app.get("/api/live/:id/tasks", async (req: Req) => teammates.tasks(sessionOf(req)));
 
   // --- the app's live sync; a WebSocket is not bound by CORS, so another site could otherwise read every issue
   app.get("/api/sync", {

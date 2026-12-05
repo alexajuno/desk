@@ -58,6 +58,7 @@ export interface StartOptions {
   additionalDirectories?: string[];
   agent?: string;
   settings?: Record<string, unknown>;
+  env?: Record<string, string>;
   message?: Content;
   uuid?: string;
   resumeAt?: string;

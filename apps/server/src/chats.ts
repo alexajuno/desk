@@ -230,8 +230,11 @@ const KINDS = new Set(["panel", "window"]);
 export function hostOptions(chat: Chat, cwd = runsIn(chat)): hosted.StartOptions {
   const picked = models.pickOf(chat.session);
   if (chat.agent) return { id: chat.session, resume: true, cwd, agent: chat.agent, settings: AGENT_SETTINGS, ...picked };
-  return { id: chat.session, resume: true, cwd, ...picked, ...(chat.issue && { additionalDirectories: adds(cwd) }) };
+  const list = taskListOf(chat);
+  return { id: chat.session, resume: true, cwd, ...picked, ...(chat.issue && { additionalDirectories: adds(cwd) }), ...(list && { env: { CLAUDE_CODE_TASK_LIST_ID: list } }) };
 }
+
+const taskListOf = (chat: Chat): string | undefined => (chat.lead ? kept?.get(chat.lead)?.session : undefined);
 
 // A new chat, with no session running: its first message starts one, as what the message makes it (live.ts, send),
 // under the id it has from now. Each New session makes its own: one nobody writes in shows in no list and stays, since
@@ -290,6 +293,35 @@ export async function handOn(i: Issue, note: string, sender: Chat | null, pick: 
     return { chat, started: false };
   }
   return { chat: await onIssue(i, `${handed}\n\n${agents.issueText(i)}`, sender ? { from: sender.id } : {}, pick), started: true };
+}
+
+export class NameTaken extends Error {}
+
+const naming = new Set<string>();
+
+export const teammatesOf = (lead: string): Chat[] => [...all().values()]
+  .filter((c) => c.lead === lead && !c.deleted && KINDS.has(c.kind ?? ""))
+  .sort((a, b) => a.created.localeCompare(b.created))
+  .map((c) => structuredClone(c));
+
+export async function addTeammate(lead: Chat, name: string, note: string, pick: models.Pick, folder: string): Promise<Chat> {
+  const key = `${lead.id}:${name}`;
+  if (naming.has(key) || teammatesOf(lead.id).some((c) => c.teammate === name)) throw new NameTaken(`There is a teammate called ${name} already.`);
+  naming.add(key);
+  try {
+    const chat: Chat = { id: newId(), kind: "panel", title: name, created: now(), session: randomUUID(), issue: lead.issue, folder, cwd: folder, lead: lead.id, teammate: name };
+    await models.keep(chat.session, pick);
+    await hosted.start({ ...hostOptions(chat), message: fill(HANDED, { who: "the lead", note: note.trim() }) });
+    await save(chat);
+    return chat;
+  } finally {
+    naming.delete(key);
+  }
+}
+
+export async function stopTeammate(chat: Chat) {
+  await remove(chat.session, true);
+  if (await hosted.holds(chat.session)) await hosted.close(chat.session).catch((error) => console.error(`desk: stopping ${chat.session}: ${error.message}`));
 }
 
 // --- chats with the user's agents ------------------------------------------------------------------------------------
@@ -489,6 +521,12 @@ export class AtWork extends Error {}
 export async function remove(session: string, deleted: boolean, dropped?: string): Promise<{ dropped?: string }> {
   const chat = agentChatOf(session);
   if (!chat) throw new NoChat("No such chat");
+  if (chat.lead) {
+    if (deleted) chat.deleted = now();
+    else delete chat.deleted;
+    await save(chat);
+    return {};
+  }
   const i = chat.issue && (await store.exists(chat.issue)) ? await store.load(chat.issue) : null;
   // An older chat on an issue at work, which its newest replaced, lets the issue go, as bind's does, so that it can leave
   // the sidebar; the issue's own chat can't be deleted from under it.
