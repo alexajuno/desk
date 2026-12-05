@@ -19,7 +19,7 @@ curl -s "http://127.0.0.1:8790/api/sessions/$CLAUDE_CODE_SESSION_ID/send" --json
 curl -s "http://127.0.0.1:8790/api/sessions/$CLAUDE_CODE_SESSION_ID/teammates/dashboard" -X DELETE
 ```
 
-A teammate answers its lead the same way with `"to": "lead"`, and reaches another teammate of the same lead by name.
+A teammate answers its lead the same way with `"to": "lead"`, and reaches another teammate of the same lead by name. In a desk chat Claude Code starts no teammates of its own, so the `Agent` tool with a `name` and the `SendMessage` tool do not make or reach these: use the calls above.
 
 One teammate for one module, and a brief that needs more than about 150 turns is two. After starting them, end the turn: their finished notes wake the chat, with nothing to poll. Read a note and the diff it names, not the teammate's chat. A branch a teammate made, the lead merges once the note holds. The user may have changed small things in a teammate's chat meanwhile, so read the diff, never assume the brief's own result.
 
