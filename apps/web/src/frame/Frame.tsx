@@ -193,7 +193,8 @@ function onKeyDown(e: KeyboardEvent) {
   }
 
   const focused = focusedRow();
-  const entered = focused ?? (key === "enter" && !(e.target as Element).closest?.("button") ? document.querySelector<HTMLElement>(".inbox-row.selected") : null);
+  const opened = key === "enter" && !(e.target as Element).closest?.("button") ? document.querySelector<HTMLElement>(".inbox-row.selected") : null;
+  const entered = ui.byMouse ? opened ?? focused : focused ?? opened;
   // Linear's Shift ↑ ↓: the selection grows from the row in focus, a row at a time.
   if (e.shiftKey && (e.key === "ArrowDown" || e.key === "ArrowUp") && selectable(ui.focused)) {
     ui.select([ui.focused!]);
