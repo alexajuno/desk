@@ -508,7 +508,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     if (r.kind === "you") return <You key={r.item.key} at={r.item.key} text={r.item.text ?? ""} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at}
       onEdit={editable.has(r.item.key) ? (text) => s.edit(r.item.key, text) : undefined} />;
     if (r.kind === "text") return <Reply key={r.item.key} at={r.item.key} msg={r.item.msg} text={r.item.text ?? ""} when={r.item.at} session={s.id} />;
-    if (r.kind === "thought") return <ThoughtRow key={r.item.key} text={r.item.text ?? ""} />;
+    if (r.kind === "thought") return <ThoughtRow key={r.item.key} text={r.item.text ?? ""} session={s.id} />;
     if (r.kind === "came") return <CameCard key={r.item.key} came={r.item.came!} at={r.item.at} />;
     if (r.kind === "sent") return <Sent key={r.key} at={r.key} page={page} section={r.section} latest={n === latest[r.section]} />;
     if (r.kind === "note") {
@@ -903,13 +903,9 @@ function Thought({ text }: { text: string }) {
   );
 }
 
-function ThoughtRow({ text }: { text: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className={`thought-row${open ? " open" : ""}`} onClick={() => { if (!window.getSelection()?.toString()) setOpen(!open); }}>
-      <div className="thought-body">{text.trim()}</div>
-    </div>
-  );
+function ThoughtRow({ text, session }: { text: string; session: string }) {
+  const html = useMemo(() => markdown(text.trim(), session), [text, session]);
+  return <div className="reply body thought-row" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 function Step({ s, item, result }: { s: LiveSession; item: Item; result?: Item }) {

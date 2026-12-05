@@ -553,10 +553,6 @@ button.cmd-more:hover { background: none; color: var(--text-2); }
 .edit table.diff .diff-no { cursor: auto; }
 .edit-skip td { color: var(--text-4); }
 .edit-left { margin: 0; color: var(--text-4); }
-.thought-row { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--border-1); border-radius: 12px; font-size: var(--font-size-sm); line-height: 20px; color: var(--text-2); cursor: pointer; }
-.thought-row:hover { border-color: var(--border-2); }
-.thought-body { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-.thought-row.open .thought-body { display: block; overflow: visible; }
 .thought-text { margin: 2px 0 4px; padding: 0 6px; white-space: pre-wrap; font-size: var(--font-size-xs); line-height: 1.5; color: var(--text-3); }
 
 .working { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--font-size-sm); color: var(--text-3); }
