@@ -193,7 +193,8 @@ export const ChatView = observer(function ChatView({ s, runs, own = false }: { s
   const mates = useTeammates(s);
   const teams = Boolean(mates?.list.length);
   const steps = teams ? mates!.steps : stepsOf(s.items, s.results);
-  const planOn = teams ? mates!.tasksOn : steps.some((step) => step.state !== "done");
+  const planOn = steps.length > 0 && (teams || steps.some((step) => step.state !== "done"));
+  const fold = teams ? { open: mates!.tasksOn, toggle: () => mates!.toggleTasks() } : undefined;
 
   // Only the reader scrolling up lets go of the end, and coming back near it takes it again. A chat opened cold grows
   // as its pictures load, between a scroll to its end and that scroll's own event, which then finds it far from the
@@ -322,7 +323,7 @@ export const ChatView = observer(function ChatView({ s, runs, own = false }: { s
               </button>
             )}
             {nav === "pill" && <NavPill view={scroller} marks={marks} />}
-            {planOn && steps.length > 0 && <ProgressFoot key={id} steps={steps} live={s.working || Boolean(mates?.working)} teams={teams} />}
+            {planOn && <ProgressFoot key={id} steps={steps} live={s.working || Boolean(mates?.working)} fold={fold} />}
             {mates && <TeammatesPanel mates={mates} />}
             <Running s={s} />
             {here && <LandsCard data={here} inInbox={!docked} />}

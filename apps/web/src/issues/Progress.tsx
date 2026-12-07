@@ -4,6 +4,7 @@
 // in front brightest.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Item } from "../sessions/live";
+import { CHEVRON } from "../ui/icons";
 
 export type PlanStep = { title: string; state: "todo" | "running" | "done"; owner?: string | null; blockedBy?: string[] };
 
@@ -59,7 +60,7 @@ function Step({ s, front, live, tip }: { s: PlanStep; front: boolean; live: bool
 
 const TOUCH_IDLE = 3000;
 
-export function ProgressFoot({ steps, live, teams = false }: { steps: PlanStep[]; live: boolean; teams?: boolean }) {
+export function ProgressFoot({ steps, live, fold }: { steps: PlanStep[]; live: boolean; fold?: { open: boolean; toggle: () => void } }) {
   const view = useRef<HTMLUListElement>(null);
   const [reading, setReading] = useState(false);
   const idle = useRef(0);
@@ -96,9 +97,21 @@ export function ProgressFoot({ steps, live, teams = false }: { steps: PlanStep[]
     read();
     idle.current = window.setTimeout(() => setReading(false), TOUCH_IDLE);
   };
+  const toggle = () => {
+    clearTimeout(idle.current);
+    setReading(false);
+    fold!.toggle();
+  };
   return (
-    <section className="progress-foot" aria-label="Progress" data-teams={teams || undefined}>
-      <ul className="progress-list" ref={view} tabIndex={-1} data-reading={reading || undefined} onWheel={read} onTouchMove={touch}
+    <section className="progress-foot" aria-label="Progress" data-teams={fold ? true : undefined}>
+      {fold && (
+        <button className="progress-head" type="button" aria-expanded={fold.open} onMouseDown={(e) => e.preventDefault()} onClick={toggle}>
+          {CHEVRON}
+          <span className="progress-title">Tasks</span>
+          <span>{steps.filter(isDone).length} of {steps.length} done</span>
+        </button>
+      )}
+      <ul className="progress-list" ref={view} hidden={fold && !fold.open} tabIndex={-1} data-reading={reading || undefined} onWheel={read} onTouchMove={touch}
         onPointerLeave={(e) => { if (e.pointerType === "mouse") setReading(false); }}>
         {steps.map((s, n) => (
           <Step key={`${n}:${s.title}`} s={s} front={s.state === "running" || n === front} live={live} tip={s.title} />

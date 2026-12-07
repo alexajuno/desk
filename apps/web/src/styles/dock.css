@@ -603,7 +603,14 @@ button.agent-more:hover { background: none; color: var(--text-2); }
 .progress-foot .progress-words { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .progress-owner { flex: 0 1 auto; min-width: 0; max-width: 55%; margin-left: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); }
 .progress-step[data-front] .progress-owner { color: var(--text-2); }
-.progress-foot[data-teams] .progress-list { max-height: 140px; }
+.progress-foot[data-teams] { margin-bottom: 8px; padding: 3px; }
+button.progress-head { display: flex; width: 100%; padding: 0 8px; gap: 8px; border: 0; border-radius: 6px; background: none; font: 400 var(--font-size-xs)/18px var(--font); color: var(--text-3); }
+button.progress-head:hover { background: var(--bg-hover); }
+.progress-head .chev { flex: none; width: 16px; height: 16px; transition: transform .15s ease; }
+.progress-head[aria-expanded=true] .chev { transform: rotate(90deg); }
+.progress-title { font-weight: 500; color: var(--text-1); }
+.progress-foot[data-teams] .progress-list { max-height: 140px; margin: 6px 0 8px; padding: 0 8px; }
+.progress-foot[data-teams] .progress-list[hidden] { display: none; }
 .progress-foot[data-teams] .progress-list:not([data-reading]) .progress-step:not([data-front]) { opacity: 1; }
 
 .mates { flex: none; box-sizing: border-box; width: min(760px, calc(100% - 48px)); margin: 0 auto 8px; padding: 0 4px; font-size: var(--font-size-xs); color: var(--text-3);
@@ -612,8 +619,6 @@ button.agent-more:hover { background: none; color: var(--text-2); }
 .mates-title { flex: none; font-weight: 500; color: var(--text-1); }
 .mates-state { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .mates-keys { display: flex; flex: none; gap: 12px; margin-left: auto; }
-.mates-keys button { height: auto; padding: 0; border: 0; border-radius: 0; background: none; font: inherit; color: inherit; }
-.mates-keys button:hover { background: none; color: var(--text-1); }
 .mates-row { position: relative; display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px; border-radius: 6px; white-space: nowrap; cursor: pointer; }
 .mates-row:hover, .mates-row.on { background: var(--bg-hover); }
 .mates-name { flex: none; font-weight: 500; color: var(--text-1); }

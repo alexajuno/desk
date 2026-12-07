@@ -49,9 +49,6 @@ export const TeammatesPanel = observer(function TeammatesPanel({ mates }: { mate
           <span>↑↓ select</span>
           <span>Enter open</span>
           <span>x stop</span>
-          {mates.steps.length > 0 && (
-            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => mates.toggleTasks()}>{mates.tasksOn ? "Hide tasks" : "Show tasks"}</button>
-          )}
         </span>
       </div>
       <div role="listbox" aria-label="Teammates">
