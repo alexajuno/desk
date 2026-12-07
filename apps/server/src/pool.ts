@@ -5,10 +5,10 @@
 // A session asks for a slot with POST /api/issues/<slug>/test and its branch (ask). When one is free, desk copies the
 // data, starts a desk from the session's worktree on it, as the unit desk-test-<port>, and answers with its address;
 // when none is, the session waits in line, in the tests table, and desk messages it once its desk runs (look). The
-// slot goes back with DELETE (release), or on its own once the session's turn ends, LINE_GRACE after it was told, and
-// its copy goes with it. As many slots run at once as Settings says (test_slots), and a slot opens only while more than
-// NEED of memory is free; while one waits on memory, the pool looks again each minute. Otherwise, like the line on 8790
-// before it, the pool looks on each word from the session host and when a grace runs out, never on a clock.
+// slot goes back with DELETE (release), and its copy goes with it. As many slots run at once as Settings says
+// (test_slots), and a slot opens only while more than NEED of memory is free; while one waits on memory, the pool looks
+// again each minute. Otherwise, like the line on 8790 before it, the pool looks on each word from the session host and
+// when a grace runs out, never on a clock.
 import { existsSync } from "node:fs";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
@@ -35,7 +35,7 @@ export const dataOf = (port: number) => join(HOME, ".cache", "desk", `test-${por
 export const dumpOf = (port: number) => join(dataOf(port), ".db", "copy.sqlite");
 const unitOf = (port: number) => `desk-test-${port}`;
 
-const WAKE = "A test desk is yours: desk runs {branch} from {worktree} on http://127.0.0.1:{port}, on a fresh copy of the user’s data. Wait until http://127.0.0.1:{port}/version answers (its log: `journalctl --user -u desk-test-{port}`), then carry on where you stopped: test the path you changed there and screenshot it. Give it back once you have your screenshots: `curl -s -X DELETE http://127.0.0.1:{desk}/api/issues/{slug}/test`. desk takes it back on its own once your turn ends.";
+const WAKE = "A test desk is yours: desk runs {branch} from {worktree} on http://127.0.0.1:{port}, on a fresh copy of the user’s data. Wait until http://127.0.0.1:{port}/version answers (its log: `journalctl --user -u desk-test-{port}`), then carry on where you stopped: test the path you changed there and screenshot it. Give it back once you have your screenshots: `curl -s -X DELETE http://127.0.0.1:{desk}/api/issues/{slug}/test`. desk takes it back on its own once your turn and your teammates’ have ended.";
 
 // A row of the tests table (db.ts): an issue's session that asked for a test desk, in the order it asked, with the port
 // of its slot once it has one, and when it was told so.
@@ -254,8 +254,8 @@ export function start() {
 }
 
 // The pool's look: hand free slots to those in line, message each session whose desk runs and that was not told yet,
-// and take a slot back from a session whose turn ended once its grace ran out, or whose issue is gone. Returns when,
-// in seconds, to look next: when the next grace runs out, or in a minute while one waits on memory; null when neither.
+// and take a slot back from a session whose issue is gone. Returns when, in seconds, to look next: when the next grace
+// runs out, or in a minute while one waits on memory; null when neither.
 export async function tick(): Promise<number | null> {
   for (const { t, error } of (await locked(serve)).failed) {
     if (await store.exists(t.slug)) await agents.say(await store.load(t.slug), `desk could not start your test desk for ${t.branch}: ${error} Ask again once that is fixed.`).catch(() => {});
@@ -282,7 +282,7 @@ export async function tick(): Promise<number | null> {
       continue;
     }
     if (now() - t.told < LINE_GRACE) later(t.told + LINE_GRACE);
-    else if (!session || !turns.working(session)) await release(t.slug); // otherwise its turn's end looks again
+    else if (!chats.everyOfIssue(t.slug).some((c) => turns.working(c.session))) await release(t.slug); // otherwise its turn's end looks again
   }
   return next;
 }
