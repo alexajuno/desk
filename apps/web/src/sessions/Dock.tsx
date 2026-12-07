@@ -66,12 +66,6 @@ export function sendNowHere() {
   return box ? !box.dispatchEvent(new Event("send-now", { cancelable: true })) : false;
 }
 
-export function interruptTeammate() {
-  const stop = document.querySelector<HTMLButtonElement>(".harness.teammate .composer .stop");
-  stop?.click();
-  return Boolean(stop);
-}
-
 // New session: an agent chat, in the middle. Its page is the harness's (harness/SessionPage.tsx).
 // A draft waits typed in its composer.
 export async function newSession(draft = "") {
@@ -1677,7 +1671,6 @@ const Composer = observer(function Composer({ s, runs, mates }: { s: LiveSession
               e.preventDefault();
               e.stopPropagation(); // the frame's Esc would also leave the page: that is the next Esc's to do
               if (picks.length) setPicks([]);
-              else if (s.meta?.teammate && s.working) void s.interrupt();
               else el.blur();
             }
           }} />
@@ -1698,9 +1691,8 @@ const Composer = observer(function Composer({ s, runs, mates }: { s: LiveSession
         <span className="spacer" />
         <Used s={s} />
         {runs ?? <Runs s={s} />}
-        {s.working && s.meta?.teammate && <span className="mate-esc">Esc</span>}
         {s.working && (
-          <button className="stop" type="button" title={s.meta?.teammate ? "Stop  Esc or Ctrl C" : "Stop  Ctrl C"} onClick={() => void s.interrupt()}>
+          <button className="stop" type="button" title="Stop  Ctrl C" onClick={() => void s.interrupt()}>
             <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><rect x="1" y="1" width="8" height="8" rx="1.5" /></svg>
           </button>
         )}

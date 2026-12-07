@@ -643,7 +643,6 @@ button.progress-head:hover { background: var(--bg-hover); }
 .mate-state { flex: none; display: inline-flex; align-items: center; gap: 6px; font: 450 var(--font-size-xs) var(--font); font-variant-numeric: tabular-nums; color: var(--text-3); }
 .mate-stop { flex: none; gap: 6px; height: 28px; padding: 0 8px; border-radius: 6px; background: none; font: 450 var(--font-size-sm) var(--font); color: var(--text-1); }
 .mate-stop:hover { background: var(--bg-icon-hover); }
-.mate-esc { flex: none; font-size: var(--font-size-xs); color: var(--text-3); }
 @media (prefers-reduced-motion: reduce) {
   .mates, .mate-dot.working { animation: none; }
 }
