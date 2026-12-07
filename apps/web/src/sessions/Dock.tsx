@@ -61,6 +61,11 @@ export function focusComposer() {
   return Boolean(box);
 }
 
+export function sendNowHere() {
+  const box = [...document.querySelectorAll<HTMLElement>(".dock .composer, .harness .composer, .chat-open .composer")].find((el) => el.checkVisibility());
+  return box ? !box.dispatchEvent(new Event("send-now", { cancelable: true })) : false;
+}
+
 export function interruptTeammate() {
   const stop = document.querySelector<HTMLButtonElement>(".harness.teammate .composer .stop");
   stop?.click();
@@ -1532,6 +1537,18 @@ const Composer = observer(function Composer({ s, runs, mates }: { s: LiveSession
     if (left) putBack(left.text, left.attached);
   }
 
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = root.current!;
+    const go = (e: Event) => {
+      if (!s.working || (!text.trim() && !attached.length && !queued)) return;
+      e.preventDefault();
+      void sendNow();
+    };
+    el.addEventListener("send-now", go);
+    return () => el.removeEventListener("send-now", go);
+  });
+
   // Ctrl S, Claude Code's stash: what is typed goes away and the box empties, to write something else first. Ctrl S on
   // an empty box brings it back, and so does the next message entered, unless Settings says to wait for Ctrl S; Ctrl S
   // over both swaps them, so neither is lost.
@@ -1592,7 +1609,7 @@ const Composer = observer(function Composer({ s, runs, mates }: { s: LiveSession
   }
 
   return (
-    <div className="composer" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void attach(e.dataTransfer.files); }}>
+    <div className="composer" ref={root} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void attach(e.dataTransfer.files); }}>
       {picks.length > 0 && (
         <div className="picks" role="listbox">
           {picks.map((p, n) => (

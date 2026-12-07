@@ -23,7 +23,7 @@ import { datePicker } from "../ui/datepicker";
 import { ToastHost, toast } from "../ui/toast";
 import { closeViewer, openNearest, openPicture, stepViewer, viewerOpen } from "../ui/viewer";
 import { commentKey, dropPick } from "../sessions/Changes";
-import { arrange, Dock, focusComposer, interruptTeammate, newSession, openSession } from "../sessions/Dock";
+import { arrange, Dock, focusComposer, interruptTeammate, newSession, openSession, sendNowHere } from "../sessions/Dock";
 import { ease, glide, jump, letGo, LINE } from "../sessions/glide";
 import { stepMessage } from "../sessions/ChatNav";
 import { showChat, tabKey, toggleTab } from "../sessions/Half";
@@ -141,6 +141,7 @@ function onKeyDown(e: KeyboardEvent) {
   // Linear's Ctrl ⇧ ↑: the open issue's parent.
   if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key === "ArrowUp" && page()?.parent) { go(`/issue/${page()!.parent}`); e.preventDefault(); return; }
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+    if (keyOf(e) === "Enter" && sendNowHere()) { e.preventDefault(); return; }
     // The issue's next step, the primary button in the row over its Properties, or at the right of its chat's head: the
     // one on screen, since an issue's page stays hidden under its chat, its own Approve with it.
     const step = keyOf(e) === "Enter" && [...document.querySelectorAll<HTMLButtonElement>(".issue-acts .step:not(:disabled), .chat-acts .step:not(:disabled), .land-card .step:not(:disabled)")]
