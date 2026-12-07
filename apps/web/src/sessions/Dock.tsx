@@ -1629,9 +1629,6 @@ const Composer = observer(function Composer({ s, runs, mates }: { s: LiveSession
             if (mates?.key(e, !text.trim() && !attached.length, (m) => openSession(m.session))) {
               e.preventDefault();
               if (e.key === "Escape") e.stopPropagation();
-            } else if (mates && e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyT") {
-              e.preventDefault();
-              mates.toggleTasks();
             } else if (picks.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
               e.preventDefault();
               setAt(e.key === "ArrowDown" ? (at + 1) % picks.length : (at <= 0 ? picks.length : at) - 1);
