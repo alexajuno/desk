@@ -19,8 +19,9 @@
 // started or ended, or that a host took it in. A session no host holds, such as one in a terminal, shows what its
 // transcript gained each time.
 import { execFile } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdir } from "node:fs/promises";
+import { join, relative, resolve } from "node:path";
 import type { WebSocket } from "ws";
 import * as agents from "./agents.ts";
 import * as chats from "./chats.ts";
@@ -373,38 +374,133 @@ export async function interrupt(id: string) {
 
 // --- what the composer completes ------------------------------------------------------------------------------------
 
-const lists = new Map<string, [number, string[]]>(); // folder: when its files were listed, and them
+const INDEX_CAP = 200_000;
+const WALK_MS = 3_000;
+const SEARCH_ROWS = 15;
+const PATH_ROWS = 10;
 
-function filesIn(cwd: string): Promise<string[]> {
-  const known = lists.get(cwd);
-  if (known && Date.now() - known[0] < 30_000) return Promise.resolve(known[1]);
-  return new Promise((resolve) => {
-    execFile("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd, maxBuffer: 64 * 1024 * 1024 }, (error, stdout) => {
-      let files = error ? [] : stdout.split("\n").filter(Boolean);
-      if (error) { // not a git repo: what lies two levels down
-        try {
-          for (const a of readdirSync(cwd)) {
-            if (a.startsWith(".")) continue;
-            files.push(a);
-            if (statSync(join(cwd, a)).isDirectory()) for (const b of readdirSync(join(cwd, a)).slice(0, 200)) files.push(`${a}/${b}`);
-          }
-        } catch {
-          files = [];
+const lists = new Map<string, [number, Promise<string[]>]>(); // folder: when its files were listed, and them
+
+function respectsGitignore(cwd: string): boolean {
+  for (const file of [join(cwd, ".claude", "settings.local.json"), join(cwd, ".claude", "settings.json"), join(HOME, ".claude", "settings.json")]) {
+    try {
+      const set = (JSON.parse(readFileSync(file, "utf8")) as { respectGitignore?: unknown }).respectGitignore;
+      if (typeof set === "boolean") return set;
+    } catch {
+      continue;
+    }
+  }
+  return true;
+}
+
+const git = (cwd: string, args: string[]) => new Promise<string | null>((done) =>
+  execFile("git", args, { cwd, maxBuffer: 64 * 1024 * 1024 }, (error, stdout) => done(error ? null : stdout)));
+
+const inFolder = (dir: string) => readdir(dir, { withFileTypes: true }).catch(() => []);
+
+async function walk(root: string, found: Set<string>) {
+  const until = Date.now() + WALK_MS;
+  const room = () => found.size < INDEX_CAP && Date.now() < until;
+  for (let level = [""], next: string[] = []; level.length && room(); level = next, next = []) {
+    for (let i = 0; i < level.length && room(); i += 64) {
+      await Promise.all(level.slice(i, i + 64).map(async (dir) => {
+        for (const entry of await inFolder(join(root, dir))) {
+          const path = dir ? `${dir}/${entry.name}` : entry.name;
+          if (!entry.isDirectory()) {
+            if (found.size < INDEX_CAP) found.add(path);
+          } else if (entry.name !== ".git") next.push(path);
         }
-      }
-      lists.set(cwd, [Date.now(), files]);
-      resolve(files);
-    });
+      }));
+    }
+  }
+}
+
+async function index(cwd: string, respect: boolean): Promise<string[]> {
+  const place = await git(cwd, ["rev-parse", "--show-cdup", "--show-prefix"]);
+  const [up, inside] = place?.split("\n") ?? ["", ""];
+  const root = resolve(cwd, up);
+  const listed = place === null ? null : await git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]);
+  const found = new Set(listed?.split("\0").filter(Boolean));
+  if (listed === null || !respect) await walk(listed === null ? cwd : root, found);
+  const all = new Set<string>();
+  for (const path of found) {
+    for (let at = path.indexOf("/"); at >= 0; at = path.indexOf("/", at + 1)) all.add(path.slice(0, at + 1));
+    if (!path.endsWith("/")) all.add(path);
+  }
+  if (listed === null || !inside) return [...all];
+  return [...all].flatMap((path) => {
+    if (path.startsWith(inside)) return path.slice(inside.length) || [];
+    const from = relative(cwd, join(root, path));
+    return from && path.endsWith("/") ? `${from}/` : from || [];
   });
 }
 
-// The session's files whose path holds every word of the query, the shortest paths first.
+function filesIn(cwd: string): Promise<string[]> {
+  const respect = respectsGitignore(cwd), key = `${respect} ${cwd}`;
+  for (const [other, [listed]] of lists) if (Date.now() - listed >= 30_000) lists.delete(other);
+  const known = lists.get(key);
+  if (known) return known[1];
+  const list = index(cwd, respect);
+  lists.set(key, [Date.now(), list]);
+  return list;
+}
+
+const BOUNDARY = "/_-. ";
+
+function scoreOf(path: string, hay: string, q: string): number | null {
+  let best: number | null = null;
+  for (let start = hay.indexOf(q[0]); start >= 0; start = hay.indexOf(q[0], start + 1)) {
+    let score = 0;
+    for (let i = 0, at = start, last = -1; i < q.length; i++, last = at, at = hay.indexOf(q[i], at + 1)) {
+      if (at < 0) return best;
+      const boundary = at === 0 || BOUNDARY.includes(path[at - 1]);
+      const camel = path[at] !== path[at].toLowerCase() && path[at - 1] === path[at - 1]?.toLowerCase();
+      score += 16 + (boundary ? 8 : camel ? 6 : 0);
+      if (i) score += at === last + 1 ? 8 : -2 - Math.min(at - last - 1, 12);
+      if (i === q.length - 1) {
+        best = Math.max(best ?? score, score);
+        break;
+      }
+    }
+  }
+  return best;
+}
+
+function search(paths: string[], q: string): string[] {
+  const exact = q !== q.toLowerCase();
+  const top: { path: string; score: number }[] = [];
+  const before = (a: { path: string; score: number }, b: { path: string; score: number }) =>
+    b.score - a.score || a.path.length - b.path.length || (a.path < b.path ? -1 : 1);
+  for (const path of paths) {
+    const score = scoreOf(path, exact ? path : path.toLowerCase(), q);
+    if (score === null) continue;
+    const row = { path, score };
+    if (top.length === SEARCH_ROWS && before(row, top[top.length - 1]) > 0) continue;
+    const at = top.findIndex((other) => before(row, other) < 0);
+    top.splice(at < 0 ? top.length : at, 0, row);
+    if (top.length > SEARCH_ROWS) top.pop();
+  }
+  return top.map((row) => row.path);
+}
+
+const named = (entry: { name: string; isDirectory: () => boolean }) => (entry.isDirectory() ? `${entry.name}/` : entry.name);
+
 export async function files(id: string, q: string): Promise<string[]> {
   const cwd = (await meta(id)).cwd;
   if (!cwd || !existsSync(cwd)) return [];
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  return (await filesIn(cwd)).filter((f) => words.every((w) => f.toLowerCase().includes(w)))
-    .sort((a, b) => a.length - b.length || (a < b ? -1 : 1)).slice(0, 30);
+  if (!q) return (await inFolder(cwd)).slice(0, SEARCH_ROWS).map(named);
+  return search(await filesIn(cwd), q);
+}
+
+export async function entries(id: string, q: string): Promise<string[]> {
+  const cwd = (await meta(id)).cwd;
+  if (!cwd || !/^(~|\.\.?)?\//.test(q)) return [];
+  const cut = q.lastIndexOf("/") + 1, folder = q.slice(0, cut), start = q.slice(cut).toLowerCase();
+  const found = await inFolder(folder.startsWith("~/") ? join(HOME, folder.slice(2)) : resolve(cwd, folder));
+  const shown = folder.replace(/^(\.\/+)+/, "");
+  return found.filter((e) => !e.name.startsWith(".") && e.name.toLowerCase().startsWith(start))
+    .sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }))
+    .slice(0, PATH_ROWS).map((e) => shown + named(e));
 }
 
 interface Command { name: string; description: string; argumentHint?: string }

@@ -1256,7 +1256,7 @@ const Questions = observer(function Questions({ s, ask }: { s: LiveSession; ask:
 
 // --- the composer ----------------------------------------------------------------------------------------------------
 
-interface Pick { label: string; hint?: string; insert: string }
+interface Pick { label: string; hint?: string; insert: string; found?: string }
 
 const valuesIn = (hint = "") => /^[[<]?\s*([\w.-]+(?:\s*\|\s*[\w.-]+)+)/.exec(hint)?.[1].split("|").map((v) => v.trim()) ?? [];
 
@@ -1271,16 +1271,46 @@ const agentPicks = () => (agentList ??= fetch("/api/agents").then((r) => r.json(
   .then((list: { name: string; description: string }[]) => list.map((a) => ({ label: `@${a.name}`, hint: a.description, insert: `@${a.name} ` })))
   .catch(() => (agentList = null, [])));
 
+const PATH_WORD = /^(~|\.\.?)?\//;
+
+async function filePicks(session: string, word: string, quoted?: boolean): Promise<{ list: Pick[]; at: number }> {
+  const ask = async (route: string): Promise<string[]> => (await fetch(`/api/live/${session}/${route}?q=${encodeURIComponent(word)}`)).json();
+  const paths = PATH_WORD.test(word) ? await ask("entries") : [];
+  if (paths.length) return {
+    at: 0,
+    list: paths.map((p) => {
+      const open = p.includes(" ") ? '"' : "";
+      return { label: p, insert: p.endsWith("/") ? `@${open}${p}` : `@${open}${p}${open} ` };
+    }),
+  };
+  return {
+    at: -1,
+    list: (await ask("files")).map((p) => {
+      const mark = quoted || p.includes(" ") ? '"' : "";
+      return { label: p, found: p, insert: `@${mark}${p}${mark} ` };
+    }),
+  };
+}
+
+const commonStart = (words: string[]) => words.reduce((all, word) => {
+  let n = 0;
+  while (n < all.length && all[n] === word[n]) n++;
+  return all.slice(0, n);
+});
+
 // A word being typed that the composer completes: a / at the start, or after a space once a letter follows it, as
 // Claude Code's terminal does; or an @ after a space.
-function tokenAt(text: string, caret: number): { kind: "/" | "@" | "value"; start: number; word: string; command?: string } | null {
+function tokenAt(text: string, caret: number): { kind: "/" | "@" | "value"; start: number; word: string; command?: string; quoted?: boolean } | null {
   const before = text.slice(0, caret);
+  const ends = !/^\S/.test(text.slice(caret));
+  const quoted = /(^|\s)@"([^"\n]*)$/.exec(before);
+  if (quoted) return ends ? { kind: "@", start: before.length - quoted[2].length - 2, word: quoted[2], quoted: true } : null;
   const value = /(^|\s)\/([\w:.-]+)\s+([\w.-]*)$/.exec(before);
   if (value) return { kind: "value", start: before.length - value[3].length, word: value[3], command: value[2] };
   const slash = /^\/([\w:.-]*)$/.exec(before) ?? /\s\/([\w:.-]+)$/.exec(before);
   if (slash) return { kind: "/", start: before.length - slash[1].length - 1, word: slash[1] };
-  const at = /(^|\s)@([^\s]*)$/.exec(before);
-  if (at) return { kind: "@", start: before.length - at[2].length - 1, word: at[2] };
+  const at = /(^|\s)@(?!")([^\s]*)$/.exec(before);
+  if (at && ends) return { kind: "@", start: before.length - at[2].length - 1, word: at[2] };
   return null;
 }
 
@@ -1467,9 +1497,9 @@ const Composer = observer(function Composer({ s, runs, mates }: { s: LiveSession
 
   async function complete(t: ReturnType<typeof tokenAt>) {
     setToken(t);
-    if (!t) return setPicks([]);
     const n = ++asked.current;
-    let list: Pick[];
+    if (!t) return setPicks([]);
+    let list: Pick[], first: number | undefined;
     if (t.kind === "value") {
       await commandList();
       const w = t.word.toLowerCase(), all = hints.current.has(t.command!) ? await valuePicks(t.command!, hints.current.get(t.command!)) : [];
@@ -1484,13 +1514,27 @@ const Composer = observer(function Composer({ s, runs, mates }: { s: LiveSession
       // chat still connecting, as right after New session, offers them too: desk switches only a new desk chat.
       const opening = (!s.meta || (s.meta.chat && !s.meta.agent)) && t.start === 0 && !s.items.length && !s.pending.length;
       const agents = opening ? (await agentPicks()).filter((a) => a.label.slice(1).toLowerCase().includes(t.word.toLowerCase())) : [];
-      list = agents.length ? agents : ((await (await fetch(`/api/live/${s.id}/files?q=${encodeURIComponent(t.word)}`)).json()) as string[])
-        .slice(0, 12).map((f) => ({ label: f, insert: `@${f} ` }));
+      if (agents.length) list = agents;
+      else ({ list, at: first } = await filePicks(s.id, t.word, t.quoted));
     }
     if (n !== asked.current) return; // a later keystroke asked again
     setPicks(list);
     // A / mid-message runs only if Claude takes it up, so, as in Claude Code, no row is picked: Enter still sends.
-    setAt(t.kind === "/" && t.start > 0 ? -1 : 0);
+    setAt(first ?? (t.kind === "/" && t.start > 0 ? -1 : 0));
+  }
+
+  function close() {
+    asked.current++;
+    setPicks([]);
+  }
+
+  function extend() {
+    if (!token || picks[0]?.found === undefined) return false;
+    const common = commonStart(picks.map((p) => p.found!));
+    const spaced = common.includes(" ");
+    if (common.length <= token.word.length || (spaced && picks.length === 1)) return false;
+    choose({ label: common, insert: `@${token.quoted || spaced ? '"' : ""}${common}` });
+    return true;
   }
 
   function choose(p: Pick) {
@@ -1571,7 +1615,7 @@ const Composer = observer(function Composer({ s, runs, mates }: { s: LiveSession
     } else {
       setText("");
       setAttached([]);
-      setPicks([]);
+      close();
     }
     return (failed: string, files: Attachment[]) => {
       const el = box.current;
@@ -1585,7 +1629,7 @@ const Composer = observer(function Composer({ s, runs, mates }: { s: LiveSession
   function restore(back: Stash) {
     setText(back.text);
     setAttached(back.attached);
-    setPicks([]);
+    close();
     requestAnimationFrame(() => box.current?.setCaret(back.caret));
   }
 
@@ -1648,6 +1692,9 @@ const Composer = observer(function Composer({ s, runs, mates }: { s: LiveSession
             } else if (picks.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
               e.preventDefault();
               setAt(e.key === "ArrowDown" ? (at + 1) % picks.length : (at <= 0 ? picks.length : at) - 1);
+              requestAnimationFrame(() => root.current?.querySelector(".pick-row.on")?.scrollIntoView({ block: "nearest" }));
+            } else if (picks.length && e.key === "Tab" && extend()) {
+              e.preventDefault();
             } else if (picks.length && (e.key === "Tab" || (e.key === "Enter" && at >= 0))) {
               e.preventDefault();
               choose(picks[Math.max(at, 0)]);
@@ -1674,7 +1721,7 @@ const Composer = observer(function Composer({ s, runs, mates }: { s: LiveSession
             } else if (e.key === "Escape") {
               e.preventDefault();
               e.stopPropagation(); // the frame's Esc would also leave the page: that is the next Esc's to do
-              if (picks.length) setPicks([]);
+              if (picks.length) close();
               else el.blur();
             }
           }} />
