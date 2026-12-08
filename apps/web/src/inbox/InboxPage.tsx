@@ -14,7 +14,7 @@
 // only, Filter and Display options, as Linear's (measured on linear.app on 19 Oct), their keys in actions.ts; the open
 // notification's title over the rest.
 import { observer } from "mobx-react-lite";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { useLocation, useSearchParams } from "react-router";
 import { Virtuoso } from "react-virtuoso";
 import { postJson } from "../api/http";
@@ -24,7 +24,7 @@ import { Bar } from "../frame/Bar";
 import { IssueView } from "../issues/IssueView";
 import { actionsMenu } from "../issues/menus";
 import { painted } from "../issues/painted";
-import { HeadStep, SessionView } from "../sessions/Dock";
+import { HeadStep, SessionView, typeInPane } from "../sessions/Dock";
 import { STATE_NAMES } from "../lib/desk";
 import { listView, setView } from "../lists/current";
 import { DisplayPanel, filterMenu, FilterBar } from "../lists/parts";
@@ -36,6 +36,10 @@ import { GLYPH, StateIcon } from "../ui/icons";
 import { toggled } from "../ui/menu";
 import { DISPLAY_ICON, FILTER_ICON, inboxMenu, MORE_ICON, rowHref, UNREADS_ICON } from "./actions";
 import { listing } from "./listing";
+
+function clicked(e: MouseEvent, session: string | null | undefined) {
+  if (session && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) typeInPane(session);
+}
 
 // A due date's notifications (the server's pages.ts), which no session sent.
 const DEADLINE = new Set(["due soon", "overdue"]);
@@ -201,6 +205,7 @@ const IssueNotice = observer(function IssueNotice({ n, issue, open, query }: { n
     <Go className={`item inbox-row${n.slug === open ? " selected" : ""}${n.read !== null || n.slug === open ? " read" : ""}${ui.focused === n.slug ? " focus" : ""}`}
       to={rowHref(query, n.slug)} title={issue.title} data-slug={n.slug} data-state={issue.state} data-priority={issue.priority} data-parent={issue.parent ?? ""} data-row-key={n.id} data-waits={n.waits}
       onMouseMove={() => { if (ui.focused !== n.slug) ui.focus(n.slug, true); }}
+      onClick={(e) => clicked(e, n.session)}
       onContextMenu={(e) => { e.preventDefault(); ui.focus(n.slug); actionsMenu(issue, { x: e.clientX, y: e.clientY }, open); }}>
       <span className="avatar status" aria-label={STATE_NAMES[issue.state]}><StateIcon state={issue.state} />
         <span className="badge">
@@ -224,7 +229,8 @@ const ChatRow = observer(function ChatRow({ n, open, query }: { n: InboxRow; ope
   return (
     <Go className={`item inbox-row${open ? " selected" : ""}${n.read !== null || open ? " read" : ""}${ui.focused === n.slug ? " focus" : ""}`}
       to={rowHref(query, n.slug)} title={n.title} data-key={n.slug} data-session={n.session ?? ""} data-row-key={n.id} data-waits={n.waits}
-      onMouseMove={() => { if (ui.focused !== n.slug) ui.focus(n.slug, true); }}>
+      onMouseMove={() => { if (ui.focused !== n.slug) ui.focus(n.slug, true); }}
+      onClick={(e) => clicked(e, n.session)}>
       {agent
         ? <span className="avatar agent" aria-label={agent}>{agent.slice(0, 1).toUpperCase()}</span>
         : <span className="avatar" aria-label="Chat"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 2c3.6 0 6.5 2.4 6.5 5.4S11.6 12.8 8 12.8c-.6 0-1.2-.1-1.8-.2L3 14.1c-.4.2-.8-.2-.7-.6l.6-2.4C2 10.1 1.5 8.8 1.5 7.4 1.5 4.4 4.4 2 8 2z" /></svg></span>}

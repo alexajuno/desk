@@ -44,9 +44,9 @@ import { issues } from "../store/issues";
 import { toast as say } from "../ui/toast";
 
 // The issue's chat, in the middle; an issue with none yet says so.
-function openIssueSession(slug: string) {
+function openIssueSession(slug: string, type = false) {
   const session = issues.sessionOf(slug);
-  if (session) openSession(session, slug);
+  if (session) openSession(session, slug, type);
   else say("This issue has no session yet.");
 }
 
@@ -218,14 +218,15 @@ function onKeyDown(e: KeyboardEvent) {
   }
   else if (e.key === "Enter" && entered) {
     e.preventDefault();
-    if (entered.dataset.session) openSession(entered.dataset.session);
+    const type = entered.matches(".inbox-row");
+    if (entered.dataset.session) openSession(entered.dataset.session, undefined, type);
     // In the Inbox, Enter goes into the issue's chat at once, open beside the list or not ("enter open the chat
     // directly", the user, 28 Oct). An issue with no chat yet opens beside the list, and once open says it has none.
     else if (entered.matches(".inbox-row[data-slug]") && (entered.matches(".selected") || issues.sessionOf(entered.dataset.slug!)))
-      openIssueSession(entered.dataset.slug!);
+      openIssueSession(entered.dataset.slug!, type);
     else go(entered.getAttribute("href")!);
   }
-  // Enter in a chat opened to read goes into its composer, as I does: the Inbox's Enter Enter types.
+  // Enter in a chat opened to read goes into its composer, as I does.
   else if (e.key === "Enter" && !e.shiftKey && focusComposer()) e.preventDefault(); // so the Enter is not typed in
   // C on a line of a chat's Changes picks it and opens the box under it, to comment on it in the chat (Changes.tsx).
   else if (key === "c" && !e.shiftKey && commentKey()) e.preventDefault();
