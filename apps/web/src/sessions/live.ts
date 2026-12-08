@@ -22,6 +22,9 @@ export interface Item {
   more?: number; // a command's output cut to its end: how many of its lines came before
   error?: boolean;
   images?: number;
+  file?: string;
+  yours?: boolean;
+  opens?: boolean;
   files?: string[]; // the names of the files attached by path
   queued?: boolean; // a message of yours Claude read in the middle of a turn
   compact?: boolean; // a compaction's note, which the rail marks (ChatNav.tsx)

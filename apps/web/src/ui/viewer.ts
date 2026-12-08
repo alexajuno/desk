@@ -9,8 +9,7 @@ let walk: Element[] = [], at = 0, show: (() => void) | null = null;
 
 export const viewerOpen = () => viewer !== null;
 
-// A picture: a screenshot in a drawn document, not one inside a link, or a diagram.
-const PICTURES = ".body img, .d2";
+const PICTURES = ".body img, .d2, .reply-shots img";
 const isPicture = (el: Element) => !(el.tagName === "IMG" && el.closest("a"));
 
 // GLYPH.close (icons.tsx), as markup, since the viewer is built outside React.
@@ -95,6 +94,8 @@ function open(pictures: Element[], picture: Element) {
     stage.replaceChildren(copyOf);
     help.textContent = walk.length > 1 ? `${at + 1} / ${walk.length}` : "";
     fit();
+    const loading = copyOf;
+    if (source instanceof HTMLImageElement && !source.complete) source.addEventListener("load", () => { if (loading === copyOf) fit(); }, { once: true });
   };
   show();
   const v = viewer;

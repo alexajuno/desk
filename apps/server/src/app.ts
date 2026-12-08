@@ -822,6 +822,11 @@ export async function create(): Promise<FastifyInstance> {
     if (!img) throw new HttpError(404, "No such image in the chat's transcript.");
     return reply.header("cache-control", "private, max-age=86400").type(img.media_type).send(Buffer.from(img.data, "base64"));
   });
+  app.get("/api/live/:id/shot/:tool/:n", async (req: Req, reply) => {
+    const img = transcript.shotOf(sessionOf(req), String(req.params.tool ?? ""), Number(req.params.n));
+    if (!img) throw new HttpError(404, "No such image in the chat's transcript.");
+    return reply.header("cache-control", "private, max-age=86400").type(img.media_type).send(Buffer.from(img.data, "base64"));
+  });
   // A local image a reply names, as the chat draws it under the words naming it (markdown.ts): only a path the chat's
   // replies name, as written there (~/ for the home folder), and only an image.
   app.get("/api/live/:id/file", async (req: Req, reply) => {

@@ -17,8 +17,8 @@
 //     {"t": "came", "key": "<uuid>:came", "came": {…}, "at": …}                 what a chat desk started from something that
 //                                                                                came in opens on: the thread or the run (Came)
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
-import { join } from "node:path";
-import { HOME } from "./config.ts";
+import { extname, join } from "node:path";
+import { HOME, UPLOADS_DIR } from "./config.ts";
 import * as uploads from "./uploads.ts";
 import type { Hunk } from "./changes.ts";
 
@@ -38,6 +38,9 @@ export interface Item {
   more?: number; // a command's output cut to its end: how many of its lines came before, which resultOf gives whole
   error?: boolean;
   images?: number;
+  file?: string;
+  yours?: boolean;
+  opens?: boolean;
   files?: string[];
   queued?: boolean;
   compact?: boolean; // a compaction's note: Claude knows what came before it only from its summary (the chat's rail marks it)
@@ -491,10 +494,18 @@ export function commandRun(e: Entry): { command: string; args: string; said: str
   return { command: String(e.commandRun.command), args: String(e.commandRun.args ?? "").trim(), said: said.replace(/\x1b\[[0-9;]*m/g, "").trim() };
 }
 
+function fileOf(name: string, input: Record<string, unknown>): { file?: string; yours?: boolean } {
+  const keys = name === "Read" ? ["file_path"] : ["file_path", "filePath", "path", "filename", "saveTo"];
+  const file = keys.map((k) => input[k]).find((v): v is string => typeof v === "string" && (name === "Read" || extname(v).slice(1).toLowerCase() in IMAGE_TYPES));
+  return file ? { file, ...(file.startsWith(`${UPLOADS_DIR}/`) ? { yours: true } : {}) } : {};
+}
+
 // The items one transcript event stands for.
 export function itemsOf(e: Entry): Item[] {
   if (e.isSidechain || e.parent_tool_use_id) return []; // a subagent's: its Agent step stands for it
-  return entryItems(e);
+  const items = entryItems(e);
+  if (items[0] && prompt(e)) items[0].opens = true;
+  return items;
 }
 
 // The items of an event, the conversation's or a subagent's own.
@@ -542,7 +553,8 @@ function entryItems(e: Entry): Item[] {
     (content as Entry[] ?? []).forEach((b, n) => {
       if (b.type === "tool_result") {
         const text = resultText(b.content), output = commandOutput(e, b, text), patch = b.is_error ? null : patchOf(e);
-        items.push({ t: "result", key: `${uuid}:r${n}`, id: b.tool_use_id, ...(output !== null ? ending(output, 4000) : { text: cut(text, 4000) }), error: Boolean(b.is_error), ...(patch ? { patch } : {}) });
+        const shots = Array.isArray(b.content) ? b.content.filter((c: Entry) => c.type === "image").length : 0;
+        items.push({ t: "result", key: `${uuid}:r${n}`, id: b.tool_use_id, ...(output !== null ? ending(output, 4000) : { text: cut(text, 4000) }), error: Boolean(b.is_error), ...(patch ? { patch } : {}), ...(shots ? { images: shots } : {}) });
       } else if (b.type === "text") {
         const note = notice(b.text ?? "");
         if (note !== null) return void items.push(...noted(`${uuid}:${n}`, note));
@@ -564,7 +576,7 @@ function entryItems(e: Entry): Item[] {
     if (b.type === "tool_use") {
       const input = (b.input ?? {}) as Record<string, unknown>;
       const command = b.name === "Bash" && typeof input.command === "string" ? { command: cut(input.command, 3000) } : {};
-      return [{ t: "tool", key, msg, id: b.id, name: b.name, summary: summary(b.name, input), input: cut(JSON.stringify(input, null, 1), 3000), ...command, at }];
+      return [{ t: "tool", key, msg, id: b.id, name: b.name, summary: summary(b.name, input), input: cut(JSON.stringify(input, null, 1), 3000), ...command, ...fileOf(b.name, input), at }];
     }
     return [];
   });
@@ -629,14 +641,24 @@ export function names(session: string, path: string): boolean {
 
 // A tool's result whole, as the chat opens a command's long output, from the session's transcript or a subagent's.
 // The nth image of the message with this uuid, for the chat's thumbnail and its enlarged view.
-export function imageOf(session: string, uuid: string, n: number): { media_type: string; data: string } | null {
+export function imageOf(session: string, uuid: string, n: number): Picture | null {
+  return picture(session, uuid, n, (e) => (e.uuid === uuid ? e.message?.content : null));
+}
+
+export function shotOf(session: string, tool: string, n: number): Picture | null {
+  return picture(session, tool, n, (e) => (Array.isArray(e.message?.content) ? e.message.content.find((b: Entry) => b.type === "tool_result" && b.tool_use_id === tool)?.content : null));
+}
+
+type Picture = { media_type: string; data: string };
+
+function picture(session: string, needle: string, n: number, blocksOf: (e: Entry) => unknown): Picture | null {
   for (const path of listed(session)) {
     for (const line of readFileSync(path, "utf8").split("\n")) {
-      if (!line.includes(uuid) || !line.includes('"image"')) continue;
+      if (!line.includes(needle) || !line.includes('"image"')) continue;
       try {
-        const e: Entry = JSON.parse(line);
-        if (e.uuid !== uuid || !Array.isArray(e.message?.content)) continue;
-        const b = e.message.content.filter((b: Entry) => b.type === "image")[n];
+        const blocks = blocksOf(JSON.parse(line));
+        if (!Array.isArray(blocks)) continue;
+        const b = blocks.filter((b: Entry) => b.type === "image")[n];
         if (b?.source?.data) return { media_type: String(b.source.media_type ?? "image/png"), data: String(b.source.data) };
       } catch {
         // a line cut short

@@ -12,7 +12,7 @@ import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
 import { splashUp, useSplash } from "../app/splash";
-import { markdown } from "../lib/markdown";
+import { drawnBy, markdown } from "../lib/markdown";
 import { seenPage, usePage } from "../api/page";
 import { HeadStatus, Lands, Screens, StepButtons, Title, useStep, type IssuePageData } from "../issues/IssueView";
 import { useLive as useIssueLive } from "../issues/useLive";
@@ -426,7 +426,8 @@ type Section = "Plan" | "Result";
 const keyOf = (r: Row) => ("item" in r ? r.item.key : r.key);
 type Row =
   | { kind: "you"; item: Item }
-  | { kind: "text"; item: Item }
+  | { kind: "text"; item: Item; shots?: Shot[] }
+  | { kind: "shots"; key: string; shots: Shot[] }
   | { kind: "note"; item: Item }
   | { kind: "thought"; item: Item }
   | { kind: "came"; item: Item }
@@ -447,11 +448,58 @@ function sentBy(tool: Item, result: Item | undefined, slug: string | null): Sect
 // claude.ai does.
 const TASK_TOOLS = new Set(["TodoWrite", "TaskCreate", "TaskUpdate", "TaskGet", "TaskList"]);
 
+type Shot = { src: string; name: string };
+
+const PICTURE_FILE = /\.(?:png|jpe?g|gif|webp)$/i;
+const fromHome = (path: string) => path.replace(/^\/(?:home\/[^/]+|root)(?=\/)/, "~");
+
+function shotsIn(items: Item[], results: Map<string, Item>, session: string, running: boolean) {
+  const under = new Map<string, Shot[]>(), alone = new Map<number, Shot[]>();
+  const add = <K,>(map: Map<K, Shot[]>, key: K, shots: Shot[]) => map.set(key, [...(map.get(key) ?? []), ...shots]);
+  const turn = (from: number, to: number) => {
+    const over = to < items.length || !running;
+    const last = items.slice(from, to).filter((i) => i.t === "text").at(-1);
+    const placed: { tool: Item; count: number; reply?: Item }[] = [];
+    let next: Item | undefined;
+    for (let n = to - 1; n >= from; n--) {
+      const item = items[n];
+      if (item.t === "text") next = item;
+      const count = item.t === "tool" && !item.yours ? results.get(item.id!)?.images : 0;
+      const reply = next ?? (over ? last : undefined);
+      if (count && (reply || over)) placed.unshift({ tool: item, count, reply });
+    }
+    const readAgain = (tool: Item) => (tool.name === "Read" && PICTURE_FILE.test(tool.file ?? "") ? tool.file! : null);
+    const latest = new Map(placed.flatMap(({ tool }) => (readAgain(tool) ? [[readAgain(tool)!, tool.id!] as const] : [])));
+    for (const { tool, count, reply } of placed) {
+      if (readAgain(tool) && latest.get(readAgain(tool)!) !== tool.id) continue;
+      if (reply && tool.file && [...drawnBy(reply.text ?? "")].some((p) => fromHome(p) === fromHome(tool.file!))) continue;
+      const name = tool.file?.split("/").pop() ?? tool.name ?? "Image";
+      const shots = Array.from({ length: count }, (_, i) => ({ src: `/api/live/${session}/shot/${tool.id}/${i}`, name }));
+      if (reply) add(under, reply.key, shots);
+      else add(alone, to, shots);
+    }
+  };
+  let from = 0;
+  items.forEach((item, n) => {
+    if (!item.opens || n === from) return;
+    turn(from, n);
+    from = n;
+  });
+  turn(from, items.length);
+  return { under, alone };
+}
+
 // The items in the order drawn, the tool steps between two replies folded into one row. A step that sent
 // the issue its plan, or in an older chat its card, leaves the fold and shows as what it sent.
-function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, session: string): Row[] {
+function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, session: string, running = false): Row[] {
   const rows: Row[] = [];
-  for (const item of items) {
+  const { under, alone } = shotsIn(items, results, session, running);
+  const flush = (n: number) => {
+    const shots = alone.get(n);
+    if (shots) rows.push({ kind: "shots", key: `${items[n - 1].key}:shots`, shots });
+  };
+  for (const [n, item] of items.entries()) {
+    flush(n);
     const bash = item.t === "tool" && item.name === "Bash";
     const sent = bash ? sentBy(item, results.get(item.id!), slug) : [];
     // The session's answers on diff threads, one card for those in a row, as Changes shows them (ReviewCards.tsx).
@@ -475,8 +523,10 @@ function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, 
       const last = rows[rows.length - 1];
       if (last?.kind === "steps") last.items.push(item);
       else rows.push({ kind: "steps", key: item.key, items: [item] });
-    } else if (item.t === "you" || item.t === "text" || item.t === "note" || item.t === "came" || item.t === "mate") rows.push({ kind: item.t, item } as Row);
+    } else if (item.t === "text") rows.push({ kind: "text", item, shots: under.get(item.key) });
+    else if (item.t === "you" || item.t === "note" || item.t === "came" || item.t === "mate") rows.push({ kind: item.t, item } as Row);
   }
+  flush(items.length);
   return rows;
 }
 
@@ -520,9 +570,13 @@ const ContextFold = observer(function ContextFold({ page }: { page: IssuePageDat
 const Conversation = observer(function Conversation({ s, page, slug }: { s: LiveSession; page: IssuePageData | null; slug: string | null }) {
   const details = usePage<{ command_details: boolean }>("/api/settings").data?.command_details ?? true;
   const sends = s.results.size; // a send shows as what it sent once desk's answer to it is in
+  // One sent while Claude was idle started the reply streaming now, so it goes above it, with any sent before it; those
+  // queued since go below.
+  const starts = s.pending.reduce((n, p, i) => (p.mid ? n : i + 1), 0);
+  const tail = s.working && !starts; // the last fold is the reply's own, and takes its tool calls streaming now
   // Only the rows that draw something, as the list wants every row to have a height.
-  const rows = useMemo(() => rowsOf(s.items, s.results, slug, s.id).filter((r) => r.kind !== "came" || r.item.came),
-    [s.items, sends, slug]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = useMemo(() => rowsOf(s.items, s.results, slug, s.id, tail).filter((r) => r.kind !== "came" || r.item.came),
+    [s.items, sends, slug, tail]); // eslint-disable-line react-hooks/exhaustive-deps
   // Desk keeps only the latest plan and card, which show at their last send; an earlier send is a line.
   const latest: Record<Section, number> = { Plan: -1, Result: -1 };
   rows.forEach((r, n) => { if (r.kind === "sent") latest[r.section] = n; });
@@ -531,10 +585,6 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
   const liveText = s.partial.filter((b) => b.kind === "text");
   const last = rows[rows.length - 1];
   const lastQueued = s.working ? s.pending.filter((p) => p.mid && !p.lost).at(-1) : undefined; // Send now goes under it
-  // One sent while Claude was idle started the reply streaming now, so it goes above it, with any sent before it; those
-  // queued since go below.
-  const starts = s.pending.reduce((n, p, i) => (p.mid ? n : i + 1), 0);
-  const tail = s.working && !starts; // the last fold is the reply's own, and takes its tool calls streaming now
   // A long chat's rows are drawn only near the view, by react-virtuoso in the chat's own scroller (17 Nov: every row
   // drawn at once made a chat of thousands slow to open and to scroll); the jumps to a row out of it go through listed.
   // The list opens on its last row, past it by what lies under it, so at the scroller's end: lined up with the view's
@@ -563,7 +613,8 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     if (r.kind === "answers") return <ClaudeAnswers key={r.key} threads={r.threads} at={r.at} session={s.id} />;
     if (r.kind === "you") return <You key={r.item.key} at={r.item.key} text={r.item.text ?? ""} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at}
       onEdit={editable.has(r.item.key) ? (text) => s.edit(r.item.key, text) : undefined} />;
-    if (r.kind === "text") return <Reply key={r.item.key} at={r.item.key} msg={r.item.msg} text={r.item.text ?? ""} when={r.item.at} session={s.id} />;
+    if (r.kind === "text") return <Reply key={r.item.key} at={r.item.key} msg={r.item.msg} text={r.item.text ?? ""} when={r.item.at} session={s.id} shots={r.shots} />;
+    if (r.kind === "shots") return <Shots key={r.key} shots={r.shots} />;
     if (r.kind === "thought") return <ThoughtRow key={r.item.key} text={r.item.text ?? ""} session={s.id} />;
     if (r.kind === "came") return <CameCard key={r.item.key} came={r.item.came!} at={r.item.at} />;
     if (r.kind === "sent") return <Sent key={r.key} at={r.key} page={page} section={r.section} latest={n === latest[r.section]} />;
@@ -734,15 +785,23 @@ function EditMessage({ text, bare, onSend, onCancel }: { text: string; bare: boo
 
 // A reply, marked with where it is (at), with its time (when) and Copy under it once it has all its words.
 // msg is the reply's message id, by which its landed Reply carries on the streaming one's fade (pace.ts).
-const Reply = function Reply({ at, msg, text: all, when, session, streaming = false }: { at?: string; msg?: string; text: string; when?: number; session?: string; streaming?: boolean }) {
+const Reply = function Reply({ at, msg, text: all, when, session, shots, streaming = false }: { at?: string; msg?: string; text: string; when?: number; session?: string; shots?: Shot[]; streaming?: boolean }) {
   const text = useEvenPace(all, streaming);
   // Its pictures once it has all its words, which the transcript then holds for the server to check (markdown.ts).
   const html = useMemo(() => markdown(text, streaming ? undefined : session), [text, streaming, session]);
   const el = useRef<HTMLDivElement>(null);
   useFadeIn(el, html, msg, streaming);
   const body = <div ref={el} className={`reply body${streaming ? " streaming" : ""}`} data-at={at} dangerouslySetInnerHTML={{ __html: html }} />;
-  return streaming ? body : <div className="said">{body}<CopyMessage text={text} when={when} /></div>;
+  return streaming ? body : <div className="said">{body}{shots && <Shots shots={shots} />}<CopyMessage text={text} when={when} /></div>;
 };
+
+function Shots({ shots }: { shots: Shot[] }) {
+  return (
+    <span className="you-thumbs reply-shots">
+      {shots.map((p) => <img key={p.src} src={p.src} alt={p.name} />)}
+    </span>
+  );
+}
 
 // A message's Copy, as claude.ai's (measured 1 Nov): a quiet 24px icon under it that puts its text on the clipboard,
 // a reply's as its Markdown, and shows a tick for 2 s. It shows while the mouse is on the message, in room kept for it,

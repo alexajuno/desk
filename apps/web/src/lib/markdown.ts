@@ -39,7 +39,7 @@ const shot = (session: string, path: string) =>
   `<img class="local-shot" src="${md.utils.escapeHtml(fileOf(session, path))}" alt="${md.utils.escapeHtml(path)}">`;
 
 md.core.ruler.push("local_images", (state) => {
-  const session = (state.env as { session?: string }).session;
+  const { session, drawn: all } = state.env as { session?: string; drawn?: Set<string> };
   if (!session) return;
   const tokens = state.tokens;
   for (let i = 0; i < tokens.length; i++) {
@@ -49,6 +49,7 @@ md.core.ruler.push("local_images", (state) => {
     for (const c of inline.children) {
       if (c.type === "image" && isLocal(String(c.attrGet("src") ?? ""))) {
         drawn.add(String(c.attrGet("src")));
+        all?.add(String(c.attrGet("src")));
         c.attrSet("src", fileOf(session, String(c.attrGet("src"))));
         c.attrSet("class", "local-shot");
       } else if (c.type === "link_open" && isLocal(String(c.attrGet("href") ?? ""))) {
@@ -58,6 +59,7 @@ md.core.ruler.push("local_images", (state) => {
     }
     const paths = [...new Set(inline.content.match(LOCAL) ?? [])].filter((p) => !drawn.has(p));
     if (!paths.length) continue;
+    for (const p of paths) all?.add(p);
     // Under the block the words are in: after its close, a paragraph's (in a list item too) or a heading's.
     let end = i + 1;
     while (end < tokens.length && !(tokens[end].nesting === -1 && tokens[end].level === inline.level - 1)) end++;
@@ -102,3 +104,9 @@ document.addEventListener("click", (e) => {
 
 // A reply as HTML; given its chat, a local image path it names draws as a picture.
 export const markdown = (text: string, session?: string) => md.render(text, { session });
+
+export function drawnBy(text: string): Set<string> {
+  const env = { session: "-", drawn: new Set<string>() };
+  md.parse(text, env);
+  return env.drawn;
+}
