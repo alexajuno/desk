@@ -1,0 +1,31 @@
+{
+  "name": "gsearch",
+  "displayName": "gsearch",
+  "description": "Searches Google through Gemini on its free quota, through its MCP. Off, Claude searches with its own WebSearch only",
+  "version": "1.0.0",
+  "type": "module",
+  "icon": "icon.svg",
+  "main": "./extension.ts",
+  "contributes": {
+    "mcpServerDefinitionProviders": [{ "id": "gsearch", "label": "gsearch" }],
+    "configuration": {
+      "title": "gsearch",
+      "properties": {
+        "gsearch.keyCommand": {
+          "type": "string",
+          "default": "",
+          "description": "A command that prints your Gemini API key, from aistudio.google.com/apikey, such as pass show gemini/api-key. With none, every search is answered with a line telling Claude to use WebSearch",
+          "order": 1
+        },
+        "gsearch.model": {
+          "type": "string",
+          "default": "gemini-2.5-flash-native-audio-latest",
+          "pattern": "^\\S+$",
+          "patternErrorMessage": "a Gemini model's name, such as gemini-2.5-flash-native-audio-latest",
+          "description": "The Gemini model that searches, one the Live API serves",
+          "order": 2
+        }
+      }
+    }
+  }
+}

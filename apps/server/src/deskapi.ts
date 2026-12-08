@@ -4,6 +4,6 @@ import { api } from "./extensions.ts";
 
 export const { window, commands, workspace, lm } = api(new URL(import.meta.url).searchParams.get("extension") ?? "");
 export {
-  Disposable, EventEmitter, ExtensionMode, McpHttpServerDefinition, QuickPickItemKind, StatusBarAlignment, StatusBarItem, ThemeColor, Uri,
-  type Event, type ExtensionContext, type McpServerDefinitionProvider, type Memento, type QuickPickItem,
+  Disposable, EventEmitter, ExtensionMode, McpHttpServerDefinition, McpStdioServerDefinition, QuickPickItemKind, StatusBarAlignment, StatusBarItem, ThemeColor, Uri,
+  type Event, type ExtensionContext, type McpServerDefinition, type McpServerDefinitionProvider, type Memento, type QuickPickItem,
 } from "./extensions.ts";

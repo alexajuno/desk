@@ -2,3 +2,4 @@
 node_modules/
 apps/web/dist/
 out/
+__pycache__/

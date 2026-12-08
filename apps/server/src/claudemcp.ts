@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { DATA_DIR, HOME, TEST } from "./config.ts";
 import { sql } from "./db.ts";
@@ -71,12 +72,17 @@ export async function owners(): Promise<Map<string, string>> {
   return new Map(rows.map((r) => [r.name.slice(4), r.value]));
 }
 
-export async function tools(server: McpServer) {
-  if (server.type === "stdio") return null;
-  const client = new Client({ name: "desk", version: "1" });
+function transport(server: McpServer) {
+  if (server.type === "stdio") return new StdioClientTransport({ command: server.command, args: server.args, env: server.env });
   const url = new URL(server.url), requestInit = { headers: server.headers };
+  return server.type === "sse" ? new SSEClientTransport(url, { requestInit }) : new StreamableHTTPClientTransport(url, { requestInit });
+}
+
+export async function tools(server: McpServer, start = false) {
+  if (server.type === "stdio" && !start) return null;
+  const client = new Client({ name: "desk", version: "1" });
   try {
-    await client.connect(server.type === "sse" ? new SSEClientTransport(url, { requestInit }) : new StreamableHTTPClientTransport(url, { requestInit }), { timeout: 10_000 });
+    await client.connect(transport(server), { timeout: server.type === "stdio" ? 60_000 : 10_000 });
     return (await client.listTools(undefined, { timeout: 10_000 })).tools.map((t) => ({ name: t.name, description: t.description ?? "" }));
   } finally {
     await client.close();

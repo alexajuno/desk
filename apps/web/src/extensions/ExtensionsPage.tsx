@@ -39,7 +39,7 @@ interface Extension {
   file: string; // the settings.json it is set in
   settings: Setting[];
   commands: { command: string; title: string; category?: string }[];
-  mcp: { id: string; label: string; url: string | null; error: string | null }[];
+  mcp: { id: string; label: string; where: string | null; error: string | null }[];
   version: string | null;
   registry: { name: string; version: string; official: boolean } | null;
 }
@@ -392,7 +392,7 @@ function Tools({ e }: { e: Extension }) {
   return e.mcp.map((m) => {
     const got = listed?.find((l) => l.id === m.id);
     const about = !e.on ? "listed once desk runs it"
-      : m.error ?? got?.error ?? (got?.tools ? `${got.tools.length}, from ${m.url}` : m.url ? `from ${m.url}` : "");
+      : m.error ?? got?.error ?? (got?.tools ? `${got.tools.length}, from ${m.where}` : m.where ? `from ${m.where}` : "");
     return (
       <Group key={m.id} title="Tools" about={about}>
         {got?.tools?.map((t) => (

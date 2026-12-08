@@ -134,12 +134,29 @@ export class McpHttpServerDefinition {
   }
 }
 
+export class McpStdioServerDefinition {
+  label: string;
+  command: string;
+  args: string[];
+  env: Record<string, string>;
+  version?: string;
+  constructor(label: string, command: string, args: string[] = [], env: Record<string, string> = {}, version?: string) {
+    this.label = label;
+    this.command = command;
+    this.args = args;
+    this.env = env;
+    this.version = version;
+  }
+}
+
+export type McpServerDefinition = McpHttpServerDefinition | McpStdioServerDefinition;
+
 type Maybe<T> = T | undefined | Promise<T | undefined>;
 
 export interface McpServerDefinitionProvider {
   onDidChangeMcpServerDefinitions?: Event<void>;
-  provideMcpServerDefinitions(): Maybe<McpHttpServerDefinition[]>;
-  resolveMcpServerDefinition?(server: McpHttpServerDefinition): Maybe<McpHttpServerDefinition>;
+  provideMcpServerDefinitions(): Maybe<McpServerDefinition[]>;
+  resolveMcpServerDefinition?(server: McpServerDefinition): Maybe<McpServerDefinition>;
 }
 
 export const StatusBarAlignment = { Left: 1, Right: 2 } as const;
@@ -223,17 +240,18 @@ const configListeners = new Set<{ owner: string; listener: (e: { affectsConfigur
 interface Provided {
   owner: string;
   provider: McpServerDefinitionProvider;
-  server: McpHttpServerDefinition | null;
+  server: McpServerDefinition | null;
   error: string | null;
 }
 const mcp = new Map<string, Provided>();
 
-const toClaude = (s: McpHttpServerDefinition): claudemcp.McpServer =>
-  ({ type: "http", url: s.uri.toString(), ...(Object.keys(s.headers).length ? { headers: s.headers } : {}) });
+const toClaude = (s: McpServerDefinition): claudemcp.McpServer => s instanceof McpStdioServerDefinition
+  ? { type: "stdio", command: s.command, ...(s.args.length ? { args: s.args } : {}), ...(Object.keys(s.env).length ? { env: s.env } : {}) }
+  : { type: "http", url: s.uri.toString(), ...(Object.keys(s.headers).length ? { headers: s.headers } : {}) };
 
 async function provide(id: string, p: Provided) {
   try {
-    let server: McpHttpServerDefinition | undefined = ((await p.provider.provideMcpServerDefinitions()) ?? [])[0];
+    let server: McpServerDefinition | undefined = ((await p.provider.provideMcpServerDefinitions()) ?? [])[0];
     if (server && p.provider.resolveMcpServerDefinition) server = await p.provider.resolveMcpServerDefinition(server);
     if (mcp.get(id) !== p) return;
     p.server = server ?? null;
@@ -585,8 +603,9 @@ export async function configure(name: string, changes: Record<string, unknown>) 
 
 // What the Extensions page draws of one (extensions/ExtensionsPage.tsx there): its manifest's words and icon, whether
 // it runs, its settings in their order with the value each holds, and its commands.
-const where = (uri: Uri) => {
-  const u = new URL(uri.toString());
+const where = (s: McpServerDefinition) => {
+  if (s instanceof McpStdioServerDefinition) return [s.command, ...s.args].map((a) => (a.startsWith(`${HOME}/`) ? `~${a.slice(HOME.length)}` : a)).join(" ");
+  const u = new URL(s.uri.toString());
   return u.host + u.pathname;
 };
 
@@ -594,7 +613,7 @@ function servers(e: Extension) {
   return (e.manifest.contributes?.mcpServerDefinitionProviders ?? []).map((c) => {
     const p = mcp.get(c.id);
     const mine = p?.owner === e.name ? p : null;
-    return { id: c.id, label: mine?.server?.label ?? c.label, url: mine?.server ? where(mine.server.uri) : null, error: mine?.error ?? null };
+    return { id: c.id, label: mine?.server?.label ?? c.label, where: mine?.server ? where(mine.server) : null, error: mine?.error ?? null };
   });
 }
 
@@ -603,7 +622,7 @@ export async function tools(name: string) {
   const running = [...mcp].filter(([, p]) => p.owner === name && p.server);
   return Promise.all(running.map(async ([id, p]) => {
     try {
-      return { id, tools: (await claudemcp.tools(toClaude(p.server!))) ?? [] };
+      return { id, tools: (await claudemcp.tools(toClaude(p.server!), true)) ?? [] };
     } catch (error) {
       return { id, error: claudemcp.failed(error) };
     }
