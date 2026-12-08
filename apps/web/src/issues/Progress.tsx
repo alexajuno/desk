@@ -2,9 +2,7 @@
 // web behavior here and abandon the custom steps with whatever (e.g. the diagrams) within it" (the user, 21 Nov). A row a
 // task, each with its mark, a check once done, a spinner while it is worked on and a dashed ring until then, the step
 // in front brightest.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Item } from "../sessions/live";
-import { CHEVRON } from "../ui/icons";
 
 export type PlanStep = { title: string; state: "todo" | "running" | "done"; owner?: string | null; blockedBy?: string[] };
 
@@ -42,7 +40,7 @@ const stateOf = (status: unknown): PlanStep["state"] => (status === "completed" 
 const isDone = (s: PlanStep) => s.state === "done";
 const isBlocked = (s: PlanStep) => s.state === "todo" && Boolean(s.blockedBy?.length);
 
-const frontOf = (list: PlanStep[]) => {
+export const frontOf = (list: PlanStep[]) => {
   const running = list.findIndex((s) => s.state === "running");
   return running < 0 ? list.findIndex((s) => !isDone(s)) : running;
 };
@@ -58,70 +56,18 @@ function Step({ s, front, live, tip }: { s: PlanStep; front: boolean; live: bool
   );
 }
 
-const TOUCH_IDLE = 3000;
-
-export function ProgressFoot({ steps, live, fold }: { steps: PlanStep[]; live: boolean; fold?: { open: boolean; toggle: () => void } }) {
-  const view = useRef<HTMLUListElement>(null);
-  const [reading, setReading] = useState(false);
-  const idle = useRef(0);
-  const drawn = useRef(false);
+export function TaskList({ steps, live }: { steps: PlanStep[]; live: boolean }) {
   const front = frontOf(steps);
-  const from = Math.max(0, front - 1);
-  const place = useRef((_: ScrollBehavior) => {});
-  place.current = (behavior) => {
-    const list = view.current!;
-    if (!reading) list.scrollTo({ top: (list.children[from] as HTMLElement | undefined)?.offsetTop ?? 0, behavior });
-  };
-  useLayoutEffect(() => {
-    place.current(drawn.current ? "auto" : "instant");
-    drawn.current = true;
-  }, [from, steps.length, reading]);
-  useEffect(() => {
-    const list = view.current!;
-    let hidden = false;
-    const shown = new ResizeObserver(() => {
-      if (hidden && list.clientHeight) place.current("instant");
-      hidden = !list.clientHeight;
-    });
-    shown.observe(list);
-    return () => {
-      shown.disconnect();
-      clearTimeout(idle.current);
-    };
-  }, []);
-  const read = () => {
-    clearTimeout(idle.current);
-    setReading(true);
-  };
-  const touch = () => {
-    read();
-    idle.current = window.setTimeout(() => setReading(false), TOUCH_IDLE);
-  };
-  const toggle = () => {
-    clearTimeout(idle.current);
-    setReading(false);
-    fold!.toggle();
-  };
   return (
-    <section className="progress-foot" aria-label="Progress" data-teams={fold ? true : undefined}>
-      {fold && (
-        <button className="progress-head" type="button" aria-expanded={fold.open} onMouseDown={(e) => e.preventDefault()} onClick={toggle}>
-          {CHEVRON}
-          <span className="progress-title">Tasks</span>
-          <span>{steps.filter(isDone).length} of {steps.length} done</span>
-        </button>
-      )}
-      <ul className="progress-list" ref={view} hidden={fold && !fold.open} tabIndex={-1} data-reading={reading || undefined} onWheel={read} onTouchMove={touch}
-        onPointerLeave={(e) => { if (e.pointerType === "mouse") setReading(false); }}>
-        {steps.map((s, n) => (
-          <Step key={`${n}:${s.title}`} s={s} front={s.state === "running" || n === front} live={live} tip={s.title} />
-        ))}
-      </ul>
-    </section>
+    <ul className="progress-list" aria-label="Tasks">
+      {steps.map((s, n) => (
+        <Step key={`${n}:${s.title}`} s={s} front={s.state === "running" || n === front} live={live} tip={s.title} />
+      ))}
+    </ul>
   );
 }
 
-function Mark({ s, live }: { s: PlanStep; live: boolean }) {
+export function Mark({ s, live }: { s: PlanStep; live: boolean }) {
   return (
     <span className="progress-icon">
       {isDone(s) ? <DoneMark /> : s.state === "running" ? live ? <span className="progress-spin" /> : <HeldMark /> : isBlocked(s) ? <HeldMark /> : <TodoMark />}

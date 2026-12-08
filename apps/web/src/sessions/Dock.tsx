@@ -2,8 +2,7 @@
 // steps fold under one line, questions come as buttons, and the composer queues a message while Claude works (Enter)
 // or stops it (Ctrl C). A chat opens to read, with desk's keys, unless nothing is said in it yet; I or Enter goes into
 // the composer and Esc leaves it, as vim's modes. An issue's chat has tabs in its head, its Changes and the
-// issue, each in the chat's place (Half.tsx); store/dock.ts says where each stands. Any chat shows its task list above
-// the composer until every task is done (issues/Progress.tsx).
+// issue, each in the chat's place (Half.tsx); store/dock.ts says where each stands.
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { createContext, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
@@ -32,13 +31,14 @@ import { useEvenPace, useFadeIn } from "./pace";
 import { clock, sent, whole } from "./time";
 import { Half, tabsOf } from "./Half";
 import { EditDiff } from "./EditDiff";
-import { ProgressFoot, stepsOf } from "../issues/Progress";
+import { stepsOf, type PlanStep } from "../issues/Progress";
 import { answeredBy, ClaudeAnswers, saidOf, YourComments } from "./ReviewCards";
 import * as opens from "./opening";
 import { held as heldChats, live, renameChat, useLive, type Ask, type Attachment, type Block, type Item, type LiveSession, type Status, type Task } from "./live";
 import { EFFORTS, effortName, loadModels, runsMenu, tokens, warm, type Runs as RunsShown } from "./models";
 import { stopMate, useTeammates, type Teammates } from "./mates";
-import { STOP_ICON, TeammatesPanel } from "./Teammates";
+import { Strip, type Part } from "./Strip";
+import { STOP_ICON } from "./Teammates";
 
 // The chat that takes the cursor: the one openSession opened. It takes it as it comes on screen, which a view transition
 // can make a frame or more after the address changes, or at once when it is there already (SessionView says where).
@@ -192,7 +192,6 @@ export const ChatView = observer(function ChatView({ s, runs, own = false }: { s
   const teams = Boolean(mates?.list.length);
   const steps = teams ? mates!.steps : stepsOf(s.items, s.results);
   const planOn = steps.length > 0 && (teams || steps.some((step) => step.state !== "done"));
-  const fold = teams ? { open: mates!.tasksOn, toggle: () => mates!.toggleTasks() } : undefined;
 
   // Only the reader scrolling up lets go of the end, and coming back near it takes it again. A chat opened cold grows
   // as its pictures load, between a scroll to its end and that scroll's own event, which then finds it far from the
@@ -321,12 +320,9 @@ export const ChatView = observer(function ChatView({ s, runs, own = false }: { s
               </button>
             )}
             {nav === "pill" && <NavPill view={scroller} marks={marks} />}
-            {planOn && <ProgressFoot key={id} steps={steps} live={s.working || Boolean(mates?.working)} fold={fold} />}
-            {mates && <TeammatesPanel mates={mates} />}
-            <Running s={s} />
             {here && <LandsCard data={here} inInbox={!docked} />}
             {s.asks.map((a) => <AskCard key={a.id} s={s} ask={a} />)}
-            <Composer s={s} runs={runs} mates={teams ? mates : null} />
+            <Composer s={s} runs={runs} mates={teams ? mates : null} steps={planOn ? steps : []} live={s.working || Boolean(mates?.working)} />
           </div>
         </div>
         {nav === "rail" && <ChatRail view={scroller} marks={marks} />}
@@ -339,7 +335,7 @@ export const ChatView = observer(function ChatView({ s, runs, own = false }: { s
 
 // The chat's head: its issue's status and title, and at its right the issue's tabs (TabButton), then the issue's next
 // step, Go or Approve (1 Nov: "the approve button is not there, but i have to tab to issue"); the Inbox, which shows a
-// chat without its head, has its own. Where its work stands is in its task list above the composer (issues/Progress.tsx). A chat with no issue is renamed in its title, and shows its folder, which only an issue's Properties would
+// chat without its head, has its own. A chat with no issue is renamed in its title, and shows its folder, which only an issue's Properties would
 // show otherwise. Whether the chat works shows in the chat itself, its Working… line and its stop button (28 Oct: "the
 // header in chat interface looks kinda tight").
 const ChatHead = observer(function ChatHead({ s, docked, tabbed }: { s: LiveSession; docked: boolean; tabbed: boolean }) {
@@ -444,7 +440,7 @@ function sentBy(tool: Item, result: Item | undefined, slug: string | null): Sect
   return [...(tool.input ?? "").matchAll(SECTION)].filter((m) => m[1] === slug).map((m) => m[2] as Section);
 }
 
-// Claude Code's task tools, whose list the chat draws above its composer (issues/Progress.tsx), so the chat's own flow leaves them out, as
+// Claude Code's task tools, whose list the chat draws (issues/Progress.tsx), so the chat's own flow leaves them out, as
 // claude.ai does.
 const TASK_TOOLS = new Set(["TodoWrite", "TaskCreate", "TaskUpdate", "TaskGet", "TaskList"]);
 
@@ -1042,7 +1038,6 @@ function Step({ s, item, result }: { s: LiveSession; item: Item; result?: Item }
   );
 }
 
-// The Agent call the Running line last asked to open: its fold and its step open, and the chat brings it into view.
 const opening = observable.box<string | null>(null);
 
 // A subagent as Claude Code draws its Agent block: its latest few steps under it as it works, with how many came before,
@@ -1181,24 +1176,12 @@ function MateNote({ s, label, text, open: shown = false }: { s: LiveSession; lab
 // --- what runs beside the conversation ---------------------------------------------------------------------------------
 
 // Each subagent, background command and watch running now, above the composer, with its latest step and how long it
-// has run. Only to look at: "i won't try to micromanage each shell or subagents" (the user, 19 Oct). Two or more fold
-// into one line counting them by kind, which a click opens ("single task stays one row and multiple is collapsed",
-// the user, 1 Nov); once opened, it stays open as they come and go.
-const Running = observer(function Running({ s }: { s: LiveSession }) {
-  const [open, setOpen] = useState(false);
-  useTick(s.tasks.length > 0);
-  if (!s.tasks.length) return null;
-  const folds = s.tasks.length > 1;
+// has run. Only to look at: "i won't try to micromanage each shell or subagents" (the user, 19 Oct).
+export const RunningList = observer(function RunningList({ s, picked }: { s: LiveSession; picked: () => void }) {
+  useTick();
   return (
-    <div className={`running${open ? " open" : ""}`} aria-label="Running now">
-      {folds && (
-        <button type="button" className="running-head" aria-expanded={open} title={open ? "Fold them" : "Show each"} onClick={() => setOpen(!open)}>
-          <span className="running-dot" aria-hidden="true" />
-          <span className="running-name">{counted(s)}</span>
-          <span className="running-fold">{CHEVRON}</span>
-        </button>
-      )}
-      {(!folds || open) && s.tasks.map((t) => {
+    <div aria-label="Running now">
+      {s.tasks.map((t) => {
         const body = (<>
           <span className="running-dot" aria-hidden="true" />
           <span className="running-name">{taskName(s, t)}</span>
@@ -1207,16 +1190,14 @@ const Running = observer(function Running({ s }: { s: LiveSession }) {
           <span className="running-time">{t.steps ? `${t.steps} ${t.steps === 1 ? "step" : "steps"} · ` : ""}{elapsed(t.since)}</span>
         </>);
         return t.kind === "local_agent" && t.tool
-          ? <button key={t.id} type="button" className="running-row" title="Show its steps" onClick={() => showAgent(s, t.tool!)}>{body}</button>
+          ? <button key={t.id} type="button" className="running-row" title="Show its steps" onMouseDown={(e) => e.preventDefault()}
+              onClick={() => { picked(); showAgent(s, t.tool!); }}>{body}</button>
           : <div key={t.id} className="running-row">{body}</div>;
       })}
     </div>
   );
 });
 
-// A subagent's Agent step, opened with its fold and brought into view, from its row in the Running line: "currently in
-// desk i can't view what subagent does similar to claude code" (the user, 17 Nov), which lifts that line's "only to look
-// at" of 19 Oct for subagents.
 function showAgent(s: LiveSession, tool: string) {
   const view = document.querySelector<HTMLElement>(".dock .dock-scroll, .harness .dock-scroll");
   if (!view) return;
@@ -1240,7 +1221,7 @@ function taskName(s: LiveSession, t: Task): string {
 }
 
 // The tasks counted by kind, in the order each kind first started: "3 shells · 1 scout · 1 watch".
-function counted(s: LiveSession): string {
+export function counted(s: LiveSession): string {
   const kinds = new Map<string, number>();
   for (const t of s.tasks) {
     const name = taskName(s, t).toLowerCase();
@@ -1504,7 +1485,8 @@ const keepDraft = (id: string, text: string) => keep("composerDrafts", id, text)
 // cursor was.
 interface Stash { text: string; attached: Attached[]; caret: number }
 
-const Composer = observer(function Composer({ s, runs, mates }: { s: LiveSession; runs?: ReactNode; mates?: Teammates | null }) {
+const Composer = observer(function Composer({ s, runs, mates, steps, live }: { s: LiveSession; runs?: ReactNode; mates: Teammates | null; steps: PlanStep[]; live: boolean }) {
+  const [part, setPart] = useState<Part | null>(null);
   const [text, setText] = useState(() => drafts()[s.id] ?? "");
   useEffect(() => keepDraft(s.id, text), [s.id, text]);
   const [attached, setAttached] = useState<Attached[]>([]);
@@ -1527,6 +1509,7 @@ const Composer = observer(function Composer({ s, runs, mates }: { s: LiveSession
   const hints = useRef(new Map<string, string | undefined>());
   const [known, setKnown] = useState<Set<string> | null>(null); // the names / takes, once asked
   const asked = useRef(0);
+  useEffect(() => { if (picks.length) setPart(null); }, [picks.length]);
   // Messages waiting for Claude's next step, or not sent, which ↑ takes back.
   const queued = s.pending.some((p) => (s.working && p.mid) || p.lost);
 
@@ -1712,6 +1695,7 @@ const Composer = observer(function Composer({ s, runs, mates }: { s: LiveSession
 
   return (
     <div className="composer" ref={root} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void attach(e.dataTransfer.files); }}>
+      <Strip s={s} steps={steps} live={live} mates={mates} open={part} setOpen={setPart} />
       {picks.length > 0 && (
         <div className="picks" role="listbox">
           {picks.map((p, n) => (
@@ -1745,10 +1729,14 @@ const Composer = observer(function Composer({ s, runs, mates }: { s: LiveSession
           onChange={(next, caret) => { setText(next); void complete(tokenAt(next, caret)); }}
           onKey={(e) => {
             const el = box.current!;
-            if (mates?.key(e, !text.trim() && !attached.length, (m) => openSession(m.session))) {
+            const was = mates?.selected;
+            if (mates?.key(e, !text.trim() && !attached.length, !queued, (m) => openSession(m.session))) {
               e.preventDefault();
-              if (e.key === "Escape") e.stopPropagation();
-            } else if (picks.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+              setPart((now) => (mates.selected ? "mates" : was && e.key === "ArrowUp" ? null : now));
+              return;
+            }
+            if (was && !mates!.selected) setPart(null);
+            if (picks.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
               e.preventDefault();
               setAt(e.key === "ArrowDown" ? (at + 1) % picks.length : (at <= 0 ? picks.length : at) - 1);
               requestAnimationFrame(() => root.current?.querySelector(".pick-row.on")?.scrollIntoView({ block: "nearest" }));

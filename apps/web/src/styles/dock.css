@@ -1,5 +1,5 @@
 /* A session's chat (sessions/Dock.tsx), in the middle of the screen, drawn the way claude.ai draws a chat, with its
-   issue's steps above the composer, and its page and Changes on tabs in its head, in its place. Opening it, the issue page gives way as the chat
+   page and Changes on tabs in its head, in its place. Opening it, the issue page gives way as the chat
    rises in the middle. Colours are desk's variables. */
 
 :root { --dock-ease: cubic-bezier(0.2, 0.8, 0.2, 1); }
@@ -513,7 +513,7 @@ li.chat-nav-compact::before, li.chat-nav-compact::after { content: ""; flex: 1; 
              animation: dock-fade 0.2s ease; }
 .steps-list { display: flex; flex-direction: column; gap: 1px; margin: 4px 0 0 6px; padding-left: 10px; border-left: 1px solid var(--border-2);
               animation: dock-fade 0.15s ease; }
-/* a step still running is "busy", not "running", which is the foot's box below: a busy step still being written is a bare
+/* a busy step still being written is a bare
    p drawn as a step's line, and one waiting on its result is a div holding a .step-line of its own */
 .step-line, p.step.busy { width: 100%; height: 24px; justify-content: flex-start; gap: 8px; margin: 0; padding: 0 6px; border-radius: 6px;
                           background: transparent; font: 450 var(--font-size-xs) var(--font); color: var(--text-3); display: flex; align-items: center; }
@@ -559,25 +559,15 @@ button.cmd-more:hover { background: none; color: var(--text-2); }
 .spark { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); animation: dock-breathe 2s ease-in-out infinite; }
 .working-key { margin-left: auto; font-size: 11px; color: var(--text-4); }
 
-/* what runs beside the conversation now, in the foot above the composer: a quiet line per subagent, command or watch,
-   with no box, in the step lines' type, and a dot that breathes as a running session's does in the sidebar */
-.running { flex: none; box-sizing: border-box; width: min(760px, calc(100% - 48px)); max-height: 158px; overflow-y: auto; margin: 0 auto 6px;
-           padding: 0 4px; animation: dock-rise 0.18s ease; }
 .running-row { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px; font-size: var(--font-size-xs); color: var(--text-3); white-space: nowrap; }
 .running-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--state-running); animation: dock-breathe 2s ease-in-out infinite; }
 .running-name { flex: none; font-weight: 500; color: var(--text-2); }
 .running-what { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .running-doing { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-4); }
 .running-time { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; color: var(--text-4); }
-/* two or more fold into one line counting them by kind, which opens them as the Steps card's head does (Dock.tsx) */
-.running-head { display: flex; align-items: center; gap: 8px; width: 100%; height: 26px; padding: 0 8px; border: 0; border-radius: 6px;
-                background: none; font: 450 var(--font-size-xs) var(--font); color: var(--text-3); white-space: nowrap; }
-.running-head:hover { background: var(--bg-hover); }
-.running-fold { display: inline-flex; flex: none; margin-left: auto; transform: rotate(-90deg); transition: transform .15s; }
-.running.open .running-fold { transform: rotate(90deg); }
 /* a subagent's row opens its Agent step in the chat (showAgent) */
 button.running-row { width: 100%; border: 0; border-radius: 6px; background: none; font: 450 var(--font-size-xs) var(--font); text-align: left; cursor: pointer; }
-button.running-row:hover { background: var(--bg-hover); }
+button.running-row:hover { background: var(--bg-pop-on); }
 /* a subagent's Agent step shut: its latest steps under its line, dimmer and smaller, as Claude Code's ⎿ lines */
 .agent-count { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; color: var(--text-4); }
 .agent-peek { display: flex; flex-direction: column; margin: 0 0 4px 13px; padding-left: 10px; border-left: 1px solid var(--border-2); }
@@ -592,38 +582,16 @@ button.agent-more:hover { background: none; color: var(--text-2); }
 .reply.body.agent-text { margin: 2px 0 6px; padding: 0 6px; font-size: var(--font-size-sm); line-height: 20px; color: var(--text-2); }
 .reply.agent-text p, .reply.agent-text ul, .reply.agent-text ol, .reply.agent-text pre { margin-bottom: 6px; }
 
-.progress-foot { flex: none; box-sizing: border-box; width: min(760px, calc(100% - 48px)); margin: 0 auto 10px; padding: 12px 0;
-                 border: 1px solid var(--border-2); border-radius: 14px; background: var(--bg-raised); }
 /* positioned, so the rows' sr-only words scroll with the list: left to the foot, they stretch the conversation below the
    composer */
-.progress-foot .progress-list { position: relative; max-height: 80px; padding: 0 12px; overflow-y: auto; overscroll-behavior: contain;
-                                scroll-snap-type: y mandatory; scroll-behavior: smooth; scrollbar-width: none; }
-.progress-foot .progress-step { scroll-snap-align: start; transition: opacity .15s; }
-.progress-foot .progress-list:not([data-reading]) .progress-step:not([data-front]) { opacity: .45; }
-.progress-foot .progress-words { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strip-pop .progress-list { position: relative; }
+.strip-pop .progress-words { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .progress-owner { flex: 0 1 auto; min-width: 0; max-width: 55%; margin-left: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); }
 .progress-step[data-front] .progress-owner { color: var(--text-2); }
-.progress-foot[data-teams] { margin-bottom: 8px; padding: 3px; }
-button.progress-head { display: flex; width: 100%; padding: 0 8px; gap: 8px; border: 0; border-radius: 6px; background: none; font: 400 var(--font-size-xs)/18px var(--font); color: var(--text-3); }
-button.progress-head:hover { background: var(--bg-hover); }
-.progress-head .chev { flex: none; width: 16px; height: 16px; transition: transform .15s ease; }
-.progress-head[aria-expanded=true] .chev { transform: rotate(90deg); }
-.progress-title { font-weight: 500; color: var(--text-1); }
-.progress-foot[data-teams] .progress-list { max-height: 140px; margin: 6px 0 8px; padding: 0 8px; }
-.progress-foot[data-teams] .progress-list[hidden] { display: none; }
-.progress-foot[data-teams] .progress-list:not([data-reading]) .progress-step:not([data-front]) { opacity: 1; }
 
-.mates { flex: none; box-sizing: border-box; width: min(760px, calc(100% - 48px)); margin: 0 auto 8px; padding: 0 4px; font-size: var(--font-size-xs); color: var(--text-3);
-         animation: dock-rise 0.18s ease; }
-button.mates-head { display: flex; width: 100%; padding: 0 8px; gap: 8px; border: 0; border-radius: 6px; background: none; font: 400 var(--font-size-xs)/18px var(--font); color: var(--text-3); }
-button.mates-head:hover { background: var(--bg-hover); }
-.mates-head .chev { flex: none; width: 16px; height: 16px; transition: transform .15s ease; }
-.mates-head[aria-expanded=true] .chev { transform: rotate(90deg); }
-.mates-title { flex: none; font-weight: 500; color: var(--text-1); }
-.mates-state { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.mates-keys { display: flex; flex: none; gap: 12px; margin-left: auto; }
+.mates { font-size: var(--font-size-xs); color: var(--text-3); }
 .mates-row { position: relative; display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px; border-radius: 6px; white-space: nowrap; cursor: pointer; }
-.mates-row:hover, .mates-row.on { background: var(--bg-hover); }
+.mates-row:hover, .mates-row.on { background: var(--bg-pop-on); }
 .mates-name { flex: none; font-weight: 500; color: var(--text-1); }
 .mates-fold .mates-name { color: var(--text-2); }
 .mates-tool { flex: none; color: var(--text-2); }
@@ -647,7 +615,7 @@ button.mates-head:hover { background: var(--bg-hover); }
 .mate-stop { flex: none; gap: 6px; height: 28px; padding: 0 8px; border-radius: 6px; background: none; font: 450 var(--font-size-sm) var(--font); color: var(--text-1); }
 .mate-stop:hover { background: var(--bg-icon-hover); }
 @media (prefers-reduced-motion: reduce) {
-  .mates, .mate-dot.working { animation: none; }
+  .strip-pop, .mate-dot.working { animation: none; }
 }
 
 /* what waits on the user, in the foot above the composer: a permission, or Claude's questions as buttons */
@@ -674,6 +642,24 @@ button.mates-head:hover { background: var(--bg-hover); }
 .composer { position: relative; z-index: 1; flex: none; box-sizing: border-box; width: min(760px, calc(100% - 48px)); margin: 0 auto 16px; padding: 10px 8px 6px 12px;
             border: 1px solid var(--border-2); border-radius: 14px; background: var(--bg-raised); transition: border-color 0.15s; }
 .composer:focus-within { border-color: var(--border-3); }
+.composer:has(.strip-pop) { z-index: 3; }
+.strip { display: flex; align-items: center; box-sizing: border-box; height: 28px; margin: -10px -8px 10px -12px; padding: 0 5px; border-bottom: 1px solid var(--border-2);
+         font: 450 var(--font-size-xs)/18px var(--font); font-variant-numeric: tabular-nums; color: var(--text-3); white-space: nowrap; }
+button.strip-part { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; height: 22px; min-width: 0; padding: 0 6px; border: 0; border-radius: 6px;
+                    background: none; font: inherit; color: inherit; }
+button.strip-part:hover { background: var(--bg-hover); }
+button.strip-part.on { background: var(--bg-active); color: var(--text-1); }
+button.strip-part + .strip-part { margin-left: 9px; }
+.strip-part + .strip-part::before { content: ""; position: absolute; left: -5px; top: 5px; bottom: 5px; width: 1px; background: var(--border-2); }
+button.strip-tasks { flex: 0 1 auto; gap: 8px; }
+.strip-tasks .progress-icon { height: 16px; }
+.strip-count { flex: none; font-weight: 500; color: var(--text-1); }
+.strip-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-1); }
+.strip-dots { display: inline-flex; gap: 3px; }
+.strip-total { display: none; }
+.strip-pop { position: absolute; left: -1px; right: -1px; bottom: calc(100% + 7px); box-sizing: border-box; max-height: 50dvh; overflow-y: auto; overscroll-behavior: contain; padding: 3px;
+             border: 1px solid var(--border-pop); border-radius: 12px; background: var(--bg-pop); box-shadow: var(--shadow-pop); animation: dock-rise 0.12s ease; }
+.strip-pop-tasks { padding: 11px; }
 /* It grows with what is typed, a line at a time, up to 240px, then scrolls inside. The browser sizes it to its text,
    as claude.ai's box grows by itself: measuring it by hand on each key shrank it to one line for a moment, which pulled
    the conversation's scroll up (18 Oct). */
@@ -798,9 +784,7 @@ button.used { height: auto; padding: 0; border: 0; border-radius: 6px; backgroun
 
 @media (prefers-reduced-motion: reduce) {
   .dock, .panel { transition: none; }
-  .progress-foot .progress-list { scroll-behavior: auto; }
-  .progress-foot .progress-step { transition: none; }
-  .session-view, .convo > *, .ask, .running, .running-dot, .live-dot.working, .spark, .progress-spin::after { animation: none; }
+  .session-view, .convo > *, .ask, .running-dot, .live-dot.working, .spark, .progress-spin::after { animation: none; }
 }
 /* Inline code, in a message and in the composer alike: one fill (--code-bg), a shade off what is around it, no edge,
    and 2px of room either side, so that a letter right after it does not touch its box. */

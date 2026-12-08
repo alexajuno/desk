@@ -1,4 +1,5 @@
 import { observer } from "mobx-react-lite";
+import { useEffect, useRef } from "react";
 import { CHEVRON } from "../ui/icons";
 import { elapsed, openSession, useTick } from "./Dock";
 import { rowKey, type Mate, type Teammates } from "./mates";
@@ -27,44 +28,29 @@ const Row = observer(function Row({ mates, m }: { mates: Teammates; m: Mate }) {
       <span className={`mate-dot ${m.working ? "working" : "idle"}`} aria-hidden="true" />
       <span className="mates-name">{m.name}</span>
       {doing(mates, m)}
-      <span className="mates-time">{m.steps ? `${count(m.steps, "step", "steps")} · ` : ""}{elapsed(m.since)}</span>
+      <span className="mates-time">{elapsed(m.since)}</span>
       <button className="mates-stop" type="button" title="Stop teammate  x" aria-label={`Stop ${m.name}`}
         onClick={(e) => { e.stopPropagation(); void mates.stop(m.name); }}>{STOP_ICON}</button>
     </div>
   );
 });
 
-export const TeammatesPanel = observer(function TeammatesPanel({ mates }: { mates: Teammates }) {
-  const rows = mates.rows;
-  useTick(rows.length > 0);
-  if (!rows.length) return null;
-  const working = mates.working, idle = mates.list.length - working;
-  const state = [working ? `${working} working` : "", idle ? `${idle} idle` : ""].filter(Boolean).join(", ");
+export const TeammatesList = observer(function TeammatesList({ mates }: { mates: Teammates }) {
+  useTick();
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    list.current?.querySelector(".mates-row.on")?.scrollIntoView({ block: "nearest" });
+  }, [mates.selected]);
   return (
-    <section className="mates" aria-label="Teammates">
-      <button className="mates-head" type="button" aria-expanded={!mates.folded} onMouseDown={(e) => e.preventDefault()} onClick={() => mates.toggleFold()}>
-        {CHEVRON}
-        <span className="mates-title">Teammates</span>
-        <span className="mates-state">{state}</span>
-        {!mates.folded && (
-          <span className="mates-keys">
-            <span>↑↓ select</span>
-            <span>Enter open</span>
-            <span>x stop</span>
-          </span>
-        )}
-      </button>
-      <div role="listbox" aria-label="Teammates" hidden={mates.folded}>
-        {rows.map((r) => r.kind === "mate" ? <Row key={rowKey(r)} mates={mates} m={r.mate} /> : (
-          <div key={rowKey(r)} className={`mates-row mates-fold${mates.selected === rowKey(r) ? " on" : ""}`} role="option" aria-selected={mates.selected === rowKey(r)}
-            onMouseDown={(e) => e.preventDefault()} onClick={() => mates.expand()}>
-            <span className="mate-dot idle" aria-hidden="true" />
-            <span className="mates-name">{count(r.count, "idle agent", "idle agents")}</span>
-            <span className="mates-rest">Enter shows them</span>
-            <span className="mates-chev">{CHEVRON}</span>
-          </div>
-        ))}
-      </div>
-    </section>
+    <div className="mates" role="listbox" aria-label="Teammates" ref={list}>
+      {mates.rows.map((r) => r.kind === "mate" ? <Row key={rowKey(r)} mates={mates} m={r.mate} /> : (
+        <div key={rowKey(r)} className={`mates-row mates-fold${mates.selected === rowKey(r) ? " on" : ""}`} role="option" aria-selected={mates.selected === rowKey(r)}
+          onMouseDown={(e) => e.preventDefault()} onClick={() => mates.expand()}>
+          <span className="mate-dot idle" aria-hidden="true" />
+          <span className="mates-name">{count(r.count, "idle agent", "idle agents")}</span>
+          <span className="mates-chev">{CHEVRON}</span>
+        </div>
+      ))}
+    </div>
   );
 });

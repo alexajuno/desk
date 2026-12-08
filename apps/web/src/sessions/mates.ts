@@ -58,8 +58,6 @@ export class Teammates {
   tasks: MateTask[] = [];
   selected: string | null = null;
   idleOpen = false;
-  folded = false;
-  tasksShown: boolean | null = null;
   now = Date.now();
   private users = 0;
   private asked = 0;
@@ -69,8 +67,8 @@ export class Teammates {
 
   constructor(readonly lead: string) {
     makeObservable<Teammates, "set">(this, {
-      list: observableRef, tasks: observableRef, selected: observable, idleOpen: observable, folded: observable, tasksShown: observable, now: observable,
-      rows: computed, hidden: computed, steps: computed, tasksOn: computed, working: computed, set: action, choose: action, toggleTasks: action, toggleFold: action, expand: action, key: action,
+      list: observableRef, tasks: observableRef, selected: observable, idleOpen: observable, now: observable,
+      rows: computed, hidden: computed, steps: computed, working: computed, set: action, choose: action, leave: action, expand: action, key: action,
     });
   }
 
@@ -91,10 +89,6 @@ export class Teammates {
     const folded = idle.length - kept.size;
     if (folded > 0) rows.push({ kind: "fold", count: folded });
     return rows;
-  }
-
-  get tasksOn(): boolean {
-    return this.tasksShown ?? this.steps.some((s) => s.state !== "done");
   }
 
   get steps(): PlanStep[] {
@@ -164,13 +158,9 @@ export class Teammates {
     this.idleOpen = true;
   }
 
-  toggleFold() {
-    this.folded = !this.folded;
+  leave() {
     this.selected = null;
-  }
-
-  toggleTasks() {
-    this.tasksShown = !this.tasksOn;
+    this.idleOpen = false;
   }
 
   async stop(name: string) {
@@ -179,21 +169,18 @@ export class Teammates {
     void this.refresh();
   }
 
-  key(e: KeyboardEvent, empty: boolean, open: (m: Mate) => void): boolean {
-    if (!this.list.length || this.folded) return false;
+  key(e: KeyboardEvent, empty: boolean, up: boolean, open: (m: Mate) => void): boolean {
+    if (!this.list.length) return false;
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
     const rows = this.rows, keys = rows.map(rowKey), at = this.selected ? keys.indexOf(this.selected) : -1;
     if (this.selected === null) {
-      if (!(plain && empty && e.key === "ArrowDown" && rows.length)) return false;
-      this.choose(keys[0]);
+      if (!(plain && empty && rows.length && (e.key === "ArrowDown" || (up && e.key === "ArrowUp")))) return false;
+      this.choose(keys[e.key === "ArrowDown" ? 0 : keys.length - 1]);
       return true;
     }
     if (e.key === "ArrowDown") this.choose(keys[Math.min(keys.length - 1, at + 1)]);
     else if (e.key === "ArrowUp") this.choose(at <= 0 ? null : keys[at - 1]);
-    else if (e.key === "Escape") {
-      this.choose(null);
-      this.idleOpen = false;
-    } else if (e.key === "Enter") {
+    else if (e.key === "Enter") {
       const row = rows[at];
       if (row?.kind === "mate") open(row.mate);
       else if (row) {
