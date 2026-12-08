@@ -1,3 +1,7 @@
+// One line on the composer's top edge for what runs beside the chat: its task list, its teammates and the subagents and
+// shells running now, each a part shown only when it has something, whose list opens over the conversation only on a
+// click. "the tasks and the teammates view are blocking the view of the main chat. it takes even half of the screen",
+// then "on top of the composer is best, because composer itself doesn't have space anymore" (the user, 8 Dec).
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, type ReactNode } from "react";
 import { frontOf, Mark, TaskList, type PlanStep } from "../issues/Progress";

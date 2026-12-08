@@ -2,7 +2,8 @@
 // steps fold under one line, questions come as buttons, and the composer queues a message while Claude works (Enter)
 // or stops it (Ctrl C). A chat opens to read, with desk's keys, unless nothing is said in it yet; I or Enter goes into
 // the composer and Esc leaves it, as vim's modes. An issue's chat has tabs in its head, its Changes and the
-// issue, each in the chat's place (Half.tsx); store/dock.ts says where each stands.
+// issue, each in the chat's place (Half.tsx); store/dock.ts says where each stands. Any chat shows its task list in the
+// strip on its composer until every task is done (Strip.tsx).
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { createContext, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
@@ -335,7 +336,7 @@ export const ChatView = observer(function ChatView({ s, runs, own = false }: { s
 
 // The chat's head: its issue's status and title, and at its right the issue's tabs (TabButton), then the issue's next
 // step, Go or Approve (1 Nov: "the approve button is not there, but i have to tab to issue"); the Inbox, which shows a
-// chat without its head, has its own. A chat with no issue is renamed in its title, and shows its folder, which only an issue's Properties would
+// chat without its head, has its own. Where its work stands is in its task list, in the strip on its composer (Strip.tsx). A chat with no issue is renamed in its title, and shows its folder, which only an issue's Properties would
 // show otherwise. Whether the chat works shows in the chat itself, its Working… line and its stop button (28 Oct: "the
 // header in chat interface looks kinda tight").
 const ChatHead = observer(function ChatHead({ s, docked, tabbed }: { s: LiveSession; docked: boolean; tabbed: boolean }) {
@@ -1038,6 +1039,7 @@ function Step({ s, item, result }: { s: LiveSession; item: Item; result?: Item }
   );
 }
 
+// The Agent call the Running popover last asked to open: its fold and its step open, and the chat brings it into view.
 const opening = observable.box<string | null>(null);
 
 // A subagent as Claude Code draws its Agent block: its latest few steps under it as it works, with how many came before,
@@ -1175,8 +1177,8 @@ function MateNote({ s, label, text, open: shown = false }: { s: LiveSession; lab
 
 // --- what runs beside the conversation ---------------------------------------------------------------------------------
 
-// Each subagent, background command and watch running now, above the composer, with its latest step and how long it
-// has run. Only to look at: "i won't try to micromanage each shell or subagents" (the user, 19 Oct).
+// Each subagent, background command and watch running now, in the strip's Running popover, with its latest step and how
+// long it has run. Only to look at: "i won't try to micromanage each shell or subagents" (the user, 19 Oct).
 export const RunningList = observer(function RunningList({ s, picked }: { s: LiveSession; picked: () => void }) {
   useTick();
   return (
@@ -1198,6 +1200,9 @@ export const RunningList = observer(function RunningList({ s, picked }: { s: Liv
   );
 });
 
+// A subagent's Agent step, opened with its fold and brought into view, from its row in the Running popover: "currently
+// in desk i can't view what subagent does similar to claude code" (the user, 17 Nov), which lifts that list's "only to
+// look at" of 19 Oct for subagents.
 function showAgent(s: LiveSession, tool: string) {
   const view = document.querySelector<HTMLElement>(".dock .dock-scroll, .harness .dock-scroll");
   if (!view) return;
