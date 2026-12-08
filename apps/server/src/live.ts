@@ -378,8 +378,9 @@ const INDEX_CAP = 200_000;
 const WALK_MS = 3_000;
 const SEARCH_ROWS = 15;
 const PATH_ROWS = 10;
+const KEPT_LISTS = 8;
 
-const lists = new Map<string, [number, Promise<string[]>]>(); // folder: when its files were listed, and them
+const lists = new Map<string, { at: number; list: Promise<string[]> }>(); // folder: when its files were listed, and them
 
 function respectsGitignore(cwd: string): boolean {
   for (const file of [join(cwd, ".claude", "settings.local.json"), join(cwd, ".claude", "settings.json"), join(HOME, ".claude", "settings.json")]) {
@@ -437,12 +438,17 @@ async function index(cwd: string, respect: boolean): Promise<string[]> {
 
 function filesIn(cwd: string): Promise<string[]> {
   const respect = respectsGitignore(cwd), key = `${respect} ${cwd}`;
-  for (const [other, [listed]] of lists) if (Date.now() - listed >= 30_000) lists.delete(other);
-  const known = lists.get(key);
-  if (known) return known[1];
-  const list = index(cwd, respect);
-  lists.set(key, [Date.now(), list]);
-  return list;
+  let known = lists.get(key);
+  if (!known) known = { at: Date.now(), list: index(cwd, respect) };
+  else if (Date.now() - known.at >= 30_000) {
+    const stale = known, next = index(cwd, respect);
+    stale.at = Date.now();
+    void next.then(() => (stale.list = next));
+  }
+  lists.delete(key);
+  lists.set(key, known);
+  if (lists.size > KEPT_LISTS) lists.delete(lists.keys().next().value!);
+  return known.list;
 }
 
 const BOUNDARY = "/_-. ";

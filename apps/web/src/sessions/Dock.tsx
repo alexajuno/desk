@@ -1657,7 +1657,7 @@ const Composer = observer(function Composer({ s, runs, mates }: { s: LiveSession
         <div className="picks" role="listbox">
           {picks.map((p, n) => (
             <button key={p.label} type="button" className={`pick-row${n === at ? " on" : ""}`} onMouseDown={(e) => { e.preventDefault(); choose(p); }} onMouseEnter={() => setAt(n)}>
-              <span className="pick-label">{p.label}</span>
+              <span className="pick-label"><bdi dir="ltr">{p.label}</bdi></span>
               {p.hint && <span className="pick-hint">{p.hint}</span>}
             </button>
           ))}

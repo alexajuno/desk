@@ -755,6 +755,7 @@ button.used { height: auto; padding: 0; border: 0; border-radius: 6px; backgroun
 .pick-row { width: 100%; height: auto; min-height: 30px; padding: 4px 8px; justify-content: flex-start; gap: 10px; border-radius: 6px; background: transparent; }
 .pick-row.on, .pick-row:hover { background: var(--bg-pop-on); }
 .pick-label { flex: none; font: 500 12.5px var(--mono); color: var(--text-1); }
+.pick-label:only-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; }
 .pick-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 450 var(--font-size-xs) var(--font); color: var(--text-3); }
 
 /* the pill the chat you left waits as, in the corner beside New session; its × shows on hover */
