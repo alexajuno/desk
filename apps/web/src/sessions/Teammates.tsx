@@ -42,16 +42,19 @@ export const TeammatesPanel = observer(function TeammatesPanel({ mates }: { mate
   const state = [working ? `${working} working` : "", idle ? `${idle} idle` : ""].filter(Boolean).join(", ");
   return (
     <section className="mates" aria-label="Teammates">
-      <div className="mates-head">
+      <button className="mates-head" type="button" aria-expanded={!mates.folded} onMouseDown={(e) => e.preventDefault()} onClick={() => mates.toggleFold()}>
+        {CHEVRON}
         <span className="mates-title">Teammates</span>
         <span className="mates-state">{state}</span>
-        <span className="mates-keys">
-          <span>↑↓ select</span>
-          <span>Enter open</span>
-          <span>x stop</span>
-        </span>
-      </div>
-      <div role="listbox" aria-label="Teammates">
+        {!mates.folded && (
+          <span className="mates-keys">
+            <span>↑↓ select</span>
+            <span>Enter open</span>
+            <span>x stop</span>
+          </span>
+        )}
+      </button>
+      <div role="listbox" aria-label="Teammates" hidden={mates.folded}>
         {rows.map((r) => r.kind === "mate" ? <Row key={rowKey(r)} mates={mates} m={r.mate} /> : (
           <div key={rowKey(r)} className={`mates-row mates-fold${mates.selected === rowKey(r) ? " on" : ""}`} role="option" aria-selected={mates.selected === rowKey(r)}
             onMouseDown={(e) => e.preventDefault()} onClick={() => mates.expand()}>

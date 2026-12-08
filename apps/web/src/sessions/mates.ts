@@ -58,6 +58,7 @@ export class Teammates {
   tasks: MateTask[] = [];
   selected: string | null = null;
   idleOpen = false;
+  folded = false;
   tasksShown: boolean | null = null;
   now = Date.now();
   private users = 0;
@@ -68,8 +69,8 @@ export class Teammates {
 
   constructor(readonly lead: string) {
     makeObservable<Teammates, "set">(this, {
-      list: observableRef, tasks: observableRef, selected: observable, idleOpen: observable, tasksShown: observable, now: observable,
-      rows: computed, hidden: computed, steps: computed, tasksOn: computed, working: computed, set: action, choose: action, toggleTasks: action, expand: action, key: action,
+      list: observableRef, tasks: observableRef, selected: observable, idleOpen: observable, folded: observable, tasksShown: observable, now: observable,
+      rows: computed, hidden: computed, steps: computed, tasksOn: computed, working: computed, set: action, choose: action, toggleTasks: action, toggleFold: action, expand: action, key: action,
     });
   }
 
@@ -163,6 +164,11 @@ export class Teammates {
     this.idleOpen = true;
   }
 
+  toggleFold() {
+    this.folded = !this.folded;
+    this.selected = null;
+  }
+
   toggleTasks() {
     this.tasksShown = !this.tasksOn;
   }
@@ -174,7 +180,7 @@ export class Teammates {
   }
 
   key(e: KeyboardEvent, empty: boolean, open: (m: Mate) => void): boolean {
-    if (!this.list.length) return false;
+    if (!this.list.length || this.folded) return false;
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
     const rows = this.rows, keys = rows.map(rowKey), at = this.selected ? keys.indexOf(this.selected) : -1;
     if (this.selected === null) {

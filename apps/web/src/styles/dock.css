@@ -615,7 +615,10 @@ button.progress-head:hover { background: var(--bg-hover); }
 
 .mates { flex: none; box-sizing: border-box; width: min(760px, calc(100% - 48px)); margin: 0 auto 8px; padding: 0 4px; font-size: var(--font-size-xs); color: var(--text-3);
          animation: dock-rise 0.18s ease; }
-.mates-head { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; white-space: nowrap; }
+button.mates-head { display: flex; width: 100%; padding: 0 8px; gap: 8px; border: 0; border-radius: 6px; background: none; font: 400 var(--font-size-xs)/18px var(--font); color: var(--text-3); }
+button.mates-head:hover { background: var(--bg-hover); }
+.mates-head .chev { flex: none; width: 16px; height: 16px; transition: transform .15s ease; }
+.mates-head[aria-expanded=true] .chev { transform: rotate(90deg); }
 .mates-title { flex: none; font-weight: 500; color: var(--text-1); }
 .mates-state { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .mates-keys { display: flex; flex: none; gap: 12px; margin-left: auto; }
