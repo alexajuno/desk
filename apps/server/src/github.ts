@@ -96,6 +96,17 @@ export async function exists(id: string): Promise<boolean> {
   }
 }
 
+export interface Summary { title: string; state: "open" | "draft" | "merged" | "closed"; status: string }
+
+const STATUS = { open: "Open", draft: "Draft", merged: "Merged", closed: "Closed" } as const;
+
+export async function summaryOf(id: string): Promise<Summary> {
+  const { repo, number } = partsOf(id);
+  const pr = await gh("pr", "view", String(number), "-R", repo, "--json", "title,state,isDraft");
+  const state = pr.state === "MERGED" ? "merged" : pr.state === "CLOSED" ? "closed" : pr.isDraft ? "draft" : "open";
+  return { title: String(pr.title ?? ""), state, status: STATUS[state] };
+}
+
 const REVIEWED: Record<string, string> = { APPROVED: "approved it", CHANGES_REQUESTED: "asked for changes", COMMENTED: "reviewed it", DISMISSED: "reviewed it, a review dismissed since" };
 
 // Its checks in a line: how many passed, and the name of each that failed or still runs.

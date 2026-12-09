@@ -118,6 +118,14 @@ export async function exists(key: string): Promise<boolean> {
   }
 }
 
+export interface Summary { title: string; status: string; category: string; type: string; typeIcon: string }
+
+export async function summaryOf(key: string): Promise<Summary> {
+  const f = (await call(`issue/${key}`, { fields: "summary,status,issuetype" })).fields ?? {};
+  return { title: String(f.summary ?? ""), status: String(f.status?.name ?? ""), category: String(f.status?.statusCategory?.key ?? ""),
+    type: String(f.issuetype?.name ?? ""), typeIcon: String(f.issuetype?.iconUrl ?? "") };
+}
+
 // A ticket as it stands, for a chat on it (threads.ts, whole): its title, status and description as the first message,
 // from its reporter, then each comment, oldest first, cut at LONG characters.
 export async function thread(id: string): Promise<{ who: string; at: number; text: string }[]> {

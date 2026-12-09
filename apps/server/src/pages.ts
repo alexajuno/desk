@@ -259,19 +259,39 @@ export const inboxRows = async () => (await notifications(await store.loadAll())
   ...(r.issue ? {} : { who: r.agent ?? "Chat" }),
 }));
 
-// The threads an issue's chats follow, as its details list them, each with its switch (issues/Threads.tsx): its name, what
-// kind it is, whether it wakes its chat, and how many of its messages wait for that.
+const LOOKUP_MS = 4000;
+const FRESH_MS = 5 * 60_000;
+const FAILED_MS = 60_000;
+const looked = new Map<string, { at: number; ok: boolean; value: Record<string, unknown> }>();
+
+async function lookup(id: string, source: string, name: string): Promise<Record<string, unknown>> {
+  const hit = looked.get(id);
+  if (hit && Date.now() - hit.at < (hit.ok ? FRESH_MS : FAILED_MS)) return hit.value;
+  const ask = source === "jira" ? jira.summaryOf(name) : github.summaryOf(id);
+  const timer = new Promise<never>((_, no) => setTimeout(() => no(new Error("slow")), LOOKUP_MS).unref());
+  ask.catch(() => {});
+  try {
+    const value = await Promise.race([ask, timer]) as unknown as Record<string, unknown>;
+    looked.set(id, { at: Date.now(), ok: true, value });
+    return value;
+  } catch {
+    looked.set(id, { at: Date.now(), ok: false, value: hit?.value ?? {} });
+    return hit?.value ?? {};
+  }
+}
+
+const natural = new Intl.Collator("en", { numeric: true });
+
 export async function issueThreads(slug: string) {
-  const all = await store.loadAll();
-  return { threads: await Promise.all(chats.allOfIssue(slug).flatMap((chat) => chats.follows(chat).map(async (id) => {
-    const said = await notices.ofThread(id);
+  const threads = await Promise.all(chats.allOfIssue(slug).flatMap((chat) => chats.follows(chat).map(async (id) => {
     const source = id.slice(0, id.indexOf(":")) as notices.Notice["source"];
-    const kind = source === "jira" ? "ticket" : "pull request";
     const name = source === "jira" ? id.slice(5) : github.nameOf(id);
-    const url = source === "jira" ? jira.linkOf(name) : github.linkOf(id);
-    return { id, chat: chat.id, source, name, kind, url,
+    const [said, info] = await Promise.all([notices.ofThread(id), lookup(id, source, name)]);
+    return { id, chat: chat.id, source, name, group: source === "jira" ? "issue" : "pr", ...info,
+      url: source === "jira" ? jira.linkOf(name) : github.linkOf(id),
       on: !chat.unsubscribed?.includes(id), waiting: said.filter((n) => n.chat === chat.id && !n.wake && !n.verdict).length };
-  }))) };
+  })));
+  return { threads: threads.sort((a, b) => (a.group === b.group ? natural.compare(a.name, b.name) : a.group === "issue" ? -1 : 1)) };
 }
 
 // The sidebar's Pinned and Chats, each session with its issue's state and whether it works now; the app adds whether it
