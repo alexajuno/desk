@@ -15,17 +15,31 @@ md.linkify.add(`${KEY.toLowerCase()}-`, {
 // desk's own page, so it opens here, as the phone reaches desk at another address (tailscale serve onto 8790).
 const DESK_HERE = /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):(\d+)(\/[^]*)$/;
 
+function place(url: string) {
+  const here = DESK_HERE.exec(url);
+  const href = here && (here[1] === "8790" || here[1] === location.port) ? here[2] : url;
+  return { href, outside: /^https?:\/\//.test(href) && !href.startsWith(location.origin) };
+}
+
 const linkOpen = md.renderer.rules.link_open ?? ((tokens, i, options, _env, self) => self.renderToken(tokens, i, options));
 md.renderer.rules.link_open = (tokens, i, options, env, self) => {
-  const here = DESK_HERE.exec(String(tokens[i].attrGet("href") ?? ""));
-  if (here && (here[1] === "8790" || here[1] === location.port)) tokens[i].attrSet("href", here[2]);
-  const href = String(tokens[i].attrGet("href") ?? "");
-  if (/^https?:\/\//.test(href) && !href.startsWith(location.origin)) {
+  const { href, outside } = place(String(tokens[i].attrGet("href") ?? ""));
+  tokens[i].attrSet("href", href);
+  if (outside) {
     tokens[i].attrSet("target", "_blank");
     tokens[i].attrSet("rel", "noreferrer");
   }
   return linkOpen(tokens, i, options, env, self);
 };
+
+export type Linked = { start: number; end: number; href: string; outside: boolean };
+
+export function linksIn(text: string): Linked[] {
+  return (md.linkify.match(text) ?? []).flatMap((m) => {
+    const url = md.normalizeLink(m.url);
+    return md.validateLink(url) ? [{ start: m.index, end: m.lastIndex, ...place(url) }] : [];
+  });
+}
 
 // A local image a reply names, as a full path ending in an image's extension, written as plain text, code, a link or
 // ![](…): desk draws it, from the file, under the paragraph or list item naming it, the path staying as written ("how

@@ -795,8 +795,8 @@ button.primary:disabled, button.primary:disabled:hover { background: var(--btn-p
 .body h3 { font-size: var(--font-size-lg); font-weight: 600; color: var(--text-1); margin: 16px 0 4px; }
 /* A link in a document, as Linear's in an issue's description (measured on linear.app on 2026-10-19, dark and light):
    no underline until the mouse is on it. */
-.body a { color: var(--text-link); text-decoration: none; text-decoration-thickness: 1px; text-underline-offset: 2px; transition: color 0.15s; }
-.body a:hover { text-decoration: underline; }
+.body a, .you-bubble a { color: var(--text-link); text-decoration: none; text-decoration-thickness: 1px; text-underline-offset: 2px; transition: color 0.15s; }
+.body a:hover, .you-bubble a:hover { text-decoration: underline; }
 .body strong { color: var(--text-1); }
 /* The issue page's own parts (Plan, Result, Sub-issues) head like the description's ## sections. */
 .section-label { display: flex; align-items: center; gap: 8px; font-size: var(--font-size-xl); font-weight: 600; color: var(--text-1); margin: 32px 0 8px; }

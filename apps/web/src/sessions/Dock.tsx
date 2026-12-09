@@ -12,7 +12,7 @@ import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
 import { splashUp, useSplash } from "../app/splash";
-import { drawnBy, markdown } from "../lib/markdown";
+import { drawnBy, linksIn, markdown } from "../lib/markdown";
 import { seenPage, usePage } from "../api/page";
 import { HeadStatus, Lands, Screens, StepButtons, Title, useStep, type IssuePageData } from "../issues/IssueView";
 import { useLive as useIssueLive } from "../issues/useLive";
@@ -91,9 +91,20 @@ const chatPage = observable.box<IssuePageData | null>(null, { deep: false });
 // after a third of a second's glide (25 Oct). A chat's views change in place, with no move.
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 let moving: Promise<void> | null = null; // the move on screen, which the issue's own slide in waits for
-/** Draws `code` in a message as <code>, leaving the rest as the plain text it was. */
-function inlineCode(text: string) {
-  return text.split(/(`[^`\n]+`)/g).map((p, i) => (i % 2 ? <code key={i}>{p.slice(1, -1)}</code> : p));
+function linked(text: string, key: number): ReactNode[] {
+  const parts: ReactNode[] = [];
+  let at = 0;
+  for (const l of linksIn(text)) {
+    parts.push(text.slice(at, l.start));
+    parts.push(<a key={`${key}-${l.start}`} href={l.href} {...(l.outside && { target: "_blank", rel: "noreferrer" })}>{text.slice(l.start, l.end)}</a>);
+    at = l.end;
+  }
+  parts.push(text.slice(at));
+  return parts;
+}
+
+function inMessage(text: string) {
+  return text.split(/(`[^`\n]+`)/g).flatMap((p, i): ReactNode[] => (i % 2 ? [<code key={i}>{p.slice(1, -1)}</code>] : linked(p, i)));
 }
 
 function move(next: Layout, change: () => void) {
@@ -719,7 +730,7 @@ function You({ at, text, thumbs, files, when, queued, lost, onSend, onSendNow, o
           </span>
         ) : null}
         {files?.length ? <span className="you-images">{files.join(" · ")}</span> : null}
-        {inlineCode(text)}
+        {inMessage(text)}
       </div>
       {big && createPortal(
         <div className="lightbox" role="dialog" onClick={() => setBig(null)} onKeyDown={(e) => e.key === "Escape" && setBig(null)} tabIndex={-1} ref={(el) => el?.focus()}>
