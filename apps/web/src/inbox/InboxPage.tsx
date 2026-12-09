@@ -24,7 +24,7 @@ import { Bar } from "../frame/Bar";
 import { IssueView } from "../issues/IssueView";
 import { actionsMenu } from "../issues/menus";
 import { painted } from "../issues/painted";
-import { HeadStep, SessionView, typeInPane } from "../sessions/Dock";
+import { HeadStep, openSession, SessionView } from "../sessions/Dock";
 import { STATE_NAMES } from "../lib/desk";
 import { listView, setView } from "../lists/current";
 import { DisplayPanel, filterMenu, FilterBar } from "../lists/parts";
@@ -37,8 +37,13 @@ import { toggled } from "../ui/menu";
 import { DISPLAY_ICON, FILTER_ICON, inboxMenu, MORE_ICON, rowHref, UNREADS_ICON } from "./actions";
 import { listing } from "./listing";
 
-function clicked(e: MouseEvent, session: string | null | undefined) {
-  if (session && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) typeInPane(session);
+// A click on a row with a chat goes into that chat's page, to read, as Enter does but with no cursor in its composer; a
+// row with none, or a click that asks for a tab or a window, follows its link ("open the chat page, not stay on the
+// inbox", the user, 9 Dec).
+function clicked(e: MouseEvent, session: string | null | undefined, slug?: string) {
+  if (!session || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  openSession(session, slug);
 }
 
 // A due date's notifications (the server's pages.ts), which no session sent.
@@ -205,7 +210,7 @@ const IssueNotice = observer(function IssueNotice({ n, issue, open, query }: { n
     <Go className={`item inbox-row${n.slug === open ? " selected" : ""}${n.read !== null || n.slug === open ? " read" : ""}${ui.focused === n.slug ? " focus" : ""}`}
       to={rowHref(query, n.slug)} title={issue.title} data-slug={n.slug} data-state={issue.state} data-priority={issue.priority} data-parent={issue.parent ?? ""} data-row-key={n.id} data-waits={n.waits}
       onMouseMove={() => { if (ui.focused !== n.slug) ui.focus(n.slug, true); }}
-      onClick={(e) => clicked(e, n.session)}
+      onClick={(e) => clicked(e, n.session, n.slug)}
       onContextMenu={(e) => { e.preventDefault(); ui.focus(n.slug); actionsMenu(issue, { x: e.clientX, y: e.clientY }, open); }}>
       <span className="avatar status" aria-label={STATE_NAMES[issue.state]}><StateIcon state={issue.state} />
         <span className="badge">
