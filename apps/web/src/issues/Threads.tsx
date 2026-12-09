@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { observer } from "mobx-react-lite";
+import { useEffect, useState } from "react";
+import { usePage } from "../api/page";
 import { BELL, BELL_OFF, prGlyph } from "../ui/icons";
 import { toast } from "../ui/toast";
 
@@ -26,18 +28,15 @@ const GROUPS = [
 
 const refOf = (name: string) => name.replace(/^.*\//, "").replace("#", " #");
 
-export function Threads({ slug }: { slug: string }) {
-  const [list, setList] = useState<FollowedThread[]>([]);
-  const read = useCallback(async () => {
-    const res = await fetch(`/api/page/issue-threads?slug=${encodeURIComponent(slug)}`, { cache: "no-store" });
-    if (res.ok) setList(((await res.json()) as { threads: FollowedThread[] }).threads);
-  }, [slug]);
-  useEffect(() => { void read(); }, [read]);
+export const Threads = observer(function Threads({ slug }: { slug: string }) {
+  const { data, reload } = usePage<{ threads: FollowedThread[] }>(`/api/page/issue-threads?slug=${encodeURIComponent(slug)}`, "", false);
+  const [list, setList] = useState<FollowedThread[]>(data?.threads ?? []);
+  useEffect(() => { if (data) setList(data.threads); }, [data]);
   const change = async (t: FollowedThread, on: boolean) => {
     setList((now) => now.map((x) => (x.id === t.id ? { ...x, on, waiting: on ? 0 : x.waiting } : x)));
     const res = await fetch(`/api/chats/${encodeURIComponent(t.chat)}/threads/subscribed`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ thread: t.id, on }) });
     if (!res.ok) toast(`Could not ${on ? "subscribe" : "unsubscribe"}: ${((await res.json()) as { detail?: string }).detail ?? res.status}`);
-    await read();
+    await reload();
   };
   const groups = GROUPS.map((g) => ({ ...g, rows: list.filter((t) => t.group === g.key) })).filter((g) => g.rows.length);
   if (!groups.length) return null;
@@ -68,4 +67,4 @@ export function Threads({ slug }: { slug: string }) {
       ))}
     </section>
   );
-}
+});

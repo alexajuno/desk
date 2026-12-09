@@ -51,7 +51,7 @@ export async function prime(url: string): Promise<null> {
   return null;
 }
 
-export function usePage<T>(url: string, also: string | number = "") {
+export function usePage<T>(url: string, also: string | number = "", splash = true) {
   const [data, setData] = useState<T | null>(() => (seen.get(url)?.data as T) ?? null);
   const [error, setError] = useState<string | null>(null);
   const asked = useRef(0);
@@ -106,6 +106,6 @@ export function usePage<T>(url: string, also: string | number = "") {
     reload();
   }, [reload, seq, also]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => onReload(reload), [reload]);
-  useSplash(!data && !error);
+  useSplash(splash && !data && !error);
   return { data, error, reload };
 }

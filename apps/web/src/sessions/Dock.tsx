@@ -13,7 +13,7 @@ import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
 import { splashUp, useSplash } from "../app/splash";
 import { drawnBy, linksIn, markdown } from "../lib/markdown";
-import { seenPage, usePage } from "../api/page";
+import { prime, seenPage, usePage } from "../api/page";
 import { HeadStatus, Lands, Screens, StepButtons, Title, useStep, type IssuePageData } from "../issues/IssueView";
 import { useLive as useIssueLive } from "../issues/useLive";
 import { folderMenu } from "../issues/menus";
@@ -545,6 +545,7 @@ function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, 
 const IssueConversation = observer(function IssueConversation({ s, slug }: { s: LiveSession; slug: string }) {
   const { data, reload } = usePage<IssuePageData>(`/api/page/issue/${slug}`, `${issues.files.get(slug) ?? 0}`);
   useIssueLive(data, reload);
+  useEffect(() => { void prime(`/api/page/issue-threads?slug=${encodeURIComponent(slug)}`); }, [slug]);
   const page = data?.issue.slug === slug ? data : null;
   useEffect(() => {
     runInAction(() => chatPage.set(page));
