@@ -1,15 +1,18 @@
 // A GitHub pull request a chat follows, as a thread, github:<owner>:<repo>:<number>, attached as a Jira ticket is
-// (threads.ts, idOf). A repository's webhooks are its admins' alone, and desk runs on localhost, but GitHub mails the
-// user about the pull requests they take part in: mailhook (~/projects/mailhook) reads that mail as it lands and posts
-// its events to desk as JSON lines (app.ts, /api/mailhook), from its subscriber in its subscribers.toml.
+// (threads.ts, idOf). desk runs on localhost, where GitHub cannot post, so its events come two ways: from a stream of
+// the repositories' webhooks that desk holds open when github.events.url is set (githubstream.ts), each event its
+// payload (takeHook), and from GitHub's notification mail, which mailhook (~/projects/mailhook) reads as it lands and
+// posts to desk as JSON lines (app.ts, /api/mailhook), from its subscriber in its subscribers.toml (take). The mail
+// covers the repositories the stream does not, and all of them once the stream has been down past its replay. Only the
+// stream brings the user's own actions, since GitHub mails no one theirs; their own pushes and openings wake nothing.
 //
-// An event is a doorbell: it carries GitHub's ids, not the text. take() keeps the events on a pull request a chat
-// follows, reads from GitHub's API what each names, and writes it as a notice for that chat, which wakes it (wakes.ts).
-// Every other event is dropped, so a pull request no chat follows never reaches the Inbox. A notice's id holds the mail's,
-// so mailhook's delivery, which is at least once, writes each once.
+// A mail's event is a doorbell: it carries GitHub's ids, not the text. Only the events on a pull request a chat follows
+// are kept, what they name is read from GitHub's API where the event does not hold it, and each is written as a notice
+// for that chat, which wakes it (wakes.ts). Every other event is dropped, so a pull request no chat follows never
+// reaches the Inbox. A notice's id holds the mail's or the webhook delivery's, so one delivered twice is written once.
 //
 // The login is gh's, the user's own. A test desk, which connects to nothing (config.ts, CONNECT), writes the line the
-// event alone gives, and drops a CI run, whose pull request only GitHub knows.
+// event alone gives, and drops a mailed CI run, whose pull request only GitHub knows.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { CONNECT } from "./config.ts";
@@ -43,6 +46,14 @@ export interface Event {
   workflow?: string;
   sha?: string;
 }
+
+export interface Hook {
+  event: string;
+  delivery: string;
+  payload: Record<string, any>;
+}
+
+type Read = Pick<Event, "kind" | "repo" | "action" | "number" | "review_id" | "verdict" | "comment_id" | "event_id" | "before" | "after" | "workflow" | "conclusion" | "sha">;
 
 const clip = (s: string) => (s.length > LONG ? `${s.slice(0, LONG)}…` : s);
 const seconds = (iso: string) => Math.floor(Date.parse(iso) / 1000);
@@ -128,14 +139,14 @@ const DID: Record<string, (x: Record<string, any>) => string> = {
 };
 
 // The line the event gives with nothing read, for a test desk and for when GitHub cannot be read.
-function plainOf(e: Event): string {
+function plainOf(e: Read): string {
   if (e.kind === "check_suite") return `the ${e.workflow} workflow ${e.conclusion} on ${e.sha}`;
   if (e.action === "review") return e.verdict === "approved" ? "approved it" : "reviewed it";
   return { opened: "opened it", comment: "commented", event: "acted on it", push: "pushed to it" }[e.action ?? "event"] ?? "acted on it";
 }
 
 // What the event says, read from GitHub by the ids it carries, with a link to it there.
-async function readOf(e: Event): Promise<{ text: string; link?: string }> {
+async function readOf(e: Read): Promise<{ text: string; link?: string }> {
   const at = `repos/${e.repo}`;
   if (e.action === "opened") {
     const pr = await gh("api", `${at}/pulls/${e.number}`);
@@ -174,10 +185,10 @@ async function suiteOf(e: Event): Promise<{ numbers: number[]; link: string }> {
 
 // mailhook's events written as notices, each on the pull request it is about when a chat follows that one (followed,
 // thread ids). Returns how many notices were written, and how many events no followed pull request took.
-export async function take(events: Event[], followed: Set<string>): Promise<{ written: number; dropped: number }> {
+export async function take(events: Event[], followed: Set<string>, streamed: (repo: string) => boolean): Promise<{ written: number; dropped: number }> {
   let written = 0, dropped = 0;
   for (const e of events) {
-    if (e.source !== "github" || !e.repo?.includes("/")) {
+    if (e.source !== "github" || !e.repo?.includes("/") || streamed(e.repo)) {
       dropped++;
       continue;
     }
@@ -214,4 +225,94 @@ export async function take(events: Event[], followed: Set<string>): Promise<{ wr
     }
   }
   return { written, dropped };
+}
+
+const ACTED: Record<string, string> = {
+  reopened: "reopened",
+  ready_for_review: "ready_for_review",
+  converted_to_draft: "convert_to_draft",
+  review_requested: "review_requested",
+  review_request_removed: "review_request_removed",
+};
+
+const FAILED: Record<string, string> = { failure: "failed", timed_out: "timed out", startup_failure: "failed to start", action_required: "needs action" };
+
+interface Told {
+  numbers: number[];
+  who: string;
+  at: string | undefined;
+  link: string;
+  text: string;
+  read?: Read;
+  unlessMine?: boolean;
+}
+
+function toldOf({ event, payload: p }: Hook): Told | null {
+  const repo = String(p.repository?.full_name ?? "");
+  const who = String(p.sender?.login ?? "someone");
+  if (event === "workflow_run") {
+    const run = p.workflow_run ?? {}, conclusion = FAILED[run.conclusion];
+    if (p.action !== "completed" || !conclusion) return null;
+    return { numbers: (run.pull_requests ?? []).map((x: { number: number }) => x.number), who: "GitHub Actions", at: run.updated_at, link: run.html_url ?? "",
+      text: plainOf({ kind: "check_suite", repo, workflow: run.name, conclusion, sha: String(run.head_sha ?? "").slice(0, 7) }) };
+  }
+  if (event === "issue_comment") {
+    if (p.action !== "created" || !p.issue?.pull_request) return null;
+    return { numbers: [p.issue.number], who, at: p.comment?.created_at, link: p.comment?.html_url ?? "", text: `commented\n${String(p.comment?.body ?? "").trim()}` };
+  }
+  const pr = p.pull_request;
+  if (!pr) return null;
+  const on = { numbers: [pr.number], who, at: pr.updated_at, link: pr.html_url ?? "" };
+  if (event === "pull_request_review") {
+    const review = p.review ?? {}, link = review.html_url ?? on.link;
+    if (p.action === "dismissed") return { ...on, link, text: DID.review_dismissed(p) };
+    if (p.action !== "submitted") return null;
+    const state = String(review.state).toUpperCase();
+    return { ...on, at: review.submitted_at, link, text: [REVIEWED[state] ?? state.toLowerCase(), String(review.body ?? "").trim()].filter(Boolean).join("\n\n"),
+      read: { kind: "pull", action: "review", repo, number: pr.number, review_id: review.id } };
+  }
+  if (event !== "pull_request") return null;
+  if (p.action === "opened") return { ...on, at: pr.created_at, unlessMine: true, text: `opened it: ${pr.title}\n${String(pr.body ?? "").trim()}` };
+  if (p.action === "synchronize") {
+    const read: Read = { kind: "pull", action: "push", repo, number: pr.number, before: p.before, after: p.after };
+    return { ...on, unlessMine: true, text: plainOf(read), read };
+  }
+  if (p.action === "closed") return { ...on, at: pr.closed_at, text: DID[pr.merged ? "merged" : "closed"](p) };
+  const did = ACTED[p.action];
+  return did ? { ...on, text: DID[did](p) } : null;
+}
+
+let login: Promise<string> | null = null;
+const me = () =>
+  (login ??= gh("api", "user").then(
+    (user) => String(user.login).toLowerCase(),
+    (error: Error) => {
+      login = null;
+      console.error(`github: reading gh’s login, ${error.message.split("\n")[0]}`);
+      return "";
+    },
+  ));
+
+export async function takeHook(hook: Hook, followed: Set<string>): Promise<number> {
+  const told = toldOf(hook);
+  const [owner, repo] = String(hook.payload.repository?.full_name ?? "").split("/");
+  if (!told || !repo) return 0;
+  const ids = told.numbers.map((n) => idFor(owner, repo, n)).filter((id) => followed.has(id));
+  if (!ids.length || (told.unlessMine && told.who.toLowerCase() === (await me()))) return 0;
+  let { text, link } = told;
+  if (CONNECT && told.read) {
+    try {
+      const read = await readOf(told.read);
+      [text, link] = [read.text, read.link ?? link];
+    } catch (error) {
+      console.error(`github: reading a ${told.read.action} on ${owner}/${repo}#${told.read.number}, ${(error as Error).message.split("\n")[0]}`);
+      text += "\n(desk could not read it from GitHub: read the pull request whole)";
+    }
+  }
+  const at = told.at ? seconds(told.at) : Math.floor(Date.now() / 1000);
+  let written = 0;
+  for (const id of ids) {
+    if (await notices.add({ id: `${id}:${hook.delivery}`, source: "github", thread: id, place: nameOf(id), who: told.who, text: clip(text.trim()), link, at })) written++;
+  }
+  return written;
 }

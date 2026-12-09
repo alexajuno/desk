@@ -13,6 +13,7 @@ import { CONNECT, expand, HOME, TEST } from "./config.ts";
 import * as fields from "./fields.ts";
 import * as github from "./github.ts";
 import * as jira from "./jira.ts";
+import * as githubstream from "./githubstream.ts";
 import * as store from "./issues.ts";
 import { byRank, CLOSED } from "./issues.ts";
 import * as land from "./land.ts";
@@ -404,8 +405,8 @@ export async function create(): Promise<FastifyInstance> {
   app.register(async (raw) => {
     raw.removeContentTypeParser("application/x-www-form-urlencoded");
     raw.addContentTypeParser("*", { parseAs: "string" }, (_req, body, done) => done(null, body));
-    // mailhook's events, a JSON line each, from its subscriber in ~/projects/mailhook/subscribers.toml. A body is read as
-    // text, whatever its content type says.
+    // mailhook's events, a JSON line each, from its subscriber in ~/projects/mailhook/subscribers.toml (github.ts,
+    // take). A body is read as text, whatever its content type says.
     raw.post("/api/mailhook", async (req: Req) => {
       let events: (github.Event | jira.Event)[];
       try {
@@ -416,7 +417,7 @@ export async function create(): Promise<FastifyInstance> {
       const followed = new Set<string>();
       for (const t of chats.attached()) if (await chats.follower(t)) followed.add(t);
       const isJira = (e: github.Event | jira.Event): e is jira.Event => e.source === "jira";
-      const pulls = await github.take(events.filter((e): e is github.Event => !isJira(e)), followed);
+      const pulls = await github.take(events.filter((e): e is github.Event => !isJira(e)), followed, githubstream.covers);
       return { github: pulls, jira: await jira.take(events.filter(isJira), followed) };
     });
   });

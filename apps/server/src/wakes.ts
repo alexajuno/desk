@@ -4,7 +4,7 @@
 // judging first and the chat never waking; the desk issue "A chat from a Slack message or event starts with its
 // context, then we file the issue", step 1.5.
 //
-//   1. The door writes a message of a followed thread for its chat, unjudged (notices.ts, add), the user's own left out.
+//   1. The door writes a message of a followed thread for its chat, unjudged (notices.ts, add).
 //   2. Each minute, desk gives each chat the new messages of one of its threads, as one message in a <desk-thread wake>
 //      block, which the chat draws as the card of what came (transcript.ts). A chat at work, or asking the user
 //      something, is left until its turn ends; what comes meanwhile joins the wake.

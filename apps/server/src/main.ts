@@ -5,6 +5,7 @@ import * as chats from "./chats.ts";
 import { CONNECT, PORT, TEST } from "./config.ts";
 import * as db from "./db.ts";
 import * as extensions from "./extensions.ts";
+import * as githubstream from "./githubstream.ts";
 import * as hosted from "./hosted.ts";
 import * as inbox from "./inbox.ts";
 import * as jira from "./jira.ts";
@@ -41,6 +42,7 @@ const app = await create();
 await sync.start();
 teammates.start();
 await wakes.start(); // a followed thread's new messages wake its chat, each minute, on a test desk's made-up ones too
+await githubstream.start();
 // Once a host's code lands, a host of it starts beside the older one, at once, so that no new chat waits for its start
 // (1 Nov: "i start a new chat from ctrl shift o and there was a few seconds delay"); the older one quits once it holds
 // no session (hosted.ts).
@@ -70,6 +72,7 @@ async function stop() {
   // Sockets stay open as long as a tab does: close them, and the pages reconnect to the desk that comes next.
   sync.closeAll();
   turns.stop();
+  githubstream.stop();
   wakes.stop();
   const late = setTimeout(() => process.exit(0), 5000);
   try {
