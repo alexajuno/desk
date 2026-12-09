@@ -9,9 +9,10 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import * as agents from "./agents.ts";
 import * as api from "./api.ts";
 import * as chats from "./chats.ts";
-import { expand, HOME, TEST } from "./config.ts";
+import { CONNECT, expand, HOME, TEST } from "./config.ts";
 import * as fields from "./fields.ts";
 import * as github from "./github.ts";
+import * as jira from "./jira.ts";
 import * as store from "./issues.ts";
 import { byRank, CLOSED } from "./issues.ts";
 import * as land from "./land.ts";
@@ -369,6 +370,7 @@ export async function create(): Promise<FastifyInstance> {
   app.post("/api/chats/:id/threads", async (req: Req) => {
     const thread = await threadOf(req, true);
     const { chat, from } = await chats.follow(req.params.id, thread);
+    if (CONNECT && thread.startsWith("jira:")) await jira.follow(thread.slice("jira:".length));
     const moved = from ? ` It left the chat “${from.named || from.title}”, which followed it until now: a thread is one chat’s.` : "";
     return { thread, follows: chat.threads, says: `This chat follows ${thread} now.${moved} The thread as it stands, oldest first, is under text.`,
       text: threads.asText(await threads.whole(thread)) };
@@ -402,19 +404,20 @@ export async function create(): Promise<FastifyInstance> {
   app.register(async (raw) => {
     raw.removeContentTypeParser("application/x-www-form-urlencoded");
     raw.addContentTypeParser("*", { parseAs: "string" }, (_req, body, done) => done(null, body));
-    // mailhook's events, a JSON line each, from its subscriber in ~/projects/mailhook/subscribers.toml: those on a pull
-    // request a chat follows become that chat's notices, and the rest are dropped (github.ts). A body is read as text,
-    // whatever its content type says.
+    // mailhook's events, a JSON line each, from its subscriber in ~/projects/mailhook/subscribers.toml. A body is read as
+    // text, whatever its content type says.
     raw.post("/api/mailhook", async (req: Req) => {
-      let events: github.Event[];
+      let events: (github.Event | jira.Event)[];
       try {
         events = String(req.body ?? "").split("\n").filter((line) => line.trim()).map((line) => JSON.parse(line));
       } catch {
         throw new HttpError(400, "Each line is one of mailhook's events, as JSON.");
       }
       const followed = new Set<string>();
-      for (const t of chats.attached()) if (t.startsWith("github:") && (await chats.follower(t))) followed.add(t);
-      return github.take(events, followed);
+      for (const t of chats.attached()) if (await chats.follower(t)) followed.add(t);
+      const isJira = (e: github.Event | jira.Event): e is jira.Event => e.source === "jira";
+      const pulls = await github.take(events.filter((e): e is github.Event => !isJira(e)), followed);
+      return { github: pulls, jira: await jira.take(events.filter(isJira), followed) };
     });
   });
   // The verdict of the chat a thread's new messages woke, as its turn ends (wakes.ts): now, later or noted, with the

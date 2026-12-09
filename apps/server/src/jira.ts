@@ -1,35 +1,29 @@
-// A Jira ticket a chat follows, read each minute, each change written as a notice for that chat (notices.ts, wakes.ts):
+// A Jira ticket a chat follows, each change written as a notice for that chat (notices.ts, wakes.ts):
 // "jira should be bounded the same way as slack: on changes on ticket design, wakes the chat up and update code" (the
 // user, 9 Nov; the desk issue "Follow a Jira ticket like a Slack thread"). A ticket is a thread, jira:<KEY>, attached to
-// a chat as a Slack thread is (threads.ts, idOf). Jira Cloud pushes only to a public address and needs an admin,
-// and desk runs on localhost, so desk polls ("polling is valid", the user, 9 Nov).
+// a chat as a Slack thread is (threads.ts, idOf).
 //
-// It asks Jira about the followed tickets only: one search for when each was last updated, then the whole ticket, with
-// its changelog, for those that moved since desk last looked. A change counts when it is the description (which holds the
+// A change counts when it is the description (which holds the
 // acceptance criteria: no field of its own on IGH), the summary, the status, or a comment, new or edited. Every author's
-// counts, the user's too, since they edit a ticket in Jira's page, not in desk, and desk posts nothing there. A
+// counts, the user's too, since they edit a ticket in Jira's page, not in desk. A
 // description's notice holds the lines that went and the lines that came, so the chat sees what moved.
 //
-// What desk last looked at, per ticket, is kept in meta, so that a restart or a stop catches what changed meanwhile, and
-// a ticket just attached starts from the moment desk first saw it, not from its history.
+// What desk last looked at, per ticket, is kept in meta, so that a restart or a stop catches what changed meanwhile.
 //
 // Nothing here logs the Atlassian API token or keeps it outside this process's memory, nor a ticket's text outside the notices table.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { CONNECT } from "./config.ts";
 import { sql } from "./db.ts";
 import * as notices from "./notices.ts";
 import * as settings from "./settings.ts";
 
 const site = () => String(settings.value("jira.site") ?? "").replace(/\/+$/, "");
-const EVERY = 60_000;
 const OVERLAP = 5; // seconds read back from the last look, as Jira's clock and ours differ a little
 const LONG = 3000; // characters of one change a chat gets
 export const KEY = /^[A-Z][A-Z0-9]+-\d+$/;
 
 let auth: string | null = null;
-let timer: ReturnType<typeof setTimeout> | null = null;
-let stopped = false;
-let said = ""; // the last error logged, so that one that repeats each minute is logged once
 
 async function login(): Promise<string> {
   if (auth) return auth;
@@ -40,15 +34,19 @@ async function login(): Promise<string> {
   return auth;
 }
 
-async function call(path: string, params: Record<string, string>): Promise<Record<string, any>> {
+async function call(path: string, params: Record<string, string> = {}, send?: unknown): Promise<Record<string, any>> {
   for (let tries = 0; ; tries++) {
-    const r = await fetch(`${site()}/rest/api/2/${path}?${new URLSearchParams(params)}`, { headers: { authorization: await login(), accept: "application/json" }, signal: AbortSignal.timeout(60_000) });
+    const r = await fetch(`${site()}/rest/api/2/${path}?${new URLSearchParams(params)}`, {
+      method: send === undefined ? "GET" : "POST", body: send === undefined ? undefined : JSON.stringify(send),
+      headers: { authorization: await login(), accept: "application/json", ...(send !== undefined && { "content-type": "application/json" }) },
+      signal: AbortSignal.timeout(60_000),
+    });
     if (r.status === 401 && tries === 0) {
       auth = null; // the token may have been renewed: read it again once
       continue;
     }
     if (!r.ok) throw new Error(`Jira answered ${r.status} on ${path.split("/").slice(0, 2).join("/").replace(/-\d+$/, "-…")}`);
-    return (await r.json()) as Record<string, any>;
+    return r.status === 204 ? {} : ((await r.json()) as Record<string, any>);
   }
 }
 
@@ -132,9 +130,8 @@ export async function thread(id: string): Promise<{ who: string; at: number; tex
   ];
 }
 
-// ---- A poll
-
 const meta = (key: string) => `jira since ${key}`;
+const now = () => Math.floor(Date.now() / 1000);
 
 async function seenAt(key: string): Promise<number | null> {
   const r = await sql().query<{ value: string }>("select value from meta where name = $1", [meta(key)]);
@@ -143,6 +140,59 @@ async function seenAt(key: string): Promise<number | null> {
 
 async function remember(key: string, at: number) {
   await sql().query("insert into meta values ($1, $2) on conflict (name) do update set value = excluded.value", [meta(key), String(at)]);
+}
+
+async function read(key: string, before: number): Promise<notices.Notice[]> {
+  const started = now();
+  const ticket = await call(`issue/${key}`, { fields: "summary,status,description,comment", expand: "changelog" });
+  const written: notices.Notice[] = [];
+  for (const change of changesOf(key, ticket, before - OVERLAP)) {
+    const n = { ...change, verdict: null, why: "" } as notices.Notice;
+    if (await notices.add(n)) written.push(n);
+  }
+  await remember(key, started);
+  return written;
+}
+
+let me: string | null = null;
+
+export async function follow(key: string): Promise<void> {
+  await remember(key, now());
+  try {
+    me ??= String((await call("myself")).accountId);
+    await call(`issue/${key}/watchers`, {}, me);
+  } catch (e) {
+    console.error(`jira: not watching ${key}, ${(e as Error).message}`);
+  }
+}
+
+export interface Event {
+  source: "jira";
+  key: string;
+}
+
+export async function take(events: Event[], followed: Set<string>): Promise<{ written: number; dropped: number }> {
+  let written = 0, dropped = 0;
+  const named = new Map<string, number>();
+  for (const { key } of events) {
+    if (CONNECT && KEY.test(key ?? "") && followed.has(`jira:${key}`)) named.set(key, (named.get(key) ?? 0) + 1);
+    else dropped++;
+  }
+  let failed: Error | null = null;
+  for (const [key, count] of named) {
+    try {
+      const before = await seenAt(key);
+      if (before === null) await remember(key, now());
+      else written += (await read(key, before)).length;
+    } catch (e) {
+      console.error(`jira: ${key} cannot be read, ${(e as Error).message}`);
+      if (/answered 40[34]/.test((e as Error).message)) dropped += count;
+      else failed = e as Error;
+    }
+  }
+  if (written) console.log(`jira: ${written} new`);
+  if (failed) throw failed;
+  return { written, dropped };
 }
 
 // The tickets followed now, as thread ids; set by main.ts, so that this file reads no chat.
@@ -172,48 +222,26 @@ async function updatedOf(keys: string[]): Promise<Updated[]> {
   return out;
 }
 
-// One poll: the followed tickets that moved since desk last looked, each change written as a notice. Returns the ones
+// The followed tickets that moved since desk last looked, each change written as a notice. Returns the ones
 // written. A ticket desk cannot read (a key that does not exist, a project the token lacks) is logged once and left.
-export async function poll(): Promise<notices.Notice[]> {
+async function catchUp(): Promise<notices.Notice[]> {
   const keys = (await followed()).map((t) => t.slice("jira:".length)).filter((k) => KEY.test(k));
   if (!keys.length) return [];
-  const started = Math.floor(Date.now() / 1000);
+  const started = now();
   const written: notices.Notice[] = [];
   for (const issue of await updatedOf(keys)) {
     const before = await seenAt(issue.key);
-    if (before === null) {
-      await remember(issue.key, started); // just attached: from now on
-      continue;
-    }
-    if (seconds(issue.fields.updated) <= before - OVERLAP) continue;
-    const ticket = await call(`issue/${issue.key}`, { fields: "summary,status,description,comment", expand: "changelog" });
-    for (const change of changesOf(issue.key, ticket, before - OVERLAP)) {
-      const n = { ...change, verdict: null, why: "" } as notices.Notice;
-      if (await notices.add(n)) written.push(n);
-    }
-    await remember(issue.key, started);
+    if (before === null) await remember(issue.key, started);
+    else if (seconds(issue.fields.updated) > before - OVERLAP) written.push(...(await read(issue.key, before)));
   }
   return written;
 }
 
-export function start() {
-  console.log("jira: reading the followed tickets each minute");
-  const tick = async () => {
-    try {
-      const written = await poll();
-      if (written.length) console.log(`jira: ${written.length} new`);
-      said = "";
-    } catch (e) {
-      const message = (e as Error).message;
-      if (message !== said) console.error(`jira: ${message}`);
-      said = message;
-    }
-    if (!stopped) timer = setTimeout(tick, EVERY);
-  };
-  void tick();
-}
-
-export function stop() {
-  stopped = true;
-  if (timer) clearTimeout(timer);
+export async function start(): Promise<void> {
+  try {
+    const written = await catchUp();
+    if (written.length) console.log(`jira: ${written.length} new`);
+  } catch (e) {
+    console.error(`jira: ${(e as Error).message}`);
+  }
 }

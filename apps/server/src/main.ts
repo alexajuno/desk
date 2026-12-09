@@ -60,7 +60,7 @@ if (CONNECT) {
     for (const t of chats.attached()) if (t.startsWith("jira:") && (await chats.follower(t))) ids.push(t);
     return ids;
   });
-  jira.start(); // and the Jira tickets a chat follows, read each minute
+  void jira.start();
 }
 
 let stopping = false;
@@ -70,7 +70,6 @@ async function stop() {
   // Sockets stay open as long as a tab does: close them, and the pages reconnect to the desk that comes next.
   sync.closeAll();
   turns.stop();
-  jira.stop();
   wakes.stop();
   const late = setTimeout(() => process.exit(0), 5000);
   try {
