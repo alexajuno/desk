@@ -297,8 +297,6 @@ function refresh(id: string, source: string, name: string): Promise<Summary | nu
   return ask;
 }
 
-// A thread's summary answers at once from what was looked up before, whatever its age, kept in meta so that a restart
-// keeps it too; one gone stale is looked up again behind the answer. Only a thread with nothing cached waits.
 async function lookup(id: string, source: string, name: string): Promise<Summary> {
   let hit = looked.get(id);
   if (!hit) {
