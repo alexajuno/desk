@@ -19,6 +19,7 @@ import * as notices from "./notices.ts";
 import * as settings from "./settings.ts";
 
 const site = () => String(settings.value("jira.site") ?? "").replace(/\/+$/, "");
+export const linkOf = (key: string) => `${site()}/browse/${key}`;
 const OVERLAP = 5; // seconds read back from the last look, as Jira's clock and ours differ a little
 const LONG = 3000; // characters of one change a chat gets
 export const KEY = /^[A-Z][A-Z0-9]+-\d+$/;
@@ -76,7 +77,7 @@ export function lineDiff(before: string, after: string): string {
 type Change = Omit<notices.Notice, "verdict" | "why">;
 
 export function changesOf(key: string, ticket: Record<string, any>, since: number): Change[] {
-  const link = `${site()}/browse/${key}`, thread = `jira:${key}`, out: Change[] = [];
+  const link = linkOf(key), thread = `jira:${key}`, out: Change[] = [];
   const base = { source: "jira" as const, thread, place: key, link };
   for (const h of (ticket.changelog?.histories ?? []) as Record<string, any>[]) {
     const at = seconds(h.created);

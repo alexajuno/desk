@@ -13,6 +13,7 @@ interface FollowedThread {
   source: "jira" | "github";
   name: string;
   kind: string;
+  url: string;
   on: boolean;
   waiting: number;
 }
@@ -38,7 +39,7 @@ export function Threads({ slug }: { slug: string }) {
       {list.map((t) => (
         <div className="details-thread" key={t.id}>
           <span className="details-thread-icon">{t.source === "jira" ? jiraMark(12) : githubMark(12)}</span>
-          <span className="details-thread-name" title={t.name}>{t.name}</span>
+          <a className="details-thread-name" href={t.url} target="_blank" rel="noreferrer" title={`Open ${t.name}`}>{t.name}</a>
           {t.kind && <span className="details-thread-kind">{t.kind}</span>}
           {!t.on && <span className="details-thread-off">Unsubscribed{t.waiting > 0 && ` · ${t.waiting} ${t.waiting === 1 ? "message" : "messages"} waiting`}</span>}
           <label className="switch" title={t.on ? "Unsubscribe: its new messages wait and wake nothing" : "Subscribe: wakes this chat, with any that waited"}>

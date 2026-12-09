@@ -82,6 +82,8 @@ function partsOf(id: string) {
 // The pull request as people write it, qikify/genai-api#886.
 export const nameOf = (id: string) => `${partsOf(id).repo}#${partsOf(id).number}`;
 
+export const linkOf = (id: string) => `https://github.com/${partsOf(id).repo}/pull/${partsOf(id).number}`;
+
 // Whether the pull request exists and gh's login can read it, for attaching it to a chat (threads.ts, idOf).
 export async function exists(id: string): Promise<boolean> {
   const { repo, number } = partsOf(id);

@@ -13,6 +13,7 @@ import * as hosted from "./hosted.ts";
 import * as store from "./issues.ts";
 import { byRank, CLOSED, type Issue } from "./issues.ts";
 import * as inbox from "./inbox.ts";
+import * as jira from "./jira.ts";
 import * as land from "./land.ts";
 import * as live_ from "./live.ts";
 import * as notices from "./notices.ts";
@@ -267,7 +268,8 @@ export async function issueThreads(slug: string) {
     const source = id.slice(0, id.indexOf(":")) as notices.Notice["source"];
     const kind = source === "jira" ? "ticket" : "pull request";
     const name = source === "jira" ? id.slice(5) : github.nameOf(id);
-    return { id, chat: chat.id, source, name, kind,
+    const url = source === "jira" ? jira.linkOf(name) : github.linkOf(id);
+    return { id, chat: chat.id, source, name, kind, url,
       on: !chat.unsubscribed?.includes(id), waiting: said.filter((n) => n.chat === chat.id && !n.wake && !n.verdict).length };
   }))) };
 }

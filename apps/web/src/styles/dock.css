@@ -77,7 +77,8 @@
 /* the threads its chat follows, on its Issue tab (issues/Threads.tsx), each with its switch */
 .details-thread { display: flex; align-items: center; gap: 8px; height: 32px; }
 .details-thread-icon { flex: none; display: grid; place-items: center; width: 14px; color: var(--text-3); }
-.details-thread-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-1); }
+.details-thread-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-1); text-decoration: none; }
+.details-thread-name:hover { text-decoration: underline; }
 .details-thread-kind, .details-thread-off { flex: none; font-size: var(--font-size-xs); white-space: nowrap; color: var(--text-3); }
 .details-thread-off { margin-left: auto; }
 .details-thread .switch { flex: none; margin-left: auto; }
