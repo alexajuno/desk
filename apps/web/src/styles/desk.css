@@ -132,6 +132,12 @@
   --slack-green: #2eb67d;
   --slack-yellow: #ecb22e;
   --jira-blue: #2684ff;                    /* Jira's mark (ui/icons.tsx, jiraMark), Atlassian's blue */
+  --jira-todo-bg: rgba(5,21,36,0.06);
+  --jira-todo-text: #292a2e;
+  --jira-progress-bg: #cfe1fd;
+  --jira-progress-text: #123263;
+  --jira-done-bg: #d3f1a7;
+  --jira-done-text: #37471f;
 }
 
 /* Linear, dark: the roles, then its component tokens as measured */
