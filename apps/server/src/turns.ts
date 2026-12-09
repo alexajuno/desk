@@ -28,6 +28,7 @@ import * as chats from "./chats.ts";
 import * as db from "./db.ts";
 import * as hosted from "./hosted.ts";
 import * as sessions from "./sessions.ts";
+import * as threads from "./threads.ts";
 import * as transcript from "./transcript.ts";
 
 interface Row {
@@ -248,10 +249,29 @@ async function word(ws: WebSocket, s: State) {
   kept([await db.write((tx) => upsert(tx, s))]);
 }
 
+async function attach(session: string, links: unknown[]) {
+  try {
+    let chat = chats.found(session);
+    if (chat?.lead) chat = chats.found(chat.lead);
+    if (!chat) return console.error(`desk: ${session} opened ${links.join(" ")} and has no chat to attach it to`);
+    for (const link of links) {
+      try {
+        const thread = await threads.idOf(String(link), true);
+        if (!chat.threads?.includes(thread)) chat = (await chats.follow(chat.id, thread)).chat;
+      } catch (error) {
+        if (!(error instanceof threads.Refused)) throw error;
+        console.error(`desk: not attaching ${link} to chat ${chat.id}: ${error.message}`);
+      }
+    }
+  } catch (error) {
+    console.error("desk: attaching an opened pull request", error);
+  }
+}
+
 // A host's socket: what it says, in order.
 export function connect(ws: WebSocket) {
   ws.on("message", (data) => {
-    let e: { type?: string; version?: string; sessions?: State[] } & Partial<State>;
+    let e: { type?: string; version?: string; sessions?: State[]; prs?: unknown[] } & Partial<State>;
     try {
       e = JSON.parse(data.toString());
     } catch {
@@ -261,6 +281,7 @@ export function connect(ws: WebSocket) {
       if (e.type === "hello") {
         await hello(ws, e.version, e.sessions ?? []);
       } else if (e.type === "session" && e.id) await word(ws, e as State);
+      else if (e.type === "opened" && e.id && Array.isArray(e.prs)) await attach(e.id, e.prs);
     }).catch((error) => console.error("desk: the host's word", error));
   });
   // That host is gone, and every process it held, unless desk is the one stopping: its sessions show closed, but for

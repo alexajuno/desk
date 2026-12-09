@@ -93,6 +93,7 @@ interface Session extends Streamed {
   closing: boolean; // its process asked to end: it reads no more messages
   moving: string | null; // the folder it starts again in once its turn ends
   closed: boolean; // its process has ended
+  opening: Set<string>;
   ended: Promise<void>; // once it has
 }
 
@@ -153,7 +154,7 @@ function start(o: StartOptions, waiting: SDKUserMessage[] = []): Session {
   // The message and where to resume at are for this start alone: a later one, as after a move, takes the session whole.
   const s: Session = { id, o: { ...o, id, message: undefined, uuid: undefined, resumeAt: undefined }, q: null as unknown as Query, inbox: [...waiting], after: [], wake: null, working: false,
     since: Date.now(), heard: Date.now(), prompted: null, replied: null, finished: null, spent: null, watchers: new Set(), closing: false,
-    moving: null, closed: false, ended: Promise.resolve(), ...streamed.nothing() };
+    moving: null, closed: false, opening: new Set(), ended: Promise.resolve(), ...streamed.nothing() };
   // The first message waits in the inbox before the SDK first reads it, which it does as query() starts.
   if (o.message) s.inbox.push(userMessage(o.message, o.uuid));
   s.q = query({
@@ -220,6 +221,7 @@ function take(s: Session, m: SDKMessage) {
   const agents = agentsOf(s);
   streamed.take(s, m, (event) => send(s, event));
   if (agentsOf(s) !== agents) tell(s);
+  opened(s, m);
   if ((m.type === "assistant" || m.type === "user") && !m.parent_tool_use_id) send(s, { type: "message", entry: m });
   // The model or effort can change at the start and end of any turn, which a typed /model or /effort is too.
   if (m.type === "result" || (m.type === "system" && m.subtype === "init")) send(s, { type: "runs" });
@@ -235,6 +237,22 @@ function take(s: Session, m: SDKMessage) {
   }
   if (!s.inbox.length || s.closing || s.moving) setWorking(s, false);
   if (s.moving) close(s);
+}
+
+const OPENS = /gh\s+(pr\s+create|stack\s+submit)/;
+const PULL = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+/g;
+
+function opened(s: Session, m: SDKMessage) {
+  if (m.type !== "assistant" && m.type !== "user") return;
+  const content = (m.message as { content?: unknown }).content;
+  if (!Array.isArray(content)) return;
+  for (const b of content as Record<string, any>[]) {
+    if (m.type === "assistant" && b.type === "tool_use" && b.name === "Bash" && OPENS.test(String(b.input?.command ?? ""))) s.opening.add(String(b.id));
+    if (m.type !== "user" || b.type !== "tool_result" || !s.opening.delete(String(b.tool_use_id))) continue;
+    const text = typeof b.content === "string" ? b.content : Array.isArray(b.content) ? b.content.map((c: Record<string, unknown>) => String(c.text ?? "")).join("\n") : "";
+    const prs = [...new Set(text.match(PULL) ?? [])];
+    if (prs.length && desk?.readyState === WebSocket.OPEN) desk.send(JSON.stringify({ type: "opened", id: s.id, prs }));
+  }
 }
 
 // --- telling desk ------------------------------------------------------------------------------------------------------
