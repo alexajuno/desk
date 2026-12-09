@@ -269,7 +269,7 @@ async function lookup(id: string, source: string, name: string): Promise<Record<
   if (hit && Date.now() - hit.at < (hit.ok ? FRESH_MS : FAILED_MS)) return hit.value;
   const ask = source === "jira" ? jira.summaryOf(name) : github.summaryOf(id);
   const timer = new Promise<never>((_, no) => setTimeout(() => no(new Error("slow")), LOOKUP_MS).unref());
-  ask.catch(() => {});
+  ask.then((value) => looked.set(id, { at: Date.now(), ok: true, value: value as unknown as Record<string, unknown> }), () => {});
   try {
     const value = await Promise.race([ask, timer]) as unknown as Record<string, unknown>;
     looked.set(id, { at: Date.now(), ok: true, value });
