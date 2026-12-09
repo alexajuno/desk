@@ -281,7 +281,7 @@ export function connect(ws: WebSocket) {
       if (e.type === "hello") {
         await hello(ws, e.version, e.sessions ?? []);
       } else if (e.type === "session" && e.id) await word(ws, e as State);
-      else if (e.type === "opened" && e.id && Array.isArray(e.prs)) await attach(e.id, e.prs);
+      else if (e.type === "opened" && e.id && Array.isArray(e.prs)) void attach(e.id, e.prs);
     }).catch((error) => console.error("desk: the host's word", error));
   });
   // That host is gone, and every process it held, unless desk is the one stopping: its sessions show closed, but for
