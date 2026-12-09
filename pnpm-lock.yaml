@@ -135,8 +135,6 @@ importers:
 
   extensions/drawio: {}
 
-  extensions/gsearch: {}
-
   extensions/penpot: {}
 
   extensions/pool: {}
