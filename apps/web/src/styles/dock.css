@@ -74,15 +74,24 @@
 .field-chip.head-status:hover { background: var(--btn-ghost-hover); }
 .head-status .icon { display: inline-flex; }
 .dock-folder { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 450 var(--font-size-xs) var(--font); color: var(--text-3); }
-/* the threads its chat follows, on its Issue tab (issues/Threads.tsx), each with its switch */
-.details-thread { display: flex; align-items: center; gap: 8px; height: 32px; }
-.details-thread-icon { flex: none; display: grid; place-items: center; width: 14px; color: var(--text-3); }
-.details-thread-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-1); text-decoration: none; }
-.details-thread-name:hover { text-decoration: underline; }
-.details-thread-kind, .details-thread-off { flex: none; font-size: var(--font-size-xs); white-space: nowrap; color: var(--text-3); }
-.details-thread-off { margin-left: auto; }
-.details-thread .switch { flex: none; margin-left: auto; }
-.details-thread-off + .switch { margin-left: 0; }
+.details-threads { max-width: 560px; }
+.thread-group + .thread-group { margin-top: 12px; }
+.thread-group-head { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px 0 12px; border-radius: 7px; background: var(--bg-raised); font: 500 var(--font-size-sm) var(--font); color: var(--text-2); }
+.thread-group-count { font-weight: 450; color: var(--text-3); }
+.thread { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 4px 0 8px; border-radius: 7px; }
+.thread:hover { background: var(--bg-hover); }
+.thread-glyph { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
+.thread-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 var(--font-size-sm) var(--font); color: var(--link); text-decoration: none; }
+.thread-title:hover { text-decoration: underline; }
+.lozenge { flex: none; margin-left: auto; padding: 2px 4px; border-radius: 4px; font: 400 12px/16px var(--font); white-space: nowrap; background: var(--jira-todo-bg); color: var(--jira-todo-text); }
+.lozenge[data-category=indeterminate] { background: var(--jira-progress-bg); color: var(--jira-progress-text); }
+.lozenge[data-category=done] { background: var(--jira-done-bg); color: var(--jira-done-text); }
+.thread-ref { flex: none; margin-left: auto; width: 112px; font-size: var(--font-size-xs); color: var(--text-3); white-space: nowrap; }
+.lozenge + .thread-ref { margin-left: 0; }
+.thread-bell { position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-3); cursor: pointer; }
+.thread-bell:hover { background: var(--bg-active); color: var(--text-1); }
+.thread-bell[aria-pressed=false] { color: var(--text-4); }
+.thread-count { position: absolute; top: 1px; left: 16px; min-width: 14px; height: 14px; padding: 0 4px; border-radius: 7px; background: var(--accent); color: var(--on-accent); font: 600 10px/14px var(--font); }
 /* the issue's next step at its right, Try then Go or Approve, filled as the issue's own row over its Properties is
    (desk.css, .issue-acts) */
 .chat-acts { flex: none; display: flex; gap: 6px; }

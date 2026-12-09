@@ -1,10 +1,5 @@
-// The threads an issue's chat follows, on the chat's Issue tab (IssueView), each with a switch: off stops its new
-// messages waking the chat, which keeps the thread, and on gives the chat those that waited, as one (the server's chats.ts,
-// setSubscribed; "it's more like, toggle to unsubscribe", "it's likely would be in the session's title dropdown", the
-// user, 5 Nov, on a thread that kept waking a chat whose job was done). Read each time the tab opens, and after each
-// switch, so that its count of waiting messages holds.
 import { useCallback, useEffect, useState } from "react";
-import { githubMark, jiraMark } from "../ui/icons";
+import { BELL, BELL_OFF, prGlyph } from "../ui/icons";
 import { toast } from "../ui/toast";
 
 interface FollowedThread {
@@ -12,12 +7,24 @@ interface FollowedThread {
   chat: string;
   source: "jira" | "github";
   name: string;
-  kind: string;
   url: string;
+  group: "issue" | "pr";
+  title?: string;
+  state?: string;
+  status?: string;
+  category?: string;
+  type?: string;
+  typeIcon?: string;
   on: boolean;
   waiting: number;
 }
 
+const GROUPS = [
+  { key: "issue", one: "Issue", many: "Issues" },
+  { key: "pr", one: "Pull request", many: "Pull requests" },
+] as const;
+
+const refOf = (name: string) => name.replace(/^.*\//, "").replace("#", " #");
 
 export function Threads({ slug }: { slug: string }) {
   const [list, setList] = useState<FollowedThread[]>([]);
@@ -32,19 +39,31 @@ export function Threads({ slug }: { slug: string }) {
     if (!res.ok) toast(`Could not ${on ? "subscribe" : "unsubscribe"}: ${((await res.json()) as { detail?: string }).detail ?? res.status}`);
     await read();
   };
-  if (!list.length) return null;
+  const groups = GROUPS.map((g) => ({ ...g, rows: list.filter((t) => t.group === g.key) })).filter((g) => g.rows.length);
+  if (!groups.length) return null;
   return (
     <section className="sec details-threads">
       <div className="section-label">Threads</div>
-      {list.map((t) => (
-        <div className="details-thread" key={t.id}>
-          <span className="details-thread-icon">{t.source === "jira" ? jiraMark(12) : githubMark(12)}</span>
-          <a className="details-thread-name" href={t.url} target="_blank" rel="noreferrer" title={`Open ${t.name}`}>{t.name}</a>
-          {t.kind && <span className="details-thread-kind">{t.kind}</span>}
-          {!t.on && <span className="details-thread-off">Unsubscribed{t.waiting > 0 && ` · ${t.waiting} ${t.waiting === 1 ? "message" : "messages"} waiting`}</span>}
-          <label className="switch" title={t.on ? "Unsubscribe: its new messages wait and wake nothing" : "Subscribe: wakes this chat, with any that waited"}>
-            <input type="checkbox" role="switch" aria-label={`Subscribed to ${t.name}`} checked={t.on} onChange={(e) => void change(t, e.target.checked)} />
-          </label>
+      {groups.map((g) => (
+        <div className="thread-group" key={g.key}>
+          <div className="thread-group-head"><span>{g.rows.length === 1 ? g.one : g.many}</span><span className="thread-group-count">{g.rows.length}</span></div>
+          {g.rows.map((t) => (
+            <div className="thread" key={t.id}>
+              <span className="thread-glyph" title={t.source === "jira" ? t.type : t.status}>
+                {t.source === "jira"
+                  ? t.typeIcon && <img src={t.typeIcon} width="16" height="16" alt="" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
+                  : prGlyph(t.state)}
+              </span>
+              <a className="thread-title" href={t.url} target="_blank" rel="noreferrer">{t.title || t.name}</a>
+              {t.source === "jira" && t.status && <span className="lozenge" data-category={t.category}>{t.status}</span>}
+              <span className="thread-ref">{refOf(t.name)}</span>
+              <button className="thread-bell" type="button" aria-pressed={t.on} aria-label={`Subscribed to ${t.name}`}
+                title={t.on ? "Subscribed: new messages wake this chat. Click to mute." : `Muted${t.waiting ? `: ${t.waiting} waiting` : ""}. Click to subscribe.`}
+                onClick={() => void change(t, !t.on)}>
+                {t.on ? BELL : BELL_OFF}{!t.on && t.waiting > 0 && <span className="thread-count">{t.waiting}</span>}
+              </button>
+            </div>
+          ))}
         </div>
       ))}
     </section>
