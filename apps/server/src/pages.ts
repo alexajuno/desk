@@ -7,6 +7,7 @@ import * as agents from "./agents.ts";
 import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
 import { ISSUES_DIR } from "./config.ts";
+import { sql } from "./db.ts";
 import * as fields from "./fields.ts";
 import * as github from "./github.ts";
 import * as hosted from "./hosted.ts";
@@ -262,22 +263,59 @@ export const inboxRows = async () => (await notifications(await store.loadAll())
 const LOOKUP_MS = 4000;
 const FRESH_MS = 5 * 60_000;
 const FAILED_MS = 60_000;
-const looked = new Map<string, { at: number; ok: boolean; value: Record<string, unknown> }>();
+type Summary = Record<string, unknown>;
+interface Looked { at: number; ok: boolean; value: Summary }
+const looked = new Map<string, Looked>();
+const refreshing = new Map<string, Promise<Summary | null>>();
+const summaryName = (id: string) => `thread summary ${id}`;
 
-async function lookup(id: string, source: string, name: string): Promise<Record<string, unknown>> {
-  const hit = looked.get(id);
-  if (hit && Date.now() - hit.at < (hit.ok ? FRESH_MS : FAILED_MS)) return hit.value;
-  const ask = source === "jira" ? jira.summaryOf(name) : github.summaryOf(id);
-  const timer = new Promise<never>((_, no) => setTimeout(() => no(new Error("slow")), LOOKUP_MS).unref());
-  ask.then((value) => looked.set(id, { at: Date.now(), ok: true, value: value as unknown as Record<string, unknown> }), () => {});
+async function stored(id: string): Promise<Looked | undefined> {
   try {
-    const value = await Promise.race([ask, timer]) as unknown as Record<string, unknown>;
-    looked.set(id, { at: Date.now(), ok: true, value });
-    return value;
+    const r = await sql().query<{ value: string }>("select value from meta where name = $1", [summaryName(id)]);
+    if (!r.rows[0]) return undefined;
+    const { at, value } = JSON.parse(r.rows[0].value) as { at: number; value: Summary };
+    return { at, ok: true, value };
   } catch {
-    looked.set(id, { at: Date.now(), ok: false, value: hit?.value ?? {} });
-    return hit?.value ?? {};
+    return undefined;
   }
+}
+
+function refresh(id: string, source: string, name: string): Promise<Summary | null> {
+  const going = refreshing.get(id);
+  if (going) return going;
+  const ask = (source === "jira" ? jira.summaryOf(name) : github.summaryOf(id)).then((answer) => {
+    const value = answer as unknown as Summary;
+    const at = Date.now();
+    looked.set(id, { at, ok: true, value });
+    void sql().query("insert into meta values ($1, $2) on conflict (name) do update set value = excluded.value", [summaryName(id), JSON.stringify({ at, value })]).catch(() => {});
+    return value;
+  }, () => {
+    looked.set(id, { at: Date.now(), ok: false, value: looked.get(id)?.value ?? {} });
+    return null;
+  }).finally(() => refreshing.delete(id));
+  refreshing.set(id, ask);
+  return ask;
+}
+
+// A thread's summary answers at once from what was looked up before, whatever its age, kept in meta so that a restart
+// keeps it too; one gone stale is looked up again behind the answer. Only a thread with nothing cached waits.
+async function lookup(id: string, source: string, name: string): Promise<Summary> {
+  let hit = looked.get(id);
+  if (!hit) {
+    hit = await stored(id);
+    if (hit && !looked.has(id)) looked.set(id, hit);
+    else hit = looked.get(id) ?? hit;
+  }
+  if (hit) {
+    const age = Date.now() - hit.at;
+    if (age >= (hit.ok ? FRESH_MS : FAILED_MS)) void refresh(id, source, name);
+    if (Object.keys(hit.value).length || age < FAILED_MS) return hit.value;
+  }
+  const timer = new Promise<null>((done) => setTimeout(() => done(null), LOOKUP_MS).unref());
+  const value = await Promise.race([refresh(id, source, name), timer]);
+  if (value) return value;
+  looked.set(id, { at: Date.now(), ok: false, value: hit?.value ?? {} });
+  return hit?.value ?? {};
 }
 
 const natural = new Intl.Collator("en", { numeric: true });
