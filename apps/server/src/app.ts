@@ -359,27 +359,28 @@ export async function create(): Promise<FastifyInstance> {
   // let go of (chats.ts, follow): one way, the chat's own call ("the model will handle call to api endpoint", the user,
   // 3 Nov). The attach answers with the thread whole, for the model to read.
   const threadOf = async (req: Req, attaching: boolean) => {
-    if (!chats.exists(req.params.id)) throw new HttpError(404, "No such chat");
+    const chat = chats.found(req.params.id);
+    if (!chat) throw new HttpError(404, "No such chat");
     const { thread } = (req.body ?? {}) as { thread?: unknown };
     try {
-      return await threads.idOf(String(thread ?? ""), attaching);
+      return { id: chat.id, thread: await threads.idOf(String(thread ?? ""), attaching) };
     } catch (error) {
       if (error instanceof threads.Refused) throw new HttpError(422, error.message);
       throw error;
     }
   };
   app.post("/api/chats/:id/threads", async (req: Req) => {
-    const thread = await threadOf(req, true);
-    const { chat, from } = await chats.follow(req.params.id, thread);
+    const { id, thread } = await threadOf(req, true);
+    const { chat, from } = await chats.follow(id, thread);
     if (CONNECT && thread.startsWith("jira:")) await jira.follow(thread.slice("jira:".length));
     const moved = from ? ` It left the chat “${from.named || from.title}”, which followed it until now: a thread is one chat’s.` : "";
     return { thread, follows: chat.threads, says: `This chat follows ${thread} now.${moved} The thread as it stands, oldest first, is under text.`,
       text: threads.asText(await threads.whole(thread)) };
   });
   app.delete("/api/chats/:id/threads", async (req: Req) => {
-    const thread = await threadOf(req, false);
+    const { id, thread } = await threadOf(req, false);
     try {
-      const chat = await chats.letGo(req.params.id, thread);
+      const chat = await chats.letGo(id, thread);
       return { thread, follows: chat.threads ?? [], says: `This chat no longer follows ${thread}: its later messages are dropped.` };
     } catch (error) {
       if (error instanceof chats.NotFollowed) throw new HttpError(404, error.message);
@@ -393,9 +394,9 @@ export async function create(): Promise<FastifyInstance> {
     return pages.issueThreads(slug);
   });
   app.put("/api/chats/:id/threads/subscribed", async (req: Req) => {
-    const thread = await threadOf(req, false);
+    const { id, thread } = await threadOf(req, false);
     try {
-      const chat = await chats.setSubscribed(req.params.id, thread, (req.body as { on?: unknown }).on !== false);
+      const chat = await chats.setSubscribed(id, thread, (req.body as { on?: unknown }).on !== false);
       return { thread, unsubscribed: chat.unsubscribed ?? [] };
     } catch (error) {
       if (error instanceof chats.NotFollowed) throw new HttpError(404, error.message);
