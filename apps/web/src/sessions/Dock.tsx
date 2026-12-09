@@ -295,13 +295,19 @@ export const ChatView = observer(function ChatView({ s, runs, own = false }: { s
   // composer, any other in its conversation, to read first, where Space scrolls it and Enter goes into the composer
   // (Frame).
   const wants = wantsFocus.get();
-  const take = wants?.id === id && s.loaded ? (wants.type || quiet(s) ? "type" : "read") : null;
+  // Asked to type, it takes the cursor at once, with no wait for the conversation to load, which it does not need to
+  // know.
+  const take = wants?.id === id ? (wants.type ? "type" : s.loaded ? (quiet(s) ? "type" : "read") : null) : null;
   useEffect(() => {
     const el = scroller.current!;
     if (!take || !el.closest(wants!.pane ? ".chat-open" : ".dock, .harness")) return;
-    if (take === "type") el.querySelector<HTMLElement>(".composer-input")?.focus();
-    else el.focus({ preventScroll: true });
-    runInAction(() => wantsFocus.set(null));
+    const done = () => runInAction(() => wantsFocus.set(null));
+    if (take === "read") { el.focus({ preventScroll: true }); return done(); }
+    const box = () => el.querySelector<HTMLElement>(".composer-input");
+    if (box()) { box()!.focus(); return done(); }
+    // The composer's editor may be drawn a frame later.
+    const frame = requestAnimationFrame(() => { box()?.focus(); done(); });
+    return () => cancelAnimationFrame(frame);
   }, [take]);
 
   // The composer lies over the conversation's end, as claude.ai's does: the foot sticks to the bottom of the view, and
