@@ -119,12 +119,6 @@
   --state-waiting: var(--violet-400);
   --diff-add: var(--green-900);
   --diff-remove: var(--red-900);
-  --jira-todo-bg: rgba(5,21,36,0.06);
-  --jira-todo-text: #292a2e;
-  --jira-progress-bg: #cfe1fd;
-  --jira-progress-text: #123263;
-  --jira-done-bg: #d3f1a7;
-  --jira-done-text: #37471f;
 }
 
 :root[data-palette=oneui][data-theme=light] {
@@ -160,10 +154,4 @@
   --state-waiting: var(--violet-600);
   --diff-add: var(--green-100);
   --diff-remove: var(--red-100);
-  --jira-todo-bg: rgba(5,21,36,0.06);
-  --jira-todo-text: #292a2e;
-  --jira-progress-bg: #cfe1fd;
-  --jira-progress-text: #123263;
-  --jira-done-bg: #d3f1a7;
-  --jira-done-text: #37471f;
 }
