@@ -31,7 +31,7 @@
 
 /* Christmas Eve: nearly black night, the candle glow very faint */
 :root[data-palette=noel] {
-  --bg-app: #030806;  /* the window, snow in shade */
+  --bg-app: #030806;  /* the window, nearly black night */
   --bg-panel: #09130f;
   --bg-raised: #101d17;
   --bg-hover: #16261e;
@@ -63,15 +63,12 @@
   --diff-add: #17402c;
   --diff-remove: #4a1f20;
   --decor-gold: #e3ac4f;  /* the decor and the bauble caps, small touches only, never text */
-  --sun: #0f1209;  /* the window's warm end */
-  --app-fill: radial-gradient(ellipse 60% 24% at 16% 106%, var(--drift), transparent 72%),
-              radial-gradient(ellipse 50% 20% at 84% 108%, var(--drift), transparent 72%),
-              linear-gradient(135deg, var(--bg-app), var(--sun));
-  --drift: color-mix(in srgb, var(--flake) 7%, transparent);
+  --sun: #0f1209;  /* the window's warm end: a candle glow, barely there */
+  --app-fill: linear-gradient(135deg, var(--bg-app), var(--sun));
   --flake: #d6e4ea;
   --flake-soft: #8fa9b5;
-  --snow: #e8f0f2;
-  --snow-shade: #7d9aab;
+  --snow: #b9c7d1;
+  --snow-shade: #6f8798;
   --decor-green: #4f9a74;
   --decor-pine: #3f8a64;
   --shadow-panel: 0 8px 28px -10px rgb(0 0 0 / 0.7);
@@ -137,6 +134,9 @@
   --decor-gold: #d99a2b;  /* the decor and the bauble caps, small touches only, never text */
   --sun: #fbe6d6;  /* the window's warm end */
   --drift: color-mix(in srgb, var(--snow) 70%, transparent);
+  --app-fill: radial-gradient(ellipse 60% 24% at 16% 106%, var(--drift), transparent 72%),
+              radial-gradient(ellipse 50% 20% at 84% 108%, var(--drift), transparent 72%),
+              linear-gradient(135deg, var(--bg-app), var(--sun));
   --flake: #6a96ba;
   --flake-soft: #ffffff;
   --snow: #ffffff;
@@ -235,8 +235,9 @@
 :root[data-palette=noel][data-theme=dark] .session-dots .live-dot.idle { --glow: var(--state-review); }
 :root[data-palette=noel][data-theme=dark] .session-dots .live-dot.working { --glow: var(--state-running); }
 :root[data-palette=noel][data-theme=dark] .session-dots .live-dot.asks { --glow: var(--state-waiting); }
-:root[data-palette=noel][data-theme=dark] .session-dots .live-dot.replied { --glow: var(--accent); }
 :root[data-palette=noel] .session-dots .live-dot { background-clip: padding-box; }
+:root[data-palette=noel] .live-dot.replied { background: var(--state-done); }
+:root[data-palette=noel][data-theme=dark] .session-dots .live-dot.replied { --glow: var(--state-done); }
 
 /* Settings keeps its own, wider sidebar, which the decor leaves bare */
 :root[data-palette=noel]:has(.settings-side) .decor-side { display: none; }
