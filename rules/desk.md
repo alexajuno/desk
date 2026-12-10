@@ -76,6 +76,8 @@ Start an issue's own chat, as Start on its page does, on the issue's title, link
 curl -s "http://127.0.0.1:8790/api/issues/<slug>/start" --json '{}'
 ```
 
+The user runs a code block of a reply in a kitty window on their laptop, in the chat's folder, with the Run button beside Copy (DESK-1457). When they say a command they ran failed, read what that window shows, its active tab's last lines as `{"text": ...}` (a 404 means no window is open): `curl -s "http://127.0.0.1:8790/api/sessions/$CLAUDE_CODE_SESSION_ID/window"`.
+
 The rest of desk's API is in files of their own, in the desk skill's folder: read the one you need before its first call.
 
 - `~/.claude/skills/desk/threads.md`: the Jira tickets and pull requests a chat follows, and the wakes a thread's new messages bring.
