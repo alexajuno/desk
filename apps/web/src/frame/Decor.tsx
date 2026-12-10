@@ -10,15 +10,15 @@ function scatter(count: number, seed: number, across: (r: () => number) => [stri
   return Array.from({ length: count }, (_, i) => {
     const [x, y] = across(r);
     return {
-      x, y, s: size[0] + Math.round(r() * (size[1] - size[0])), kind: i % 3 === 0 ? "dot" : "star", o: 0.45 + r() * 0.45,
+      x, y, s: size[0] + Math.round(r() * (size[1] - size[0])), kind: i % 3 === 0 ? "dot" : "star", o: 0.6 + r() * 0.4,
       dx: Math.round(r() * 8 - 2), dy: 6 + Math.round(r() * 8), dur: 18 + Math.round(r() * 14), delay: -Math.round(r() * 20),
       fdur: 22 + Math.round(r() * 14), fdelay: -Math.round((i / count) * 30),
     };
   });
 }
 
-const SIDE = scatter(11, 7, (r) => [`${Math.round(4 + r() * 32)}px`, `${Math.round(8 + r() * 84)}%`], [7, 15]);
-const BAR = scatter(8, 19, (r) => [`${Math.round(14 + r() * 76)}%`, `${Math.round(r() * 55)}%`], [6, 11]);
+const SIDE = scatter(11, 7, (r) => [`${Math.round(4 + r() * 32)}px`, `${Math.round(8 + r() * 84)}%`], [9, 17]);
+const BAR = scatter(8, 19, (r) => [`${Math.round(14 + r() * 76)}%`, `${Math.round(r() * 55)}%`], [8, 13]);
 
 const style = (f: Flake) => ({ "--x": f.x, "--y": f.y, "--s": `${f.s}px`, "--o": f.o, "--dx": `${f.dx}px`, "--dy": `${f.dy}px`, "--dur": `${f.dur}s`,
   "--delay": `${f.delay}s`, "--fdur": `${f.fdur}s`, "--fdelay": `${f.fdelay}s` }) as CSSProperties;
@@ -33,9 +33,9 @@ const bezier = ([a, b, c, d]: number[][], t: number) => {
 const STEM = [[-2, 102], [14, 80], [32, 46], [54, 4]];
 const NEEDLES = (() => {
   let d = "";
-  for (let i = 1; i <= 15; i++) {
-    const t = i / 16, [x, y] = bezier(STEM, t), [x2, y2] = bezier(STEM, t + 0.02);
-    const len = Math.hypot(x2 - x, y2 - y), tx = (x2 - x) / len, ty = (y2 - y) / len, nx = -ty, ny = tx, l = 11 - 5 * t;
+  for (let i = 1; i <= 17; i++) {
+    const t = i / 18, [x, y] = bezier(STEM, t), [x2, y2] = bezier(STEM, t + 0.02);
+    const len = Math.hypot(x2 - x, y2 - y), tx = (x2 - x) / len, ty = (y2 - y) / len, nx = -ty, ny = tx, l = 14 - 6 * t;
     d += `M${x.toFixed(1)} ${y.toFixed(1)}l${(nx * l + tx * 4).toFixed(1)} ${(ny * l + ty * 4).toFixed(1)}M${x.toFixed(1)} ${y.toFixed(1)}l${(-nx * l + tx * 4).toFixed(1)} ${(-ny * l + ty * 4).toFixed(1)}`;
   }
   return d;
@@ -47,7 +47,7 @@ export const Decor = observer(function Decor() {
     <div className="decor" aria-hidden="true">
       <div className="decor-side">
         <svg className="decor-trim" viewBox="0 0 42 58" width="42" height="58">
-          <path className="leaf" d="M21 9C14 2 6 4 4 9 9 12 16 13 21 9ZM21 9C28 2 36 4 38 9 33 12 26 13 21 9Z" />
+          <path className="leaf" d="M21 10C13 0 3 2 0 9 6 14 16 15 21 10ZM21 10C29 0 39 2 42 9 36 14 26 15 21 10Z" />
           <circle className="gold" cx="21" cy="10" r="2" />
           <path className="cord" d="M12 11V24M32 11V36" />
           <path className="gold" d={BELL} transform="translate(12 26)" />

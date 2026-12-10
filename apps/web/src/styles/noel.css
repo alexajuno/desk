@@ -137,7 +137,7 @@
   --decor-gold: #d99a2b;  /* the decor and the bauble caps, small touches only, never text */
   --sun: #fbe6d6;  /* the window's warm end */
   --drift: color-mix(in srgb, var(--snow) 70%, transparent);
-  --flake: #7ea3c2;
+  --flake: #6a96ba;
   --flake-soft: #ffffff;
   --snow: #ffffff;
   --snow-shade: #a9c3d8;
@@ -252,8 +252,8 @@
 .decor-trim .leaf { fill: var(--decor-green); }
 .decor-trim .gold { fill: var(--decor-gold); }
 .decor-trim .cord { stroke: var(--decor-gold); fill: none; stroke-width: 1; stroke-linecap: round; }
-.decor-bough .twig { stroke: var(--decor-pine); fill: none; stroke-width: 1.4; stroke-linecap: round; }
-.decor-bough .needles { stroke: var(--decor-pine); fill: none; stroke-width: 1; stroke-linecap: round; opacity: 0.9; }
+.decor-bough .twig { stroke: var(--decor-pine); fill: none; stroke-width: 2; stroke-linecap: round; }
+.decor-bough .needles { stroke: var(--decor-pine); fill: none; stroke-width: 1.5; stroke-linecap: round; opacity: 0.9; }
 
 .flake { position: absolute; top: var(--y, 0); left: var(--x, 0); width: var(--s, 10px); height: var(--s, 10px); opacity: var(--o, 0.7);
          animation: noel-drift var(--dur, 22s) ease-in-out var(--delay, 0s) infinite alternate; will-change: transform, opacity; }
