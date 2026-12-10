@@ -7,7 +7,7 @@
 // numbers look like the choice ("there is no dropdown right?", the user, 15 Nov). The server sends the items as they
 // change. A phone has no bar (phone.css): its model menu lists the items (sessions/models.ts).
 import { observer } from "mobx-react-lite";
-import { Fragment } from "react";
+import { Fragment, type CSSProperties } from "react";
 import { Ring } from "../sessions/Dock";
 import { extensions, runCommand, statuses, type BarItem } from "../store/extensions";
 import { HelpButton } from "./help";
@@ -26,13 +26,15 @@ export const StatusBar = observer(function StatusBar() {
   );
 });
 
+const hanging = (i: number, n: number) => ({ "--hang": n > 1 ? Math.sqrt(Math.max(0, 1 - (2 * i / (n - 1) - 1) ** 2)).toFixed(3) : 1 }) as CSSProperties;
+
 const Sessions = observer(function Sessions() {
   const list = needing();
   return (
     <button className="status-item sessions-open" type="button" onClick={(e) => openSessions(e.currentTarget)}
       onMouseEnter={(e) => enterSessions(e.currentTarget)} onMouseLeave={leaveSessions}>
       <span className="name">Sessions</span>
-      {list.length > 0 && <span className="session-dots">{list.map((s) => <i key={s.session} className={`live-dot ${dotOf(s.need)}`} />)}</span>}
+      {list.length > 0 && <span className="session-dots">{list.map((s, i) => <i key={s.session} className={`live-dot ${dotOf(s.need)}`} style={hanging(i, list.length)} />)}</span>}
     </button>
   );
 });

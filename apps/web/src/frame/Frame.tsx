@@ -31,6 +31,7 @@ import { Catcher } from "../search/catcher";
 import { openSearch, search, SearchHost } from "../search/SearchBox";
 import { deleteReadKey, deleteRow, markAllKey, toggleRead } from "../inbox/actions";
 import { Corner } from "./Corner";
+import { Decor } from "./Decor";
 import { StatusBar } from "./StatusBar";
 import { CreatorHost } from "./Creator";
 import { KeysPanel } from "./KeysPanel";
@@ -349,6 +350,7 @@ export const Frame = observer(function Frame() {
   }, []);
   return (
     <>
+      <Decor />
       {/* Settings has its own sidebar, as Linear's. */}
       {pathname.startsWith("/settings") ? <SettingsNav /> : <Sidebar />}
       <div className="panel"><Outlet /></div>
