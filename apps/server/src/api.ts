@@ -1,4 +1,4 @@
-// desk's JSON API, for the desk agent and for any Claude Code session (ported from desk/api.py; the desk rule, rules/desk.md,
+// desk's JSON API, for the desk agent and for any Claude Code session (ported from desk/api.py; the desk skill, skills/desk,
 // documents it for them).
 //
 //     GET    /api/issues?q=&state=      list and search issues

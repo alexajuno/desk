@@ -1,6 +1,6 @@
 # Give work of many steps to Sonnet teammates, and compact after each step
 
-A chat decides, talks to the user and reads reports. Work that takes more than about ten tool calls, and whose result the chat needs only as a conclusion (a module, a mockup, a diagram, a survey of code, a live check, a service set up), goes to a teammate, so the chat's context holds the reports and not the work. A teammate does not start teammates.
+For a chat on a desk issue. The chat decides, talks to the user and reads reports. Work that takes more than about ten tool calls, and whose result the chat needs only as a conclusion (a module, a mockup, a diagram, a survey of code, a live check, a service set up), goes to a teammate, so the chat's context holds the reports and not the work. A teammate does not start teammates.
 
 **A teammate is a chat of its own on this chat's issue, as in Claude Code's agent teams.** The issue stays one, this chat is its lead, and the teammate is a Sonnet session the user sees in the Teammates panel under the lead's composer, opens, messages, interrupts and stops there, with no word through the lead. Start one with a name, `[a-z0-9-]{1,30}` and unique among the lead's, and the brief as the message:
 
@@ -10,7 +10,7 @@ curl -s "http://127.0.0.1:8790/api/sessions/$CLAUDE_CODE_SESSION_ID/teammates" -
 
 `folder` is where it works, this chat's own when left out; for code, give it a worktree and branch of its own. `model` defaults to `sonnet` and `effort` is optional. Teammates that do not depend on each other start in the same turn.
 
-The brief is all the teammate has, so it holds: the goal in a line; the files and folders it may change and the ones it leaves; what done is, as checks it runs itself; what it does not decide, which it asks the user in its own chat; and its report. The lead and its teammates share one task list: the lead files the steps with `TaskCreate` and gives each its `owner`, the teammate's name, and the teammate marks its own in progress and completed. Its last step is its final answer, in 300 words or fewer, with the paths, the commit and the checks' results, and no pasted logs: desk gives that answer to the lead as a note, `teammate <name> finished`, which wakes it.
+The brief is all the teammate has, and its session does not load this file, so it holds: the goal in a line; the files and folders it may change and the ones it leaves; what done is, as checks it runs itself; what it does not decide, which it asks the user in its own chat; that it starts no teammates, and the `send` call that reaches the lead; and its report. The lead and its teammates share one task list: the lead files the steps with `TaskCreate` and gives each its `owner`, the teammate's name, and the teammate marks its own in progress and completed. Its last step is its final answer, in 300 words or fewer, with the paths, the commit and the checks' results, and no pasted logs: desk gives that answer to the lead as a note, `teammate <name> finished`, which wakes it.
 
 Talk to a teammate with `send`, and stop one that is no longer needed:
 
