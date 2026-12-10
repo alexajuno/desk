@@ -25,6 +25,7 @@
    and html[data-theme] (dark or light) pick the theme; index.html and frame/theme.ts set both. */
 :root {
   --font: "Inter Variable", "Inter", "SF Pro Display", -apple-system, system-ui, sans-serif;
+  --font-title: var(--font);
   --mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, monospace;
   --font-size-xs: 12px;
   --font-size-sm: 13px;
@@ -666,7 +667,7 @@ a.nav-label { text-decoration: none; } a.nav-label:hover, a.nav-label.here { col
 .bar .right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
 .bar button.more { width: 28px; height: 24px; padding: 0; justify-content: center; background: none; border: 0; color: var(--text-3); }
 .bar button.more:hover { background: var(--bg-raised); color: var(--text-1); }
-.bar .bar-title { flex: none; color: var(--text-1); margin-right: 4px; }
+.bar .bar-title { flex: none; color: var(--text-1); margin-right: 4px; font-family: var(--font-title); }
 /* an issue's crumb keeps to the bar's one line, on a phone too: its own title shrinks to an ellipsis, while its team and
    parents keep their width up to a cap (a shrink of a fraction of a pixel would already cut "Issues" to "Issu…") */
 .bar .crumb { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -761,7 +762,7 @@ button.primary:disabled, button.primary:disabled:hover { background: var(--btn-p
 
 /* problem page: content on the left, properties and agents on the right, as Linear's issue page */
 .issue { display: grid; grid-template-columns: minmax(0, 1fr) 272px; gap: 48px; max-width: 1040px; margin: 0 auto; padding: 32px 24px 0; }
-.issue h1, .issue textarea.title { font: 600 var(--font-size-2xl)/1.3 var(--font); margin: 0 0 16px; letter-spacing: -0.2px; }
+.issue h1, .issue textarea.title { font: 600 var(--font-size-2xl)/1.3 var(--font-title); margin: 0 0 16px; letter-spacing: -0.2px; }
 /* its parents over its title, where no top bar names them (a chat's details, the Inbox): the bar's crumb in its colours,
    one line, each title cut short rather than wrapped */
 .issue-parents { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0 0 6px; font: 450 var(--font-size-sm)/20px var(--font); color: var(--text-3); }
@@ -797,7 +798,7 @@ button.primary:disabled, button.primary:disabled:hover { background: var(--btn-p
 .body img.local-shot.loaded { display: block; }
 .body .local-shots { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px; }
 .body p img.local-shot.loaded { display: inline-block; }
-.body h2 { font-size: var(--font-size-xl); line-height: 1.4; font-weight: 600; color: var(--text-1); margin: 24px 0 6px; }
+.body h2 { font-family: var(--font-title); font-size: var(--font-size-xl); line-height: 1.4; font-weight: 600; color: var(--text-1); margin: 24px 0 6px; }
 .body h3 { font-size: var(--font-size-lg); font-weight: 600; color: var(--text-1); margin: 16px 0 4px; }
 /* A link in a document, as Linear's in an issue's description (measured on linear.app on 2026-10-19, dark and light):
    no underline until the mouse is on it. */
@@ -868,8 +869,8 @@ button.primary:disabled, button.primary:disabled:hover { background: var(--btn-p
 /* documents: normal mode, at the app's size; --col is the column, about 75 characters of 15px Inter */
 .doc { --col: 560px; max-width: var(--col); margin: 0 auto; padding: 32px 24px 120px; font-size: var(--font-size-lg); line-height: 24px;
        color: var(--text-2); letter-spacing: -0.1px; }
-.doc h1 { font-size: var(--font-size-2xl); line-height: 1.3; color: var(--text-1); font-weight: 600; margin: 0 0 16px; letter-spacing: -0.2px; }
-.doc h2 { font-size: var(--font-size-xl); line-height: 1.4; font-weight: 600; color: var(--text-1); margin: 32px 0 8px; }
+.doc h1 { font-family: var(--font-title); font-size: var(--font-size-2xl); line-height: 1.3; color: var(--text-1); font-weight: 600; margin: 0 0 16px; letter-spacing: -0.2px; }
+.doc h2 { font-family: var(--font-title); font-size: var(--font-size-xl); line-height: 1.4; font-weight: 600; color: var(--text-1); margin: 32px 0 8px; }
 .doc h3 { font-size: var(--font-size-lg); font-weight: 600; color: var(--text-1); margin: 24px 0 4px; }
 .doc p, .doc ul, .doc ol, .doc table, .doc blockquote { margin: 0 0 12px; }
 .doc li { margin-bottom: 4px; }
@@ -1119,7 +1120,7 @@ div.menu-filter:empty::after { content: attr(data-placeholder); color: var(--tex
 .bar:has(.inbox-head, .ext-bar-head)::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--inbox-list) - 1px); width: 1px;
                                background: var(--border-1); }
 .bar .inbox-head, .bar .ext-bar-head { flex: none; display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: calc(var(--inbox-list) - 8px); }
-.bar .inbox-name, .bar .ext-bar-name { color: var(--text-2); }
+.bar .inbox-name, .bar .ext-bar-name { color: var(--text-2); font-family: var(--font-title); }
 /* Linear's Inbox header (measured on linear.app on 19 Oct, dark and light): beside "Inbox" its ⋯ menu, and at the
    list's right edge, 11px in, Show unreads only, Filter and Display options, 6px apart. Each is a quiet 28px circle:
    no fill or ring at rest, filled under the mouse, its icon in --text-3, then --text-1; Show unreads only, while on,
@@ -1358,7 +1359,7 @@ button.chip-part:hover { background: var(--btn-hover); color: var(--text-1); }
    The switch is a 30x20 pill, --btn-primary when on, its 14px knob 3px in from the end, moving in 0.15s. */
 .settings-side .settings-back { margin-bottom: 8px; color: var(--text-2); }
 .settings { width: 640px; max-width: calc(100% - 32px); margin: 0 auto; padding: 19px 0 120px; }
-.settings h1 { margin: 0 16px; font-size: var(--font-size-2xl); font-weight: 500; line-height: 32px; letter-spacing: -0.16px; color: var(--text-1); }
+.settings h1 { font-family: var(--font-title); margin: 0 16px; font-size: var(--font-size-2xl); font-weight: 500; line-height: 32px; letter-spacing: -0.16px; color: var(--text-1); }
 .settings .set-lead { margin: 0 16px; font-size: var(--font-size-sm); line-height: 22px; color: var(--text-3); }
 .set-section { margin-top: 32px; }
 .set-section + .set-section { margin-top: 48px; }
