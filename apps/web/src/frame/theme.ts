@@ -2,16 +2,27 @@
 // as the system is, unless pinned to one in this browser (localStorage.theme). index.html sets both before the page
 // draws; this keeps them current when the system or another tab changes them. desk.css reads html[data-palette] and
 // html[data-theme].
+import { observable, runInAction } from "mobx";
+
 const systemLight = matchMedia("(prefers-color-scheme: light)");
+
+export type IconSet = "desk" | "noel";
+export type DecorSet = "none" | "noel";
+const EXTRAS: Record<string, { icons: IconSet; decor: DecorSet }> = { noel: { icons: "noel", decor: "noel" } };
+export const look = observable({ icons: "desk" as IconSet, decor: "none" as DecorSet });
 
 // The phone's bar takes the panel's colour (index.html's theme-color): each palette's --bg-panel, dark and light, as
 // hex, since a meta tag reads no CSS variable.
-const BAR: Record<string, [string, string]> = { linear: ["#121213", "#f9f9fa"], paper: ["#1d1815", "#f9f5ed"], oneui: ["#0a0a0d", "#fcfcff"], jetbrains: ["#191a1c", "#ffffff"] }; // colour-ok
+const BAR: Record<string, [string, string]> = { linear: ["#121213", "#f9f9fa"], paper: ["#1d1815", "#f9f5ed"], oneui: ["#0a0a0d", "#fcfcff"], jetbrains: ["#191a1c", "#ffffff"], noel: ["#09130f", "#fffdfa"] }; // colour-ok
 
 export function previewTheme(picked: string | undefined, mode: string | undefined) {
   const root = document.documentElement;
   const palette = picked && picked in BAR ? picked : "linear";
   root.dataset.palette = palette;
+  const extras = EXTRAS[palette] ?? { icons: "desk", decor: "none" };
+  root.dataset.icons = extras.icons;
+  root.dataset.decor = extras.decor;
+  runInAction(() => Object.assign(look, extras));
   root.dataset.theme = mode === "light" || mode === "dark" ? mode : systemLight.matches ? "light" : "dark";
   const [dark, light] = BAR[palette];
   document.querySelector('meta[name=theme-color][media*="dark"]')?.setAttribute("content", dark);
