@@ -60,11 +60,18 @@ function plausible(body: string, programs: ReadonlySet<string>): boolean {
   return true;
 }
 
+export const shellOf = (label: string) => (label.toLowerCase() === "fish" ? "fish" : "bash");
+
+const promptedBlock = (body: string) => {
+  const first = body.split("\n").find((l) => l.trim() && !isComment(l));
+  return first !== undefined && first.startsWith("$ ");
+};
+
 export function shellCommand(label: string, text: string, programs: ReadonlySet<string>): string | null {
   const body = text.replace(/\n+$/, "");
   if (!body.trim()) return null;
   const tag = label.toLowerCase();
-  const prompted = body.split("\n").some((l) => l.startsWith("$ "));
+  const prompted = promptedBlock(body);
   if (tag === "console") return consoleCommands(body);
   if (LABELLED.has(tag)) {
     if (!body.split("\n").some((l) => l.trim() && !isComment(l))) return null;

@@ -10,12 +10,12 @@ const CLASS = TEST ? "agent-watch" : "desk-run";
 const socketOf = (session: string) => join(RUN, `desk-run-${PORT}-${session}.sock`);
 const unitOf = (session: string) => `desk-run-${PORT}-${session}`;
 
-const WRAPPER = `cmd=$1; login=$2
+const WRAPPER = `cmd=$1; login=$2; shell=$3
 printf '\\033[2m'
 printf '%s\\n' "$cmd" | sed -e '1s/^/$ /' -e '2,$s/^/  /'
 printf '\\033[0m'
 trap : INT
-bash -c "$cmd"
+"$shell" -c "$cmd"
 code=$?
 trap - INT
 [ "$code" -eq 0 ] || printf '\\033[31mexit %s\\033[0m\\n' "$code"
@@ -42,13 +42,28 @@ async function raise(session: string) {
 
 export class RunError extends Error {}
 
-export async function open(session: string, command: string, folder: string, title: string): Promise<{ tab: boolean }> {
+export const SHELLS = ["bash", "fish"];
+
+const opening = new Map<string, Promise<unknown>>();
+
+export function open(session: string, command: string, folder: string, title: string, shell = "bash"): Promise<{ tab: boolean }> {
+  const turn = (opening.get(session) ?? Promise.resolve()).then(() => start(session, command, folder, title, shell));
+  const done = turn.then(() => undefined, () => undefined).finally(() => {
+    if (opening.get(session) === done) opening.delete(session);
+  });
+  opening.set(session, done);
+  return turn;
+}
+
+async function start(session: string, command: string, folder: string, title: string, shell: string): Promise<{ tab: boolean }> {
+  if (!SHELLS.includes(shell)) throw new RunError(`Only ${SHELLS.join(" and ")} blocks run here.`);
+  if (!which(shell)) throw new RunError(`${shell} is not installed here.`);
   if (!which("kitty")) throw new RunError("kitty is not installed here.");
-  const shell = userInfo().shell || "/bin/sh";
+  const login = userInfo().shell || "/bin/sh";
   const first = command.split("\n").find((l) => l.trim()) ?? command;
   const tabTitle = first.trim().slice(0, 40);
   if (await alive(session)) {
-    const r = await kitty(session, "launch", "--type=tab", "--cwd", folder, "--tab-title", tabTitle, "bash", "-c", WRAPPER, "desk", command, shell);
+    const r = await kitty(session, "launch", "--type=tab", "--cwd", folder, "--tab-title", tabTitle, "bash", "-c", WRAPPER, "desk", command, login, shell);
     if (r.code) throw new RunError(`kitty said: ${say(r)}`);
     await raise(session);
     return { tab: true };
@@ -57,7 +72,7 @@ export async function open(session: string, command: string, folder: string, tit
   const argv = [
     "systemd-run", "--user", "--collect", "--quiet", `--unit=${unitOf(session)}`,
     "kitty", "--class", CLASS, "--title", title.slice(0, 80), "--listen-on", `unix:${socketOf(session)}`, "--directory", folder,
-    "bash", "-c", WRAPPER, "desk", command, shell,
+    "bash", "-c", WRAPPER, "desk", command, login, shell,
   ];
   let r = await run(argv, { timeout: 10 });
   if (r.code && /already|exists|loaded/i.test(r.stderr)) {

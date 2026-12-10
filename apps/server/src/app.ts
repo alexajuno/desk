@@ -92,6 +92,13 @@ function fromPage(req: FastifyRequest): boolean {
   return name === tailnetName() && req.headers.origin === `https://${host}`;
 }
 
+// The same for a WebSocket, whose peer must be loopback too, so neither another site nor a name rebound to 127.0.0.1
+// gets in: a WebSocket is not bound by CORS.
+function fromDesk(req: FastifyRequest): boolean {
+  const peer = (req.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
+  return fromPage(req) && LOOPBACK.has(peer);
+}
+
 function fromThisLaptop(req: FastifyRequest): boolean {
   const host = req.headers.host ?? "", peer = (req.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
   return (host === `localhost:${PORT}` || host === `127.0.0.1:${PORT}`) && req.headers.origin === `http://${host}` && LOOPBACK.has(peer);
@@ -100,13 +107,6 @@ function fromThisLaptop(req: FastifyRequest): boolean {
 function namesThisMachine(req: FastifyRequest): boolean {
   const name = hostname(req.headers.host ?? "");
   return LOOPBACK.has(name) || name === tailnetName();
-}
-
-// The same for a WebSocket, whose peer must be loopback too, so neither another site nor a name rebound to 127.0.0.1
-// gets in: a WebSocket is not bound by CORS.
-function fromDesk(req: FastifyRequest): boolean {
-  const peer = (req.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
-  return fromPage(req) && LOOPBACK.has(peer);
 }
 
 // To the issue, with a message; in the Inbox (inbox), to the issue open there.
@@ -824,14 +824,15 @@ export async function create(): Promise<FastifyInstance> {
   });
   app.post("/api/live/:id/run", async (req: Req) => {
     if (!fromThisLaptop(req)) throw new HttpError(403, "Only desk's page on this laptop runs a command here.");
-    const session = sessionOf(req), command = (req.body as { command?: unknown } | undefined)?.command;
+    const session = sessionOf(req), { command, shell = "bash" } = (req.body ?? {}) as { command?: unknown; shell?: unknown };
     if (typeof command !== "string" || !command.trim()) throw new HttpError(422, "Send the command to run.");
+    if (typeof shell !== "string" || !runner.SHELLS.includes(shell)) throw new HttpError(422, `Only ${runner.SHELLS.join(" and ")} blocks run here.`);
     if (command.length > 100_000) throw new HttpError(422, "That command is too long.");
     const m = await live.meta(session);
     if (!m.chat) throw new HttpError(404, "No such chat.");
     const folder = m.cwd && isDir(m.cwd) ? m.cwd : HOME;
     try {
-      return { ok: true, ...(await runner.open(session, command, folder, m.title)) };
+      return { ok: true, ...(await runner.open(session, command, folder, m.title, shell)) };
     } catch (error) {
       if (error instanceof runner.RunError) throw new HttpError(502, error.message);
       throw error;

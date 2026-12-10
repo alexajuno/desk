@@ -5,7 +5,7 @@ import { postJson, reason } from "../api/http";
 import { toClipboard } from "../issues/actions";
 import { toast } from "../ui/toast";
 import { KEY } from "./desk";
-import { shellCommand } from "./shellblock";
+import { shellCommand, shellOf } from "./shellblock";
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: false });
 
@@ -133,21 +133,27 @@ for (const name of ["fence", "code_block"] as const) {
   };
 }
 
+const sending = new WeakSet<Element>();
+
 document.addEventListener("click", (e) => {
   const target = e.target as Element;
   const block = target.closest?.(".code-block");
   const code = block?.querySelector("pre");
   if (!block || !code) return;
-  if (target.closest(".code-run")) {
-    const session = block.getAttribute("data-session"), command = shellCommand(block.getAttribute("data-label") ?? "", code.textContent!, programs);
-    if (!session || command === null) return;
-    void postJson(`/api/live/${session}/run`, { command })
+  const run = target.closest(".code-run");
+  if (run) {
+    const session = block.getAttribute("data-session"), label = block.getAttribute("data-label") ?? "", command = shellCommand(label, code.textContent!, programs);
+    if (!session || command === null || sending.has(run)) return;
+    sending.add(run);
+    void postJson(`/api/live/${session}/run`, { command, shell: shellOf(label) })
       .then(async (res) => { if (!res.ok) toast(await reason(res)); })
-      .catch(() => toast("desk did not answer."));
+      .catch(() => toast("desk did not answer."))
+      .finally(() => sending.delete(run));
     return;
   }
   const button = target.closest(".code-copy");
   if (!button) return;
+  // Without the block's last newline, so a command pasted into a terminal waits for Enter.
   void toClipboard(code.textContent!.replace(/\n$/, "")).then(() => {
     button.classList.add("copied");
     setTimeout(() => button.classList.remove("copied"), 2000);
