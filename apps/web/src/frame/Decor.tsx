@@ -10,7 +10,7 @@ function scatter(count: number, seed: number, across: (r: () => number) => [stri
   return Array.from({ length: count }, (_, i) => {
     const [x, y] = across(r);
     return {
-      x, y, s: size[0] + Math.round(r() * (size[1] - size[0])), kind: i % 3 === 0 ? "dot" : "star", o: 0.6 + r() * 0.4,
+      x, y, s: Math.round((size[0] + r() * (size[1] - size[0])) * (i % 3 === 0 ? 0.55 : 1)), kind: i % 3 === 0 ? "dot" : "star", o: 0.6 + r() * 0.4,
       dx: Math.round(r() * 8 - 2), dy: 6 + Math.round(r() * 8), dur: 18 + Math.round(r() * 14), delay: -Math.round(r() * 20),
       fdur: 22 + Math.round(r() * 14), fdelay: -Math.round((i / count) * 30),
     };
