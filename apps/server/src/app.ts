@@ -9,7 +9,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import * as agents from "./agents.ts";
 import * as api from "./api.ts";
 import * as chats from "./chats.ts";
-import { CONNECT, expand, HOME, TEST } from "./config.ts";
+import { CONNECT, expand, HOME, PORT, TEST } from "./config.ts";
 import * as fields from "./fields.ts";
 import * as github from "./github.ts";
 import * as jira from "./jira.ts";
@@ -23,6 +23,7 @@ import * as pages from "./pages.ts";
 import * as periods from "./periods.ts";
 import * as pins from "./pins.ts";
 import * as reviews from "./reviews.ts";
+import * as runner from "./runner.ts";
 import * as comments from "./comments.ts";
 import * as extensions from "./extensions.ts";
 import * as registry from "./registry.ts";
@@ -89,6 +90,16 @@ function fromPage(req: FastifyRequest): boolean {
   const host = req.headers.host ?? "", name = hostname(host);
   if (LOOPBACK.has(name)) return req.headers.origin === `http://${host}`;
   return name === tailnetName() && req.headers.origin === `https://${host}`;
+}
+
+function fromThisLaptop(req: FastifyRequest): boolean {
+  const host = req.headers.host ?? "", peer = (req.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
+  return (host === `localhost:${PORT}` || host === `127.0.0.1:${PORT}`) && req.headers.origin === `http://${host}` && LOOPBACK.has(peer);
+}
+
+function namesThisMachine(req: FastifyRequest): boolean {
+  const name = hostname(req.headers.host ?? "");
+  return LOOPBACK.has(name) || name === tailnetName();
 }
 
 // The same for a WebSocket, whose peer must be loopback too, so neither another site nor a name rebound to 127.0.0.1
@@ -810,6 +821,31 @@ export async function create(): Promise<FastifyInstance> {
     if (!(await hosted.holds(req.params.id))) throw new HttpError(404, "desk's host holds no such session.");
     await hosted.close(req.params.id);
     return { ok: true };
+  });
+  app.post("/api/live/:id/run", async (req: Req) => {
+    if (!fromThisLaptop(req)) throw new HttpError(403, "Only desk's page on this laptop runs a command here.");
+    const session = sessionOf(req), command = (req.body as { command?: unknown } | undefined)?.command;
+    if (typeof command !== "string" || !command.trim()) throw new HttpError(422, "Send the command to run.");
+    if (command.length > 100_000) throw new HttpError(422, "That command is too long.");
+    const m = await live.meta(session);
+    if (!m.chat) throw new HttpError(404, "No such chat.");
+    const folder = m.cwd && isDir(m.cwd) ? m.cwd : HOME;
+    try {
+      return { ok: true, ...(await runner.open(session, command, folder, m.title)) };
+    } catch (error) {
+      if (error instanceof runner.RunError) throw new HttpError(502, error.message);
+      throw error;
+    }
+  });
+  app.get("/api/sessions/:id/window", async (req: Req) => {
+    if (!namesThisMachine(req)) throw new HttpError(403, "Only this machine reads its windows.");
+    const read = await runner.read(sessionOf(req));
+    if (!read) throw new HttpError(404, "This chat has no kitty window open: the user has run no block from it, or closed the window.");
+    return read;
+  });
+  app.get("/api/programs", async (req: Req) => {
+    if (!namesThisMachine(req)) throw new HttpError(403, "Only this machine lists its programs.");
+    return runner.programs();
   });
   app.get("/api/live/:id/files", async (req: Req) => live.files(sessionOf(req), req.query.q ?? ""));
   app.get("/api/live/:id/entries", async (req: Req) => live.entries(sessionOf(req), req.query.q ?? ""));

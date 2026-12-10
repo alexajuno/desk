@@ -35,3 +35,10 @@ export async function raiseTitled(title: string): Promise<boolean> {
   }
   return false;
 }
+
+export async function raisePid(pid: number): Promise<boolean> {
+  const found = (await clients()).find((c) => c.pid === pid);
+  if (!found) return false;
+  await dispatch(`hl.dsp.focus({ window = "address:${found.address}" })`);
+  return true;
+}
