@@ -1,8 +1,11 @@
 // Claude's replies as HTML, drawn in the browser as they stream in. Raw HTML in a reply shows as text, and a link to
 // another site opens in a new tab.
 import MarkdownIt from "markdown-it";
+import { postJson, reason } from "../api/http";
 import { toClipboard } from "../issues/actions";
+import { toast } from "../ui/toast";
 import { KEY } from "./desk";
+import { shellCommand } from "./shellblock";
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: false });
 
@@ -99,17 +102,52 @@ const COPY = '<svg class="copy" width="16" height="16" viewBox="0 0 16 16" fill=
 // GLYPH.check (icons.tsx), as markup, since a reply is built outside React.
 const TICK = '<svg class="tick" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.25l3 3 6-6.5"/></svg>';
 
+const RUN = '<button class="code-run" type="button" title="Run in kitty"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5v9l7.5-4.5z"/></svg></button>';
+
+const ON_LAPTOP = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+const NONE: ReadonlySet<string> = new Set();
+let programs: ReadonlySet<string> = NONE;
+
+const runnable = (block: Element) => {
+  const code = block.querySelector("pre");
+  return Boolean(code) && shellCommand(block.getAttribute("data-label") ?? "", code!.textContent!, programs) !== null;
+};
+
+if (ON_LAPTOP) {
+  void fetch("/api/programs").then((res) => (res.ok ? res.json() : Promise.reject(res))).then((names: string[]) => {
+    programs = new Set(names);
+    for (const block of document.querySelectorAll(".code-block[data-session]:not(:has(.code-run))")) {
+      if (runnable(block)) block.querySelector(".code-actions")?.insertAdjacentHTML("afterbegin", RUN);
+    }
+  }).catch(() => undefined);
+}
+
 for (const name of ["fence", "code_block"] as const) {
   const draw = md.renderer.rules[name]!;
-  md.renderer.rules[name] = (...args) =>
-    `<div class="code-block">${draw(...args)}<div class="code-actions"><button class="code-copy" type="button" title="Copy content">${COPY}${TICK}</button></div></div>\n`;
+  md.renderer.rules[name] = (tokens, i, options, env, self) => {
+    const { session } = env as { session?: string };
+    const label = name === "fence" ? tokens[i].info.trim().split(/\s+/)[0] ?? "" : "";
+    const run = ON_LAPTOP && session && shellCommand(label, tokens[i].content, programs) !== null;
+    const tag = ON_LAPTOP && session ? ` data-session="${md.utils.escapeHtml(session)}" data-label="${md.utils.escapeHtml(label)}"` : "";
+    return `<div class="code-block"${tag}>${draw(tokens, i, options, env, self)}<div class="code-actions">${run ? RUN : ""}<button class="code-copy" type="button" title="Copy content">${COPY}${TICK}</button></div></div>\n`;
+  };
 }
 
 document.addEventListener("click", (e) => {
-  const button = (e.target as Element).closest?.(".code-copy");
-  const code = button?.closest(".code-block")?.querySelector("pre");
-  if (!button || !code) return;
-  // Without the block's last newline, so a command pasted into a terminal waits for Enter.
+  const target = e.target as Element;
+  const block = target.closest?.(".code-block");
+  const code = block?.querySelector("pre");
+  if (!block || !code) return;
+  if (target.closest(".code-run")) {
+    const session = block.getAttribute("data-session"), command = shellCommand(block.getAttribute("data-label") ?? "", code.textContent!, programs);
+    if (!session || command === null) return;
+    void postJson(`/api/live/${session}/run`, { command })
+      .then(async (res) => { if (!res.ok) toast(await reason(res)); })
+      .catch(() => toast("desk did not answer."));
+    return;
+  }
+  const button = target.closest(".code-copy");
+  if (!button) return;
   void toClipboard(code.textContent!.replace(/\n$/, "")).then(() => {
     button.classList.add("copied");
     setTimeout(() => button.classList.remove("copied"), 2000);
