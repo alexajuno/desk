@@ -26,7 +26,7 @@ export const StatusBar = observer(function StatusBar() {
   );
 });
 
-const hanging = (i: number, n: number) => ({ "--hang": n > 1 ? Math.sqrt(Math.max(0, 1 - (2 * i / (n - 1) - 1) ** 2)).toFixed(3) : 1 }) as CSSProperties;
+const hanging = (i: number, n: number) => ({ "--hang": n > 1 ? Math.sqrt(Math.max(0, 1 - (2 * i / (n - 1) - 1) ** 2)).toFixed(3) : 0.6 }) as CSSProperties;
 
 const Sessions = observer(function Sessions() {
   const list = needing();

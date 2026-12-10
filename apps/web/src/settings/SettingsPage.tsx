@@ -235,7 +235,7 @@ export function SettingsPage() {
   if (!TITLES[section]) return <Navigate to="/settings/preferences" replace />;
   return (
     <>
-      <Bar crumb={<span>Settings</span>} />
+      <Bar crumb={<span className="page-title">Settings</span>} />
       <div className="scroll">
         <div className="settings">
           <h1>{TITLES[section]}</h1>
