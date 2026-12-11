@@ -122,18 +122,18 @@ export async function describe(named?: string): Promise<Shown & { efforts: strin
 
 // Pick the session's model or effort. A session the host holds takes it from its next request, the turn running now
 // included; one it does not takes it when the host starts it again.
-export async function change(session: string, pick: Pick): Promise<{ effort: string } | null> {
+export async function change(session: string, pick: Pick): Promise<string> {
   const lists = (models?: ModelInfo[]) => models?.some((m) => m.value === pick.model);
   if (pick.model !== undefined && !lists(told?.models) && !lists(await all())) throw new Error(`Claude Code has no model ${pick.model}.`);
   if (pick.effort !== undefined && !EFFORTS.includes(pick.effort)) throw new Error(`Effort is one of ${EFFORTS.join(", ")}.`);
   await keep(session, pick);
   const { model, effort } = pick;
   if (model) void inTurn("model", () => remember(model));
-  const row = await hosted.holds(session);
+  const row = await hosted.holds(session), on = pickOf(session).model ?? transcript.lastModel(session) ?? startsOn().model;
+  const starts = () => pickOf(session).effort ?? startsOn(on).effort;
   if (!row) {
-    const on = pickOf(session).model ?? transcript.lastModel(session) ?? startsOn().model;
     if (effort) void inTurn("effort", () => rememberEffort(on, effort));
-    return { effort: pickOf(session).effort ?? startsOn(on).effort };
+    return starts();
   }
   await saving;
   try {
@@ -142,8 +142,9 @@ export async function change(session: string, pick: Pick): Promise<{ effort: str
     // A host of older code has no such call: an idle session is closed, and its next message starts it again with the
     // pick. One at work keeps its model until then.
     if (!row.working) await hosted.close(session).catch(() => {});
+    return starts();
   }
-  return null;
+  return hosted.runs(session).then((now) => now.effort ?? "", starts);
 }
 
 // --- what Claude Code said -------------------------------------------------------------------------------------------

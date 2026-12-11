@@ -719,7 +719,7 @@ export async function create(): Promise<FastifyInstance> {
     mustBePage(req);
     const { model, effort } = (req.body ?? {}) as unknown as models.Pick;
     try {
-      return { ok: true, starts: await models.change(sessionOf(req), { ...(model ? { model } : {}), ...(effort ? { effort } : {}) }) };
+      return { ok: true, effort: await models.change(sessionOf(req), { ...(model ? { model } : {}), ...(effort ? { effort } : {}) }) };
     } catch (error) {
       throw new HttpError(422, (error as Error).message);
     }

@@ -129,7 +129,6 @@ const AT = "/api/live"; // where desk answers for a session
 export class LiveSession {
   id: string;
   private at: string;
-  harness: boolean; // shown on its own page
   items: Item[] = [];
   results = observable.map<string, Item>(); // a tool step's result, by the step's id
   meta: Meta | null = null;
@@ -153,10 +152,9 @@ export class LiveSession {
   private settled: Meta["runs"] | null = null;
   private editing: Pending | null = null; // an edit's new message, pending once the server drops what it replaces
 
-  constructor(id: string, harness: boolean) {
+  constructor(id: string) {
     this.id = id;
     this.at = `${AT}/${id}`;
-    this.harness = harness;
     makeObservable(this, {
       items: observableShallow, meta: observableRef, working: observable, since: observable, asks: observableRef, tasks: observableRef,
       status: observableRef, partial: observable,
@@ -422,11 +420,11 @@ export class LiveSession {
     const asked = this.moving.then(() => postJson(`${this.at}/model`, set)).catch(() => null);
     this.moving = asked.then(() => {});
     const res = await asked;
-    const starts = res?.ok ? ((await res.json()) as { starts: { effort: string } | null }).starts : null;
+    const effort = res?.ok ? ((await res.json()) as { effort: string }).effort : null;
     this.picking--;
-    if (res?.ok) {
-      if (this.settled) this.settled = { ...this.settled, ...set, ...shown, ...starts };
-      if (starts && !this.picking && this.meta) this.shows({ ...this.meta, runs: { ...this.meta.runs, ...starts } });
+    if (effort !== null) {
+      if (this.settled) this.settled = { ...this.settled, ...set, ...shown, effort };
+      if (!this.picking && this.meta) this.shows({ ...this.meta, runs: { ...this.meta.runs, effort } });
       return true;
     }
     if (!this.picking && this.meta && this.settled) this.shows({ ...this.meta, runs: this.settled });
@@ -475,7 +473,7 @@ export function held() {
 export function live(id: string, harness = false): LiveSession {
   const key = keyOf(id, harness);
   let s = open.get(key);
-  if (!s) open.set(key, (s = new LiveSession(id, harness)));
+  if (!s) open.set(key, (s = new LiveSession(id)));
   return s;
 }
 

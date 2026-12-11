@@ -1322,7 +1322,8 @@ const valuesIn = (hint = "") => /^[[<]?\s*([\w.-]+(?:\s*\|\s*[\w.-]+)+)/.exec(hi
 
 async function valuePicks(command: string, hint?: string): Promise<Pick[]> {
   if (command === "model") return (await loadModels().catch(() => [])).map((m) => ({ label: m.value, hint: m.name, insert: `${m.value} ` }));
-  return valuesIn(hint).map((v) => ({ label: v, hint: command === "effort" ? EFFORTS.find(([e]) => e === v)?.[1] : undefined, insert: `${v} ` }));
+  if (command === "effort") return EFFORTS.map(([value, label]) => ({ label: value, hint: label, insert: `${value} ` }));
+  return valuesIn(hint).map((v) => ({ label: v, insert: `${v} ` }));
 }
 
 // The user's agents (GET /api/agents), asked once a page: @ at the start of a new desk chat offers them.
@@ -1455,7 +1456,7 @@ const kindOf = (name: string) => /\.([^.]{1,8})$/.exec(name)?.[1].toUpperCase() 
 // Claude Code would take only the first, with the rest as its argument.
 const RUNS_CMD = /^\/(model|effort)\s+(\S+)(?:\s+|$)/;
 
-async function runsIn(text: string, unwritten: boolean): Promise<{ set: { model?: string; effort?: string }; shown: Partial<RunsShown>; rest: string } | null> {
+async function runsIn(text: string): Promise<{ set: { model?: string; effort?: string }; shown: Partial<RunsShown>; rest: string } | null> {
   const set: { model?: string; effort?: string } = {}, shown: Partial<RunsShown> = {}, unknown: string[] = [];
   let rest = text, m: RegExpExecArray | null;
   while ((m = RUNS_CMD.exec(rest))) {
@@ -1476,10 +1477,7 @@ async function runsIn(text: string, unwritten: boolean): Promise<{ set: { model?
     }
   }
   if (rest === text) return null;
-  if (unknown.length) {
-    if (!unwritten && unknown.length === 1 && !set.model && !set.effort && !rest.trim()) return null;
-    throw new Error(`desk can't set ${unknown.join(" or ")}: a model is one the chip lists, an effort low, medium, high, xhigh or max.`);
-  }
+  if (unknown.length) throw new Error(`desk can't set ${unknown.join(" or ")}: a model is one the chip lists, an effort low, medium, high, xhigh or max.`);
   return { set, shown, rest: rest.trim() };
 }
 
@@ -1616,27 +1614,30 @@ const Composer = observer(function Composer({ s, mates, steps, live }: { s: Live
     void complete(tokenAt(next, token.start + p.insert.length));
   }
 
+  async function setRuns(typed: string): Promise<string | null> {
+    try {
+      const runs = await runsIn(typed);
+      if (!runs) return typed;
+      if (!(await s.pick(runs.set, runs.shown))) return null;
+      const now = s.meta?.runs; // the pick's, drawn at once
+      if (now) toast(`Now on ${now.effort ? `${now.name} · ${effortName(now.effort)}` : now.name}`);
+      return runs.rest;
+    } catch (error) {
+      toast((error as Error).message);
+      return null;
+    }
+  }
+
   async function send() {
     const typed = text.trim();
     if (!typed && !attached.length) return;
     const giveBack = nextBox(typed), sending = await settle(attached); // the box empties at once; a file still read is waited for
     const putBack = () => giveBack(typed, sending); // what failed to go
     if (!typed && !sending.length) return;
-    let t = typed;
-    try {
-      const unwritten = !s.meta || fresh(s), runs = s.harness && !unwritten ? null : await runsIn(typed, unwritten);
-      if (runs) {
-        if (!(await s.pick(runs.set, runs.shown))) return putBack();
-        const now = s.meta?.runs; // the pick's, drawn at once
-        if (now) toast(`Now on ${now.effort ? `${now.name} · ${effortName(now.effort)}` : now.name}`);
-        t = runs.rest;
-        if (!t && !sending.length) return;
-      }
-    } catch (error) {
-      toast((error as Error).message);
-      return putBack();
-    }
-    if (!(await s.send(t, sending))) return putBack();
+    const rest = await setRuns(typed);
+    if (rest === null) return putBack();
+    if (!rest && !sending.length) return;
+    if (!(await s.send(rest, sending))) return putBack();
     if (s.agent) talkTo(s, null);
   }
 
@@ -1645,7 +1646,9 @@ const Composer = observer(function Composer({ s, mates, steps, live }: { s: Live
     const t = text.trim(), waiting = attached;
     if (!t && !waiting.length && !queued) return; // nothing goes, so the stash stays put
     const putBack = nextBox(t);
-    const left = await s.sendNow(t, await settle(waiting));
+    const sending = await settle(waiting), rest = await setRuns(t);
+    if (rest === null) return putBack(t, sending);
+    const left = await s.sendNow(rest, sending);
     if (left) putBack(left.text, left.attached);
   }
 
