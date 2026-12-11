@@ -56,7 +56,7 @@ async function bearer(): Promise<string> {
 async function handle(data: string, id: string, stop: AbortSignal) {
   if (stop.aborted) return;
   try {
-    await github.takeHook(JSON.parse(data), chats.attached());
+    await github.takeHook(JSON.parse(data), chats.attached(), (thread) => chats.follower(thread)?.id ?? null);
     if (id && !stop.aborted) {
       state.last = id;
       await keep();

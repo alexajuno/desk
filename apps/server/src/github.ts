@@ -5,6 +5,8 @@
 // posts to desk as JSON lines (app.ts, /api/mailhook), from its subscriber in its subscribers.toml (take). The mail
 // covers the repositories the stream does not, and all of them once the stream has been down past its replay. Only the
 // stream brings the user's own actions, since GitHub mails no one theirs; their own pushes and openings wake nothing.
+// It also carries what genai-delivery did with the pull requests, a preview's result (takePreview): one notice for each
+// chat that follows any of them.
 //
 // A mail's event is a doorbell: it carries GitHub's ids, not the text. Only the events on a pull request a chat follows
 // are kept, what they name is read from GitHub's API where the event does not hold it, and each is written as a notice
@@ -306,7 +308,40 @@ const me = () =>
     },
   ));
 
-export async function takeHook(hook: Hook, followed: Set<string>): Promise<number> {
+interface Preview {
+  key: string;
+  state: "ready" | "failed" | "older" | "stuck" | "waiting";
+  pulls: string[];
+  why: string;
+  url: string;
+  log: string;
+  at: string;
+}
+
+const PREVIEW: Partial<Record<Preview["state"], (p: Preview) => string>> = {
+  ready: (p) => `the ${p.key} preview is ready: ${p.url}`,
+  failed: (p) => `the ${p.key} preview could not start: ${p.why || "its build failed"}`,
+  older: (p) => `the ${p.key} preview could not add the newest changes and still serves the version before them: ${p.why || "its build failed"}`,
+  stuck: (p) => `the ${p.key} preview has been building for over 20 minutes`,
+};
+
+async function takePreview(delivery: string, p: Preview, follower: (thread: string) => string | null): Promise<number> {
+  const text = PREVIEW[p.state]?.(p);
+  if (!text) return 0;
+  const told = new Set<string>();
+  let written = 0;
+  for (const thread of p.pulls.flatMap((pull) => idOf(pull) ?? [])) {
+    const chat = follower(thread);
+    if (!chat || told.has(chat)) continue;
+    told.add(chat);
+    const link = p.state === "ready" ? p.url : p.log;
+    if (await notices.add({ id: `${thread}:${delivery}`, source: "github", thread, place: nameOf(thread), who: "genai-delivery", text: clip(text), link, at: seconds(p.at) })) written++;
+  }
+  return written;
+}
+
+export async function takeHook(hook: Hook, followed: Set<string>, follower: (thread: string) => string | null): Promise<number> {
+  if (hook.event === "preview") return takePreview(hook.delivery, hook.payload as Preview, follower);
   const told = toldOf(hook);
   const [owner, repo] = String(hook.payload.repository?.full_name ?? "").split("/");
   if (!told || !repo) return 0;
