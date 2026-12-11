@@ -31,7 +31,6 @@ export interface MenuItem {
   checked?: boolean;
   toggle?: () => unknown; // Linear's checkbox at the row's left: ticks it and leaves the menu open
   run?: () => unknown;
-  info?: boolean; // a line to read, not to pick, such as the usage under the chip's models
   keys?: string[]; // its shortcut as key caps at the row's right, as Linear's command menu shows a team's Ctrl ⇧ 1
 }
 
@@ -53,6 +52,7 @@ export interface MenuOptions {
   anchor?: Element | null;
   x?: number;
   y?: number;
+  end?: boolean;
   filter?: "keys" | "input";
   placeholder?: string;
   query?: string;
@@ -62,7 +62,6 @@ export interface MenuOptions {
   items: (query: string) => MenuItem[] | Promise<MenuItem[]>;
   onEnter?: (typed: string) => void;
   onTab?: (item: MenuItem | undefined, setQuery: (text: string) => void, shown: MenuItem[], query: string) => void;
-  onArrow?: (step: number) => void;
   onActive?: (item: MenuItem) => void;
   onClose?: () => void;
   // A popover of its own in the menu's place, such as the date picker, instead of a list: it keeps the menu's placing,
@@ -117,7 +116,7 @@ function place(box: HTMLElement, o: MenuOptions) {
   let x = o.x ?? 0, y = o.y ?? 0;
   if (o.anchor?.isConnected) {
     const r = o.anchor.getBoundingClientRect();
-    x = r.left;
+    x = o.end ? r.right - w : r.left;
     y = r.bottom + 4;
     if (y + h > bottom - 8) y = Math.max(8, r.top - 4 - h);
   } else if (y + h > bottom - 8) y = Math.max(8, bottom - 8 - h);
@@ -207,7 +206,6 @@ function MenuView({ o }: { o: MenuOptions }) {
         if (s.shown[s.at]) pick(s.at);
         else if (o.onEnter) { const typed = s.query; closeMenu(); o.onEnter(typed); }
       }
-      else if (o.onArrow && (k === "ArrowLeft" || k === "ArrowRight")) o.onArrow(k === "ArrowRight" ? 1 : -1);
       else if (k === "Tab") o.onTab?.(s.shown[s.at], setQuery, s.shown, s.query);
       else if (o.filter !== "input" && plain && /^\d$/.test(k) && !s.query && (i = s.shown.findIndex((item) => item.num === +k)) >= 0) pick(i);
       else if (!o.filter && plain && (i = s.shown.findIndex((item) => item.key === k.toLowerCase())) >= 0) pick(i);
@@ -247,7 +245,7 @@ function MenuView({ o }: { o: MenuOptions }) {
     else if (opens && i) rows.push(<li key={`d${i}`} className="divider" role="separator" />);
     group = item.group;
     rows.push(
-      <li key={i} className={`${i === at ? "on" : ""}${item.current ? " current" : ""}${item.info ? " info" : ""}`} data-i={i} style={item.sub ? { height: 44 } : undefined}>
+      <li key={i} className={`${i === at ? "on" : ""}${item.current ? " current" : ""}`} data-i={i} style={item.sub ? { height: 44 } : undefined}>
         {item.toggle && (
           <span className={`check${item.checked ? " checked" : ""}`} role="checkbox" aria-checked={!!item.checked}>{item.checked ? TICK : null}</span>
         )}

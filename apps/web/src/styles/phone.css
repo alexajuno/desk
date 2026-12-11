@@ -20,7 +20,7 @@
   #splash::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabs-h); box-sizing: border-box;
                    border-top: 1px solid var(--border-1); background: var(--panel-fill); }
 
-  /* No window bar (frame/StatusBar.tsx): the model menu shows the 5 hours and the week ("A", the user, 1 Nov). */
+  /* No window bar (frame/StatusBar.tsx). */
   :root { --status-bar-h: 0px; }
   .status-bar { display: none; }
   /* The tabs at the bottom take the rail's place (frame/Tabs.tsx). */
@@ -38,6 +38,8 @@
 
   /* A menu's rows are tall enough for a finger. */
   .menu:not(.command) li:not(.heading, .divider) { height: 40px; }
+  .context-usage { display: block; margin-top: 4px !important; border-top: 0.5px solid var(--border-pop); }
+  .menu .context-usage li { cursor: default; }
 
   /* The search spans the screen under its top, its list kept above the keyboard; a row drops the line that matched,
      which left the title no room. */

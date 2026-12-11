@@ -1,7 +1,7 @@
 // With an input method (fcitx5 on Wayland, typing Vietnamese) a key pressed in a text box can arrive as "Process" or
 // "Unidentified", or not at all; e.code still names the physical key.
 const BY_CODE: Record<string, string> = {
-  Escape: "Escape", Enter: "Enter", NumpadEnter: "Enter", ArrowUp: "ArrowUp", ArrowDown: "ArrowDown", Backspace: "Backspace", Tab: "Tab",
+  Escape: "Escape", Enter: "Enter", NumpadEnter: "Enter", ArrowUp: "ArrowUp", ArrowDown: "ArrowDown", ArrowLeft: "ArrowLeft", ArrowRight: "ArrowRight", Backspace: "Backspace", Tab: "Tab",
 };
 
 export function keyOf(e: KeyboardEvent | React.KeyboardEvent): string {

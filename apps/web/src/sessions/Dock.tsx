@@ -36,7 +36,8 @@ import { stepsOf, type PlanStep } from "../issues/Progress";
 import { answeredBy, ClaudeAnswers, saidOf, YourComments } from "./ReviewCards";
 import * as opens from "./opening";
 import { held as heldChats, live, renameChat, useLive, type Ask, type Attachment, type Block, type Item, type LiveSession, type Status, type Task } from "./live";
-import { EFFORTS, effortName, loadModels, runsMenu, tokens, warm, type Runs as RunsShown } from "./models";
+import { openModels, slidingTo } from "./ModelPanel";
+import { EFFORTS, effortName, loadModels, tokens, type Runs as RunsShown } from "./models";
 import { stopMate, useTeammates, type Teammates } from "./mates";
 import { Strip, type Part } from "./Strip";
 import { STOP_ICON } from "./Teammates";
@@ -172,8 +173,7 @@ export function SessionView({ id }: { id: string }) {
   return <ChatView s={useLive(id)!} />;
 }
 
-// A session's chat. The harness's page gives its composer its own label for the model and effort (harness/SessionPage.tsx).
-export const ChatView = observer(function ChatView({ s, runs, own = false }: { s: LiveSession; runs?: ReactNode; own?: boolean }) {
+export const ChatView = observer(function ChatView({ s, own = false }: { s: LiveSession; own?: boolean }) {
   const id = s.id;
   useSplash(!s.loaded); // desk opening on a chat shows it with its conversation, never "Connecting…"
   useLayoutEffect(() => opens.mounted(id), [id]);
@@ -337,7 +337,7 @@ export const ChatView = observer(function ChatView({ s, runs, own = false }: { s
             {nav === "pill" && <NavPill view={scroller} marks={marks} />}
             {here && <LandsCard data={here} inInbox={!docked} />}
             {s.asks.map((a) => <AskCard key={a.id} s={s} ask={a} />)}
-            <Composer s={s} runs={runs} mates={teams ? mates : null} steps={planOn ? steps : []} live={s.working || Boolean(mates?.working)} />
+            <Composer s={s} mates={teams ? mates : null} steps={planOn ? steps : []} live={s.working || Boolean(mates?.working)} />
           </div>
         </div>
         {nav === "rail" && <ChatRail view={scroller} marks={marks} />}
@@ -1510,7 +1510,7 @@ function talkTo(s: LiveSession, agent: string | null) {
 // cursor was.
 interface Stash { text: string; attached: Attached[]; caret: number }
 
-const Composer = observer(function Composer({ s, runs, mates, steps, live }: { s: LiveSession; runs?: ReactNode; mates: Teammates | null; steps: PlanStep[]; live: boolean }) {
+const Composer = observer(function Composer({ s, mates, steps, live }: { s: LiveSession; mates: Teammates | null; steps: PlanStep[]; live: boolean }) {
   const [part, setPart] = useState<Part | null>(null);
   const [text, setText] = useState(() => drafts()[s.id] ?? "");
   useEffect(() => keepDraft(s.id, text), [s.id, text]);
@@ -1820,7 +1820,7 @@ const Composer = observer(function Composer({ s, runs, mates, steps, live }: { s
         )}
         <span className="spacer" />
         <Used s={s} />
-        {runs ?? <Runs s={s} />}
+        <Runs s={s} />
         {s.working && (
           <button className="stop" type="button" title="Stop  Ctrl C" onClick={() => void s.interrupt()}>
             <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><rect x="1" y="1" width="8" height="8" rx="1.5" /></svg>
@@ -1891,11 +1891,10 @@ const StartIn = observer(function StartIn({ s }: { s: LiveSession }) {
   );
 });
 
-// The chip by Send: the model and effort the session runs on; its menu picks others and shows the usage.
 // The chat's context, outright beside Manual after its grey word, as Claude desktop's ring by its model picker (the
 // user, 31 Oct: "display the current context and weekly usage outright"). The 5 hours and the week hold for the whole
 // account, so they sit in the window's bar, as the live profile's (frame/StatusBar.tsx; 1 Nov: "so only 5hourly usage
-// and weekly usage move to global status bar"). The chip's menu shows all three again.
+// and weekly usage move to global status bar").
 const Used = observer(function Used({ s }: { s: LiveSession }) {
   const [open, setOpen] = useState(false);
   const context = s.meta?.usage?.context;
@@ -1928,13 +1927,18 @@ export function Ring({ percent }: { percent: number }) {
 }
 
 const Runs = observer(function Runs({ s }: { s: LiveSession }) {
+  const [open, setOpen] = useState(false);
   const runs = s.meta?.runs;
+  useEffect(() => void loadModels().catch(() => {}), []);
   if (!runs) return null;
+  const effort = (open && slidingTo()) || runs.effort;
   return (
-    <button className="runs" type="button" title="Model and effort" onMouseEnter={warm} onFocus={warm}
-      onClick={(e) => { if (!toggled(e.currentTarget)) runsMenu(e.currentTarget, s.id, runs, (set, shown) => void s.pick(set, shown)); }}>
-      {runs.name}{runs.effort && <span className="effort">{effortName(runs.effort)}</span>}
-      <svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg>
+    <button className={open ? "runs model-chip open" : "runs model-chip"} type="button" title="Model and effort" aria-expanded={open}
+      onClick={(e) => {
+        void openModels(e.currentTarget, s, setOpen);
+        if (!phone.matches) focusComposer();
+      }}>
+      {runs.name}{effort && <span className="effort">{effortName(effort)}</span>}
     </button>
   );
 });

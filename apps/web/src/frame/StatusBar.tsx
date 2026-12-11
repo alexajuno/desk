@@ -5,7 +5,7 @@
 // item is one chip, its name then its text ("for each integration, there should be a single component and just statuses
 // in it", the user, 15 Nov), and one with a command is a button that runs it, with no drop-down icon, which made the
 // numbers look like the choice ("there is no dropdown right?", the user, 15 Nov). The server sends the items as they
-// change. A phone has no bar (phone.css): its model menu lists the items (sessions/models.ts).
+// change. A phone has no bar (phone.css).
 import { observer } from "mobx-react-lite";
 import { Fragment, type CSSProperties } from "react";
 import { Ring } from "../sessions/Dock";

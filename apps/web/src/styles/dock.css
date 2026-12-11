@@ -694,10 +694,23 @@ button.strip-tasks { flex: 0 1 auto; gap: 8px; }
 .attach { cursor: pointer; display: inline-flex; align-items: center; }
 .runs { flex: none; gap: 4px; height: 28px; padding: 0 6px 0 8px; border-radius: 6px; background: transparent; font-size: var(--font-size-xs); color: var(--text-3); white-space: nowrap; }
 button.runs:hover { background: var(--bg-icon-hover); color: var(--text-1); }
-/* Wide enough for claude.ai's line under each model beside the Re-reads number, which cut it at 264px. */
-.menu.runs-menu { width: 340px; }
 /* The effort after the model, as claude.ai's chip: "Sonnet 5.5 Medium", the effort dimmer. */
 .runs .effort { color: var(--text-4); }
+.runs.model-chip { padding: 0 8px; }
+.runs.model-chip.open { background: color-mix(in srgb, var(--text-1) 10%, transparent); color: var(--text-1); }
+.runs.model-chip.open .effort { color: var(--text-3); }
+.menu.model-panel { width: 232px; padding: 0; }
+.model-panel > div { padding: 4px 0 12px; }
+.menu.model-panel li:hover { background: var(--bg-pop-on); }
+.effort-head { display: flex; align-items: center; justify-content: space-between; height: 32px; margin-top: 4px; padding: 0 12px; border-top: 0.5px solid var(--border-pop); color: var(--text-1); }
+.effort-now { font-size: var(--font-size-xs); color: var(--text-3); }
+.effort-slider { --glide: 0.3s cubic-bezier(0.23, 1, 0.32, 1); position: relative; height: 24px; margin: 0 12px; border-radius: 12px; background: var(--slider); cursor: pointer; touch-action: none; }
+.effort-slider > span { position: absolute; pointer-events: none; }
+.effort-fill { top: 0; bottom: 0; left: 0; width: calc(24px + var(--at) * (100% - 24px)); border-radius: 12px; background: var(--slider-on); transition: width var(--glide); }
+.effort-stop { top: 10px; left: calc(10px + var(--at) * (100% - 24px)); width: 4px; height: 4px; border-radius: 50%; background: var(--text-4); }
+.effort-stop.on { background: var(--text-3); }
+.effort-knob { top: 2px; left: calc(2px + var(--at) * (100% - 24px)); width: 20px; height: 20px; border-radius: 50%; background: var(--slider-knob); box-shadow: var(--shadow-knob); transition: left var(--glide); }
+@media (prefers-reduced-motion: reduce) { .effort-fill, .effort-knob { transition: none; } }
 /* The context beside Manual (Dock.tsx, Used), and the live profile's numbers in the window's bar (frame/StatusBar.tsx):
    each a ring and its number after its word, in the chip's grey, the word a step quieter, named on hover. */
 .used { display: flex; flex: none; align-items: center; gap: 2px; }
@@ -717,6 +730,7 @@ button.used { height: auto; padding: 0; border: 0; border-radius: 6px; backgroun
 .context-legend { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 4px; }
 .menu .context-legend li { min-width: 0; gap: 6px; height: 28px; cursor: default; color: var(--text-2); }
 .menu .context-legend li:hover { background: var(--bg-pop-on); }
+.context-usage { display: none; }
 .mode-switch { display: flex; flex: none; padding: 2px; border-radius: 8px; background: var(--bg-hover); }
 .mode-switch button { width: 28px; height: 24px; padding: 0; justify-content: center; border: 0; border-radius: 6px; background: none; color: var(--text-3); }
 .mode-switch button:hover { color: var(--text-1); }

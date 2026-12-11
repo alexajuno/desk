@@ -5,7 +5,6 @@ import { useEffect } from "react";
 import { Navigate, useParams } from "react-router";
 import { ChatView } from "../sessions/Dock";
 import { useHarness } from "../sessions/live";
-import { effortName } from "../sessions/models";
 
 export function NewSession() {
   return <Navigate to={`/sessions/${crypto.randomUUID()}`} replace />;
@@ -18,12 +17,11 @@ export function SessionPage() {
 
 const Session = observer(function Session({ id }: { id: string }) {
   const s = useHarness(id);
-  const title = s.meta?.title ?? "Session", runs = s.meta?.runs;
+  const title = s.meta?.title ?? "Session";
   useEffect(() => { document.title = `${title} · desk`; }, [title]);
   return (
     <div className={`harness${s.meta?.lead ? " teammate" : ""}`}>
-      {/* Shown only: /model and /effort go to Claude Code as typed, which changes them (Dock.tsx, send). */}
-      <ChatView s={s} own runs={runs && <span className="runs" title="Model and effort">{runs.name}{runs.effort && <span className="effort">{effortName(runs.effort)}</span>}</span>} />
+      <ChatView s={s} own />
     </div>
   );
 });

@@ -70,6 +70,10 @@
   --hairline: var(--border-1);
   --switch-off: var(--text-5);
   --switch-knob: var(--btn-primary-text);   /* Settings' switch's knob, on the off and the on track */
+  --slider: color-mix(in srgb, var(--text-1) 10%, transparent);
+  --slider-on: color-mix(in srgb, var(--text-1) 18%, transparent);
+  --slider-knob: var(--switch-knob);
+  --shadow-knob: var(--shadow-panel);
   --border-field: var(--border-2);
   --border-field-hover: var(--border-3);
   --bg-selected: var(--selection);
@@ -948,7 +952,6 @@ button.primary:disabled, button.primary:disabled:hover { background: var(--btn-p
 .menu li .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu li .name small { display: block; font-size: var(--font-size-xs); line-height: 16px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; }
 .menu li.heading { height: 28px; padding: 4px 8px 0; font-size: var(--font-size-xs); font-weight: 500; color: var(--text-3); cursor: default; }
-.menu li.info, .menu li.info.on { background: none; cursor: default; }
 .menu li.divider { height: 0.5px; padding: 0; margin: 4px -4px; border-radius: 0; background: var(--border-pop); cursor: default; }
 .menu:focus { outline: none; }
 .menu.actions { width: 224px; } .menu.actions ul { padding-top: 4px; }

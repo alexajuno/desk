@@ -1,5 +1,6 @@
 import { observer } from "mobx-react-lite";
 import { useState } from "react";
+import { extensions, statuses } from "../store/extensions";
 import { openMenu, toggled } from "../ui/menu";
 import type { LiveSession } from "./live";
 import { tokens } from "./models";
@@ -36,6 +37,14 @@ const Card = observer(function Card({ s }: { s: LiveSession }) {
           ))}
         </ul>
       )}
+      <ul className="context-usage">
+        {extensions.bar.map((i) => (
+          <li key={i.id}>
+            <span className="name">{i.name}</span>
+            {statuses(i.text).map((t, n) => <span key={n} className="context-tokens">{t.replace(/\$\([\w-]+\)/g, "").replace(/\s+/g, " ").trim()}</span>)}
+          </li>
+        ))}
+      </ul>
     </>
   );
 });

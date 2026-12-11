@@ -149,6 +149,8 @@ export class LiveSession {
   private retry: number | null = null;
   private check: number | null = null; // for messages still pending after the turn ended
   private moving: Promise<void> = Promise.resolve(); // a new chat starting again in the folder picked, which its first message waits for
+  private picking = 0;
+  private settled: Meta["runs"] | null = null;
   private editing: Pending | null = null; // an edit's new message, pending once the server drops what it replaces
 
   constructor(id: string, harness: boolean) {
@@ -260,7 +262,7 @@ export class LiveSession {
         this.status = e.status as Status | null;
         break;
       case "meta":
-        this.meta = e.meta as Meta;
+        this.meta = this.picking && this.meta ? { ...(e.meta as Meta), runs: this.meta.runs } : (e.meta as Meta);
         break;
       case "dropped":
         this.connected = false;
@@ -414,17 +416,20 @@ export class LiveSession {
   // Pick the model or effort: the chip shows it at once, and the server's next meta confirms it, as Claude Code says it,
   // since a model Claude Code moves to may bring an effort of its own. True once it is set.
   async pick(set: { model?: string; effort?: string }, shown: Partial<Meta["runs"]> = {}) {
-    const was = this.meta;
-    if (was) this.shows({ ...was, runs: { ...was.runs, ...set, ...shown } });
-    const res = await postJson(`${this.at}/model`, set);
-    if (!res.ok) {
-      if (was) this.shows(was);
-      toast(await reason(res));
-      return false;
+    if (!this.picking) this.settled = this.meta?.runs ?? null;
+    if (this.meta) this.shows({ ...this.meta, runs: { ...this.meta.runs, ...set, ...shown } });
+    this.picking++;
+    const asked = this.moving.then(() => postJson(`${this.at}/model`, set)).catch(() => null);
+    this.moving = asked.then(() => {});
+    const res = await asked;
+    this.picking--;
+    if (res?.ok) {
+      if (this.settled) this.settled = { ...this.settled, ...set, ...shown };
+      return true;
     }
-    const { runs } = (await res.json()) as { runs?: Meta["runs"] };
-    if (runs && this.meta) this.shows({ ...this.meta, runs });
-    return true;
+    if (!this.picking && this.meta && this.settled) this.shows({ ...this.meta, runs: this.settled });
+    toast(res ? await reason(res) : "desk did not answer");
+    return false;
   }
 
   // The composer's folder chip, before the first message: the chat's session starts again in the folder. Picks go one

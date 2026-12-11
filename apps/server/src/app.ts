@@ -759,8 +759,6 @@ export async function create(): Promise<FastifyInstance> {
     sync.frameChanged();
     return { ok: true };
   });
-  // The chip's menu: the models to pick from, the plan's 5-hour and weekly usage, and how full the session's context
-  // is; the last two as desk last heard them, at once.
   app.get("/api/models", async () => {
     try {
       return await models.menu();
@@ -880,7 +878,6 @@ export async function create(): Promise<FastifyInstance> {
     if (!existsSync(file) || !statSync(file).isFile()) throw new HttpError(404, "No such file.");
     return reply.header("cache-control", "no-cache").type(type).send(readFileSync(file));
   });
-  app.get("/api/live/:id/context", async (req: Req) => models.context(sessionOf(req)));
   app.get("/api/live/:id/teammates", async (req: Req) => teammates.list(sessionOf(req)));
   app.get("/api/live/:id/tasks", async (req: Req) => teammates.tasks(sessionOf(req)));
 

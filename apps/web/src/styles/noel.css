@@ -92,6 +92,7 @@
   --bg-selected: var(--selection);
   --bg-selected-hover: var(--bg-active);
   --switch-knob: var(--on-accent);
+  --slider-knob: var(--text-1);
   --tag-text-0: #b4bcf6; --tag-text-1: #7fdcee; --tag-text-2: #8fe0b5; --tag-text-3: #f3d77f;
   --tag-text-4: #f5bd86; --tag-text-5: #f9a6a3; --tag-text-6: #d9bcff; --tag-text-7: #c4ccd6;
   --tag-mix: 22%;
@@ -150,6 +151,7 @@
   --tag-text-4: #86470e; --tag-text-5: #a1202a; --tag-text-6: #66399f; --tag-text-7: #51473f;
   --tag-mix: 16%;
   color-scheme: light;
+  --slider-knob: var(--switch-knob);
 }
 
 /* The window's background: a diagonal from shade to sun, with two soft drifts low in it, laid on the page once */
