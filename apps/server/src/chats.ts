@@ -349,7 +349,7 @@ export async function agentChat(agent: Agent | null, message?: hosted.Content, m
 // @name as the first words of a new chat: the chat, which nobody has written in yet, becomes the agent's. It runs from
 // the home folder, or from the one picked in its composer (startIn).
 export const becomeAgent = (chat: Chat, agent: Agent, message: hosted.Content, cwd = chat.cwd ?? HOME) =>
-  startAs(chat, { agent: agent.name, title: agent.name, cwd }, agentRuns(agent), message);
+  startAs(chat, { agent: agent.name, title: agent.name, cwd }, { ...agentRuns(agent), ...models.pickOf(chat.session) }, message);
 
 // Any other first message of a new chat: the chat becomes bare, in the folder picked for it, or the home folder.
 export const becomeBare = (chat: Chat, message: hosted.Content) => startAs(chat, { bare: true, cwd: chat.cwd ?? HOME }, null, message);

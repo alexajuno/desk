@@ -18,6 +18,7 @@ import * as db from "./db.ts";
 import { sql } from "./db.ts";
 import * as hosted from "./hosted.ts";
 import { run, which } from "./proc.ts";
+import * as transcript from "./transcript.ts";
 import * as turns from "./turns.ts";
 import { EFFORTS, type Effort } from "./settings.ts";
 
@@ -37,6 +38,7 @@ export interface Model {
   value: string;
   name: string;
   efforts: string[]; // none for a model without effort levels, such as Haiku
+  effort: string;
 }
 
 // --- the picks -----------------------------------------------------------------------------------------------------
@@ -70,6 +72,20 @@ async function remember(model: string) {
   await rename(`${SETTINGS}.desk`, SETTINGS);
 }
 
+async function rememberEffort(model: string, effort: Effort) {
+  const listed = entryOf(model)?.value ?? model;
+  if (!SETTINGS || effort === "max" || told?.efforts?.[listed] === effort) return;
+  await ask(async (q) => {
+    await q.applyFlagSettings({ model: listed });
+    await q.updateSettings("userSettings", { effortLevel: effort });
+  });
+  if (told?.efforts) told.efforts[listed] = effort;
+}
+
+let saving: Promise<void> = Promise.resolve();
+const inTurn = (what: string, work: () => Promise<void>) =>
+  (saving = saving.then(work).catch((e: Error) => console.error(`desk: the ${what} is not saved as the default: ${e.message}`)));
+
 export const keep = (session: string, pick: Pick) => save(session, { ...picks[session], ...fit(pick) });
 
 // Kept here before the table, so that a pick made while this one is written, such as /effort right after /model, adds
@@ -89,7 +105,7 @@ export async function ran(session: string, run: { command: string; args: string;
   const arg = run.args.toLowerCase(); // Claude Code takes /model Sonnet and /effort HIGH
   if (run.command === "model" && arg && run.said.startsWith("Set model to")) {
     await keep(session, { model: arg });
-    await remember(arg).catch((e: Error) => console.error(`desk: the model is not saved as the default: ${e.message}`));
+    await inTurn("model", () => remember(arg));
   }
   else if (run.command === "effort" && run.said.startsWith("Set effort level to")) await keep(session, { effort: arg as Effort });
   else if (run.command === "effort" && run.said.startsWith("Effort level set to auto")) await save(session, { ...pickOf(session), effort: undefined });
@@ -107,12 +123,19 @@ export async function describe(named?: string): Promise<Shown & { efforts: strin
 // Pick the session's model or effort. A session the host holds takes it from its next request, the turn running now
 // included; one it does not takes it when the host starts it again.
 export async function change(session: string, pick: Pick): Promise<void> {
-  if (pick.model !== undefined && !(await all()).some((m) => m.value === pick.model)) throw new Error(`Claude Code has no model ${pick.model}.`);
+  const lists = (models?: ModelInfo[]) => models?.some((m) => m.value === pick.model);
+  if (pick.model !== undefined && !lists(told?.models) && !lists(await all())) throw new Error(`Claude Code has no model ${pick.model}.`);
   if (pick.effort !== undefined && !EFFORTS.includes(pick.effort)) throw new Error(`Effort is one of ${EFFORTS.join(", ")}.`);
   await keep(session, pick);
-  if (pick.model) await remember(pick.model).catch((e: Error) => console.error(`desk: the model is not saved as the default: ${e.message}`));
+  const { model, effort } = pick;
+  if (model) void inTurn("model", () => remember(model));
   const row = await hosted.holds(session);
-  if (!row) return;
+  if (!row) {
+    const on = pickOf(session).model ?? transcript.lastModel(session) ?? startsOn().model;
+    if (effort) void inTurn("effort", () => rememberEffort(on, effort));
+    return;
+  }
+  await saving;
   try {
     await hosted.settings(session, pick);
   } catch {
@@ -149,6 +172,8 @@ const keepList = (told: Told) =>
   db.write((tx) => tx.query("insert into meta values ('claude models', $1) on conflict (name) do update set value = excluded.value",
     [JSON.stringify(told)]));
 
+const ANSWERS_IN = 30_000;
+
 async function ask<T>(question: (q: Query) => Promise<T>): Promise<T> {
   const claude = which("claude");
   if (!claude) throw new Error("No claude on desk's PATH.");
@@ -158,9 +183,11 @@ async function ask<T>(question: (q: Query) => Promise<T>): Promise<T> {
   })();
   const q = query({ prompt: silent, options: { cwd: HOME, persistSession: false, settings: { disableAllHooks: true }, strictMcpConfig: true, tools: [],
     pathToClaudeCodeExecutable: claude, env: { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: "desk" } } });
+  const late = setTimeout(() => q.close(), ANSWERS_IN);
   try {
     return await question(q);
   } finally {
+    clearTimeout(late);
     q.close();
     wake();
   }
@@ -264,7 +291,7 @@ function nameOf(model: string): string {
 export async function menu(): Promise<Model[]> {
   const families = new Set<string>();
   return (await all()).filter((m) => m.value !== "default" && !families.has(m.displayName.split(" ")[0]) && families.add(m.displayName.split(" ")[0]))
-    .map((m) => ({ value: m.value, name: m.displayName, efforts: m.supportedEffortLevels ?? [] }));
+    .map((m) => ({ value: m.value, name: m.displayName, efforts: m.supportedEffortLevels ?? [], effort: told?.efforts?.[m.value] ?? "" }));
 }
 
 // --- the context -----------------------------------------------------------------------------------------------------
