@@ -122,7 +122,7 @@ export async function describe(named?: string): Promise<Shown & { efforts: strin
 
 // Pick the session's model or effort. A session the host holds takes it from its next request, the turn running now
 // included; one it does not takes it when the host starts it again.
-export async function change(session: string, pick: Pick): Promise<void> {
+export async function change(session: string, pick: Pick): Promise<{ effort: string } | null> {
   const lists = (models?: ModelInfo[]) => models?.some((m) => m.value === pick.model);
   if (pick.model !== undefined && !lists(told?.models) && !lists(await all())) throw new Error(`Claude Code has no model ${pick.model}.`);
   if (pick.effort !== undefined && !EFFORTS.includes(pick.effort)) throw new Error(`Effort is one of ${EFFORTS.join(", ")}.`);
@@ -133,7 +133,7 @@ export async function change(session: string, pick: Pick): Promise<void> {
   if (!row) {
     const on = pickOf(session).model ?? transcript.lastModel(session) ?? startsOn().model;
     if (effort) void inTurn("effort", () => rememberEffort(on, effort));
-    return;
+    return { effort: pickOf(session).effort ?? startsOn(on).effort };
   }
   await saving;
   try {
@@ -143,6 +143,7 @@ export async function change(session: string, pick: Pick): Promise<void> {
     // pick. One at work keeps its model until then.
     if (!row.working) await hosted.close(session).catch(() => {});
   }
+  return null;
 }
 
 // --- what Claude Code said -------------------------------------------------------------------------------------------

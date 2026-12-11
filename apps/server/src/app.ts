@@ -719,11 +719,10 @@ export async function create(): Promise<FastifyInstance> {
     mustBePage(req);
     const { model, effort } = (req.body ?? {}) as unknown as models.Pick;
     try {
-      await models.change(sessionOf(req), { ...(model ? { model } : {}), ...(effort ? { effort } : {}) });
+      return { ok: true, starts: await models.change(sessionOf(req), { ...(model ? { model } : {}), ...(effort ? { effort } : {}) }) };
     } catch (error) {
       throw new HttpError(422, (error as Error).message);
     }
-    return { ok: true };
   });
   // A chat's own title, typed in its head or in the sidebar's menu; an empty one gives it back Claude Code's.
   app.post("/api/live/:id/title", async (req: Req) => {

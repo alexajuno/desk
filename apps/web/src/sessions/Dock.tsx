@@ -1452,11 +1452,10 @@ const kindOf = (name: string) => /\.([^.]{1,8})$/.exec(name)?.[1].toUpperCase() 
 
 // /model and /effort at the start of a message, as many as typed and in any order (`/model opus /effort med`), set as
 // the chip sets them, by a word that starts a model's or an effort's name; what follows them goes as the message.
-// Claude Code would take only the first, with the rest as its argument. Null when the message starts with neither, and
-// for one alone that desk can't name, such as /effort auto or a full model id, which Claude Code runs as it always has.
+// Claude Code would take only the first, with the rest as its argument.
 const RUNS_CMD = /^\/(model|effort)\s+(\S+)(?:\s+|$)/;
 
-async function runsIn(text: string): Promise<{ set: { model?: string; effort?: string }; shown: Partial<RunsShown>; rest: string } | null> {
+async function runsIn(text: string, unwritten: boolean): Promise<{ set: { model?: string; effort?: string }; shown: Partial<RunsShown>; rest: string } | null> {
   const set: { model?: string; effort?: string } = {}, shown: Partial<RunsShown> = {}, unknown: string[] = [];
   let rest = text, m: RegExpExecArray | null;
   while ((m = RUNS_CMD.exec(rest))) {
@@ -1478,7 +1477,7 @@ async function runsIn(text: string): Promise<{ set: { model?: string; effort?: s
   }
   if (rest === text) return null;
   if (unknown.length) {
-    if (unknown.length === 1 && !set.model && !set.effort && !rest.trim()) return null;
+    if (!unwritten && unknown.length === 1 && !set.model && !set.effort && !rest.trim()) return null;
     throw new Error(`desk can't set ${unknown.join(" or ")}: a model is one the chip lists, an effort low, medium, high, xhigh or max.`);
   }
   return { set, shown, rest: rest.trim() };
@@ -1625,7 +1624,7 @@ const Composer = observer(function Composer({ s, mates, steps, live }: { s: Live
     if (!typed && !sending.length) return;
     let t = typed;
     try {
-      const runs = s.harness ? null : await runsIn(typed);
+      const unwritten = !s.meta || fresh(s), runs = s.harness && !unwritten ? null : await runsIn(typed, unwritten);
       if (runs) {
         if (!(await s.pick(runs.set, runs.shown))) return putBack();
         const now = s.meta?.runs; // the pick's, drawn at once
