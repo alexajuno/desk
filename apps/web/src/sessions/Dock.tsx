@@ -317,6 +317,7 @@ export const ChatView = observer(function ChatView({ s, runs, own = false }: { s
             {!s.loaded ? <p className="convo-empty">Connecting…</p>
               : quiet(s) ? <p className="convo-empty">{m?.agent ? `Talk to ${m.agent}.`
                 : m?.chat && m.issue ? "This issue's chat. Write to carry the issue on: it starts from the issue's document."
+                : fresh(s) && s.agent ? "Just talk. Claude can look things up on the web, and does no work here."
                 : m?.chat ? "Start with @ and a name to talk to an agent."
                 : m?.bare ? ""
                 : "Nothing said yet."}</p>
@@ -1486,7 +1487,7 @@ async function runsIn(text: string): Promise<{ set: { model?: string; effort?: s
 // What is typed and not yet sent, by chat (localStorage.composerDrafts), so a closed or reloaded tab gives it back,
 // as claude.ai's composer does. Text only: attached files would soon fill the browser's few megabytes. The 50 chats typed in
 // last keep theirs. What Ctrl S put away is kept the same way (localStorage.composerStashes).
-type Kept = "composerDrafts" | "composerStashes";
+type Kept = "composerDrafts" | "composerStashes" | "composerAgents";
 
 const kept = (store: Kept): Record<string, string> => JSON.parse(localStorage[store] ?? "{}");
 const drafts = () => kept("composerDrafts");
@@ -1500,6 +1501,11 @@ function keep(store: Kept, id: string, text: string) {
 
 const keepDraft = (id: string, text: string) => keep("composerDrafts", id, text);
 
+function talkTo(s: LiveSession, agent: string | null) {
+  s.talkTo(agent);
+  keep("composerAgents", s.id, agent ?? "");
+}
+
 // What Ctrl S put away, one per chat, as Claude Code's stash: the text, its files while the page lasts, and where the
 // cursor was.
 interface Stash { text: string; attached: Attached[]; caret: number }
@@ -1508,6 +1514,8 @@ const Composer = observer(function Composer({ s, runs, mates, steps, live }: { s
   const [part, setPart] = useState<Part | null>(null);
   const [text, setText] = useState(() => drafts()[s.id] ?? "");
   useEffect(() => keepDraft(s.id, text), [s.id, text]);
+  useLayoutEffect(() => s.talkTo(kept("composerAgents")[s.id] || null), [s]);
+  const chats = useChats();
   const [attached, setAttached] = useState<Attached[]>([]);
   const [stash, setStash] = useState<Stash | null>(() => {
     const t = kept("composerStashes")[s.id];
@@ -1629,7 +1637,8 @@ const Composer = observer(function Composer({ s, runs, mates, steps, live }: { s
       toast((error as Error).message);
       return putBack();
     }
-    if (!(await s.send(t, sending))) putBack();
+    if (!(await s.send(t, sending))) return putBack();
+    if (s.agent) talkTo(s, null);
   }
 
   // Ctrl+Enter while Claude works, Claude Code's send now: what is typed and what is queued go in at once.
@@ -1755,7 +1764,10 @@ const Composer = observer(function Composer({ s, runs, mates, steps, live }: { s
               return;
             }
             if (was && !mates!.selected) setPart(null);
-            if (picks.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+            if (e.key === "Tab" && e.shiftKey && chats && fresh(s)) {
+              e.preventDefault();
+              talkTo(s, s.agent ? null : CHAT);
+            } else if (picks.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
               e.preventDefault();
               setAt(e.key === "ArrowDown" ? (at + 1) % picks.length : (at <= 0 ? picks.length : at) - 1);
               requestAnimationFrame(() => root.current?.querySelector(".pick-row.on")?.scrollIntoView({ block: "nearest" }));
@@ -1799,7 +1811,8 @@ const Composer = observer(function Composer({ s, runs, mates, steps, live }: { s
           {GLYPH.plus}
           <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files) void attach(e.target.files); e.target.value = ""; }} />
         </label>
-        {fresh(s) && <StartIn s={s} />}
+        {fresh(s) && chats && <ModeSwitch s={s} />}
+        {fresh(s) && !s.agent && <StartIn s={s} />}
         {stash && (
           <button className="runs stashed" type="button" title={`${text.trim() || attached.length ? "Swap with the stash" : "Bring back the stash"}  Ctrl S`} onClick={swapStash}>
             {GLYPH.archive}<span>{stash.text.trim().split("\n")[0] || `${stash.attached.length} ${stash.attached.length === 1 ? "file" : "files"}`}</span>
@@ -1840,6 +1853,25 @@ const TabButton = observer(function TabButton({ id, tab }: { id: string; tab: Ta
 
 // A new desk chat that nobody has written in yet: its first message makes it plain, or an agent's.
 const fresh = (s: LiveSession) => Boolean(s.meta?.chat && !s.meta.agent && !s.meta.bare && !s.meta.issue) && quiet(s);
+
+const CHAT = "chat";
+
+function useChats() {
+  const [has, setHas] = useState(false);
+  useEffect(() => void agentPicks().then((list) => setHas(list.some((a) => a.label === `@${CHAT}`))), []);
+  return has;
+}
+
+const ModeSwitch = observer(function ModeSwitch({ s }: { s: LiveSession }) {
+  return (
+    <div className="mode-switch" role="radiogroup" aria-label="Mode">
+      {([["Work", null, GLYPH.work], ["Chat", CHAT, GLYPH.chat]] as const).map(([name, agent, icon]) => (
+        <button key={name} type="button" role="radio" aria-checked={s.agent === agent} aria-label={name} className={s.agent === agent ? "on" : ""}
+          title={`${name}  Shift Tab`} onClick={() => { talkTo(s, agent); requestAnimationFrame(focusComposer); }}>{icon}</button>
+      ))}
+    </div>
+  );
+});
 
 // The folder the chat runs in: a new chat's is the home folder, until one is picked.
 const startsIn = (s: LiveSession) => (fresh(s) && !s.meta?.picked ? "~" : s.meta?.folder ?? "");

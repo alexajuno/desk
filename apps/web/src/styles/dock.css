@@ -717,6 +717,11 @@ button.used { height: auto; padding: 0; border: 0; border-radius: 6px; backgroun
 .context-legend { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 4px; }
 .menu .context-legend li { min-width: 0; gap: 6px; height: 28px; cursor: default; color: var(--text-2); }
 .menu .context-legend li:hover { background: var(--bg-pop-on); }
+.mode-switch { display: flex; flex: none; padding: 2px; border-radius: 8px; background: var(--bg-hover); }
+.mode-switch button { width: 28px; height: 24px; padding: 0; justify-content: center; border: 0; border-radius: 6px; background: none; color: var(--text-3); }
+.mode-switch button:hover { color: var(--text-1); }
+.mode-switch button.on { background: var(--bg-card); color: var(--text-1); }
+:root[data-theme=dark] .mode-switch button.on { background: var(--bg-active); }
 .start-in .glyph, .stashed .glyph { width: 14px; height: 14px; }
 .start-in, .stashed { flex: 0 1 auto; min-width: 0; }
 .start-in > span, .stashed > span { overflow: hidden; text-overflow: ellipsis; }

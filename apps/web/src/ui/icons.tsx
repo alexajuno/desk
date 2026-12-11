@@ -111,6 +111,7 @@ export const GLYPH = {
   trash: glyph(<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" />),
   pencil: glyph(<path d="M10.5 2.75l2.75 2.75L6 12.75H3.25V10zM9 4.25L11.75 7" />),
   none: glyph(<><circle cx="8" cy="8" r="5.5" /><path d="M4.2 11.8l7.6-7.6" /></>),
+  work: glyph(<><path d="M3.5 4.75h9c.83 0 1.5.67 1.5 1.5V12c0 .83-.67 1.5-1.5 1.5h-9C2.67 13.5 2 12.83 2 12V6.25c0-.83.67-1.5 1.5-1.5z" /><path d="M5.5 4.75V3.5c0-.69.56-1.25 1.25-1.25h2.5c.69 0 1.25.56 1.25 1.25v1.25" /><path d="M2 8.75c3.8 1.5 8.2 1.5 12 0" /></>),
   folder: glyph(<path d="M2 4.5c0-.83.67-1.5 1.5-1.5h3l1.5 1.5h4.5c.83 0 1.5.67 1.5 1.5v5.5c0 .83-.67 1.5-1.5 1.5h-9C2.67 13 2 12.33 2 11.5v-7z" />),
   messages: glyph(<><path d="M6 4h7.5M6 8h7.5M6 12h7.5" /><path d="M2.75 4h.01M2.75 8h.01M2.75 12h.01" strokeWidth="1.8" /></>), // your messages in a chat, a list (ChatNav.tsx)
   diagram: glyph(<><rect x="1.75" y="2.25" width="5" height="4" rx="1" /><rect x="9.25" y="9.75" width="5" height="4" rx="1" /><path d="M4.25 6.25v5.5h5" /></>), // a step's diagram

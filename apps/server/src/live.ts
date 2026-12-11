@@ -283,6 +283,7 @@ export interface Sent {
   files?: uploads.Upload[]; // attached files Claude takes by path (uploads.ts)
   uuid?: string; // the panel's, to take it back while it waits
   now?: boolean; // Ctrl+Enter: Claude reads it at once, as Claude Code's send now
+  agent?: string;
 }
 
 // The message as Claude Code reads it: plain text, or blocks when it carries screenshots.
@@ -315,15 +316,17 @@ export async function send(id: string, sent: Sent): Promise<void> {
   const { files = [], ...m } = sent;
   if (switches(m.text ?? "")) throw new Error("/clear starts a new session, which this chat can’t follow: start a new chat instead.");
   m.text = uploads.attach(id, m.text ?? "", files);
-  // A new chat's first message starts its session, which nothing started before it (chats.ts, newChat): @name as its
-  // first words makes it that agent's (becomeAgent), and anything else, a /command too, a plain chat, a bare Claude
-  // (becomeBare). desk's own agent starts here no more, since the desk skill files issues from any chat: "i think now
-  // the flow is i'm using `/desk` skill rather than desk agaent" (the user, 15 Nov). It still works an issue's chat,
-  // which the issue's page starts.
+  // A new chat's first message starts its session, which nothing started before it (chats.ts, newChat). desk's own
+  // agent starts here no more, since the desk skill files issues from any chat: "i think now the flow is i'm using
+  // `/desk` skill rather than desk agaent" (the user, 15 Nov). It still works an issue's chat, which the issue's page
+  // starts.
   const chat = chats.agentChatOf(id);
   if (chat && chats.empty(chat)) {
-    const tag = /^@([\w.-]+)(?:\s|$)/.exec(m.text.trim()), agent = tag ? roster.find(tag[1]) : null;
-    if (agent) await chats.becomeAgent(chat, agent, content(m));
+    const tag = /^@([\w.-]+)(?:\s|$)/.exec(m.text.trim()), tagged = tag ? roster.find(tag[1]) : null;
+    const picked = m.agent ? roster.find(m.agent) : null;
+    if (m.agent && !picked) throw new Error(`There is no agent ${m.agent} in ~/.claude/agents.`);
+    if (tagged) await chats.becomeAgent(chat, tagged, content(m));
+    else if (picked) await chats.becomeAgent(chat, picked, content(m), HOME);
     else await chats.becomeBare(chat, content(m));
     moved([id]);
     return;
