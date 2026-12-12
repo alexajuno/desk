@@ -1,5 +1,5 @@
 import { observer } from "mobx-react-lite";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { VOICE } from "../ui/icons";
 import type { LiveSession } from "./live";
 import { voice } from "./voice";
@@ -22,7 +22,7 @@ export const VoiceFoot = observer(function VoiceFoot({ s, runs }: { s: LiveSessi
     <div className={`voice-foot ${phase}`}>
       <div className="voice-glow" />
       <div className="voice-line">
-        {phase === "listening" && voice.heard ? <span className="voice-heard">{voice.heard}</span>
+        {phase === "listening" && voice.heard ? <Heard text={voice.heard} />
           : phase === "working" ? <span className="voice-spark">{VOICE.spark}</span>
           : null}
       </div>
@@ -39,6 +39,20 @@ export const VoiceFoot = observer(function VoiceFoot({ s, runs }: { s: LiveSessi
     </div>
   );
 });
+
+function Heard({ text }: { text: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const words = useRef<HTMLSpanElement>(null);
+  const [cut, setCut] = useState(false);
+  useLayoutEffect(() => {
+    if (box.current && words.current) setCut(words.current.offsetHeight > box.current.clientHeight);
+  }, [text]);
+  return (
+    <div ref={box} className={`voice-heard${cut ? " cut" : ""}`}>
+      <span ref={words}>{text}</span>
+    </div>
+  );
+}
 
 export function VoiceStart() {
   return (

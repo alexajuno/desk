@@ -753,8 +753,9 @@ button.used { height: auto; padding: 0; border: 0; border-radius: 6px; backgroun
               animation: voice-breathe 3s ease-in-out infinite; }
 .voice-foot.muted .voice-glow { animation: none; opacity: 0; }
 .voice-line { display: flex; align-items: center; justify-content: center; min-height: 24px; max-width: 760px; }
-.voice-heard { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-align: center;
+.voice-heard { display: flex; flex-direction: column; justify-content: flex-end; max-height: 72px; overflow: hidden; text-align: center;
                font: 450 var(--font-size-lg)/24px var(--font); color: var(--text-3); }
+.voice-heard.cut { mask-image: linear-gradient(to bottom, transparent, var(--text-1) 24px); }
 .voice-spark { display: inline-flex; color: var(--state-running); }
 .voice-spark .glyph { width: 24px; height: 24px; }
 .voice-foot.working .voice-spark { animation: voice-spin 2.4s linear infinite; }
