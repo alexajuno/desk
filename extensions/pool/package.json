@@ -36,7 +36,7 @@
         "pool.rules": {
           "type": "array",
           "default": [{ "match": { "by": "user" }, "wait": false, "reserve": "1G" }],
-          "description": "What a session gets, by its labels: the first rule whose match it carries decides",
+          "description": "What a session or a test desk gets, by its labels: the first rule whose match it carries decides whether it waits, its priority, the memory kept for it (reserve) and how many run at once (max), as {\"match\": {\"kind\": \"test-desk\"}, \"max\": 1}",
           "order": 4
         }
       }
