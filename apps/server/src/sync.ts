@@ -27,9 +27,7 @@
 // (a screenshot), which no row holds either: a page showing one of them asks
 // again.
 //
-// desk watches no file and asks nothing again on a timer: "when agent changes sth, it calls api, not edit file and desk
-// fetches from file later" (the user, 19 Oct). Each change comes from a write, through the one write path, or from the
-// session host's word (turns.ts). No file holds a copy of an issue (db.ts).
+// No file holds a copy of an issue (db.ts).
 import type { WebSocket } from "ws";
 import * as agents from "./agents.ts";
 import { asJson } from "./api.ts";
@@ -173,7 +171,7 @@ async function wroteIn(sessions: string[]): Promise<string[]> {
   return [...slugs];
 }
 
-function tellFiles(slugs: string[]) {
+export function filesChanged(slugs: string[]) {
   if (!slugs.length) return;
   const message = JSON.stringify({ type: "files", slugs });
   for (const ws of [...listeners, ...legacy]) ws.send(message);
@@ -190,7 +188,7 @@ export async function start() {
   turns.onChange((sessions, ended) => {
     tellAgain();
     live.moved(sessions);
-    if (ended.length) void wroteIn(ended).then(tellFiles).catch((error) => console.error("sync files", error));
+    if (ended.length) void wroteIn(ended).then(filesChanged).catch((error) => console.error("sync files", error));
   });
 }
 

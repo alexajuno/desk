@@ -6,6 +6,7 @@ import { extname, join, resolve, sep } from "node:path";
 import * as agents from "./agents.ts";
 import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
+import * as customeditors from "./customeditors.ts";
 import { ISSUES_DIR } from "./config.ts";
 import { sql } from "./db.ts";
 import * as fields from "./fields.ts";
@@ -477,13 +478,21 @@ export async function issuePageJson(all: Map<string, Issue>, slug: string) {
     trail: trail.map((t) => ({ slug: t.slug, title: t.title })),
     kids: treeJson(kidsOf(slug), kidsOf),
     progress: [direct.filter((k) => k.state === "done").length, direct.filter((k) => k.state !== "dropped").length],
-    screens: store.screens(slug),
+    screens: store.screens(slug), artifacts: artifacts(slug),
     plan, plan_card: plan ? split(plan) : null, result, card, reviewing,
     context_html: toHtml(store.section(i, "Context"), `/issue/${slug}/f/`), // the chat's first message, folded
     session_kind: session.kind ?? null, live: talkOf(i),
     step: step(i, await asking()), landed: i.landed,
     lands: reviewing ? land.landsOf(i) : null, // the steps Approve runs, which the review lists to untick
   };
+}
+
+function artifacts(slug: string) {
+  return store.files(slug).flatMap((name) => {
+    const editor = customeditors.editorFor(name);
+    const stat = editor && statSync(join(store.folder(slug), name), { throwIfNoEntry: false });
+    return stat ? [{ name, editor: editor.viewType, mtime: Math.round(stat.mtimeMs) }] : [];
+  });
 }
 
 // The texts of an issue that hold its diagrams, as its page draws them: its document, and an older issue's card.
@@ -661,9 +670,13 @@ export function issueScreen(slug: string, name: string): string | null {
   return path;
 }
 
-// An issue's Markdown or D2 file drawn as a document, with its contents.
 export async function filePage(slug: string, name: string) {
   const path = issueFile(slug, name);
+  const editor = path ? customeditors.editorFor(name) : null;
+  if (editor) {
+    const i = await store.load(slug);
+    return { issue: { slug: i.slug, title: i.title }, name, editor };
+  }
   if (!path || ![".md", ".d2"].includes(extname(path))) throw new HttpError(404, "No such file.");
   const text = read(path);
   const [body, toc] = toHtmlWithToc(extname(path) === ".d2" ? `\`\`\`d2\n${text}\n\`\`\`` : text, `/issue/${slug}/f/`);

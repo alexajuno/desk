@@ -20,6 +20,7 @@ import { registerHooks } from "node:module";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as claudemcp from "./claudemcp.ts";
+import * as customeditors from "./customeditors.ts";
 import * as registry from "./registry.ts";
 import { EXT, HOME, REPO, TEST } from "./config.ts";
 import { sql } from "./db.ts";
@@ -56,6 +57,7 @@ interface Manifest {
     configuration?: { title?: string; properties?: Record<string, Property> };
     commands?: { command: string; title: string; category?: string }[];
     mcpServerDefinitionProviders?: { id: string; label: string }[];
+    customEditors?: customeditors.CustomEditorContribution[];
   };
 }
 
@@ -115,6 +117,15 @@ export class Uri {
   }
   static parse(value: string) {
     return new Uri(new URL(value).href);
+  }
+  static file(path: string) {
+    return new Uri(pathToFileURL(path).href);
+  }
+  get scheme() {
+    return new URL(this.#value).protocol.slice(0, -1);
+  }
+  get fsPath() {
+    return fileURLToPath(this.#value);
   }
   toString() {
     return this.#value;
@@ -459,6 +470,11 @@ export function api(owner: string) {
       showInformationMessage: (text: string) => message(owner, text),
       showWarningMessage: (text: string) => message(owner, text),
       showErrorMessage: (text: string) => message(owner, text),
+      registerCustomEditorProvider(viewType: string, provider: customeditors.CustomTextEditorProvider) {
+        const contribution = all.get(owner)?.manifest.contributes?.customEditors?.find((c) => c.viewType === viewType);
+        if (!contribution) throw new Error(`${owner} does not contribute the custom editor ${viewType} in its package.json`);
+        return customeditors.register(owner, contribution, provider);
+      },
     },
     commands: {
       registerCommand(id: string, run: (...args: unknown[]) => unknown) {
@@ -499,6 +515,8 @@ export function api(owner: string) {
         configListeners.add(entry);
         return new Disposable(() => configListeners.delete(entry));
       },
+      fs: customeditors.fs,
+      onDidChangeTextDocument: (listener: (e: { document: customeditors.TextDocument }) => unknown) => customeditors.onDidChangeTextDocument(owner, listener),
     },
   };
 }
@@ -566,6 +584,7 @@ async function deactivate(e: Extension) {
   for (const item of shown) if (item.owner === e.name) shown.delete(item);
   for (const [id, c] of commands) if (c.owner === e.name) commands.delete(id);
   for (const l of configListeners) if (l.owner === e.name) configListeners.delete(l);
+  customeditors.drop(e.name);
   for (const [id, p] of mcp) if (p.owner === e.name) {
     mcp.delete(id);
     await quietly(`MCP server ${id}`, () => claudemcp.drop(id, e.name));

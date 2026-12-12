@@ -2,13 +2,14 @@
 // asks /api/page/... for their data (pages.ts); the forms the pages post answer with a redirect that may carry ?msg=
 // for the issue's page; the agents' JSON API is api.ts; the app's live sync is sync.ts.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { extname, join, resolve } from "node:path";
+import { basename, extname, join, resolve } from "node:path";
 import formbody from "@fastify/formbody";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import * as agents from "./agents.ts";
 import * as api from "./api.ts";
 import * as chats from "./chats.ts";
+import * as customeditors from "./customeditors.ts";
 import { CONNECT, expand, HOME, PORT, TEST } from "./config.ts";
 import * as fields from "./fields.ts";
 import * as github from "./github.ts";
@@ -479,12 +480,27 @@ export async function create(): Promise<FastifyInstance> {
     return { changed: await pages.markRows("delete", Array.isArray(keys) ? keys : null, read === true) };
   });
 
-  // An issue's own file: Markdown and D2 open as a document, the app's file page; anything else is served as is.
   app.get("/issue/:slug/f/:name", async (req: Req, reply) => {
     const path = pages.issueFile(req.params.slug, req.params.name);
     if (!path) throw new HttpError(404, "Not Found");
-    return [".md", ".d2"].includes(extname(path)) ? web.index(reply) : web.sendFile(reply, path);
+    const drawn = !("raw" in req.query) && ([".md", ".d2"].includes(extname(path)) || customeditors.editorFor(basename(path)));
+    return drawn ? web.index(reply) : web.sendFile(reply, path);
   });
+
+  app.get("/api/editors/:slug/:name", async (req: Req, reply) => {
+    const path = pages.issueFile(req.params.slug, req.params.name);
+    const editor = path ? await customeditors.open(path) : null;
+    if (!editor) throw new HttpError(404, "Not Found");
+    reply.header("cache-control", "no-store").header("x-frame-options", "SAMEORIGIN");
+    if (!editor.scripts) reply.header("content-security-policy", "script-src 'none'");
+    return reply.type("text/html; charset=utf-8").send(editor.html);
+  });
+  app.get("/api/webviews/:id", {
+    websocket: true,
+    preValidation: async (req, reply) => {
+      if (!fromDesk(req)) await reply.code(403).send();
+    },
+  }, (socket, req) => customeditors.connect(socket, (req.params as { id: string }).id));
 
   // A screenshot of the issue's screens/ folder, before or after a UI change.
   app.get("/issue/:slug/screens/:name", async (req: Req, reply) => {

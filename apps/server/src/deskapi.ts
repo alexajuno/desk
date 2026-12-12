@@ -7,3 +7,4 @@ export {
   Disposable, EventEmitter, ExtensionMode, McpHttpServerDefinition, McpStdioServerDefinition, QuickPickItemKind, StatusBarAlignment, StatusBarItem, ThemeColor, Uri,
   type Event, type ExtensionContext, type McpServerDefinition, type McpServerDefinitionProvider, type Memento, type QuickPickItem,
 } from "./extensions.ts";
+export { type CancellationToken, type CustomTextEditorProvider, type TextDocument, type Webview, type WebviewPanel } from "./customeditors.ts";
