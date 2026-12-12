@@ -8,7 +8,6 @@ const MIC_TITLE = {
   listening: "Mute",
   muted: "Unmute",
   working: "Talk now",
-  speaking: "Interrupt",
 } as const;
 
 export const VoiceFoot = observer(function VoiceFoot({ s, runs }: { s: LiveSession; runs: ReactNode }) {
@@ -19,7 +18,7 @@ export const VoiceFoot = observer(function VoiceFoot({ s, runs }: { s: LiveSessi
       <div className="voice-glow" />
       <div className="voice-line">
         {phase === "listening" && voice.heard ? <span className="voice-heard">{voice.heard}</span>
-          : phase === "working" || phase === "speaking" ? <span className="voice-spark">{VOICE.spark}</span>
+          : phase === "working" ? <span className="voice-spark">{VOICE.spark}</span>
           : null}
       </div>
       <button type="button" className="voice-mic" title={MIC_TITLE[phase]} aria-pressed={phase === "muted"} onClick={() => voice.tap()}>
