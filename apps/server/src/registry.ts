@@ -105,7 +105,7 @@ function configOf(s: Server): { config: claudemcp.McpServer | null; why: string 
 function entry(source: "desk" | "mcp", l: Listed, owned: Map<string, string>) {
   const s = l.server, mine = ours(l);
   const remote = s.remotes?.[0], p = s.packages?.[0];
-  const { config, why } = source === "desk" ? { config: null, why: null } : configOf(s);
+  const { config, why } = mine?.extension ? { config: null, why: null } : configOf(s);
   return {
     source, name: s.name, title: s.title || s.name, description: s.description ?? "", version: s.version,
     extension: mine?.extension ?? null, official: mine?.official === true,
@@ -151,6 +151,7 @@ export async function search(q: string) {
     const pages = await Promise.all(variants(query).map((v) => official(`/servers?${new URLSearchParams({ search: v, version: "latest", limit: "30" })}`) as Promise<{ servers?: Listed[] }>));
     const seen = new Map<string, Listed>();
     for (const l of pages.flatMap((p) => p.servers ?? [])) if (!seen.has(l.server.name) && status(l) !== "deleted") seen.set(l.server.name, l);
+    for (const d of desk) seen.delete(d.name);
     const found = [...seen.values()].map((l, n) => ({ l, n, r: rank(l.server, query) })).sort((a, b) => b.r - a.r || a.n - b.n);
     return { desk, mcp: found.slice(0, 30).map(({ l }) => entry("mcp", l, owned)), error: null };
   } catch (error) {
@@ -178,7 +179,7 @@ function nameFor(e: Entry, taken: Record<string, unknown>) {
 
 export async function install(name: string) {
   const e = await one(name);
-  if (e.source === "desk") throw new HttpError(409, `${e.title} comes with desk as an extension: switch it on instead.`);
+  if (e.extension) throw new HttpError(409, `${e.title} comes with desk as an extension: switch it on instead.`);
   if (e.installed) return e;
   if (!e.config) throw new HttpError(409, e.why ?? `desk cannot install ${e.title}.`);
   await claudemcp.put(nameFor(e, claudemcp.servers()), e.config, OWNER + e.name);
@@ -200,28 +201,72 @@ function where(raw: Record<string, unknown>) {
   return [tilde(String(raw.command ?? "")), lead].filter(Boolean).join(" ");
 }
 
+const typed = (raw: Record<string, unknown>) => ({ ...raw, type: typeof raw.type === "string" ? raw.type : raw.url ? "http" : "stdio" }) as claudemcp.McpServer;
+
 export async function claudes() {
   const owned = await claudemcp.owners();
-  const servers = Object.entries(claudemcp.servers()).map(([name, value]) => {
-    const raw = (value ?? {}) as Record<string, unknown>, owner = owned.get(name) ?? null;
+  const servers = await Promise.all(Object.entries(claudemcp.servers()).map(async ([name, value]) => {
+    const raw = (value ?? {}) as Record<string, unknown>, owner = owned.get(name) ?? null, server = typed(raw);
     return {
-      name, type: typeof raw.type === "string" ? raw.type : raw.url ? "http" : "stdio", where: where(raw),
+      name, type: server.type, where: where(raw),
       by: owner === null ? "hand" : owner.startsWith(OWNER) ? "registry" : "extension",
       registry: owner?.startsWith(OWNER) ? owner.slice(OWNER.length) : null,
       extension: owner !== null && !owner.startsWith(OWNER) ? owner : null,
+      auth: await claudemcp.auth(name, server),
     };
-  });
-  return { file: claudemcp.SHOWN, servers };
+  }));
+  return { file: claudemcp.SHOWN, credentials: claudemcp.CREDENTIALS_SHOWN, servers };
 }
 
-export async function toolsOf(name: string) {
-  const raw = claudemcp.servers()[name] as claudemcp.McpServer | undefined;
+function configured(name: string) {
+  const raw = claudemcp.servers()[name] as Record<string, unknown> | undefined;
   if (!raw) throw new HttpError(404, `Claude Code has no MCP server named ${name}.`);
+  return typed(raw);
+}
+
+const listed = async (name: string, server: claudemcp.McpServer) => ({ tools: await claudemcp.tools(claudemcp.withGrant(name, server)) });
+const unauthorized = (error: unknown) => (error as { code?: unknown }).code === 401;
+
+export async function toolsOf(name: string) {
+  const server = configured(name);
   try {
-    return { tools: await claudemcp.tools({ ...raw, type: raw.type ?? ("url" in raw ? "http" : "stdio") } as claudemcp.McpServer) };
+    return await listed(name, server);
   } catch (error) {
+    if (!unauthorized(error) || !claudemcp.hasGrant(name, server)) return { error: claudemcp.failed(error) };
+  }
+  try {
+    await claudemcp.check(name);
+    return await listed(name, server);
+  } catch (error) {
+    if (unauthorized(error)) return { error: "Claude Code's sign-in did not let desk list its tools: Disconnect, then Connect again." };
     return { error: claudemcp.failed(error) };
   }
+}
+
+export async function signIn(name: string) {
+  if (configured(name).type === "stdio") throw new HttpError(409, `${name} runs on this machine, so it has no sign-in.`);
+  try {
+    return { url: await claudemcp.signIn(name) };
+  } catch (error) {
+    throw new HttpError(409, `Claude Code did not start the sign-in: ${(error as Error).message}`);
+  }
+}
+
+export async function signedIn(name: string) {
+  const done = claudemcp.signingIn(name);
+  if (!done) throw new HttpError(404, `No sign-in to ${name} is waiting.`);
+  try {
+    await done;
+  } catch (error) {
+    throw new HttpError(409, (error as Error).message);
+  }
+  return claudes();
+}
+
+export async function signOut(name: string) {
+  configured(name);
+  await claudemcp.signOut(name);
+  return claudes();
 }
 
 export async function uninstall(name: string) {

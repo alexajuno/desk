@@ -32,7 +32,293 @@
         ]
       },
       "_meta": { "dev.desk": { "extension": "drawio", "official": true } }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "com.atlassian/mcp",
+        "title": "Atlassian",
+        "description": "Jira and Confluence, through Atlassian's Rovo MCP",
+        "version": "1.0.0",
+        "websiteUrl": "https://www.atlassian.com",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.atlassian.com/v1/mcp" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "com.attio/mcp",
+        "title": "Attio",
+        "description": "Your Attio CRM: records, lists and notes",
+        "version": "1.0.0",
+        "websiteUrl": "https://attio.com",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.attio.com/mcp" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "com.betterstack/mcp",
+        "title": "Better Stack",
+        "description": "Better Stack's monitors, incidents and logs",
+        "version": "1.0.0",
+        "websiteUrl": "https://betterstack.com",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.betterstack.com" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "com.figma.mcp/mcp",
+        "title": "Figma",
+        "description": "Figma's designs, as context for code",
+        "version": "1.0.3",
+        "websiteUrl": "https://www.figma.com",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.figma.com/mcp" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "ai.fireflies/fireflies",
+        "title": "Fireflies.ai",
+        "description": "Fireflies' meeting transcripts and summaries",
+        "version": "1.2.2",
+        "websiteUrl": "https://fireflies.ai",
+        "remotes": [{ "type": "streamable-http", "url": "https://api.fireflies.ai/mcp" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "ai.granola/mcp",
+        "title": "Granola",
+        "description": "Granola's meeting notes",
+        "version": "1.0.0",
+        "websiteUrl": "https://www.granola.ai",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.granola.ai/mcp" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "tech.hex/mcp",
+        "title": "Hex",
+        "description": "Hex's projects and data",
+        "version": "1.0.0",
+        "websiteUrl": "https://hex.tech",
+        "remotes": [{ "type": "streamable-http", "url": "https://app.hex.tech/mcp" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "com.hubspot/mcp",
+        "title": "HubSpot",
+        "description": "Your HubSpot CRM",
+        "version": "1.0.0",
+        "websiteUrl": "https://www.hubspot.com",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.hubspot.com/" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "io.incident/mcp",
+        "title": "incident.io",
+        "description": "incident.io's incidents and on-call",
+        "version": "1.0.0",
+        "websiteUrl": "https://incident.io",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.incident.io/mcp" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "com.intercom/mcp",
+        "title": "Intercom",
+        "description": "Intercom's conversations and contacts",
+        "version": "1.0.0",
+        "websiteUrl": "https://www.intercom.com",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.intercom.com/mcp" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "dev.jam/jam",
+        "title": "Jam",
+        "description": "Jam's bug reports, with their logs and recordings",
+        "version": "1.36.3",
+        "websiteUrl": "https://jam.dev",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.jam.dev/mcp" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "app.linear/linear",
+        "title": "Linear",
+        "description": "Linear's issues, projects and comments",
+        "version": "1.0.2",
+        "websiteUrl": "https://linear.app",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.linear.app/mcp" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "com.notion/mcp",
+        "title": "Notion",
+        "description": "Notion's pages and databases",
+        "version": "1.2.0",
+        "websiteUrl": "https://www.notion.com",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.notion.com/mcp" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "ai.otter/mcp",
+        "title": "Otter.ai",
+        "description": "Otter's meeting transcripts",
+        "version": "1.0.0",
+        "websiteUrl": "https://otter.ai",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.otter.ai/mcp" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "design.paper/mcp",
+        "title": "Paper",
+        "description": "Paper's design files",
+        "version": "1.0.0",
+        "websiteUrl": "https://paper.design",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.paper.design" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "com.posthog/mcp",
+        "title": "PostHog",
+        "description": "PostHog's analytics, flags and errors",
+        "version": "1.0.0",
+        "websiteUrl": "https://posthog.com",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.posthog.com/mcp" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "com.usepylon/mcp",
+        "title": "Pylon",
+        "description": "Pylon's support issues",
+        "version": "1.0.0",
+        "websiteUrl": "https://www.usepylon.com",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.usepylon.com" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "com.rootly/mcp",
+        "title": "Rootly",
+        "description": "Rootly's incidents and on-call",
+        "version": "1.0.0",
+        "websiteUrl": "https://rootly.com",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.rootly.com/mcp" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "io.sanity.www/mcp",
+        "title": "Sanity",
+        "description": "Sanity's content and schemas",
+        "version": "2.49.0",
+        "websiteUrl": "https://www.sanity.io",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.sanity.io" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "io.github.getsentry/sentry-mcp",
+        "title": "Sentry",
+        "description": "Sentry's errors and performance issues",
+        "version": "4.8.0",
+        "websiteUrl": "https://sentry.io",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.sentry.dev/mcp" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "com.slack/mcp",
+        "title": "Slack",
+        "description": "Your Slack messages and channels",
+        "version": "1.0.0",
+        "websiteUrl": "https://slack.com",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.slack.com/mcp" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "com.stripe/mcp",
+        "title": "Stripe",
+        "description": "Stripe's payments, customers and docs",
+        "version": "0.2.4",
+        "websiteUrl": "https://stripe.com",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.stripe.com" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "com.supabase/mcp",
+        "title": "Supabase",
+        "description": "Supabase's projects, databases and docs",
+        "version": "0.21.0",
+        "websiteUrl": "https://supabase.com",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.supabase.com/mcp" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "com.vercel/vercel-mcp",
+        "title": "Vercel",
+        "description": "Vercel's projects, deployments and logs",
+        "version": "0.0.3",
+        "websiteUrl": "https://vercel.com",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.vercel.com" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "com.zapier/mcp",
+        "title": "Zapier",
+        "description": "Zapier's actions in thousands of apps",
+        "version": "1.0.2",
+        "websiteUrl": "https://zapier.com",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.zapier.com/api/v1/connect" }]
+      }
+    },
+    {
+      "server": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        "name": "io.github.zoom/zoom-workspace",
+        "title": "Zoom",
+        "description": "Zoom's meetings and recordings",
+        "version": "1.0.3",
+        "websiteUrl": "https://zoom.us",
+        "remotes": [{ "type": "streamable-http", "url": "https://mcp.zoom.us/mcp/zoom/streamable" }]
+      }
     }
   ],
-  "metadata": { "count": 2 }
+  "metadata": { "count": 28 }
 }

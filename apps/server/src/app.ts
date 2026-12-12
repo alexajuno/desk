@@ -796,6 +796,15 @@ export async function create(): Promise<FastifyInstance> {
   });
   app.get("/api/claude/servers", async () => registry.claudes());
   app.get("/api/claude/servers/:name/tools", async (req: Req) => registry.toolsOf(req.params.name));
+  app.post("/api/claude/servers/:name/login", async (req: Req) => {
+    mustBeDesk(req);
+    return registry.signIn(req.params.name);
+  });
+  app.get("/api/claude/servers/:name/login", async (req: Req) => registry.signedIn(req.params.name));
+  app.delete("/api/claude/servers/:name/login", async (req: Req) => {
+    mustBeDesk(req);
+    return registry.signOut(req.params.name);
+  });
   app.delete("/api/claude/servers/:name", async (req: Req) => {
     mustBeDesk(req);
     return registry.uninstall(req.params.name);
