@@ -21,7 +21,7 @@ import { folderMenu } from "../issues/menus";
 import { toClipboard } from "../issues/actions";
 import { dock, type Layout, type Tab } from "../store/dock";
 import { issues } from "../store/issues";
-import { CHEVRON, GLYPH, ISSUES_ICON, StateIcon } from "../ui/icons";
+import { CHEVRON, GLYPH, ISSUES_ICON, StateIcon, VOICE } from "../ui/icons";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { CameCard } from "./Came";
@@ -42,6 +42,8 @@ import { EFFORTS, effortName, loadModels, tokens, type Runs as RunsShown } from 
 import { stopMate, useTeammates, type Teammates } from "./mates";
 import { Strip, type Part } from "./Strip";
 import { STOP_ICON } from "./Teammates";
+import { VoiceFoot, VoiceStart } from "./Voice";
+import { canTalk, voice } from "./voice";
 
 // The chat that takes the cursor: the one openSession opened. It takes it as it comes on screen, which a view transition
 // can make a frame or more after the address changes, or at once when it is there already (SessionView says where).
@@ -316,6 +318,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
         <div className="dock-scroll" ref={scrollRef} onScroll={onScroll} tabIndex={-1}>
           <div className="convo">
             {!s.loaded ? <p className="convo-empty">Connecting…</p>
+              : quiet(s) && voice.session === s ? <VoiceStart />
               : quiet(s) ? <p className="convo-empty">{m?.agent ? `Talk to ${m.agent}.`
                 : m?.chat && m.issue ? "This issue's chat. Write to carry the issue on: it starts from the issue's document."
                 : fresh(s) && s.agent ? "Just talk. Claude can look things up on the web, and does no work here."
@@ -338,7 +341,8 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
             {nav === "pill" && <NavPill view={scroller} marks={marks} />}
             {here && <LandsCard data={here} inInbox={!docked} />}
             {s.asks.map((a) => <AskCard key={a.id} s={s} ask={a} />)}
-            <Composer s={s} mates={teams ? mates : null} steps={planOn ? steps : []} live={s.working || Boolean(mates?.working)} />
+            {voice.session === s ? <VoiceFoot s={s} runs={<Runs s={s} />} />
+              : <Composer s={s} mates={teams ? mates : null} steps={planOn ? steps : []} live={s.working || Boolean(mates?.working)} />}
           </div>
         </div>
         {nav === "rail" && <ChatRail view={scroller} marks={marks} />}
@@ -1869,9 +1873,13 @@ const Composer = observer(function Composer({ s, mates, steps, live }: { s: Live
             <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><rect x="1" y="1" width="8" height="8" rx="1.5" /></svg>
           </button>
         )}
-        <button className="send" type="button" title={s.working ? "Queue  Enter\nSend now  Ctrl Enter" : "Send  Enter"} disabled={!text.trim() && !attached.length} onClick={() => void send()}>
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" /></svg>
-        </button>
+        {canTalk && !text.trim() && !attached.length ? (
+          <button className="send voice-btn" type="button" title="Voice mode" onClick={() => voice.start(s)}>{VOICE.wave}</button>
+        ) : (
+          <button className="send" type="button" title={s.working ? "Queue  Enter\nSend now  Ctrl Enter" : "Send  Enter"} disabled={!text.trim() && !attached.length} onClick={() => void send()}>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" /></svg>
+          </button>
+        )}
       </div>
     </div>
   );

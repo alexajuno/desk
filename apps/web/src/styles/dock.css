@@ -745,6 +745,37 @@ button.used { height: auto; padding: 0; border: 0; border-radius: 6px; backgroun
 .send:hover { background: var(--btn-primary-hover); }
 .send:disabled, .send:disabled:hover { background: var(--btn-primary); opacity: 0.35; }
 .stop { background: var(--btn-hover); color: var(--text-1); animation: dock-fade 0.15s ease; }
+.voice-foot { --voice-glow: var(--info); --voice-mix: 48%; position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 4px 24px 16px; }
+.voice-foot.working, .voice-foot.speaking { --voice-glow: var(--state-running); --voice-mix: 32%; }
+.voice-foot > :not(.voice-glow) { position: relative; z-index: 1; }
+.voice-glow { position: absolute; left: 0; right: 0; bottom: 0; z-index: 0; height: 240px; pointer-events: none;
+              background: radial-gradient(60% 100% at 50% 100%, color-mix(in srgb, var(--voice-glow) var(--voice-mix), transparent), transparent);
+              animation: voice-breathe 3s ease-in-out infinite; }
+.voice-foot.speaking .voice-glow { animation-duration: 1.2s; }
+.voice-foot.muted .voice-glow { animation: none; opacity: 0; }
+.voice-line { display: flex; align-items: center; justify-content: center; min-height: 24px; max-width: 760px; }
+.voice-heard { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-align: center;
+               font: 450 var(--font-size-lg)/24px var(--font); color: var(--text-3); }
+.voice-spark { display: inline-flex; color: var(--state-running); }
+.voice-spark .glyph { width: 24px; height: 24px; }
+.voice-foot.working .voice-spark { animation: voice-spin 2.4s linear infinite; }
+.voice-foot.speaking .voice-spark { animation: voice-pulse 0.9s ease-in-out infinite; }
+button.voice-mic { width: 52px; height: 52px; padding: 0; justify-content: center; border: 1px solid var(--border-2); border-radius: 50%;
+                   background: var(--bg-raised); color: var(--text-1); box-shadow: var(--shadow-pop); }
+button.voice-mic:hover { background: var(--bg-hover); }
+.voice-foot.muted button.voice-mic { background: var(--bg-active); color: var(--text-3); }
+.voice-mic .glyph { width: 22px; height: 22px; }
+.voice-row { display: grid; grid-template-columns: 36px 1fr 36px; align-items: center; justify-items: center; width: min(760px, 100%); }
+.voice-row .runs { padding: 0 12px; border-radius: 14px; background: var(--btn); box-shadow: 0 0 0 0.5px var(--ring-btn); color: var(--text-2); }
+button.voice-end { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 50%; background: var(--text-1); color: var(--bg-panel); }
+button.voice-end:hover { background: var(--text-2); }
+.voice-end .glyph { width: 18px; height: 18px; }
+.voice-start { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 28vh 12px 0; }
+.voice-start p { margin: 0; font: 500 var(--font-size-xl)/28px var(--font-title); color: var(--text-1); }
+@keyframes voice-breathe { 50% { opacity: 0.65; } }
+@keyframes voice-spin { to { transform: rotate(360deg); } }
+@keyframes voice-pulse { 50% { transform: scale(0.82); } }
+@media (prefers-reduced-motion: reduce) { .voice-glow, .voice-spark { animation: none !important; } }
 .attached { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .thumb { position: relative; width: 56px; height: 56px; overflow: hidden; border-radius: 8px; border: 1px solid var(--border-2); animation: dock-rise 0.15s ease; }
 .thumb img { width: 100%; height: 100%; object-fit: cover; }

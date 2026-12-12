@@ -89,6 +89,18 @@ const glyph = (path: ReactNode) => (
   <svg className="glyph" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">{path}</svg>
 );
 
+const lucide = (path: ReactNode) => (
+  <svg className="glyph" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{path}</svg>
+);
+
+export const VOICE = {
+  mic: lucide(<><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><path d="M12 19v3" /></>),
+  micOff: lucide(<><path d="M2 2l20 20" /><path d="M18.89 13.23A7 7 0 0 0 19 12v-2" /><path d="M5 10v2a7 7 0 0 0 12 5" /><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33" /><path d="M9 9v3a3 3 0 0 0 5.12 2.12" /><path d="M12 19v3" /></>),
+  close: lucide(<><path d="M18 6 6 18" /><path d="m6 6 12 12" /></>),
+  wave: lucide(<path d="M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3" />),
+  spark: lucide(<path strokeWidth="2.2" d="M14.20 12.00L22.50 12.00M13.91 13.10L18.50 15.75M13.10 13.91L17.25 21.09M12.00 14.20L12.00 19.50M10.90 13.91L6.75 21.09M10.09 13.10L5.50 15.75M9.80 12.00L1.50 12.00M10.09 10.90L5.50 8.25M10.90 10.09L6.75 2.91M12.00 9.80L12.00 4.50M13.10 10.09L17.25 2.91M13.91 10.90L18.50 8.25" />),
+};
+
 export const GLYPH = {
   // Linear's own, from linear.app's icon sprite on 20 Oct: Calendar, the start and target date chips', Chat, and the
   // Link on an issue's Copy issue URL; the Branch on its Copy branch name, from OE-705 on 28 Oct; the Label on its
