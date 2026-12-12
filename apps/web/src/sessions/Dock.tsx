@@ -21,7 +21,7 @@ import { folderMenu } from "../issues/menus";
 import { toClipboard } from "../issues/actions";
 import { dock, type Layout, type Tab } from "../store/dock";
 import { issues } from "../store/issues";
-import { CHEVRON, GLYPH, ISSUES_ICON, StateIcon, VOICE } from "../ui/icons";
+import { CHEVRON, GLYPH, ISSUES_ICON, StateIcon } from "../ui/icons";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { CameCard } from "./Came";
@@ -1873,13 +1873,9 @@ const Composer = observer(function Composer({ s, mates, steps, live }: { s: Live
             <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><rect x="1" y="1" width="8" height="8" rx="1.5" /></svg>
           </button>
         )}
-        {canTalk && !text.trim() && !attached.length ? (
-          <button className="send voice-btn" type="button" title="Voice mode" onClick={() => voice.start(s)}>{VOICE.wave}</button>
-        ) : (
-          <button className="send" type="button" title={s.working ? "Queue  Enter\nSend now  Ctrl Enter" : "Send  Enter"} disabled={!text.trim() && !attached.length} onClick={() => void send()}>
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" /></svg>
-          </button>
-        )}
+        {canTalk && <button className="voice-btn" type="button" title="Voice mode" aria-label="Voice mode" onClick={() => voice.start(s)}>{GLYPH.mic}</button>}
+        <button className="send" type="button" title={s.working ? "Queue  Enter\nSend now  Ctrl Enter" : "Send  Enter"} aria-label="Send"
+          disabled={!text.trim() && !attached.length} onClick={() => void send()}>{GLYPH.send}</button>
       </div>
     </div>
   );
@@ -1916,7 +1912,7 @@ function useChats() {
 const ModeSwitch = observer(function ModeSwitch({ s }: { s: LiveSession }) {
   return (
     <div className="mode-switch" role="radiogroup" aria-label="Mode">
-      {([["Work", null, GLYPH.work], ["Chat", CHAT, GLYPH.chat]] as const).map(([name, agent, icon]) => (
+      {([["Code", null, GLYPH.code], ["Chat", CHAT, GLYPH.chatLine]] as const).map(([name, agent, icon]) => (
         <button key={name} type="button" role="radio" aria-checked={s.agent === agent} aria-label={name} className={s.agent === agent ? "on" : ""}
           title={`${name}  Shift Tab`} onClick={() => { talkTo(s, agent); requestAnimationFrame(focusComposer); }}>{icon}</button>
       ))}

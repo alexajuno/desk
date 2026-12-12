@@ -736,19 +736,30 @@ button.used { height: auto; padding: 0; border: 0; border-radius: 6px; backgroun
 .menu .context-legend li { min-width: 0; gap: 6px; height: 28px; cursor: default; color: var(--text-2); }
 .menu .context-legend li:hover { background: var(--bg-pop-on); }
 .context-usage { display: none; }
-.mode-switch { display: flex; flex: none; padding: 2px; border-radius: 8px; background: var(--bg-hover); }
-.mode-switch button { width: 28px; height: 24px; padding: 0; justify-content: center; border: 0; border-radius: 6px; background: none; color: var(--text-3); }
-.mode-switch button:hover { color: var(--text-1); }
-.mode-switch button.on { background: var(--bg-card); color: var(--text-1); }
+/* Linear's Workbench Chat and Code toggle, measured on linear.app on 12 Dec in dark and light: round 24px tabs 3px
+   apart on no tray, the current one a raised pill with a ring and Linear's panel shadow, 14px icons. desk keeps them
+   icons only, with the name in the tooltip. */
+.mode-switch { display: flex; flex: none; gap: 3px; }
+.mode-switch button { width: 28px; height: 24px; padding: 0; justify-content: center; border: 0; border-radius: 9999px; background: none; color: var(--text-3); }
+.mode-switch button .glyph { width: 14px; height: 14px; }
+.mode-switch button:hover { background: var(--btn-ghost-hover); color: var(--text-2); }
+.mode-switch button.on { background: var(--bg-card); color: var(--text-2); box-shadow: 0 0 0 0.5px var(--ring-btn), var(--shadow-panel); }
 :root[data-theme=dark] .mode-switch button.on { background: var(--bg-active); }
 .start-in .glyph, .stashed .glyph { width: 14px; height: 14px; }
 .start-in, .stashed { flex: 0 1 auto; min-width: 0; }
 .start-in > span, .stashed > span { overflow: hidden; text-overflow: ellipsis; }
 .stashed { max-width: 240px; } /* the stash's first line, which Ctrl S brings back */
-.send, .stop { flex: none; width: 28px; padding: 0; justify-content: center; border-radius: 50%; }
-.send { background: var(--btn-primary); color: var(--btn-primary-text); }
-.send:hover { background: var(--btn-primary-hover); }
-.send:disabled, .send:disabled:hover { background: var(--btn-primary); opacity: 0.35; }
+/* Linear's composer foot, measured on its Workbench on 12 Dec: Dictate a quiet round button, the send a raised one,
+   both grey with 14px icons, and the send kept at full strength while there is nothing to send. */
+.send, .stop, .voice-btn { flex: none; width: 28px; padding: 0; justify-content: center; border-radius: 50%; }
+.send .glyph, .voice-btn .glyph { width: 14px; height: 14px; }
+.send { background: var(--btn); color: var(--text-3); box-shadow: 0 0 0 0.5px var(--ring-btn), var(--shadow-panel); }
+.send:hover { background: var(--btn-hover); color: var(--text-2); box-shadow: 0 0 0 0.5px var(--ring-btn-hover), var(--shadow-panel); }
+.send:disabled { cursor: default; }
+.send:disabled:hover { background: var(--btn); color: var(--text-3); box-shadow: 0 0 0 0.5px var(--ring-btn), var(--shadow-panel); }
+.voice-btn { background: none; color: var(--text-3); }
+.voice-btn:hover { background: var(--btn-ghost-hover); color: var(--text-1); }
+.composer-foot .attach { border-radius: 50%; }
 .stop { background: var(--btn-hover); color: var(--text-1); animation: dock-fade 0.15s ease; }
 .voice-foot { --voice-glow: var(--info); --voice-mix: 48%; position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 4px 24px 16px; }
 .voice-foot.working { --voice-glow: var(--state-running); --voice-mix: 32%; }
