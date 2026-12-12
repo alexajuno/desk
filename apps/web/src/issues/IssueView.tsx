@@ -5,6 +5,7 @@
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import { post, said } from "../api/http";
 import { go, Go } from "../app/nav";
 import { Threads } from "./Threads";
@@ -27,6 +28,7 @@ import { Tree } from "./Tree";
 import { Description } from "../editor/Description";
 
 export interface Screen { key: string; before: string | null; after: string | null }
+interface Artifact { name: string; editor: string; mtime: number }
 
 export interface StepButton {
   label: string;
@@ -44,6 +46,7 @@ export interface IssuePageData {
   kids: TreeRow[];
   progress: [number, number];
   screens: Screen[]; // the screens a UI change touched, from the issue's screens/ folder
+  artifacts: Artifact[];
   plan: string; // the Plan, as Markdown, or ""
   plan_card: [string, string] | null; // the Plan drawn, above its "### Details" and under it, as its chat shows it
   context_html: string; // the Context drawn, which its chat opens on, folded
@@ -161,6 +164,12 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
               <div className="sec-body"><Screens slug={p.slug} screens={data.screens} /></div>
             </section>
           )}
+          {data.artifacts.length > 0 && (
+            <section className="sec" data-sec="artifacts">
+              <div className="section-label sec-head"><Fold />Artifacts</div>
+              <div className="sec-body"><Artifacts slug={p.slug} artifacts={data.artifacts} /></div>
+            </section>
+          )}
           {/* The issue's one document: its Context, then its Plan, which its session writes through the API, and an
               older issue's Result. Then the
               sub-issues, which the agent files, so the section shows only once there is one (Add sub-issue is in the ⋯
@@ -184,6 +193,22 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
     </>
   );
 });
+
+function Artifacts({ slug, artifacts }: { slug: string; artifacts: Artifact[] }) {
+  return (
+    <div className="screens">
+      {artifacts.map((a) => {
+        const href = `/issue/${slug}/f/${encodeURIComponent(a.name)}`;
+        return (
+          <Link className="screen-shot" to={href} key={a.name}>
+            <span className="screen-label">{a.name}</span>
+            <img src={`${href}?raw&v=${a.mtime}`} alt={a.name} />
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
 
 // Each screen a UI change touched, its before beside its after; a screen with only an after is new, with only a before
 // removed, and shows alone. Each opens full size in a tab.

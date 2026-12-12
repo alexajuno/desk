@@ -679,6 +679,7 @@ a.nav-label { text-decoration: none; } a.nav-label:hover, a.nav-label.here { col
 .bar a.crumb { flex-shrink: 0; max-width: 35%; }
 .crumb-id { margin-right: 6px; }
 .scroll { flex: 1; overflow: auto; }
+.editor-frame { flex: 1; width: 100%; min-height: 0; border: 0; }
 .page { padding: 12px 8px 120px; }
 
 /* list: group headers and 44px rows, as Linear's list view */

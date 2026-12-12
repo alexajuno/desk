@@ -10,12 +10,10 @@ import { Bar } from "../frame/Bar";
 import { issues } from "../store/issues";
 import { showFolded, unfoldTo } from "../ui/folds";
 
-interface FileData {
+type FileData = {
   issue: { slug: string; title: string };
   name: string;
-  body: string;
-  toc: string;
-}
+} & ({ editor: { viewType: string; displayName: string } } | { editor?: undefined; body: string; toc: string });
 
 function ReadToggle() {
   const [on, setOn] = useState(() => document.documentElement.classList.contains("read-mode"));
@@ -38,7 +36,7 @@ export const FilePage = observer(function FilePage() {
   const { data, error } = usePage<FileData>(`/api/page/file/${slug}/${encodeURIComponent(name)}`, issues.files.get(slug) ?? 0);
   useEffect(() => { if (data) document.title = `${data.name} · ${data.issue.title} · desk`; }, [data]);
   useLayoutEffect(() => {
-    if (!data) return;
+    if (!data || data.editor) return;
     showFolded();
     if (location.hash) {
       const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
@@ -49,16 +47,20 @@ export const FilePage = observer(function FilePage() {
   return (
     <>
       <Bar crumb={<><Go to="/issues">Issues</Go><span className="sep">›</span><Go to={`/issue/${slug}`}>{data?.issue.title}</Go><span className="sep">›</span><span>{name}</span></>}
-        tools={<ReadToggle />} />
-      <div className="scroll">
-        {error && !data && <p className="muted" style={{ padding: 24 }}>{error}</p>}
-        {data && (
-          <>
-            {data.toc.includes("<li>") && <aside className="onpage" dangerouslySetInnerHTML={{ __html: `<div class="onpage-label">On this page</div>${data.toc}` }} />}
-            <div className="doc" dangerouslySetInnerHTML={{ __html: data.body }} />
-          </>
-        )}
-      </div>
+        tools={data?.editor ? null : <ReadToggle />} />
+      {data?.editor ? (
+        <iframe className="editor-frame" title={data.name} src={`/api/editors/${data.issue.slug}/${encodeURIComponent(data.name)}`} />
+      ) : (
+        <div className="scroll">
+          {error && !data && <p className="muted" style={{ padding: 24 }}>{error}</p>}
+          {data && (
+            <>
+              {data.toc.includes("<li>") && <aside className="onpage" dangerouslySetInnerHTML={{ __html: `<div class="onpage-label">On this page</div>${data.toc}` }} />}
+              <div className="doc" dangerouslySetInnerHTML={{ __html: data.body }} />
+            </>
+          )}
+        </div>
+      )}
     </>
   );
 });
