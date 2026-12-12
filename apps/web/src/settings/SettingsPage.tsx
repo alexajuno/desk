@@ -1,7 +1,7 @@
 // Settings, as Linear's (linear.app/<workspace>/settings, measured 17 Oct): its own sidebar in place of the app's, with
 // Back to app and a list of pages, and each page a 640px column of cards, one row per setting. desk keeps what it
 // has a setting for: Preferences (the theme, how an issue's steps card starts, whether the stash comes back on the next
-// message, and how many test desks sessions may run at once) and Workflows & automations (the two auto-close toggles). The server's settings are settings.ts. Linear keeps the auto-close toggles under each team; desk
+// message) and Workflows & automations (the two auto-close toggles). The server's settings are settings.ts. Linear keeps the auto-close toggles under each team; desk
 // has no teams, so they are desk's.
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -10,7 +10,7 @@ import { usePage } from "../api/page";
 import { reason } from "../api/http";
 import { deskPath, Go } from "../app/nav";
 import { Bar } from "../frame/Bar";
-import { look, PALETTES, patchSettings, setPalette, setTheme, SLOTS, THEMES } from "./choices";
+import { look, PALETTES, patchSettings, setPalette, setTheme, THEMES } from "./choices";
 import { useEditorKeys } from "../issues/IssueView";
 import { ui } from "../store/ui";
 import { GLYPH } from "../ui/icons";
@@ -21,7 +21,6 @@ interface Settings {
   sub_issue_auto_close: boolean;
   parent_auto_close: boolean;
   stash_back_on_send: boolean;
-  test_slots: number;
   command_details: boolean;
 }
 
@@ -38,8 +37,6 @@ export const SETTINGS = [
   { page: "preferences", section: "Interface and theme", id: "palette", title: "Palette", about: "Linear's colours, or your own Paper and oneui, JetBrains' Islands, or Noel's Christmas" },
   { page: "preferences", section: "Composer", id: "stash_back_on_send", title: "Bring the stash back on send",
     about: "What Ctrl S put away comes back into the box as soon as you send the next message, as in Claude Code. Off, it waits for Ctrl S" },
-  { page: "preferences", section: "Sessions", id: "test_slots", title: "Test desks at once",
-    about: "How many sessions may test a branch at once, each on its own copy of your data, while more than 4 GB of memory is free" },
   { page: "preferences", section: "Sessions", id: "command_details", title: "Show command details",
     about: "A chat opens the steps its agent took, with each command and what it printed. Off, they fold to one line, such as “Ran 2 commands”, until you click it" },
   { page: "workflow", section: "Auto-close automations", id: "parent_auto_close", title: "Auto-close parent issues",
@@ -156,15 +153,6 @@ function Sessions() {
   if (!shown) return null;
   return (
     <Section title="Sessions">
-      <Row id="test_slots">
-        <button id="test_slots" type="button" className="set-pick" onClick={(e) => {
-          if (toggled(e.currentTarget)) return;
-          openMenu({ anchor: e.currentTarget, items: () => SLOTS.map((n) => ({ label: String(n), current: n === shown.test_slots, run: () => change({ test_slots: n }) })) });
-        }}>
-          {shown.test_slots}
-          {CHEVRON_DOWN}
-        </button>
-      </Row>
       <Row id="command_details">
         <Switch id="command_details" on={shown.command_details} change={(on) => change({ command_details: on })} />
       </Row>

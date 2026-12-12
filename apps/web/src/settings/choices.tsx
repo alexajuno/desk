@@ -9,7 +9,6 @@ import { toast } from "../ui/toast";
 
 export const THEMES: [string, string][] = [["system", "System preference"], ["light", "Light"], ["dark", "Dark"]];
 export const PALETTES: [string, string][] = [["linear", "Linear"], ["paper", "Paper"], ["oneui", "oneui"], ["jetbrains", "JetBrains"], ["noel", "Noel"]];
-export const SLOTS = [1, 2, 3, 4];
 
 export const look = observable({
   theme: ["light", "dark"].includes(localStorage.theme) ? (localStorage.theme as string) : "system",
@@ -56,7 +55,6 @@ async function choicesOf(id: string): Promise<Choice[]> {
   const choice = (value: string | number | boolean, label: string): Choice =>
     ({ label, current: value === now[id], run: () => void save({ [id]: value }) });
   if (typeof now[id] === "boolean") return [choice(true, "On"), choice(false, "Off")];
-  if (id === "test_slots") return SLOTS.map((n) => choice(n, String(n)));
   return [];
 }
 

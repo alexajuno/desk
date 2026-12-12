@@ -11,7 +11,6 @@
 //     parent_auto_close      the last open sub-issue closed closes its parent
 //     stash_back_on_send     what Ctrl S put away comes back into the composer as the next message is entered, as
 //                            Claude Code's stash does; off, it waits in its chip for Ctrl S
-//     test_slots             how many test desks run at once (pool.ts), from 1 to 4
 //     command_details        whether the chat opens the fold of an agent's steps, its commands and what they printed;
 //                            off, a fold shows its one line ("Ran 2 commands") until clicked
 //
@@ -32,26 +31,23 @@ export interface Settings {
   sub_issue_auto_close: boolean;
   parent_auto_close: boolean;
   stash_back_on_send: boolean;
-  test_slots: number;
   command_details: boolean;
 }
 
 // Sub-issue auto-close is on from the start, as the user asked for it (17 Oct); Parent auto-close is off, Linear's default.
 // The steps card starts collapsed, as
-// the user asked with the setting ("set it to collapse by default", 1 Nov). One test desk runs at a time, as the user
-// asked ("my machine's resource likely won't be able to handle that... likely just start at one", 2 Nov). The stash comes
+// the user asked with the setting ("set it to collapse by default", 1 Nov).
+// The stash comes
 // back on the next message, as Claude Code's does ("mirror claude's stash msg", 4 Nov). The chat shows its steps' commands open, as it
 // always did (20 Oct); the setting is for hiding them ("a config in desk's chat to show/not show detail of commands", 9 Nov).
 export const DEFAULTS: Settings = {
   sub_issue_auto_close: true, parent_auto_close: false,
-  stash_back_on_send: true, test_slots: 1, command_details: true,
+  stash_back_on_send: true, command_details: true,
 };
-export const MAX_SLOTS = 4;
 
 // Why the value is no good for the setting, or "" when it is.
 function wrong(name: keyof Settings, value: unknown): string {
-  if (typeof DEFAULTS[name] === "boolean") return typeof value === "boolean" ? "" : `${name} must be true or false.`;
-  return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MAX_SLOTS ? "" : `test_slots must be a whole number from 1 to ${MAX_SLOTS}.`;
+  return typeof value === "boolean" ? "" : `${name} must be true or false.`;
 }
 
 const known = (name: string): name is keyof Settings => name in DEFAULTS;
@@ -60,7 +56,7 @@ const known = (name: string): name is keyof Settings => name in DEFAULTS;
 const FILE_NAMES: Record<keyof Settings, string> = {
   command_details: "chat.commandDetails",
   stash_back_on_send: "composer.stashBackOnSend", sub_issue_auto_close: "issues.subIssueAutoClose",
-  parent_auto_close: "issues.parentAutoClose", test_slots: "tests.slots",
+  parent_auto_close: "issues.parentAutoClose",
 };
 
 // The user's file, as VS Code's sits in ~/.config/Code/User; a test desk keeps its own in its copy of the data, which
