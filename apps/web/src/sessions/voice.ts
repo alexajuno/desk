@@ -19,7 +19,7 @@ const Recognizer = found.SpeechRecognition ?? found.webkitSpeechRecognition;
 
 export const canTalk = Boolean(Recognizer);
 
-const PAUSE = 1300;
+const PAUSE = 3000;
 const RETRY = 300;
 const GIVE_UP = 5;
 
