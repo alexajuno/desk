@@ -33,7 +33,7 @@ export const dumpOf = (port: number) => join(dataOf(port), ".db", "copy.sqlite")
 const unitOf = (port: number) => `desk-test-${port}`;
 const snapshotOf = (session: string) => join(REPO, ".claude", "worktrees", `test-${session.slice(0, 8)}`);
 
-const WAKE = "A test desk is yours: desk runs {code} on http://127.0.0.1:{port}, on a fresh copy of the user’s data. Wait until http://127.0.0.1:{port}/version answers (its log: `journalctl --user -u desk-test-{port}`), then carry on where you stopped: test the path you changed there and screenshot it. Give it back once you have your screenshots: `curl -s -X DELETE http://127.0.0.1:{desk}/api/sessions/{session}/test`. desk takes it back on its own once your turn and your teammates’ have ended.";
+const WAKE = "A test desk is yours on http://127.0.0.1:{port}: desk runs {code} there, on a fresh copy of the user’s data. Wait until http://127.0.0.1:{port}/version answers (its log: `journalctl --user -u desk-test-{port}`), then carry on where you stopped: test the path you changed there and screenshot it. Give it back once you have your screenshots: `curl -s -X DELETE http://127.0.0.1:{desk}/api/sessions/{session}/test`. desk takes it back on its own once your turn and your teammates’ have ended.";
 
 interface Test { session: string; folder: string; code: string; lease: string | null; port: number | null; asked: number; told: number | null }
 interface Lease { id: string; granted: number | null; why: string | null; high: number; max: number }
