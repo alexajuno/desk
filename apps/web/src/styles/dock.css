@@ -765,6 +765,7 @@ button.voice-mic:hover { background: var(--bg-hover); }
 .voice-mic .glyph { width: 22px; height: 22px; }
 .voice-row { display: grid; grid-template-columns: 36px 1fr 36px; align-items: center; justify-items: center; width: min(760px, 100%); }
 .voice-row .runs { padding: 0 12px; border-radius: 14px; background: var(--btn); box-shadow: 0 0 0 0.5px var(--ring-btn); color: var(--text-2); }
+.voice-row .voice-lang { padding: 0 8px; }
 button.voice-end { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 50%; background: var(--text-1); color: var(--bg-panel); }
 button.voice-end:hover { background: var(--text-2); }
 .voice-end .glyph { width: 18px; height: 18px; }

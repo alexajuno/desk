@@ -25,13 +25,17 @@ const GIVE_UP = 5;
 
 export type Phase = "listening" | "muted" | "working";
 
-const lang = () => navigator.language || "en-US";
+export type Lang = "en" | "vi";
+
+const tagFor = (l: Lang) => (l === "vi" ? "vi-VN" : navigator.language?.startsWith("en") ? navigator.language : "en-US");
+const firstLang = (): Lang => (localStorage.voiceLang ?? navigator.language ?? "").startsWith("vi") ? "vi" : "en";
 
 class Voice {
   session: LiveSession | null = null;
   muted = false;
   heard = "";
   hush = false;
+  lang: Lang = firstLang();
   sending = false;
   private said = "";
   private rec: Recognition | null = null;
@@ -41,8 +45,8 @@ class Voice {
 
   constructor() {
     makeObservable<Voice, "heardNow">(this, {
-      session: observableRef, muted: observable, heard: observable, hush: observable, sending: observable,
-      busy: computed, phase: computed, shouldListen: computed, start: action, stop: action, tap: action, heardNow: action,
+      session: observableRef, muted: observable, heard: observable, hush: observable, sending: observable, lang: observable,
+      busy: computed, phase: computed, shouldListen: computed, start: action, stop: action, tap: action, switchLang: action, heardNow: action,
     });
   }
 
@@ -93,6 +97,14 @@ class Voice {
     this.muted = !this.muted;
   }
 
+  switchLang() {
+    this.lang = this.lang === "vi" ? "en" : "vi";
+    localStorage.voiceLang = this.lang;
+    if (!this.rec) return;
+    this.listen(false);
+    this.listen(this.shouldListen);
+  }
+
   private listen(on: boolean) {
     if (on === Boolean(this.rec) || (on && !Recognizer)) return;
     if (!on) {
@@ -108,7 +120,7 @@ class Voice {
     this.rec = r;
     r.continuous = true;
     r.interimResults = true;
-    r.lang = lang();
+    r.lang = tagFor(this.lang);
     r.onresult = (e) => {
       let final = "", interim = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {

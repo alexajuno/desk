@@ -10,6 +10,11 @@ const MIC_TITLE = {
   working: "Talk now",
 } as const;
 
+const LANG_TITLE = {
+  en: "Listening in English. Switch to Vietnamese",
+  vi: "Listening in Vietnamese. Switch to English",
+} as const;
+
 export const VoiceFoot = observer(function VoiceFoot({ s, runs }: { s: LiveSession; runs: ReactNode }) {
   useEffect(() => () => { if (voice.session === s) voice.stop(); }, [s]);
   const phase = voice.phase;
@@ -25,7 +30,9 @@ export const VoiceFoot = observer(function VoiceFoot({ s, runs }: { s: LiveSessi
         {phase === "muted" ? VOICE.micOff : VOICE.mic}
       </button>
       <div className="voice-row">
-        <span />
+        <button type="button" className="runs voice-lang" title={LANG_TITLE[voice.lang]} onClick={() => voice.switchLang()}>
+          {voice.lang.toUpperCase()}
+        </button>
         {runs}
         <button type="button" className="voice-end" title="End voice mode" onClick={() => voice.stop()}>{VOICE.close}</button>
       </div>
