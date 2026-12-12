@@ -31,7 +31,7 @@ export const VoiceFoot = observer(function VoiceFoot({ s, runs }: { s: LiveSessi
       </button>
       <div className="voice-row">
         <button type="button" className="runs voice-lang" title={LANG_TITLE[voice.lang]} onClick={() => voice.switchLang()}>
-          {voice.lang.toUpperCase()}
+          {voice.lang}
         </button>
         {runs}
         <button type="button" className="voice-end" title="End voice mode" onClick={() => voice.stop()}>{VOICE.close}</button>
