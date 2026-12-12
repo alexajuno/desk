@@ -49,7 +49,7 @@ export const FilePage = observer(function FilePage() {
       <Bar crumb={<><Go to="/issues">Issues</Go><span className="sep">›</span><Go to={`/issue/${slug}`}>{data?.issue.title}</Go><span className="sep">›</span><span>{name}</span></>}
         tools={data?.editor ? null : <ReadToggle />} />
       {data?.editor ? (
-        <iframe className="editor-frame" title={data.name} src={`/api/editors/${data.issue.slug}/${encodeURIComponent(data.name)}`} />
+        <iframe className="editor-frame" aria-label={data.name} src={`/api/editors/${data.issue.slug}/${encodeURIComponent(data.name)}`} />
       ) : (
         <div className="scroll">
           {error && !data && <p className="muted" style={{ padding: 24 }}>{error}</p>}

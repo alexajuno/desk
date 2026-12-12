@@ -92,15 +92,18 @@ const page = (port: number) => `<!DOCTYPE html>
   const vscode = acquireVsCodeApi();
   const origin = "http://localhost:${port}";
   const dark = () => document.body.classList.contains("vscode-dark");
-  const frame = document.createElement("iframe");
-  let text = null, title = "", ready = false, loading = true, exporting = false, stale = false, shown = dark();
+  let frame = null, text = null, title = "", loading = true, exporting = false, stale = false, shown = dark();
   const send = (message) => frame.contentWindow.postMessage(JSON.stringify(message), origin);
-  const load = () => {
+  const open = () => {
     shown = dark();
-    if (!ready || text === null) return;
+    if (text === null) return;
     loading = true;
     exporting = stale = false;
-    send({ action: "load", xml: text, autosave: 1, title, dark: shown });
+    const next = document.createElement("iframe");
+    next.src = origin + "/?embed=1&proto=json&ui=simple&spin=1&libraries=1&noSaveBtn=1&noExitBtn=1&saveAndExit=0&modified=0&dark=" + (shown ? 1 : 0);
+    if (frame) frame.replaceWith(next);
+    else document.body.append(next);
+    frame = next;
   };
   const save = () => {
     if (exporting) return void (stale = true);
@@ -110,19 +113,17 @@ const page = (port: number) => `<!DOCTYPE html>
   addEventListener("message", (e) => {
     if (e.source === null && e.data?.type === "load") {
       ({ text, title } = e.data);
-      return load();
+      return open();
     }
-    if (e.source !== frame.contentWindow || typeof e.data !== "string") return;
+    if (!frame || e.source !== frame.contentWindow || typeof e.data !== "string") return;
     let m;
     try {
       m = JSON.parse(e.data);
     } catch {
       return;
     }
-    if (m.event === "init") {
-      ready = true;
-      load();
-    } else if (m.event === "load") loading = false;
+    if (m.event === "init") send({ action: "load", xml: text, autosave: 1, title, dark: shown });
+    else if (m.event === "load") loading = false;
     else if (loading) return;
     else if (m.event === "autosave" || m.event === "save") save();
     else if (m.event === "export") {
@@ -132,12 +133,10 @@ const page = (port: number) => `<!DOCTYPE html>
       if (stale) {
         stale = false;
         save();
-      }
+      } else send({ action: "status", modified: false });
     }
   });
-  new MutationObserver(() => { if (dark() !== shown) load(); }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
-  frame.src = origin + "/?embed=1&proto=json&ui=simple&spin=1&libraries=1&noSaveBtn=1&noExitBtn=1&saveAndExit=0&modified=0&dark=" + (shown ? 1 : 0);
-  document.body.append(frame);
+  new MutationObserver(() => { if (dark() !== shown) open(); }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
   vscode.postMessage({ type: "ready" });
 });</script>
 </body>

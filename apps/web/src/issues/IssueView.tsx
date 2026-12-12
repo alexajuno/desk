@@ -196,7 +196,7 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
 
 function Artifacts({ slug, artifacts }: { slug: string; artifacts: Artifact[] }) {
   return (
-    <div className="screens">
+    <div className="screens artifacts">
       {artifacts.map((a) => {
         const href = `/issue/${slug}/f/${encodeURIComponent(a.name)}`;
         return (
