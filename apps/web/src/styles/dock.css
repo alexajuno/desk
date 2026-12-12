@@ -772,6 +772,17 @@ button.used { height: auto; padding: 0; border: 0; border-radius: 6px; backgroun
 .pick-label { flex: none; font: 500 12.5px var(--mono); color: var(--text-1); }
 .pick-label:only-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; }
 .pick-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 450 var(--font-size-xs) var(--font); color: var(--text-3); }
+.pick-head { height: 28px; padding: 6px 8px 0; box-sizing: border-box; font: 500 var(--font-size-xs) var(--font); color: var(--text-3); }
+.pick-row.pick-issue { gap: 8px; }
+.pick-row.pick-issue svg { flex: none; }
+.pick-id { flex: none; font: 450 var(--font-size-sm) var(--font); color: var(--text-3); }
+.pick-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 450 var(--font-size-sm) var(--font); color: var(--text-1); }
+
+/* an issue tagged in the composer, as Linear's mention chip, measured on its Agent chat in dark, 2026-12-12 */
+.issue-chip { padding: 1.5px 4.5px 1.5px 3px; border: 0.5px solid var(--border-3); border-radius: 4px; background: var(--bg-hover); cursor: default; }
+.issue-chip svg { margin-right: 4px; vertical-align: -2px; }
+.issue-chip-id { color: var(--text-3); }
+.issue-chip-title { margin-left: 4px; }
 
 /* the pill the chat you left waits as, in the corner beside New session; its × shows on hover */
 .dock-pill { display: inline-flex; align-items: center; max-width: 300px; border: 0.5px solid var(--border-2); border-radius: 9999px;

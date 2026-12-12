@@ -6,12 +6,13 @@
 // strip on its composer until every task is done (Strip.tsx).
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
-import { createContext, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
 import { splashUp, useSplash } from "../app/splash";
+import { CLOSED, fold, KEY, type State } from "../lib/desk";
 import { drawnBy, linksIn, markdown } from "../lib/markdown";
 import { prime, seenPage, usePage } from "../api/page";
 import { HeadStatus, Lands, Screens, StepButtons, Title, useStep, type IssuePageData } from "../issues/IssueView";
@@ -20,7 +21,7 @@ import { folderMenu } from "../issues/menus";
 import { toClipboard } from "../issues/actions";
 import { dock, type Layout, type Tab } from "../store/dock";
 import { issues } from "../store/issues";
-import { CHEVRON, GLYPH, ISSUES_ICON } from "../ui/icons";
+import { CHEVRON, GLYPH, ISSUES_ICON, StateIcon } from "../ui/icons";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { CameCard } from "./Came";
@@ -1316,7 +1317,7 @@ const Questions = observer(function Questions({ s, ask }: { s: LiveSession; ask:
 
 // --- the composer ----------------------------------------------------------------------------------------------------
 
-interface Pick { label: string; hint?: string; insert: string; found?: string }
+interface Pick { label: string; hint?: string; insert: string; found?: string; group?: string; issue?: { id: string; state: State } }
 
 const valuesIn = (hint = "") => /^[[<]?\s*([\w.-]+(?:\s*\|\s*[\w.-]+)+)/.exec(hint)?.[1].split("|").map((v) => v.trim()) ?? [];
 
@@ -1333,6 +1334,24 @@ const agentPicks = () => (agentList ??= fetch("/api/agents").then((r) => r.json(
   .catch(() => (agentList = null, [])));
 
 const PATH_WORD = /^(~|\.\.?)?\//;
+
+function issuePicks(typed: string): Pick[] {
+  const phrase = fold(typed).trim(), words = phrase.split(/\s+/).filter(Boolean);
+  if (!words.length || typed.includes("/")) return [];
+  const num = new RegExp(`^(?:${KEY.toLowerCase()}-?)?(\\d+)$`).exec(phrase)?.[1];
+  const found: { pick: Pick; rank: number; created: string }[] = [];
+  for (const i of issues.bySlug.values()) {
+    if (!i.num) continue;
+    const id = `${KEY}-${i.num}`, title = fold(i.title), n = String(i.num);
+    const rank = n === num ? 0 : num && n.startsWith(num) ? 1 : title.includes(phrase) ? 2 : 3;
+    if (rank === 3 && !words.every((w) => `${fold(id)} ${title}`.includes(w))) continue;
+    found.push({
+      pick: { label: i.title, insert: `${id} `, group: "Issues", issue: { id, state: i.state } },
+      rank: rank + (CLOSED.includes(i.state) ? 4 : 0), created: i.created,
+    });
+  }
+  return found.sort((a, b) => a.rank - b.rank || b.created.localeCompare(a.created)).slice(0, 6).map((f) => f.pick);
+}
 
 async function filePicks(session: string, word: string, quoted?: boolean): Promise<{ list: Pick[]; at: number }> {
   const ask = async (route: string): Promise<string[]> => (await fetch(`/api/live/${session}/${route}?q=${encodeURIComponent(word)}`)).json();
@@ -1361,7 +1380,7 @@ const commonStart = (words: string[]) => words.reduce((all, word) => {
 
 // A word being typed that the composer completes: a / at the start, or after a space once a letter follows it, as
 // Claude Code's terminal does; or an @ after a space.
-function tokenAt(text: string, caret: number): { kind: "/" | "@" | "value"; start: number; word: string; command?: string; quoted?: boolean } | null {
+function tokenAt(text: string, caret: number): { kind: "/" | "@" | "value" | "issue"; start: number; word: string; command?: string; quoted?: boolean } | null {
   const before = text.slice(0, caret);
   const ends = !/^\S/.test(text.slice(caret));
   const quoted = /(^|\s)@"([^"\n]*)$/.exec(before);
@@ -1372,6 +1391,8 @@ function tokenAt(text: string, caret: number): { kind: "/" | "@" | "value"; star
   if (slash) return { kind: "/", start: before.length - slash[1].length - 1, word: slash[1] };
   const at = /(^|\s)@(?!")([^\s]*)$/.exec(before);
   if (at && ends) return { kind: "@", start: before.length - at[2].length - 1, word: at[2] };
+  const words = /(^|\s)@([^\s@"][^@\n]*)$/.exec(before);
+  if (words && ends) return { kind: "issue", start: before.length - words[2].length - 1, word: words[2] };
   return null;
 }
 
@@ -1575,13 +1596,20 @@ const Composer = observer(function Composer({ s, mates, steps, live }: { s: Live
       const w = t.word.toLowerCase();
       list = (await commandList()).filter((c) => c.label.slice(1).toLowerCase().includes(w))
         .sort((a, b) => Number(!a.label.slice(1).toLowerCase().startsWith(w)) - Number(!b.label.slice(1).toLowerCase().startsWith(w))).slice(0, 12);
+    } else if (t.kind === "issue") {
+      list = issuePicks(t.word);
+      first = 0;
     } else {
-      // A new desk chat's first @ names one of the user's agents, whom the chat is then with; otherwise @ is a file. A
+      // A new desk chat's first @ names one of the user's agents, whom the chat is then with. A
       // chat still connecting, as right after New session, offers them too: desk switches only a new desk chat.
       const opening = (!s.meta || (s.meta.chat && !s.meta.agent)) && t.start === 0 && !s.items.length && !s.pending.length;
       const agents = opening ? (await agentPicks()).filter((a) => a.label.slice(1).toLowerCase().includes(t.word.toLowerCase())) : [];
       if (agents.length) list = agents;
-      else ({ list, at: first } = await filePicks(s.id, t.word, t.quoted));
+      else {
+        const found = t.quoted || PATH_WORD.test(t.word) ? [] : issuePicks(t.word), files = await filePicks(s.id, t.word, t.quoted);
+        list = [...found, ...files.list.map((p) => (found.length ? { ...p, group: "Files" } : p))];
+        first = found.length ? 0 : files.at;
+      }
     }
     if (n !== asked.current) return; // a later keystroke asked again
     setPicks(list);
@@ -1729,10 +1757,23 @@ const Composer = observer(function Composer({ s, mates, steps, live }: { s: Live
       {picks.length > 0 && (
         <div className="picks" role="listbox">
           {picks.map((p, n) => (
-            <button key={p.label} type="button" className={`pick-row${n === at ? " on" : ""}`} onMouseDown={(e) => { e.preventDefault(); choose(p); }} onMouseEnter={() => setAt(n)}>
-              <span className="pick-label"><bdi dir="ltr">{p.label}</bdi></span>
-              {p.hint && <span className="pick-hint">{p.hint}</span>}
-            </button>
+            <Fragment key={p.insert}>
+              {p.group && p.group !== picks[n - 1]?.group && <div className="pick-head">{p.group}</div>}
+              <button type="button" className={`pick-row${p.issue ? " pick-issue" : ""}${n === at ? " on" : ""}`} onMouseDown={(e) => { e.preventDefault(); choose(p); }} onMouseEnter={() => setAt(n)}>
+                {p.issue ? (
+                  <>
+                    <StateIcon state={p.issue.state} />
+                    <span className="pick-id">{p.issue.id}</span>
+                    <span className="pick-title">{p.label}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="pick-label"><bdi dir="ltr">{p.label}</bdi></span>
+                    {p.hint && <span className="pick-hint">{p.hint}</span>}
+                  </>
+                )}
+              </button>
+            </Fragment>
           ))}
         </div>
       )}

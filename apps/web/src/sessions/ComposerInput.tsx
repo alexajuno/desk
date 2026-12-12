@@ -3,15 +3,19 @@
 // need sth like slack", the user, 11 Nov). A textarea can only draw its own text, each letter its own width, so a layer
 // under it could tint the code but never drop the backticks or change its font. What the box holds is still the text
 // it sends: its lines, with `code` in backticks; and the composer's completion, stash and ↑ count in that text.
-import { Extension } from "@tiptap/core";
+import { Extension, Node } from "@tiptap/core";
 import { Placeholder } from "@tiptap/extensions";
 import { Slice, type Fragment, type Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, Selection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { EditorContent, useEditor } from "@tiptap/react";
+import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, type ReactNodeViewProps } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { observer } from "mobx-react-lite";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
 import { Code, pasteInCode } from "../editor/code";
+import { MENTION } from "../lib/desk";
+import { issues } from "../store/issues";
+import { StateIcon } from "../ui/icons";
 
 // Lines and inline code, and nothing else: Enter sends, Shift Enter starts a new line, and **, _ and # stay as typed.
 const kit = StarterKit.configure({
@@ -22,6 +26,45 @@ const kit = StarterKit.configure({
 
 const CODE = /`([^`\n]+)`/g;
 const isCode = (n: PMNode) => n.marks.some((m) => m.type.name === "code");
+const isIssue = (n: PMNode) => n.type.name === "issueRef";
+const widthOf = (n: PMNode) => (isIssue(n) ? String(n.attrs.id).length : isCode(n) ? (n.text?.length ?? 0) + 2 : n.text?.length ?? 0);
+
+const IssueChip = observer(function IssueChip({ node }: ReactNodeViewProps) {
+  const id = String(node.attrs.id), issue = issues.bySlug.get(issues.slugOfId(id) ?? "");
+  return (
+    <NodeViewWrapper as="span" className="issue-chip" title={issue?.title}>
+      {issue && <StateIcon state={issue.state} />}
+      <span className="issue-chip-id">{id}</span>
+      {issue && <span className="issue-chip-title">{issue.title}</span>}
+    </NodeViewWrapper>
+  );
+});
+
+const IssueRef = Node.create({
+  name: "issueRef",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: false,
+  addAttributes: () => ({ id: { default: "" } }),
+  parseHTML: () => [{ tag: "span[data-issue]", getAttrs: (el) => ({ id: (el as HTMLElement).dataset.issue }) }],
+  renderHTML: ({ node }) => ["span", { "data-issue": node.attrs.id }, String(node.attrs.id)],
+  renderText: ({ node }) => String(node.attrs.id),
+  addNodeView: () => ReactNodeViewRenderer(IssueChip, { as: "span" }),
+});
+
+function plain(text: string): object[] {
+  const content: object[] = [];
+  let from = 0;
+  for (const m of text.matchAll(MENTION)) {
+    if (!issues.slugOfId(m[0])) continue;
+    if (m.index > from) content.push({ type: "text", text: text.slice(from, m.index) });
+    content.push({ type: "issueRef", attrs: { id: m[0] } });
+    from = m.index + m[0].length;
+  }
+  if (from < text.length) content.push({ type: "text", text: text.slice(from) });
+  return content;
+}
 
 /** The document for a text: a paragraph a line, each `code` in it as code. */
 export function toDoc(text: string) {
@@ -31,11 +74,11 @@ export function toDoc(text: string) {
       const content: object[] = [];
       let from = 0;
       for (const m of line.matchAll(CODE)) {
-        if (m.index > from) content.push({ type: "text", text: line.slice(from, m.index) });
+        if (m.index > from) content.push(...plain(line.slice(from, m.index)));
         content.push({ type: "text", text: m[1], marks: [{ type: "code" }] });
         from = m.index + m[0].length;
       }
-      if (from < line.length) content.push({ type: "text", text: line.slice(from) });
+      if (from < line.length) content.push(...plain(line.slice(from)));
       return content.length ? { type: "paragraph", content } : { type: "paragraph" };
     }),
   };
@@ -43,7 +86,7 @@ export function toDoc(text: string) {
 
 function lineOf(inline: PMNode | Fragment) {
   let line = "";
-  inline.forEach((c) => (line += isCode(c) ? `\`${c.text}\`` : c.text ?? ""));
+  inline.forEach((c) => (line += isIssue(c) ? String(c.attrs.id) : isCode(c) ? `\`${c.text}\`` : c.text ?? ""));
   return line;
 }
 
@@ -64,14 +107,11 @@ function offsetOf(doc: PMNode, pos: number): number {
     let p = start + 1;
     if (pos <= p) return off;
     for (let k = 0; k < para.childCount; k++) {
-      const c = para.child(k), n = c.text?.length ?? 0;
+      const c = para.child(k), n = c.nodeSize;
       if (isCode(c)) {
         if (pos < p + n) return off + 1 + (pos - p);
-        off += n + 2;
-      } else {
-        if (pos <= p + n) return off + (pos - p);
-        off += n;
-      }
+      } else if (!isIssue(c) && pos <= p + n) return off + (pos - p);
+      off += widthOf(c);
       p += n;
       if (pos <= p) return off;
     }
@@ -88,8 +128,8 @@ function posOf(doc: PMNode, at: number): number {
     let p = start + 1;
     if (at <= off) return p;
     for (let k = 0; k < para.childCount; k++) {
-      const c = para.child(k), n = c.text?.length ?? 0, code = isCode(c), wide = code ? n + 2 : n;
-      if (at <= off + wide) return p + (code ? Math.min(Math.max(at - off - 1, 0), n) : at - off);
+      const c = para.child(k), n = c.nodeSize, wide = widthOf(c);
+      if (at <= off + wide) return p + (isIssue(c) ? 1 : isCode(c) ? Math.min(Math.max(at - off - 1, 0), n) : at - off);
       off += wide;
       p += n;
     }
@@ -109,7 +149,7 @@ function skillMarks(doc: PMNode, known: Set<string> | null) {
     let line = "";
     const code: [number, number][] = [];
     para.forEach((c) => {
-      const t = c.text ?? "";
+      const t = c.isText ? c.text ?? "" : "\uFFFC";
       if (isCode(c)) code.push([line.length, line.length + t.length]);
       line += t;
     });
@@ -167,7 +207,7 @@ export function ComposerInput({ value, onChange, known, placeholder, onKey, onFi
   now.current = { onChange, onKey, onFiles, known, placeholder };
 
   const editor = useEditor({
-    extensions: [kit, Code, Placeholder.configure({ placeholder: () => now.current.placeholder }), Lines.configure({ known: () => now.current.known })],
+    extensions: [kit, Code, IssueRef, Placeholder.configure({ placeholder: () => now.current.placeholder }), Lines.configure({ known: () => now.current.known })],
     content: toDoc(value),
     shouldRerenderOnTransaction: false,
     editorProps: {
