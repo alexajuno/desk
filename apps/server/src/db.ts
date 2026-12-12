@@ -167,14 +167,16 @@ create table if not exists session_folders ( -- the folder a chat of desk's own 
 );
 create table if not exists settings (name text primary key, value json not null); -- each one set (settings.ts)
 create table if not exists extensions_off (name text primary key); -- each extension switched off on its page (extensions.ts)
--- The pool of test desks (pool.ts): each issue whose session asked for one, in the order it asked, with the port of
--- its slot once it has one (null while it waits in line), and when it was told so (null until then).
-create table if not exists tests (
-  slug text primary key,
-  branch text not null,
-  asked double precision not null, -- seconds
+drop table if exists tests;
+create table if not exists test_desks (
+  session text primary key,
+  desk integer not null,
+  folder text not null,
+  code text not null,
+  lease text,
   port integer,
-  told double precision -- seconds
+  asked double precision not null,
+  told double precision
 );
 -- The pool's checks (stacks.ts): each one an issue's session asked for, by the pool's id for it, so that the result the pool
 -- brings finds its session, with the port of the desk it asked, so that a test desk drops the rows its copy brought from

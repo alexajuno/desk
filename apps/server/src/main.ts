@@ -55,7 +55,7 @@ await extensions.start();
 setInterval(() => void notices.prune().catch((error) => console.error("pruning the notices", error)), 3600_000);
 setInterval(render.pruneDrawn, 86_400_000).unref();
 await stacks.start(); // a check desk's restart cut short runs again; a test desk's line starts empty
-if (!TEST) pool.start(); // the test desks' line moves on its own
+pool.start(); // the test desks' line moves on its own
 if (CONNECT) {
   jira.followWith(async () => {
     const ids: string[] = [];

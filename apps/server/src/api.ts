@@ -39,7 +39,7 @@ import * as chats from "./chats.ts";
 import * as comments from "./comments.ts";
 import * as hosted from "./hosted.ts";
 import { OVER } from "./live.ts";
-import { HOME, TEST } from "./config.ts";
+import { HOME, PORT } from "./config.ts";
 import * as db from "./db.ts";
 import * as store from "./issues.ts";
 import { byRank, type Issue } from "./issues.ts";
@@ -393,9 +393,7 @@ export function routes(app: FastifyInstance) {
     const body = req.body;
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError(422, 'Send the settings to change as JSON, such as {"parent_auto_close": true}.');
     try {
-      const set = await settings.set(body as Record<string, unknown>);
-      if ("test_slots" in body) pool.poke(); // more slots: the line moves
-      return set;
+      return await settings.set(body as Record<string, unknown>);
     } catch (error) {
       throw new HttpError(422, (error as Error).message);
     }
@@ -450,25 +448,27 @@ export function routes(app: FastifyInstance) {
     return { chat: handed.chat.id, session: handed.chat.session, started: handed.started, url: `/issue/${slug}` };
   });
 
-  // A test desk for the issue's branch: desk runs it from its worktree on a port of its own, on a fresh copy of the
-  // data, or puts the issue in line for one (pool.ts). 8790 keeps running main.
-  app.post("/api/issues/:slug/test", async (req: Req) => {
-    if (TEST) throw new HttpError(403, "A test desk hands out no test desks: ask 8790.");
-    const branch = ((req.body ?? {}) as Record<string, unknown>).branch;
-    if (typeof branch !== "string" || !branch) throw new HttpError(400, 'Name the branch to test: {"branch": "feat/<name>"}.');
+  const moved = (slug: string) => {
+    throw new HttpError(410, `A test desk is a session's since 12 Dec, from the folder it works in: curl -s -X POST http://127.0.0.1:${PORT}/api/sessions/$CLAUDE_CODE_SESSION_ID/test --json '{"folder": "<the folder you work in>"}', and DELETE the same address to give it back (${slug}).`);
+  };
+  app.post("/api/issues/:slug/test", async (req: Req) => moved(req.params.slug));
+  app.delete("/api/issues/:slug/test", async (req: Req) => moved(req.params.slug));
+
+  app.post("/api/sessions/:slug/test", async (req: Req) => {
+    const id = req.params.slug, typed = str(((req.body ?? {}) as Record<string, unknown>).folder).trim();
+    const chat = chats.agentChatOf(id);
+    if (!chat) throw new HttpError(404, "desk runs no such session.");
+    const folder = typed ? resolve(expand(typed)) : chats.runsIn(chat);
+    if (!isDir(folder)) throw new HttpError(422, `No folder ${typed || folder}.`);
     try {
-      return await pool.ask(await loadIssue(req.params.slug), branch);
+      return await pool.ask(id, folder);
     } catch (error) {
       if (error instanceof pool.Refused) throw new HttpError(409, error.message);
       throw error;
     }
   });
 
-  // The issue is done with its test desk, or with waiting for one: it stops, its copy goes, and the next in line gets it.
-  app.delete("/api/issues/:slug/test", async (req: Req) => {
-    if (TEST) throw new HttpError(403, "A test desk hands out no test desks: ask 8790.");
-    return { message: await pool.release(req.params.slug) };
-  });
+  app.delete("/api/sessions/:slug/test", async (req: Req) => ({ message: await pool.release(req.params.slug) }));
 
   // A check of the issue's worktree in the pool, in line for a pod (stacks.ts): desk messages
   // the session the result.

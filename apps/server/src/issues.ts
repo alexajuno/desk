@@ -447,7 +447,6 @@ async function follow(tx: Db, i: Issue): Promise<boolean> {
   for (const r of (await linking("issues")).rows)
     await tx.query("update issues set body = $2, link = $3 where slug = $1", [r.slug, relink(r.body), r.link && relink(r.link)]);
   for (const told of renamed) await told(tx, from, to);
-  await tx.query("update tests set slug = $2 where slug = $1", [from, to]);
   return true;
 }
 

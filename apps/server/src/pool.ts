@@ -1,48 +1,42 @@
 // The pool of test desks: each slot runs a session's branch on a port of its own, from 8791, on a fresh copy of the
 // user's data, so that 8790 runs main only (2 Nov: "desk is an important part of the workflow on the machine, we can't
 // allow it to be interrupted while i'm working, with experiments on certain things").
-//
-// A session asks for a slot with POST /api/issues/<slug>/test and its branch (ask). When one is free, desk copies the
-// data, starts a desk from the session's worktree on it, as the unit desk-test-<port>, and answers with its address;
-// when none is, the session waits in line, in the tests table, and desk messages it once its desk runs (look). The
-// slot goes back with DELETE (release), and its copy goes with it. As many slots run at once as Settings says
-// (test_slots), and a slot opens only while more than NEED of memory is free; while one waits on memory, the pool looks
-// again each minute. Otherwise, like the line on 8790 before it, the pool looks on each word from the session host and
-// when a grace runs out, never on a clock.
 import { existsSync } from "node:fs";
-import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, rm } from "node:fs/promises";
 import { createServer } from "node:net";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import * as agents from "./agents.ts";
 import * as chats from "./chats.ts";
 import { DATA_DIR, HOME, PORT, REPO } from "./config.ts";
 import * as db from "./db.ts";
 import { sql } from "./db.ts";
 import * as store from "./issues.ts";
-import type { Issue } from "./issues.ts";
 import { run } from "./proc.ts";
 import * as settings from "./settings.ts";
+import { pool, Refused } from "./stacks.ts";
 import * as turns from "./turns.ts";
+
+export { Refused };
 
 const FIRST = 8791; // the slots' ports count up from here
 const LINE_GRACE = 120; // seconds a slot stays its session's after it was told, whatever its turns do
-const NEED = 4 * 1024 ** 3; // bytes of memory free, at least, for a slot to open (2 Nov, "depends on the current machine state")
-const RECHECK = 60; // seconds between looks while one waits on memory
+const LABELS = { by: "desk", kind: "test-desk" };
+const SLICE = "agents-test\\x2ddesk.slice";
+const WAIT = 60;
+const RETRY = 30_000;
 
 // Where a slot's copy lives, in the cache, out of the data folder and out of the user's way.
 export const dataOf = (port: number) => join(HOME, ".cache", "desk", `test-${port}`);
 // The copy of 8790's database the slot's desk starts on (db.ts, DESK_DB_FROM).
 export const dumpOf = (port: number) => join(dataOf(port), ".db", "copy.sqlite");
 const unitOf = (port: number) => `desk-test-${port}`;
+const snapshotOf = (session: string) => join(REPO, ".claude", "worktrees", `test-${session.slice(0, 8)}`);
 
-const WAKE = "A test desk is yours: desk runs {branch} from {worktree} on http://127.0.0.1:{port}, on a fresh copy of the user’s data. Wait until http://127.0.0.1:{port}/version answers (its log: `journalctl --user -u desk-test-{port}`), then carry on where you stopped: test the path you changed there and screenshot it. Give it back once you have your screenshots: `curl -s -X DELETE http://127.0.0.1:{desk}/api/issues/{slug}/test`. desk takes it back on its own once your turn and your teammates’ have ended.";
+const WAKE = "A test desk is yours: desk runs {code} on http://127.0.0.1:{port}, on a fresh copy of the user’s data. Wait until http://127.0.0.1:{port}/version answers (its log: `journalctl --user -u desk-test-{port}`), then carry on where you stopped: test the path you changed there and screenshot it. Give it back once you have your screenshots: `curl -s -X DELETE http://127.0.0.1:{desk}/api/sessions/{session}/test`. desk takes it back on its own once your turn and your teammates’ have ended.";
 
-// A row of the tests table (db.ts): an issue's session that asked for a test desk, in the order it asked, with the port
-// of its slot once it has one, and when it was told so.
-interface Test { slug: string; branch: string; asked: number; port: number | null; told: number | null }
-
-// A request that cannot go on; the message says why.
-export class Refused extends Error {}
+interface Test { session: string; folder: string; code: string; lease: string | null; port: number | null; asked: number; told: number | null }
+interface Lease { id: string; granted: number | null; why: string | null; high: number; max: number }
 
 // ask, release and the pool's looks all hand out slots: one at a time.
 let queue: Promise<unknown> = Promise.resolve();
@@ -52,33 +46,54 @@ function locked<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
-// The memory free for a new process, in bytes, as the kernel counts it (MemAvailable).
-async function memoryFree(): Promise<number> {
-  const kb = /^MemAvailable:\s+(\d+) kB$/m.exec(await readFile("/proc/meminfo", "utf8"));
-  return kb ? Number(kb[1]) * 1024 : 0;
-}
-const gb = (bytes: number) => (Math.max(0, bytes) / 1024 ** 3).toFixed(1);
-
-// Why the first in line still waits, after the last time slots were handed out: the slots are taken, or memory is
-// short, and then how much was free.
-let short: number | null = null;
-
-const rows = async () => (await sql().query<Test>("select slug, branch, asked, port, told from tests order by asked")).rows;
+const rows = async () => (await sql().query<Test>("select session, folder, code, lease, port, asked, told from test_desks where desk = $1 order by asked", [PORT])).rows;
+const rowOf = async (session: string) => (await rows()).find((t) => t.session === session) ?? null;
 const now = () => Date.now() / 1000;
-const fill = (text: string, t: Test, worktree: string) =>
-  text.replace(/\{branch\}/g, t.branch).replace(/\{worktree\}/g, worktree).replace(/\{port\}/g, String(t.port)).replace(/\{slug\}/g, t.slug).replace(/\{desk\}/g, String(PORT));
+const where = (t: Pick<Test, "folder" | "code">) => (t.code === t.folder ? t.code : `${t.code}, a copy of ${t.folder} as it stood when you asked`);
+const fill = (text: string, t: Test) =>
+  text.replace(/\{code\}/g, where(t)).replace(/\{port\}/g, String(t.port)).replace(/\{session\}/g, t.session).replace(/\{desk\}/g, String(PORT));
 
-// The worktree of desk's repo that has the branch checked out, which the slot's desk runs from.
-async function worktreeOf(branch: string): Promise<string> {
-  const r = await run(["git", "worktree", "list", "--porcelain"], { cwd: REPO });
-  for (const block of r.stdout.split("\n\n")) {
-    const lines = block.split("\n"), path = lines[0]?.startsWith("worktree ") ? lines[0].slice(9) : null;
-    if (path && lines.includes(`branch refs/heads/${branch}`)) {
-      if (resolve(path) === resolve(REPO)) throw new Refused(`${branch} is checked out in ${REPO}, which 8790 runs: test a branch from its own worktree.`);
-      return path;
-    }
+const gone = (error: unknown) => {
+  if (error instanceof Refused && error.status === 404) return null;
+  throw error;
+};
+const leaseOf = (id: string, wait = 0) => pool<Lease>("GET", `/leases/${id}${wait ? `?wait=${wait}` : ""}`).catch(gone);
+const giveBack = (id: string | null) => (id ? pool("DELETE", `/leases/${id}`).catch(() => {}) : Promise.resolve());
+
+async function checkout(folder: string) {
+  const common = await agents.git(folder, "rev-parse", "--path-format=absolute", "--git-common-dir");
+  const mine = await agents.git(REPO, "rev-parse", "--path-format=absolute", "--git-common-dir");
+  if (!common || common !== mine) throw new Refused(`${folder} is no checkout of ${REPO}: a test desk runs desk's code, from the folder you work on it in.`);
+}
+
+async function snapshot(session: string, main: string): Promise<string> {
+  const into = snapshotOf(session);
+  const made = (await agents.git(main, "stash", "create")) || (await agents.git(main, "rev-parse", "HEAD"));
+  if (!made) throw new Refused(`git could not read ${main}.`);
+  const ok = async (cwd: string, ...args: string[]) => {
+    const r = await run(["git", ...args], { cwd });
+    if (r.code) throw new Refused(`git ${args.join(" ")} failed in ${cwd}: ${(r.stderr || r.stdout).trim()}`);
+  };
+  if (existsSync(into)) {
+    await ok(into, "reset", "-q", "--hard", made);
+    await ok(into, "clean", "-qfd");
+  } else await ok(main, "worktree", "add", "-q", "--detach", into, made);
+  const untracked = ((await agents.git(main, "ls-files", "-z", "--others", "--exclude-standard")) ?? "").split("\0").filter(Boolean);
+  for (const file of untracked) {
+    await mkdir(dirname(join(into, file)), { recursive: true });
+    await cp(join(main, file), join(into, file), { recursive: true });
   }
-  throw new Refused(`No worktree of ${REPO} has ${branch} checked out. Test from the worktree you work in, with its branch.`);
+  return into;
+}
+
+async function unsnapshot(t: Pick<Test, "folder" | "code">) {
+  if (t.code !== t.folder) await run(["git", "worktree", "remove", "--force", t.code], { cwd: REPO });
+}
+
+async function build(code: string) {
+  const built = await run([join(code, "bin", "build")], { cwd: code, timeout: 300 })
+    .catch((error: Error) => ({ code: 1, stdout: "", stderr: error.message }));
+  if (built.code) throw new Refused(`bin/build failed in ${code}:\n${(built.stdout + built.stderr).trim().slice(-4000)}`);
 }
 
 // A fresh copy of the user’s data for the slot on this port: the files as they are now, the settings, and a copy of the database,
@@ -111,17 +126,17 @@ async function portFor(held: Set<number>): Promise<number> {
   for (let port = FIRST; ; port++) if (!held.has(port) && (await free(port))) return port;
 }
 
-// Start the slot's desk: the worktree built by its bin/build, then desk's server from it, on the copy, as a user service of
-// its own, so that 8790's restarts leave it running and stopping it ends what it started.
-async function launch(port: number, worktree: string) {
+async function launch(port: number, code: string, lease: Lease): Promise<number> {
   await stop(port);
-  const built = await run([join(worktree, "bin", "build")], { cwd: worktree, timeout: 300 })
-    .catch((error: Error) => ({ code: 1, stdout: "", stderr: error.message }));
-  if (built.code) throw new Refused(`bin/build failed in ${worktree}:\n${(built.stdout + built.stderr).trim().slice(-4000)}`);
   const env = { PORT: String(port), DESK_DATA: dataOf(port), DESK_DB_FROM: dumpOf(port), DESK_ENV: "test", PATH: process.env.PATH ?? "" };
-  const r = await run(["systemd-run", "--user", `--unit=${unitOf(port)}`, "--collect", "--quiet", `--working-directory=${worktree}`,
-    ...Object.entries(env).map(([k, v]) => `--setenv=${k}=${v}`), process.execPath, join(worktree, "apps", "server", "src", "main.ts")]);
+  const r = await run(["systemd-run", "--user", `--unit=${unitOf(port)}`, "--collect", "--quiet", `--working-directory=${code}`,
+    `--slice=${SLICE}`, "-p", `MemoryHigh=${lease.high}`, "-p", `MemoryMax=${lease.max}`, "-p", "MemorySwapMax=256M",
+    ...Object.entries(env).map(([k, v]) => `--setenv=${k}=${v}`), process.execPath, join(code, "apps", "server", "src", "main.ts")]);
   if (r.code) throw new Refused(`The test desk on ${port} did not start: ${(r.stderr || r.stdout).trim()}`);
+  const pid = Number((await run(["systemctl", "--user", "show", "-p", "MainPID", "--value", unitOf(port)])).stdout.trim());
+  if (!pid) throw new Refused(`The test desk on ${port} ended as it started: journalctl --user -u ${unitOf(port)}`);
+  await pool("PATCH", `/leases/${lease.id}`, { pid });
+  return pid;
 }
 
 // Stop the slot's desk and the session host it started, whose sessions end with it.
@@ -130,93 +145,133 @@ async function stop(port: number) {
   await run(["systemctl", "--user", "reset-failed", unitOf(port)]);
 }
 
-// Hand each free slot to the first in line, while memory lasts: copy the data and start its desk. A desk just started
-// has not grown yet, so each one counts NEED against what is free. Returns the rows it gave a slot, and those whose
-// desk could not start, which lose their place.
-async function serve(): Promise<{ given: Test[]; failed: { t: Test; error: string }[] }> {
-  const all = await rows(), given: Test[] = [], failed: { t: Test; error: string }[] = [];
-  const held = new Set(all.flatMap((t) => (t.port === null ? [] : [t.port])));
-  short = null;
-  for (const t of all) {
-    if (t.port !== null) continue;
-    if (held.size >= settings.load().test_slots) break;
-    const left = (await memoryFree()) - given.length * NEED;
-    if (left <= NEED) {
-      short = left;
-      break;
-    }
-    let worktree: string;
-    try {
-      worktree = await worktreeOf(t.branch);
-    } catch {
-      await sql().query("delete from tests where slug = $1", [t.slug]); // its worktree went: it lost its place
-      continue;
-    }
-    const port = await portFor(held);
-    try {
-      await copy(port);
-      await launch(port, worktree);
-    } catch (error) {
-      await drop(port);
-      await sql().query("delete from tests where slug = $1", [t.slug]);
-      failed.push({ t, error: (error as Error).message });
-      continue;
-    }
-    held.add(port);
-    console.log(`test desk on ${port}: ${t.branch} for ${t.slug}, from ${worktree}`);
-    await sql().query("update tests set port = $2, told = null where slug = $1", [t.slug, port]);
-    given.push({ ...t, port, told: null });
-  }
-  return { given, failed };
+async function scrap(t: Test, port: number, lease: string | null) {
+  await stop(port);
+  await drop(port);
+  await giveBack(lease);
+  await unsnapshot(t);
+  await sql().query("delete from test_desks where session = $1 and desk = $2", [t.session, PORT]);
 }
 
-// The issue's session asks for a test desk for its branch: it gets one now, or waits in line, and the message says
-// which. Asked again while it has one, its desk starts again on the worktree's code as it is now, on the same copy.
-export async function ask(i: Issue, branch: string): Promise<{ message: string; url?: string; place?: number }> {
-  const worktree = await worktreeOf(branch);
+async function give(t: Test, lease: Lease): Promise<Test> {
+  const held = new Set((await rows()).flatMap((r) => (r.port === null ? [] : [r.port])));
+  const port = await portFor(held);
+  try {
+    await copy(port);
+    await launch(port, t.code, lease);
+  } catch (error) {
+    await scrap(t, port, lease.id);
+    throw error;
+  }
+  console.log(`test desk on ${port}: ${t.code} for ${t.session}`);
+  await sql().query("update test_desks set port = $3, lease = $4, told = null where session = $1 and desk = $2", [t.session, PORT, port, lease.id]);
+  return { ...t, port, lease: lease.id, told: null };
+}
+
+async function restart(t: Test & { port: number }, lease: Lease) {
+  try {
+    await pool("PATCH", `/leases/${lease.id}`, { pid: process.pid });
+    await launch(t.port, t.code, lease);
+  } catch (error) {
+    await scrap(t, t.port, lease.id);
+    throw error;
+  }
+}
+
+export async function ask(session: string, folder: string): Promise<{ message: string; url?: string }> {
+  const chat = chats.agentChatOf(session);
+  if (!chat) throw new Refused("desk runs no such session: a test desk goes to a session desk runs, which it can message.");
+  await checkout(folder);
   const reply = await locked(async () => {
-    const mine = (await rows()).find((t) => t.slug === i.slug);
-    if (mine?.port != null) {
-      await sql().query("update tests set branch = $2, told = $3 where slug = $1", [i.slug, branch, now()]);
-      await launch(mine.port, worktree);
-      return { t: { ...mine, branch }, again: true, short: null };
+    let mine = await rowOf(session);
+    const code = resolve(folder) === resolve(REPO) ? await snapshot(session, folder) : folder;
+    if (mine && mine.code !== code) await unsnapshot(mine);
+    await build(code);
+    const held = mine?.port != null && mine.lease ? await leaseOf(mine.lease) : null;
+    if (mine?.port != null && held?.granted) {
+      const t = { ...mine, port: mine.port, folder, code, told: now() };
+      await sql().query("update test_desks set folder = $3, code = $4, told = $5 where session = $1 and desk = $2", [session, PORT, folder, code, t.told]);
+      await restart(t, held);
+      return { t, again: true, lease: held };
     }
-    if (!mine) await sql().query("insert into tests (slug, branch, asked) values ($1, $2, $3)", [i.slug, branch, now()]);
-    else await sql().query("update tests set branch = $2 where slug = $1", [i.slug, branch]);
-    const served = await serve();
-    const failed = served.failed.find((f) => f.t.slug === i.slug);
-    if (failed) throw new Refused(failed.error);
-    const given = served.given.find((t) => t.slug === i.slug);
-    if (given) await sql().query("update tests set told = $2 where slug = $1", [i.slug, now()]); // this answer tells it
-    return { t: given ?? null, again: false, short };
+    if (mine?.port != null) {
+      await stop(mine.port);
+      await drop(mine.port);
+    }
+    const lease = (mine?.lease && mine.port === null ? await leaseOf(mine.lease) : null) ?? await pool<Lease>("POST", "/leases", { labels: LABELS });
+    await sql().query(`insert into test_desks (session, desk, folder, code, lease, port, asked, told) values ($1, $2, $3, $4, $5, null, $6, null)
+      on conflict (session) do update set desk = $2, folder = $3, code = $4, lease = $5, port = null, told = null`, [session, PORT, folder, code, lease.id, mine?.asked ?? now()]);
+    mine = (await rowOf(session))!;
+    if (lease.granted === null) return { t: mine, again: false, lease };
+    const t = await give(mine, lease);
+    await sql().query("update test_desks set told = $3 where session = $1 and desk = $2", [session, PORT, now()]);
+    return { t, again: false, lease };
   });
-  look(); // its grace starts now, or another got a slot
-  if (reply.t) {
+  look();
+  if (reply.t.port !== null) {
     const url = `http://127.0.0.1:${reply.t.port}`;
-    const what = reply.again ? `desk starts again on ${branch} from ${worktree} at ${url}, on the same copy.` : fill(WAKE, reply.t, worktree);
-    return { message: what, url };
+    return { message: reply.again ? `desk starts again on ${where(reply.t)} at ${url}, on the same copy.` : fill(WAKE, reply.t), url };
   }
-  const waiting = (await rows()).filter((t) => t.port === null);
-  const place = waiting.findIndex((t) => t.slug === i.slug) + 1;
-  if (i.state === "running") await store.move(i, { state: "waiting", waiting_on: "a test desk" });
-  const slots = settings.load().test_slots;
-  const why = reply.short !== null
-    ? `only ${gb(reply.short)} GB of memory is free, and a test desk opens with more than ${gb(NEED)} GB; desk looks again each minute`
-    : `the ${slots === 1 ? "test desk is" : `${slots} test desks are`} taken`;
-  return { message: `Queued, number ${place} in line: ${why}. End your turn; desk messages you here once a test desk runs ${branch}.`, place };
+  follow(session);
+  const i = chat.issue && (await store.exists(chat.issue)) ? await store.load(chat.issue) : null;
+  if (i?.state === "running") await store.move(i, { state: "waiting", waiting_on: "a test desk" });
+  return { message: `Queued in the pool's line (lease ${reply.lease.id}): ${reply.lease.why ?? "waiting for its turn"}. End your turn; desk messages you here once a test desk runs ${where(reply.t)}.` };
 }
 
-// The issue is done with its test desk, or with waiting for one: its desk stops, its copy goes, and the next in line
-// gets the slot.
-export async function release(slug: string): Promise<string> {
+const following = new Set<string>();
+function follow(session: string) {
+  if (following.has(session)) return;
+  following.add(session);
+  void (async () => {
+    try {
+      for (;;) {
+        const t = await rowOf(session);
+        if (!t || t.port !== null) return;
+        try {
+          const lease = t.lease ? await leaseOf(t.lease, WAIT) : null;
+          if (!lease) {
+            const asked = await pool<Lease>("POST", "/leases", { labels: LABELS });
+            await sql().query("update test_desks set lease = $3 where session = $1 and desk = $2", [session, PORT, asked.id]);
+            continue;
+          }
+          if (lease.granted === null) continue;
+          const failed = await locked(async () => {
+            const still = await rowOf(session);
+            if (!still || still.port !== null || still.lease !== lease.id) return null;
+            try {
+              await give(still, lease);
+              return null;
+            } catch (error) {
+              return (error as Error).message;
+            }
+          });
+          if (failed) await agents.tell(session, `desk could not start your test desk on ${where(t)}: ${failed} Ask again once that is fixed.`).catch(() => {});
+          look();
+          return;
+        } catch (error) {
+          console.error("test desks: following", session, (error as Error).message);
+          await sleep(RETRY);
+        }
+      }
+    } finally {
+      following.delete(session);
+    }
+  })();
+}
+
+export async function release(session: string): Promise<string> {
   const message = await locked(async () => {
-    const mine = (await rows()).find((t) => t.slug === slug);
+    const mine = await rowOf(session);
     if (!mine) return "You had no test desk, and were not in line for one.";
-    await sql().query("delete from tests where slug = $1", [slug]);
+    await sql().query("delete from test_desks where session = $1 and desk = $2", [session, PORT]);
+    await giveBack(mine.lease);
+    if (mine.port !== null) {
+      await stop(mine.port);
+      await drop(mine.port);
+    }
+    await unsnapshot(mine);
     if (mine.port === null) return "Out of the line for a test desk.";
-    await stop(mine.port);
-    await drop(mine.port);
-    console.log(`test desk on ${mine.port}: back from ${slug}`);
+    console.log(`test desk on ${mine.port}: back from ${session}`);
     return `The test desk on ${mine.port} stopped, and its copy of the data is gone.`;
   });
   look();
@@ -224,7 +279,6 @@ export async function release(slug: string): Promise<string> {
 }
 
 let look: () => void = () => {}; // start's, once the pool runs
-export const poke = () => look(); // the slots setting changed
 
 // Run tick now, on each word from the session host, and when a grace runs out; one at a time, and one more after it
 // when asked meanwhile.
@@ -253,28 +307,26 @@ export function start() {
   look();
 }
 
-// The pool's look: hand free slots to those in line, message each session whose desk runs and that was not told yet,
-// and take a slot back from a session whose issue is gone. Returns when, in seconds, to look next: when the next grace
-// runs out, or in a minute while one waits on memory; null when neither.
+const working = (chat: chats.Chat) =>
+  (chat.issue ? chats.everyOfIssue(chat.issue) : [chat]).some((c) => turns.working(c.session));
+
 export async function tick(): Promise<number | null> {
-  for (const { t, error } of (await locked(serve)).failed) {
-    if (await store.exists(t.slug)) await agents.say(await store.load(t.slug), `desk could not start your test desk for ${t.branch}: ${error} Ask again once that is fixed.`).catch(() => {});
-  }
   let next: number | null = null;
   const later = (at: number) => (next = next === null ? at : Math.min(next, at));
-  if (short !== null) later(now() + RECHECK);
   for (const t of await rows()) {
-    if (t.port === null) continue;
-    const i = (await store.exists(t.slug)) ? await store.load(t.slug) : null;
-    const session = i && chats.sessionOfIssue(i.slug);
-    if (!i || (t.told === null && !session)) { // its issue is gone, or nobody is there to tell
-      await release(t.slug);
+    const chat = chats.agentChatOf(t.session);
+    if (!chat) {
+      await release(t.session);
+      continue;
+    }
+    if (t.port === null) {
+      follow(t.session);
       continue;
     }
     if (t.told === null) {
       try {
-        await agents.say(i, fill(WAKE, t, await worktreeOf(t.branch)));
-        await sql().query("update tests set told = $2 where slug = $1 and port = $3", [t.slug, now(), t.port]);
+        await agents.tell(t.session, fill(WAKE, t));
+        await sql().query("update test_desks set told = $3 where session = $1 and desk = $2 and port = $4", [t.session, PORT, now(), t.port]);
         later(now() + LINE_GRACE);
       } catch {
         // still in the turn that asked, or open in a terminal: its turn's end looks again
@@ -282,7 +334,7 @@ export async function tick(): Promise<number | null> {
       continue;
     }
     if (now() - t.told < LINE_GRACE) later(t.told + LINE_GRACE);
-    else if (!chats.everyOfIssue(t.slug).some((c) => turns.working(c.session))) await release(t.slug); // otherwise its turn's end looks again
+    else if (!working(chat)) await release(t.session);
   }
   return next;
 }

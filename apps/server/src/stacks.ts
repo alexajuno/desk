@@ -37,13 +37,19 @@ export interface Pooled { id: string; repo: string; worktree: string; asked: num
 interface Check { id: string; slug: string; worktree: string }
 
 // A request that cannot go on; the message says why.
-export class Refused extends Error {}
+export class Refused extends Error {
+  status?: number;
+  constructor(message: string, status?: number) {
+    super(message);
+    this.status = status;
+  }
+}
 
 const now = () => Date.now() / 1000;
 const rows = async () => (await sql().query<Check>("select id, slug, worktree from pool_checks where desk = $1 order by asked", [PORT])).rows;
 
 // One call to the pool; its refusals say why, and a pool that does not answer says how to start it.
-async function pool<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function pool<T>(method: string, path: string, body?: unknown): Promise<T> {
   let r: Response;
   try {
     r = await fetch(`${POOL}${path}`, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -51,7 +57,7 @@ async function pool<T>(method: string, path: string, body?: unknown): Promise<T>
     throw new Refused(`The pool does not answer at ${POOL}: start it with systemctl --user start pool, then ask again.`);
   }
   const data = (await r.json().catch(() => ({}))) as { detail?: string };
-  if (!r.ok) throw new Refused(data.detail ?? `The pool answered ${r.status} to ${method} ${path}.`);
+  if (!r.ok) throw new Refused(data.detail ?? `The pool answered ${r.status} to ${method} ${path}.`, r.status);
   return data as T;
 }
 
