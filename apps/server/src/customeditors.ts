@@ -224,6 +224,15 @@ const bootstrap = (id: string) => `<script>(() => {
     const again = () => fetch(location.href, { cache: "no-store" }).then((r) => (r.ok ? location.reload() : setTimeout(again, 1000)), () => setTimeout(again, 1000));
     setTimeout(again, 1000);
   };
+  const light = matchMedia("(prefers-color-scheme: light)");
+  const theme = () => {
+    const kind = ["light", "dark"].includes(localStorage.theme) ? localStorage.theme : light.matches ? "light" : "dark";
+    document.body?.classList.remove("vscode-light", "vscode-dark");
+    document.body?.classList.add("vscode-" + kind);
+  };
+  document.addEventListener("DOMContentLoaded", theme);
+  light.addEventListener("change", theme);
+  addEventListener("storage", theme);
   let acquired = false, state;
   window.acquireVsCodeApi = () => {
     if (acquired) throw new Error("An instance of the VS Code API has already been acquired");

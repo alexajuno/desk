@@ -8,6 +8,9 @@
   "main": "./extension.ts",
   "contributes": {
     "mcpServerDefinitionProviders": [{ "id": "drawio", "label": "draw.io" }],
+    "customEditors": [
+      { "viewType": "drawio.editor", "displayName": "draw.io", "selector": [{ "filenamePattern": "*.drawio.svg" }] }
+    ],
     "configuration": {
       "title": "draw.io",
       "properties": {

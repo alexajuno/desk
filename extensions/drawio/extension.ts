@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { basename, delimiter, dirname, join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import * as desk from "desk";
@@ -81,6 +81,103 @@ async function tabs(s: Settings): Promise<number> {
   }
 }
 
+const page = (port: number) => `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>html, body { margin: 0; height: 100%; overflow: hidden } iframe { display: block; width: 100%; height: 100%; border: 0 }</style>
+</head>
+<body>
+<script>addEventListener("DOMContentLoaded", () => {
+  const vscode = acquireVsCodeApi();
+  const origin = "http://localhost:${port}";
+  const dark = () => document.body.classList.contains("vscode-dark");
+  const frame = document.createElement("iframe");
+  let text = null, title = "", ready = false, loading = true, exporting = false, stale = false, shown = dark();
+  const send = (message) => frame.contentWindow.postMessage(JSON.stringify(message), origin);
+  const load = () => {
+    shown = dark();
+    if (!ready || text === null) return;
+    loading = true;
+    exporting = stale = false;
+    send({ action: "load", xml: text, autosave: 1, title, dark: shown });
+  };
+  const save = () => {
+    if (exporting) return void (stale = true);
+    exporting = true;
+    send({ action: "export", format: "xmlsvg", theme: "auto" });
+  };
+  addEventListener("message", (e) => {
+    if (e.source === null && e.data?.type === "load") {
+      ({ text, title } = e.data);
+      return load();
+    }
+    if (e.source !== frame.contentWindow || typeof e.data !== "string") return;
+    let m;
+    try {
+      m = JSON.parse(e.data);
+    } catch {
+      return;
+    }
+    if (m.event === "init") {
+      ready = true;
+      load();
+    } else if (m.event === "load") loading = false;
+    else if (loading) return;
+    else if (m.event === "autosave" || m.event === "save") save();
+    else if (m.event === "export") {
+      text = new TextDecoder().decode(Uint8Array.from(atob(m.data.slice(m.data.indexOf(",") + 1)), (c) => c.charCodeAt(0)));
+      vscode.postMessage({ type: "save", text });
+      exporting = false;
+      if (stale) {
+        stale = false;
+        save();
+      }
+    }
+  });
+  new MutationObserver(() => { if (dark() !== shown) load(); }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  frame.src = origin + "/?embed=1&proto=json&ui=simple&spin=1&libraries=1&noSaveBtn=1&noExitBtn=1&saveAndExit=0&modified=0&dark=" + (shown ? 1 : 0);
+  document.body.append(frame);
+  vscode.postMessage({ type: "ready" });
+});</script>
+</body>
+</html>`;
+
+const unmarked = (svg: string) => svg.replace(/ge-svg-[\w-]+/g, "");
+const whole = (svg: string) => svg.trimEnd().endsWith("</svg>");
+
+function editor(): desk.CustomTextEditorProvider {
+  const open = new Map<string, Set<desk.WebviewPanel>>();
+  let saving = Promise.resolve();
+  return {
+    resolveCustomTextEditor(document, panel) {
+      const show = (p: desk.WebviewPanel) => void p.webview.postMessage({ type: "load", title: basename(document.fileName), text: document.getText() });
+      const panels = open.get(document.fileName) ?? new Set();
+      open.set(document.fileName, panels.add(panel));
+      const changed = desk.workspace.onDidChangeTextDocument((e) => {
+        if (e.document.fileName === document.fileName && whole(e.document.getText())) show(panel);
+      });
+      panel.onDidDispose(() => {
+        changed.dispose();
+        panels.delete(panel);
+        if (!panels.size) open.delete(document.fileName);
+      });
+      panel.webview.options = { enableScripts: true };
+      panel.webview.html = page(settings().port);
+      panel.webview.onDidReceiveMessage((m: { type: string; text?: string }) => {
+        if (m.type === "ready") return show(panel);
+        const text = m.text;
+        if (m.type !== "save" || !text || !whole(text)) return;
+        saving = saving.then(async () => {
+          if (unmarked(text) === unmarked(document.getText())) return;
+          await desk.workspace.fs.writeFile(document.uri, Buffer.from(text));
+          for (const other of panels) if (other !== panel) show(other);
+        }).catch((error) => console.error("desk: drawio", error));
+      });
+    },
+  };
+}
+
 export async function activate(context: desk.ExtensionContext) {
   test = context.extensionMode === desk.ExtensionMode.Test;
   const item = desk.window.createStatusBarItem(desk.StatusBarAlignment.Right, 150);
@@ -116,6 +213,7 @@ export async function activate(context: desk.ExtensionContext) {
     onDidChangeMcpServerDefinitions: changed.event,
     provideMcpServerDefinitions: () => [new desk.McpHttpServerDefinition("draw.io", desk.Uri.parse(url(settings())))],
   }));
+  context.subscriptions.push(desk.window.registerCustomEditorProvider("drawio.editor", editor()));
   context.subscriptions.push(desk.workspace.onDidChangeConfiguration(async (e) => {
     if (!e.affectsConfiguration("drawio")) return;
     changed.fire();
