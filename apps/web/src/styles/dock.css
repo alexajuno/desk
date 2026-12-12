@@ -594,7 +594,10 @@ button.agent-more:hover { background: none; color: var(--text-2); }
 
 /* positioned, so the rows' sr-only words scroll with the list: left to the foot, they stretch the conversation below the
    composer */
-.strip-pop .progress-list { position: relative; }
+.strip-pop .progress-list { position: relative; max-height: 80px; overflow-y: auto; overscroll-behavior: contain;
+                            scroll-snap-type: y mandatory; scroll-behavior: smooth; scrollbar-width: none; }
+.strip-pop .progress-step { scroll-snap-align: start; transition: opacity .15s; }
+.strip-pop .progress-list:not([data-reading]) .progress-step:not([data-front]) { opacity: .45; }
 .strip-pop .progress-words { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .progress-owner { flex: 0 1 auto; min-width: 0; max-width: 55%; margin-left: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); }
 .progress-step[data-front] .progress-owner { color: var(--text-2); }
@@ -626,6 +629,8 @@ button.agent-more:hover { background: none; color: var(--text-2); }
 .mate-stop:hover { background: var(--bg-icon-hover); }
 @media (prefers-reduced-motion: reduce) {
   .strip-pop, .mate-dot.working { animation: none; }
+  .strip-pop .progress-list { scroll-behavior: auto; }
+  .strip-pop .progress-step { transition: none; }
 }
 
 /* what waits on the user, in the foot above the composer: a permission, or Claude's questions as buttons */

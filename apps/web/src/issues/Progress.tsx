@@ -2,6 +2,7 @@
 // web behavior here and abandon the custom steps with whatever (e.g. the diagrams) within it" (the user, 21 Nov). A row a
 // task, each with its mark, a check once done, a spinner while it is worked on and a dashed ring until then, the step
 // in front brightest.
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Item } from "../sessions/live";
 
 export type PlanStep = { title: string; state: "todo" | "running" | "done"; owner?: string | null; blockedBy?: string[] };
@@ -56,10 +57,48 @@ function Step({ s, front, live, tip }: { s: PlanStep; front: boolean; live: bool
   );
 }
 
+const TOUCH_IDLE = 3000;
+
 export function TaskList({ steps, live }: { steps: PlanStep[]; live: boolean }) {
+  const view = useRef<HTMLUListElement>(null);
+  const [reading, setReading] = useState(false);
+  const idle = useRef(0);
+  const drawn = useRef(false);
   const front = frontOf(steps);
+  const from = Math.max(0, front - 1);
+  const place = useRef((_: ScrollBehavior) => {});
+  place.current = (behavior) => {
+    const list = view.current!;
+    if (!reading) list.scrollTo({ top: (list.children[from] as HTMLElement | undefined)?.offsetTop ?? 0, behavior });
+  };
+  useLayoutEffect(() => {
+    place.current(drawn.current ? "auto" : "instant");
+    drawn.current = true;
+  }, [from, steps.length, reading]);
+  useEffect(() => {
+    const list = view.current!;
+    let hidden = false;
+    const shown = new ResizeObserver(() => {
+      if (hidden && list.clientHeight) place.current("instant");
+      hidden = !list.clientHeight;
+    });
+    shown.observe(list);
+    return () => {
+      shown.disconnect();
+      clearTimeout(idle.current);
+    };
+  }, []);
+  const read = () => {
+    clearTimeout(idle.current);
+    setReading(true);
+  };
+  const touch = () => {
+    read();
+    idle.current = window.setTimeout(() => setReading(false), TOUCH_IDLE);
+  };
   return (
-    <ul className="progress-list" aria-label="Tasks">
+    <ul className="progress-list" aria-label="Tasks" ref={view} tabIndex={-1} data-reading={reading || undefined} onWheel={read} onTouchMove={touch}
+      onPointerLeave={(e) => { if (e.pointerType === "mouse") setReading(false); }}>
       {steps.map((s, n) => (
         <Step key={`${n}:${s.title}`} s={s} front={s.state === "running" || n === front} live={live} tip={s.title} />
       ))}
