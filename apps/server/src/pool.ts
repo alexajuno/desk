@@ -230,8 +230,12 @@ function follow(session: string) {
         try {
           const lease = t.lease ? await leaseOf(t.lease, WAIT) : null;
           if (!lease) {
-            const asked = await pool<Lease>("POST", "/leases", { labels: LABELS });
-            await sql().query("update test_desks set lease = $3 where session = $1 and desk = $2", [session, PORT, asked.id]);
+            await locked(async () => {
+              const still = await rowOf(session);
+              if (!still || still.port !== null || still.lease !== t.lease) return;
+              const asked = await pool<Lease>("POST", "/leases", { labels: LABELS });
+              await sql().query("update test_desks set lease = $3 where session = $1 and desk = $2", [session, PORT, asked.id]);
+            });
             continue;
           }
           if (lease.granted === null) continue;
