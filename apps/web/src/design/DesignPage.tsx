@@ -26,6 +26,9 @@ import { Switch, SwitchLabel } from "../ui/Switch";
 import { TextField } from "../ui/TextField";
 import { Title } from "../ui/Title";
 import { DatePick } from "../ui/datepicker";
+import { FoldHead, StepBusy, StepLine, StepName, StepState, StepWhat } from "../ui/Fold";
+import { QuietButton } from "../ui/QuietButton";
+import { RunRow } from "../ui/RunRow";
 import { MenuBox, MenuFoot, MenuFootButton, type MenuItem, MenuItems, MenuList, menuFootKbd } from "../ui/menu";
 import { Toast } from "../ui/toast";
 import { tipSample } from "../ui/tooltip";
@@ -399,6 +402,30 @@ export const DesignPage = observer(function DesignPage() {
               <span {...stylex.props(s.lines)}><ShowLinesButton title="Show the 12 unchanged lines">{GLYPH.openAll}</ShowLinesButton></span>
             </div>
           </Section>
+          <Section title="Fold">
+            <div {...stylex.props(chat.column)}>
+              <FoldHead open={false}>Ran 3 commands</FoldHead>
+              <FoldHead open>Ran 3 commands</FoldHead>
+              <FoldHead open={false} wide>Context</FoldHead>
+              <StepLine><StepName>Read</StepName><StepWhat>apps/web/src/ui/Fold.tsx</StepWhat></StepLine>
+              <StepState error><StepLine><StepName>Bash</StepName><StepWhat>pnpm test</StepWhat></StepLine></StepState>
+              <StepBusy><StepName>Edit</StepName><StepWhat>sessions/Dock.tsx</StepWhat></StepBusy>
+              <StepLine><StepName peek>Grep</StepName><StepWhat>a step inside an agent</StepWhat></StepLine>
+            </div>
+          </Section>
+          <Section title="QuietButton">
+            <div {...stylex.props(s.row)}>
+              <QuietButton kind="more">Show more</QuietButton>
+              <QuietButton kind="line">Show 12 more lines</QuietButton>
+              <QuietButton kind="step">3 more steps</QuietButton>
+            </div>
+          </Section>
+          <Section title="RunRow">
+            <div {...stylex.props(chat.column)}>
+              <RunRow><span>Explore</span><span>Searching the chat's styles</span></RunRow>
+              <RunRow title="Open its chat" onClick={() => {}}><span>reviewer</span><span>Reading the diff</span></RunRow>
+            </div>
+          </Section>
         </div>
       </Scroll>
     </>
@@ -527,4 +554,8 @@ const dyn = stylex.create({
   family: (v: string) => ({ fontFamily: v, color: color["--text-1"] }),
   radius: (v: string) => ({ borderRadius: v }),
   width: (v: string) => ({ width: v }),
+});
+
+const chat = stylex.create({
+  column: { display: "flex", flexDirection: "column", alignItems: "flex-start", gap: space["--space-4"], maxWidth: 360, marginBottom: space["--space-8"] },
 });

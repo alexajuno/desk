@@ -193,7 +193,7 @@
 /* The page an island on the window, with no edge, as the IDE's tool windows; the bar under its title has no rule */
 :where(:root[data-palette=jetbrains]) :is(.panel, .dock) { border-color: transparent; }
 :where(:root[data-palette=jetbrains]) .splash-panel { border-color: transparent; }
-:root[data-palette=jetbrains] { --bar-edge: transparent; }
+:root[data-palette=jetbrains] { --bar-edge: transparent; --panel-edge: transparent; }
 
 /* The rail: the open page's icon on the accent, as the IDE marks its open tool window (ToolWindow.Button
    .selectedBackground), in place of the bridge reaching out to it */
@@ -226,9 +226,7 @@
 :root[data-palette=jetbrains] { --row-waiting: var(--state-waiting); }
 
 /* Your message: a card across the column, one layer up, as the IDE's AI chat draws a prompt */
-:root[data-palette=jetbrains] .you { align-items: stretch; }
-:root[data-palette=jetbrains] .you-bubble { max-width: none; border-radius: 8px; background: var(--you-bg); border-color: var(--you-border); }
-:root[data-palette=jetbrains] .you-edit { border-radius: 8px; }
+:root[data-palette=jetbrains] { --you-align: stretch; --you-max: none; --you-radius: 8px; }
 
 /* Code: inline code on the inlay's fill with 4px corners; a block as the editor, edged */
 :where(:root[data-palette=jetbrains]) :is(.you-bubble, .reply, .context-body, .composer-input) code { border-radius: 4px; }

@@ -33,6 +33,7 @@ export const color = stylex.defineVars({
   "--app-fill": "var(--bg-app)",
   "--panel-fill": "var(--bg-panel)",
   "--bridge-fill": "var(--bg-panel)",
+  "--panel-edge": "var(--border-2)",
   "--bg-side-hover": "var(--bg-hover)",
   "--bg-icon-hover": "var(--bg-hover)",
   "--scrollbar": "var(--text-5)",
@@ -144,6 +145,8 @@ export const color = stylex.defineVars({
   "--row-waiting": "var(--text-3)",
   "--group-bg": "var(--bg-raised)",
   "--code-bg": "var(--bg-active)", /* inline code's fill, the same in the chat and the composer */
+  "--you-bg": "var(--bg-raised)",
+  "--you-border": "transparent",
     "--label-0": "#5e6ad2",
   "--label-1": "#26b5ce",
   "--label-2": "#4cb782",
@@ -242,6 +245,7 @@ export const motion = stylex.defineVars({
 export const part = stylex.defineVars({
   "--tabs-h": "calc(56px + env(safe-area-inset-bottom))",
   "--floor": "max(var(--tabs-h), env(keyboard-inset-height, 0px))",
+  "--panel-top": "8px",
   "--bar-title-size": "var(--font-size-sm)",
   "--bar-title-weight": "var(--weight-medium)",
   "--bar-title-spacing": "normal",
@@ -260,4 +264,8 @@ export const part = stylex.defineVars({
   "--group-radius": "var(--radius-field)",
   "--group-margin-top": "8px",
   "--issue-title-spacing": "-0.2px",
+  "--chat-weight": "var(--weight-regular)",
+  "--you-align": "flex-end",
+  "--you-max": "85%",
+  "--you-radius": "var(--radius-bubble)",
 });

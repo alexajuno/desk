@@ -33,7 +33,7 @@
     "controls": 1
   },
   "sessions/Dock.tsx": {
-    "controls": 31
+    "controls": 17
   },
   "sessions/EditDiff.tsx": {
     "controls": 1
@@ -42,23 +42,23 @@
     "controls": 3
   },
   "styles/desk.css": {
-    "rules": 218,
+    "rules": 214,
     "values": 4
   },
   "styles/dock.css": {
-    "rules": 259,
-    "values": 9
+    "rules": 175,
+    "values": 7
   },
   "styles/harness.css": {
     "rules": 2
   },
   "styles/jetbrains.css": {
-    "rules": 16,
-    "values": 13
+    "rules": 13,
+    "values": 11
   },
   "styles/noel.css": {
-    "rules": 54,
-    "values": 21
+    "rules": 49,
+    "values": 17
   },
   "styles/phone.css": {
     "rules": 19

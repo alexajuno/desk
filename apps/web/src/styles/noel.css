@@ -171,6 +171,7 @@
 
 /* The window's background: a diagonal from shade to sun, with two soft drifts low in it, laid on the page once */
 :root[data-palette=noel] { background-attachment: fixed; background-repeat: no-repeat; }
+:root[data-palette=noel] { --panel-top: 12px; }
 
 /* The rules below change components only at the specificity of the rule they replace (:where() adds none) */
 
@@ -209,15 +210,12 @@
 :root[data-palette=noel] :is(.issue h1, .doc h1) { font-weight: 600; letter-spacing: 0; }
 
 /* Chat text in 14px Nunito at 500 */
-:where(:root[data-palette=noel]) :is(.reply, .you-bubble, .composer-input) { font-weight: 500; }
+:root[data-palette=noel] { --chat-weight: 500; }
 :where(:root[data-palette=noel]) :is(.you-bubble, .reply, .context-body, .composer-input) code { border-radius: 6px; font-size: 13px; }
 :where(:root[data-palette=noel]) .reply pre { border-radius: 12px; border: 1px solid var(--border-2); background: var(--code-bg); }
 
 /* Your message: a card across the column in the hover colour, 14px corners */
-:root[data-palette=noel] .you { align-items: stretch; }
-:root[data-palette=noel] .you-bubble { max-width: none; border-radius: 14px; background: var(--you-bg); border-color: transparent; }
-:root[data-palette=noel] .you-edit { border-radius: 14px; }
-:root[data-palette=noel] .you-bubble.brought { border-radius: 14px; }
+:root[data-palette=noel] { --you-align: stretch; --you-max: none; --you-radius: 14px; }
 
 /* The composer: 16px corners, the accent for its edge while it has the cursor; its send button a round accent disc */
 :where(:root[data-palette=noel]) .composer { border-radius: 16px; background: var(--bg-card); border-color: var(--border-3); }

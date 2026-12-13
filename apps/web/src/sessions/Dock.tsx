@@ -4,9 +4,10 @@
 // the composer and Esc leaves it, as vim's modes. An issue's chat has tabs in its head, its Changes and the
 // issue, each in the chat's place (Half.tsx); store/dock.ts says where each stands. Any chat shows its task list in the
 // strip on its composer until every task is done (Strip.tsx).
+import * as stylex from "@stylexjs/stylex";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
-import { createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { postJson, reason } from "../api/http";
@@ -22,7 +23,7 @@ import { folderMenu } from "../issues/menus";
 import { toClipboard } from "../issues/actions";
 import { dock, type Layout, type Tab } from "../store/dock";
 import { issues } from "../store/issues";
-import { CHEVRON, GLYPH, ISSUES_ICON, StateIcon } from "../ui/icons";
+import { GLYPH, ISSUES_ICON, StateIcon } from "../ui/icons";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { CameCard } from "./Came";
@@ -47,6 +48,12 @@ import { Countdown, Dictate } from "./Voice";
 import { canTalk, voice, type Ear } from "./voice";
 import { Button } from "../ui/Button";
 import { CodeBlock } from "../ui/CodeBlock";
+import { FoldHead, StepBusy, StepLine, StepName, StepState, StepWhat } from "../ui/Fold";
+import { media } from "../ui/media.stylex";
+import { QuietButton } from "../ui/QuietButton";
+import { RunRow } from "../ui/RunRow";
+import { join, sx } from "../ui/sx";
+import { color, motion, part, radius, type } from "../ui/tokens.stylex";
 import { IconButton } from "../ui/IconButton";
 import { Toggle } from "../ui/Toggle";
 import { LiveDot } from "../ui/LiveDot";
@@ -588,13 +595,12 @@ const ContextFold = observer(function ContextFold({ page }: { page: IssuePageDat
   const first = useMemo(() => new DOMParser().parseFromString(html, "text/html").body.textContent?.trim().split("\n")[0] ?? "", [html]);
   if (!html.trim()) return null;
   return (
-    <div className={`steps context${open ? " open" : ""}`}>
-      <button className="steps-head" type="button" onClick={() => setOpen(!open)}>
-        <span className="context-name">Context</span>
-        {!open && <span className="context-first">{first}</span>}
-        {CHEVRON}
-      </button>
-      {open && <div className="reply body context-body" dangerouslySetInnerHTML={{ __html: html }} />}
+    <div {...stylex.props(st.fold, st.rises)}>
+      <FoldHead open={open} wide onClick={() => setOpen(!open)}>
+        <span {...stylex.props(st.contextName)}>Context</span>
+        {!open && <span {...stylex.props(st.contextFirst)}>{first}</span>}
+      </FoldHead>
+      {open && <div {...sx("reply body context-body", rp.reply, rp.context)} dangerouslySetInnerHTML={{ __html: html }} />}
     </div>
   );
 });
@@ -641,7 +647,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     if ((r.kind === "you" || r.kind === "mate") && r.item.key === brief) return <MateNote key={r.item.key} s={s} label="Brief from the lead" text={r.item.text ?? ""} />;
     if (r.kind === "mate") return <MateNote key={r.item.key} s={s} label={mateLabel(r.item)} text={r.item.text ?? ""} open={r.item.kind === "finished"} />;
     // One typed mid-turn is in the transcript once Claude takes it in, at its next step: by then it's sent, not queued.
-    if (r.kind === "you" && saidOf(r.item.text ?? "")) return <div key={r.item.key} className="you" data-at={r.item.key}><YourComments said={saidOf(r.item.text ?? "")!} session={s.id} /></div>;
+    if (r.kind === "you" && saidOf(r.item.text ?? "")) return <div key={r.item.key} {...sx("you", ms.you, stylex.defaultMarker())} data-at={r.item.key}><YourComments said={saidOf(r.item.text ?? "")!} session={s.id} /></div>;
     if (r.kind === "answers") return <ClaudeAnswers key={r.key} threads={r.threads} at={r.at} session={s.id} />;
     if (r.kind === "you") return <You key={r.item.key} at={r.item.key} text={r.item.text ?? ""} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at}
       onEdit={editable.has(r.item.key) ? (text) => s.edit(r.item.key, text) : undefined} />;
@@ -652,7 +658,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     if (r.kind === "sent") return <Sent key={r.key} at={r.key} page={page} section={r.section} latest={n === latest[r.section]} />;
     if (r.kind === "note") {
       const agent = r.item.id ? s.items.find((i) => i.t === "tool" && i.id === r.item.id && (i.name === "Agent" || i.name === "Task")) : undefined;
-      return agent ? <AgentNote key={r.item.key} s={s} note={r.item} /> : <p key={r.item.key} className="convo-note">{r.item.text}</p>;
+      return agent ? <AgentNote key={r.item.key} s={s} note={r.item} /> : <p key={r.item.key} {...stylex.props(ms.note)}>{r.item.text}</p>;
     }
     const current = tail && n === rows.length - 1;
     return <Steps key={r.key} s={s} items={r.items} running={current ? liveSteps : []} live={current} details={details} />;
@@ -683,16 +689,16 @@ const Sent = observer(function Sent({ at, page, section, latest }: { at: string;
   const parts = !page ? null : section === "Plan" ? page.plan_card : page.card ?? (page.result ? [page.result_html, ""] : null);
   const name = section === "Plan" ? "Plan" : "Card";
   if (!latest || !page || !parts) {
-    return <p className="sent-line" data-at={at}>{GLYPH.file}<span>{name}</span><span className="sent-when">{latest ? "sent" : "an earlier version, sent"}</span></p>;
+    return <p {...stylex.props(ms.sentHead, ms.sentLine)} data-at={at}>{cloneElement(GLYPH.file, sx("glyph", ms.sentGlyph))}<span {...stylex.props(ms.sentName)}>{name}</span><span {...stylex.props(ms.sentWhen)}>{latest ? "sent" : "an earlier version, sent"}</span></p>;
   }
   return (
-    <div className="sent" data-at={at}>
-      <div className="sent-head">{GLYPH.file}<span>{name}</span></div>
-      <div className="reply body sent-body" dangerouslySetInnerHTML={{ __html: parts[0] }} />
+    <div {...sx("sent", ms.sent)} data-at={at}>
+      <div {...stylex.props(ms.sentHead, ms.sentTop)}>{cloneElement(GLYPH.file, sx("glyph", ms.sentGlyph))}<span {...stylex.props(ms.sentName)}>{name}</span></div>
+      <div {...sx("reply body sent-body", rp.reply, rp.sent)} dangerouslySetInnerHTML={{ __html: parts[0] }} />
       {parts[1] && (
-        <details className="review-details sent-details">
-          <summary>Details</summary>
-          <div className="reply body" dangerouslySetInnerHTML={{ __html: parts[1] }} />
+        <details {...stylex.props(ms.details)}>
+          <summary {...stylex.props(ms.summary)}>Details</summary>
+          <div {...sx("reply body", rp.reply, rp.sent)} dangerouslySetInnerHTML={{ __html: parts[1] }} />
         </details>
       )}
     </div>
@@ -740,40 +746,40 @@ function You({ at, text, thumbs, files, when, queued, lost, onSend, onSendNow, o
   const long = text.length > LONG && !all;
   if (editing && onEdit) {
     return (
-      <div className="you" data-at={at}>
+      <div {...sx("you", ms.you, stylex.defaultMarker())} data-at={at}>
         <EditMessage text={text} bare={!thumbs?.length && !files?.length} onSend={onEdit} onCancel={() => setEditing(false)} />
       </div>
     );
   }
   return (
-    <div className={`you${queued || lost ? " queued" : ""}`} data-at={at}>
-      <div className={`you-bubble${long ? " folded" : ""}`}>
+    <div {...sx(join("you", (queued || lost) && "queued"), ms.you, stylex.defaultMarker())} data-at={at}>
+      <div {...sx("you-bubble", ms.bubble, long && ms.folded, (queued || lost) && ms.bubbleQueued)}>
         {thumbs?.length ? (
-          <span className="you-thumbs">
-            {thumbs.map((u) => <img key={u} src={u} alt="Attached image" loading="lazy" onClick={() => setBig(u)} />)}
+          <span {...stylex.props(ms.thumbs)}>
+            {thumbs.map((u) => <img key={u} src={u} alt="Attached image" loading="lazy" onClick={() => setBig(u)} {...stylex.props(ms.thumb)} />)}
           </span>
         ) : null}
-        {files?.length ? <span className="you-images">{files.join(" · ")}</span> : null}
+        {files?.length ? <span {...stylex.props(ms.files, (queued || lost) && ms.filesQueued)}>{files.join(" · ")}</span> : null}
         {inMessage(text)}
       </div>
       {big && createPortal(
-        <div className="lightbox" role="dialog" onClick={() => setBig(null)} onKeyDown={(e) => e.key === "Escape" && setBig(null)} tabIndex={-1} ref={(el) => el?.focus()}>
-          <img src={big} alt="Attached image" />
+        <div {...stylex.props(ms.lightbox)} role="dialog" onClick={() => setBig(null)} onKeyDown={(e) => e.key === "Escape" && setBig(null)} tabIndex={-1} ref={(el) => el?.focus()}>
+          <img src={big} alt="Attached image" {...stylex.props(ms.big)} />
         </div>,
         document.body,
       )}
-      {long && <button className="you-more" type="button" onClick={() => setAll(true)}>Show all</button>}
-      {text && <CopyMessage text={text} when={when} onEdit={onEdit && (() => setEditing(true))} />}
+      {long && <QuietButton kind="more" onClick={() => setAll(true)}>Show all</QuietButton>}
+      {text && <CopyMessage text={text} when={when} mine onEdit={onEdit && (() => setEditing(true))} />}
       {queued && (
-        <span className="you-queued">
-          {GLYPH.clock}Queued
-          {onSendNow && <button className="you-more" type="button" title="Send now  Ctrl Enter" onClick={onSendNow}>Send now</button>}
+        <span {...stylex.props(ms.queued)}>
+          {cloneElement(GLYPH.clock, sx("glyph", ms.queuedGlyph))}Queued
+          {onSendNow && <QuietButton kind="more" title="Send now  Ctrl Enter" onClick={onSendNow}>Send now</QuietButton>}
         </span>
       )}
       {lost && (
-        <span className="you-queued">
-          {GLYPH.none}Not sent
-          <button className="you-more" type="button" title="Send it again" onClick={onSend}>Send</button>
+        <span {...stylex.props(ms.queued)}>
+          {cloneElement(GLYPH.none, sx("glyph", ms.queuedGlyph))}Not sent
+          <QuietButton kind="more" title="Send it again" onClick={onSend}>Send</QuietButton>
         </span>
       )}
     </div>
@@ -792,8 +798,8 @@ function EditMessage({ text, bare, onSend, onCancel }: { text: string; bare: boo
     if (!(await onSend(draft))) setSending(false);
   };
   return (
-    <div className="you-edit">
-      <textarea aria-label="Edit message" value={draft} autoFocus onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)}
+    <div {...stylex.props(ms.edit)}>
+      <textarea {...stylex.props(ms.editBox)} aria-label="Edit message" value={draft} autoFocus onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing) return;
@@ -806,8 +812,8 @@ function EditMessage({ text, bare, onSend, onCancel }: { text: string; bare: boo
             onCancel();
           }
         }} />
-      <div className="you-edit-foot">
-        <span className="you-edit-note">Only the chat goes back. Files stay as they are.</span>
+      <div {...stylex.props(ms.editFoot)}>
+        <span {...stylex.props(ms.editNote)}>Only the chat goes back. Files stay as they are.</span>
         <Button variant="ghost" size="sm" type="button" title="Cancel  Esc" onClick={onCancel} disabled={sending}>Cancel</Button>
         <Button variant="primary" size="sm" type="button" title="Send  Enter" onClick={() => void send()} disabled={!can}>{sending ? "Sending…" : "Send"}</Button>
       </div>
@@ -823,14 +829,14 @@ const Reply = function Reply({ at, msg, text: all, when, session, shots, streami
   const html = useMemo(() => markdown(text, streaming ? undefined : session), [text, streaming, session]);
   const el = useRef<HTMLDivElement>(null);
   useFadeIn(el, html, msg, streaming);
-  const body = <div ref={el} className={`reply body${streaming ? " streaming" : ""}`} data-at={at} dangerouslySetInnerHTML={{ __html: html }} />;
-  return streaming ? body : <div className="said">{body}{shots && <Shots shots={shots} />}<CopyMessage text={text} when={when} /></div>;
+  const body = <div ref={el} {...sx(join("reply body", streaming && "streaming"), rp.reply, streaming ? rp.streaming : rp.said)} data-at={at} dangerouslySetInnerHTML={{ __html: html }} />;
+  return streaming ? body : <div {...stylex.props(ms.said, stylex.defaultMarker())}>{body}{shots && <Shots shots={shots} />}<CopyMessage text={text} when={when} /></div>;
 };
 
 function Shots({ shots }: { shots: Shot[] }) {
   return (
-    <span className="you-thumbs reply-shots">
-      {shots.map((p) => <img key={p.src} src={p.src} alt={p.name} />)}
+    <span {...sx("reply-shots", ms.thumbs)}>
+      {shots.map((p) => <img key={p.src} src={p.src} alt={p.name} {...stylex.props(ms.thumb)} />)}
     </span>
   );
 }
@@ -839,7 +845,7 @@ function Shots({ shots }: { shots: Shot[] }) {
 // a reply's as its Markdown, and shows a tick for 2 s. It shows while the mouse is on the message, in room kept for it,
 // so nothing moves ("add a copy msg button under the msg similar to claude", the user, 1 Nov). The message's time shows
 // beside it, at the message's outer edge, the whole date in its tooltip ("i want timestamp under each msg", 1 Nov).
-function CopyMessage({ text, when, onEdit }: { text: string; when?: number; onEdit?: () => void }) {
+function CopyMessage({ text, when, mine, onEdit }: { text: string; when?: number; mine?: boolean; onEdit?: () => void }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -847,10 +853,10 @@ function CopyMessage({ text, when, onEdit }: { text: string; when?: number; onEd
     return () => clearTimeout(t);
   }, [copied]);
   return (
-    <div className="msg-actions">
-      {when ? <time className="msg-time" dateTime={new Date(when).toISOString()} title={whole(when)}>{sent(when)}</time> : null}
-      {onEdit && <IconButton size="sm" className="msg-edit" type="button" label="Edit" onClick={onEdit} icon={GLYPH.pencil} />}
-      <IconButton size="sm" className={copied ? "msg-copy copied" : "msg-copy"} type="button" label="Copy"
+    <div {...stylex.props(ms.actions, mine && ms.actionsMine, copied && ms.shown)}>
+      {when ? <time {...stylex.props(ms.time, mine && ms.timeMine)} dateTime={new Date(when).toISOString()} title={whole(when)}>{sent(when)}</time> : null}
+      {onEdit && <IconButton size="sm" type="button" label="Edit" onClick={onEdit} icon={GLYPH.pencil} />}
+      <IconButton size="sm" type="button" label="Copy"
         onClick={() => void toClipboard(text).then(() => setCopied(true))} icon={copied ? GLYPH.check : GLYPH.copy} />
     </div>
   );
@@ -897,10 +903,10 @@ function held(status: Status): string {
 function Working({ since, status }: { since: number; status: Status | null }) {
   useTick();
   return (
-    <p className="working">
-      <span className="spark" aria-hidden="true" />
+    <p {...stylex.props(st.working)}>
+      <span {...stylex.props(st.spark)} aria-hidden="true" />
       {status ? held(status) : `Working${Date.now() - since >= 1000 ? ` · ${elapsed(since)}` : ""}`}
-      <span className="working-key">Ctrl C to stop</span>
+      <span {...stylex.props(st.workingKey)}>Ctrl C to stop</span>
     </p>
   );
 }
@@ -943,24 +949,23 @@ const Steps = observer(function Steps({ s, items, running, live: isLive, details
   const lastTool = [...items].reverse().find((i) => i.t === "tool");
   const pendingTool = isLive && lastTool && !s.results.has(lastTool.id!) ? lastTool : null;
   return (
-    <div className={`steps${open ? " open" : ""}${isLive ? " live" : ""}`}>
-      <button className="steps-head" type="button" onClick={() => setOpen(!open)}>
+    <div {...stylex.props(st.fold)}>
+      <FoldHead open={open} onClick={() => setOpen(!open)}>
         <span>{summed([...items, ...running]) || "Working"}</span>
-        {failed && <span className="steps-failed">a step failed</span>}
-        {CHEVRON}
-      </button>
+        {failed && <span {...stylex.props(st.failed)}>a step failed</span>}
+      </FoldHead>
       {!open && isLive && (now || pendingTool) && (
-        <p className="steps-now">{now ? (now.kind === "thinking" ? "Thinking" : now.name ?? "Tool") : `${pendingTool!.name} ${pendingTool!.summary ?? ""}`}</p>
+        <p {...stylex.props(st.now)}>{now ? (now.kind === "thinking" ? "Thinking" : now.name ?? "Tool") : `${pendingTool!.name} ${pendingTool!.summary ?? ""}`}</p>
       )}
       {!open && kept.length > 0 && (
-        <div className="steps-list">
+        <div {...stylex.props(st.list)}>
           <StepList s={s} items={kept} results={s.results} running={s.working} />
         </div>
       )}
       {open && (
-        <div className="steps-list">
+        <div {...stylex.props(st.list)}>
           <StepList s={s} items={items} results={s.results} running={s.working} />
-          {running.map((b) => <p key={`${b.msg}:${b.index}`} className="step busy"><span className="step-name">{b.kind === "thinking" ? "Thinking" : b.name}</span></p>)}
+          {running.map((b) => <StepBusy key={`${b.msg}:${b.index}`}><StepName>{b.kind === "thinking" ? "Thinking" : b.name}</StepName></StepBusy>)}
         </div>
       )}
     </div>
@@ -978,8 +983,8 @@ function StepList({ s, items, results, running }: { s: LiveSession; items: Item[
     else runs.push(i);
   }
   return runs.map((r) => Array.isArray(r) ? (
-    <div key={r[0].key} className="cmds">
-      {r.map((i) => <Command key={i.key} s={s} item={i} result={results.get(i.id!)} running={running} />)}
+    <div key={r[0].key} {...stylex.props(st.cmds)}>
+      {r.map((i, n) => <Command key={i.key} s={s} item={i} result={results.get(i.id!)} running={running} next={n > 0} />)}
     </div>
   ) : r.t === "thinking" ? <Thought key={r.key} text={r.text ?? ""} />
     : results.get(r.id!)?.patch ? <EditDiff key={r.key} item={r} patch={results.get(r.id!)!.patch!} />
@@ -989,7 +994,7 @@ function StepList({ s, items, results, running }: { s: LiveSession; items: Item[
 // A command as a terminal shows it: what Claude said it does, the command after its prompt, then what it printed, a long
 // output only its last lines under how many came before, which a click opens whole ("but i'm afraid of long command
 // results", the user, 31 Oct). Claude Code gives a command's output only once it ends, so one running shows its seconds.
-function Command({ s, item, result, running }: { s: LiveSession; item: Item; result?: Item; running: boolean }) {
+function Command({ s, item, result, running, next }: { s: LiveSession; item: Item; result?: Item; running: boolean; next: boolean }) {
   const busy = !result && running;
   useTick(busy);
   const [open, setOpen] = useState(false);
@@ -1014,17 +1019,17 @@ function Command({ s, item, result, running }: { s: LiveSession; item: Item; res
   };
 
   return (
-    <div className="cmd">
-      {what && <div className="cmd-what"># {what}</div>}
-      <div className="cmd-line"><span className="cmd-prompt">$ </span>{command}</div>
-      {exit && <div className="cmd-exit">{exit.trimEnd()}</div>}
+    <div {...stylex.props(next && st.cmdNext)}>
+      {what && <div {...stylex.props(st.dim)}># {what}</div>}
+      <div {...stylex.props(st.cmdLine)}><span {...stylex.props(st.dim)}>$ </span>{command}</div>
+      {exit && <div {...stylex.props(st.failed)}>{exit.trimEnd()}</div>}
       {folds && (
-        <button className="cmd-more" type="button" onClick={() => void toggle()}>
+        <QuietButton kind="line" onClick={() => void toggle()}>
           {hidden ? `… ${hidden.toLocaleString()} more line${hidden === 1 ? "" : "s"}` : `… only the last ${LAST} lines`}
-        </button>
+        </QuietButton>
       )}
-      {shown.length > 0 && <div className="cmd-out">{shown.join("\n")}</div>}
-      {busy && <div className="cmd-run">running{item.at ? ` · ${elapsed(item.at)}` : ""}</div>}
+      {shown.length > 0 && <div>{shown.join("\n")}</div>}
+      {busy && <div {...stylex.props(st.dim)}>running{item.at ? ` · ${elapsed(item.at)}` : ""}</div>}
     </div>
   );
 }
@@ -1039,37 +1044,39 @@ const cutTo = (text: string, n: number) => (text.length > n ? `${text.slice(0, n
 function Thought({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="step thought">
-      <button className="step-line" type="button" onClick={() => setOpen(!open)}>
-        <span className="step-name">Thought</span>
-        <span className="step-what">{text.trim().split("\n")[0]}</span>
-      </button>
-      {open && <div className="thought-text">{text}</div>}
+    <div>
+      <StepLine onClick={() => setOpen(!open)}>
+        <StepName>Thought</StepName>
+        <StepWhat>{text.trim().split("\n")[0]}</StepWhat>
+      </StepLine>
+      {open && <div {...stylex.props(st.thought)}>{text}</div>}
     </div>
   );
 }
 
 function ThoughtRow({ text, session }: { text: string; session: string }) {
   const html = useMemo(() => markdown(text.trim(), session), [text, session]);
-  return <div className="reply body thought-row" dangerouslySetInnerHTML={{ __html: html }} />;
+  return <div {...sx("reply body thought-row", rp.reply)} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 function Step({ s, item, result }: { s: LiveSession; item: Item; result?: Item }) {
   const [open, setOpen] = useState(false);
   if (item.name === "Agent" || item.name === "Task") return <AgentStep s={s} item={item} result={result} />;
   return (
-    <div className={`step${result?.error ? " error" : ""}${result ? "" : " busy"}`}>
-      <button className="step-line" type="button" onClick={() => setOpen(!open)}>
-        <span className="step-name">{item.name}</span>
-        <span className="step-what">{item.summary}</span>
-      </button>
-      {open && (
-        <div className="step-detail">
-          <pre>{item.input}</pre>
-          {result && <pre className="step-result">{result.text || "(no output)"}</pre>}
-        </div>
-      )}
-    </div>
+    <StepState busy={!result} error={Boolean(result?.error)}>
+      <div>
+        <StepLine onClick={() => setOpen(!open)}>
+          <StepName>{item.name}</StepName>
+          <StepWhat>{item.summary}</StepWhat>
+        </StepLine>
+        {open && (
+          <div>
+            <pre {...stylex.props(st.detail)}>{item.input}</pre>
+            {result && <pre {...stylex.props(st.detail)}>{result.text || "(no output)"}</pre>}
+          </div>
+        )}
+      </div>
+    </StepState>
   );
 }
 
@@ -1091,29 +1098,31 @@ const AgentStep = observer(function AgentStep({ s, item, result }: { s: LiveSess
   const before = tools.length - peek.length;
   const ended = Boolean(result) && !task;
   return (
-    <div className={`step agent${result?.error ? " error" : ""}${ended ? "" : " busy"}`} data-tool={item.id}>
-      <button className="step-line" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="step-name">{task ? taskName(s, task) : agentName(item)}</span>
-        <span className="step-what">{item.summary}</span>
-        {tools.length > 0 && <span className="agent-count">{tools.length} {tools.length === 1 ? "step" : "steps"}</span>}
-      </button>
-      {open ? (
-        <div className="step-detail">
-          <button className="agent-more" type="button" onClick={() => setPrompt(!prompt)}>{prompt ? "Hide the prompt" : "Prompt"}</button>
-          {prompt && <pre>{item.input}</pre>}
-          <AgentSteps s={s} tool={item.id!} result={result} items={items} />
-        </div>
-      ) : peek.length > 0 && (
-        <div className="agent-peek">
-          {before > 0 && <button className="agent-more" type="button" onClick={() => setOpen(true)}>+{before} more {before === 1 ? "step" : "steps"}</button>}
-          {peek.map((i) => (
-            <p key={i.key} className={`agent-peek-row${results.get(i.id!)?.error ? " error" : ""}`}>
-              <span className="step-name">{i.name}</span><span className="step-what">{i.summary}</span>
-            </p>
-          ))}
-        </div>
-      )}
-    </div>
+    <StepState busy={!ended} error={Boolean(result?.error)}>
+      <div className="step agent" data-tool={item.id}>
+        <StepLine aria-expanded={open} onClick={() => setOpen(!open)}>
+          <StepName>{task ? taskName(s, task) : agentName(item)}</StepName>
+          <StepWhat>{item.summary}</StepWhat>
+          {tools.length > 0 && <span {...stylex.props(st.agentCount)}>{tools.length} {tools.length === 1 ? "step" : "steps"}</span>}
+        </StepLine>
+        {open ? (
+          <div>
+            <QuietButton kind="step" onClick={() => setPrompt(!prompt)}>{prompt ? "Hide the prompt" : "Prompt"}</QuietButton>
+            {prompt && <pre {...stylex.props(st.detail)}>{item.input}</pre>}
+            <AgentSteps s={s} tool={item.id!} result={result} items={items} inDetail />
+          </div>
+        ) : peek.length > 0 && (
+          <div {...stylex.props(st.peek)}>
+            {before > 0 && <QuietButton kind="step" onClick={() => setOpen(true)}>+{before} more {before === 1 ? "step" : "steps"}</QuietButton>}
+            {peek.map((i) => (
+              <p key={i.key} {...stylex.props(st.peekRow)}>
+                <StepName peek error={Boolean(results.get(i.id!)?.error)}>{i.name}</StepName><StepWhat>{i.summary}</StepWhat>
+              </p>
+            ))}
+          </div>
+        )}
+      </div>
+    </StepState>
   );
 });
 
@@ -1146,7 +1155,7 @@ function useAgentItems(s: LiveSession, tool: string, skip = false): Item[] | nul
 
 // A subagent's own steps, under its Agent step, ending with its reply. Its tool result stands in only when no steps
 // were kept; a subagent in the background has none worth showing, only Claude Code's note to Claude that it started.
-const AgentSteps = observer(function AgentSteps({ s, tool, result, items: given }: { s: LiveSession; tool: string; result?: Item; items?: Item[] | null }) {
+const AgentSteps = observer(function AgentSteps({ s, tool, result, items: given, inDetail }: { s: LiveSession; tool: string; result?: Item; items?: Item[] | null; inDetail?: boolean }) {
   const task = s.tasks.find((t) => t.tool === tool);
   const fetched = useAgentItems(s, tool, given !== undefined);
   const items = given === undefined ? fetched : given;
@@ -1154,8 +1163,8 @@ const AgentSteps = observer(function AgentSteps({ s, tool, result, items: given 
   const results = new Map(items.filter((i) => i.t === "result").map((i) => [i.id!, i]));
   const shown = items.filter((i) => i.t === "tool" || i.t === "thinking" || i.t === "text");
   if (!shown.length) {
-    if (result && !result.text?.startsWith("Async agent launched")) return <pre className="step-result">{result.text || "(no output)"}</pre>;
-    return <p className="agent-none">{task ? "Starting…" : "No steps recorded."}</p>;
+    if (result && !result.text?.startsWith("Async agent launched")) return <pre {...stylex.props(inDetail ? st.detail : st.result)}>{result.text || "(no output)"}</pre>;
+    return <p {...stylex.props(st.agentNone)}>{task ? "Starting…" : "No steps recorded."}</p>;
   }
   // Its words break its steps into runs, each drawn as a fold's are.
   const parts: (Item | Item[])[] = [];
@@ -1166,7 +1175,7 @@ const AgentSteps = observer(function AgentSteps({ s, tool, result, items: given 
     else parts.push([i]);
   }
   return (
-    <div className="steps-list">
+    <div {...stylex.props(st.list)}>
       {parts.map((p) => (Array.isArray(p) ? <StepList key={p[0].key} s={s} items={p} results={results} running={Boolean(task)} />
         : <AgentText key={p.key} text={p.text ?? ""} session={s.id} />))}
     </div>
@@ -1176,7 +1185,7 @@ const AgentSteps = observer(function AgentSteps({ s, tool, result, items: given 
 // What a subagent says, its report above all, in Markdown as Claude's replies are, a size down.
 function AgentText({ text, session }: { text: string; session: string }) {
   const html = useMemo(() => markdown(text, session), [text, session]);
-  return <div className="reply body agent-text" dangerouslySetInnerHTML={{ __html: html }} />;
+  return <div {...sx("reply body agent-text", rp.reply, rp.agent)} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 // A subagent's "finished" notice, as a fold: opened, it shows what the agent did and its report, at the source, rather
@@ -1184,11 +1193,10 @@ function AgentText({ text, session }: { text: string; session: string }) {
 function AgentNote({ s, note }: { s: LiveSession; note: Item }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className={`steps agent-note${open ? " open" : ""}`}>
-      <button className="steps-head" type="button" onClick={() => setOpen(!open)}>
+    <div {...stylex.props(st.fold)}>
+      <FoldHead open={open} onClick={() => setOpen(!open)}>
         <span>{note.text}</span>
-        {CHEVRON}
-      </button>
+      </FoldHead>
       {open && <AgentSteps s={s} tool={note.id!} />}
     </div>
   );
@@ -1199,11 +1207,10 @@ const mateLabel = (item: Item) => item.kind === "finished" ? `Agent "${item.from
 function MateNote({ s, label, text, open: shown = false }: { s: LiveSession; label: string; text: string; open?: boolean }) {
   const [open, setOpen] = useState(shown);
   return (
-    <div className={`steps agent-note${open ? " open" : ""}`}>
-      <button className="steps-head" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+    <div {...stylex.props(st.fold)}>
+      <FoldHead open={open} aria-expanded={open} onClick={() => setOpen(!open)}>
         <span>{label}</span>
-        {CHEVRON}
-      </button>
+      </FoldHead>
       {open && <AgentText text={text} session={s.id} />}
     </div>
   );
@@ -1219,16 +1226,16 @@ export const RunningList = observer(function RunningList({ s, picked }: { s: Liv
     <div aria-label="Running now">
       {s.tasks.map((t) => {
         const body = (<>
-          <span className="running-dot" aria-hidden="true" />
-          <span className="running-name">{taskName(s, t)}</span>
-          <span className="running-what">{t.description}</span>
-          {t.doing && <span className="running-doing">{t.doing}</span>}
-          <span className="running-time">{t.steps ? `${t.steps} ${t.steps === 1 ? "step" : "steps"} · ` : ""}{elapsed(t.since)}</span>
+          <span {...stylex.props(st.runDot)} aria-hidden="true" />
+          <span {...stylex.props(st.runName)}>{taskName(s, t)}</span>
+          <span {...stylex.props(st.runWhat)}>{t.description}</span>
+          {t.doing && <span {...stylex.props(st.runDoing)}>{t.doing}</span>}
+          <span {...stylex.props(st.runTime)}>{t.steps ? `${t.steps} ${t.steps === 1 ? "step" : "steps"} · ` : ""}{elapsed(t.since)}</span>
         </>);
         return t.kind === "local_agent" && t.tool
-          ? <button key={t.id} type="button" className="running-row" title="Show its steps" onMouseDown={(e) => e.preventDefault()}
-              onClick={() => { picked(); showAgent(s, t.tool!); }}>{body}</button>
-          : <div key={t.id} className="running-row">{body}</div>;
+          ? <RunRow key={t.id} title="Show its steps" onMouseDown={(e) => e.preventDefault()}
+              onClick={() => { picked(); showAgent(s, t.tool!); }}>{body}</RunRow>
+          : <RunRow key={t.id}>{body}</RunRow>;
       })}
     </div>
   );
@@ -2031,3 +2038,370 @@ const Runs = observer(function Runs({ s }: { s: LiveSession }) {
   );
 });
 
+
+const MOVING = "@media (prefers-reduced-motion: no-preference)";
+const fade = stylex.keyframes({ from: { opacity: 0 }, to: { opacity: 1 } });
+const rise = stylex.keyframes({ from: { opacity: 0, transform: "translateY(4px)" }, to: { opacity: 1, transform: "none" } });
+const breathe = stylex.keyframes({ "50%": { opacity: 0.4 } });
+const shimmer = stylex.keyframes({ from: { backgroundPosition: "150% 0" }, to: { backgroundPosition: "-50% 0" } });
+const reply = stylex.keyframes({ from: { transform: "translateY(10px)" } });
+
+const st = stylex.create({
+  rises: {
+    animationName: { default: rise, [media.still]: "none" },
+    animationDuration: "0.18s",
+    animationTimingFunction: "ease",
+    animationFillMode: "both",
+  },
+  fold: { fontSize: type["--font-size-sm"], color: color["--text-3"] },
+  failed: { color: color["--state-waiting"] },
+  contextName: { flex: "none", fontWeight: type["--weight-medium"], color: color["--text-1"] },
+  contextFirst: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  now: {
+    width: "fit-content",
+    maxWidth: "calc(100% - 6px)",
+    marginTop: 0,
+    marginRight: 0,
+    marginBottom: 0,
+    marginLeft: 6,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    fontSize: type["--font-size-xs"],
+    color: { default: color["--text-4"], [MOVING]: "transparent" },
+    animationName: { default: fade, [MOVING]: `${fade}, ${shimmer}` },
+    animationDuration: { default: "0.2s", [MOVING]: "0.2s, 2s" },
+    animationTimingFunction: { default: "ease", [MOVING]: "ease, linear" },
+    animationIterationCount: { default: "1", [MOVING]: "1, infinite" },
+    "--shimmer": { default: null, [MOVING]: color["--text-4"] },
+    "--shimmer-band": { default: null, [MOVING]: color["--text-1"] },
+    backgroundImage: { default: null, [MOVING]: "linear-gradient(90deg, var(--shimmer) 40%, var(--shimmer-band) 50%, var(--shimmer) 60%)" },
+    backgroundPosition: { default: null, [MOVING]: "0 0" },
+    backgroundSize: { default: null, [MOVING]: "200% 100%" },
+    backgroundClip: { default: null, [MOVING]: "text" },
+    WebkitBackgroundClip: { default: null, [MOVING]: "text" },
+  },
+  list: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 1,
+    marginTop: 4,
+    marginRight: 0,
+    marginBottom: 0,
+    marginLeft: 6,
+    paddingLeft: 10,
+    borderLeftWidth: 1,
+    borderLeftStyle: "solid",
+    borderLeftColor: color["--border-2"],
+    animationName: fade,
+    animationDuration: "0.15s",
+    animationTimingFunction: "ease",
+  },
+  detail: {
+    maxHeight: 240,
+    marginTop: 2,
+    marginRight: 0,
+    marginBottom: 6,
+    marginLeft: 6,
+    paddingBlock: 8,
+    paddingInline: 10,
+    overflow: "auto",
+    borderRadius: radius["--radius-control"],
+    backgroundColor: color["--bg-raised"],
+    fontFamily: type["--mono"],
+    fontSize: "11.5px",
+    fontWeight: "normal",
+    fontStyle: "normal",
+    lineHeight: 1.5,
+    color: color["--text-2"],
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+  },
+  result: { color: color["--text-3"] },
+  cmds: {
+    marginBlock: 4,
+    marginInline: 0,
+    paddingBlock: 2,
+    paddingInline: 6,
+    fontFamily: type["--mono"],
+    fontSize: "12.5px",
+    fontWeight: "normal",
+    fontStyle: "normal",
+    lineHeight: "19px",
+    color: color["--text-3"],
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+  },
+  cmdNext: { marginTop: 14 },
+  dim: { color: color["--text-4"] },
+  cmdLine: { color: color["--text-1"] },
+  thought: {
+    marginTop: 2,
+    marginRight: 0,
+    marginBottom: 4,
+    marginLeft: 0,
+    paddingBlock: 0,
+    paddingInline: 6,
+    whiteSpace: "pre-wrap",
+    fontSize: type["--font-size-xs"],
+    lineHeight: 1.5,
+    color: color["--text-3"],
+  },
+  agentCount: { flex: "none", marginLeft: "auto", fontVariantNumeric: "tabular-nums", color: color["--text-4"] },
+  peek: {
+    display: "flex",
+    flexDirection: "column",
+    marginTop: 0,
+    marginRight: 0,
+    marginBottom: 4,
+    marginLeft: 13,
+    paddingLeft: 10,
+    borderLeftWidth: 1,
+    borderLeftStyle: "solid",
+    borderLeftColor: color["--border-2"],
+  },
+  peekRow: {
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    height: 20,
+    margin: 0,
+    paddingBlock: 0,
+    paddingInline: 6,
+    fontSize: type["--font-size-xs"],
+    color: color["--text-4"],
+    whiteSpace: "nowrap",
+  },
+  agentNone: {
+    marginTop: 2,
+    marginRight: 0,
+    marginBottom: 6,
+    marginLeft: 6,
+    fontSize: type["--font-size-xs"],
+    color: color["--text-4"],
+  },
+  working: { display: "flex", alignItems: "center", gap: 8, margin: 0, fontSize: type["--font-size-sm"], color: color["--text-3"] },
+  spark: {
+    flex: "none",
+    width: 9,
+    height: 9,
+    borderRadius: "50%",
+    backgroundColor: color["--accent"],
+    animationName: { default: breathe, [media.still]: "none" },
+    animationDuration: "2s",
+    animationTimingFunction: "ease-in-out",
+    animationIterationCount: "infinite",
+  },
+  workingKey: { marginLeft: "auto", fontSize: 11, color: color["--text-4"] },
+  runDot: {
+    flex: "none",
+    width: 6,
+    height: 6,
+    borderRadius: "50%",
+    backgroundColor: color["--state-running"],
+    animationName: { default: breathe, [media.still]: "none" },
+    animationDuration: "2s",
+    animationTimingFunction: "ease-in-out",
+    animationIterationCount: "infinite",
+  },
+  runName: { flex: "none", fontWeight: type["--weight-medium"], color: color["--text-2"] },
+  runWhat: { flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" },
+  runDoing: { flex: "1 1 0", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", color: color["--text-4"] },
+  runTime: { flex: "none", marginLeft: "auto", fontVariantNumeric: "tabular-nums", color: color["--text-4"] },
+});
+
+const rp = stylex.create({
+  reply: {
+    fontSize: type["--font-size-lg"],
+    lineHeight: "24px",
+    letterSpacing: "-0.1px",
+    fontWeight: part["--chat-weight"],
+    color: color["--text-1"],
+    overflowWrap: "anywhere",
+  },
+  agent: {
+    marginTop: 2,
+    marginRight: 0,
+    marginBottom: 6,
+    marginLeft: 0,
+    paddingBlock: 0,
+    paddingInline: 6,
+    fontSize: type["--font-size-sm"],
+    lineHeight: "20px",
+    color: color["--text-2"],
+  },
+  sent: { fontSize: type["--font-size-md"], lineHeight: "22px" },
+  said: { alignSelf: "stretch" },
+  streaming: {
+    animationName: { default: reply, [media.still]: "none" },
+    animationDuration: "1.1s",
+    animationTimingFunction: "linear(0, .0049, .019, .0412, .0706, .1061, .1469, .1921, .2407, .292, .3452, .3997, .4547, .5097, .5642, .6177, .6698, .72, .7681, .8139, .8571, .8975, .935, .9696, 1.0011, 1.0296, 1.055, 1.0775, 1.0971, 1.1139, 1.1279, 1.1394, 1.1484, 1.1551, 1.1597, 1.1623, 1.163, 1.1621, 1.1598, 1.1561, 1.1512, 1.1454, 1.1387, 1.1313, 1.1234, 1.115, 1.1063, 1.0974, 1.0884, 1.0794, 1.0706, 1.0619, 1.0534, 1.0452, 1.0374, 1.03, 1.0229, 1.0164, 1.0103, 1.0047, .9996, .9949, .9908, .9872, .984, .9813, .979, .9772, .9757, .9747, .9739, .9735, .9734, .9736, .974, .9746, .9754, .9764, .9774, .9787, .98, .9813, .9827, .9842, .9857, .9871, .9886, .99, .9914, .9927, .994, .9952, .9963, .9974, .9984, .9993, 1.0001, 1.0009, 1.0015, 1.0021, 1.0026, 1.0031, 1.0034, 1.0037, 1.004, 1.0041, 1.0043, 1, 1, 1)",
+  },
+  context: {
+    marginTop: 6,
+    marginRight: 0,
+    marginBottom: 0,
+    marginLeft: 6,
+    fontSize: type["--font-size-md"],
+    lineHeight: "22px",
+    color: color["--text-2"],
+  },
+});
+
+
+const ms = stylex.create({
+  you: { display: "flex", flexDirection: "column", alignItems: part["--you-align"] as "flex-end", gap: 3 },
+  bubble: {
+    maxWidth: part["--you-max"],
+    boxSizing: "border-box",
+    paddingBlock: 7,
+    paddingInline: 11,
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: color["--you-border"],
+    borderRadius: part["--you-radius"],
+    backgroundColor: color["--you-bg"],
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-md"],
+    fontWeight: part["--chat-weight"],
+    lineHeight: "21px",
+    color: color["--text-1"],
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+    transitionProperty: "color, background-color, border-color",
+    transitionDuration: "0.3s, 0.3s, 0.3s",
+    transitionTimingFunction: "ease, ease, ease",
+    transitionDelay: "0s, 0s, 0s",
+  },
+  folded: {
+    maxHeight: 126,
+    overflow: "hidden",
+    WebkitMaskImage: `linear-gradient(to bottom, ${color["--text-1"]} 60%, transparent)`,
+    maskImage: `linear-gradient(to bottom, ${color["--text-1"]} 60%, transparent)`,
+  },
+  bubbleQueued: { backgroundColor: "transparent", backgroundPosition: "0 0", borderStyle: "dashed", borderColor: color["--border-3"], color: color["--text-3"] },
+  thumbs: { display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 4 },
+  thumb: { display: "block", maxWidth: 160, maxHeight: 120, borderRadius: radius["--radius-field"], cursor: "zoom-in", objectFit: "cover" },
+  files: { display: "block", fontSize: type["--font-size-xs"], color: color["--text-3"] },
+  filesQueued: { color: color["--text-4"] },
+  lightbox: {
+    position: "fixed",
+    inset: 0,
+    zIndex: 1000,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color["--overlay"],
+    WebkitBackdropFilter: "blur(2px)",
+    backdropFilter: "blur(2px)",
+    cursor: "zoom-out",
+    outline: "none",
+  },
+  big: { maxWidth: "92vw", maxHeight: "92vh", borderRadius: radius["--radius-control"] },
+  queued: {
+    display: "flex",
+    alignItems: "center",
+    gap: 4,
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontWeight: type["--weight-medium"],
+    lineHeight: "normal",
+    color: color["--text-3"],
+  },
+  queuedGlyph: { width: 13, height: 13 },
+  edit: {
+    alignSelf: "stretch",
+    display: "flex",
+    flexDirection: "column",
+    gap: 8,
+    paddingTop: 10,
+    paddingRight: 10,
+    paddingBottom: 10,
+    paddingLeft: 12,
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: color["--border-2"],
+    borderRadius: part["--you-radius"],
+    backgroundColor: color["--bg-raised"],
+  },
+  editBox: {
+    width: "100%",
+    maxHeight: "40vh",
+    boxSizing: "border-box",
+    padding: 0,
+    borderWidth: 0,
+    borderStyle: "none",
+    borderColor: "currentcolor",
+    outline: "none",
+    resize: "none",
+    fieldSizing: "content",
+    backgroundColor: "transparent",
+    backgroundPosition: "0 0",
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-md"],
+    fontWeight: type["--weight-regular"],
+    lineHeight: "21px",
+    color: color["--text-1"],
+  },
+  editFoot: { display: "flex", alignItems: "center", gap: 6 },
+  editNote: { flex: 1, fontFamily: type["--font"], fontSize: type["--font-size-xs"], fontWeight: type["--weight-regular"], lineHeight: "16px", color: color["--text-3"] },
+  said: { display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 2 },
+  actions: {
+    display: "flex",
+    height: 24,
+    marginLeft: -6,
+    opacity: { default: 0, [stylex.when.ancestor(":hover")]: 1, ":focus-within": 1, [media.touch]: 1 },
+    transitionProperty: "opacity",
+    transitionDuration: motion["--duration-quick"],
+  },
+  actionsMine: { marginTop: 0, marginRight: -6, marginBottom: 0, marginLeft: 0 },
+  shown: { opacity: 1 },
+  time: {
+    paddingBlock: 0,
+    paddingInline: 6,
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontWeight: type["--weight-regular"],
+    lineHeight: "24px",
+    color: color["--text-4"],
+    whiteSpace: "nowrap",
+  },
+  timeMine: { order: 1 },
+  note: { margin: 0, textAlign: "center", fontSize: type["--font-size-xs"], color: color["--text-3"] },
+  sent: {
+    paddingTop: 12,
+    paddingRight: 16,
+    paddingBottom: 14,
+    paddingLeft: 16,
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: color["--border-3"],
+    borderRadius: radius["--radius-card"],
+    backgroundColor: color["--bg-raised"],
+  },
+  sentHead: {
+    display: "flex",
+    alignItems: "center",
+    gap: 6,
+    margin: 0,
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-sm"],
+    fontWeight: type["--weight-medium"],
+    lineHeight: "normal",
+    color: color["--text-3"],
+  },
+  sentLine: { paddingLeft: 2 },
+  sentTop: { marginBottom: 10 },
+  sentGlyph: { width: 14, height: 14 },
+  sentName: { color: color["--text-2"] },
+  sentWhen: { fontWeight: type["--weight-regular"] },
+  details: { marginTop: 10, marginRight: 0, marginBottom: 0, marginLeft: 0 },
+  summary: {
+    width: "fit-content",
+    marginBottom: { default: null, ":is([open] > *)": 8 },
+    fontSize: type["--font-size-sm"],
+    fontWeight: type["--weight-medium"],
+    color: { default: color["--text-3"], ":hover": color["--text-2"] },
+    cursor: "pointer",
+  },
+});
