@@ -727,12 +727,6 @@ button.used { height: auto; padding: 0; border: 0; border-radius: var(--radius-c
 /* Linear's Workbench Chat and Code toggle, measured on linear.app on 12 Dec in dark and light: round 24px tabs 3px
    apart on no tray, the current one a raised pill with a ring and Linear's panel shadow, 14px icons. desk keeps them
    icons only, with the name in the tooltip. */
-.mode-switch { display: flex; flex: none; gap: 3px; }
-.mode-switch button { width: 28px; height: 24px; padding: 0; justify-content: center; border: 0; border-radius: var(--radius-pill); background: none; color: var(--text-3); }
-.mode-switch button .glyph { width: 14px; height: 14px; }
-.mode-switch button:hover { background: var(--btn-ghost-hover); color: var(--text-2); }
-.mode-switch button.on { background: var(--bg-card); color: var(--text-2); box-shadow: 0 0 0 0.5px var(--ring-btn), var(--shadow-panel); }
-:root[data-theme=dark] .mode-switch button.on { background: var(--bg-active); }
 .start-in .glyph, .stashed .glyph { width: 14px; height: 14px; }
 .start-in, .stashed { flex: 0 1 auto; min-width: 0; }
 .start-in > span, .stashed > span { overflow: hidden; text-overflow: ellipsis; }

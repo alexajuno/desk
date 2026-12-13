@@ -46,6 +46,7 @@ import { VoiceFoot, VoiceStart } from "./Voice";
 import { canTalk, voice } from "./voice";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
+import { Toggle } from "../ui/Toggle";
 
 // The chat that takes the cursor: the one openSession opened. It takes it as it comes on screen, which a view transition
 // can make a frame or more after the address changes, or at once when it is there already (SessionView says where).
@@ -1910,15 +1911,10 @@ function useChats() {
   return has;
 }
 
+const MODES = [{ value: null, label: "Code", icon: GLYPH.code }, { value: CHAT, label: "Chat", icon: GLYPH.chatLine }] as const;
+
 const ModeSwitch = observer(function ModeSwitch({ s }: { s: LiveSession }) {
-  return (
-    <div className="mode-switch" role="radiogroup" aria-label="Mode">
-      {([["Code", null, GLYPH.code], ["Chat", CHAT, GLYPH.chatLine]] as const).map(([name, agent, icon]) => (
-        <button key={name} type="button" role="radio" aria-checked={s.agent === agent} aria-label={name} className={s.agent === agent ? "on" : ""}
-          title={`${name}  Shift Tab`} onClick={() => { talkTo(s, agent); requestAnimationFrame(focusComposer); }}>{icon}</button>
-      ))}
-    </div>
-  );
+  return <Toggle options={MODES} value={s.agent ?? null} keys="Shift Tab" onChange={(agent) => { talkTo(s, agent); requestAnimationFrame(focusComposer); }} />;
 });
 
 // The folder the chat runs in: a new chat's is the home folder, until one is picked.

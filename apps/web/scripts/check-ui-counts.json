@@ -54,7 +54,7 @@
     "controls": 3
   },
   "sessions/Dock.tsx": {
-    "controls": 33
+    "controls": 32
   },
   "sessions/EditDiff.tsx": {
     "controls": 1
@@ -79,7 +79,7 @@
     "values": 32
   },
   "styles/dock.css": {
-    "rules": 607,
+    "rules": 601,
     "values": 38
   },
   "styles/editor.css": {

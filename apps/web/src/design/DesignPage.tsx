@@ -1,11 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Bar } from "../frame/Bar";
 import { PRIORITIES, STATES } from "../lib/desk";
 import { look } from "../settings/choices";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
+import { Toggle } from "../ui/Toggle";
 import {
   BELL, BELL_OFF, CHATS_ICON, CHEVRON, EXTENSIONS_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring,
   StateIcon, TICK, TRIANGLE, VOICE, githubMark, jiraMark, prGlyph, slackMark,
@@ -101,11 +102,22 @@ export const DesignPage = observer(function DesignPage() {
               </div>
             ))}
           </Section>
+          <Section title="Toggle">
+            <div {...stylex.props(s.row)}>
+              <span {...stylex.props(s.label)}>two icons</span>
+              <ToggleDemo />
+            </div>
+          </Section>
         </div>
       </div>
     </>
   );
 });
+
+function ToggleDemo() {
+  const [mode, setMode] = useState<"code" | "chat">("code");
+  return <Toggle options={[{ value: "code", label: "Code", icon: GLYPH.code }, { value: "chat", label: "Chat", icon: GLYPH.chatLine }]} value={mode} onChange={setMode} />;
+}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
