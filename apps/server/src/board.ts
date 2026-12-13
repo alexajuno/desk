@@ -44,7 +44,7 @@ const LATER = join(process.env.XDG_DATA_HOME || join(HOME, ".local", "share"), "
 
 const firstLine = (text: string) => {
   const line = text.split("\n").map((l) => l.trim()).find((l) => l && !/^(```|~~~|---|\|?\s*:?-{3})/.test(l)) ?? "";
-  return line.replace(/^(#{1,6}|>|[-*+]|\d+\.)\s+/, "").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\*\*|__|`/g, "").slice(0, 240);
+  return line.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\*\*|__|`/g, "").replace(/^(#{1,6}|>|[-*+]|\d+\.)\s+/, "").slice(0, 240);
 };
 
 function lineOf(need: Need, turn: ReturnType<typeof turnNow>, row: inbox.Row | undefined, agents: number): string {
