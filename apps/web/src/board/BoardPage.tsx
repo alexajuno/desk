@@ -23,6 +23,7 @@ const POLL = 3000;
 const AGES = 15_000;
 const URL = "/api/page/board";
 const GROUPS = [["needs", "Needs you"], ["working", "Working"], ["scheduled", "Scheduled"], ["done", "Done today"]] as const;
+const NEEDS: Need[] = ["waiting", "replied", "approve"];
 const DOT: Record<Need, string> = { waiting: "asks", replied: "replied", approve: "replied", working: "working", done: "", idle: "" };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -60,6 +61,11 @@ export const BoardPage = observer(function BoardPage() {
       ...f.mates.map((m) => <Row key={m.session} m={m} mate />),
     ]);
   };
+  const countOf = (value: (typeof GROUPS)[number][0], rows: number): number => {
+    if (!data || value === "scheduled" || value === "done") return rows;
+    const members = data[value].flatMap((f) => [f.lead, ...f.mates]);
+    return members.filter((m) => (value === "working" ? m.need === "working" : NEEDS.includes(m.need))).length;
+  };
   const groups = GROUPS.map(([value, label]) => ({ value, label, rows: rowsOf(value) })).filter((g) => g.rows.length);
   return (
     <>
@@ -74,7 +80,7 @@ export const BoardPage = observer(function BoardPage() {
                   <div className={`group${folded ? " collapsed" : ""}`} data-group={g.value}>
                     <IconButton size="xs" className="group-toggle" type="button" label="Collapse group" aria-expanded={!folded}
                       onClick={(e) => toggle(g.value, e.altKey, e.currentTarget)} icon={TRIANGLE} />
-                    {g.label}<span className="count">{g.rows.length}</span>
+                    {g.label}<span className="count">{countOf(g.value, g.rows.length)}</span>
                   </div>
                   <ul className="tree">{g.rows}</ul>
                 </Fragment>
@@ -111,7 +117,7 @@ function Row({ m, mate }: { m: Member; mate?: boolean }) {
       {!mate && <span {...stylex.props(s.id, !m.issue && s.blank)}>{m.issue?.id}</span>}
       <span {...stylex.props(s.title, fresh && s.fresh)}>{m.title || "Untitled"}</span>
       <span {...stylex.props(s.line, !m.line && s.blank, m.need === "waiting" && s.waiting)}>{m.line}</span>
-      {m.need === "approve" && <span {...stylex.props(s.tag)}>Ready to approve</span>}
+      {m.need === "approve" && <span {...stylex.props(s.tag)}>To approve</span>}
       <span {...stylex.props(s.age)}>{m.at === null ? "" : age(m.at)}</span>
     </Line>
   );
