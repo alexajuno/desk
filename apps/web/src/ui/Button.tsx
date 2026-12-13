@@ -1,5 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
+import { join } from "./sx";
 import { color, motion, radius, shadow, size, space, type } from "./tokens.stylex";
 
 export type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "style"> & {
@@ -19,8 +20,6 @@ export function Button({ variant = "default", size: sz = "md", icon, children, c
     </button>
   );
 }
-
-export const join = (...names: (string | undefined | false)[]) => names.filter(Boolean).join(" ") || undefined;
 
 const styles = stylex.create({
   base: {

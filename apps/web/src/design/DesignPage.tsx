@@ -12,7 +12,7 @@ import {
   BELL, BELL_OFF, CHATS_ICON, CHEVRON, EXTENSIONS_ICON, FRONT_DOOR_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring,
   StateIcon, TICK, TRIANGLE, githubMark, jiraMark, prGlyph, slackMark,
 } from "../ui/icons";
-import { color, motion, radius, shadow, size, space, type } from "../ui/tokens.stylex";
+import { color, motion, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
 
 const names = (group: object) => Object.keys(group).filter((k) => k.startsWith("--"));
 const valueOf = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -63,6 +63,9 @@ export const DesignPage = observer(function DesignPage() {
           </Section>
           <Section title="Motion">
             {names(motion).map((n) => <Token key={n} name={n} />)}
+          </Section>
+          <Section title="Parts">
+            {names(part).map((n) => <Token key={n} name={n} />)}
           </Section>
           <Section title="Icons">
             <div {...stylex.props(s.grid)}>

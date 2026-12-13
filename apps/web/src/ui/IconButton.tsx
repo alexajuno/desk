@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
-import { join } from "./Button";
+import { join } from "./sx";
 import { color, motion, radius, size } from "./tokens.stylex";
 
 export type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "style" | "children"> & {

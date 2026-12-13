@@ -210,3 +210,8 @@ export const motion = stylex.defineVars({
   "--duration-state": "0.15s",
   "--duration-move": "0.2s",
 });
+
+export const part = stylex.defineVars({
+  "--tabs-h": "calc(56px + env(safe-area-inset-bottom))",
+  "--floor": "max(var(--tabs-h), env(keyboard-inset-height, 0px))",
+});
