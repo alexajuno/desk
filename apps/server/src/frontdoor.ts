@@ -24,8 +24,9 @@ export interface Member {
   at: number | null;
 }
 
-export interface Card extends Member {
+export interface Row extends Member {
   lead: string | null;
+  agent: string | null;
 }
 
 export interface Job {
@@ -64,11 +65,11 @@ function frontDoor(): chats.Chat | null {
   return own.find((c) => pinned.has(c.session)) ?? own[0] ?? null;
 }
 
-async function cards(all: Map<string, Issue>, door: chats.Chat | null): Promise<{ needs: Card[]; working: Card[] }> {
+async function cards(all: Map<string, Issue>, door: chats.Chat | null): Promise<{ needs: Row[]; working: Row[] }> {
   const rows = new Map((await notifications(all)).filter((r) => r.session && r.gone === null).map((r) => [r.session!, r]));
   const open = new Map(turns.open().map((r) => [r.id, r]));
 
-  const card = (chat: chats.Chat, lead: chats.Chat | null): Card | null => {
+  const card = (chat: chats.Chat, lead: chats.Chat | null): Row | null => {
     const issue = (chat.issue && all.get(chat.issue)) || null;
     const row = chat.lead ? undefined : rows.get(chat.session);
     const agents = open.get(chat.session)?.agents ?? 0;
@@ -83,7 +84,8 @@ async function cards(all: Map<string, Issue>, door: chats.Chat | null): Promise<
     return {
       session: chat.session,
       url: main ? `/issue/${issue.slug}` : `/sessions/${chat.session}`,
-      title: chat.lead ? chat.teammate! : issue ? issue.title : chatTitle(chat),
+      title: chat.lead ? chat.teammate! : chat.id === door?.id ? "Front door" : issue ? issue.title : chatTitle(chat),
+      agent: chat.agent ?? null,
       lead: !lead ? null : lead.id === door?.id ? "Front door" : above ? store.idOf(above) : chatTitle(lead),
       issue: shown ? { id: store.idOf(shown), state: shown.state } : null,
       need,
@@ -102,11 +104,12 @@ async function cards(all: Map<string, Issue>, door: chats.Chat | null): Promise<
   const leads = new Map(kept.filter((c) => !c.lead).map((c) => [c.id, c]));
   const found = kept.flatMap((chat) => {
     const lead = chat.lead ? leads.get(chat.lead) : null;
-    if (chat.id === door?.id || lead === undefined) return [];
+    if (lead === undefined) return [];
     return card(chat, lead) ?? [];
   });
 
-  const latest = (a: Card, b: Card) => Number(b.need === "waiting") - Number(a.need === "waiting") || (b.at ?? 0) - (a.at ?? 0);
+  const first = (row: Row) => Number(row.session === door?.session) * 2 + Number(row.need === "waiting");
+  const latest = (a: Row, b: Row) => first(b) - first(a) || (b.at ?? 0) - (a.at ?? 0);
   return {
     needs: found.filter((c) => NEEDS.has(c.need)).sort(latest),
     working: found.filter((c) => c.need === "working").sort(latest),

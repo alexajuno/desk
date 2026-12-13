@@ -214,7 +214,7 @@ function onKeyDown(e: KeyboardEvent) {
     else {
       moveFocus(down ? 1 : -1);
       const now = focusedRow();
-      if (now?.classList.contains("inbox-row")) go(now.getAttribute("href")!); // Linear's Inbox opens as you move
+      if (now?.matches(".inbox-list .inbox-row")) go(now.getAttribute("href")!); // Linear's Inbox opens as you move
     }
     e.preventDefault();
   }

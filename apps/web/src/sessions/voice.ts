@@ -38,6 +38,7 @@ const firstLang = (): Lang => (localStorage.voiceLang ?? navigator.language ?? "
 
 class Voice {
   session: LiveSession | null = null;
+  carry: string | null = null;
   heard = "";
   lang: Lang = firstLang();
   counting = false;
