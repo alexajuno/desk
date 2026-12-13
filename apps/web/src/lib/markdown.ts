@@ -102,6 +102,8 @@ const COPY = '<svg class="copy" width="16" height="16" viewBox="0 0 16 16" fill=
 // GLYPH.check (icons.tsx), as markup, since a reply is built outside React.
 const TICK = '<svg class="tick" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.25l3 3 6-6.5"/></svg>';
 
+export const CODE_COPY = `<button class="code-copy" type="button" title="Copy content">${COPY}${TICK}</button>`;
+
 const RUN = '<button class="code-run" type="button" title="Run in kitty"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5v9l7.5-4.5z"/></svg></button>';
 
 const ON_LAPTOP = location.hostname === "localhost" || location.hostname === "127.0.0.1";
@@ -129,7 +131,7 @@ for (const name of ["fence", "code_block"] as const) {
     const label = name === "fence" ? tokens[i].info.trim().split(/\s+/)[0] ?? "" : "";
     const run = ON_LAPTOP && session && shellCommand(label, tokens[i].content, programs) !== null;
     const tag = ON_LAPTOP && session ? ` data-session="${md.utils.escapeHtml(session)}" data-label="${md.utils.escapeHtml(label)}"` : "";
-    return `<div class="code-block"${tag}>${draw(tokens, i, options, env, self)}<div class="code-actions">${run ? RUN : ""}<button class="code-copy" type="button" title="Copy content">${COPY}${TICK}</button></div></div>\n`;
+    return `<div class="code-block"${tag}>${draw(tokens, i, options, env, self)}<div class="code-actions">${run ? RUN : ""}${CODE_COPY}</div></div>\n`;
   };
 }
 

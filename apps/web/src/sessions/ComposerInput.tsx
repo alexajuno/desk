@@ -3,7 +3,8 @@
 // need sth like slack", the user, 11 Nov). A textarea can only draw its own text, each letter its own width, so a layer
 // under it could tint the code but never drop the backticks or change its font. What the box holds is still the text
 // it sends: its lines, with `code` in backticks; and the composer's completion, stash and ↑ count in that text.
-import { Extension, Node } from "@tiptap/core";
+import { Extension, Node, textblockTypeInputRule } from "@tiptap/core";
+import { CodeBlock } from "@tiptap/extension-code-block";
 import { Placeholder } from "@tiptap/extensions";
 import { Slice, type Fragment, type Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, Selection } from "@tiptap/pm/state";
@@ -14,17 +15,27 @@ import { observer } from "mobx-react-lite";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
 import { Code, pasteInCode } from "../editor/code";
 import { MENTION } from "../lib/desk";
+import { fence, fenced } from "../lib/fences";
 import { issues } from "../store/issues";
+import { codeBoxClass } from "../ui/CodeBlock";
 import { StateIcon } from "../ui/icons";
 
-// Lines and inline code, and nothing else: Enter sends, Shift Enter starts a new line, and **, _ and # stay as typed.
 const kit = StarterKit.configure({
   blockquote: false, bold: false, bulletList: false, code: false, codeBlock: false, dropcursor: false, gapcursor: false, hardBreak: false,
   heading: false, horizontalRule: false, italic: false, listItem: false, listKeymap: false, link: false, orderedList: false,
   strike: false, underline: false, trailingNode: false,
 });
 
+const Fence = CodeBlock.extend({
+  addInputRules() {
+    return [textblockTypeInputRule({ find: /^```$/, type: this.type })];
+  },
+  renderHTML: () => ["pre", { class: codeBoxClass.pre }, ["code", { class: codeBoxClass.code }, 0]],
+}).configure({ exitOnTripleEnter: false });
+
 const CODE = /`([^`\n]+)`/g;
+const isFence = (n: PMNode) => Boolean(n.type.spec.code);
+const fenceWidth = (n: PMNode) => 4 + String(n.attrs.language ?? "").length;
 const isCode = (n: PMNode) => n.marks.some((m) => m.type.name === "code");
 const isIssue = (n: PMNode) => n.type.name === "issueRef";
 const widthOf = (n: PMNode) => (isIssue(n) ? String(n.attrs.id).length : isCode(n) ? (n.text?.length ?? 0) + 2 : n.text?.length ?? 0);
@@ -66,21 +77,24 @@ function plain(text: string): object[] {
   return content;
 }
 
-/** The document for a text: a paragraph a line, each `code` in it as code. */
+function paragraph(line: string) {
+  const content: object[] = [];
+  let from = 0;
+  for (const m of line.matchAll(CODE)) {
+    if (m.index > from) content.push(...plain(line.slice(from, m.index)));
+    content.push({ type: "text", text: m[1], marks: [{ type: "code" }] });
+    from = m.index + m[0].length;
+  }
+  if (from < line.length) content.push(...plain(line.slice(from)));
+  return content.length ? { type: "paragraph", content } : { type: "paragraph" };
+}
+
 export function toDoc(text: string) {
   return {
     type: "doc",
-    content: text.split("\n").map((line) => {
-      const content: object[] = [];
-      let from = 0;
-      for (const m of line.matchAll(CODE)) {
-        if (m.index > from) content.push(...plain(line.slice(from, m.index)));
-        content.push({ type: "text", text: m[1], marks: [{ type: "code" }] });
-        from = m.index + m[0].length;
-      }
-      if (from < line.length) content.push(...plain(line.slice(from)));
-      return content.length ? { type: "paragraph", content } : { type: "paragraph" };
-    }),
+    content: fenced(text).flatMap((part) => ("code" in part
+      ? [{ type: "codeBlock", attrs: { language: part.label || null }, ...(part.code && { content: [{ type: "text", text: part.code }] }) }]
+      : part.text.split("\n").map(paragraph))),
   };
 }
 
@@ -94,7 +108,7 @@ function lineOf(inline: PMNode | Fragment) {
 export function toText(content: Fragment): string {
   if (content.firstChild?.isInline) return lineOf(content);
   const lines: string[] = [];
-  content.forEach((p) => lines.push(lineOf(p)));
+  content.forEach((p) => lines.push(isFence(p) ? fence(p.textContent, String(p.attrs.language ?? "")) : lineOf(p)));
   return lines.join("\n");
 }
 
@@ -104,6 +118,12 @@ function offsetOf(doc: PMNode, pos: number): number {
   for (let i = 0, start = 0; i < doc.childCount; start += doc.child(i).nodeSize, i++) {
     const para = doc.child(i);
     if (i) off += 1;
+    if (isFence(para)) {
+      const size = para.content.size;
+      if (pos <= start + 1 + size) return off + fenceWidth(para) + Math.max(pos - start - 1, 0);
+      off += fenceWidth(para) + size + 4;
+      continue;
+    }
     let p = start + 1;
     if (pos <= p) return off;
     for (let k = 0; k < para.childCount; k++) {
@@ -126,6 +146,14 @@ function posOf(doc: PMNode, at: number): number {
     const para = doc.child(i);
     if (i) off += 1;
     let p = start + 1;
+    if (isFence(para)) {
+      const size = para.content.size, open = fenceWidth(para);
+      if (at <= off + open + size) return p + Math.max(at - off - open, 0);
+      off += open + size + 4;
+      last = p + size;
+      if (at <= off) return last;
+      continue;
+    }
     if (at <= off) return p;
     for (let k = 0; k < para.childCount; k++) {
       const c = para.child(k), n = c.nodeSize, wide = widthOf(c);
@@ -146,6 +174,7 @@ function skillMarks(doc: PMNode, known: Set<string> | null) {
   if (!known?.size) return DecorationSet.empty;
   const found: Decoration[] = [];
   doc.forEach((para, start) => {
+    if (isFence(para)) return;
     let line = "";
     const code: [number, number][] = [];
     para.forEach((c) => {
@@ -168,7 +197,16 @@ const Lines = Extension.create<{ known: () => Set<string> | null }>({
   name: "composerLines",
   addOptions: () => ({ known: () => null }),
   addKeyboardShortcuts() {
-    return { "Shift-Enter": () => this.editor.commands.splitBlock() };
+    return {
+      "Shift-Enter": () => {
+        const { $head, empty } = this.editor.state.selection;
+        if (!isFence($head.parent)) return this.editor.commands.splitBlock();
+        if (empty && $head.parentOffset === $head.parent.content.size && $head.parent.textContent.endsWith("\n")) {
+          return this.editor.chain().command(({ tr }) => (tr.delete($head.pos - 1, $head.pos), true)).exitCode().run();
+        }
+        return this.editor.commands.newlineInCode();
+      },
+    };
   },
   addProseMirrorPlugins() {
     const known = this.options.known;
@@ -207,7 +245,7 @@ export function ComposerInput({ value, onChange, known, placeholder, onKey, onFi
   now.current = { onChange, onKey, onFiles, known, placeholder };
 
   const editor = useEditor({
-    extensions: [kit, Code, IssueRef, Placeholder.configure({ placeholder: () => now.current.placeholder }), Lines.configure({ known: () => now.current.known })],
+    extensions: [kit, Code, Fence, IssueRef, Placeholder.configure({ placeholder: () => now.current.placeholder }), Lines.configure({ known: () => now.current.known })],
     content: toDoc(value),
     shouldRerenderOnTransaction: false,
     editorProps: {
@@ -225,13 +263,18 @@ export function ComposerInput({ value, onChange, known, placeholder, onKey, onFi
         if (files.length) return now.current.onFiles(files), true;
         const text = e.clipboardData?.getData("text/plain");
         if (!text) return false;
+        if (isFence(view.state.selection.$from.parent)) return view.dispatch(view.state.tr.insertText(text.replace(/\r\n?/g, "\n")).scrollIntoView()), true;
         if (pasteInCode(view, text)) return true;
         const doc = view.state.schema.nodeFromJSON(toDoc(text.replace(/\r\n?/g, "\n")));
-        view.dispatch(view.state.tr.replaceSelection(new Slice(doc.content, 1, 1)).scrollIntoView());
+        const open = (n: PMNode | null) => (n && !isFence(n) ? 1 : 0);
+        view.dispatch(view.state.tr.replaceSelection(new Slice(doc.content, open(doc.firstChild), open(doc.lastChild))).scrollIntoView());
         return true;
       },
       handleDrop: (_, e) => Boolean((e as DragEvent).dataTransfer?.files.length), // the composer's own drop attaches them
-      clipboardTextSerializer: (slice) => toText(slice.content),
+      clipboardTextSerializer: (slice) => {
+        const only = slice.openStart && slice.content.childCount === 1 ? slice.content.firstChild : null;
+        return only && isFence(only) ? only.textContent : toText(slice.content);
+      },
     },
     onCreate: ({ editor: e }) => void e.view.dispatch(e.state.tr.setSelection(Selection.atEnd(e.state.doc))), // a kept draft: at its end
     onUpdate: ({ editor: e }) => now.current.onChange(toText(e.state.doc.content), offsetOf(e.state.doc, e.state.selection.head)),
@@ -255,7 +298,11 @@ export function ComposerInput({ value, onChange, known, placeholder, onKey, onFi
     setCaret: (at) => void editor?.chain().focus().setTextSelection(posOf(editor.state.doc, at)).run(),
     focus: () => void editor?.commands.focus(),
     blur: () => void editor?.commands.blur(),
-    onFirstLine: () => !editor || editor.state.selection.$head.index(0) === 0,
+    onFirstLine: () => {
+      if (!editor) return true;
+      const { $head } = editor.state.selection;
+      return $head.index(0) === 0 && !(isFence($head.parent) && $head.parent.textBetween(0, $head.parentOffset).includes("\n"));
+    },
     selected: () => Boolean(editor && !editor.state.selection.empty),
   }), [editor]);
 

@@ -5,6 +5,7 @@ import { Bar } from "../frame/Bar";
 import { PRIORITIES, STATES } from "../lib/desk";
 import { look } from "../settings/choices";
 import { Button } from "../ui/Button";
+import { CodeBlock } from "../ui/CodeBlock";
 import { IconButton } from "../ui/IconButton";
 import { Toggle } from "../ui/Toggle";
 import {
@@ -101,6 +102,12 @@ export const DesignPage = observer(function DesignPage() {
                 <IconButton type="button" round={round} disabled label="Disabled" icon={GLYPH.trash} />
               </div>
             ))}
+          </Section>
+          <Section title="CodeBlock">
+            <div {...stylex.props(s.row)}>
+              <span {...stylex.props(s.label)}>a message's</span>
+              <CodeBlock code={"pnpm --filter web check\ngit log --oneline -3"} />
+            </div>
           </Section>
           <Section title="Toggle">
             <div {...stylex.props(s.row)}>

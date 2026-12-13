@@ -14,6 +14,7 @@ import { go } from "../app/nav";
 import { splashUp, useSplash } from "../app/splash";
 import { CLOSED, fold, KEY, type State } from "../lib/desk";
 import { drawnBy, linksIn, markdown } from "../lib/markdown";
+import { fenced } from "../lib/fences";
 import { prime, seenPage, usePage } from "../api/page";
 import { HeadStatus, Lands, Screens, StepButtons, Title, useStep, type IssuePageData } from "../issues/IssueView";
 import { useLive as useIssueLive } from "../issues/useLive";
@@ -45,6 +46,7 @@ import { STOP_ICON } from "./Teammates";
 import { VoiceFoot, VoiceStart } from "./Voice";
 import { canTalk, voice } from "./voice";
 import { Button } from "../ui/Button";
+import { CodeBlock } from "../ui/CodeBlock";
 import { IconButton } from "../ui/IconButton";
 import { Toggle } from "../ui/Toggle";
 
@@ -106,8 +108,12 @@ function linked(text: string, key: number): ReactNode[] {
   return parts;
 }
 
-function inMessage(text: string) {
+function inLine(text: string) {
   return text.split(/(`[^`\n]+`)/g).flatMap((p, i): ReactNode[] => (i % 2 ? [<code key={i}>{p.slice(1, -1)}</code>] : linked(p, i)));
+}
+
+function inMessage(text: string) {
+  return fenced(text).map((part, n) => ("code" in part ? <CodeBlock key={n} code={part.code} /> : <Fragment key={n}>{inLine(part.text)}</Fragment>));
 }
 
 function move(next: Layout, change: () => void) {
