@@ -640,7 +640,6 @@ export function names(session: string, path: string): boolean {
 }
 
 // A tool's result whole, as the chat opens a command's long output, from the session's transcript or a subagent's.
-// The nth image of the message with this uuid, for the chat's thumbnail and its enlarged view.
 export function imageOf(session: string, uuid: string, n: number): Picture | null {
   return picture(session, uuid, n, (e) => (e.uuid === uuid ? e.message?.content : null));
 }

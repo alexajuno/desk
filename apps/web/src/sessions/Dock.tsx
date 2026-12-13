@@ -758,14 +758,14 @@ function You({ at, text, thumbs, files, when, queued, lost, onSend, onSendNow, o
   }
   return (
     <div {...sx(join("you", (queued || lost) && "queued"), ms.you, stylex.defaultMarker())} data-at={at}>
-      <div {...sx("you-bubble", ms.bubble, long && ms.folded, (queued || lost) && ms.bubbleQueued)}>
+      <div {...sx("you-bubble", ms.bubble, (queued || lost) && ms.bubbleQueued)}>
         {thumbs?.length ? (
-          <span {...stylex.props(ms.thumbs)}>
-            {thumbs.map((u) => <img key={u} src={u} alt="Attached image" loading="lazy" onClick={() => setBig(u)} {...stylex.props(ms.thumb)} />)}
+          <span {...stylex.props(ms.thumbs, ms.photos)}>
+            {thumbs.map((u) => <img key={u} src={u} alt="Attached image" loading="lazy" onClick={() => setBig(u)} {...stylex.props(ms.photo)} />)}
           </span>
         ) : null}
         {files?.length ? <span {...stylex.props(ms.files, (queued || lost) && ms.filesQueued)}>{files.join(" · ")}</span> : null}
-        {inMessage(text)}
+        {long ? <span {...stylex.props(ms.folded)}>{inMessage(text)}</span> : inMessage(text)}
       </div>
       {big && createPortal(
         <div {...stylex.props(ms.lightbox)} role="dialog" onClick={() => setBig(null)} onKeyDown={(e) => e.key === "Escape" && setBig(null)} tabIndex={-1} ref={(el) => el?.focus()}>
@@ -2248,7 +2248,8 @@ const ms = stylex.create({
     transitionDelay: "0s, 0s, 0s",
   },
   folded: {
-    maxHeight: 126,
+    display: "block",
+    maxHeight: 110,
     overflow: "hidden",
     WebkitMaskImage: `linear-gradient(to bottom, ${color["--text-1"]} 60%, transparent)`,
     maskImage: `linear-gradient(to bottom, ${color["--text-1"]} 60%, transparent)`,
@@ -2256,6 +2257,8 @@ const ms = stylex.create({
   bubbleQueued: { backgroundColor: "transparent", backgroundPosition: "0 0", borderStyle: "dashed", borderColor: color["--border-3"], color: color["--text-3"] },
   thumbs: { display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 4 },
   thumb: { display: "block", maxWidth: 160, maxHeight: 120, borderRadius: radius["--radius-field"], cursor: "zoom-in", objectFit: "cover" },
+  photos: { alignItems: "flex-start" },
+  photo: { display: "block", maxWidth: "100%", maxHeight: 420, borderRadius: radius["--radius-field"], cursor: "zoom-in" },
   files: { display: "block", fontSize: type["--font-size-xs"], color: color["--text-3"] },
   filesQueued: { color: color["--text-4"] },
   lightbox: {
