@@ -586,8 +586,6 @@ button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:h
    row of chips under the title: Linear's, 24px pills 6px apart, filled with the raised surface. */
 .ext-open { overflow: auto; min-width: 0; container-type: inline-size; }
 .inbox-row .avatar.status > svg { width: 32px; height: 32px; }
-/* The Inbox's pane ends where the corner's pills begin (sessions.css, .corner): a composer there sits clear above them. */
-.inbox-open .composer { margin-bottom: 30px; }
 /* The line offering desktop notifications (desk.js), above the rows, until Chrome has your answer. */
 
 /* the new issue panel, Linear's create modal as measured on linear.app on 2026-10-14 at 1436x862: 750px wide,
@@ -669,8 +667,6 @@ button.set-pick svg { color: var(--text-3); }
 /* A chat the Inbox opens on the right (inbox/InboxPage.tsx). The chat's own head goes: the top bar names it. */
 .chat-open .dock-head { display: none; }
 
-.composer-foot { display: flex; align-items: center; gap: 8px; }
-.composer-foot .spacer { flex: 1; }
 
 /* The compact threshold's field: a number in thousands of tokens, with its unit beside it ("entered number", the user, 10 Nov). */
 .set-input#compact_over { width: 72px; text-align: right; }

@@ -20,7 +20,8 @@ import { fence, fenced } from "../lib/fences";
 import { issues } from "../store/issues";
 import { codeBoxClass } from "../ui/CodeBlock";
 import { StateIcon } from "../ui/icons";
-import { color } from "../ui/tokens.stylex";
+import { cls, sx } from "../ui/sx";
+import { color, radius, type } from "../ui/tokens.stylex";
 
 const kit = StarterKit.configure({
   blockquote: false, bold: false, bulletList: false, code: false, codeBlock: false, dropcursor: false, gapcursor: false, hardBreak: false,
@@ -45,10 +46,10 @@ const widthOf = (n: PMNode) => (isIssue(n) ? String(n.attrs.id).length : isCode(
 const IssueChip = observer(function IssueChip({ node }: ReactNodeViewProps) {
   const id = String(node.attrs.id), issue = issues.bySlug.get(issues.slugOfId(id) ?? "");
   return (
-    <NodeViewWrapper as="span" className="issue-chip" title={issue?.title}>
+    <NodeViewWrapper as="span" {...sx("issue-chip", ci.chip)} title={issue?.title}>
       {issue && <StateIcon state={issue.state} />}
-      <span className="issue-chip-id">{id}</span>
-      {issue && <span className="issue-chip-title">{issue.title}</span>}
+      <span {...stylex.props(ci.chipId)}>{id}</span>
+      {issue && <span {...stylex.props(ci.chipTitle)}>{issue.title}</span>}
     </NodeViewWrapper>
   );
 });
@@ -189,7 +190,7 @@ function skillMarks(doc: PMNode, known: Set<string> | null) {
       const from = m.index + m[1].length, to = from + 1 + m[2].length;
       if (code.some(([a, b]) => from < b && a < to)) continue;
       const at = start + 1 + from;
-      found.push(Decoration.inline(at, start + 1 + to, { class: "skill" }), Decoration.inline(at, at + 1, { class: "skill-slash" }));
+      found.push(Decoration.inline(at, start + 1 + to, { class: cls(ci.skill) }), Decoration.inline(at, at + 1, { class: cls(ci.slash) }));
     }
   });
   return DecorationSet.create(doc, found);
@@ -291,7 +292,7 @@ export function ComposerInput({ value, onChange, known, heard, placeholder, onKe
     content: toDoc(value),
     shouldRerenderOnTransaction: false,
     editorProps: {
-      attributes: { class: "composer-input", spellcheck: "false", role: "textbox", "aria-multiline": "true" },
+      attributes: { class: `composer-input ${cls(ci.input)}`, spellcheck: "false", role: "textbox", "aria-multiline": "true" },
       handleDOMEvents: {
         compositionupdate: () => (waiting.current.words.length && composed.current(STILL), false),
         compositionend: () => (waiting.current.words.length && composed.current(50), false),
@@ -373,4 +374,42 @@ const styles = stylex.create({
   heard: {
     color: color["--text-3"],
   },
+});
+
+const ci = stylex.create({
+  input: {
+    minHeight: 21,
+    maxHeight: 240,
+    overflowY: "auto",
+    outlineWidth: 0,
+    outlineStyle: "none",
+    outlineColor: "currentcolor",
+    paddingBlock: 3,
+    paddingInline: 0,
+    marginBlock: -3,
+    marginInline: 0,
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-md"],
+    fontWeight: type["--weight-regular"],
+    lineHeight: "21px",
+    fontFeatureSettings: "normal",
+    fontVariantLigatures: "normal",
+    color: color["--text-1"],
+  },
+  skill: { color: color["--skill-text"] },
+  slash: { opacity: 0.5 },
+  chip: {
+    paddingTop: 1.5,
+    paddingRight: 4.5,
+    paddingBottom: 1.5,
+    paddingLeft: 3,
+    borderWidth: 0.5,
+    borderStyle: "solid",
+    borderColor: color["--border-3"],
+    borderRadius: radius["--radius-mark"],
+    backgroundColor: color["--bg-hover"],
+    cursor: "default",
+  },
+  chipId: { color: color["--text-3"] },
+  chipTitle: { marginLeft: 4 },
 });

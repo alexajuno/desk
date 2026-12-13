@@ -29,11 +29,8 @@
   "sessions/Came.tsx": {
     "controls": 1
   },
-  "sessions/Changes.tsx": {
-    "controls": 1
-  },
   "sessions/Dock.tsx": {
-    "controls": 17
+    "controls": 6
   },
   "sessions/EditDiff.tsx": {
     "controls": 1
@@ -42,26 +39,26 @@
     "controls": 3
   },
   "styles/desk.css": {
-    "rules": 214,
+    "rules": 211,
     "values": 4
   },
   "styles/dock.css": {
-    "rules": 175,
-    "values": 7
+    "rules": 96,
+    "values": 2
   },
   "styles/harness.css": {
     "rules": 2
   },
   "styles/jetbrains.css": {
-    "rules": 13,
-    "values": 11
+    "rules": 10,
+    "values": 9
   },
   "styles/noel.css": {
-    "rules": 49,
-    "values": 17
+    "rules": 47,
+    "values": 16
   },
   "styles/phone.css": {
-    "rules": 19
+    "rules": 17
   },
   "styles/prose.css": {
     "rules": 114,

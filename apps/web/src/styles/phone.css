@@ -37,10 +37,7 @@
   .dock-pill { max-width: 100%; box-shadow: var(--shadow-pop); }
   .corner .dock-pill .dock-pill-x { opacity: 1; } /* no mouse to show it */
 
-  .composer { width: calc(100% - 16px); margin-bottom: 8px; }
   .mate-model, .mate-stop > span { display: none; }
-  /* A new chat's folder shows its end, where folders differ, as "…/projects/desk". */
-  .start-in > span { direction: rtl; }
 
 
   /* A project's page: the column fills the screen, and its properties wrap. */

@@ -46,14 +46,21 @@ import { Strip, type Part } from "./Strip";
 import { STOP_ICON } from "./Teammates";
 import { Countdown, Dictate } from "./Voice";
 import { canTalk, voice, type Ear } from "./voice";
+import { AskOption, AskOther } from "../ui/Ask";
 import { Button } from "../ui/Button";
 import { CodeBlock } from "../ui/CodeBlock";
+import { ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText } from "../ui/Composer";
+import { FileButton } from "../ui/FileButton";
+import { FootChip } from "../ui/FootChip";
+import { PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle } from "../ui/Picks";
+import { RoundButton } from "../ui/RoundButton";
+import { Thumb } from "../ui/Thumb";
 import { FoldHead, StepBusy, StepLine, StepName, StepState, StepWhat } from "../ui/Fold";
 import { media } from "../ui/media.stylex";
 import { QuietButton } from "../ui/QuietButton";
 import { RunRow } from "../ui/RunRow";
 import { join, sx } from "../ui/sx";
-import { color, motion, part, radius, type } from "../ui/tokens.stylex";
+import { color, motion, part, radius, size, type } from "../ui/tokens.stylex";
 import { IconButton } from "../ui/IconButton";
 import { Toggle } from "../ui/Toggle";
 import { LiveDot } from "../ui/LiveDot";
@@ -364,7 +371,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
             {nav === "pill" && <NavPill view={scroller} marks={marks} />}
             {here && <LandsCard data={here} inInbox={!docked} />}
             {s.asks.map((a) => <AskCard key={a.id} s={s} ask={a} />)}
-            <Composer s={s} mates={teams ? mates : null} steps={planOn ? steps : []} live={s.working || Boolean(mates?.working)} />
+            <Composer s={s} mates={teams ? mates : null} steps={planOn ? steps : []} live={s.working || Boolean(mates?.working)} inInbox={!docked && !own} />
           </div>
         </div>
         {nav === "rail" && <ChatRail view={scroller} marks={marks} covered={Boolean(tab)} />}
@@ -1289,10 +1296,10 @@ const AskCard = observer(function AskCard({ s, ask }: { s: LiveSession; ask: Ask
   if (ask.tool === "AskUserQuestion") return <Questions s={s} ask={ask} />;
   const input = JSON.stringify(ask.input, null, 1);
   return (
-    <div className="ask">
-      <p className="ask-what">Claude wants to use <strong>{ask.tool}</strong></p>
-      <pre className="ask-input">{input.length > 1200 ? `${input.slice(0, 1200)}…` : input}</pre>
-      <div className="ask-buttons">
+    <div {...stylex.props(ak.card)}>
+      <p {...stylex.props(ak.what)}>Claude wants to use <strong>{ask.tool}</strong></p>
+      <pre {...stylex.props(ak.input)}>{input.length > 1200 ? `${input.slice(0, 1200)}…` : input}</pre>
+      <div {...stylex.props(ak.buttons)}>
         <Button variant="ghost" type="button" onClick={() => s.answer(ask.id, { behavior: "deny", message: "The user said no in desk's panel." })}>Deny</Button>
         <Button variant="primary" type="button" onClick={() => s.answer(ask.id, { behavior: "allow", updatedInput: ask.input })}>Allow</Button>
       </div>
@@ -1315,26 +1322,23 @@ const Questions = observer(function Questions({ s, ask }: { s: LiveSession; ask:
     if (questions.length === 1 && !q.multiSelect) submit({ [q.question]: label });
   };
   return (
-    <div className="ask">
-      {questions.map((q) => (
-        <div key={q.question} className="ask-q">
-          {q.header && <span className="ask-header">{q.header}</span>}
-          <p className="ask-what">{q.question}</p>
-          <div className="ask-options">
+    <div {...stylex.props(ak.card)}>
+      {questions.map((q, n) => (
+        <div key={q.question} {...stylex.props(n > 0 && ak.next)}>
+          {q.header && <span {...stylex.props(ak.header)}>{q.header}</span>}
+          <p {...stylex.props(ak.what)}>{q.question}</p>
+          <div {...stylex.props(ak.options)}>
             {q.options.map((o) => (
-              <button key={o.label} type="button" className={`ask-option${picked[q.question]?.includes(o.label) ? " on" : ""}`} onClick={() => pick(q, o.label)}>
-                <span className="ask-label">{o.label}</span>
-                {o.description && <span className="ask-desc">{o.description}</span>}
-              </button>
+              <AskOption key={o.label} on={Boolean(picked[q.question]?.includes(o.label))} label={o.label} description={o.description} onClick={() => pick(q, o.label)} />
             ))}
-            <input className="ask-other" placeholder="Something else…" value={other[q.question] ?? ""}
+            <AskOther placeholder="Something else…" value={other[q.question] ?? ""}
               onChange={(e) => setOther({ ...other, [q.question]: e.target.value })}
               onKeyDown={(e) => { if (e.key === "Enter" && done) submit(); }} />
           </div>
         </div>
       ))}
       {(questions.length > 1 || questions.some((q) => q.multiSelect) || Object.values(other).some((v) => v.trim())) && (
-        <div className="ask-buttons"><Button variant="primary" type="button" disabled={!done} onClick={() => submit()}>Answer</Button></div>
+        <div {...stylex.props(ak.buttons)}><Button variant="primary" type="button" disabled={!done} onClick={() => submit()}>Answer</Button></div>
       )}
     </div>
   );
@@ -1553,7 +1557,7 @@ function talkTo(s: LiveSession, agent: string | null) {
 // cursor was.
 interface Stash { text: string; attached: Attached[]; caret: number }
 
-export const Composer = observer(function Composer({ s, mates, steps, live, front, sent }: { s: LiveSession; mates: Teammates | null; steps: PlanStep[]; live: boolean; front?: string; sent?: () => void }) {
+export const Composer = observer(function Composer({ s, mates, steps, live, inInbox, front, sent }: { s: LiveSession; mates: Teammates | null; steps: PlanStep[]; live: boolean; inInbox?: boolean; front?: string; sent?: () => void }) {
   const [part, setPart] = useState<Part | null>(null);
   const [text, setText] = useState(() => drafts()[s.id] ?? "");
   useEffect(() => keepDraft(s.id, text), [s.id, text]);
@@ -1809,49 +1813,40 @@ export const Composer = observer(function Composer({ s, mates, steps, live, fron
   }
 
   return (
-    <div className="composer" ref={root} onPointerDownCapture={() => { if (voice.session === s) voice.cancel(); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void attach(e.dataTransfer.files); }}>
+    <ComposerFrame ref={root} inInbox={inInbox} onPointerDownCapture={() => { if (voice.session === s) voice.cancel(); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void attach(e.dataTransfer.files); }}>
       <Strip s={s} steps={steps} live={live} mates={mates} open={part} setOpen={setPart} />
       {picks.length > 0 && (
-        <div className="picks" role="listbox">
+        <PickList>
           {picks.map((p, n) => (
             <Fragment key={p.insert}>
-              {p.group && p.group !== picks[n - 1]?.group && <div className="pick-head">{p.group}</div>}
-              <button type="button" className={`pick-row${p.issue ? " pick-issue" : ""}${n === at ? " on" : ""}`} onMouseDown={(e) => { e.preventDefault(); choose(p); }} onMouseEnter={() => setAt(n)}>
+              {p.group && p.group !== picks[n - 1]?.group && <PickHead>{p.group}</PickHead>}
+              <PickRow hook={p.issue ? "pick-issue" : undefined} issue={Boolean(p.issue)} on={n === at} onMouseDown={(e) => { e.preventDefault(); choose(p); }} onMouseEnter={() => setAt(n)}>
                 {p.issue ? (
                   <>
                     <StateIcon state={p.issue.state} />
-                    <span className="pick-id">{p.issue.id}</span>
-                    <span className="pick-title">{p.label}</span>
+                    <PickId>{p.issue.id}</PickId>
+                    <PickTitle>{p.label}</PickTitle>
                   </>
                 ) : (
                   <>
-                    <span className="pick-label"><bdi dir="ltr">{p.label}</bdi></span>
-                    {p.hint && <span className="pick-hint">{p.hint}</span>}
+                    <PickLabel only={!p.hint}><bdi dir="ltr">{p.label}</bdi></PickLabel>
+                    {p.hint && <PickHint>{p.hint}</PickHint>}
                   </>
                 )}
-              </button>
+              </PickRow>
             </Fragment>
           ))}
-        </div>
+        </PickList>
       )}
       {attached.length > 0 && (
-        <div className="attached">
+        <div {...stylex.props(cs.attached)}>
           {attached.map((a, n) => (
-            <span key={n} className={`${a.url ? "thumb" : "thumb file"}${a.ready ? " reading" : ""}`} title={a.name}>
-              {a.url ? <img src={a.url} alt="" /> : (
-                <>
-                  {a.ready ? <span className="thumb-spin" /> : GLYPH.file}
-                  <span className="file-name">{a.name}</span>
-                  <span className="file-kind">{kindOf(a.name)}</span>
-                </>
-              )}
-              {a.url && a.ready && <span className="thumb-spin" />}
-              <button type="button" title="Remove" onClick={() => setAttached(attached.filter((_, k) => k !== n))}>{GLYPH.close}</button>
-            </span>
+            <Thumb key={n} url={a.url} name={a.name} kind={kindOf(a.name)} reading={Boolean(a.ready)} fileIcon={GLYPH.file} removeIcon={GLYPH.close}
+              onRemove={() => setAttached(attached.filter((_, k) => k !== n))} />
           ))}
         </div>
       )}
-      <div className="composer-text" onPointerDownCapture={touched} onKeyDownCapture={touched} onPasteCapture={touched}>
+      <ComposerText onPointerDownCapture={touched} onKeyDownCapture={touched} onPasteCapture={touched}>
         <ComposerInput box={box} value={text} known={known} heard={voice.session === s ? voice.heard : ""} onFiles={(files) => void attach(files)}
           placeholder={s.meta?.teammate ? `Message ${s.meta.teammate}` : s.working ? "Queue a message for when it's ready…" : front ? "Talk or type to your front door…" : "Reply…"}
           onChange={(next, caret) => { setText(next); void complete(tokenAt(next, caret)); }}
@@ -1870,7 +1865,7 @@ export const Composer = observer(function Composer({ s, mates, steps, live, fron
             } else if (picks.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
               e.preventDefault();
               setAt(e.key === "ArrowDown" ? (at + 1) % picks.length : (at <= 0 ? picks.length : at) - 1);
-              requestAnimationFrame(() => root.current?.querySelector(".pick-row.on")?.scrollIntoView({ block: "nearest" }));
+              requestAnimationFrame(() => root.current?.querySelector("[role=option][aria-selected=true]")?.scrollIntoView({ block: "nearest" }));
             } else if (picks.length && e.key === "Tab" && extend()) {
               e.preventDefault();
             } else if (picks.length && (e.key === "Tab" || (e.key === "Enter" && at >= 0))) {
@@ -1903,34 +1898,30 @@ export const Composer = observer(function Composer({ s, mates, steps, live, fron
               else el.blur();
             }
           }} />
-      </div>
+      </ComposerText>
       {/* A tap on its buttons leaves the box focused: on a phone, the box losing focus brings the tabs back, which
           moved the button up before the tap's click reached it, so the first tap did nothing (25 Oct). */}
-      <div className="composer-foot" onMouseDown={(e) => e.preventDefault()}>
-        <label className="dock-btn attach" title="Attach a file  Ctrl U">
-          {GLYPH.plus}
-          <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files) void attach(e.target.files); e.target.value = ""; }} />
-        </label>
+      <ComposerFoot>
+        <FileButton title="Attach a file  Ctrl U" inputRef={picker} onFiles={(files) => void attach(files)}>{GLYPH.plus}</FileButton>
         {!front && fresh(s) && chats && <ModeSwitch s={s} />}
         {!front && fresh(s) && !s.agent && <StartIn s={s} />}
         {stash && (
-          <button className="runs stashed" type="button" title={`${text.trim() || attached.length ? "Swap with the stash" : "Bring back the stash"}  Ctrl S`} onClick={swapStash}>
-            {GLYPH.archive}<span>{stash.text.trim().split("\n")[0] || `${stash.attached.length} ${stash.attached.length === 1 ? "file" : "files"}`}</span>
-          </button>
+          <FootChip kind="shrinks" xstyle={cs.stashed} title={`${text.trim() || attached.length ? "Swap with the stash" : "Bring back the stash"}  Ctrl S`} onClick={swapStash}>
+            {cloneElement(GLYPH.archive, sx("glyph", cs.chipGlyph))}<span {...stylex.props(cs.chipText)}>{stash.text.trim().split("\n")[0] || `${stash.attached.length} ${stash.attached.length === 1 ? "file" : "files"}`}</span>
+          </FootChip>
         )}
-        <span className="spacer" />
+        <ComposerSpacer />
         <Used s={s} />
         <Runs s={s} />
         {s.working && (
-          <button className="stop" type="button" title="Stop  Ctrl C" onClick={() => void s.interrupt()}>
-            <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><rect x="1" y="1" width="8" height="8" rx="1.5" /></svg>
-          </button>
+          <RoundButton kind="stop" title="Stop  Ctrl C" onClick={() => void s.interrupt()}
+            icon={<svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><rect x="1" y="1" width="8" height="8" rx="1.5" /></svg>} />
         )}
         {canTalk && <Dictate s={s} ear={ear} focus={() => { if (!phone.matches) box.current?.focus(); }} />}
-        <button className="send" type="button" title={s.working ? "Queue  Enter\nSend now  Ctrl Enter" : "Send  Enter"} aria-label="Send"
-          disabled={!text.trim() && !attached.length} onClick={() => void send()}>{GLYPH.send}{voice.session === s && voice.counting && <Countdown />}</button>
-      </div>
-    </div>
+        <RoundButton kind="send" title={s.working ? "Queue  Enter\nSend now  Ctrl Enter" : "Send  Enter"} aria-label="Send"
+          disabled={!text.trim() && !attached.length} onClick={() => void send()} icon={GLYPH.send}>{voice.session === s && voice.counting && <Countdown />}</RoundButton>
+      </ComposerFoot>
+    </ComposerFrame>
   );
 });
 
@@ -1975,14 +1966,14 @@ const startsIn = (s: LiveSession) => (fresh(s) && !s.meta?.picked ? "~" : s.meta
 const StartIn = observer(function StartIn({ s }: { s: LiveSession }) {
   const now = startsIn(s);
   return (
-    <button className="runs start-in" type="button" title="The folder this chat runs in"
+    <FootChip kind="shrinks" title="The folder this chat runs in"
       onClick={(e) => { if (!toggled(e.currentTarget)) folderMenu(now, e.currentTarget, (f) => {
         s.startIn(f);
         requestAnimationFrame(focusComposer); // back to typing the first message
       }); }}>
-      {GLYPH.folder}<span><bdi>{now}</bdi></span>
+      {cloneElement(GLYPH.folder, sx("glyph", cs.chipGlyph))}<span {...stylex.props(cs.chipText, cs.folderText)}><bdi>{now}</bdi></span>
       <svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg>
-    </button>
+    </FootChip>
   );
 });
 
@@ -1995,10 +1986,9 @@ const Used = observer(function Used({ s }: { s: LiveSession }) {
   const context = s.meta?.usage?.context;
   if (!context) return null;
   return (
-    <button type="button" className={open ? "used open" : "used"}
-      onClick={(e) => { if (openContext(e.currentTarget, s, () => setOpen(false))) setOpen(true); }}>
-      <Gauge word={phone.matches && voice.session === s ? "" : "Context"} percent={context.percent} title={`Context · ${tokens(context.tokens)} of ${tokens(context.max)}`} />
-    </button>
+    <QuietButton kind="bare" onClick={(e) => { if (openContext(e.currentTarget, s, () => setOpen(false))) setOpen(true); }}>
+      <Gauge word={phone.matches && voice.session === s ? "" : "Context"} percent={context.percent} open={open} title={`Context · ${tokens(context.tokens)} of ${tokens(context.max)}`} />
+    </QuietButton>
   );
 });
 
@@ -2006,8 +1996,12 @@ const Used = observer(function Used({ s }: { s: LiveSession }) {
 // window bar's profile numbers). The text replaces the percent where it says more, as api's dollars left, or a dash
 // for a meter not read. No colour at any number: "i kinda hate the warning stuff. just gimme the number" (17 Oct), and
 // "coloring is bad. usually we should use black and white" (1 Nov).
-export function Gauge({ word, percent, text, title }: { word: string; percent?: number; text?: string; title: string }) {
-  return <span title={title}>{word && <span className="word">{word}</span>}{percent !== undefined && <Ring percent={percent} />}{text ?? `${percent}%`}</span>;
+export function Gauge({ word, percent, text, open, title }: { word: string; percent?: number; text?: string; open: boolean; title: string }) {
+  return (
+    <span title={title} {...stylex.props(cs.gauge, open && cs.gaugeOpen)}>
+      {word && <span {...stylex.props(cs.gaugeWord)}>{word}</span>}{percent !== undefined && <Ring percent={percent} />}{text ?? `${percent}%`}
+    </span>
+  );
 }
 
 export function Ring({ percent }: { percent: number }) {
@@ -2021,20 +2015,20 @@ export function Ring({ percent }: { percent: number }) {
   );
 }
 
-const Runs = observer(function Runs({ s }: { s: LiveSession }) {
+const Runs = observer(function Runs({ s, raised }: { s: LiveSession; raised?: boolean }) {
   const [open, setOpen] = useState(false);
   const runs = s.meta?.runs;
   useEffect(() => void loadModels().catch(() => {}), []);
   if (!runs) return null;
   const effort = (open && slidingTo()) || runs.effort;
   return (
-    <button className={open ? "runs model-chip open" : "runs model-chip"} type="button" title="Model and effort" aria-expanded={open}
+    <FootChip kind="model" open={open} raised={raised} title="Model and effort" aria-expanded={open}
       onClick={(e) => {
         void openModels(e.currentTarget, s, setOpen);
         if (!phone.matches) focusComposer();
       }}>
-      {runs.name}{effort && <span className="effort">{effortName(effort)}</span>}
-    </button>
+      {runs.name}{effort && <span {...stylex.props(cs.effort, open && cs.effortOpen)}>{effortName(effort)}</span>}
+    </FootChip>
   );
 });
 
@@ -2404,4 +2398,81 @@ const ms = stylex.create({
     color: { default: color["--text-3"], ":hover": color["--text-2"] },
     cursor: "pointer",
   },
+});
+
+const cs = stylex.create({
+  attached: { display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 },
+  stashed: { maxWidth: 240 },
+  chipGlyph: { width: 14, height: 14 },
+  chipText: { overflow: "hidden", textOverflow: "ellipsis" },
+  folderText: { direction: { default: null, [media.phone]: "rtl" } },
+  effort: { color: color["--text-4"] },
+  effortOpen: { color: color["--text-3"] },
+  gauge: {
+    display: "flex",
+    alignItems: "center",
+    gap: 5,
+    height: 28,
+    paddingBlock: 0,
+    paddingInline: 6,
+    borderRadius: radius["--radius-control"],
+    backgroundColor: { default: null, ":hover": color["--bg-icon-hover"] },
+    fontSize: type["--font-size-xs"],
+    color: { default: color["--text-3"], ":hover": color["--text-1"] },
+    fontVariantNumeric: "tabular-nums",
+    cursor: "default",
+  },
+  gaugeOpen: { backgroundColor: color["--bg-icon-hover"], color: color["--text-1"] },
+  gaugeWord: { marginRight: 2, color: color["--text-4"] },
+});
+
+const ak = stylex.create({
+  card: {
+    flex: "none",
+    boxSizing: "border-box",
+    width: `min(${size["--column"]}, calc(100% - 48px))`,
+    maxHeight: "45vh",
+    overflow: "auto",
+    marginTop: 0,
+    marginInline: "auto",
+    marginBottom: 8,
+    padding: 12,
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: color["--border-2"],
+    borderRadius: part["--ask-radius"],
+    backgroundColor: color["--bg-raised"],
+    animationName: { default: rise, [media.still]: "none" },
+    animationDuration: "0.18s",
+    animationTimingFunction: "ease",
+  },
+  next: { marginTop: 14 },
+  header: { display: "inline-block", marginBottom: 4, fontFamily: type["--font"], fontSize: 11, fontWeight: type["--weight-medium"], lineHeight: "normal", color: color["--text-3"] },
+  what: {
+    marginTop: 0,
+    marginInline: 0,
+    marginBottom: 8,
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-sm"],
+    fontWeight: type["--weight-medium"],
+    lineHeight: 1.45,
+    color: color["--text-1"],
+  },
+  options: { display: "flex", flexDirection: "column", gap: 6 },
+  input: {
+    maxHeight: 160,
+    margin: 0,
+    padding: 8,
+    overflow: "auto",
+    borderRadius: radius["--radius-control"],
+    backgroundColor: color["--bg-panel"],
+    fontFamily: type["--mono"],
+    fontSize: "11.5px",
+    fontWeight: 400,
+    lineHeight: 1.5,
+    color: color["--text-2"],
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+  },
+  buttons: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 10 },
 });

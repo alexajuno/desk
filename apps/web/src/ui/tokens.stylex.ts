@@ -147,6 +147,9 @@ export const color = stylex.defineVars({
   "--code-bg": "var(--bg-active)", /* inline code's fill, the same in the chat and the composer */
   "--you-bg": "var(--bg-raised)",
   "--you-border": "transparent",
+  "--composer-bg": "var(--bg-raised)",
+  "--composer-border": "var(--border-2)",
+  "--composer-focus": "var(--border-3)",
     "--label-0": "#5e6ad2",
   "--label-1": "#26b5ce",
   "--label-2": "#4cb782",
@@ -183,6 +186,7 @@ export const shadow = stylex.defineVars({
   "--live-glow-asks": "none",
   "--live-glow-replied": "none",
   "--chip-ring": "inset 0 0 0 0.5px var(--border-3)",
+  "--composer-ring": "none",
 });
 
 export const type = stylex.defineVars({
@@ -268,4 +272,7 @@ export const part = stylex.defineVars({
   "--you-align": "flex-end",
   "--you-max": "85%",
   "--you-radius": "var(--radius-bubble)",
+  "--composer-radius": "var(--radius-bubble)",
+  "--round-radius": "50%",
+  "--ask-radius": "12px",
 });

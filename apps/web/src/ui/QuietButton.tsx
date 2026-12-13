@@ -1,8 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ButtonHTMLAttributes } from "react";
-import { color, motion, type } from "./tokens.stylex";
+import { color, motion, radius, type } from "./tokens.stylex";
 
-export function QuietButton({ kind, xstyle, ...rest }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "style" | "className"> & { kind: "more" | "line" | "step"; xstyle?: stylex.StyleXStyles }) {
+export function QuietButton({ kind, xstyle, ...rest }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "style" | "className"> & { kind: "more" | "line" | "step" | "bare"; xstyle?: stylex.StyleXStyles }) {
   return <button type="button" {...rest} {...stylex.props(s[kind], xstyle)} />;
 }
 
@@ -60,5 +60,24 @@ const s = stylex.create({
     backgroundPosition: "0 0",
     textAlign: "left",
     cursor: "pointer",
+  },
+  bare: {
+    display: "flex",
+    flex: "none",
+    alignItems: "center",
+    gap: 2,
+    height: "auto",
+    padding: 0,
+    borderWidth: 0,
+    borderStyle: "none",
+    borderColor: "currentcolor",
+    borderRadius: radius["--radius-control"],
+    fontFamily: "inherit",
+    fontSize: "inherit",
+    fontWeight: "inherit",
+    fontStyle: "inherit",
+    lineHeight: "inherit",
+    backgroundColor: "transparent",
+    backgroundPosition: "0 0",
   },
 });

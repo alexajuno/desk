@@ -97,10 +97,7 @@
 .convo[hidden] { display: none; }
 
 /* the box under the picked lines: the chat's reply box, lined up with the code */
-.composer.diff-comment-box { width: auto; margin: 0; }
-.composer.diff-comment-box textarea { min-height: 40px; font: var(--weight-regular) var(--font-size-sm)/20px var(--font); }
 /* the threads' buttons are desk's own pills (ui/Button.tsx, and desk.css's button); only what they lack is here */
-.diff-comment-box button:disabled { opacity: 0.4; cursor: default; }
 .thread-key { font-weight: var(--weight-regular); opacity: 0.6; }
 /* In the Changes bar: the open threads, then Submit review with its count while comments wait, and its box under the bar. */
 .you-more { height: 22px; padding: 0 8px; background: transparent; font: var(--weight-medium) var(--font-size-xs) var(--font); color: var(--text-3); }
@@ -154,124 +151,18 @@ button.cmd-more:hover { background: none; color: var(--text-2); }
   .mate-dot.working { animation: none; }
 }
 
-/* what waits on the user, in the foot above the composer: a permission, or Claude's questions as buttons */
-.ask { flex: none; box-sizing: border-box; width: min(var(--column), calc(100% - 48px)); max-height: 45vh; overflow: auto; margin: 0 auto 8px; padding: 12px;
-       border: 1px solid var(--border-2); border-radius: 12px; background: var(--bg-raised); animation: dock-rise 0.18s ease; }
-.ask-q + .ask-q { margin-top: 14px; }
-.ask-header { display: inline-block; margin-bottom: 4px; font: var(--weight-medium) 11px var(--font); color: var(--text-3); }
-.ask-what { margin: 0 0 8px; font: var(--weight-medium) var(--font-size-sm)/1.45 var(--font); color: var(--text-1); }
-.ask-options { display: flex; flex-direction: column; gap: 6px; }
-.ask-option { height: auto; min-height: 36px; padding: 7px 12px; flex-direction: column; align-items: flex-start; gap: 2px; border-radius: var(--radius-field);
-              border: 1px solid var(--border-2); background: var(--bg-panel); white-space: normal; text-align: left; }
-.ask-option:hover { background: var(--bg-hover); }
-.ask-option.on { border-color: var(--accent); }
-.ask-label { font: var(--weight-medium) var(--font-size-sm) var(--font); color: var(--text-1); }
-.ask-desc { font: var(--weight-regular) var(--font-size-xs)/1.4 var(--font); color: var(--text-3); }
-.ask-other { height: 34px; padding: 0 12px; border-radius: var(--radius-field); border: 1px solid var(--border-2); background: var(--bg-panel); color: var(--text-1);
-             font: var(--weight-regular) var(--font-size-sm) var(--font); outline: 0; }
-.ask-other:focus { border-color: var(--border-3); }
-.ask-input { max-height: 160px; margin: 0; padding: 8px; overflow: auto; border-radius: var(--radius-control); background: var(--bg-panel);
-             font: 11.5px/1.5 var(--mono); color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
-.ask-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 
-/* the composer: where you type; Enter sends, or queues while Claude works, Ctrl C stops it, and Esc leaves it */
-.composer { position: relative; z-index: 1; flex: none; box-sizing: border-box; width: min(var(--column), calc(100% - 48px)); margin: 0 auto 16px; padding: 10px 8px 6px 12px;
-            border: 1px solid var(--border-2); border-radius: var(--radius-bubble); background: var(--bg-raised); transition: border-color var(--duration-state); }
-.composer:focus-within { border-color: var(--border-3); }
-.composer:has(.strip-pop) { z-index: 3; }
-/* It grows with what is typed, a line at a time, up to 240px, then scrolls inside. The browser sizes it to its text,
-   as claude.ai's box grows by itself: measuring it by hand on each key shrank it to one line for a moment, which pulled
-   the conversation's scroll up (18 Oct). */
-.composer textarea { position: relative; display: block; width: 100%; min-height: 21px; max-height: 240px; box-sizing: border-box; padding: 0; border: 0; outline: 0;
-                     resize: none; field-sizing: content; background: transparent; font: var(--weight-regular) var(--font-size-md)/21px var(--font); color: var(--text-1); }
-.composer textarea::placeholder { color: var(--text-4); }
-/* The chat's own box is an editor (sessions/ComposerInput.tsx), sized as the textarea above: it grows a line at a time
-   up to 240px, then scrolls inside. Its `code` is drawn as a sent message's (.reply code, below). A known /name in it
-   is blue, as in claude.ai's composer, its / at half strength. */
-.composer-text { position: relative; }
-/* A code span's box reaches past its line by a pixel or two, which scrolled a one-line box: 3px of room either side,
-   taken back by the margin, keeps it inside. */
-.composer .composer-input { min-height: 21px; max-height: 240px; overflow-y: auto; outline: 0; padding: 3px 0; margin: -3px 0; font: var(--weight-regular) var(--font-size-md)/21px var(--font); color: var(--text-1); }
 .composer-input p { margin: 0; }
 .composer-input p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--text-4); pointer-events: none; }
-.skill { color: var(--skill-text); }
-.skill-slash { opacity: 0.5; }
-.composer-foot { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
-/* No line of key hints: each button names its keys in its tooltip, as Linear's do ("i'm familiar with it already",
-   the user, 19 Oct). */
-.composer-foot .spacer { flex: 1; }
-.attach { cursor: pointer; display: inline-flex; align-items: center; }
-.runs { flex: none; gap: 4px; height: 28px; padding: 0 6px 0 8px; border-radius: var(--radius-control); background: transparent; font-size: var(--font-size-xs); color: var(--text-3); white-space: nowrap; }
-button.runs:hover { background: var(--bg-icon-hover); color: var(--text-1); }
-/* The effort after the model, as claude.ai's chip: "Sonnet 5.5 Medium", the effort dimmer. */
-.runs .effort { color: var(--text-4); }
-.runs.model-chip { padding: 0 8px; }
-.runs.model-chip.open { background: color-mix(in srgb, var(--text-1) 10%, transparent); color: var(--text-1); }
-.runs.model-chip.open .effort { color: var(--text-3); }
-/* The context beside Manual (Dock.tsx, Used), and the live profile's numbers in the window's bar (frame/StatusBar.tsx):
-   each a ring and its number after its word, in the chip's grey, the word a step quieter, named on hover. */
-.used { display: flex; flex: none; align-items: center; gap: 2px; }
-.used > span { display: flex; align-items: center; gap: 5px; height: 28px; padding: 0 6px; border-radius: var(--radius-control); font-size: var(--font-size-xs); color: var(--text-3); font-variant-numeric: tabular-nums; cursor: default; }
-.used > span:hover { background: var(--bg-icon-hover); color: var(--text-1); }
-.used .word { margin-right: 2px; color: var(--text-4); }
-button.used { height: auto; padding: 0; border: 0; border-radius: var(--radius-control); background: none; font: inherit; }
-.used.open > span { background: var(--bg-icon-hover); color: var(--text-1); }
 .context-name { font-weight: var(--weight-medium); color: var(--text-1); }
 /* Linear's Workbench Chat and Code toggle, measured on linear.app on 12 Dec in dark and light: round 24px tabs 3px
    apart on no tray, the current one a raised pill with a ring and Linear's panel shadow, 14px icons. desk keeps them
    icons only, with the name in the tooltip. */
-.start-in .glyph, .stashed .glyph { width: 14px; height: 14px; }
-.start-in, .stashed { flex: 0 1 auto; min-width: 0; }
-.start-in > span, .stashed > span { overflow: hidden; text-overflow: ellipsis; }
-.stashed { max-width: 240px; } /* the stash's first line, which Ctrl S brings back */
-/* Linear's composer foot, measured on its Workbench on 12 Dec: Dictate a quiet round button, the send a raised one,
-   both grey with 14px icons, and the send kept at full strength while there is nothing to send. */
-.send, .stop { flex: none; width: 28px; padding: 0; justify-content: center; border-radius: 50%; }
-.send .glyph, .voice-btn .glyph { width: 14px; height: 14px; }
-.send { position: relative; background: var(--btn); color: var(--text-3); box-shadow: 0 0 0 0.5px var(--ring-btn), var(--shadow-panel); }
-.send:hover { background: var(--btn-hover); color: var(--text-2); box-shadow: 0 0 0 0.5px var(--ring-btn-hover), var(--shadow-panel); }
-.send:disabled { cursor: default; }
-.send:disabled:hover { background: var(--btn); color: var(--text-3); box-shadow: 0 0 0 0.5px var(--ring-btn), var(--shadow-panel); }
-.composer-foot .attach { border-radius: 50%; }
-.stop { background: var(--btn-hover); color: var(--text-1); animation: dock-fade 0.15s ease; }
-.attached { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-.thumb { position: relative; width: 56px; height: 56px; overflow: hidden; border-radius: var(--radius-field); border: 1px solid var(--border-2); animation: dock-rise 0.15s ease; }
-.thumb img { width: 100%; height: 100%; object-fit: cover; }
-.thumb button { position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; padding: 0; justify-content: center; background: var(--bg-pop); color: var(--text-2); }
-/* a file Claude reads by its path, as claude.ai's composer shows one: its icon, then its name over its kind */
-.thumb.file { width: auto; max-width: 220px; display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 8px; align-content: center;
-              box-sizing: border-box; padding: 0 28px 0 10px; }
-.thumb.file .glyph { grid-row: 1 / 3; color: var(--text-3); }
-.file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--weight-medium) var(--font-size-xs)/16px var(--font); color: var(--text-1); }
-.file-kind { font: var(--weight-regular) 11px/15px var(--font); color: var(--text-3); }
-/* a file still being read for sending (Attached in Dock.tsx): an image shows dimmed, under a ring that turns on a disc,
-   and a file's ring stands where its icon goes */
-.thumb.reading img { opacity: 0.6; }
-.thumb-spin { display: grid; place-items: center; }
-.thumb-spin::before { content: ""; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--border-3);
-                      border-top-color: var(--text-1); animation: thumb-spin 0.7s linear infinite; }
-.thumb:not(.file) > .thumb-spin { position: absolute; top: 50%; left: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px;
-                                  border-radius: 50%; background: var(--bg-pop); }
-.thumb.file .thumb-spin { grid-row: 1 / 3; }
 @keyframes thumb-spin { to { transform: rotate(1turn); } }
-.picks { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 2; max-height: 280px; overflow: auto; padding: 4px;
-         border: 1px solid var(--border-pop); border-radius: var(--radius-card); background: var(--bg-pop); box-shadow: var(--shadow-pop); animation: dock-rise 0.12s ease; }
-.pick-row { width: 100%; height: auto; min-height: 30px; padding: 4px 8px; justify-content: flex-start; gap: 10px; border-radius: var(--radius-control); background: transparent; }
-.pick-row.on, .pick-row:hover { background: var(--bg-pop-on); }
-.pick-label { flex: none; font: var(--weight-medium) 12.5px var(--mono); color: var(--text-1); }
-.pick-label:only-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; }
-.pick-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--weight-regular) var(--font-size-xs) var(--font); color: var(--text-3); }
-.pick-head { height: 28px; padding: 6px 8px 0; box-sizing: border-box; font: var(--weight-medium) var(--font-size-xs) var(--font); color: var(--text-3); }
-.pick-row.pick-issue { gap: 8px; }
-.pick-row.pick-issue svg { flex: none; }
-.pick-id { flex: none; font: var(--weight-regular) var(--font-size-sm) var(--font); color: var(--text-3); }
-.pick-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--weight-regular) var(--font-size-sm) var(--font); color: var(--text-1); }
+.pick-issue svg { flex: none; }
 
 /* an issue tagged in the composer, as Linear's mention chip, measured on its Agent chat in dark, 2026-12-12 */
-.issue-chip { padding: 1.5px 4.5px 1.5px 3px; border: 0.5px solid var(--border-3); border-radius: var(--radius-mark); background: var(--bg-hover); cursor: default; }
 .issue-chip svg { margin-right: 4px; vertical-align: -2px; }
-.issue-chip-id { color: var(--text-3); }
-.issue-chip-title { margin-left: 4px; }
 
 /* the pill the chat you left waits as, in the corner beside New session; its × shows on hover */
 .dock-pill { display: inline-flex; align-items: center; max-width: 300px; border: 0.5px solid var(--border-2); border-radius: var(--radius-pill);
@@ -299,5 +190,5 @@ button.used { height: auto; padding: 0; border: 0; border-radius: var(--radius-c
 
 @media (prefers-reduced-motion: reduce) {
   .dock, .panel { transition: none; }
-  .session-view, .convo > *, .ask, .running-dot { animation: none; }
+  .session-view, .convo > *, .running-dot { animation: none; }
 }

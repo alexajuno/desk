@@ -26,7 +26,14 @@ import { Switch, SwitchLabel } from "../ui/Switch";
 import { TextField } from "../ui/TextField";
 import { Title } from "../ui/Title";
 import { DatePick } from "../ui/datepicker";
+import { AskOption, AskOther } from "../ui/Ask";
+import { ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, composerArea } from "../ui/Composer";
+import { FileButton } from "../ui/FileButton";
 import { FoldHead, StepBusy, StepLine, StepName, StepState, StepWhat } from "../ui/Fold";
+import { FootChip } from "../ui/FootChip";
+import { PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle } from "../ui/Picks";
+import { RoundButton } from "../ui/RoundButton";
+import { Thumb } from "../ui/Thumb";
 import { QuietButton } from "../ui/QuietButton";
 import { RunRow } from "../ui/RunRow";
 import { MenuBox, MenuFoot, MenuFootButton, type MenuItem, MenuItems, MenuList, menuFootKbd } from "../ui/menu";
@@ -418,6 +425,43 @@ export const DesignPage = observer(function DesignPage() {
               <QuietButton kind="more">Show more</QuietButton>
               <QuietButton kind="line">Show 12 more lines</QuietButton>
               <QuietButton kind="step">3 more steps</QuietButton>
+              <QuietButton kind="bare"><span>bare</span></QuietButton>
+            </div>
+          </Section>
+          <Section title="Composer">
+            <div {...stylex.props(chat.column, chat.composer)}>
+              <ComposerFrame inline>
+                <PickList>
+                  <PickHead>Issues</PickHead>
+                  <PickRow on issue><StateIcon state="running" /><PickId>DESK-1</PickId><PickTitle>An issue's title</PickTitle></PickRow>
+                  <PickHead>Commands</PickHead>
+                  <PickRow on={false}><PickLabel><bdi dir="ltr">/compact</bdi></PickLabel><PickHint>Clear the conversation but keep a summary</PickHint></PickRow>
+                  <PickRow on={false}><PickLabel only><bdi dir="ltr">apps/web/src/ui/Picks.tsx</bdi></PickLabel></PickRow>
+                </PickList>
+                <ComposerText><textarea rows={1} placeholder="Reply…" aria-label="Reply" {...stylex.props(composerArea.area)} /></ComposerText>
+                <ComposerFoot>
+                  <FileButton title="Attach a file" onFiles={() => {}}>{GLYPH.plus}</FileButton>
+                  <FootChip kind="shrinks">{GLYPH.folder}<span>~/projects/desk</span></FootChip>
+                  <ComposerSpacer />
+                  <FootChip kind="model">Opus 5.5</FootChip>
+                  <FootChip kind="model" open>Opus 5.5</FootChip>
+                  <RoundButton kind="ghost" title="Voice mode" icon={GLYPH.mic} />
+                  <RoundButton kind="stop" title="Stop" icon={<svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><rect x="1" y="1" width="8" height="8" rx="1.5" /></svg>} />
+                  <RoundButton kind="send" title="Send" icon={GLYPH.send} />
+                </ComposerFoot>
+              </ComposerFrame>
+            </div>
+            <div {...stylex.props(s.row)}>
+              <FootChip raised>en</FootChip>
+              <Thumb name="notes.txt" kind="TXT" reading={false} fileIcon={GLYPH.file} removeIcon={GLYPH.close} onRemove={() => {}} />
+              <Thumb name="reading.txt" kind="TXT" reading fileIcon={GLYPH.file} removeIcon={GLYPH.close} onRemove={() => {}} />
+            </div>
+          </Section>
+          <Section title="Ask">
+            <div {...stylex.props(chat.column, chat.ask)}>
+              <AskOption on label="Keep both" description="The two stay side by side" onClick={() => {}} />
+              <AskOption on={false} label="Drop the old one" onClick={() => {}} />
+              <AskOther placeholder="Something else…" aria-label="Something else" />
             </div>
           </Section>
           <Section title="RunRow">
@@ -557,5 +601,7 @@ const dyn = stylex.create({
 });
 
 const chat = stylex.create({
+  ask: { alignItems: "stretch", gap: 6 },
+  composer: { paddingTop: 170, alignItems: "stretch", maxWidth: 480 },
   column: { display: "flex", flexDirection: "column", alignItems: "flex-start", gap: space["--space-4"], maxWidth: 360, marginBottom: space["--space-8"] },
 });

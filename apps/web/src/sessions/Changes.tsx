@@ -26,6 +26,8 @@ import { line as lineMarker } from "./diff.stylex";
 import { openSession } from "./Dock";
 import { ask, ReviewBar, ThreadRow, threadsOn, toSession } from "./Threads";
 import { Button } from "../ui/Button";
+import { composerArea, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText } from "../ui/Composer";
+import { motion, type } from "../ui/tokens.stylex";
 import { IconButton } from "../ui/IconButton";
 
 type Line = [kind: " " | "+" | "-", old: number | null, now: number | null, text: string];
@@ -602,25 +604,25 @@ const CommentBox = observer(function CommentBox({ at, place, lines }: { at: File
   return (
     <tr className="diff-comment">
       <td colSpan={2} {...stylex.props(diff.td, s.comment)}>
-        <div className="composer diff-comment-box">
-          <div className="composer-text">
-            <textarea ref={box} rows={1} spellCheck={false} placeholder="Leave a comment…" value={text}
+        <ComposerFrame inline>
+          <ComposerText>
+            <textarea ref={box} rows={1} spellCheck={false} placeholder="Leave a comment…" value={text} {...stylex.props(composerArea.area, cm.area)}
               onChange={(e) => runInAction(() => words.set(e.target.value))}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void keep(e.ctrlKey || e.metaKey); }
                 else if (e.key === "Escape") { e.stopPropagation(); dropPick(); } // before Frame's Esc, which only leaves the box
               }} />
-          </div>
-          <div className="composer-foot" onMouseDown={(e) => e.preventDefault()}>
-            <span className="spacer" />
-            <button type="button" disabled={!text.trim()} onClick={() => void keep(true)}>
-              Send now <span className="thread-key">Ctrl Enter</span>
-            </button>
-            <Button type="button" variant="primary" disabled={!text.trim()} onClick={() => void keep(false)}>
-              Add to review <span className="thread-key">Enter</span>
+          </ComposerText>
+          <ComposerFoot>
+            <ComposerSpacer />
+            <Button type="button" xstyle={cm.sendNow} disabled={!text.trim()} onClick={() => void keep(true)}>
+              Send now <span {...stylex.props(cm.key)}>Ctrl Enter</span>
             </Button>
-          </div>
-        </div>
+            <Button type="button" variant="primary" disabled={!text.trim()} onClick={() => void keep(false)}>
+              Add to review <span {...stylex.props(cm.key)}>Enter</span>
+            </Button>
+          </ComposerFoot>
+        </ComposerFrame>
       </td>
     </tr>
   );
@@ -823,4 +825,16 @@ const s = stylex.create({
   gapLine: { paddingBlock: 0, paddingRight: 60, paddingLeft: space["--space-12"], textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
   gapCount: { fontFamily: type["--font"], fontSize: 11, fontWeight: type["--weight-regular"], lineHeight: "normal", fontVariantLigatures: "normal", color: color["--text-3"] },
   comment: { paddingTop: space["--space-8"], paddingRight: space["--space-12"], paddingBottom: space["--space-10"], paddingLeft: 48 },
+});
+
+const cm = stylex.create({
+  area: { minHeight: 40, fontSize: type["--font-size-sm"], lineHeight: "20px" },
+  sendNow: {
+    justifyContent: "normal",
+    opacity: { default: null, ":disabled": 0.4 },
+    transitionDuration: `${motion["--duration-quick"]}, ${motion["--duration-quick"]}`,
+    transitionTimingFunction: "ease, ease",
+    transitionDelay: "0s, 0s",
+  },
+  key: { fontWeight: type["--weight-regular"], opacity: 0.6 },
 });

@@ -218,11 +218,14 @@
 :root[data-palette=noel] { --you-align: stretch; --you-max: none; --you-radius: 14px; }
 
 /* The composer: 16px corners, the accent for its edge while it has the cursor; its send button a round accent disc */
-:where(:root[data-palette=noel]) .composer { border-radius: 16px; background: var(--bg-card); border-color: var(--border-3); }
-:where(:root[data-palette=noel]) .composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+:root[data-palette=noel] {
+  --composer-radius: 16px; --composer-bg: var(--bg-card); --composer-border: var(--border-3);
+  --composer-focus: var(--accent); --composer-ring: 0 0 0 1px var(--accent);
+}
 
 /* Cards 14px */
-:where(:root[data-palette=noel]) :is(.land-card, .ask, .ext-tile, .ext-card) { border-radius: 14px; }
+:root[data-palette=noel] { --ask-radius: 14px; }
+:where(:root[data-palette=noel]) :is(.land-card, .ext-tile, .ext-card) { border-radius: 14px; }
 
 /* Labels: soft round tags, a tint of each hue with its own deep word, no dot */
 :root[data-palette=noel] {
