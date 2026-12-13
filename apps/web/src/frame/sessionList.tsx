@@ -160,7 +160,7 @@ function Line({ row, on, hover, open, close }: { row: Row; on: boolean; hover: (
 }
 
 // How long ago, short: 40s, 12m, 3h, 2d.
-function age(at: number): string {
+export function age(at: number): string {
   const s = Math.max(0, Date.now() / 1000 - at);
   return s < 60 ? `${Math.round(s)}s` : s < 3600 ? `${Math.round(s / 60)}m` : s < 86400 ? `${Math.round(s / 3600)}h` : `${Math.round(s / 86400)}d`;
 }

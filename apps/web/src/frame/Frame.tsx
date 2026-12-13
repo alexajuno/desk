@@ -171,9 +171,9 @@ function onKeyDown(e: KeyboardEvent) {
     gPressed = 0;
     // Vim's G G: the chat to its start.
     if (key === "g") { const view = chatView(); if (view) jump(view, 0); return; }
-    // Linear's G E for Issues, G I for the Inbox, and G C for Chats; G X for Extensions, VS Code's X there.
+    // Linear's G E for Issues, G I for the Inbox, and G C for Chats; G B for the Board; G X for Extensions, VS Code's X there.
     if (key === "s") { openSessions(document.querySelector<HTMLElement>(".sessions-open")); e.preventDefault(); return; }
-    const to = { e: "/issues", i: "/inbox", c: "/chats", x: "/extensions" }[key];
+    const to = { e: "/issues", i: "/inbox", c: "/chats", b: "/board", x: "/extensions" }[key];
     if (to) go(to);
     return;
   }
