@@ -27,7 +27,6 @@ import { openSession } from "./Dock";
 import { ask, ReviewBar, ThreadRow, threadsOn, toSession } from "./Threads";
 import { Button } from "../ui/Button";
 import { composerArea, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText } from "../ui/Composer";
-import { motion, type } from "../ui/tokens.stylex";
 import { IconButton } from "../ui/IconButton";
 
 type Line = [kind: " " | "+" | "-", old: number | null, now: number | null, text: string];
