@@ -11,11 +11,9 @@ import { startInbox } from "./store/inbox";
 import { issues } from "./store/issues";
 import { connect } from "./sync/socket";
 import { installTooltips } from "./ui/tooltip";
-// desk's look: one global stylesheet, Linear's themes as measured (styles/desk.css), and the corner's session buttons'.
 import "./ui/tokens.stylex";
 import "./styles/tokens.css";
 import "./styles/desk.css";
-import "./styles/sessions.css";
 import "./styles/dock.css";
 import "./styles/prose.css";
 import "./styles/phone.css";
