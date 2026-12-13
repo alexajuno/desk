@@ -15,6 +15,7 @@ import { FoldToggle, foldHead } from "../ui/FoldToggle";
 import { FilterField } from "../ui/FilterField";
 import { IconButton } from "../ui/IconButton";
 import { Toggle } from "../ui/Toggle";
+import { linkBar, LinkBarButton, LinkField } from "../ui/LinkBar";
 import { LiveDot, SessionDots } from "../ui/LiveDot";
 import { Bar, BarCrumb, BarLink, BarMore, BarSep, BarTitle, Scroll } from "../ui/Page";
 import { PropButton, PropText } from "../ui/Prop";
@@ -33,6 +34,8 @@ import {
   StateIcon, TICK, TRIANGLE, githubMark, jiraMark, prGlyph, slackMark,
 } from "../ui/icons";
 import { color, motion, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
+import { ToggleButton } from "../ui/ToggleButton";
+import { toolbar, ToolbarButton } from "../ui/Toolbar";
 import { TreeRow } from "../ui/TreeRow";
 import { ViewButton } from "../ui/ViewButton";
 import { ViewDot } from "../ui/ViewDot";
@@ -365,6 +368,30 @@ export const DesignPage = observer(function DesignPage() {
               <BareButton>{GLYPH.file}A button that takes its parent's font and colour</BareButton>
             </div>
           </Section>
+          <Section title="ToggleButton">
+            <div {...stylex.props(s.row)}>
+              <Flip label="Read mode" />
+              <Flip on label="Read mode" />
+            </div>
+          </Section>
+          <Section title="ToolbarButton">
+            <div {...stylex.props(s.row)}>
+              <span {...stylex.props(toolbar.box, s.still)}>
+                <ToolbarButton title="Bold" aria-label="Bold"><b>B</b></ToolbarButton>
+                <ToolbarButton on title="Italic" aria-label="Italic"><i>I</i></ToolbarButton>
+                <ToolbarButton title="Strikethrough" aria-label="Strikethrough"><s>S</s></ToolbarButton>
+              </span>
+            </div>
+          </Section>
+          <Section title="LinkField and LinkBarButton">
+            <div {...stylex.props(s.row)}>
+              <span {...stylex.props(linkBar.box, s.still)}>
+                <LinkField defaultValue="https://linear.app" aria-label="Link address" />
+                <LinkBarButton title="Open link">{GLYPH.parent}</LinkBarButton>
+                <LinkBarButton title="Remove link">{GLYPH.trash}</LinkBarButton>
+              </span>
+            </div>
+          </Section>
           <Section title="ShowLinesButton">
             <div {...stylex.props(s.row)}>
               <span {...stylex.props(s.lines)}><ShowLinesButton title="Show 20 more lines down">{GLYPH.openDown}</ShowLinesButton></span>
@@ -400,6 +427,11 @@ function Toggle({ on: start = false, small, label }: { on?: boolean; small?: boo
   const [on, set] = useState(start);
   const box = <Switch small={small} on={on} change={set} aria-label={label ?? "Switch"} />;
   return label ? <SwitchLabel>{box}{label}</SwitchLabel> : box;
+}
+
+function Flip({ on: start = false, label }: { on?: boolean; label: string }) {
+  const [on, set] = useState(start);
+  return <ToggleButton on={on} onClick={() => set(!on)}>{label}</ToggleButton>;
 }
 
 function Tick({ on: start = false, label }: { on?: boolean; label: string }) {

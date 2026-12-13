@@ -88,7 +88,7 @@
   --bg-dp-select-hover: lch(21.977% 1.525 272);
   --ring-dp: lch(100% 0 0 / 0.148);
   --ring-dp-strong: lch(100% 0 0 / 0.247);
-  /* a link in a description, and the link bar over it while typing, measured on linear.app on 2026-10-19 (editor.css) */
+  /* a link in a description, and the link bar over it while typing, measured on linear.app on 2026-10-19 */
   --text-link: lch(80% 80 288.43);
   --border-link-bar: lch(34.32% 1.93 272);
   --rule-link-bar: lch(21.36% 1.93 272);
@@ -510,7 +510,6 @@ a.nav-label { text-decoration: none; } a.nav-label:hover, a.nav-label.here { col
 .bar a { text-decoration: none; color: var(--text-3); } .bar a:hover { color: var(--text-1); }
 .bar .sep { color: var(--text-4); }
 .crumb-id { margin-right: 6px; }
-.editor-frame { flex: 1; width: 100%; min-height: 0; border: 0; }
 
 .add-sub { width: 24px; height: 24px; padding: 0; justify-content: center; margin-left: auto; border: 0; border-radius: var(--radius-control);
                        background: none; color: var(--text-3); }
@@ -559,22 +558,6 @@ button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:h
 .review-details summary { cursor: pointer; width: fit-content; font-size: var(--font-size-sm); font-weight: var(--weight-medium); color: var(--text-3); }
 .review-details summary:hover { color: var(--text-2); }
 .review-details[open] summary { margin-bottom: 8px; }
-
-/* documents: normal mode, at the app's size; --col is the column, about 75 characters of 15px Inter */
-.doc { --col: 560px; max-width: var(--col); margin: 0 auto; padding: 32px 24px 120px; font-size: var(--font-size-lg); line-height: 24px;
-       color: var(--text-2); letter-spacing: -0.1px; }
-.read-mode .doc { --col: 66ch; font-size: 20px; line-height: 1.6; letter-spacing: normal; }
-
-/* the top bar's Read mode toggle: quiet when off, raised when on */
-.mode-toggle { background: none; border-color: transparent; color: var(--text-3); }
-.mode-toggle:hover { background: var(--bg-raised); color: var(--text-1); }
-.read-mode .mode-toggle { background: var(--bg-active); border-color: var(--border-3); color: var(--text-1); }
-/* a document's section list */
-.onpage { font-size: var(--font-size-sm); line-height: 1.5; margin: 0 0 32px; }
-@media (min-width: 1300px) {
-  .onpage { position: fixed; top: 64px; right: 28px; width: 210px; max-height: calc(100vh - 100px); overflow: auto; }
-  .scroll:has(.onpage) .doc { margin-right: 250px; margin-left: max(24px, calc((100% - var(--col) - 250px) / 2)); }
-}
 
 .s-bar .chip { flex: none; border-color: var(--border-tip); background: none; cursor: default; }
 .s-bar .chip-part { height: auto; color: var(--text-tip); } /* a button is 28px tall, the chip 24 */

@@ -2,12 +2,16 @@
 // typed or pasted turns into what it says, and a toolbar comes up over selected text. It saves on its own, a second
 // after you stop typing and when you leave it, and only when the Markdown changed. A change made elsewhere, such as by
 // an agent, shows once you are not typing here.
+import * as stylex from "@stylexjs/stylex";
 import type { Editor } from "@tiptap/core";
 import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { useEffect, useRef, type ReactNode } from "react";
 import { ui } from "../store/ui";
+import { linkBar as linkBarBox, LinkBarButton, LinkField } from "../ui/LinkBar";
+import { toolbar, ToolbarButton } from "../ui/Toolbar";
+import { type } from "../ui/tokens.stylex";
 import { Commands, linkMenu } from "./commands";
 import { extensions, parse, toMarkdown, type Parsed } from "./content";
 import { Diagrams, setDrawings } from "./diagrams";
@@ -91,16 +95,16 @@ function Toolbar({ editor }: { editor: Editor }) {
     }),
   });
   const button = (name: keyof typeof on, label: ReactNode, title: string, run: () => unknown) => (
-    <button type="button" className={on[name] ? "on" : undefined} title={title} aria-label={title.split("  ")[0]} aria-pressed={on[name]}
-      onMouseDown={(e) => e.preventDefault()} onClick={run}>{label}</button>
+    <ToolbarButton on={on[name]} title={title} aria-label={title.split("  ")[0]} aria-pressed={on[name]}
+      onMouseDown={(e) => e.preventDefault()} onClick={run}>{label}</ToolbarButton>
   );
   return (
-    <BubbleMenu editor={editor} className="toolbar" shouldShow={({ editor: e, from, to }) =>
+    <BubbleMenu editor={editor} {...stylex.props(toolbar.box)} shouldShow={({ editor: e, from, to }) =>
       from !== to && e.isFocused && !e.isActive("codeBlock") && !linkBar.getState(e.state)}>
       {button("bold", <b>B</b>, "Bold  Ctrl B", () => editor.chain().focus().toggleBold().run())}
       {button("italic", <i>I</i>, "Italic  Ctrl I", () => editor.chain().focus().toggleItalic().run())}
       {button("strike", <s>S</s>, "Strikethrough  Ctrl Shift S", () => editor.chain().focus().toggleStrike().run())}
-      {button("code", <code>{"<>"}</code>, "Code  Ctrl E", () => editor.chain().focus().toggleCode().run())}
+      {button("code", <code {...stylex.props(s.codeLabel)}>{"<>"}</code>, "Code  Ctrl E", () => editor.chain().focus().toggleCode().run())}
       {button("link", LINK, "Link  Ctrl K", () => linkMenu(editor))}
     </BubbleMenu>
   );
@@ -113,11 +117,11 @@ function LinkBar({ editor }: { editor: Editor }) {
   const caretAfter = () => editor.chain().focus().setTextSelection(editor.state.selection.to).run();
   const keep = (e: { preventDefault: () => void }) => e.preventDefault(); // a press on a button leaves the focus where it is
   return (
-    <BubbleMenu editor={editor} pluginKey="linkBarMenu" className="link-bar" options={{ placement: "top", offset: 6 }}
+    <BubbleMenu editor={editor} pluginKey="linkBarMenu" {...stylex.props(linkBarBox.box)} options={{ placement: "top", offset: 6 }}
       shouldShow={({ editor: e }) => !!linkBar.getState(e.state)}>
       {href !== null && (
         <>
-          <input key={href} defaultValue={href} placeholder="Enter link URL" spellCheck={false} aria-label="Link address"
+          <LinkField key={href} defaultValue={href} placeholder="Enter link URL" spellCheck={false} aria-label="Link address"
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
@@ -132,8 +136,8 @@ function LinkBar({ editor }: { editor: Editor }) {
             }}
             // Leaving the bar for anywhere but the description takes it down.
             onBlur={(e) => { if (!e.currentTarget.parentElement!.contains(e.relatedTarget) && e.relatedTarget !== editor.view.dom) editor.view.dispatch(editor.state.tr.setMeta(linkBar, false)); }} />
-          <button type="button" title="Open link" onMouseDown={keep} onClick={() => openLink(href)}>{OPEN}</button>
-          <button type="button" title="Remove link" onMouseDown={keep} onClick={() => editor.chain().focus().extendMarkRange("link").unsetLink().run()}>{TRASH}</button>
+          <LinkBarButton title="Open link" onMouseDown={keep} onClick={() => openLink(href)}>{OPEN}</LinkBarButton>
+          <LinkBarButton title="Remove link" onMouseDown={keep} onClick={() => editor.chain().focus().extendMarkRange("link").unsetLink().run()}>{TRASH}</LinkBarButton>
         </>
       )}
     </BubbleMenu>
@@ -162,3 +166,16 @@ const LINK = (
     <path d="M9.5 6.5a3 3 0 0 0-4.2 0L3 8.8a3 3 0 0 0 4.2 4.2l.9-.9" />
   </svg>
 );
+
+const s = stylex.create({
+  codeLabel: {
+    padding: 0,
+    borderWidth: 0,
+    borderStyle: "none",
+    borderColor: "currentcolor",
+    backgroundColor: "transparent",
+    backgroundImage: "none",
+    backgroundPosition: "0 0",
+    fontSize: type["--font-size-xs"],
+  },
+});

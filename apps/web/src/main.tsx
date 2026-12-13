@@ -15,7 +15,6 @@ import { installTooltips } from "./ui/tooltip";
 import "./ui/tokens.stylex";
 import "./styles/tokens.css";
 import "./styles/desk.css";
-import "./styles/editor.css";
 import "./styles/sessions.css";
 import "./styles/dock.css";
 import "./styles/prose.css";

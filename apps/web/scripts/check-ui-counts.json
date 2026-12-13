@@ -1,12 +1,6 @@
 {
-  "editor/Description.tsx": {
-    "controls": 4
-  },
   "extensions/ExtensionsPage.tsx": {
     "controls": 4
-  },
-  "files/FilePage.tsx": {
-    "controls": 1
   },
   "frame/Creator.tsx": {
     "controls": 1
@@ -48,16 +42,12 @@
     "controls": 3
   },
   "styles/desk.css": {
-    "rules": 227,
+    "rules": 218,
     "values": 4
   },
   "styles/dock.css": {
     "rules": 259,
     "values": 9
-  },
-  "styles/editor.css": {
-    "rules": 9,
-    "values": 1
   },
   "styles/harness.css": {
     "rules": 2
