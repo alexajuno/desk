@@ -74,7 +74,7 @@ export const SCENES: Scene[] = [
   { name: "menu-open-issue-typed", path: "/inbox", steps: [["press", "o"], ["press", "i"], ["type", ".menu input", "the"]] },
   { name: "menu-sessions", path: "/inbox", steps: [["click", ".sessions-open"]], widths: ["desk"] },
   { name: "menu-model", path: "/issue/{issue}", steps: [["click", "button[title='Model and effort']"]] },
-  { name: "menu-context-card", path: "/issue/{issue}", steps: [["click", "button.used"]] },
+  { name: "menu-context-card", path: "/issue/{issue}", steps: [["click", "button:has(> span[title^='Context'])"]] },
   { name: "menu-chat-nav", path: "/issue/{issue}", steps: [["hover", "div[style*='--pitch']"], ["wait", "300"]], widths: ["desk"] },
   { name: "search-query", path: "/inbox", steps: [["press", "Control+k"], ["type", ".search input", "desk"], ["wait", "900"]] },
   { name: "search-commands", path: "/inbox", steps: [["press", "Control+k"], ["type", ".search input", ">"], ["wait", "300"]] },
@@ -136,5 +136,6 @@ export const SCENES: Scene[] = [
   { name: "chat-step-open", path: "/sessions/{mate}", steps: [...TOP, ["click", ".convo button:has-text('used')"], ["click", ".convo button:has-text('used') + div button"]] },
   { name: "chat-changes", path: "/issue/{issue}", steps: [["click", "button[role=tab][title^=Changes]"], ["wait", "600"]] },
   { name: "chat-comment", path: "/issue/{issue}", steps: [["click", "button[role=tab][title^=Changes]"], ["wait", "600"], ["click", "table.diff td.diff-no >> visible=true"], ["wait", "300"]] },
+  { name: "chat-left", path: "/issue/{issue}", steps: [["click", "nav.tabs a[href='/issues']"], ["wait", "400"]], widths: ["phone"] },
   { name: "chat-issue-tab", path: "/issue/{issue}", steps: [["click", "button[role=tab][title^=Issue]"], ["wait", "300"]] },
 ];

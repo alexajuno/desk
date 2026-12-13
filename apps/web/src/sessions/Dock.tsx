@@ -7,7 +7,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
-import { cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { postJson, reason } from "../api/http";
@@ -49,6 +49,9 @@ import { canTalk, voice, type Ear } from "./voice";
 import { AskOption, AskOther } from "../ui/Ask";
 import { Button } from "../ui/Button";
 import { CodeBlock } from "../ui/CodeBlock";
+import { ChatPill } from "../ui/ChatPill";
+import { FootPill } from "../ui/FootPill";
+import { HeadTab } from "../ui/HeadTab";
 import { ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText } from "../ui/Composer";
 import { FileButton } from "../ui/FileButton";
 import { FootChip } from "../ui/FootChip";
@@ -60,7 +63,7 @@ import { media } from "../ui/media.stylex";
 import { QuietButton } from "../ui/QuietButton";
 import { RunRow } from "../ui/RunRow";
 import { join, sx } from "../ui/sx";
-import { color, motion, part, radius, size, type } from "../ui/tokens.stylex";
+import { color, motion, part, radius, shadow, size, type } from "../ui/tokens.stylex";
 import { IconButton } from "../ui/IconButton";
 import { Toggle } from "../ui/Toggle";
 import { LiveDot } from "../ui/LiveDot";
@@ -158,7 +161,7 @@ export const Dock = observer(function Dock() {
     document.documentElement.classList.toggle("chat-center", Boolean(id));
   }, [id]);
   return (
-    <aside className="dock" aria-hidden={!id}>
+    <aside {...sx("dock", fr.dock, Boolean(id) && fr.shown)} style={FILL} aria-hidden={!id}>
       {id ? <SessionView key={id} id={id} /> : null}
     </aside>
   );
@@ -170,13 +173,8 @@ export const DockPill = observer(function DockPill() {
   const s = useLive(shown, false);
   if (!s) return null;
   return (
-    <span className="dock-pill">
-      <button type="button" title="Back to the chat" onClick={() => openSession(s.id, s.meta?.issue?.slug)}>
-        <Dot s={s} />
-        <span>{s.meta?.title ?? "Session"}</span>
-      </button>
-      <button className="dock-pill-x" type="button" title="Dismiss" onClick={() => dock.dismiss()}>{GLYPH.close}</button>
-    </span>
+    <ChatPill dot={<Dot s={s} />} title={s.meta?.title ?? "Session"} closeIcon={GLYPH.close}
+      onOpen={() => openSession(s.id, s.meta?.issue?.slug)} onDismiss={() => dock.dismiss()} />
   );
 });
 
@@ -343,13 +341,13 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   // The composer lies over the conversation's end, as claude.ai's does: the foot sticks to the bottom of the view, and
   // the conversation runs on behind it (dock.css). Another tab hides the chat under its head, which keeps its place.
   return (
-    <div className="session-split">
-      <div className="session-view">
-        <ChatHead s={s} docked={docked} tabbed={tabbed} />
-        <div className="dock-scroll" ref={scrollRef} onScroll={onScroll} tabIndex={-1}>
-          <div className="convo">
-            {!s.loaded ? <p className="convo-empty">Connecting…</p>
-              : quiet(s) ? <p className="convo-empty">{m?.agent ? `Talk to ${m.agent}.`
+    <div {...stylex.props(fr.split)}>
+      <div {...sx("session-view", fr.view, tab ? fr.viewCovered : fr.viewFull)}>
+        <ChatHead s={s} docked={docked} tabbed={tabbed} inInbox={!docked && !own} />
+        <div {...sx("dock-scroll", fr.scroll, Boolean(tab) && fr.gone)} ref={scrollRef} onScroll={onScroll} tabIndex={-1}>
+          <div {...sx("convo", fr.convo)}>
+            {!s.loaded ? <p {...stylex.props(fr.empty)}>Connecting…</p>
+              : quiet(s) ? <p {...stylex.props(fr.empty)}>{m?.agent ? `Talk to ${m.agent}.`
                 : m?.chat && m.issue ? "This issue's chat. Write to carry the issue on: it starts from the issue's document."
                 : fresh(s) && s.agent ? "Just talk. Claude can look things up on the web, and does no work here."
                 : m?.chat ? "Start with @ and a name to talk to an agent."
@@ -360,13 +358,13 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
               {m?.issue ? <IssueConversation s={s} slug={m.issue.slug} /> : <Conversation s={s} page={null} slug={null} />}
             </ScrollParent.Provider>
           </div>
-          <div className="dock-foot">
+          <div {...sx("dock-foot", fr.foot)} style={FILL}>
             {away && (
-              <button className="jump-latest" type="button" onClick={toEnd}>
+              <FootPill left={nav === "pill"} onClick={toEnd}>
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3v10M3.5 8.5L8 13l4.5-4.5" /></svg>
                 Jump to latest
                 {away === "fresh" && <ViewDot inline />}
-              </button>
+              </FootPill>
             )}
             {nav === "pill" && <NavPill view={scroller} marks={marks} />}
             {here && <LandsCard data={here} inInbox={!docked} />}
@@ -387,20 +385,20 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
 // chat without its head, has its own. Where its work stands is in its task list, in the strip on its composer (Strip.tsx). A chat with no issue is renamed in its title, and shows its folder, which only an issue's Properties would
 // show otherwise. Whether the chat works shows in the chat itself, its Working… line and its stop button (28 Oct: "the
 // header in chat interface looks kinda tight").
-const ChatHead = observer(function ChatHead({ s, docked, tabbed }: { s: LiveSession; docked: boolean; tabbed: boolean }) {
+const ChatHead = observer(function ChatHead({ s, docked, tabbed, inInbox }: { s: LiveSession; docked: boolean; tabbed: boolean; inInbox: boolean }) {
   const m = s.meta;
   const page = chatPage.get(), here = m?.issue && page?.issue.slug === m.issue.slug ? page : null;
-  if (m?.lead) return <MateHead s={s} tabbed={tabbed} />;
+  if (m?.lead) return <MateHead s={s} tabbed={tabbed} inInbox={inInbox} />;
   return (
-    <header className="dock-head">
+    <header {...sx("dock-head", fr.head, inInbox && fr.gone)}>
       {here && <HeadStatus issue={here.issue} />}
-      <div className="dock-title">
+      <div {...sx("dock-title", fr.title)}>
         {m?.chat && !m.issue ? <Title line title={m.title} save={(t) => renameChat(s.id, t)} />
-          : <span>{m?.issue && issues.idOf(m.issue.slug) && <span className="crumb-id">{issues.idOf(m.issue.slug)}</span>}{m?.issue?.title ?? m?.title ?? ""}</span>}
-        {!m?.issue && startsIn(s) && <span className="dock-folder" title={startsIn(s)}>{startsIn(s)}</span>}
+          : <span {...stylex.props(fr.titleText)}>{m?.issue && issues.idOf(m.issue.slug) && <span {...stylex.props(fr.crumbId)}>{issues.idOf(m.issue.slug)}</span>}{m?.issue?.title ?? m?.title ?? ""}</span>}
+        {!m?.issue && startsIn(s) && <span title={startsIn(s)} {...stylex.props(fr.folder)}>{startsIn(s)}</span>}
       </div>
       {tabbed && (
-        <span className="head-tabs" role="tablist" aria-label="Views" data-session={s.id}>
+        <span role="tablist" aria-label="Views" data-session={s.id} {...sx("head-tabs", fr.tabs)}>
           {tabsOf(Boolean(here)).map((tab) => <TabButton key={tab ?? "chat"} id={s.id} tab={tab} />)}
         </span>
       )}
@@ -413,23 +411,23 @@ const BACK = (
   <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 4L6 8l4 4" /></svg>
 );
 
-const MateHead = observer(function MateHead({ s, tabbed }: { s: LiveSession; tabbed: boolean }) {
+const MateHead = observer(function MateHead({ s, tabbed, inInbox }: { s: LiveSession; tabbed: boolean; inInbox: boolean }) {
   const m = s.meta!;
   const back = () => openSession(m.lead!, m.lead_issue);
   return (
-    <header className="dock-head mate-head">
-      <div className="mate-title">
-        <button className="mate-back" type="button" title="Back to the lead chat" onClick={back}>{BACK}Lead chat</button>
-        <span className="mate-name">{m.teammate}</span>
-        {m.runs && <span className="mate-model">{m.runs.name}</span>}
+    <header {...sx("dock-head", fr.head, fr.mateHead, inInbox && fr.gone)}>
+      <div {...stylex.props(fr.mateTitle)}>
+        <QuietButton kind="head" xstyle={fr.mateBack} title="Back to the lead chat" onClick={back}>{BACK}Lead chat</QuietButton>
+        <span {...stylex.props(fr.mateName)}>{m.teammate}</span>
+        {m.runs && <span {...stylex.props(fr.mateModel)}>{m.runs.name}</span>}
         <MateState s={s} />
       </div>
       {tabbed && (
-        <span className="head-tabs" role="tablist" aria-label="Views" data-session={s.id}>
+        <span role="tablist" aria-label="Views" data-session={s.id} {...sx("head-tabs", fr.tabs)}>
           {tabsOf(false).map((tab) => <TabButton key={tab ?? "chat"} id={s.id} tab={tab} />)}
         </span>
       )}
-      <button className="mate-stop" type="button" title="Stop teammate" onClick={() => void stopMate(m.lead!, m.teammate!).then((ok) => ok && back())}>{STOP_ICON}<span>Stop teammate</span></button>
+      <QuietButton kind="head" title="Stop teammate" onClick={() => void stopMate(m.lead!, m.teammate!).then((ok) => ok && back())}>{STOP_ICON}<span {...stylex.props(fr.mateStopText)}>Stop teammate</span></QuietButton>
     </header>
   );
 });
@@ -437,7 +435,7 @@ const MateHead = observer(function MateHead({ s, tabbed }: { s: LiveSession; tab
 const MateState = observer(function MateState({ s }: { s: LiveSession }) {
   useTick(s.working);
   return (
-    <span className="mate-state">
+    <span {...stylex.props(fr.mateState)}>
       <span className={`mate-dot ${s.working ? "working" : "idle"}`} aria-hidden="true" />
       {s.working ? `Working${Date.now() - s.since >= 1000 ? ` · ${elapsed(s.since)}` : ""}` : "Idle"}
     </span>
@@ -451,7 +449,7 @@ export const HeadStep = observer(function HeadStep({ data, inInbox = false }: { 
   const { p, step, trust, act } = useStep(data, inInbox);
   if (landsShown(data)) return null; // Approve is on the card above the composer
   return (
-    <div className="chat-acts">
+    <div {...sx("chat-acts", fr.acts)}>
       <StepButtons p={p} step={step} trust={trust} act={act} chat={null} />
     </div>
   );
@@ -720,7 +718,7 @@ const LandsCard = observer(function LandsCard({ data, inInbox }: { data: IssuePa
   const { p, step, steps, skip, setSkip, trust, act } = useStep(data, inInbox);
   if (!landsShown(data) || !steps) return null;
   return (
-    <div className="land-card">
+    <div {...sx("land-card", fr.land)}>
       <Screens slug={p.slug} screens={data.screens} />
       <Lands steps={steps} skip={skip} setSkip={setSkip} action={<StepButtons p={p} step={step} trust={trust} act={act} chat={null} />} />
     </div>
@@ -1937,8 +1935,7 @@ const TAB_BUTTONS = {
 const TabButton = observer(function TabButton({ id, tab }: { id: string; tab: Tab | null }) {
   const on = (dock.tabs[id] ?? null) === tab, { icon, label, keys } = TAB_BUTTONS[tab ?? "chat"];
   return (
-    <button className={`dock-btn half-btn half-${tab ?? "chat"}${on ? " on" : ""}`} type="button" role="tab" title={`${label}  ${keys}`}
-      aria-selected={on} onClick={() => dock.setTab(id, tab)}>{icon}</button>
+    <HeadTab hook={`half-${tab ?? "chat"}`} on={on} icon={icon} title={`${label}  ${keys}`} onClick={() => dock.setTab(id, tab)} />
   );
 });
 
@@ -2043,9 +2040,9 @@ const reply = stylex.keyframes({ from: { transform: "translateY(10px)" } });
 const st = stylex.create({
   rises: {
     animationName: { default: rise, [media.still]: "none" },
-    animationDuration: "0.18s",
+    animationDuration: { default: "0.18s", [media.still]: "0s" },
     animationTimingFunction: "ease",
-    animationFillMode: "both",
+    animationFillMode: { default: "both", [media.still]: "none" },
   },
   fold: { fontSize: type["--font-size-sm"], color: color["--text-3"] },
   failed: { color: color["--state-waiting"] },
@@ -2182,9 +2179,9 @@ const st = stylex.create({
     borderRadius: "50%",
     backgroundColor: color["--accent"],
     animationName: { default: breathe, [media.still]: "none" },
-    animationDuration: "2s",
-    animationTimingFunction: "ease-in-out",
-    animationIterationCount: "infinite",
+    animationDuration: { default: "2s", [media.still]: "0s" },
+    animationTimingFunction: { default: "ease-in-out", [media.still]: "ease" },
+    animationIterationCount: { default: "infinite", [media.still]: 1 },
   },
   workingKey: { marginLeft: "auto", fontSize: 11, color: color["--text-4"] },
   runDot: {
@@ -2194,9 +2191,9 @@ const st = stylex.create({
     borderRadius: "50%",
     backgroundColor: color["--state-running"],
     animationName: { default: breathe, [media.still]: "none" },
-    animationDuration: "2s",
-    animationTimingFunction: "ease-in-out",
-    animationIterationCount: "infinite",
+    animationDuration: { default: "2s", [media.still]: "0s" },
+    animationTimingFunction: { default: "ease-in-out", [media.still]: "ease" },
+    animationIterationCount: { default: "infinite", [media.still]: 1 },
   },
   runName: { flex: "none", fontWeight: type["--weight-medium"], color: color["--text-2"] },
   runWhat: { flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" },
@@ -2228,8 +2225,8 @@ const rp = stylex.create({
   said: { alignSelf: "stretch" },
   streaming: {
     animationName: { default: reply, [media.still]: "none" },
-    animationDuration: "1.1s",
-    animationTimingFunction: "linear(0, .0049, .019, .0412, .0706, .1061, .1469, .1921, .2407, .292, .3452, .3997, .4547, .5097, .5642, .6177, .6698, .72, .7681, .8139, .8571, .8975, .935, .9696, 1.0011, 1.0296, 1.055, 1.0775, 1.0971, 1.1139, 1.1279, 1.1394, 1.1484, 1.1551, 1.1597, 1.1623, 1.163, 1.1621, 1.1598, 1.1561, 1.1512, 1.1454, 1.1387, 1.1313, 1.1234, 1.115, 1.1063, 1.0974, 1.0884, 1.0794, 1.0706, 1.0619, 1.0534, 1.0452, 1.0374, 1.03, 1.0229, 1.0164, 1.0103, 1.0047, .9996, .9949, .9908, .9872, .984, .9813, .979, .9772, .9757, .9747, .9739, .9735, .9734, .9736, .974, .9746, .9754, .9764, .9774, .9787, .98, .9813, .9827, .9842, .9857, .9871, .9886, .99, .9914, .9927, .994, .9952, .9963, .9974, .9984, .9993, 1.0001, 1.0009, 1.0015, 1.0021, 1.0026, 1.0031, 1.0034, 1.0037, 1.004, 1.0041, 1.0043, 1, 1, 1)",
+    animationDuration: { default: "1.1s", [media.still]: "0s" },
+    animationTimingFunction: { default: "linear(0, .0049, .019, .0412, .0706, .1061, .1469, .1921, .2407, .292, .3452, .3997, .4547, .5097, .5642, .6177, .6698, .72, .7681, .8139, .8571, .8975, .935, .9696, 1.0011, 1.0296, 1.055, 1.0775, 1.0971, 1.1139, 1.1279, 1.1394, 1.1484, 1.1551, 1.1597, 1.1623, 1.163, 1.1621, 1.1598, 1.1561, 1.1512, 1.1454, 1.1387, 1.1313, 1.1234, 1.115, 1.1063, 1.0974, 1.0884, 1.0794, 1.0706, 1.0619, 1.0534, 1.0452, 1.0374, 1.03, 1.0229, 1.0164, 1.0103, 1.0047, .9996, .9949, .9908, .9872, .984, .9813, .979, .9772, .9757, .9747, .9739, .9735, .9734, .9736, .974, .9746, .9754, .9764, .9774, .9787, .98, .9813, .9827, .9842, .9857, .9871, .9886, .99, .9914, .9927, .994, .9952, .9963, .9974, .9984, .9993, 1.0001, 1.0009, 1.0015, 1.0021, 1.0026, 1.0031, 1.0034, 1.0037, 1.004, 1.0041, 1.0043, 1, 1, 1)", [media.still]: "ease" },
   },
   context: {
     marginTop: 6,
@@ -2443,7 +2440,7 @@ const ak = stylex.create({
     borderRadius: part["--ask-radius"],
     backgroundColor: color["--bg-raised"],
     animationName: { default: rise, [media.still]: "none" },
-    animationDuration: "0.18s",
+    animationDuration: { default: "0.18s", [media.still]: "0s" },
     animationTimingFunction: "ease",
   },
   next: { marginTop: 14 },
@@ -2475,4 +2472,181 @@ const ak = stylex.create({
     overflowWrap: "anywhere",
   },
   buttons: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 10 },
+});
+
+const FILL: CSSProperties = { background: "var(--panel-fill)" };
+
+const NARROW = "@media (min-width: 641px) and (max-width: 900px)";
+
+const fr = stylex.create({
+  dock: {
+    position: "fixed",
+    top: { default: part["--panel-top"], [media.phone]: 0 },
+    right: { default: 8, [media.phone]: 0 },
+    bottom: { default: "var(--status-bar-h)", [media.phone]: part["--floor"] },
+    left: { default: "var(--side-w)", [NARROW]: 8, [media.phone]: 0 },
+    zIndex: 5,
+    boxSizing: "border-box",
+    display: "none",
+    flexDirection: "column",
+    overflow: "hidden",
+    borderWidth: { default: "0.5px", [media.phone]: 0 },
+    borderStyle: { default: "solid", [media.phone]: "none" },
+    borderColor: { default: color["--panel-edge"], [media.phone]: "currentcolor" },
+    borderRadius: { default: radius["--radius-panel"], [media.phone]: 0 },
+    boxShadow: { default: shadow["--shadow-panel"], [media.phone]: "none" },
+    transitionProperty: { default: "left", [media.still]: "none" },
+    transitionDuration: { default: motion["--duration-move"], [media.still]: "0s" },
+    transitionTimingFunction: "ease",
+    viewTransitionName: "chat",
+  },
+  shown: { display: "flex" },
+  split: { display: "flex", flexDirection: "column", height: "100%", minHeight: 0 },
+  view: {
+    position: "relative",
+    display: "flex",
+    flexDirection: "column",
+    minWidth: 0,
+    minHeight: 0,
+    animationName: { default: fade, [media.still]: "none" },
+    animationDuration: { default: "0.18s", [media.still]: "0s" },
+    animationTimingFunction: "ease",
+  },
+  viewFull: { flex: 1, height: "100%" },
+  viewCovered: { flex: "none", height: "auto" },
+  gone: { display: "none" },
+  head: {
+    flex: "none",
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    height: 44,
+    paddingBlock: 0,
+    paddingRight: 8,
+    paddingLeft: 14,
+    borderBottomWidth: 1,
+    borderBottomStyle: "solid",
+    borderBottomColor: color["--border-1"],
+  },
+  title: {
+    flex: 1,
+    minWidth: 0,
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    fontFamily: type["--font-title"],
+    fontSize: part["--chat-title-size"],
+    fontWeight: part["--chat-title-weight"],
+    lineHeight: "normal",
+  },
+  titleText: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: color["--text-1"], textDecoration: "none" },
+  crumbId: { marginRight: 6 },
+  folder: {
+    flex: "none",
+    display: { default: null, [media.phone]: "none" },
+    maxWidth: "40%",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontWeight: type["--weight-regular"],
+    lineHeight: "normal",
+    color: color["--text-3"],
+  },
+  tabs: { flex: "none", display: "flex", gap: 2 },
+  acts: { flex: "none", display: { default: "flex", ":empty": "none" }, gap: 6 },
+  scroll: {
+    flex: 1,
+    minHeight: 0,
+    display: "flex",
+    flexDirection: "column",
+    overflowX: "hidden",
+    overflowY: "auto",
+    overscrollBehavior: "contain",
+    scrollbarGutter: "stable",
+    outlineWidth: 0,
+    outlineStyle: "none",
+    outlineColor: "currentcolor",
+  },
+  convo: {
+    flex: "1 0 auto",
+    display: "flex",
+    flexDirection: "column",
+    gap: 14,
+    boxSizing: "border-box",
+    width: "100%",
+    maxWidth: 808,
+    marginBlock: 0,
+    marginInline: "auto",
+    paddingTop: 32,
+    paddingInline: 24,
+    paddingBottom: "var(--foot-fade)",
+  },
+  empty: { marginBlock: 48, marginInline: 12, textAlign: "center", fontSize: type["--font-size-sm"], color: color["--text-3"] },
+  foot: { position: "sticky", bottom: 0, zIndex: 1, display: "flex", flexDirection: "column" },
+  mateHead: { paddingLeft: 8 },
+  mateTitle: {
+    flex: 1,
+    minWidth: 0,
+    display: "flex",
+    alignItems: "center",
+    gap: 12,
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-sm"],
+    fontWeight: type["--weight-medium"],
+    lineHeight: "normal",
+  },
+  mateBack: { gap: 4, paddingLeft: 4 },
+  mateName: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: color["--text-1"] },
+  mateModel: {
+    flex: "none",
+    display: { default: "inline-flex", [media.phone]: "none" },
+    alignItems: "center",
+    height: 22,
+    paddingBlock: 0,
+    paddingInline: 8,
+    borderRadius: radius["--radius-pill"],
+    backgroundColor: color["--bg-hover"],
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontWeight: type["--weight-regular"],
+    lineHeight: "normal",
+    color: color["--text-2"],
+  },
+  mateState: {
+    flex: "none",
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 6,
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontWeight: type["--weight-regular"],
+    lineHeight: "normal",
+    fontVariantNumeric: "tabular-nums",
+    color: color["--text-3"],
+  },
+  mateStopText: { display: { default: null, [media.phone]: "none" } },
+  land: {
+    position: "relative",
+    boxSizing: "border-box",
+    width: { default: `min(${size["--column"]}, calc(100% - 48px))`, [media.phone]: "calc(100% - 16px)" },
+    marginTop: 0,
+    marginInline: "auto",
+    marginBottom: -14,
+    paddingTop: 10,
+    paddingInline: 14,
+    paddingBottom: 26,
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: color["--border-2"],
+    borderBottomWidth: 0,
+    borderBottomStyle: "none",
+    borderBottomColor: "currentcolor",
+    borderTopLeftRadius: part["--land-radius-top"],
+    borderTopRightRadius: part["--land-radius-top"],
+    borderBottomLeftRadius: part["--land-radius-bottom"],
+    borderBottomRightRadius: part["--land-radius-bottom"],
+    backgroundColor: color["--bg-panel"],
+  },
 });

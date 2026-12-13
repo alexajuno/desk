@@ -177,7 +177,7 @@
 
 /* Panels start 12px down, where the snow lies on their top edge (frame/Decor.tsx). A phone's fill the screen. */
 @media (min-width: 641px) {
-  :where(:root[data-palette=noel]) :is(.panel, .dock, .splash-panel) { top: 12px; }
+  :where(:root[data-palette=noel]) :is(.panel, .splash-panel) { top: 12px; }
 }
 
 /* The rail: 18px icons, the open page's on an accent tile, with no bridge */
@@ -203,7 +203,7 @@
 /* Titles in Fraunces 600: the page's and the chat's at 18px, an issue's at 28px (--font-size-2xl) */
 :root[data-palette=noel] .bar .ext-bar-name,
 :root[data-palette=noel] .settings h1 { font-size: 18px; font-weight: 600; letter-spacing: 0; }
-:root[data-palette=noel] .dock-title { font-size: 18px; font-weight: 600; }
+:root[data-palette=noel] { --chat-title-size: 18px; --chat-title-weight: 600; }
 :root[data-palette=noel] .dock-title input.title { font-size: 18px; font-weight: 600; height: 32px; line-height: 32px; }
 :root[data-palette=noel] .reply :is(h1, h2, h3) { font-size: 18px; font-weight: 600; }
 :root[data-palette=noel] :is(.body h2, .doc h2) { font-weight: 600; }
@@ -224,8 +224,8 @@
 }
 
 /* Cards 14px */
-:root[data-palette=noel] { --ask-radius: 14px; }
-:where(:root[data-palette=noel]) :is(.land-card, .ext-tile, .ext-card) { border-radius: 14px; }
+:root[data-palette=noel] { --ask-radius: 14px; --land-radius-top: 14px; --land-radius-bottom: 14px; }
+:where(:root[data-palette=noel]) :is(.ext-tile, .ext-card) { border-radius: 14px; }
 
 /* Labels: soft round tags, a tint of each hue with its own deep word, no dot */
 :root[data-palette=noel] {

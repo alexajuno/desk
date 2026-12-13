@@ -5,9 +5,7 @@
 .tabs { display: none; }
 
 @media (max-width: 640px) {
-  /* a chat's head keeps room for its title: a chat with no issue leaves its folder out (Dock.tsx, ChatHead) */
-  .dock-head .dock-folder { display: none; }
-  .panel, .dock {
+  .panel {
     top: 0; left: 0; right: 0; bottom: var(--floor); width: auto; border: 0; border-radius: 0; box-shadow: none;
   }
 
@@ -33,11 +31,6 @@
                  border-radius: var(--radius-pill); background: var(--accent); font: var(--weight-medium) 10px/16px var(--font); color: var(--on-accent); }
 
   .corner { left: 8px; right: 8px; bottom: calc(var(--floor) + 8px); display: flex; justify-content: center; pointer-events: none; }
-  .corner > * { pointer-events: auto; }
-  .dock-pill { max-width: 100%; box-shadow: var(--shadow-pop); }
-  .corner .dock-pill .dock-pill-x { opacity: 1; } /* no mouse to show it */
-
-  .mate-model, .mate-stop > span { display: none; }
 
 
   /* A project's page: the column fills the screen, and its properties wrap. */

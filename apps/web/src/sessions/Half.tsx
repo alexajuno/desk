@@ -2,7 +2,9 @@
 // (Changes.tsx), and, in an issue's chat, the issue's page (IssueView.tsx). The head's buttons pick it (Dock.tsx,
 // ChatHead), and so do their keys: 1 to 3 out of a text box, as Linear's project page has for its tabs, and Ctrl ⇧ L and
 // Ctrl ⇧ G from the composer too.
+import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
+import type { CSSProperties } from "react";
 import { dock, type Tab } from "../store/dock";
 import { issues } from "../store/issues";
 import { IssueView, type IssuePageData } from "../issues/IssueView";
@@ -19,7 +21,7 @@ export const tabsOf = (issue: boolean) => TABS.filter((tab) => issue || tab === 
 
 export const Half = observer(function Half({ tab, session, taken, here }: { tab: Tab; session: string; taken: number; here: IssuePageData | null }) {
   return (
-    <section className="half" aria-label={tab[0].toUpperCase() + tab.slice(1)}>
+    <section aria-label={tab[0].toUpperCase() + tab.slice(1)} style={FILL} {...stylex.props(hs.half)}>
       {tab === "changes" ? <ChangesHalf session={session} taken={taken} />
         : <Scroll><IssueView data={here!} inChat /></Scroll>}
     </section>
@@ -77,3 +79,9 @@ export function showChat(): boolean {
   else return false;
   return true;
 }
+
+const FILL: CSSProperties = { background: "var(--panel-fill)" };
+
+const hs = stylex.create({
+  half: { flex: 1, minHeight: 0, display: "flex", flexDirection: "column" },
+});

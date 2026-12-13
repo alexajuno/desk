@@ -275,4 +275,8 @@ export const part = stylex.defineVars({
   "--composer-radius": "var(--radius-bubble)",
   "--round-radius": "50%",
   "--ask-radius": "12px",
+  "--land-radius-top": "var(--radius-bubble)",
+  "--land-radius-bottom": "0px",
+  "--chat-title-size": "var(--font-size-sm)",
+  "--chat-title-weight": "var(--weight-medium)",
 });

@@ -664,8 +664,6 @@ button.set-pick svg { color: var(--text-3); }
 .select-bar button svg { width: 14px; height: 14px; }
 
 
-/* A chat the Inbox opens on the right (inbox/InboxPage.tsx). The chat's own head goes: the top bar names it. */
-.chat-open .dock-head { display: none; }
 
 
 /* The compact threshold's field: a number in thousands of tokens, with its unit beside it ("entered number", the user, 10 Nov). */

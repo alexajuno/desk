@@ -4,21 +4,14 @@
 
 :root { --dock-ease: cubic-bezier(0.2, 0.8, 0.2, 1); }
 
-.dock { position: fixed; top: 8px; right: 8px; bottom: var(--status-bar-h); left: var(--side-w); z-index: 5; box-sizing: border-box;
-        display: none; flex-direction: column; overflow: hidden;
-        background: var(--panel-fill); border: 0.5px solid var(--border-2); border-radius: var(--radius-panel); box-shadow: var(--shadow-panel); }
-.dock { transition: left var(--duration-move) ease; } /* as the panel follows the sidebar */
-.chat-center .dock { display: flex; }
 /* With a chat in the middle, its issue's page stays under it, hidden: the chat shows the issue in its head and details. */
 .chat-center .panel { display: none; }
 .chat-center .corner { display: none; }
-@media (max-width: 900px) { .dock { left: 8px; } }
 
 /* The move between layouts (Dock.tsx, move), one view transition: the issue's panel and the chat each carry a name, and
    only those two move; the rest of the screen changes at once. A part with no partner comes or goes on its own: the
    chat rises or fades, and the issue's page fades as the chat comes over it, and back. */
 .panel { view-transition-name: page; }
-.dock { view-transition-name: chat; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 ::view-transition-group(page), ::view-transition-group(chat) { animation-duration: 0.32s; animation-timing-function: var(--dock-ease); }
 /* The issue page keeps its text size: each picture rides its box's left edge, clipped to the box, and the old one fades
@@ -42,59 +35,33 @@
 @keyframes dock-rise-in { from { opacity: 0; transform: translateY(12px) scale(0.99); } }
 
 
-.session-view { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; animation: dock-fade 0.18s ease; } /* the rail sits on it */
 @keyframes dock-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes dock-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-/* a dot that works breathes at its own size; a word that works keeps still while a brighter band sweeps across it, as
-   Claude Code's spinner word does. Both replace a pulse that shrank, which the user disliked on text and dots alike (20 Oct) */
 @keyframes dock-breathe { 50% { opacity: 0.4; } }
-@keyframes dock-shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
 @keyframes dock-blink { 50% { opacity: 0; } }
 
-/* its head: an issue's status and title, or a chat's title and folder, then an issue's tabs (Dock.tsx, ChatHead) */
-.dock-head { flex: none; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px 0 14px;
-             border-bottom: 1px solid var(--border-1); }
-.dock-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font: var(--weight-medium) var(--font-size-sm) var(--font-title); }
-.dock-title > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-1); text-decoration: none; }
 /* a chat's own title, renamed where it is: quiet until the mouse is on it */
-.dock-title input.title { field-sizing: content; max-width: 100%; height: 26px; margin-left: -8px; padding: 0 8px; border: 0; border-radius: var(--radius-control);
+.dock-title input.title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; field-sizing: content; max-width: 100%; height: 26px; margin-left: -8px; padding: 0 8px; border: 0; border-radius: var(--radius-control);
                           background: transparent; font: var(--weight-medium) var(--font-size-sm)/26px var(--font-title); color: var(--text-1); outline: none; }
 .dock-title input.title:hover { background: var(--btn-ghost-hover); }
 .dock-title input.title:focus { background: var(--bg-hover); }
-.dock-folder { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--weight-regular) var(--font-size-xs) var(--font); color: var(--text-3); }
-/* the issue's next step at its right, Try then Go or Approve, filled as the issue's own row over its Properties is */
-.chat-acts { flex: none; display: flex; gap: 6px; }
-.chat-acts:empty { display: none; }
-.dock-btn { flex: none; width: 28px; height: 28px; padding: 0; justify-content: center; border-radius: var(--radius-control); background: transparent; color: var(--text-3); }
-.dock-btn:hover { background: var(--bg-icon-hover); color: var(--text-1); }
 
 /* the conversation, and its foot lying over its end, as claude.ai lays a chat out. The view keeps its height whatever
    the composer does, and keeps the scrollbar's room, so its width stays too. The conversation fills it when short, so
    the foot sits at its bottom. Its last words stop the fade's height above the foot, and only pass under the fade as
    it scrolls. */
-.dock-scroll { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
-               scrollbar-gutter: stable; outline: 0; } /* it takes the cursor when a chat opens to read, with no ring */
-.convo { flex: 1 0 auto; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box; width: 100%; max-width: 808px; margin: 0 auto;
-         padding: 32px 24px var(--foot-fade); }
 /* Measured on claude.ai, 18 Oct, dark, at 2x: the composer's band is position: sticky at bottom: 0, the page's colour
    behind the box, and a 48px gradient from the page's colour to none above it. */
 :root { --foot-fade: 48px; }
-.dock-foot { position: sticky; bottom: 0; z-index: 1; display: flex; flex-direction: column; background: var(--panel-fill); }
 /* the fade is the panel's fill under a mask, so it fades to the panel on a glass panel too; a mask reads only alpha */
 .dock-foot::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--foot-fade); pointer-events: none;
                      background: var(--panel-fill); mask-image: linear-gradient(to top, var(--bg-panel), transparent); }
-/* Scrolled up from the chat's end, a pill over the fade says so and goes back (Dock.tsx), picked from three mockups on
-   31 Oct: a filled control, ringed as Display's round button is, on a popover's shadow to float. */
-.jump-latest { position: absolute; bottom: calc(100% + 12px); left: 50%; z-index: 2; transform: translateX(-50%); padding: 0 12px 0 10px;
-               border: 0; box-shadow: 0 0 0 0.5px var(--ring-btn), var(--shadow-pop); }
-.jump-latest:hover { box-shadow: 0 0 0 0.5px var(--ring-btn-hover), var(--shadow-pop); }
 .convo > * { animation: dock-rise 0.18s ease both; }
 /* The rows react-virtuoso draws near the view (Dock.tsx, Conversation), each in a box of its own that the list measures:
    the conversation's gap goes on top of each row but the first, and each box holds its rows' margins. */
 .convo-rows [data-index] { display: flow-root; padding-top: 14px; }
 .convo-rows [data-index="0"] { padding-top: 0; }
 .convo-empty { margin: 48px 12px; text-align: center; font-size: var(--font-size-sm); color: var(--text-3); }
-.convo[hidden] { display: none; }
 
 /* the box under the picked lines: the chat's reply box, lined up with the code */
 /* the threads' buttons are desk's own pills (ui/Button.tsx, and desk.css's button); only what they lack is here */
@@ -109,12 +76,7 @@
 
 /* The plan or the card a session sent, in its chat where it sent it (Dock.tsx, Sent): the latest of each drawn in a
    panel as the issue's review is, its text folded under Details, Go or Approve at its foot; an earlier one a line. */
-/* the steps Approve runs, with Approve on the title line, the first thing in the chat's foot: the composer's width, its
-   bottom tucked 14px under the composer's top so the two read as one block (Dock.tsx, LandsCard) */
-.land-card { position: relative; box-sizing: border-box; width: min(var(--column), calc(100% - 48px)); margin: 0 auto -14px; padding: 10px 14px 26px;
-             border: 1px solid var(--border-2); border-bottom: 0; border-radius: var(--radius-bubble) var(--radius-bubble) 0 0; background: var(--bg-panel); }
 .land-card .review-lands-head .step { margin-left: auto; }
-@media (max-width: 640px) { .land-card { width: calc(100% - 16px); } }
 
 /* A message brought into view, with a moment's ring (ChatNav.tsx, jumpTo). */
 .brought { animation: brought 1.2s ease; border-radius: var(--radius-field); }
@@ -122,7 +84,6 @@
 .dock-scroll [data-at] { scroll-margin-top: 16px; }
 @keyframes brought { 0%, 40% { box-shadow: 0 0 0 2px var(--accent); } 100% { box-shadow: 0 0 0 2px transparent; } }
 
-.dock-foot:has(> .chat-nav-pill) > .jump-latest { left: 12px; transform: none; }
 
 .context-name { flex: none; font-weight: var(--weight-medium); color: var(--text-2); }
 .step-name { flex: none; font-weight: var(--weight-medium); color: var(--text-2); }
@@ -138,15 +99,6 @@ button.cmd-more:hover { background: none; color: var(--text-2); }
 .mate-dot { flex: none; box-sizing: border-box; width: 6px; height: 6px; border-radius: 50%; }
 .mate-dot.working { background: var(--state-running); animation: dock-breathe 2s ease-in-out infinite; }
 .mate-dot.idle { box-shadow: inset 0 0 0 1.25px var(--text-4); }
-.mate-head { padding-left: 8px; }
-.mate-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; font: var(--weight-medium) var(--font-size-sm) var(--font); }
-.mate-back { flex: none; gap: 4px; height: 28px; padding: 0 8px 0 4px; border-radius: var(--radius-control); background: none; font: var(--weight-regular) var(--font-size-sm) var(--font); color: var(--text-1); }
-.mate-back:hover { background: var(--bg-icon-hover); }
-.mate-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-1); }
-.mate-model { flex: none; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--radius-pill); background: var(--bg-hover); font: var(--weight-regular) var(--font-size-xs) var(--font); color: var(--text-2); }
-.mate-state { flex: none; display: inline-flex; align-items: center; gap: 6px; font: var(--weight-regular) var(--font-size-xs) var(--font); font-variant-numeric: tabular-nums; color: var(--text-3); }
-.mate-stop { flex: none; gap: 6px; height: 28px; padding: 0 8px; border-radius: var(--radius-control); background: none; font: var(--weight-regular) var(--font-size-sm) var(--font); color: var(--text-1); }
-.mate-stop:hover { background: var(--bg-icon-hover); }
 @media (prefers-reduced-motion: reduce) {
   .mate-dot.working { animation: none; }
 }
@@ -164,31 +116,9 @@ button.cmd-more:hover { background: none; color: var(--text-2); }
 /* an issue tagged in the composer, as Linear's mention chip, measured on its Agent chat in dark, 2026-12-12 */
 .issue-chip svg { margin-right: 4px; vertical-align: -2px; }
 
-/* the pill the chat you left waits as, in the corner beside New session; its × shows on hover */
-.dock-pill { display: inline-flex; align-items: center; max-width: 300px; border: 0.5px solid var(--border-2); border-radius: var(--radius-pill);
-             background: var(--bg-pop); animation: dock-rise 0.18s ease; }
-.dock-pill:hover { background: var(--bg-hover); }
-.corner .dock-pill button { min-width: 0; gap: 8px; background: none; color: var(--text-2); }
-.corner .dock-pill button:first-child { padding: 0 4px 0 10px; }
-.corner .dock-pill button:hover { color: var(--text-1); }
-.dock-pill button span:last-child { overflow: hidden; text-overflow: ellipsis; }
-.corner .dock-pill .dock-pill-x { flex: none; width: 24px; padding: 0; justify-content: center; opacity: 0; transition: opacity var(--duration-quick); }
-.dock-pill:hover .dock-pill-x { opacity: 1; }
 
-/* A tab of an issue's chat other than the chat (sessions/Half.tsx), in the chat's place under the chat's head, which
-   stays; the chat keeps its place, hidden, for its own tab. */
-.session-split { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.session-split > .session-view { flex: 1; min-width: 0; }
-.session-split:has(> .half) > .session-view { flex: none; height: auto; }
-.session-split:has(> .half) > .session-view > :not(.dock-head) { display: none; }
-.half { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--panel-fill); }
-/* The tabs at the chat head's right (Dock.tsx, ChatHead), before the step's buttons, the one shown lit as a current
-   control is. */
-.head-tabs { flex: none; display: flex; gap: 2px; }
-.half-btn > svg { width: 16px; height: 16px; }
-.half-btn.on { background: var(--bg-active); color: var(--text-1); }
 
 @media (prefers-reduced-motion: reduce) {
-  .dock, .panel { transition: none; }
-  .session-view, .convo > *, .running-dot { animation: none; }
+  .panel { transition: none; }
+  .convo > *, .running-dot { animation: none; }
 }

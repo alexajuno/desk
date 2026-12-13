@@ -191,7 +191,7 @@
    more particular rule, such as the Inbox's two-line row or a board's card, keeps its own size. */
 
 /* The page an island on the window, with no edge, as the IDE's tool windows; the bar under its title has no rule */
-:where(:root[data-palette=jetbrains]) :is(.panel, .dock) { border-color: transparent; }
+:where(:root[data-palette=jetbrains]) .panel { border-color: transparent; }
 :where(:root[data-palette=jetbrains]) .splash-panel { border-color: transparent; }
 :root[data-palette=jetbrains] { --bar-edge: transparent; --panel-edge: transparent; }
 

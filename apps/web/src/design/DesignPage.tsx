@@ -27,10 +27,13 @@ import { TextField } from "../ui/TextField";
 import { Title } from "../ui/Title";
 import { DatePick } from "../ui/datepicker";
 import { AskOption, AskOther } from "../ui/Ask";
+import { ChatPill } from "../ui/ChatPill";
 import { ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, composerArea } from "../ui/Composer";
 import { FileButton } from "../ui/FileButton";
 import { FoldHead, StepBusy, StepLine, StepName, StepState, StepWhat } from "../ui/Fold";
 import { FootChip } from "../ui/FootChip";
+import { FootPill } from "../ui/FootPill";
+import { HeadTab } from "../ui/HeadTab";
 import { PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle } from "../ui/Picks";
 import { RoundButton } from "../ui/RoundButton";
 import { Thumb } from "../ui/Thumb";
@@ -426,6 +429,7 @@ export const DesignPage = observer(function DesignPage() {
               <QuietButton kind="line">Show 12 more lines</QuietButton>
               <QuietButton kind="step">3 more steps</QuietButton>
               <QuietButton kind="bare"><span>bare</span></QuietButton>
+              <QuietButton kind="head">Stop teammate</QuietButton>
             </div>
           </Section>
           <Section title="Composer">
@@ -462,6 +466,16 @@ export const DesignPage = observer(function DesignPage() {
               <AskOption on label="Keep both" description="The two stay side by side" onClick={() => {}} />
               <AskOption on={false} label="Drop the old one" onClick={() => {}} />
               <AskOther placeholder="Something else…" aria-label="Something else" />
+            </div>
+          </Section>
+          <Section title="Chat head and foot">
+            <div {...stylex.props(s.row)}>
+              <HeadTab on icon={GLYPH.chat} title="Chat" />
+              <HeadTab on={false} icon={GLYPH.changes} title="Changes" />
+              <ChatPill dot={<LiveDot state="working" title="Working" />} title="A chat you left" closeIcon={GLYPH.close} onOpen={() => {}} onDismiss={() => {}} />
+            </div>
+            <div {...stylex.props(chat.foot)}>
+              <FootPill>Jump to latest</FootPill>
             </div>
           </Section>
           <Section title="RunRow">
@@ -602,6 +616,7 @@ const dyn = stylex.create({
 
 const chat = stylex.create({
   ask: { alignItems: "stretch", gap: 6 },
+  foot: { position: "relative", height: 1, marginTop: 48, marginBottom: space["--space-8"] },
   composer: { paddingTop: 170, alignItems: "stretch", maxWidth: 480 },
   column: { display: "flex", flexDirection: "column", alignItems: "flex-start", gap: space["--space-4"], maxWidth: 360, marginBottom: space["--space-8"] },
 });
