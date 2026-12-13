@@ -10,6 +10,7 @@ export type Scene = { name: string; path: string; steps?: Step[]; widths?: ("des
 const TOP: Step[] = [["eval", "for (const el of document.querySelectorAll('.dock-scroll')) el.scrollTop = 0"], ["wait", "600"]];
 
 export const SCENES: Scene[] = [
+  { name: "front-door", path: "/front-door", steps: [["waitFor", "h1"], ["wait", "800"]] },
   { name: "inbox", path: "/inbox" },
   { name: "issues", path: "/issues" },
   { name: "issues-board", path: "/issues?layout=board" },
@@ -95,7 +96,6 @@ export const SCENES: Scene[] = [
   { name: "status-hover", path: "/issues", widths: ["desk"], steps: [["hover", "button:has-text('Sessions')"]] },
   { name: "status-help-hover", path: "/issues", widths: ["desk"], steps: [["hover", "button[title^='Help']"]] },
   { name: "extension-drawio", path: "/extensions/drawio", steps: [["wait", "1500"]] },
-  { name: "extension-penpot", path: "/extensions/penpot", steps: [["wait", "1500"]] },
   { name: "extension-pool", path: "/extensions/pool", steps: [["wait", "1500"]] },
   { name: "extension-seat", path: "/extensions/seat", steps: [["wait", "1500"]] },
   { name: "extension-server", path: "/extensions/claude:drawio", steps: [["wait", "1500"]] },
