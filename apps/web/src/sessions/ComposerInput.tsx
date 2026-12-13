@@ -9,7 +9,7 @@ import { Placeholder } from "@tiptap/extensions";
 import { Slice, type Fragment, type Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, Selection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, type ReactNodeViewProps } from "@tiptap/react";
+import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, type Editor, type ReactNodeViewProps } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { observer } from "mobx-react-lite";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
@@ -211,6 +211,15 @@ function heardWords(doc: PMNode, heard: string) {
   }, { side: 1, key: heard })]);
 }
 
+const STILL = 2000;
+
+function appendWords(editor: Editor, words: string) {
+  const { doc, schema } = editor.state, last = doc.lastChild!;
+  editor.view.dispatch(isFence(last)
+    ? editor.state.tr.insert(doc.content.size, schema.nodes.paragraph.create(null, schema.text(words)))
+    : editor.state.tr.insert(doc.content.size - 1, schema.text(gapAfter(last) + words)));
+}
+
 const Lines = Extension.create<{ known: () => Set<string> | null; heard: () => string }>({
   name: "composerLines",
   addOptions: () => ({ known: () => null, heard: () => "" }),
@@ -267,6 +276,15 @@ export function ComposerInput({ value, onChange, known, heard, placeholder, onKe
 }) {
   const now = useRef({ onChange, onKey, onFiles, known, heard, placeholder });
   now.current = { onChange, onKey, onFiles, known, heard, placeholder };
+  const waiting = useRef({ words: [] as string[], timer: 0 });
+  const appendAfter = (ms: number) => {
+    clearTimeout(waiting.current.timer);
+    waiting.current.timer = window.setTimeout(() => {
+      if (editor && !editor.isDestroyed) for (const words of waiting.current.words.splice(0)) appendWords(editor, words);
+    }, ms);
+  };
+  const composed = useRef(appendAfter);
+  composed.current = appendAfter;
 
   const editor = useEditor({
     extensions: [kit, Code, Fence, IssueRef, Placeholder.configure({ placeholder: () => (now.current.heard ? "" : now.current.placeholder) }), Lines.configure({ known: () => now.current.known, heard: () => now.current.heard })],
@@ -274,6 +292,10 @@ export function ComposerInput({ value, onChange, known, heard, placeholder, onKe
     shouldRerenderOnTransaction: false,
     editorProps: {
       attributes: { class: "composer-input", spellcheck: "false", role: "textbox", "aria-multiline": "true" },
+      handleDOMEvents: {
+        compositionupdate: () => (waiting.current.words.length && composed.current(STILL), false),
+        compositionend: () => (waiting.current.words.length && composed.current(50), false),
+      },
       // The composer's keys first; whatever it leaves goes to the editor. A word an IME is still putting together, as
       // a Vietnamese one, is the IME's.
       handleKeyDown: (_, e) => {
@@ -338,10 +360,9 @@ export function ComposerInput({ value, onChange, known, heard, placeholder, onKe
     text: () => (editor ? toText(editor.state.doc.content) : ""),
     append: (words) => {
       if (!editor || editor.isDestroyed) return;
-      const { doc, schema } = editor.state, last = doc.lastChild!;
-      editor.view.dispatch(isFence(last)
-        ? editor.state.tr.insert(doc.content.size, schema.nodes.paragraph.create(null, schema.text(words)))
-        : editor.state.tr.insert(doc.content.size - 1, schema.text(gapAfter(last) + words)));
+      if (!editor.view.composing) return appendWords(editor, words);
+      waiting.current.words.push(words);
+      composed.current(STILL);
     },
   }), [editor]);
 
