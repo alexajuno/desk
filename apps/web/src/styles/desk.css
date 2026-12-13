@@ -78,7 +78,7 @@
   --bg-cmd-on: lch(20.82% 1.3 272);
   --text-cmd-on: lch(100% 0 272);
   --text-cmd-hint: lch(41.778% 1.425 272);
-  /* Display options' controls (.dp-layout and .dp-select below): the layout picked, the other one and the selects, at
+  /* Display options' controls: the layout picked, the other one and the selects, at
      rest and under the mouse. A strong ring rounds the layout picked, and any of them under the mouse. */
   --bg-dp-on: lch(23.906% 1.429 272);
   --text-dp-on: lch(100% 0 272);          /* also a select's text under the mouse */

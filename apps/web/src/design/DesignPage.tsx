@@ -649,7 +649,7 @@ const s = stylex.create({
   card: { flexShrink: 0, width: 40, height: 28, borderRadius: radius["--radius-field"], backgroundColor: color["--bg-raised"] },
   box: { flexShrink: 0, width: 32, height: 32, backgroundColor: color["--bg-active"] },
   bar: { flexShrink: 0, height: 8, borderRadius: radius["--radius-mark"], backgroundColor: color["--accent"] },
-  icon: { display: "inline-grid", placeItems: "center", width: size["--icon-md"], height: size["--icon-md"], color: color["--text-2"] },
+  icon: { display: "inline-grid", placeItems: "center", minWidth: size["--icon-md"], minHeight: size["--icon-md"], color: color["--text-2"] },
   top: { alignItems: "flex-start" },
   column: { display: "flex", flexDirection: "column", gap: 1, width: 220 },
   rail: { display: "flex", flexDirection: "column", gap: space["--space-10"], paddingBlock: space["--space-12"], paddingInline: space["--space-12"] },
