@@ -50,6 +50,7 @@ import { CodeBlock } from "../ui/CodeBlock";
 import { IconButton } from "../ui/IconButton";
 import { Toggle } from "../ui/Toggle";
 import { LiveDot } from "../ui/LiveDot";
+import { ViewDot } from "../ui/ViewDot";
 
 // The chat that takes the cursor: the one openSession opened. It takes it as it comes on screen, which a view transition
 // can make a frame or more after the address changes, or at once when it is there already (SessionView says where).
@@ -350,7 +351,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
               <button className="jump-latest" type="button" onClick={toEnd}>
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3v10M3.5 8.5L8 13l4.5-4.5" /></svg>
                 Jump to latest
-                {away === "fresh" && <span className="view-dot" />}
+                {away === "fresh" && <ViewDot inline />}
               </button>
             )}
             {nav === "pill" && <NavPill view={scroller} marks={marks} />}

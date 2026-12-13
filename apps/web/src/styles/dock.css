@@ -117,7 +117,6 @@
 .jump-latest { position: absolute; bottom: calc(100% + 12px); left: 50%; z-index: 2; transform: translateX(-50%); padding: 0 12px 0 10px;
                border: 0; box-shadow: 0 0 0 0.5px var(--ring-btn), var(--shadow-pop); }
 .jump-latest:hover { box-shadow: 0 0 0 0.5px var(--ring-btn-hover), var(--shadow-pop); }
-.jump-latest .view-dot { position: static; margin-left: 2px; } /* words came below: Display's dot, after the label */
 .convo > * { animation: dock-rise 0.18s ease both; }
 /* The rows react-virtuoso draws near the view (Dock.tsx, Conversation), each in a box of its own that the list measures:
    the conversation's gap goes on top of each row but the first, and each box holds its rows' margins. */

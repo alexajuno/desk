@@ -40,6 +40,7 @@ import { listing } from "./listing";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { Bar, Scroll } from "../ui/Page";
+import { ViewDot } from "../ui/ViewDot";
 
 // A click on a row with a chat goes into that chat's page, to read, as Enter does but with no cursor in its composer; a
 // row with none, or a click that asks for a tab or a window, follows its link ("open the chat page, not stay on the
@@ -156,7 +157,7 @@ export const InboxPage = observer(function InboxPage() {
               <IconButton round className="inbox-tool filter-open" type="button" label="Add filter" title="Filter  F"
                 onClick={(e) => { if (!toggled(e.currentTarget)) filterMenu({ anchor: e.currentTarget }); }} icon={FILTER_ICON} />
               <IconButton round className="inbox-tool display-open" type="button" label="Display options" title="Display options  Shift V"
-                onClick={() => listView.setDisplay(!listView.displayOpen)} icon={<>{DISPLAY_ICON}<span className="view-dot" hidden={view.default} /></>} />
+                onClick={() => listView.setDisplay(!listView.displayOpen)} icon={<>{DISPLAY_ICON}<ViewDot hidden={view.default} /></>} />
               {listView.displayOpen && <DisplayPanel view={view} />}
             </span>
           </span>

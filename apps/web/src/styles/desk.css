@@ -1110,22 +1110,11 @@ body:has(.creator) > .menu { z-index: 26; } /* menus portal to <body>, outside t
 .field-chip .glyph { color: var(--text-3); }
 .field-chip span { overflow: hidden; text-overflow: ellipsis; }
 .create-panel footer { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 24px; }
-.switch { display: flex; align-items: center; gap: 6px; font-size: var(--font-size-xs); color: var(--text-3); cursor: pointer; user-select: none; }
-.switch input { appearance: none; position: relative; width: 22px; height: 14px; margin: 0; border-radius: var(--radius-pill); background: var(--bg-active);
-                box-shadow: inset 0 0 0 0.5px var(--border-3); cursor: pointer; transition: background var(--duration-state); }
-.switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%;
-                       background: var(--text-3); transition: transform var(--duration-state), background var(--duration-state); }
-.switch input:checked { background: var(--accent); }
-.switch input:checked::after { transform: translateX(8px); background: var(--on-accent); }
-.switch input:focus-visible, .field-chip:focus-visible, .create-panel button:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+.field-chip:focus-visible, .create-panel button:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 
 /* Filter and Display options on an issue list (views.ts), measured on linear.app on 16 Oct: two 28px
    round buttons, ringed like the view tabs (18 Oct), the dot on Display when the list's display is not its default, a
    filter bar of 24px chips, and a 300px Display panel with 12px labels, 24px selects and a 22x14 switch. */
-.view-btn { position: relative; width: 28px; height: 28px; padding: 0; justify-content: center; border: 0; border-radius: var(--radius-pill);
-            background: var(--btn); color: var(--text-3); box-shadow: 0 0 0 0.5px var(--ring-btn), var(--shadow-panel); }
-.view-btn:hover { background: var(--btn-hover); color: var(--text-2); box-shadow: 0 0 0 0.5px var(--ring-btn-hover), var(--shadow-panel); }
-.view-dot { position: absolute; top: 0; right: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 .filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 36px; padding: 6px 8px; margin: 0 0 4px;
               border-radius: var(--radius-field); background: var(--bg-raised); font-size: var(--font-size-xs); }
 /* Linear's chip (measured on linear.app, 12 Nov): 24px, 8px corners, a hairline ring, its three parts filled as buttons are
@@ -1153,25 +1142,6 @@ button.chip-part:hover { background: var(--btn-hover); color: var(--text-1); }
 /* A parent shown only for its matching sub-issues, greyed out as Linear's "Show matching" */
 .item.context { color: var(--text-3); }
 .item.context .icon, .item.context .pill, .item.context .date { opacity: 0.5; }
-.display-panel { position: fixed; z-index: 10; width: 300px; box-sizing: border-box; padding: 8px 16px 0; border-radius: 12px;
-                 background: var(--bg-tip); border: 0.5px solid var(--border-tip); box-shadow: var(--shadow-keys); }
-/* A row's label and its select, measured again on linear.app's All issues on 2026-10-19 at 2x, dark and light: the select
-   is a filled button with Linear's ring and shadow, its text and chevron one colour, both brighter under the mouse. */
-.dp-row { display: flex; align-items: center; gap: 4px; height: 32px; font-size: var(--font-size-xs); font-weight: var(--weight-medium); color: var(--text-tip-key); }
-.dp-row > span { flex: 1; }
-.dp-row.switch { justify-content: space-between; }
-.dp-select { position: relative; min-width: 116px; height: 24px; padding: 1px 18px 1px 8px; border-radius: var(--radius-field); justify-content: flex-start;
-             background: var(--bg-dp-select); box-shadow: 0 0 0 0.5px var(--ring-dp), var(--shadow-panel); color: var(--text-tip); font: 400 var(--font-size-xs) var(--font);
-             transition: background-color var(--duration-state), color var(--duration-state); }
-.dp-select svg { position: absolute; right: 6px; top: 9.5px; }
-.dp-select:hover { background: var(--bg-dp-select-hover); box-shadow: 0 0 0 0.5px var(--ring-dp-strong), var(--shadow-panel); color: var(--text-dp-on); }
-.dp-dir { width: 24px; height: 24px; padding: 0; justify-content: center; border: 0; border-radius: var(--radius-pill); background: none; color: var(--text-3); }
-.dp-dir:hover { background: var(--bg-active); color: var(--text-1); }
-.dp-dir.reversed svg { transform: scaleY(-1); }
-.display-panel hr { height: 0.5px; margin: 8px -16px; border: 0; background: var(--border-tip); }
-.display-panel footer { display: flex; justify-content: flex-end; margin: 8px -16px 0; padding: 8px 12px; border-top: 0.5px solid var(--border-tip); }
-.dp-reset { height: 24px; padding: 0 8px; border: 0; border-radius: var(--radius-pill); background: none; color: var(--text-1); font: var(--weight-medium) var(--font-size-xs) var(--font); }
-.dp-reset:hover { background: var(--bg-active); }
 .menu.options { width: 160px; }
 
 /* Settings, as Linear's, measured on linear.app's Settings pages on 2026-10-17 (dark): its own sidebar with Back to
@@ -1194,14 +1164,6 @@ button.chip-part:hover { background: var(--btn-hover); color: var(--text-1); }
 .set-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .set-text label { font-size: var(--font-size-sm); font-weight: var(--weight-medium); color: var(--text-1); }
 .set-text span { font-size: var(--font-size-xs); line-height: normal; color: var(--text-3); }
-/* Settings' switch is the input itself; .switch on a label (Display options, the new issue panel) wraps the smaller one */
-input.switch { appearance: none; position: relative; flex: none; width: 30px; height: 20px; margin: 0 6px 0 0; border-radius: 72px;
-          background: var(--switch-off); cursor: pointer; transition: background-color var(--duration-state) ease-out; }
-input.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 7px;
-                 background: var(--switch-knob); transition: left var(--duration-state) ease-out; }
-input.switch:checked { background: var(--btn-primary); }
-input.switch:checked::after { left: 13px; }
-input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* A text field in a row, as a team's Name and Identifier in Linear's team General settings (measured 2026-10-25, dark
    and light): 200x32, 13px at weight 400, 6px 12px padded, 8px corners, the card's own fill and a 0.5px border that
    changes in 0.15s under the mouse; focused, a 1px outline in --btn-primary, 1px inside. A card that holds a text,
@@ -1262,16 +1224,6 @@ button.set-pick svg { color: var(--text-3); }
 .card-chip { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; height: 20px; line-height: 20px;
              padding: 0 7px; border-radius: 48px; box-shadow: inset 0 0 0 0.5px var(--border-3); font-size: 11.5px; color: var(--text-2); }
 .card-props .date { min-width: 0; }
-/* Display options' Layout, measured on linear.app's All issues on 2026-10-19 at 2x, dark and light: two 28px pills side
-   by side over the rest, 18px in from the panel's sides and 6px apart, 16px under its top and 18px over Grouping, a
-   14px icon left of a 12px/500 label. The one picked is filled brighter, with a stronger ring and no shadow; the other
-   reads --text-tip-key, and --text-tip under the mouse. */
-.dp-layout { display: flex; gap: 6px; margin: 8px 2px 18px; }
-.dp-layout button { flex: 1; padding: 6px 8px; justify-content: center; background: var(--bg-dp-layout);
-                    box-shadow: 0 0 0 0.5px var(--ring-dp), var(--shadow-panel); color: var(--text-tip-key); transition: background-color var(--duration-state), color var(--duration-state); }
-.dp-layout button:hover { background: var(--bg-dp-layout-hover); box-shadow: 0 0 0 0.5px var(--ring-dp-strong), var(--shadow-panel); color: var(--text-tip); }
-.dp-layout button.on { background: var(--bg-dp-on); box-shadow: 0 0 0 0.5px var(--ring-dp-strong); color: var(--text-dp-on); }
-.dp-layout svg { width: 14px; height: 14px; flex: none; }
 
 /* A chat the Inbox opens on the right (inbox/InboxPage.tsx). The chat's own head goes: the top bar names it. */
 .chat-open { display: flex; flex-direction: column; overflow: hidden; }
@@ -1371,7 +1323,6 @@ button.set-pick svg { color: var(--text-3); }
 .ext-slot.off .ext-name { color: var(--text-3); }
 .ext-slot.off .ext-about, .ext-slot.off .ext-tile { color: var(--text-4); }
 .ext-switch { position: absolute; right: 8px; top: 0; bottom: 0; display: flex; align-items: center; }
-.ext-switch input.switch, .ext-bar-switch input.switch { margin: 0; }
 .ext-crumb { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text-1); white-space: nowrap; }
 .ext-bar-switch { display: none; }
 .ext-detail { width: 640px; max-width: calc(100% - 32px); margin: 0 auto; padding: 28px 0 120px; }

@@ -23,6 +23,7 @@ import { useLocation } from "react-router";
 import { chatListing } from "./chats";
 import { listView, setView } from "./current";
 import { CROSS, FilterBar, iconOf, Tools, useFolded } from "./parts";
+import { ViewButton } from "../ui/ViewButton";
 import { addressOf, hasView, lastView, remember } from "./view";
 
 // The states of an issue being worked, whose chat has no Delete: the server's chats.ts, AT_WORK.
@@ -141,7 +142,7 @@ export const ChatsPage = observer(function ChatsPage() {
           button?" (the user, 29 Nov), over a fourth tab at the screen's foot, which "is weird in the design". */}
       <Bar crumb={<BarTitle>Chats</BarTitle>} tools={<>
         {list && <Tools view={list.view} />}
-        <button className="view-btn new-chat" type="button" title="New chat  Ctrl ⇧ O" onClick={() => void newSession()}>{GLYPH.plus}</button>
+        <ViewButton hook="new-chat" title="New chat  Ctrl ⇧ O" onClick={() => void newSession()}>{GLYPH.plus}</ViewButton>
       </>} />
       <Scroll>
         <Page>

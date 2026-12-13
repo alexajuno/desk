@@ -20,6 +20,7 @@ import { toast } from "../ui/toast";
 import { reloadPages, ui, type CreatorPreset } from "../store/ui";
 import { showChat } from "../sessions/Half";
 import { Button } from "../ui/Button";
+import { Switch, SwitchLabel } from "../ui/Switch";
 
 const BLANK = { title: "", body: "", state: "backlog", priority: "none", waiting_on: "", due: "", folder: "", parent: "", parentTitle: "",
   labels: {} as Record<string, string> };
@@ -154,8 +155,8 @@ function Creator({ preset }: { preset: CreatorPreset }) {
           {chip("parent", "Set parent", <>{GLYPH.parent}<span>{unset.parent ? "Parent" : draft.parentTitle || draft.parent}</span></>, unset.parent)}
         </div>
         <footer>
-          <label className="switch"><input type="checkbox" role="switch" checked={more}
-            onChange={(e) => { setMore(e.target.checked); if (e.target.checked) localStorage.createMore = "1"; else delete localStorage.createMore; }} />Create more</label>
+          <SwitchLabel><Switch small on={more}
+            change={(on) => { setMore(on); if (on) localStorage.createMore = "1"; else delete localStorage.createMore; }} />Create more</SwitchLabel>
           <Button variant="primary" title="Create issue  Ctrl Enter">Create issue</Button>
         </footer>
       </form>

@@ -13,6 +13,7 @@ import { Go } from "../app/nav";
 import { useSplash } from "../app/splash";
 import { Bar, Scroll } from "../ui/Page";
 import { Row, Switch, TextField } from "../settings/SettingsPage";
+import { Switch as Toggle } from "../ui/Switch";
 import { runCommand } from "../store/extensions";
 import { ui } from "../store/ui";
 import { GLYPH } from "../ui/icons";
@@ -229,7 +230,7 @@ export function ExtensionsPage() {
           <span className="ext-bar-head"><Go className="ext-bar-name" to={`/extensions${keep}`}>Extensions</Go></span>
           {label && <span className={`ext-crumb${id ? "" : " unpicked"}`}><span className="sep">›</span><span>{label}</span></span>}
         </>}
-        tools={picked ? <span className="ext-bar-switch" title={`desk runs ${picked.displayName}`}><Switch id={`ext-bar-${picked.name}`} on={picked.on} change={(on) => void turn(picked, on)} /></span>
+        tools={picked ? <span className="ext-bar-switch" title={`desk runs ${picked.displayName}`}><Toggle id={`ext-bar-${picked.name}`} on={picked.on} change={(on) => void turn(picked, on)} /></span>
           : entry && !entry.extension ? act(entry, false) : null}
       />
       <Scroll clip={Boolean(list && claude)}>
@@ -399,7 +400,7 @@ const ExtensionRow = observer(function ExtensionRow({ e, to, open, turn }: { e: 
         <span className="ext-tile" dangerouslySetInnerHTML={{ __html: e.icon ?? "" }} />
         <span className="ext-lines"><span className="ext-name">{e.displayName}</span><span className="ext-about">{e.description}</span></span>
       </Go>
-      <span className="ext-switch" title={`desk runs ${e.displayName}`}><Switch id={`ext-${e.name}`} on={e.on} change={turn} /></span>
+      <span className="ext-switch" title={`desk runs ${e.displayName}`}><Toggle id={`ext-${e.name}`} on={e.on} change={turn} /></span>
     </div>
   );
 });

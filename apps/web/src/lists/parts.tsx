@@ -2,6 +2,7 @@
 // buttons, the filter bar, the groups with their triangles and +, the count the filters hide, the Filter menus and
 // the Display options panel. The buttons' icons and the dot on Display, which says the list's display differs from its
 // default, are Linear's (measured on linear.app on 16 Oct).
+import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { fold, type Priority, type State, type TreeRow } from "../lib/desk";
@@ -16,6 +17,132 @@ import type { ViewData } from "./view";
 import { IconButton } from "../ui/IconButton";
 import { LiveDot, type Live } from "../ui/LiveDot";
 import { Page } from "../ui/Page";
+import { Switch } from "../ui/Switch";
+import { color, motion, radius, shadow, space, type } from "../ui/tokens.stylex";
+import { ViewButton } from "../ui/ViewButton";
+import { ViewDot } from "../ui/ViewDot";
+
+const d = stylex.create({
+  panel: {
+    position: "fixed",
+    zIndex: 10,
+    width: 300,
+    boxSizing: "border-box",
+    paddingTop: space["--space-8"],
+    paddingInline: space["--space-16"],
+    paddingBottom: 0,
+    borderRadius: 12,
+    backgroundColor: color["--bg-tip"],
+    borderWidth: "0.5px",
+    borderStyle: "solid",
+    borderColor: color["--border-tip"],
+    boxShadow: shadow["--shadow-keys"],
+  },
+  row: {
+    display: "flex",
+    alignItems: "center",
+    gap: space["--space-4"],
+    height: 32,
+    fontSize: type["--font-size-xs"],
+    fontWeight: type["--weight-medium"],
+    color: color["--text-tip-key"],
+  },
+  label: { flex: 1 },
+  switchRow: { justifyContent: "space-between", cursor: "pointer", userSelect: "none" },
+  select: {
+    position: "relative",
+    minWidth: 116,
+    height: 24,
+    paddingBlock: 1,
+    paddingLeft: space["--space-8"],
+    paddingRight: 18,
+    borderRadius: radius["--radius-field"],
+    justifyContent: "flex-start",
+    backgroundColor: { default: color["--bg-dp-select"], ":hover": color["--bg-dp-select-hover"] },
+    boxShadow: {
+      default: `0 0 0 0.5px ${color["--ring-dp"]}, ${shadow["--shadow-panel"]}`,
+      ":hover": `0 0 0 0.5px ${color["--ring-dp-strong"]}, ${shadow["--shadow-panel"]}`,
+    },
+    color: { default: color["--text-tip"], ":hover": color["--text-dp-on"] },
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontWeight: 400,
+    transitionProperty: "background-color, color",
+    transitionDuration: `${motion["--duration-state"]}, ${motion["--duration-state"]}`,
+  },
+  chev: { position: "absolute", right: 6, top: 9.5 },
+  dir: {
+    width: 24,
+    height: 24,
+    padding: 0,
+    justifyContent: "center",
+    borderWidth: 0,
+    borderStyle: "none",
+    borderColor: "currentcolor",
+    borderRadius: radius["--radius-pill"],
+    backgroundColor: { default: "transparent", ":hover": color["--bg-active"] },
+    backgroundPosition: "0px 0px",
+    color: { default: color["--text-3"], ":hover": color["--text-1"] },
+  },
+  reversed: { transform: "scaleY(-1)" },
+  rule: {
+    height: "0.5px",
+    marginBlock: space["--space-8"],
+    marginInline: -16,
+    borderWidth: 0,
+    borderStyle: "none",
+    borderColor: "currentcolor",
+    backgroundColor: color["--border-tip"],
+  },
+  foot: {
+    display: "flex",
+    justifyContent: "flex-end",
+    marginTop: space["--space-8"],
+    marginInline: -16,
+    marginBottom: 0,
+    paddingBlock: space["--space-8"],
+    paddingInline: space["--space-12"],
+    borderTopWidth: "0.5px",
+    borderTopStyle: "solid",
+    borderTopColor: color["--border-tip"],
+  },
+  reset: {
+    height: 24,
+    paddingBlock: 0,
+    paddingInline: space["--space-8"],
+    borderWidth: 0,
+    borderStyle: "none",
+    borderColor: "currentcolor",
+    borderRadius: radius["--radius-pill"],
+    backgroundColor: { default: "transparent", ":hover": color["--bg-active"] },
+    backgroundPosition: "0px 0px",
+    color: color["--text-1"],
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontWeight: type["--weight-medium"],
+  },
+  layout: { display: "flex", gap: space["--space-6"], marginTop: space["--space-8"], marginInline: space["--space-2"], marginBottom: 18 },
+  pick: {
+    flex: 1,
+    paddingBlock: space["--space-6"],
+    paddingInline: space["--space-8"],
+    justifyContent: "center",
+    backgroundColor: { default: color["--bg-dp-layout"], ":hover": color["--bg-dp-layout-hover"] },
+    boxShadow: {
+      default: `0 0 0 0.5px ${color["--ring-dp"]}, ${shadow["--shadow-panel"]}`,
+      ":hover": `0 0 0 0.5px ${color["--ring-dp-strong"]}, ${shadow["--shadow-panel"]}`,
+    },
+    color: { default: color["--text-tip-key"], ":hover": color["--text-tip"] },
+    transitionProperty: "background-color, color",
+    transitionDuration: `${motion["--duration-state"]}, ${motion["--duration-state"]}`,
+  },
+  picked: {
+    backgroundColor: { default: color["--bg-dp-on"], ":hover": color["--bg-dp-on"] },
+    boxShadow: { default: `0 0 0 0.5px ${color["--ring-dp-strong"]}`, ":hover": `0 0 0 0.5px ${color["--ring-dp-strong"]}` },
+    color: { default: color["--text-dp-on"], ":hover": color["--text-dp-on"] },
+  },
+  layoutIcon: { width: 14, height: 14, flex: "none" },
+});
 
 export interface Group {
   value: string;
@@ -104,13 +231,13 @@ export function valuesMenu(name: string, where: Where) {
 export const Tools = observer(function Tools({ view }: { view: ViewData }) {
   return (
     <>
-      <button className="view-btn filter-open" type="button" title="Filter  F" onClick={(e) => { if (!toggled(e.currentTarget)) filterMenu({ anchor: e.currentTarget }); }}>
+      <ViewButton hook="filter-open" title="Filter  F" onClick={(e) => { if (!toggled(e.currentTarget)) filterMenu({ anchor: e.currentTarget }); }}>
         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path fillRule="evenodd" clipRule="evenodd" d="M14.25 3a.75.75 0 0 1 0 1.5H1.75a.75.75 0 0 1 0-1.5h12.5ZM4 8a.75.75 0 0 1 .75-.75h6.5a.75.75 0 0 1 0 1.5h-6.5A.75.75 0 0 1 4 8Zm2.75 3.5a.75.75 0 0 0 0 1.5h2.5a.75.75 0 0 0 0-1.5h-2.5Z" /></svg>
-      </button>
-      <button className="view-btn display-open" type="button" title="Display options  Shift V" onClick={() => listView.setDisplay(!listView.displayOpen)}>
+      </ViewButton>
+      <ViewButton hook="display-open" title="Display options  Shift V" onClick={() => listView.setDisplay(!listView.displayOpen)}>
         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path fillRule="evenodd" clipRule="evenodd" d="M7 2.5C8.11933 2.5 9.06613 3.23584 9.38477 4.25H14.75C15.1642 4.25 15.5 4.58579 15.5 5C15.5 5.41421 15.1642 5.75 14.75 5.75H9.38477C9.06613 6.76416 8.11933 7.5 7 7.5C5.88067 7.5 4.93387 6.76416 4.61523 5.75H2.25C1.83579 5.75 1.5 5.41421 1.5 5C1.5 4.58579 1.83579 4.25 2.25 4.25H4.61523C4.93387 3.23584 5.88067 2.5 7 2.5ZM7 4C6.44772 4 6 4.44772 6 5C6 5.55228 6.44772 6 7 6C7.55228 6 8 5.55228 8 5C8 4.44772 7.55228 4 7 4Z" /><path fillRule="evenodd" clipRule="evenodd" d="M10 13.5C8.88067 13.5 7.93387 12.7642 7.61523 11.75H2.25C1.83579 11.75 1.5 11.4142 1.5 11C1.5 10.5858 1.83579 10.25 2.25 10.25H7.61523C7.93387 9.23584 8.88067 8.5 10 8.5C11.1193 8.5 12.0661 9.23584 12.3848 10.25H14.75C15.1642 10.25 15.5 10.5858 15.5 11C15.5 11.4142 15.1642 11.75 14.75 11.75H12.3848C12.0661 12.7642 11.1193 13.5 10 13.5ZM10 12C10.5523 12 11 11.5523 11 11C11 10.4477 10.5523 10 10 10C9.44772 10 9 10.4477 9 11C9 11.5523 9.44772 12 10 12Z" /></svg>
-        <span className="view-dot" hidden={view.default} />
-      </button>
+        <ViewDot hidden={view.default} />
+      </ViewButton>
       {listView.displayOpen && <DisplayPanel view={view} />}
     </>
   );
@@ -220,17 +347,17 @@ export function Groups({ list, empty, here = null }: { list: ListData; empty: st
 // left, 24px selects on the right, the direction button beside Ordering, a 22x14 switch, and Reset at its foot. Its
 // choices are the page's own (views.ts, PAGES): Grouping and Ordering first, the rest under a line. A select's chevron is
 // Linear's, copied on 19 Oct.
-const SELECT_CHEV = <svg width="9" height="5" viewBox="0 0 9 5" fill="currentColor"><path d="M1.915.557a.667.667 0 0 0-.943.943l2.862 2.862a.942.942 0 0 0 1.333 0L8.028 1.5a.667.667 0 0 0-.943-.943L4.5 3.14 1.915.557Z" /></svg>;
+const SELECT_CHEV = <svg {...stylex.props(d.chev)} width="9" height="5" viewBox="0 0 9 5" fill="currentColor"><path d="M1.915.557a.667.667 0 0 0-.943.943l2.862 2.862a.942.942 0 0 0 1.333 0L8.028 1.5a.667.667 0 0 0-.943-.943L4.5 3.14 1.915.557Z" /></svg>;
 // Linear's Direction icon: an arrow beside bars that shorten. Reversed, it flips.
-const DIRECTION = (
-  <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path fillRule="evenodd" clipRule="evenodd" d="M8.23 3.674a.75.75 0 0 1-.961 1.152l-1.77-1.475V14.25a.75.75 0 0 1-1.5 0V3.351L2.23 4.826a.75.75 0 1 1-.96-1.152l3-2.5a.75.75 0 0 1 .96 0z" /><path fillRule="evenodd" clipRule="evenodd" d="M6.999 7.25a.75.75 0 0 1 .75-.75h6.5a.75.75 0 0 1 0 1.5h-6.5a.75.75 0 0 1-.75-.75M6.999 10.25a.75.75 0 0 1 .75-.75h4.5a.75.75 0 0 1 0 1.5h-4.5a.75.75 0 0 1-.75-.75M6.999 13.25a.75.75 0 0 1 .75-.75h1.5a.75.75 0 0 1 0 1.5h-1.5a.75.75 0 0 1-.75-.75" /></svg>
+const direction = (reversed: boolean) => (
+  <svg {...stylex.props(reversed && d.reversed)} width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path fillRule="evenodd" clipRule="evenodd" d="M8.23 3.674a.75.75 0 0 1-.961 1.152l-1.77-1.475V14.25a.75.75 0 0 1-1.5 0V3.351L2.23 4.826a.75.75 0 1 1-.96-1.152l3-2.5a.75.75 0 0 1 .96 0z" /><path fillRule="evenodd" clipRule="evenodd" d="M6.999 7.25a.75.75 0 0 1 .75-.75h6.5a.75.75 0 0 1 0 1.5h-6.5a.75.75 0 0 1-.75-.75M6.999 10.25a.75.75 0 0 1 .75-.75h4.5a.75.75 0 0 1 0 1.5h-4.5a.75.75 0 0 1-.75-.75M6.999 13.25a.75.75 0 0 1 .75-.75h1.5a.75.75 0 0 1 0 1.5h-1.5a.75.75 0 0 1-.75-.75" /></svg>
 );
 
 // Linear's List and Board icons, on the two buttons at the top of Display options, copied from linear.app (19 Oct):
 // four bars, and six blocks in two columns.
 const LAYOUT_ICON: Record<string, ReactNode> = {
-  list: <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1.8c0-.28 0-.42.054-.527a.5.5 0 0 1 .219-.218C1.38 1 1.52 1 1.8 1h12.4c.28 0 .42 0 .527.054a.5.5 0 0 1 .218.219C15 1.38 15 1.52 15 1.8v.4c0 .28 0 .42-.055.527a.5.5 0 0 1-.218.219C14.62 3 14.48 3 14.2 3H1.8c-.28 0-.42 0-.527-.054a.5.5 0 0 1-.218-.219C1 2.62 1 2.48 1 2.2v-.4ZM1 13.8c0-.28 0-.42.054-.527a.5.5 0 0 1 .219-.218C1.38 13 1.52 13 1.8 13h12.4c.28 0 .42 0 .527.055a.5.5 0 0 1 .218.218c.055.107.055.247.055.527v.4c0 .28 0 .42-.055.527a.5.5 0 0 1-.218.218C14.62 15 14.48 15 14.2 15H1.8c-.28 0-.42 0-.527-.055a.5.5 0 0 1-.218-.218C1 14.62 1 14.48 1 14.2v-.4ZM1 9.8c0-.28 0-.42.054-.527a.5.5 0 0 1 .219-.218C1.38 9 1.52 9 1.8 9h12.4c.28 0 .42 0 .527.055a.5.5 0 0 1 .218.218C15 9.38 15 9.52 15 9.8v.4c0 .28 0 .42-.055.527a.5.5 0 0 1-.218.218C14.62 11 14.48 11 14.2 11H1.8c-.28 0-.42 0-.527-.055a.5.5 0 0 1-.218-.218C1 10.62 1 10.48 1 10.2v-.4ZM1 5.8c0-.28 0-.42.054-.527a.5.5 0 0 1 .219-.218C1.38 5 1.52 5 1.8 5h12.4c.28 0 .42 0 .527.054a.5.5 0 0 1 .218.219C15 5.38 15 5.52 15 5.8v.4c0 .28 0 .42-.055.527a.5.5 0 0 1-.218.218C14.62 7 14.48 7 14.2 7H1.8c-.28 0-.42 0-.527-.054a.5.5 0 0 1-.218-.219C1 6.62 1 6.48 1 6.2v-.4Z" /></svg>,
-  board: <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1 2.6c0-.56 0-.84.109-1.054a1 1 0 0 1 .437-.437C1.76 1 2.04 1 2.6 1h2.8c.56 0 .84 0 1.054.109a1 1 0 0 1 .437.437C7 1.76 7 2.04 7 2.6v.8c0 .56 0 .84-.109 1.054a1 1 0 0 1-.437.437C6.24 5 5.96 5 5.4 5H2.6c-.56 0-.84 0-1.054-.109a1 1 0 0 1-.437-.437C1 4.24 1 3.96 1 3.4v-.8ZM9 2.6c0-.56 0-.84.109-1.054a1 1 0 0 1 .437-.437C9.76 1 10.04 1 10.6 1h2.8c.56 0 .84 0 1.054.109a1 1 0 0 1 .437.437C15 1.76 15 2.04 15 2.6v.8c0 .56 0 .84-.109 1.054a1 1 0 0 1-.437.437C14.24 5 13.96 5 13.4 5h-2.8c-.56 0-.84 0-1.054-.109a1 1 0 0 1-.437-.437C9 4.24 9 3.96 9 3.4v-.8ZM1 7.6c0-.56 0-.84.109-1.054a1 1 0 0 1 .437-.437C1.76 6 2.04 6 2.6 6h2.8c.56 0 .84 0 1.054.109a1 1 0 0 1 .437.437C7 6.76 7 7.04 7 7.6v.8c0 .56 0 .84-.109 1.054a1 1 0 0 1-.437.437C6.24 10 5.96 10 5.4 10H2.6c-.56 0-.84 0-1.054-.109a1 1 0 0 1-.437-.437C1 9.24 1 8.96 1 8.4v-.8ZM9 7.6c0-.56 0-.84.109-1.054a1 1 0 0 1 .437-.437C9.76 6 10.04 6 10.6 6h2.8c.56 0 .84 0 1.054.109a1 1 0 0 1 .437.437C15 6.76 15 7.04 15 7.6v.8c0 .56 0 .84-.109 1.054a1 1 0 0 1-.437.437C14.24 10 13.96 10 13.4 10h-2.8c-.56 0-.84 0-1.054-.109a1 1 0 0 1-.437-.437C9 9.24 9 8.96 9 8.4v-.8ZM1 12.6c0-.56 0-.84.109-1.054a1 1 0 0 1 .437-.437C1.76 11 2.04 11 2.6 11h2.8c.56 0 .84 0 1.054.109a1 1 0 0 1 .437.437C7 11.76 7 12.04 7 12.6v.8c0 .56 0 .84-.109 1.054a1 1 0 0 1-.437.437C6.24 15 5.96 15 5.4 15H2.6c-.56 0-.84 0-1.054-.109a1 1 0 0 1-.437-.437C1 14.24 1 13.96 1 13.4v-.8ZM9 12.6c0-.56 0-.84.109-1.054a1 1 0 0 1 .437-.437C9.76 11 10.04 11 10.6 11h2.8c.56 0 .84 0 1.054.109a1 1 0 0 1 .437.437C15 11.76 15 12.04 15 12.6v.8c0 .56 0 .84-.109 1.054a1 1 0 0 1-.437.437C14.24 15 13.96 15 13.4 15h-2.8c-.56 0-.84 0-1.054-.109a1 1 0 0 1-.437-.437C9 14.24 9 13.96 9 13.4v-.8Z" /></svg>,
+  list: <svg {...stylex.props(d.layoutIcon)} width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1.8c0-.28 0-.42.054-.527a.5.5 0 0 1 .219-.218C1.38 1 1.52 1 1.8 1h12.4c.28 0 .42 0 .527.054a.5.5 0 0 1 .218.219C15 1.38 15 1.52 15 1.8v.4c0 .28 0 .42-.055.527a.5.5 0 0 1-.218.219C14.62 3 14.48 3 14.2 3H1.8c-.28 0-.42 0-.527-.054a.5.5 0 0 1-.218-.219C1 2.62 1 2.48 1 2.2v-.4ZM1 13.8c0-.28 0-.42.054-.527a.5.5 0 0 1 .219-.218C1.38 13 1.52 13 1.8 13h12.4c.28 0 .42 0 .527.055a.5.5 0 0 1 .218.218c.055.107.055.247.055.527v.4c0 .28 0 .42-.055.527a.5.5 0 0 1-.218.218C14.62 15 14.48 15 14.2 15H1.8c-.28 0-.42 0-.527-.055a.5.5 0 0 1-.218-.218C1 14.62 1 14.48 1 14.2v-.4ZM1 9.8c0-.28 0-.42.054-.527a.5.5 0 0 1 .219-.218C1.38 9 1.52 9 1.8 9h12.4c.28 0 .42 0 .527.055a.5.5 0 0 1 .218.218C15 9.38 15 9.52 15 9.8v.4c0 .28 0 .42-.055.527a.5.5 0 0 1-.218.218C14.62 11 14.48 11 14.2 11H1.8c-.28 0-.42 0-.527-.055a.5.5 0 0 1-.218-.218C1 10.62 1 10.48 1 10.2v-.4ZM1 5.8c0-.28 0-.42.054-.527a.5.5 0 0 1 .219-.218C1.38 5 1.52 5 1.8 5h12.4c.28 0 .42 0 .527.054a.5.5 0 0 1 .218.219C15 5.38 15 5.52 15 5.8v.4c0 .28 0 .42-.055.527a.5.5 0 0 1-.218.218C14.62 7 14.48 7 14.2 7H1.8c-.28 0-.42 0-.527-.054a.5.5 0 0 1-.218-.219C1 6.62 1 6.48 1 6.2v-.4Z" /></svg>,
+  board: <svg {...stylex.props(d.layoutIcon)} width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1 2.6c0-.56 0-.84.109-1.054a1 1 0 0 1 .437-.437C1.76 1 2.04 1 2.6 1h2.8c.56 0 .84 0 1.054.109a1 1 0 0 1 .437.437C7 1.76 7 2.04 7 2.6v.8c0 .56 0 .84-.109 1.054a1 1 0 0 1-.437.437C6.24 5 5.96 5 5.4 5H2.6c-.56 0-.84 0-1.054-.109a1 1 0 0 1-.437-.437C1 4.24 1 3.96 1 3.4v-.8ZM9 2.6c0-.56 0-.84.109-1.054a1 1 0 0 1 .437-.437C9.76 1 10.04 1 10.6 1h2.8c.56 0 .84 0 1.054.109a1 1 0 0 1 .437.437C15 1.76 15 2.04 15 2.6v.8c0 .56 0 .84-.109 1.054a1 1 0 0 1-.437.437C14.24 5 13.96 5 13.4 5h-2.8c-.56 0-.84 0-1.054-.109a1 1 0 0 1-.437-.437C9 4.24 9 3.96 9 3.4v-.8ZM1 7.6c0-.56 0-.84.109-1.054a1 1 0 0 1 .437-.437C1.76 6 2.04 6 2.6 6h2.8c.56 0 .84 0 1.054.109a1 1 0 0 1 .437.437C7 6.76 7 7.04 7 7.6v.8c0 .56 0 .84-.109 1.054a1 1 0 0 1-.437.437C6.24 10 5.96 10 5.4 10H2.6c-.56 0-.84 0-1.054-.109a1 1 0 0 1-.437-.437C1 9.24 1 8.96 1 8.4v-.8ZM9 7.6c0-.56 0-.84.109-1.054a1 1 0 0 1 .437-.437C9.76 6 10.04 6 10.6 6h2.8c.56 0 .84 0 1.054.109a1 1 0 0 1 .437.437C15 6.76 15 7.04 15 7.6v.8c0 .56 0 .84-.109 1.054a1 1 0 0 1-.437.437C14.24 10 13.96 10 13.4 10h-2.8c-.56 0-.84 0-1.054-.109a1 1 0 0 1-.437-.437C9 9.24 9 8.96 9 8.4v-.8ZM1 12.6c0-.56 0-.84.109-1.054a1 1 0 0 1 .437-.437C1.76 11 2.04 11 2.6 11h2.8c.56 0 .84 0 1.054.109a1 1 0 0 1 .437.437C7 11.76 7 12.04 7 12.6v.8c0 .56 0 .84-.109 1.054a1 1 0 0 1-.437.437C6.24 15 5.96 15 5.4 15H2.6c-.56 0-.84 0-1.054-.109a1 1 0 0 1-.437-.437C1 14.24 1 13.96 1 13.4v-.8ZM9 12.6c0-.56 0-.84.109-1.054a1 1 0 0 1 .437-.437C9.76 11 10.04 11 10.6 11h2.8c.56 0 .84 0 1.054.109a1 1 0 0 1 .437.437C15 11.76 15 12.04 15 12.6v.8c0 .56 0 .84-.109 1.054a1 1 0 0 1-.437.437C14.24 15 13.96 15 13.4 15h-2.8c-.56 0-.84 0-1.054-.109a1 1 0 0 1-.437-.437C9 14.24 9 13.96 9 13.4v-.8Z" /></svg>,
 };
 
 export const DisplayPanel = observer(function DisplayPanel({ view }: { view: ViewData }) {
@@ -250,41 +377,41 @@ export const DisplayPanel = observer(function DisplayPanel({ view }: { view: Vie
     document.addEventListener("mousedown", onDown, true);
     return () => document.removeEventListener("mousedown", onDown, true);
   }, []);
-  const row = (d: ViewData["display"][number]) => (
-    <div className="dp-row" key={d.key}><span>{d.label}</span>
-      {d.key === "order" && view.reversible && (
-        <button className={`dp-dir${view.reverse ? " reversed" : ""}`} type="button" title={view.reverse ? "Reversed" : "Reverse the order"}
-          onClick={() => setView({ reverse: !view.reverse })}>{DIRECTION}</button>
+  const row = (o: ViewData["display"][number]) => (
+    <div {...stylex.props(d.row)} key={o.key}><span {...stylex.props(d.label)}>{o.label}</span>
+      {o.key === "order" && view.reversible && (
+        <button {...stylex.props(d.dir)} type="button" title={view.reverse ? "Reversed" : "Reverse the order"}
+          onClick={() => setView({ reverse: !view.reverse })}>{direction(view.reverse)}</button>
       )}
-      <button className="dp-select" type="button" data-key={d.key} onClick={(e) => {
+      <button {...stylex.props(d.select)} type="button" data-key={o.key} onClick={(e) => {
         if (toggled(e.currentTarget)) return; // a click on the open one closes it
-        openMenu({ anchor: e.currentTarget, className: "options", items: () => Object.entries(d.options).map(([value, name]) => ({
-          label: name, current: value === view[d.key], run: () => setView({ [d.key]: value }),
+        openMenu({ anchor: e.currentTarget, className: "options", items: () => Object.entries(o.options).map(([value, name]) => ({
+          label: name, current: value === view[o.key], run: () => setView({ [o.key]: value }),
         })) });
-      }}>{d.options[view[d.key] as string]}{SELECT_CHEV}</button>
+      }}>{o.options[view[o.key] as string]}{SELECT_CHEV}</button>
     </div>
   );
-  const layout = view.display.find((d) => d.key === "layout");
-  const first = view.display.filter((d) => d.key === "group" || d.key === "order"), rest = view.display.filter((d) => !first.includes(d) && d !== layout);
+  const layout = view.display.find((o) => o.key === "layout");
+  const first = view.display.filter((o) => o.key === "group" || o.key === "order"), rest = view.display.filter((o) => !first.includes(o) && o !== layout);
   return (
-    <div ref={el} className="display-panel" role="dialog" aria-label="Display options">
+    <div ref={el} {...stylex.props(d.panel)} role="dialog" aria-label="Display options">
       {layout && (
-        <div className="dp-layout" role="radiogroup" aria-label="Layout">
+        <div {...stylex.props(d.layout)} role="radiogroup" aria-label="Layout">
           {Object.entries(layout.options).map(([value, name]) => (
-            <button key={value} type="button" role="radio" aria-checked={view.layout === value} className={view.layout === value ? "on" : ""}
+            <button key={value} type="button" role="radio" aria-checked={view.layout === value} {...stylex.props(d.pick, view.layout === value && d.picked)}
               title={`${name}  Ctrl B`} onClick={() => setView({ layout: value })}>{LAYOUT_ICON[value]}{name}</button>
           ))}
         </div>
       )}
       {first.map(row)}
-      {(rest.length > 0 || view.switches.length > 0) && <hr />}
+      {(rest.length > 0 || view.switches.length > 0) && <hr {...stylex.props(d.rule)} />}
       {rest.map(row)}
-      {view.switches.map((s) => (
-        <label className="dp-row switch" key={s.key}><span>{s.label}</span>
-          <input type="checkbox" role="switch" data-key={s.key} checked={view[s.key] === true} onChange={(e) => setView({ [s.key]: e.target.checked })} />
+      {view.switches.map((w) => (
+        <label {...stylex.props(d.row, d.switchRow)} key={w.key}><span {...stylex.props(d.label)}>{w.label}</span>
+          <Switch small data-key={w.key} on={view[w.key] === true} change={(on) => setView({ [w.key]: on })} />
         </label>
       ))}
-      <footer><button className="dp-reset" type="button" onClick={() => setView({ ...view.defaults, reverse: false, ...Object.fromEntries(view.switches.map((s) => [s.key, false])) })}>Reset</button></footer>
+      <footer {...stylex.props(d.foot)}><button {...stylex.props(d.reset)} type="button" onClick={() => setView({ ...view.defaults, reverse: false, ...Object.fromEntries(view.switches.map((w) => [w.key, false])) })}>Reset</button></footer>
     </div>
   );
 });

@@ -9,7 +9,7 @@
     "controls": 1
   },
   "frame/Creator.tsx": {
-    "controls": 3
+    "controls": 2
   },
   "frame/KeysPanel.tsx": {
     "controls": 3
@@ -33,10 +33,10 @@
     "controls": 16
   },
   "lists/ChatsPage.tsx": {
-    "controls": 3
+    "controls": 2
   },
   "lists/parts.tsx": {
-    "controls": 14
+    "controls": 11
   },
   "search/SearchBox.tsx": {
     "controls": 6
@@ -69,14 +69,14 @@
     "controls": 5
   },
   "settings/SettingsPage.tsx": {
-    "controls": 4
+    "controls": 3
   },
   "styles/desk.css": {
-    "rules": 710,
-    "values": 32
+    "rules": 677,
+    "values": 26
   },
   "styles/dock.css": {
-    "rules": 569,
+    "rules": 568,
     "values": 35
   },
   "styles/editor.css": {

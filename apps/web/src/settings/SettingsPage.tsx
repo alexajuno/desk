@@ -15,10 +15,11 @@ import { Bar, BarTitle, Scroll } from "../ui/Page";
 import { look, PALETTES, patchSettings, setPalette, setTheme, THEMES } from "./choices";
 import { useEditorKeys } from "../issues/IssueView";
 import { ui } from "../store/ui";
-import { join } from "../ui/Button";
 import { GLYPH } from "../ui/icons";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
+import { Switch as Toggle } from "../ui/Switch";
+import { space } from "../ui/tokens.stylex";
 
 interface Settings {
   sub_issue_auto_close: boolean;
@@ -107,17 +108,10 @@ export function Row({ id, title = SETTING.get(id)?.title ?? id, about = SETTING.
 
 // Linear's switch: a 30x20 checkbox drawn as a pill, its knob a 14px circle.
 export function Switch({ id, on, change, disabled }: { id: string; on: boolean; change: (on: boolean) => void; disabled?: boolean }) {
-  const p = stylex.props(styles.switch);
-  return <input id={id} className={join("switch", p.className)} style={p.style} type="checkbox" role="switch" checked={on} disabled={disabled}
-    onChange={(e) => change(e.target.checked)} />;
+  return <Toggle id={id} on={on} change={change} disabled={disabled} xstyle={inRow.switch} />;
 }
 
-const styles = stylex.create({
-  switch: {
-    cursor: { default: null, ":disabled": "default" },
-    opacity: { default: null, ":disabled": 0.5 },
-  },
-});
+const inRow = stylex.create({ switch: { marginRight: space["--space-6"] } });
 
 // Linear's text field in a row, which saves what was typed when it loses focus or on Enter, and puts back what it held on
 // Escape, or when the save says false. clean shapes the text as it is typed, such as an identifier's lowercase; the

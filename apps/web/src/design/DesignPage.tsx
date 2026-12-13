@@ -9,11 +9,14 @@ import { IconButton } from "../ui/IconButton";
 import { Toggle } from "../ui/Toggle";
 import { LiveDot, SessionDots } from "../ui/LiveDot";
 import { Bar, BarTitle, Scroll } from "../ui/Page";
+import { Switch, SwitchLabel } from "../ui/Switch";
 import {
   BELL, BELL_OFF, CHATS_ICON, CHEVRON, EXTENSIONS_ICON, FRONT_DOOR_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring,
   StateIcon, TICK, TRIANGLE, githubMark, jiraMark, prGlyph, slackMark,
 } from "../ui/icons";
 import { color, motion, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
+import { ViewButton } from "../ui/ViewButton";
+import { ViewDot } from "../ui/ViewDot";
 
 const names = (group: object) => Object.keys(group).filter((k) => k.startsWith("--"));
 const valueOf = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -127,6 +130,22 @@ export const DesignPage = observer(function DesignPage() {
               <Asset name="SessionDots 3"><SessionDots dots={[{ key: "a", state: "asks", hang: 0 }, { key: "b", state: "replied", hang: 1 }, { key: "c", state: "working", hang: 0 }]} /></Asset>
             </div>
           </Section>
+          <Section title="Switch">
+            <div {...stylex.props(s.row)}>
+              <Asset name="off"><Toggle /></Asset>
+              <Asset name="on"><Toggle on /></Asset>
+              <Asset name="small"><Toggle small /></Asset>
+              <Asset name="small on"><Toggle small on /></Asset>
+              <Asset name="SwitchLabel"><Toggle small label="Create more" /></Asset>
+            </div>
+          </Section>
+          <Section title="ViewButton">
+            <div {...stylex.props(s.row)}>
+              <Asset name="ViewButton"><ViewButton hook="design-view" title="New chat" onClick={() => {}}>{GLYPH.plus}</ViewButton></Asset>
+              <Asset name="ViewDot"><ViewButton hook="design-view" title="Display options" onClick={() => {}}>{GLYPH.pencil}<ViewDot /></ViewButton></Asset>
+              <Asset name="ViewDot inline"><span>Jump to latest<ViewDot inline /></span></Asset>
+            </div>
+          </Section>
           <Section title="Bar">
             <Bar crumb={<BarTitle>Issues</BarTitle>} tools={<IconButton type="button" round label="Display options" icon={GLYPH.pencil} />} />
             <Bar crumb={<BarTitle page>Settings</BarTitle>} />
@@ -140,6 +159,12 @@ export const DesignPage = observer(function DesignPage() {
 function ToggleDemo() {
   const [mode, setMode] = useState<"code" | "chat">("code");
   return <Toggle options={[{ value: "code", label: "Code", icon: GLYPH.code }, { value: "chat", label: "Chat", icon: GLYPH.chatLine }]} value={mode} onChange={setMode} />;
+}
+
+function Toggle({ on: start = false, small, label }: { on?: boolean; small?: boolean; label?: string }) {
+  const [on, set] = useState(start);
+  const box = <Switch small={small} on={on} change={set} aria-label={label ?? "Switch"} />;
+  return label ? <SwitchLabel>{box}{label}</SwitchLabel> : box;
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
