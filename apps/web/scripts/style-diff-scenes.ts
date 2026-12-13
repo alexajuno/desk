@@ -149,6 +149,6 @@ export const SCENES: Scene[] = [
   { name: "chat-step-open", path: "/sessions/{mate}", steps: [...TOP, ["click", ".convo button:has-text('used')"], ["click", ".convo button:has-text('used') + div button"]] },
   { name: "chat-changes", path: "/issue/{issue}", steps: [["click", "button[role=tab][title^=Changes]"], ["wait", "600"]] },
   { name: "chat-comment", path: "/issue/{issue}", steps: [["click", "button[role=tab][title^=Changes]"], ["wait", "600"], ["click", "[data-place] tr[data-key] > td:first-child >> visible=true"], ["wait", "300"]] },
-  { name: "chat-left", path: "/issue/{issue}", steps: [["click", "nav.tabs a[href='/issues']"], ["wait", "400"]], widths: ["phone"] },
+  { name: "chat-left", path: "/issue/{issue}", steps: [["click", "a[href='/issues'] >> visible=true"], ["wait", "400"]], widths: ["phone"] },
   { name: "chat-issue-tab", path: "/issue/{issue}", steps: [["click", "button[role=tab][title^=Issue]"], ["wait", "300"]] },
 ];
