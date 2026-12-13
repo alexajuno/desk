@@ -32,16 +32,7 @@
   .tabs .count { position: absolute; top: 5px; left: calc(50% + 6px); box-sizing: border-box; min-width: 16px; height: 16px; padding: 0 4px;
                  border-radius: var(--radius-pill); background: var(--accent); font: var(--weight-medium) 10px/16px var(--font); color: var(--on-accent); }
 
-  /* A menu's rows are tall enough for a finger. */
-  .menu:not(.command) li:not(.heading, .divider) { height: 40px; }
   .context-usage { display: block; margin-top: 4px !important; border-top: 0.5px solid var(--border-pop); }
-  .menu .context-usage li { cursor: default; }
-
-  /* The search spans the screen under its top, its list kept above the keyboard; a row drops the line that matched,
-     which left the title no room. */
-  .menu.command.search { top: 8px; width: calc(100vw - 16px); max-width: none; }
-  .menu.command.search ul { max-height: calc(100dvh - var(--floor) - 140px); }
-  .menu.command.search li .m { display: none; }
 
   .corner { left: 8px; right: 8px; bottom: calc(var(--floor) + 8px); display: flex; justify-content: center; pointer-events: none; }
   .corner > * { pointer-events: auto; }

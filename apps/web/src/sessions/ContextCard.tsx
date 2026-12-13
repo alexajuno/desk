@@ -1,7 +1,10 @@
+import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useState } from "react";
 import { extensions, statuses } from "../store/extensions";
-import { openMenu, toggled } from "../ui/menu";
+import { media } from "../ui/media.stylex";
+import { MenuList, MenuName, MenuRow, openMenu, toggled } from "../ui/menu";
+import { color, space } from "../ui/tokens.stylex";
 import type { LiveSession } from "./live";
 import { tokens } from "./models";
 
@@ -28,23 +31,35 @@ const Card = observer(function Card({ s }: { s: LiveSession }) {
         {!!c.buffer && <span className="context-buffer" style={{ width: share(c.buffer) }} title={`Compacts at ${tokens(c.max - c.buffer)}`} />}
       </div>
       {parts.length > 0 && (
-        <ul className="context-legend">
+        <MenuList className="context-legend">
           {parts.map((p) => (
-            <li key={p.name} onMouseEnter={() => setLit(p.name)} onMouseLeave={() => setLit(null)}>
-              <span className="name" title={p.name}>{p.name}</span>
+            <MenuRow key={p.name} xstyle={styles.legend} onMouseEnter={() => setLit(p.name)} onMouseLeave={() => setLit(null)}>
+              <MenuName title={p.name}>{p.name}</MenuName>
               <span className="context-tokens">{tokens(p.tokens)}</span>
-            </li>
+            </MenuRow>
           ))}
-        </ul>
+        </MenuList>
       )}
-      <ul className="context-usage">
+      <MenuList className="context-usage">
         {extensions.bar.map((i) => (
-          <li key={i.id}>
-            <span className="name">{i.name}</span>
+          <MenuRow key={i.id} xstyle={styles.usage}>
+            <MenuName>{i.name}</MenuName>
             {statuses(i.text).map((t, n) => <span key={n} className="context-tokens">{t.replace(/\$\([\w-]+\)/g, "").replace(/\s+/g, " ").trim()}</span>)}
-          </li>
+          </MenuRow>
         ))}
-      </ul>
+      </MenuList>
     </>
   );
+});
+
+const styles = stylex.create({
+  legend: {
+    gap: space["--space-6"],
+    minWidth: 0,
+    height: { default: 28, [media.phone]: 40 },
+    color: color["--text-2"],
+    backgroundColor: { default: null, ":hover": color["--bg-pop-on"] },
+    cursor: "default",
+  },
+  usage: { cursor: { default: "pointer", [media.phone]: "default" } },
 });

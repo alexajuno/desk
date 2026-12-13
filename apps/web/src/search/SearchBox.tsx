@@ -10,9 +10,10 @@
 // takes it, Enter takes a value, the arrows move in it, Esc closes it. The chips and the words go to the server as one
 // search, which reads the filters itself. A chat's title is found here, on each key, and what the server finds besides
 // joins below it, never moving the row in focus (chats.ts).
+import * as stylex from "@stylexjs/stylex";
 import { action, makeObservable, observable } from "mobx";
 import { observer } from "mobx-react-lite";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { cloneElement, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { go } from "../app/nav";
 import type { IssueRow } from "../lib/desk";
@@ -22,7 +23,10 @@ import { openSession } from "../sessions/Dock";
 import { pickSetting } from "../settings/choices";
 import { issues } from "../store/issues";
 import { GLYPH, Ring, StateIcon } from "../ui/icons";
-import { closeMenu } from "../ui/menu";
+import { closeMenu, MenuBox, MenuEmpty, MenuFoot, MenuFootButton, MenuHeading, menuFootKbd, menuKbd, MenuList, menus, MenuRow, overCreator } from "../ui/menu";
+import { media } from "../ui/media.stylex";
+import { sx } from "../ui/sx";
+import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
 import { catchKeys, takeCaught } from "./catcher";
 import { catalog, findChats } from "./chats";
 import { picks } from "./picks";
@@ -217,9 +221,11 @@ class Search {
     catchKeys(); // what is typed before the box draws (catcher.tsx)
     this.start = { query: query ?? "", subject };
     this.open = true;
+    menus.raise(true);
   }
   hide() {
     this.open = false;
+    menus.raise(false);
   }
 }
 export const search = new Search();
@@ -277,8 +283,15 @@ function where(h: Hit): string {
 
 const many = (n: number) => n.toLocaleString("en-US");
 
+const iconAt16 = (icon: ReactNode) => {
+  if (!isValidElement(icon)) return icon;
+  if (icon.type === "svg") return cloneElement(icon as ReactElement<{ width?: number; height?: number }>, { width: 16, height: 16 });
+  if (icon.type === StateIcon) return cloneElement(icon as ReactElement<{ size?: number }>, { size: 16 });
+  return icon;
+};
+
 // An action's keys, as Linear's command menu draws them: each in its box, and "then" between two pressed in turn.
-const keysOf = (hint: string) => hint.split(" ").map((k, i) => (k === "then" ? <span key={i} className="then">then</span> : <kbd key={i}>{k}</kbd>));
+const keysOf = (hint: string) => hint.split(" ").map((k, i) => (k === "then" ? <span key={i} {...stylex.props(st.then)}>then</span> : <kbd key={i} {...menuKbd()}>{k}</kbd>));
 
 const SearchView = observer(function SearchView() {
   const start = search.start;
@@ -485,7 +498,7 @@ const SearchView = observer(function SearchView() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useLayoutEffect(() => {
-    el.current?.querySelector("li.on")?.scrollIntoView({ block: "nearest" });
+    el.current?.querySelector("li[data-on]")?.scrollIntoView({ block: "nearest" });
   }, [focused?.key]);
   // A subject let go starts the list at its top.
   useLayoutEffect(() => {
@@ -501,7 +514,7 @@ const SearchView = observer(function SearchView() {
       const x = r.left + pad + widthOf(query.slice(0, menu.start), box) - box.scrollLeft - 14;
       list.style.left = `${Math.max(8, Math.min(x, innerWidth - list.offsetWidth - 8))}px`;
       list.style.top = `${r.bottom + 8}px`;
-      list.querySelector(".at-row.on")?.scrollIntoView({ block: "nearest" });
+      list.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest" });
     }
     if (after) {
       after.style.left = `${box.offsetLeft + pad + widthOf(query, box)}px`;
@@ -511,19 +524,19 @@ const SearchView = observer(function SearchView() {
   });
 
   const row = (h: Hit) => (
-    <li key={h.key} className={[h.kind === "action" && "action", h === focused && "on"].filter(Boolean).join(" ") || undefined}
+    <MenuRow key={h.key} on={h === focused} data-on={h === focused || undefined}
       onMouseMove={() => { if (h !== focused) setAt(h.key); }} onMouseDown={(e) => { if (e.button === 0) openHit(h, rows.indexOf(h)); }}>
-      <span className="ic">{icon(h)}</span>
-      {h.act ? <span className="t">{h.title}</span> : <span className="t" dangerouslySetInnerHTML={{ __html: h.title }} />}
-      {h.snippet && <span className="m" dangerouslySetInnerHTML={{ __html: h.snippet }} />}
-      {h.act ? h.act.hint && <span className="keys">{keysOf(h.act.hint)}</span> : <span className="w">{where(h)}</span>}
-    </li>
+      <span {...stylex.props(st.ic, h.kind === "action" && h !== focused && st.actionIc)}>{icon(h)}</span>
+      {h.act ? <span {...stylex.props(st.title)}>{h.title}</span> : <span {...stylex.props(st.title)} dangerouslySetInnerHTML={{ __html: h.title }} />}
+      {h.snippet && <span {...stylex.props(st.match)} dangerouslySetInnerHTML={{ __html: h.snippet }} />}
+      {h.act ? h.act.hint && <span {...stylex.props(st.keys)}>{keysOf(h.act.hint)}</span> : <span {...stylex.props(st.where)}>{where(h)}</span>}
+    </MenuRow>
   );
   const list: ReactNode[] = sections.flatMap((s) => [
-    s.heading && <li key={`h-${s.key}`} className="heading">{s.heading}{s.count && <span className="all">{s.count}</span>}</li>,
+    s.heading && <MenuHeading key={`h-${s.key}`} xstyle={st.heading}>{s.heading}{s.count && <span {...stylex.props(st.all)}>{s.count}</span>}</MenuHeading>,
     ...s.hits.map(row),
   ]);
-  if (!rows.length && (commands || groups)) list.push(<li key="empty" className="empty">{!commands && !answered ? "Searching…" : filtered ? "No results with these filters" : "No results"}</li>);
+  if (!rows.length && (commands || groups)) list.push(<MenuEmpty key="empty">{!commands && !answered ? "Searching…" : filtered ? "No results with these filters" : "No results"}</MenuEmpty>);
 
   // A chip is red in a kind that has no such field, which searches it as words (step 1.3): Issues have no status.
   const kindName = KINDS.find((k) => k.kind === tab)?.name;
@@ -544,50 +557,237 @@ const SearchView = observer(function SearchView() {
   };
 
   return (
-    <div ref={el} className="menu command search" role="dialog" aria-label="Search" onMouseDown={(e) => { if (e.target !== input.current) e.preventDefault(); }}>
+    <MenuBox ref={el} command className="search" xstyle={[st.box, overCreator()]} role="dialog" aria-label="Search"
+      onMouseDown={(e) => { if (e.target !== input.current) e.preventDefault(); }}>
       {subject && (
-        <div className="s-subject" title="Backspace lets it go">
-          {subject.kind === "issue" ? <StateIcon state={issues.bySlug.get(subject.slug)?.state ?? "backlog"} /> : <Ring />}
-          <span>{subject.title}</span>
+        <div {...stylex.props(st.subject)} title="Backspace lets it go">
+          {subject.kind === "issue" ? <StateIcon state={issues.bySlug.get(subject.slug)?.state ?? "backlog"} size={12} /> : <Ring size={12} />}
+          <span {...stylex.props(st.subjectTitle)}>{subject.title}</span>
         </div>
       )}
-      <div className="s-head">
-        <span className="s-icon">{GLYPH.search}</span>
-        <div className="s-bar" onMouseDown={(e) => { if (e.target === e.currentTarget) input.current?.focus(); }}>
+      <div {...stylex.props(st.head)}>
+        <span {...stylex.props(st.glass)}>{GLYPH.search}</span>
+        <div {...sx("s-bar", st.bar)} onMouseDown={(e) => { if (e.target === e.currentTarget) input.current?.focus(); }}>
           {chips.map(chip)}
-          <input ref={input} className="s-input" type="text" placeholder={chips.length ? "" : "Type a command or search…"} autoComplete="off" spellCheck={false}
+          <input ref={input} {...stylex.props(st.input)} type="text" placeholder={chips.length ? "" : "Type a command or search…"} autoComplete="off" spellCheck={false}
             value={query} onChange={(e) => { setQuery(e.target.value); setShut(""); track(); }} onSelect={track}
             onCompositionStart={() => { state.current.composing = true; }}
             onCompositionEnd={() => { state.current.composing = false; }} />
-          {rest && <span ref={ghost} className="s-ghost" aria-hidden="true">{rest}</span>}
+          {rest && <span ref={ghost} {...stylex.props(st.ghost)} aria-hidden="true">{rest}</span>}
         </div>
       </div>
-      <ul>{list}</ul>
-      <div className="menu-foot">
-        <button type="button" onClick={() => { if (focused) openHit(focused, rows.indexOf(focused)); }}><kbd>↵</kbd>Open</button>
+      <MenuList xstyle={st.list}>{list}</MenuList>
+      <MenuFoot xstyle={st.foot}>
+        <MenuFootButton onClick={() => { if (focused) openHit(focused, rows.indexOf(focused)); }}><kbd {...menuFootKbd()}>↵</kbd>Open</MenuFootButton>
         {!commands && !chips.length && (
-          <button type="button" onClick={() => { retype(`>${query}`, query.length + 1); input.current?.focus(); }}><kbd>&gt;</kbd>Commands</button>
+          <MenuFootButton onClick={() => { retype(`>${query}`, query.length + 1); input.current?.focus(); }}><kbd {...menuFootKbd()}>&gt;</kbd>Commands</MenuFootButton>
         )}
-      </div>
+      </MenuFoot>
       {menu && createPortal(
-        <div ref={menuEl} className="at-menu s-menu" role="listbox" aria-label={menu.heading} onMouseDown={(e) => e.preventDefault()}>
-          <div className="at-heading">{menu.heading}</div>
+        <div ref={menuEl} {...stylex.props(st.offers)} role="listbox" aria-label={menu.heading} onMouseDown={(e) => e.preventDefault()}>
+          <div {...stylex.props(st.offersHeading)}>{menu.heading}</div>
           {menu.offers.map((o, i) => (
-            <div key={o.take} role="option" aria-selected={i === litAt} className={`at-row${o.value ? "" : " field"}${i === litAt ? " on" : ""}`}
+            <div key={o.take} role="option" aria-selected={i === litAt} {...stylex.props(st.offer, i === litAt && st.offerOn)}
               onMouseMove={() => { if (i !== litAt) setLit({ at: word, i }); }} onMouseDown={(e) => { if (e.button === 0) takeOffer(i); }}>
-              {o.value && <span className="ic">{o.icon}</span>}
-              <span className="n">{o.name}</span>
-              {o.label && <span className="label">{o.label}</span>}
+              {o.value && <span {...stylex.props(st.offerIc)}>{iconAt16(o.icon)}</span>}
+              <span {...stylex.props(st.offerName, !o.value && st.fieldName)}>{o.name}</span>
+              {o.label && <span {...stylex.props(st.offerLabel, !o.value && st.fieldLabel)}>{o.label}</span>}
             </div>
           ))}
         </div>,
         document.body,
       )}
-    </div>
+    </MenuBox>
   );
 });
 
 export const SearchHost = observer(function SearchHost() {
   useEffect(() => { void catalog.load(); void picks.load(); }, []); // so that the first / finds its chats at once
   return search.open ? createPortal(<SearchView />, document.body) : null;
+});
+
+const st = stylex.create({
+  box: {
+    display: "flex",
+    flexDirection: "column",
+    top: { default: "13vh", [media.phone]: 8 },
+    width: { default: 720, [media.phone]: "calc(100vw - 16px)" },
+    maxWidth: { default: "calc(100vw - 32px)", [media.phone]: "none" },
+  },
+  subject: {
+    display: "inline-flex",
+    alignSelf: "flex-start",
+    alignItems: "center",
+    gap: space["--space-6"],
+    boxSizing: "border-box",
+    maxWidth: "calc(100% - 24px)",
+    height: 22,
+    marginTop: space["--space-12"],
+    marginInline: space["--space-12"],
+    marginBottom: 0,
+    paddingBlock: 0,
+    paddingInline: space["--space-8"],
+    borderRadius: radius["--radius-control"],
+    backgroundColor: color["--bg-cmd-on"],
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontWeight: type["--weight-medium"],
+    lineHeight: "normal",
+    color: color["--text-tip"],
+  },
+  subjectTitle: { overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" },
+  head: {
+    display: "flex",
+    alignItems: "flex-start",
+    gap: space["--space-8"],
+    paddingTop: space["--space-6"],
+    paddingInline: 18,
+    paddingBottom: 0,
+  },
+  glass: { flex: "none", display: "flex", marginTop: space["--space-12"], color: color["--text-tip"] },
+  bar: {
+    position: "relative",
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: "0%",
+    minWidth: 0,
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    rowGap: space["--space-4"],
+    columnGap: space["--space-6"],
+    boxSizing: "border-box",
+    minHeight: 40,
+    paddingBlock: space["--space-8"],
+    paddingInline: 0,
+    cursor: "text",
+  },
+  input: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 80,
+    minWidth: 80,
+    height: 24,
+    paddingTop: 0,
+    paddingRight: 0,
+    paddingBottom: 0,
+    paddingLeft: space["--space-2"],
+    borderWidth: 0,
+    borderStyle: "none",
+    borderColor: { default: "currentcolor", ":focus": color["--accent"] },
+    borderRadius: 0,
+    backgroundColor: "transparent",
+    backgroundPosition: "0 0",
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-sm"],
+    fontWeight: 400,
+    lineHeight: "normal",
+    color: color["--text-tip"],
+    "::placeholder": { color: color["--text-cmd-hint"] },
+  },
+  ghost: {
+    position: "absolute",
+    height: 24,
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-sm"],
+    fontWeight: 400,
+    lineHeight: "24px",
+    whiteSpace: "pre",
+    color: color["--text-cmd-hint"],
+    pointerEvents: "none",
+  },
+  list: {
+    maxHeight: { default: "min(560px, calc(87vh - 140px))", [media.phone]: "calc(100dvh - var(--floor) - 140px)" },
+    margin: 0,
+  },
+  heading: { display: "flex", justifyContent: "space-between" },
+  all: { fontWeight: type["--weight-regular"], color: color["--text-cmd-hint"] },
+  ic: { flex: "none", display: "grid", placeItems: "center", width: 16, height: 16 },
+  actionIc: { color: color["--text-tip-key"] },
+  title: { flex: "0 1 auto", minWidth: 0, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" },
+  match: {
+    display: { default: null, [media.phone]: "none" },
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
+    minWidth: 40,
+    overflow: "hidden",
+    whiteSpace: "nowrap",
+    textOverflow: "ellipsis",
+    color: color["--text-tip-key"],
+  },
+  where: {
+    flex: "none",
+    marginLeft: "auto",
+    paddingLeft: space["--space-12"],
+    fontSize: type["--font-size-xs"],
+    whiteSpace: "nowrap",
+    color: color["--text-tip-key"],
+  },
+  keys: { display: "flex", alignItems: "center", gap: 3, marginLeft: "auto", paddingLeft: space["--space-12"] },
+  then: { paddingBlock: 0, paddingInline: 3, fontSize: type["--font-size-xs"], color: color["--text-tip-key"] },
+  foot: { gap: space["--space-2"] },
+  offers: {
+    position: "fixed",
+    zIndex: 31,
+    boxSizing: "border-box",
+    width: 350,
+    maxHeight: "min(420px, calc(100vh - 200px))",
+    overflowY: "auto",
+    paddingBlock: space["--space-4"],
+    paddingInline: 0,
+    borderWidth: "0.5px",
+    borderStyle: "solid",
+    borderColor: color["--border-tip"],
+    borderRadius: radius["--radius-card"],
+    backgroundColor: color["--bg-tip"],
+    boxShadow: shadow["--shadow-keys"],
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-sm"],
+    fontWeight: type["--weight-regular"],
+    lineHeight: "normal",
+    color: color["--text-cmd-on"],
+    scrollbarWidth: "thin",
+    scrollbarColor: "var(--scrollbar) transparent",
+  },
+  offersHeading: {
+    display: "flex",
+    alignItems: "center",
+    boxSizing: "border-box",
+    height: 28,
+    paddingTop: 0,
+    paddingInline: 14,
+    paddingBottom: space["--space-2"],
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontWeight: type["--weight-medium"],
+    lineHeight: "normal",
+    color: color["--text-tip-key"],
+  },
+  offer: {
+    display: "flex",
+    alignItems: "center",
+    gap: space["--space-12"],
+    height: 34,
+    marginBlock: 0,
+    marginInline: space["--space-4"],
+    paddingBlock: 0,
+    paddingInline: space["--space-10"],
+    borderRadius: radius["--radius-control"],
+    cursor: "pointer",
+  },
+  offerOn: { backgroundColor: color["--bg-cmd-on"] },
+  offerIc: { flex: "none", display: "grid", placeItems: "center", width: 16, height: 16 },
+  offerName: { flex: "0 1 auto", minWidth: 0, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" },
+  fieldName: { flex: "none" },
+  offerLabel: {
+    flex: "0 100 auto",
+    minWidth: 0,
+    marginLeft: -4,
+    overflow: "hidden",
+    whiteSpace: "nowrap",
+    textOverflow: "ellipsis",
+    color: color["--text-tip-key"],
+  },
+  fieldLabel: { marginLeft: "auto", paddingLeft: space["--space-12"], fontSize: type["--font-size-xs"] },
 });

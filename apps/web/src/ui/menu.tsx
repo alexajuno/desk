@@ -8,12 +8,20 @@
 // no filter: a list of actions, picked by arrows, Enter, or a row's own key.
 // Keys are read on the window in the capture phase, before any other handler, and Escape's keyup closes the menu
 // too, in case its keydown never arrived.
-import { action, makeObservable, observableRef } from "mobx";
+import * as stylex from "@stylexjs/stylex";
+import { action, makeObservable, observable, observableRef } from "mobx";
 import { observer } from "mobx-react-lite";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  cloneElement, createContext, isValidElement, useContext, useEffect, useLayoutEffect, useRef, useState,
+  type ButtonHTMLAttributes, type HTMLAttributes, type LiHTMLAttributes, type ReactElement, type ReactNode, type Ref, type RefObject,
+} from "react";
 import { createPortal } from "react-dom";
 import { keyOf } from "../lib/keys";
+import { ui } from "../store/ui";
 import { CHEVRON, TICK } from "./icons";
+import { media } from "./media.stylex";
+import { cls, join, sx } from "./sx";
+import { color, radius, shadow, space, type } from "./tokens.stylex";
 
 export interface MenuItem {
   label: string;
@@ -78,10 +86,15 @@ class Menus {
   current: (MenuOptions & { id: number }) | null = null;
   // A mousedown outside closes the menu; the click that follows on the same button must not reopen it.
   justClosed: Element | null = null;
+  overSearch = false;
   private count = 0;
 
   constructor() {
-    makeObservable(this, { current: observableRef, open: action, close: action });
+    makeObservable(this, { current: observableRef, overSearch: observable, open: action, close: action, raise: action });
+  }
+
+  raise(overSearch: boolean) {
+    this.overSearch = overSearch;
   }
 
   open(o: MenuOptions) {
@@ -232,53 +245,55 @@ function MenuView({ o }: { o: MenuOptions }) {
     if (el.current && !o.center) place(el.current, o); // the command menu's CSS places it
   }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
   usePlacedOnResize(el, o);
+  useOpenBox(el);
 
   useLayoutEffect(() => {
-    el.current?.querySelector("li.on")?.scrollIntoView({ block: "nearest" });
+    el.current?.querySelector(`li[data-i="${at}"]`)?.scrollIntoView({ block: "nearest" });
   }, [at]);
 
+  const command = isCommand(o);
   const rows: ReactNode[] = [];
   let group: number | undefined;
   (shown ?? []).forEach((item, i) => {
     const opens = !i || item.group !== group;
-    if (opens && item.heading) rows.push(<li key={`h${i}`} className="heading" role="presentation">{item.heading}</li>);
-    else if (opens && i) rows.push(<li key={`d${i}`} className="divider" role="separator" />);
+    if (opens && item.heading) rows.push(<MenuHeading key={`h${i}`}>{item.heading}</MenuHeading>);
+    else if (opens && i) rows.push(<MenuDivider key={`d${i}`} />);
     group = item.group;
     rows.push(
-      <li key={i} className={`${i === at ? "on" : ""}${item.current ? " current" : ""}`} data-i={i} style={item.sub ? { height: 44 } : undefined}>
-        {item.toggle && (
-          <span className={`check${item.checked ? " checked" : ""}`} role="checkbox" aria-checked={!!item.checked}>{item.checked ? TICK : null}</span>
-        )}
-        {item.icon}
-        <span className="name">{marked(item.label, item.marks)}{item.sub && <small>{marked(item.sub, item.subMarks)}</small>}</span>
-        {item.current && TICK}
-        {item.hint !== undefined && <span className="shortcut">{item.hint}</span>}
-        {item.keys && <span className="keys">{item.keys.map((k, i) => <kbd key={i}>{k}</kbd>)}</span>}
-        {item.more && CHEVRON}
-      </li>,
+      <MenuRow key={i} on={i === at} data-i={i} style={item.sub ? { height: 44 } : undefined}>
+        {item.toggle && <MenuCheck on={i === at} checked={!!item.checked} />}
+        {command ? item.icon : tinted(item.icon, s.glyph)}
+        <MenuName sub={item.sub && marked(item.sub, item.subMarks)}>{marked(item.label, item.marks)}</MenuName>
+        {item.current && MENU_TICK}
+        {item.hint !== undefined && <span {...stylex.props(s.shortcut)}>{item.hint}</span>}
+        {item.keys && <MenuKeys keys={item.keys} />}
+        {item.more && MENU_CHEVRON}
+      </MenuRow>,
     );
   });
-  if (shown && !shown.length) rows.push(<li key="empty" className="empty">{o.empty ?? "No match"}</li>);
+  if (shown && !shown.length) rows.push(<MenuEmpty key="empty">{o.empty ?? "No match"}</MenuEmpty>);
 
   const head = o.filter && (
-    <div className="menu-head">
-      {o.icon && <span className="menu-icon">{o.icon}</span>}
+    <div {...stylex.props(s.head, command && s.commandHead)}>
+      {o.icon && <span {...stylex.props(command && s.icon)}>{o.icon}</span>}
       {o.filter === "input" ? (
-        <input ref={input} className="menu-filter" type="text" placeholder={o.placeholder} autoComplete="off" value={query}
+        <input ref={input} {...stylex.props(s.filter, command && s.commandFilter)} type="text" placeholder={o.placeholder} autoComplete="off" value={query}
           onChange={(e) => setQuery(e.target.value)}
           onCompositionStart={() => { state.current.composing = true; }}
           onCompositionEnd={() => { state.current.composing = false; }} />
       ) : (
-        <div className="menu-filter" data-placeholder={o.placeholder}>{query}</div>
+        <div {...stylex.props(s.filter, s.typed, query ? s.caretAfter : s.caretBefore, command && s.commandFilter, command && s.commandTyped)}
+          data-placeholder={o.placeholder}>{query}</div>
       )}
       {o.kbd && <kbd>{o.kbd}</kbd>}
     </div>
   );
 
   return (
-    <div ref={el} className={`menu ${o.className ?? ""}`} tabIndex={-1}>
+    <MenuBox ref={el} command={command} className={o.className} xstyle={looksOf(o.className)} tabIndex={-1}>
       {head}
-      <ul
+      <MenuList
+        xstyle={listLooksOf(o.className)}
         onMouseMove={(e) => {
           const li = (e.target as Element).closest("li[data-i]") as HTMLElement | null;
           if (li && +li.dataset.i! !== at) setAt(+li.dataset.i!);
@@ -287,18 +302,18 @@ function MenuView({ o }: { o: MenuOptions }) {
           e.preventDefault(); // keeps focus in the filter
           const li = (e.target as Element).closest("li[data-i]") as HTMLElement | null;
           if (!li || e.button !== 0) return;
-          if ((e.target as Element).closest(".check")) tick(+li.dataset.i!);
+          if ((e.target as Element).closest("[role=checkbox]")) tick(+li.dataset.i!);
           else pick(+li.dataset.i!);
         }}
       >
         {rows}
-      </ul>
+      </MenuList>
       {o.foot && (
-        <div className="menu-foot">
-          <button type="button" onMouseDown={(e) => { e.preventDefault(); pick(state.current.at); }}><kbd>↵</kbd>{o.foot}</button>
-        </div>
+        <MenuFoot>
+          <MenuFootButton onMouseDown={(e) => { e.preventDefault(); pick(state.current.at); }}><kbd {...stylex.props(s.kbd, s.footKbd)}>↵</kbd>{o.foot}</MenuFootButton>
+        </MenuFoot>
       )}
-    </div>
+    </MenuBox>
   );
 }
 
@@ -321,15 +336,25 @@ function PopView({ o }: { o: MenuOptions }) {
   }, []);
   useLayoutEffect(() => { if (el.current) place(el.current, o); });
   usePlacedOnResize(el, o);
-  return <div ref={el} className={`menu ${o.className ?? ""}`} tabIndex={-1}>{o.render!()}</div>;
+  useOpenBox(el);
+  return <MenuBox ref={el} className={o.className} xstyle={looksOf(o.className)} tabIndex={-1}>{o.render!()}</MenuBox>;
+}
+
+let openBox: HTMLElement | null = null;
+
+function useOpenBox(el: RefObject<HTMLDivElement | null>) {
+  useLayoutEffect(() => {
+    const box = el.current;
+    openBox = box;
+    return () => { if (openBox === box) openBox = null; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 export const MenuHost = observer(function MenuHost() {
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
-      // The search's box is a .menu too, under any menu its chips open (search/SearchBox.tsx).
-      const open = menus.current, box = document.querySelector("body > .menu:not(.search)");
-      const outside = open && !box?.contains(e.target as Node);
+      const open = menus.current;
+      const outside = open && !openBox?.contains(e.target as Node);
       menus.justClosed = outside ? open.anchor ?? null : null;
       if (outside) closeMenu();
     };
@@ -337,5 +362,447 @@ export const MenuHost = observer(function MenuHost() {
     return () => document.removeEventListener("mousedown", onDown, true);
   }, []);
   const o = menus.current;
-  return o ? createPortal(o.render ? <PopView key={o.id} o={o} /> : <MenuView key={o.id} o={o} />, document.body) : null;
+  const layer = menus.overSearch ? s.overSearch : ui.creator ? s.overCreator : null;
+  return o ? createPortal(
+    <Layer.Provider value={layer}>{o.render ? <PopView key={o.id} o={o} /> : <MenuView key={o.id} o={o} />}</Layer.Provider>,
+    document.body,
+  ) : null;
 });
+
+const isCommand = (o: MenuOptions) => !!o.className?.split(" ").includes("command");
+
+const Look = createContext(false);
+const Layer = createContext<stylex.StyleXStyles | null>(null);
+
+type BoxProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & { command?: boolean; xstyle?: stylex.StyleXStyles; ref?: Ref<HTMLDivElement> };
+
+export function MenuBox({ command = false, xstyle, className, children, ...rest }: BoxProps) {
+  const layer = useContext(Layer);
+  return (
+    <Look.Provider value={command}>
+      <div {...rest} {...sx(join("menu", className), s.box, command && s.commandBox, xstyle, layer)}>{children}</div>
+    </Look.Provider>
+  );
+}
+
+type ListProps = Omit<HTMLAttributes<HTMLUListElement>, "style"> & { xstyle?: stylex.StyleXStyles; ref?: Ref<HTMLUListElement> };
+
+export function MenuList({ xstyle, className, ...rest }: ListProps) {
+  const command = useContext(Look);
+  return <ul {...rest} {...sx(className, s.list, command && s.commandList, xstyle)} />;
+}
+
+type RowProps = Omit<LiHTMLAttributes<HTMLLIElement>, "style"> & {
+  on?: boolean;
+  xstyle?: stylex.StyleXStyles;
+  style?: { height: number };
+  ref?: Ref<HTMLLIElement>;
+  "data-i"?: number;
+};
+
+export function MenuRow({ on = false, xstyle, className, style, ...rest }: RowProps) {
+  const command = useContext(Look);
+  const p = sx(className, s.row, on && s.on, command && s.commandRow, command && on && s.commandOn, xstyle);
+  return <li {...rest} className={p.className} style={style ? { ...p.style, ...style } : p.style} />;
+}
+
+export function MenuHeading({ xstyle, children }: { xstyle?: stylex.StyleXStyles; children: ReactNode }) {
+  const command = useContext(Look);
+  return <li role="presentation" {...stylex.props(s.row, s.heading, command && s.commandRow, command && s.commandHeading, xstyle)}>{children}</li>;
+}
+
+export function MenuDivider() {
+  const command = useContext(Look);
+  return <li role="separator" {...stylex.props(s.row, s.divider, command && s.commandRow)} />;
+}
+
+export function MenuEmpty({ children }: { children: ReactNode }) {
+  const command = useContext(Look);
+  return <li {...stylex.props(s.row, s.empty, command && s.commandRow, command && s.commandEmpty)}>{children}</li>;
+}
+
+export function MenuName({ sub, xstyle, children, ...rest }: Omit<HTMLAttributes<HTMLSpanElement>, "style"> & { sub?: ReactNode; xstyle?: stylex.StyleXStyles }) {
+  return <span {...rest} {...stylex.props(s.name, xstyle)}>{children}{sub && <small {...stylex.props(s.sub)}>{sub}</small>}</span>;
+}
+
+function MenuCheck({ on, checked }: { on: boolean; checked: boolean }) {
+  return (
+    <span {...stylex.props(s.check, (on || checked) && s.checkShown, checked && s.checked)} role="checkbox" aria-checked={checked}>
+      {checked ? CHECK_TICK : null}
+    </span>
+  );
+}
+
+export function MenuKeys({ keys }: { keys: string[] }) {
+  const command = useContext(Look);
+  return <span {...stylex.props(command && s.keys)}>{keys.map((k, i) => <kbd key={i} {...stylex.props(command && s.kbd)}>{k}</kbd>)}</span>;
+}
+
+export function MenuFoot({ xstyle, children }: { xstyle?: stylex.StyleXStyles; children: ReactNode }) {
+  return <div {...stylex.props(s.foot, xstyle)}>{children}</div>;
+}
+
+export function MenuFootButton({ children, ...rest }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "style" | "className" | "type">) {
+  return <button type="button" {...rest} {...stylex.props(s.footButton)}>{children}</button>;
+}
+
+export const menuKbd = (...more: stylex.StyleXStyles[]) => stylex.props(s.kbd, ...more);
+export const menuFootKbd = () => stylex.props(s.kbd, s.footKbd);
+
+const tinted = (node: ReactNode, style: stylex.StyleXStyles) => {
+  if (!isValidElement<{ className?: string }>(node) || typeof node.type !== "string" || !/\bglyph\b/.test(node.props.className ?? "")) return node;
+  return cloneElement(node, { className: join(node.props.className, cls(style)) });
+};
+const withStyle = (node: ReactElement<{ className?: string }>, ...styles: stylex.StyleXStyles[]) =>
+  cloneElement(node, { className: join(node.props.className, cls(...styles)) });
+
+const caret = stylex.keyframes({ "50%": { opacity: 0 } });
+
+export const overCreator = () => (ui.creator ? s.overCreator : null);
+
+const s = stylex.create({
+  box: {
+    position: "absolute",
+    zIndex: 10,
+    width: 264,
+    paddingTop: 0,
+    paddingInline: 0,
+    paddingBottom: space["--space-4"],
+    borderWidth: "0.5px",
+    borderStyle: "solid",
+    borderColor: color["--border-pop"],
+    borderRadius: radius["--radius-field"],
+    backgroundColor: color["--bg-pop"],
+    boxShadow: shadow["--shadow-pop"],
+    fontSize: type["--font-size-sm"],
+    outline: { default: null, ":focus": "none" },
+  },
+  commandBox: {
+    position: "fixed",
+    left: "50%",
+    top: "13vh",
+    transform: "translateX(-50%)",
+    zIndex: 30,
+    boxSizing: "border-box",
+    width: 720,
+    maxWidth: "calc(100vw - 32px)",
+    paddingBottom: 0,
+    overflow: "hidden",
+    borderColor: color["--border-tip"],
+    borderRadius: 12,
+    backgroundColor: color["--bg-tip"],
+    boxShadow: shadow["--shadow-modal"],
+    color: color["--text-tip"],
+  },
+  overCreator: { zIndex: 26 },
+  overSearch: { zIndex: 31 },
+  head: {
+    display: "flex",
+    alignItems: "center",
+    gap: space["--space-8"],
+    paddingBlock: 0,
+    paddingInline: space["--space-12"],
+    marginBottom: space["--space-4"],
+    borderBottomWidth: "0.5px",
+    borderBottomStyle: "solid",
+    borderBottomColor: color["--border-pop"],
+  },
+  commandHead: {
+    position: "relative",
+    display: "block",
+    paddingTop: space["--space-6"],
+    paddingInline: space["--space-6"],
+    paddingBottom: 0,
+    marginBottom: 0,
+    borderBottomWidth: 0,
+    borderBottomStyle: "none",
+    borderBottomColor: "currentcolor",
+  },
+  icon: {
+    position: "absolute",
+    left: 18,
+    top: 18,
+    display: "flex",
+    color: color["--text-tip"],
+    pointerEvents: "none",
+  },
+  filter: {
+    height: 38,
+    padding: 0,
+    borderWidth: 0,
+    borderStyle: "none",
+    borderColor: "currentcolor",
+    backgroundColor: "transparent",
+    backgroundPosition: "0 0",
+    fontSize: type["--font-size-sm"],
+  },
+  typed: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: "0%",
+    overflow: "hidden",
+    lineHeight: "38px",
+    whiteSpace: "nowrap",
+    color: color["--text-1"],
+  },
+  caretBefore: {
+    "::before": {
+      content: '""',
+      display: "inline-block",
+      width: 1,
+      height: 15,
+      marginRight: 1,
+      verticalAlign: "-3px",
+      backgroundColor: color["--text-2"],
+      animationName: caret,
+      animationDuration: "1.1s",
+      animationTimingFunction: "steps(1)",
+      animationIterationCount: "infinite",
+    },
+    "::after": { content: "attr(data-placeholder)", color: color["--text-3"] },
+  },
+  caretAfter: {
+    "::after": {
+      content: '""',
+      display: "inline-block",
+      width: 1,
+      height: 15,
+      marginRight: 1,
+      verticalAlign: "-3px",
+      backgroundColor: color["--text-2"],
+      animationName: caret,
+      animationDuration: "1.1s",
+      animationTimingFunction: "steps(1)",
+      animationIterationCount: "infinite",
+    },
+  },
+  commandFilter: {
+    width: "100%",
+    height: 40,
+    paddingTop: 11,
+    paddingRight: space["--space-12"],
+    paddingBottom: 11,
+    paddingLeft: 36,
+    borderRadius: 12,
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-sm"],
+    fontWeight: 400,
+    lineHeight: "normal",
+    color: color["--text-tip"],
+    "::placeholder": { color: color["--text-cmd-hint"] },
+  },
+  commandTyped: { boxSizing: "border-box" },
+  list: {
+    listStyle: "none",
+    margin: 0,
+    paddingBlock: 0,
+    paddingInline: space["--space-4"],
+  },
+  commandList: {
+    boxSizing: "border-box",
+    maxHeight: 369,
+    overflow: "auto",
+    paddingTop: space["--space-6"],
+    paddingRight: 9,
+    paddingBottom: 5,
+    paddingLeft: space["--space-6"],
+    scrollbarWidth: "thin",
+    scrollbarColor: "var(--scrollbar) transparent",
+  },
+  row: {
+    display: "flex",
+    alignItems: "center",
+    gap: space["--space-10"],
+    height: { default: 32, [media.phone]: 40 },
+    margin: 0,
+    paddingBlock: 0,
+    paddingInline: space["--space-8"],
+    borderRadius: radius["--radius-control"],
+    color: color["--text-1"],
+    cursor: "pointer",
+  },
+  on: { backgroundColor: color["--bg-pop-on"] },
+  heading: {
+    height: 28,
+    paddingTop: space["--space-4"],
+    paddingInline: space["--space-8"],
+    paddingBottom: 0,
+    fontSize: type["--font-size-xs"],
+    fontWeight: type["--weight-medium"],
+    color: color["--text-3"],
+    cursor: "default",
+  },
+  divider: {
+    height: "0.5px",
+    paddingBlock: 0,
+    paddingInline: 0,
+    marginBlock: space["--space-4"],
+    marginInline: -4,
+    borderRadius: 0,
+    backgroundColor: color["--border-pop"],
+    cursor: "default",
+  },
+  empty: { color: color["--text-3"], cursor: "default" },
+  commandRow: {
+    position: "relative",
+    isolation: "isolate",
+    gap: space["--space-8"],
+    height: 46,
+    paddingBlock: 0,
+    paddingInline: space["--space-12"],
+    borderRadius: 0,
+    backgroundColor: "transparent",
+    backgroundPosition: "0 0",
+    fontWeight: type["--weight-regular"],
+    lineHeight: 1.2,
+    color: color["--text-tip"],
+  },
+  commandOn: {
+    color: color["--text-cmd-on"],
+    "::before": {
+      content: '""',
+      position: "absolute",
+      inset: "2px 0",
+      zIndex: -1,
+      borderRadius: radius["--radius-field"],
+      backgroundColor: color["--bg-cmd-on"],
+    },
+  },
+  commandHeading: {
+    boxSizing: "border-box",
+    height: 30,
+    paddingTop: space["--space-8"],
+    paddingBottom: space["--space-8"],
+    paddingInline: space["--space-12"],
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontWeight: type["--weight-medium"],
+    lineHeight: "normal",
+    color: color["--text-tip-key"],
+  },
+  commandEmpty: { color: color["--text-cmd-hint"] },
+  name: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: "0%",
+    overflow: "hidden",
+    whiteSpace: "nowrap",
+    textOverflow: "ellipsis",
+  },
+  sub: {
+    display: "block",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    fontSize: type["--font-size-xs"],
+    lineHeight: "16px",
+    color: color["--text-3"],
+  },
+  tick: { width: 14, color: color["--text-1"] },
+  check: {
+    flex: "none",
+    display: "grid",
+    placeItems: "center",
+    boxSizing: "border-box",
+    width: 14,
+    height: 14,
+    marginRight: -2,
+    borderWidth: "0.5px",
+    borderStyle: "solid",
+    borderColor: color["--text-3"],
+    borderRadius: 3,
+    visibility: "hidden",
+    cursor: "pointer",
+  },
+  checkShown: { visibility: "visible" },
+  checked: { borderColor: color["--accent"], backgroundColor: color["--accent"], color: color["--on-accent"] },
+  checkTick: { width: 10, height: 10, color: color["--on-accent"] },
+  shortcut: { minWidth: 10, fontSize: type["--font-size-xs"], textAlign: "right", color: color["--text-3"] },
+  chev: { color: color["--text-3"] },
+  glyph: { color: color["--text-3"] },
+  keys: { display: "flex", gap: 3 },
+  kbd: {
+    boxSizing: "border-box",
+    minWidth: 20,
+    height: 21,
+    padding: space["--space-4"],
+    borderWidth: "0.5px",
+    borderStyle: "solid",
+    borderColor: color["--border-tip-key"],
+    borderRadius: 3,
+    fontFamily: type["--font"],
+    fontSize: 11,
+    fontWeight: type["--weight-regular"],
+    lineHeight: "12.1px",
+    textAlign: "center",
+    color: color["--text-tip-key"],
+  },
+  footKbd: {
+    minWidth: 0,
+    height: "auto",
+    padding: space["--space-2"],
+    borderRadius: radius["--radius-mark"],
+    fontWeight: type["--weight-medium"],
+  },
+  foot: {
+    display: "flex",
+    alignItems: "center",
+    boxSizing: "border-box",
+    height: 35,
+    paddingBlock: 0,
+    paddingInline: space["--space-4"],
+    borderTopWidth: "0.5px",
+    borderTopStyle: "solid",
+    borderTopColor: color["--border-tip"],
+  },
+  footButton: {
+    gap: space["--space-6"],
+    height: 24,
+    paddingBlock: 0,
+    paddingInline: space["--space-8"],
+    backgroundColor: { default: "transparent", ":hover": color["--bg-cmd-on"] },
+    backgroundPosition: "0 0",
+    color: color["--text-tip"],
+  },
+});
+
+const looks = stylex.create({
+  folders: { width: 360 },
+  actions: { width: 224 },
+  help: { width: 248 },
+  wide: { width: 340 },
+  sessionList: { zIndex: 16, width: 600, maxWidth: "calc(100vw - 16px)" },
+  changesSteps: { width: 380 },
+  modelPanel: { width: 232, paddingBottom: 0 },
+  contextCard: { width: 320 },
+  options: { width: 160 },
+  datePick: {
+    width: 304,
+    paddingBottom: 0,
+    borderWidth: "0.5px",
+    borderStyle: "solid",
+    borderColor: color["--border-tip"],
+    borderRadius: radius["--radius-field"],
+    backgroundColor: color["--bg-tip"],
+    boxShadow: shadow["--shadow-keys"],
+  },
+});
+
+const listLooks = stylex.create({
+  folders: { maxHeight: 300, overflow: "auto" },
+  actions: { paddingTop: space["--space-4"] },
+  wide: { maxHeight: 300, overflow: "auto" },
+});
+
+const LOOKS: [string, keyof typeof looks][] = [
+  ["folders", "folders"], ["actions", "actions"], ["help", "help"], ["wide", "wide"], ["session-list", "sessionList"],
+  ["changes-steps", "changesSteps"], ["model-panel", "modelPanel"], ["context-card", "contextCard"], ["options", "options"], ["date-pick", "datePick"],
+];
+const words = (name?: string) => name?.split(" ") ?? [];
+const looksOf = (name?: string): stylex.StyleXStyles => LOOKS.filter(([word]) => words(name).includes(word)).map(([, key]) => looks[key]) as unknown as stylex.StyleXStyles;
+const listLooksOf = (name?: string): stylex.StyleXStyles =>
+  (["folders", "actions", "wide"] as const).filter((word) => words(name).includes(word)).map((key) => listLooks[key]) as unknown as stylex.StyleXStyles;
+
+const MENU_TICK = withStyle(TICK, s.tick);
+export const menuTick = MENU_TICK;
+const CHECK_TICK = withStyle(TICK, s.tick, s.checkTick);
+const MENU_CHEVRON = withStyle(CHEVRON, s.chev);

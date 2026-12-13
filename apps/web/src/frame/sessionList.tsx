@@ -10,11 +10,10 @@ import { CROSS } from "../lists/parts";
 import { openSession } from "../sessions/Dock";
 import { frame, type OpenSession } from "../store/frame";
 import { issues } from "../store/issues";
-import { closeMenu, menus, openMenu, toggled } from "../ui/menu";
+import { closeMenu, MenuEmpty, MenuHeading, MenuList, MenuName, MenuRow, menus, openMenu, toggled } from "../ui/menu";
 import { LiveDot, type Live } from "../ui/LiveDot";
-import { sx } from "../ui/sx";
-import { color, space, type } from "../ui/tokens.stylex";
 import { toast } from "../ui/toast";
+import { color, space, type } from "../ui/tokens.stylex";
 
 const TICK = 5_000;
 const HOVER_OPEN = 150;
@@ -129,37 +128,37 @@ const List = observer(function List() {
   };
   let group: Need | null = null;
   return (
-    <ul {...stylex.props(l.list)} onMouseEnter={() => clearTimeout(timer)} onMouseLeave={leaveSessions}>
+    <MenuList xstyle={styles.list} onMouseEnter={() => clearTimeout(timer)} onMouseLeave={leaveSessions}>
       {rows.map((r, i) => {
         const heading = r.e.need !== group ? GROUPS.find(([need]) => need === r.e.need)![1] : null;
         group = r.e.need;
         return (
           <Fragment key={r.e.session}>
-            {heading && <li className="heading" role="presentation">{heading}</li>}
+            {heading && <MenuHeading>{heading}</MenuHeading>}
             <Line row={r} on={i === at} hover={() => setAt(i)} open={open} close={close} />
           </Fragment>
         );
       })}
-      {!rows.length && <li className="empty">Nothing needs you</li>}
-    </ul>
+      {!rows.length && <MenuEmpty>Nothing needs you</MenuEmpty>}
+    </MenuList>
   );
 });
 
 function Line({ row, on, hover, open, close }: { row: Row; on: boolean; hover: () => void; open: (e: Entry) => void; close: (e: Entry) => void }) {
   const { e, phase } = row;
   return (
-    <li {...sx(on && "on", stylex.defaultMarker())} onMouseMove={hover}
+    <MenuRow on={on} xstyle={stylex.defaultMarker()} onMouseMove={hover}
       onClick={() => { if (!phase) open(e); }} title={phase ? "Closed: its next message starts it again" : "Open its chat"}>
       <LiveDot as="i" still state={phase ? "closed" : DOT[e.need]} />
-      <span {...stylex.props(l.name, e.need !== "working" && l.unread, Boolean(phase) && l.gone)}>{e.title || "Untitled"}</span>
-      <span {...stylex.props(l.age)}>{phase === "closing" ? "Closing…" : phase === "closed" ? "Closed" : e.at === null ? "" : age(e.at)}</span>
+      <MenuName xstyle={[styles.name, e.need !== "working" && styles.unread, !!phase && styles.gone]}>{e.title || "Untitled"}</MenuName>
+      <span {...stylex.props(styles.age)}>{phase === "closing" ? "Closing…" : phase === "closed" ? "Closed" : e.at === null ? "" : age(e.at)}</span>
       {!phase && e.need === "working" && (
-        <button {...stylex.props(l.close)} type="button" title="Close its process; its next message starts it again"
+        <button {...stylex.props(styles.close)} type="button" title="Close its process; its next message starts it again"
           onClick={(ev) => { ev.stopPropagation(); void close(e); }}>
           {CROSS}
         </button>
       )}
-    </li>
+    </MenuRow>
   );
 }
 
@@ -169,16 +168,27 @@ export function age(at: number): string {
   return s < 60 ? `${Math.round(s)}s` : s < 3600 ? `${Math.round(s / 60)}m` : s < 86400 ? `${Math.round(s / 3600)}h` : `${Math.round(s / 86400)}d`;
 }
 
-const l = stylex.create({
+const styles = stylex.create({
   list: { maxHeight: "min(480px, 60vh)", overflow: "auto", paddingTop: space["--space-4"] },
-  name: { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  name: { minWidth: 0 },
   unread: { fontWeight: type["--weight-semibold"] },
   gone: { color: color["--text-4"] },
-  age: { flex: "none", fontSize: type["--font-size-xs"], color: color["--text-4"], fontVariantNumeric: "tabular-nums" },
+  age: { flex: "none", fontSize: type["--font-size-xs"], fontVariantNumeric: "tabular-nums", color: color["--text-4"] },
   close: {
-    flex: "none", display: { default: "none", [stylex.when.ancestor(":hover")]: "grid" }, placeItems: "center", width: 22, height: 22,
-    marginTop: 0, marginRight: -4, marginBottom: 0, marginLeft: -2, padding: 0,
-    borderWidth: 0, borderStyle: "none", borderColor: "currentcolor", borderRadius: 5,
+    flex: "none",
+    display: { default: "none", [stylex.when.ancestor(":hover")]: "grid" },
+    placeItems: "center",
+    width: 22,
+    height: 22,
+    marginTop: 0,
+    marginRight: -4,
+    marginBottom: 0,
+    marginLeft: -2,
+    padding: 0,
+    borderWidth: 0,
+    borderStyle: "none",
+    borderColor: "currentcolor",
+    borderRadius: 5,
     backgroundColor: { default: "transparent", ":hover": color["--bg-icon-hover"] },
     color: { default: color["--text-3"], ":hover": color["--text-1"] },
   },

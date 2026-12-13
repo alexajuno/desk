@@ -524,19 +524,6 @@ a.nav-label { text-decoration: none; } a.nav-label:hover, a.nav-label.here { col
 .search-catch { position: fixed; top: -100px; left: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .dim-icon { display: contents; color: var(--text-3); }
 
-/* search's @ menu (measured on linear.app's search on 25 Oct at 2x, dark and light): 350px wide, 4px under the box, its left
-   edge at the @; the tooltip's palette, 10px corners, a 0.5px edge and the shortcuts panel's shadow. 4px in, each group
-   headed in 12px/500 (28px, 14px in), a 1px rule with 4px either side between groups; rows of 34px whose focus is a fill
-   4px in from the sides, a 16px icon 14px in and the name 12px after it, in 13px/450. The fill's corners are not
-   measured. */
-.at-menu { position: fixed; z-index: 31; width: 350px; box-sizing: border-box; padding: 4px 0; border-radius: var(--radius-card); background: var(--bg-tip);
-           border: 0.5px solid var(--border-tip); box-shadow: var(--shadow-keys); color: var(--text-cmd-on); font: var(--weight-regular) var(--font-size-sm) var(--font); }
-.at-heading { display: flex; align-items: center; height: 28px; box-sizing: border-box; padding: 0 14px 2px; font: var(--weight-medium) var(--font-size-xs) var(--font); color: var(--text-tip-key); }
-.at-heading.ruled { height: 33px; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border-tip); }
-.at-row { display: flex; align-items: center; gap: 12px; height: 34px; margin: 0 4px; padding: 0 10px; border-radius: var(--radius-control); cursor: pointer; }
-.at-row.on { background: var(--bg-cmd-on); }
-.at-row svg { flex: none; width: 16px; height: 16px; }
-
 input[type=text] { font: var(--weight-regular) var(--font-size-sm) var(--font); height: 32px; padding: 0 10px; border-radius: var(--radius-field); border: 1px solid var(--border-3);
                    background: var(--bg-raised); color: var(--text-1); box-sizing: border-box; width: 100%; }
 input[type=text]::placeholder { color: var(--text-3); }
@@ -640,8 +627,6 @@ button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:h
 .prop .key { color: var(--text-3); min-width: 64px; }
 .prop a { color: var(--text-1); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prop a:hover { color: var(--link); }
-.menu.folders { width: 360px; } .menu.folders ul { max-height: 300px; overflow: auto; }
-.menu li.empty { color: var(--text-3); cursor: default; }
 .folder-pick span, .waiting-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hint { font-size: var(--font-size-xs); color: var(--text-3); margin: 0 0 8px; } .hint a { color: var(--text-2); }
 .sessions { list-style: none; padding: 0; margin: 0; }
@@ -722,110 +707,6 @@ button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:h
 :root[data-palette=paper]:not([data-theme=light]) .d2 > .for-paper-dark,
 :root[data-palette=paper][data-theme=light] .d2 > .for-paper-light { display: block; }
 
-/* menus (S, P), focus, shortcut help */
-.menu { position: absolute; z-index: 10; width: 264px; background: var(--bg-pop); border: 0.5px solid var(--border-pop); border-radius: var(--radius-field);
-        box-shadow: var(--shadow-pop); padding: 0 0 4px; font-size: var(--font-size-sm); }
-.menu-head { display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 0.5px solid var(--border-pop); margin-bottom: 4px; }
-.menu-filter { border: 0 !important; background: transparent !important; height: 38px !important; padding: 0 !important; font-size: var(--font-size-sm) !important; }
-.menu ul { list-style: none; margin: 0; padding: 0 4px; }
-.menu li { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px; border-radius: var(--radius-control); cursor: pointer; margin: 0; color: var(--text-1); }
-.menu li.on { background: var(--bg-pop-on); }
-.menu li .name { flex: 1; }
-.menu li .tick { width: 14px; color: var(--text-1); }
-/* Linear's checkbox at a value's left, measured on linear.app on 16 Oct: 14px, rounded 3px, a thin grey edge, shown on the
-   row under the mouse or when ticked, and then filled with the accent and a white tick. Its room stays when hidden. */
-.menu li .check { flex: none; display: grid; place-items: center; width: 14px; height: 14px; margin-right: -2px; box-sizing: border-box;
-                  border: 0.5px solid var(--text-3); border-radius: 3px; visibility: hidden; cursor: pointer; }
-.menu li.on .check, .menu li .check.checked { visibility: visible; }
-.menu li .check.checked { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.menu li .check .tick { width: 10px; height: 10px; color: var(--on-accent); }
-.menu li .shortcut { font-size: var(--font-size-xs); color: var(--text-3); min-width: 10px; text-align: right; }
-.menu li .chev { color: var(--text-3); }
-.menu li .glyph { color: var(--text-3); }
-.menu li .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.menu li .name small { display: block; font-size: var(--font-size-xs); line-height: 16px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; }
-.menu li.heading { height: 28px; padding: 4px 8px 0; font-size: var(--font-size-xs); font-weight: var(--weight-medium); color: var(--text-3); cursor: default; }
-.menu li.divider { height: 0.5px; padding: 0; margin: 4px -4px; border-radius: 0; background: var(--border-pop); cursor: default; }
-.menu:focus { outline: none; }
-.menu.actions { width: 224px; } .menu.actions ul { padding-top: 4px; }
-.menu.help { width: 248px; }
-.menu.wide { width: 340px; } .menu.wide ul { max-height: 300px; overflow: auto; }
-/* seat's profiles, from the window's bar (frame/StatusBar.tsx): wide enough for a plan's two numbers, over the corner's
-   chat pill, which sits just above the bar and drew over its last row, and Auto switch's box always shown, since it is a
-   setting rather than a value to filter by, as the mockup the user picked drew it (2 Nov). */
-.menu.profiles { z-index: 16; width: 300px; } .menu.profiles li .check { visibility: visible; }
-.menu.session-list { z-index: 16; width: 600px; max-width: calc(100vw - 16px); }
-
-/* Linear's command menu, as O then T, P and I open it, measured on linear.app on 2026-10-21 (an issue page, dark and light,
-   at 2x): 720px wide, centred, 106px down an 815px window (taken as 13vh: not checked at another height), with no
-   overlay; the tooltip's palette, the modal's shadow, 12px corners and a 0.5px edge. A 40px box 6px in from the edges,
-   13px text at 36px, the icon of what it opens at 12px, and no rule under it. 6px down, groups headed in 12px/500 (30px,
-   12px in), rows of 46px, 12px in, whose focus is a 42px fill with 8px corners: a 16px icon, the name 8px after it in
-   13px/450, any keys as 21px caps 3px apart at the right. The list scrolls past 369px; under it a 35px foot on a 0.5px rule,
-   4px in, whose ↵ Open is a 24px pill. Its fill under the mouse is not measured: the focus's; its scrollbar is the sidebar's. */
-.menu.command { position: fixed; left: 50%; top: 13vh; transform: translateX(-50%); z-index: 30; width: 720px; max-width: calc(100vw - 32px);
-                box-sizing: border-box; padding: 0; overflow: hidden; border-radius: 12px; background: var(--bg-tip); border: 0.5px solid var(--border-tip);
-                box-shadow: var(--shadow-modal); color: var(--text-tip); }
-.menu.command .menu-head { position: relative; display: block; padding: 6px 6px 0; margin: 0; border: 0; }
-.menu.command .menu-icon { position: absolute; left: 18px; top: 18px; display: flex; color: var(--text-tip); pointer-events: none; }
-.menu.command .menu-filter { width: 100%; height: 40px !important; padding: 11px 12px 11px 36px !important; font: 400 var(--font-size-sm) var(--font) !important;
-                             color: var(--text-tip); border-radius: 12px; }
-/* the S and P menus' filter, a div that takes keys, as tall as the input in the command menu's place (ui/menu.tsx) */
-.menu.command div.menu-filter { box-sizing: border-box; }
-.menu.command .menu-filter::placeholder { color: var(--text-cmd-hint); }
-.menu.command ul { box-sizing: border-box; max-height: 369px; overflow: auto; padding: 6px 9px 5px 6px; scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent; }
-.menu.command li { position: relative; isolation: isolate; height: 46px; padding: 0 12px; gap: 8px; border-radius: 0; background: none;
-                   color: var(--text-tip); font-weight: var(--weight-regular); line-height: 1.2; }
-.menu.command li.on { background: none; color: var(--text-cmd-on); }
-.menu.command li.on::before { content: ""; position: absolute; inset: 2px 0; z-index: -1; border-radius: var(--radius-field); background: var(--bg-cmd-on); }
-.menu.command li .glyph { color: inherit; }
-.menu.command li.heading { height: 30px; padding: 8px 12px; box-sizing: border-box; font: var(--weight-medium) var(--font-size-xs) var(--font); color: var(--text-tip-key); }
-.menu.command li.empty { color: var(--text-cmd-hint); }
-.menu.command li .keys { display: flex; gap: 3px; }
-.menu.command kbd { box-sizing: border-box; min-width: 20px; height: 21px; padding: 4px; border: 0.5px solid var(--border-tip-key); border-radius: 3px;
-                    font: var(--weight-regular) 11px/12.1px var(--font); color: var(--text-tip-key); text-align: center; }
-.menu-foot { display: flex; align-items: center; height: 35px; box-sizing: border-box; padding: 0 4px; border-top: 0.5px solid var(--border-tip); }
-.menu-foot button { height: 24px; padding: 0 8px; gap: 6px; background: none; color: var(--text-tip); }
-.menu-foot button:hover { background: var(--bg-cmd-on); }
-.menu.command .menu-foot kbd { height: auto; min-width: 0; padding: 2px; border-radius: var(--radius-mark); font-weight: var(--weight-medium); }
-
-/* The search and Linear's Cmd K (search/SearchBox.tsx), in the command menu's box: over the input, the issue or chat
-   its actions are for, as Linear's quiet filled pill; the actions, each its icon, its name and its keys at the right as
-   Linear draws them; then groups headed with their count, a row its icon, its title, the line that matched in the keys'
-   grey, then where and when in 12px at its right, the words found in bold. The list grows to show about two groups,
-   and shrinks with the window. */
-.menu.command.search { display: flex; flex-direction: column; }
-.menu.command.search .s-subject { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; max-width: calc(100% - 24px);
-                                  height: 22px; margin: 12px 12px 0; padding: 0 8px; box-sizing: border-box; border-radius: var(--radius-control);
-                                  background: var(--bg-cmd-on); font: var(--weight-medium) var(--font-size-xs) var(--font); color: var(--text-tip); }
-.menu.command.search .s-subject span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.menu.command.search .s-subject svg { flex: none; width: 12px; height: 12px; }
-.menu.command.search ul { max-height: min(560px, calc(87vh - 140px)); margin: 0; }
-.menu.command.search li.heading { display: flex; justify-content: space-between; }
-.menu.command.search li.action .ic { color: var(--text-tip-key); }
-.menu.command.search li.action.on .ic { color: inherit; }
-.menu.command.search li .keys { display: flex; align-items: center; gap: 3px; margin-left: auto; padding-left: 12px; }
-.menu.command.search li .keys .then { padding: 0 3px; font-size: var(--font-size-xs); color: var(--text-tip-key); }
-.menu.command.search li.heading .all { font-weight: var(--weight-regular); color: var(--text-cmd-hint); }
-.menu.command.search li .ic { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
-.menu.command.search li .t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.menu.command.search li .m { flex: 1 1 0; min-width: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-tip-key); }
-.menu.command.search li .w { flex: none; margin-left: auto; padding-left: 12px; font-size: var(--font-size-xs); color: var(--text-tip-key); white-space: nowrap; }
-.menu.command.search mark { background: none; color: inherit; font-weight: var(--weight-bold); }
-.menu.command.search .menu-foot { gap: 2px; }
-.menu-foot .keyhint { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; color: var(--text-tip-key); }
-/* Its bar (the search issue's mockup C, 1 Nov): the chips, then what is typed, on lines of their own as they grow; the
-   lists' chips in the box's palette, red where the kind has no such field. */
-/* Its head is one row: the glass, then the bar, so what is typed starts after the glass whatever size they draw at, and
-   a chip's second line lines up under the first. The input's 2px leave room for the caret, which Chrome clips at the
-   left edge of an input with no padding. */
-.s-head { display: flex; align-items: flex-start; gap: 8px; padding: 6px 18px 0; }
-.s-icon { flex: none; display: flex; margin-top: 12px; color: var(--text-tip); } /* in the middle of the bar's first 40px */
-.s-bar { position: relative; flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 40px;
-         box-sizing: border-box; padding: 8px 0; cursor: text; }
-.s-bar .s-input { flex: 1 1 80px; min-width: 80px; height: 24px; padding: 0 0 0 2px; border: 0; border-radius: 0; background: transparent;
-                  font: 400 var(--font-size-sm) var(--font); color: var(--text-tip); }
-.s-bar .s-input::placeholder { color: var(--text-cmd-hint); }
 .s-bar .chip { flex: none; border-color: var(--border-tip); background: none; cursor: default; }
 .s-bar .chip-part { height: auto; color: var(--text-tip); } /* a button is 28px tall, the chip 24 */
 .s-bar .chip-part + .chip-part { border-left-color: var(--border-tip); }
@@ -833,24 +714,7 @@ button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:h
 .s-bar button.chip-part:hover { background: var(--bg-cmd-on); color: var(--text-cmd-on); }
 .s-bar .chip.foreign, .s-bar .chip.foreign .chip-part + .chip-part { border-color: var(--danger); }
 .s-bar .chip.foreign .chip-part { color: var(--danger); }
-/* What is typed completes to: the menu under the word, in the @ menu's look, a field's values dimmed at its right and a
-   value's label after it; the completion greyed after the caret, in the bar's font. */
-.s-ghost { position: absolute; height: 24px; font: 400 var(--font-size-sm)/24px var(--font); color: var(--text-cmd-hint); white-space: pre; pointer-events: none; }
-.s-menu { max-height: min(420px, calc(100vh - 200px)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent; }
-.s-menu .at-row .ic { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
-.s-menu .at-row .n, .s-menu .at-row .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.s-menu .at-row .n { flex: 0 1 auto; }
-.s-menu .at-row .label { flex: 0 100 auto; margin-left: -4px; color: var(--text-tip-key); }
-.s-menu .at-row.field .n { flex: none; }
-.s-menu .at-row.field .label { margin-left: auto; padding-left: 12px; font-size: var(--font-size-xs); }
-.menu.command.search ~ .menu { z-index: 31; }
-
-/* the S and P menus filter from keys read on the window, so their box is text, with a drawn caret */
-div.menu-filter { flex: 1; line-height: 38px; color: var(--text-1); white-space: nowrap; overflow: hidden; }
-div.menu-filter:empty::before, div.menu-filter:not(:empty)::after { content: ""; display: inline-block; width: 1px; height: 15px;
-  margin-right: 1px; vertical-align: -3px; background: var(--text-2); animation: caret 1.1s steps(1) infinite; }
-div.menu-filter:empty::after { content: attr(data-placeholder); color: var(--text-3); }
-@keyframes caret { 50% { opacity: 0; } }
+.search mark { background: none; color: inherit; font-weight: var(--weight-bold); }
 
 /* a Linear-style toast, bottom right ("bottom right corner", the user, 29 Oct), above the corner's buttons
    (sessions.css .corner, which end 28px above the window's bar) */
@@ -986,7 +850,6 @@ div.menu-filter:empty::after { content: attr(data-placeholder); color: var(--tex
    Create issue button. Linear's backdrop is lch(0 0 0 / 0.25) in its light theme and 0.4 in dark (measured on
    2026-10-18, on its Create project modal). */
 .creator { position: fixed; inset: 0; z-index: 25; background: var(--overlay); }
-body:has(.creator) > .menu { z-index: 26; } /* menus portal to <body>, outside the frame that holds the panel */
 .create-panel { position: absolute; top: 13vh; left: 50%; transform: translateX(-50%); width: min(750px, calc(100vw - 32px));
                 box-sizing: border-box; display: flex; flex-direction: column; margin: 0; padding: 13px;
                 background: var(--bg-pop); border: 0.5px solid var(--border-pop); border-radius: 21px; box-shadow: var(--shadow-pop); }
@@ -1020,7 +883,6 @@ body:has(.creator) > .menu { z-index: 26; } /* menus portal to <body>, outside t
 .chip-values svg + span { margin-left: 2px; }
 button.chip-part:hover { background: var(--btn-hover); color: var(--text-1); }
 .chip-remove { padding: 0 6px; color: var(--text-3); }
-.menu.options { width: 160px; }
 
 /* Settings, as Linear's, measured on linear.app's Settings pages on 2026-10-17 (dark): its own sidebar with Back to
    app; a 640px column whose title, 24px on 32px at weight 500 and -0.16px, sits 64px under the panel's top; each
@@ -1067,7 +929,6 @@ button.set-pick svg { color: var(--text-3); }
    in; 16px under it the five 28px pills, 6px apart, 12px/500, the picked one brighter; then a rule, and under it a
    month of days, Monday first with the weekend shaded, or each year's months, quarters or halves as pills. Light is not
    measured: it takes the Display panel's light palette. */
-.menu.date-pick { width: 304px; padding: 0; border-radius: var(--radius-field); background: var(--bg-tip); border: 0.5px solid var(--border-tip); box-shadow: var(--shadow-keys); }
 .date-pick-head { padding: 16px 16px 16px; border-bottom: 0.5px solid var(--border-tip); }
 .date-pick-head label { display: block; margin-bottom: 8px; font: var(--weight-medium) var(--font-size-xs) var(--font); color: var(--text-tip-key); }
 .date-pick-head input { width: 100%; box-sizing: border-box; height: 32px; padding: 6px 12px; border-radius: var(--radius-field); border: 0.5px solid var(--border-link-bar);

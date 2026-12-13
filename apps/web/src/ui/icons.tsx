@@ -8,32 +8,32 @@ import { NOEL_RAIL, NoelStateIcon } from "./noelIcons";
 
 const FILL: Record<string, number> = { backlog: 0, running: 0.5, landing: 0.9 };
 
-export const StateIcon = observer(function StateIcon({ state }: { state: State }) {
-  if (extras.icons === "noel") return <NoelStateIcon state={state} />;
+export const StateIcon = observer(function StateIcon({ state, size = 14 }: { state: State; size?: number }) {
+  if (extras.icons === "noel") return <NoelStateIcon state={state} size={size} />;
   if (state === "done")
     return (
-      <svg width="14" height="14" viewBox="0 0 14 14" style={{ color: "var(--state-done)" }}>
+      <svg width={size} height={size} viewBox="0 0 14 14" style={{ color: "var(--state-done)" }}>
         <circle cx="7" cy="7" r="6.25" fill="currentColor" />
         <path d="M4.4 7.1l1.8 1.8 3.4-3.6" fill="none" style={{ stroke: "var(--state-mark)" }} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     );
   if (state === "dropped")
     return (
-      <svg width="14" height="14" viewBox="0 0 14 14" style={{ color: "var(--state-dropped)" }}>
+      <svg width={size} height={size} viewBox="0 0 14 14" style={{ color: "var(--state-dropped)" }}>
         <circle cx="7" cy="7" r="6.25" fill="currentColor" />
         <path d="M5 5l4 4M9 5l-4 4" style={{ stroke: "var(--state-cross)" }} strokeWidth="1.5" strokeLinecap="round" />
       </svg>
     );
   if (state === "waiting")
     return (
-      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ color: "var(--state-waiting)" }}>
+      <svg width={size} height={size} viewBox="0 0 14 14" fill="none" style={{ color: "var(--state-waiting)" }}>
         <circle cx="7" cy="7" r="6" stroke="currentColor" strokeWidth="1.5" />
         <path d="M5.6 4.9v4.2M8.4 4.9v4.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
       </svg>
     );
   const f = FILL[state] ?? 0;
   return (
-    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ color: `var(--state-${state})` }}>
+    <svg width={size} height={size} viewBox="0 0 14 14" fill="none" style={{ color: `var(--state-${state})` }}>
       <circle cx="7" cy="7" r="6" stroke="currentColor" strokeWidth="1.5" {...(state === "backlog" ? { strokeDasharray: "1.4 1.74", strokeDashoffset: "0.65" } : {})} />
       {f > 0 && <circle cx="7" cy="7" r="2" stroke="currentColor" strokeWidth="4" strokeDasharray={`${(12.566 * f).toFixed(3)} 12.566`} transform="rotate(-90 7 7)" />}
     </svg>
@@ -67,9 +67,9 @@ export function PrioIcon({ level }: { level: Priority }) {
 }
 
 // An open session that is idle: the status circle with nothing in it.
-export function Ring() {
+export function Ring({ size = 14 }: { size?: number }) {
   return (
-    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ color: "var(--state-backlog)" }}>
+    <svg width={size} height={size} viewBox="0 0 14 14" fill="none" style={{ color: "var(--state-backlog)" }}>
       <circle cx="7" cy="7" r="6" stroke="currentColor" strokeWidth="1.5" />
     </svg>
   );

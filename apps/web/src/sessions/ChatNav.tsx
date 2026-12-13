@@ -5,10 +5,14 @@
 // sheet. A click or a tap jumps there, and { and } go to the previous or next one (Frame). A
 // compaction is a gap on the rail and a line in the list: Claude knows what came before it only from its summary. The
 // picks, with their mockups, are on the issue "Jump back to my earlier messages in a long chat".
+import * as stylex from "@stylexjs/stylex";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { VirtuosoHandle } from "react-virtuoso";
 import { GLYPH } from "../ui/icons";
+import { media } from "../ui/media.stylex";
+import { MenuBox, MenuList, MenuRow } from "../ui/menu";
+import { color, shadow, space, type } from "../ui/tokens.stylex";
 import type { Item } from "./live";
 import { sent, whole } from "./time";
 
@@ -187,24 +191,27 @@ function NavList({ marks, at, go }: { marks: Mark[]; at: string | null; go: (key
   const list = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => { list.current?.querySelector(".on")?.scrollIntoView({ block: "center" }); }, []);
   return (
-    <div className="menu chat-nav-list">
+    <MenuBox className="chat-nav-list" xstyle={styles.box}>
       <div className="chat-nav-list-head">
         Your messages
         <span className="keys"><kbd>{"{"}</kbd> <kbd>{"}"}</kbd> previous, next</span>
       </div>
-      <ul ref={list}>{marks.map((m) => <Row key={m.key} m={m} on={m.key === at} go={go} />)}</ul>
-    </div>
+      <MenuList ref={list} xstyle={styles.list}>{marks.map((m) => <Row key={m.key} m={m} on={m.key === at} go={go} menu />)}</MenuList>
+    </MenuBox>
   );
 }
 
-function Row({ m, on, go }: { m: Mark; on: boolean; go: (key: string) => void }) {
-  if (m.compact) return <li className="chat-nav-compact">Compacted{m.at ? ` · ${sent(m.at)}` : ""}</li>;
-  return (
-    <li className={on ? "on" : undefined} onClick={() => go(m.key)}>
+function Row({ m, on, go, menu = false }: { m: Mark; on: boolean; go: (key: string) => void; menu?: boolean }) {
+  const compacted = <>Compacted{m.at ? ` · ${sent(m.at)}` : ""}</>;
+  if (m.compact) return menu ? <MenuRow className="chat-nav-compact" xstyle={styles.compact}>{compacted}</MenuRow> : <li className="chat-nav-compact">{compacted}</li>;
+  const line = (
+    <>
       <span className="chat-nav-text">{m.text}</span>
       {m.at ? <time className="chat-nav-when" title={whole(m.at)}>{sent(m.at)}</time> : null}
-    </li>
+    </>
   );
+  if (menu) return <MenuRow className={on ? "on" : undefined} on={on} xstyle={[styles.row, !on && styles.hover]} onClick={() => go(m.key)}>{line}</MenuRow>;
+  return <li className={on ? "on" : undefined} onClick={() => go(m.key)}>{line}</li>;
 }
 
 // On a phone: a button above the composer, beside Jump to latest, that opens your messages.
@@ -258,3 +265,24 @@ function NavSheet({ marks, at, close, go }: { marks: Mark[]; at: string | null; 
     </>
   );
 }
+
+const styles = stylex.create({
+  box: { position: "static", width: 440, paddingBottom: space["--space-4"], boxShadow: shadow["--shadow-pop"] },
+  list: { maxHeight: "min(60vh, 520px)", overflowY: "auto", scrollbarWidth: "thin", scrollbarColor: "var(--scrollbar) transparent" },
+  row: { gap: space["--space-8"], height: { default: 30, [media.phone]: 40 } },
+  hover: { backgroundColor: { default: null, ":hover": color["--btn-ghost-hover"] } },
+  compact: {
+    display: "flex",
+    alignItems: "center",
+    gap: space["--space-8"],
+    height: { default: 24, [media.phone]: 40 },
+    paddingBlock: 0,
+    paddingInline: space["--space-8"],
+    fontFamily: type["--font"],
+    fontSize: 11,
+    fontWeight: type["--weight-regular"],
+    lineHeight: "normal",
+    color: color["--text-4"],
+    cursor: "default",
+  },
+});

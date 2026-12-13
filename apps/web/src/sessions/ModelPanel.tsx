@@ -1,9 +1,10 @@
+import * as stylex from "@stylexjs/stylex";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { keyOf } from "../lib/keys";
-import { TICK } from "../ui/icons";
-import { closeMenu, openMenu, toggled } from "../ui/menu";
+import { closeMenu, MenuList, MenuName, MenuRow, menuTick, openMenu, toggled } from "../ui/menu";
+import { color } from "../ui/tokens.stylex";
 import { toast } from "../ui/toast";
 import type { LiveSession } from "./live";
 import { EFFORTS, effortName, loadModels, modelList, refreshModels, savedEffort, type Model, type Runs } from "./models";
@@ -82,15 +83,15 @@ const Panel = observer(function Panel({ s }: { s: LiveSession }) {
 
   return (
     <div onMouseDown={(e) => e.preventDefault()}>
-      <ul role="radiogroup" aria-label="Model" onMouseMove={() => setLit(-1)}>
+      <MenuList role="radiogroup" aria-label="Model" onMouseMove={() => setLit(-1)}>
         {models.map((m, i) => (
-          <li key={m.value} role="radio" aria-checked={i === now} className={i === lit ? "on" : undefined}
+          <MenuRow key={m.value} role="radio" aria-checked={i === now} on={i === lit} xstyle={styles.model}
             onMouseDown={(e) => { if (e.button === 0) pickModel(s, m); }}>
-            <span className="name">{m.name}</span>
-            {i === now && TICK}
-          </li>
+            <MenuName>{m.name}</MenuName>
+            {i === now && menuTick}
+          </MenuRow>
         ))}
-      </ul>
+      </MenuList>
       <div className="effort-head"><span>Effort</span><span className="effort-now">{efforts.length ? effortName(effort) : "None"}</span></div>
       <Slider efforts={efforts} effort={effort} onSet={(to) => void pickEffort(s, to)} />
     </div>
@@ -126,3 +127,7 @@ function Slider({ efforts, effort, onSet }: { efforts: string[]; effort: string;
     </div>
   );
 }
+
+const styles = stylex.create({
+  model: { backgroundColor: { default: null, ":hover": color["--bg-pop-on"] } },
+});

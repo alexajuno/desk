@@ -30,7 +30,7 @@
     "controls": 10
   },
   "search/SearchBox.tsx": {
-    "controls": 6
+    "controls": 4
   },
   "search/catcher.tsx": {
     "controls": 1
@@ -63,11 +63,11 @@
     "controls": 3
   },
   "styles/desk.css": {
-    "rules": 527,
-    "values": 18
+    "rules": 434,
+    "values": 11
   },
   "styles/dock.css": {
-    "rules": 564,
+    "rules": 554,
     "values": 35
   },
   "styles/editor.css": {
@@ -86,7 +86,7 @@
     "values": 21
   },
   "styles/phone.css": {
-    "rules": 29
+    "rules": 24
   },
   "styles/sessions.css": {
     "rules": 3
