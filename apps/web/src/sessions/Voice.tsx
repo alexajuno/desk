@@ -13,13 +13,9 @@ const LANG_TITLE = {
 } as const;
 
 export const Dictate = observer(function Dictate({ s, ear, focus }: { s: LiveSession; ear: Ear; focus: () => void }) {
-  useEffect(() => {
-    if (voice.carry === s.id) {
-      voice.carry = null;
-      voice.start(s, ear);
-    }
-    return () => { if (voice.session === s) voice.stop(); };
-  }, [s]);
+  const free = voice.listening && !voice.session;
+  useEffect(() => { if (free) voice.attach(s, ear); }, [s, ear, free]);
+  useEffect(() => () => voice.release(s), [s]);
   const on = voice.session === s;
   return (
     <>

@@ -1577,6 +1577,7 @@ export const Composer = observer(function Composer({ s, mates, steps, live, fron
     append: (words) => box.current?.append(words),
     text: () => box.current?.text() ?? "",
     send: () => sendNewest.current(),
+    clear: () => { setText(""); setAttached([]); },
     auto: () => autoSend.current,
   }), []);
   useEffect(() => { if (voice.session === s) voice.changed(box.current?.text() ?? ""); }, [text]);
@@ -1707,7 +1708,7 @@ export const Composer = observer(function Composer({ s, mates, steps, live, fron
 
   function leave() {
     if (!sent) return;
-    if (voice.session === s) voice.carry = s.id;
+    if (voice.session === s) voice.carry();
     sent();
   }
 

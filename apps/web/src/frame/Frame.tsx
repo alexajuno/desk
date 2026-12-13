@@ -21,6 +21,7 @@ import { unfoldTo, toggleSection } from "../ui/folds";
 import { MenuHost, menus } from "../ui/menu";
 import { datePicker } from "../ui/datepicker";
 import { ToastHost, toast } from "../ui/toast";
+import { VoiceHost } from "../sessions/VoiceHost";
 import { closeViewer, openNearest, openPicture, stepViewer, viewerOpen } from "../ui/viewer";
 import { commentKey, dropPick } from "../sessions/Changes";
 import { arrange, Dock, focusComposer, newSession, openSession, pressMic, sendNowHere } from "../sessions/Dock";
@@ -366,6 +367,7 @@ export const Frame = observer(function Frame() {
       <SearchHost />
       <MenuHost />
       <ToastHost />
+      <VoiceHost />
     </>
   );
 });
