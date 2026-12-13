@@ -1,13 +1,16 @@
 // An agent's page (/agent/<name>), which its row under the sidebar's Agents opens: its chats, the one at work first, then
 // the one that moved last, each opening its chat. "i also need to be able to jump to any session/agent chat
 // to check and learn how is it doing" (the user, 12 Nov).
+import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
-import { useEffect } from "react";
+import { cloneElement, useEffect } from "react";
 import { useParams } from "react-router";
 import { usePage } from "../api/page";
 import { Go } from "../app/nav";
-import { Bar } from "../frame/Bar";
 import { GLYPH, Ring } from "../ui/icons";
+import { Bar, BarTitle, Page, Scroll } from "../ui/Page";
+import { sx } from "../ui/sx";
+import { color, space, type } from "../ui/tokens.stylex";
 
 interface AgentData {
   name: string;
@@ -32,12 +35,12 @@ const Agent = observer(function Agent({ name }: { name: string }) {
   useEffect(() => { document.title = `${name} · desk`; }, [name]);
   return (
     <>
-      <Bar crumb={<span className="bar-title project-crumb">{GLYPH.chat}{name}</span>} />
-      <div className="scroll">
+      <Bar crumb={<BarTitle xstyle={s.crumb}>{cloneElement(GLYPH.chat, sx("glyph", s.glyph))}{name}</BarTitle>} />
+      <Scroll>
         {data && (
-          <div className="page agent-page">
-            <p className="muted agent-about">{data.description} {INBOX[data.inbox]}</p>
-            <h2 className="agent-head">Chats</h2>
+          <Page>
+            <p {...stylex.props(s.about)}>{data.description} {INBOX[data.inbox]}</p>
+            <h2 {...stylex.props(s.head)}>Chats</h2>
             {data.chats.map((c) => (
               <Go key={c.session} className="item project-row" to={`/sessions/${c.session}`}>
                 <Ring />
@@ -48,10 +51,21 @@ const Agent = observer(function Agent({ name }: { name: string }) {
                 <span className="date">{c.moved_short}</span>
               </Go>
             ))}
-            {!data.chats.length && <p className="muted agent-empty">No chats yet.</p>}
-          </div>
+            {!data.chats.length && <p {...stylex.props(s.empty)}>No chats yet.</p>}
+          </Page>
         )}
-      </div>
+      </Scroll>
     </>
   );
+});
+
+const s = stylex.create({
+  crumb: { display: "flex", alignItems: "center", gap: space["--space-8"] },
+  glyph: { color: color["--text-2"] },
+  about: { margin: 0, paddingTop: space["--space-12"], paddingInline: space["--space-16"], paddingBottom: space["--space-4"], color: color["--text-3"] },
+  head: {
+    margin: 0, paddingTop: 18, paddingInline: space["--space-16"], paddingBottom: space["--space-6"],
+    fontSize: type["--font-size-xs"], fontWeight: type["--weight-medium"], color: color["--text-3"],
+  },
+  empty: { paddingBlock: space["--space-4"], paddingInline: space["--space-16"], color: color["--text-3"] },
 });

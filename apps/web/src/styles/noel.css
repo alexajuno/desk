@@ -24,6 +24,9 @@
   --font-size-xl: 18px;
   --font-size-2xl: 28px;
   --radius-panel: 18px;
+  --bar-title-size: 18px;
+  --bar-title-weight: 600;
+  --bar-title-spacing: 0;
   --tag-mix: 18%;
   --tag-0: #5e6ad2; --tag-1: #26b5ce; --tag-2: #4cb782; --tag-3: #f2c94c;
   --tag-4: #f2994a; --tag-5: #eb5757; --tag-6: #bb87fc; --tag-7: #95a2b3;
@@ -184,7 +187,7 @@
 :where(:root[data-palette=noel]) .item .due-chip { height: auto; padding: 0; box-shadow: none; }
 
 /* Titles in Fraunces 600: the page's and the chat's at 18px, an issue's at 28px (--font-size-2xl) */
-:root[data-palette=noel] .bar :is(.bar-title, .page-title, .inbox-name, .ext-bar-name, .inbox-crumb),
+:root[data-palette=noel] .bar :is(.inbox-name, .ext-bar-name, .inbox-crumb),
 :root[data-palette=noel] .settings h1 { font-size: 18px; font-weight: 600; letter-spacing: 0; }
 :root[data-palette=noel] .dock-title { font-size: 18px; font-weight: 600; }
 :root[data-palette=noel] .dock-title input.title { font-size: 18px; font-weight: 600; height: 32px; line-height: 32px; }

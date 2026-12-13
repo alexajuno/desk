@@ -11,7 +11,7 @@ import { usePage } from "../api/page";
 import { reason } from "../api/http";
 import { deskPath, Go } from "../app/nav";
 import * as push from "../lib/push";
-import { Bar } from "../frame/Bar";
+import { Bar, BarTitle, Scroll } from "../ui/Page";
 import { look, PALETTES, patchSettings, setPalette, setTheme, THEMES } from "./choices";
 import { useEditorKeys } from "../issues/IssueView";
 import { ui } from "../store/ui";
@@ -270,14 +270,14 @@ export function SettingsPage() {
   if (!TITLES[section]) return <Navigate to="/settings/preferences" replace />;
   return (
     <>
-      <Bar crumb={<span className="page-title">Settings</span>} />
-      <div className="scroll">
+      <Bar crumb={<BarTitle page>Settings</BarTitle>} />
+      <Scroll>
         <div className="settings">
           <h1>{TITLES[section]}</h1>
           {section === "workflow" && <p className="set-lead">Manage issue automations and other workflows.</p>}
           {section === "preferences" ? <><Preferences /><ComposerPrefs /><Sessions /><Notifications /></> : <Workflow />}
         </div>
-      </div>
+      </Scroll>
     </>
   );
 }

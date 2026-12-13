@@ -1,13 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useState, type ReactNode } from "react";
-import { Bar } from "../frame/Bar";
 import { PRIORITIES, STATES } from "../lib/desk";
 import { look } from "../settings/choices";
 import { Button } from "../ui/Button";
 import { CodeBlock } from "../ui/CodeBlock";
 import { IconButton } from "../ui/IconButton";
 import { Toggle } from "../ui/Toggle";
+import { Bar, BarTitle, Scroll } from "../ui/Page";
 import {
   BELL, BELL_OFF, CHATS_ICON, CHEVRON, EXTENSIONS_ICON, FRONT_DOOR_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring,
   StateIcon, TICK, TRIANGLE, githubMark, jiraMark, prGlyph, slackMark,
@@ -21,8 +21,8 @@ export const DesignPage = observer(function DesignPage() {
   const theme = `${look.palette} ${look.theme}`;
   return (
     <>
-      <Bar crumb={<span className="bar-title">Design</span>} tools={<span {...stylex.props(s.meta)}>{theme}</span>} />
-      <div className="scroll">
+      <Bar crumb={<BarTitle>Design</BarTitle>} tools={<span {...stylex.props(s.meta)}>{theme}</span>} />
+      <Scroll>
         <div {...stylex.props(s.page)} key={theme}>
           <Section title="Colours">
             <div {...stylex.props(s.grid)}>
@@ -117,8 +117,12 @@ export const DesignPage = observer(function DesignPage() {
               <ToggleDemo />
             </div>
           </Section>
+          <Section title="Bar">
+            <Bar crumb={<BarTitle>Issues</BarTitle>} tools={<IconButton type="button" round label="Display options" icon={GLYPH.pencil} />} />
+            <Bar crumb={<BarTitle page>Settings</BarTitle>} />
+          </Section>
         </div>
-      </div>
+      </Scroll>
     </>
   );
 });

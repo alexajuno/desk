@@ -513,23 +513,16 @@ a.nav-label { text-decoration: none; } a.nav-label:hover, a.nav-label.here { col
    and red while the brake is on. */
 .status-bar .status-item .tone-warning { color: var(--warning); }
 .status-bar .status-item .tone-danger { color: var(--danger); }
-.bar { display: flex; align-items: center; gap: 8px; height: 44px; flex: none; padding: 0 16px; border-bottom: 1px solid var(--border-1);
-       font-weight: var(--weight-medium); color: var(--text-2); }
 .bar a { text-decoration: none; color: var(--text-3); } .bar a:hover { color: var(--text-1); }
 .bar .sep { color: var(--text-4); }
-.bar .right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
 .bar button.more { width: 28px; height: 24px; padding: 0; justify-content: center; background: none; border: 0; color: var(--text-3); }
 .bar button.more:hover { background: var(--bg-raised); color: var(--text-1); }
-.bar .page-title { font-family: var(--font-title); }
-.bar .bar-title { flex: none; color: var(--text-1); margin-right: 4px; font-family: var(--font-title); }
 /* an issue's crumb keeps to the bar's one line, on a phone too: its own title shrinks to an ellipsis, while its team and
    parents keep their width up to a cap (a shrink of a fraction of a pixel would already cut "Issues" to "Issu…") */
 .bar .crumb { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar a.crumb { flex-shrink: 0; max-width: 35%; }
 .crumb-id { margin-right: 6px; }
-.scroll { flex: 1; overflow: auto; }
 .editor-frame { flex: 1; width: 100%; min-height: 0; border: 0; }
-.page { padding: 12px 8px 120px; }
 
 /* list: group headers and 44px rows, as Linear's list view */
 .group { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 8px; margin: 8px 0 0; border-radius: var(--radius-field);
@@ -958,14 +951,10 @@ div.menu-filter:empty::after { content: attr(data-placeholder); color: var(--tex
 /* Half is the panel's width (cqw), so the list, the bar's line and "Inbox" over the list all measure the same. */
 .panel { container-type: inline-size; --inbox-list: min(400px, 50cqw); }
 @media (min-width: 901px) and (max-width: 1029px) { .panel { --inbox-list: 240px; } }
-.scroll:has(> .inbox, > .ext-split) { overflow: hidden; }
 .inbox, .ext-split { display: grid; grid-template-columns: var(--inbox-list) minmax(0, 1fr); height: 100%; }
 /* A line divides the list from the open notification, from the top bar down, as Linear's does. The bar draws its
    part at the list's edge, and "Inbox" fills the bar over the list, less the sidebar's toggle when that shows. */
 .inbox-list, .ext-list { overflow: auto; padding: 8px 0; border-right: 1px solid var(--border-1); }
-.bar:has(.inbox-head, .ext-bar-head) { position: relative; }
-.bar:has(.inbox-head, .ext-bar-head)::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--inbox-list) - 1px); width: 1px;
-                               background: var(--border-1); }
 .bar .inbox-head, .bar .ext-bar-head { flex: none; display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: calc(var(--inbox-list) - 8px); }
 .bar .inbox-name, .bar .ext-bar-name { color: var(--text-2); font-family: var(--font-title); }
 /* Linear's Inbox header (measured on linear.app on 19 Oct, dark and light): beside "Inbox" its ⋯ menu, and at the
@@ -1043,7 +1032,6 @@ button.inbox-tool { position: relative; }
   .inbox:has(.inbox-open :is(.issue, .session-view)) .inbox-list,
   .inbox:not(:has(.inbox-open :is(.issue, .session-view))) .inbox-open { display: none; }
   .inbox-list { border-right: 0; }
-  .bar:has(.inbox-head)::after { content: none; }
   .bar .inbox-head { width: auto; }
   .bar .inbox-name { color: var(--text-3); }
   .inbox-tools { margin: 0; }
@@ -1136,8 +1124,6 @@ body:has(.creator) > .menu { z-index: 26; } /* menus portal to <body>, outside t
 .switch input:checked { background: var(--accent); }
 .switch input:checked::after { transform: translateX(8px); background: var(--on-accent); }
 .switch input:focus-visible, .field-chip:focus-visible, .create-panel button:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
-.project-crumb { display: flex; align-items: center; gap: 8px; }
-.project-crumb .glyph { color: var(--text-2); }
 
 /* Filter and Display options on an issue list (views.ts), measured on linear.app on 16 Oct: two 28px
    round buttons, ringed like the view tabs (18 Oct), the dot on Display when the list's display is not its default, a
@@ -1261,7 +1247,6 @@ button.set-pick svg { color: var(--text-3); }
 /* Linear's Board (lists/Board.tsx): columns side by side that scroll across, each a header and its cards. A card is a
    row too, so it keeps .item's focus and selection; dragged, the columns that take it light up and the ones that refuse
    say why. */
-.page.board-page { display: flex; flex-direction: column; height: 100%; box-sizing: border-box; padding-bottom: 0; }
 .board { flex: 1; min-height: 0; display: flex; gap: 8px; overflow-x: auto; padding: 4px 4px 16px; }
 .column { flex: none; display: flex; flex-direction: column; width: 320px; min-height: 0; border-radius: var(--radius-card); transition: background var(--duration-quick); }
 .column.over { background: var(--bg-raised); box-shadow: inset 0 0 0 1px var(--border-3); }
@@ -1438,7 +1423,6 @@ button.set-pick svg { color: var(--text-3); }
   .ext-split.picked .ext-list, .ext-split:not(.picked) .ext-open { display: none; }
   .ext-list { border-right: 0; }
   .ext-split:not(.picked) .ext-row.selected-ext { background: none; }
-  .bar:has(.ext-bar-head)::after { content: none; }
   .bar .ext-bar-head { width: auto; }
   .bar .ext-bar-name { color: var(--text-3); }
   .bar:has(.ext-bar-head) .sep { display: inline; }
@@ -1448,9 +1432,6 @@ button.set-pick svg { color: var(--text-3); }
 }
 
 /* An agent's page (agents/AgentPage.tsx): its chats and the events it owns, as Projects' rows. */
-.agent-page .agent-about { padding: 12px 16px 4px; margin: 0; }
-.agent-page .agent-head { font-size: var(--font-size-xs); font-weight: var(--weight-medium); color: var(--text-3); margin: 0; padding: 18px 16px 6px; }
-.agent-page .agent-empty { padding: 4px 16px; }
 /* Chats (lists/ChatsPage.tsx): an issue list's rows, an agent's name a faint tag after the title, and the Inbox row's dot
    while its row there is unread. */
 .chat-item .icon { flex: none; }

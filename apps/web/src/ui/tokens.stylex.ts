@@ -121,6 +121,7 @@ export const color = stylex.defineVars({
   "--diff-line-no": "var(--text-4)",
   "--diff-pick-bg": "color-mix(in srgb, var(--accent) 22%, transparent)",
   "--skill-text": "var(--link)",
+  "--bar-edge": "var(--border-1)",
   "--code-bg": "var(--bg-active)", /* inline code's fill, the same in the chat and the composer */
     "--label-0": "#5e6ad2",
   "--label-1": "#26b5ce",
@@ -214,4 +215,7 @@ export const motion = stylex.defineVars({
 export const part = stylex.defineVars({
   "--tabs-h": "calc(56px + env(safe-area-inset-bottom))",
   "--floor": "max(var(--tabs-h), env(keyboard-inset-height, 0px))",
+  "--bar-title-size": "var(--font-size-sm)",
+  "--bar-title-weight": "var(--weight-medium)",
+  "--bar-title-spacing": "normal",
 });

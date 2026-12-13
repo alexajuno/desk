@@ -6,7 +6,7 @@
 import { observer } from "mobx-react-lite";
 import { Fragment, useEffect } from "react";
 import { deskPath, go, Go } from "../app/nav";
-import { Bar } from "../frame/Bar";
+import { Bar, BarTitle, Page, Scroll } from "../ui/Page";
 import { CLOSED, type State } from "../lib/desk";
 import { keyOf } from "../lib/keys";
 import { newSession } from "../sessions/Dock";
@@ -139,12 +139,12 @@ export const ChatsPage = observer(function ChatsPage() {
     <>
       {/* New chat at the bar's end, where a phone, with no keys, finds it: "maybe in chats tab should have a new chat
           button?" (the user, 29 Nov), over a fourth tab at the screen's foot, which "is weird in the design". */}
-      <Bar crumb={<span className="bar-title">Chats</span>} tools={<>
+      <Bar crumb={<BarTitle>Chats</BarTitle>} tools={<>
         {list && <Tools view={list.view} />}
         <button className="view-btn new-chat" type="button" title="New chat  Ctrl ⇧ O" onClick={() => void newSession()}>{GLYPH.plus}</button>
       </>} />
-      <div className="scroll">
-        <div className="page">
+      <Scroll>
+        <Page>
           {list && <FilterBar list={list} />}
           <div className="issue-list">
             {groups.map((g) => {
@@ -169,8 +169,8 @@ export const ChatsPage = observer(function ChatsPage() {
               </p>
             )}
           </div>
-        </div>
-      </div>
+        </Page>
+      </Scroll>
     </>
   );
 });

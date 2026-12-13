@@ -14,6 +14,7 @@ import { Board } from "./Board";
 import { listView, setFilter, setView, toggleValue } from "./current";
 import type { ViewData } from "./view";
 import { IconButton } from "../ui/IconButton";
+import { Page } from "../ui/Page";
 
 export interface Group {
   value: string;
@@ -171,10 +172,10 @@ export function useFolded(key: string, values: string[]) {
 export function Listing({ list, empty }: { list: ListData; empty: string }) {
   const board = list.view.layout === "board";
   return (
-    <div className={`page${board ? " board-page" : ""}`}>
+    <Page board={board}>
       <FilterBar list={list} />
       {board ? <Board list={list} empty={empty} /> : <Groups list={list} empty={empty} />}
-    </div>
+    </Page>
   );
 }
 

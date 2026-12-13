@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import { useParams } from "react-router";
 import { usePage } from "../api/page";
 import { Go } from "../app/nav";
-import { Bar } from "../frame/Bar";
+import { Bar, Scroll } from "../ui/Page";
 import { issues } from "../store/issues";
 import { showFolded, unfoldTo } from "../ui/folds";
 
@@ -51,7 +51,7 @@ export const FilePage = observer(function FilePage() {
       {data?.editor ? (
         <iframe className="editor-frame" aria-label={data.name} src={`/api/editors/${data.issue.slug}/${encodeURIComponent(data.name)}`} />
       ) : (
-        <div className="scroll">
+        <Scroll>
           {error && !data && <p className="muted" style={{ padding: 24 }}>{error}</p>}
           {data && (
             <>
@@ -59,7 +59,7 @@ export const FilePage = observer(function FilePage() {
               <div className="doc" dangerouslySetInnerHTML={{ __html: data.body }} />
             </>
           )}
-        </div>
+        </Scroll>
       )}
     </>
   );

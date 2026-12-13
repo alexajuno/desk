@@ -11,7 +11,7 @@ import { useParams, useSearchParams } from "react-router";
 import { reason } from "../api/http";
 import { Go } from "../app/nav";
 import { useSplash } from "../app/splash";
-import { Bar } from "../frame/Bar";
+import { Bar, Scroll } from "../ui/Page";
 import { Row, Switch, TextField } from "../settings/SettingsPage";
 import { runCommand } from "../store/extensions";
 import { ui } from "../store/ui";
@@ -224,7 +224,7 @@ export function ExtensionsPage() {
   const local = (e: Entry) => list?.find((x) => x.name === e.extension);
   return (
     <>
-      <Bar
+      <Bar split
         crumb={<>
           <span className="ext-bar-head"><Go className="ext-bar-name" to={`/extensions${keep}`}>Extensions</Go></span>
           {label && <span className={`ext-crumb${id ? "" : " unpicked"}`}><span className="sep">›</span><span>{label}</span></span>}
@@ -232,7 +232,7 @@ export function ExtensionsPage() {
         tools={picked ? <span className="ext-bar-switch" title={`desk runs ${picked.displayName}`}><Switch id={`ext-bar-${picked.name}`} on={picked.on} change={(on) => void turn(picked, on)} /></span>
           : entry && !entry.extension ? act(entry, false) : null}
       />
-      <div className="scroll">
+      <Scroll clip={Boolean(list && claude)}>
         {list && claude && (
           <div className={`ext-split${id ? " picked" : ""}`}>
             <div className="ext-list">
@@ -280,7 +280,7 @@ export function ExtensionsPage() {
             </div>
           </div>
         )}
-      </div>
+      </Scroll>
     </>
   );
 }

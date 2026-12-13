@@ -72,7 +72,7 @@
     "controls": 4
   },
   "styles/desk.css": {
-    "rules": 730,
+    "rules": 713,
     "values": 32
   },
   "styles/dock.css": {
@@ -87,7 +87,7 @@
     "rules": 2
   },
   "styles/jetbrains.css": {
-    "rules": 30,
+    "rules": 29,
     "values": 15
   },
   "styles/noel.css": {

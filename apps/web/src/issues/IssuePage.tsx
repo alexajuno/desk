@@ -4,7 +4,7 @@ import { Fragment, useEffect, useRef } from "react";
 import { Navigate, useParams } from "react-router";
 import { usePage } from "../api/page";
 import { Go } from "../app/nav";
-import { Bar } from "../frame/Bar";
+import { Bar, Scroll } from "../ui/Page";
 import { ID } from "../lib/desk";
 import { issues } from "../store/issues";
 import { toggled } from "../ui/menu";
@@ -47,9 +47,9 @@ export const IssuePage = observer(function IssuePage() {
             onClick={(e) => { if (shown && p && !toggled(e.currentTarget)) actionsMenu(p, { anchor: e.currentTarget }, p.slug); }}>{MORE_ICON}</button>
         }
       />
-      <div className="scroll" ref={scroll}>
+      <Scroll ref={scroll}>
         {shown ? <IssueView data={shown} parents={false} /> : error ? <p className="muted" style={{ padding: 24 }}>{error}</p> : null}
-      </div>
+      </Scroll>
     </>
   );
 });

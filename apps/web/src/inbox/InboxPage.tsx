@@ -20,7 +20,6 @@ import { Virtuoso } from "react-virtuoso";
 import { postJson } from "../api/http";
 import { go, Go } from "../app/nav";
 import { useSplash } from "../app/splash";
-import { Bar } from "../frame/Bar";
 import { IssueView } from "../issues/IssueView";
 import { actionsMenu } from "../issues/menus";
 import { painted } from "../issues/painted";
@@ -40,6 +39,7 @@ import { DISPLAY_ICON, FILTER_ICON, inboxMenu, MORE_ICON, rowHref, UNREADS_ICON 
 import { listing } from "./listing";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
+import { Bar, Scroll } from "../ui/Page";
 
 // A click on a row with a chat goes into that chat's page, to read, as Enter does but with no cursor in its composer; a
 // row with none, or a click that asks for a tab or a window, follows its link ("open the chat page, not stay on the
@@ -143,7 +143,7 @@ export const InboxPage = observer(function InboxPage() {
   const p = open && painted(open.issue);
   return (
     <>
-      <Bar
+      <Bar split
         crumb={<>
           <span className="inbox-head">
             <Go className="inbox-name" to={rowHref(query, "")}>Inbox</Go>
@@ -172,7 +172,7 @@ export const InboxPage = observer(function InboxPage() {
           </>
         )}
       />
-      <div className="scroll">
+      <Scroll clip={issues.seq >= 0}>
         {issues.seq >= 0 && (
           <div className="inbox">
             <div className="inbox-list" ref={setList}>
@@ -201,7 +201,7 @@ export const InboxPage = observer(function InboxPage() {
             </div>
           </div>
         )}
-      </div>
+      </Scroll>
     </>
   );
 });

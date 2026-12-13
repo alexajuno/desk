@@ -8,6 +8,7 @@ import { issues } from "../store/issues";
 import { IssueView, type IssuePageData } from "../issues/IssueView";
 import { openSession } from "./Dock";
 import { toast } from "../ui/toast";
+import { Scroll } from "../ui/Page";
 import { ChangesHalf } from "./Changes";
 
 // The tabs in their order in the head, which their number keys follow; null is the chat.
@@ -20,7 +21,7 @@ export const Half = observer(function Half({ tab, session, taken, here }: { tab:
   return (
     <section className="half" aria-label={tab[0].toUpperCase() + tab.slice(1)}>
       {tab === "changes" ? <ChangesHalf session={session} taken={taken} />
-        : <div className="scroll"><IssueView data={here!} inChat /></div>}
+        : <Scroll><IssueView data={here!} inChat /></Scroll>}
     </section>
   );
 });
