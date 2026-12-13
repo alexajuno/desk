@@ -53,5 +53,5 @@ for (const file of files(src)) {
 }
 
 for (const f of found) console.log(f);
-console.log(found.length ? `${found.length} colours outside desk's tokens: use a role (the penpot skill's to-code.md)` : "every colour is a token");
+console.log(found.length ? `${found.length} colours outside desk's tokens: use a role (.claude/rules/ui.md)` : "every colour is a token");
 process.exit(found.length ? 1 : 0);
