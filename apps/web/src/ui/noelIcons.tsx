@@ -37,12 +37,12 @@ const cap = (
   </g>
 );
 
-export function NoelStateIcon({ state, size = 14 }: { state: State; size?: number }) {
+export function NoelStateIcon({ state, size = 14, className }: { state: State; size?: number; className?: string }) {
   const style = { color: `var(--state-${state})` };
   const ring = <circle cx="7" cy="8.6" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.5" />;
   const on = { style: { stroke: "var(--on-fill)" }, fill: "none", strokeWidth: 1.4, strokeLinecap: "round", strokeLinejoin: "round" } as const;
   return (
-    <svg width={size} height={size} viewBox="0 0 14 14" style={style}>
+    <svg width={size} height={size} viewBox="0 0 14 14" style={style} className={className}>
       {state === "backlog" && <circle cx="7" cy="8.6" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="1.3 1.527" strokeDashoffset=".65" />}
       {state === "running" && <>{ring}<path d="M7 6.1a2.5 2.5 0 0 1 0 5Z" fill="currentColor" /></>}
       {state === "waiting" && <>{ring}<path d="M5.9 7.2v2.8M8.1 7.2v2.8" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" /></>}

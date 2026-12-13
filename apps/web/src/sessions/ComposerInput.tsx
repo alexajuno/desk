@@ -47,7 +47,7 @@ const IssueChip = observer(function IssueChip({ node }: ReactNodeViewProps) {
   const id = String(node.attrs.id), issue = issues.bySlug.get(issues.slugOfId(id) ?? "");
   return (
     <NodeViewWrapper as="span" {...sx("issue-chip", ci.chip)} title={issue?.title}>
-      {issue && <StateIcon state={issue.state} />}
+      {issue && <StateIcon state={issue.state} xstyle={ci.state} />}
       <span {...stylex.props(ci.chipId)}>{id}</span>
       {issue && <span {...stylex.props(ci.chipTitle)}>{issue.title}</span>}
     </NodeViewWrapper>
@@ -377,6 +377,7 @@ const styles = stylex.create({
 });
 
 const ci = stylex.create({
+  state: { marginRight: 4, verticalAlign: -2 },
   input: {
     minHeight: 21,
     maxHeight: 240,

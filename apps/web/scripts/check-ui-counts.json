@@ -26,22 +26,15 @@
   "search/catcher.tsx": {
     "controls": 1
   },
-  "sessions/Came.tsx": {
-    "controls": 1
-  },
-  "sessions/EditDiff.tsx": {
-    "controls": 1
-  },
   "settings/SettingsPage.tsx": {
     "controls": 3
   },
   "styles/desk.css": {
-    "rules": 210,
+    "rules": 206,
     "values": 4
   },
   "styles/dock.css": {
-    "rules": 48,
-    "values": 2
+    "rules": 26
   },
   "styles/harness.css": {
     "rules": 2
@@ -51,8 +44,8 @@
     "values": 9
   },
   "styles/noel.css": {
-    "rules": 46,
-    "values": 15
+    "rules": 45,
+    "values": 14
   },
   "styles/phone.css": {
     "rules": 12

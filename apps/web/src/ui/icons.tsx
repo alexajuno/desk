@@ -1,15 +1,23 @@
 // desk's icons (templates/macros.html and desk.js's GLYPH): Linear's shapes, coloured by desk.css's variables so they
 // follow the theme. Each renders the same SVG the old pages drew.
-import type { ReactNode } from "react";
+import * as stylex from "@stylexjs/stylex";
+import { cloneElement, type ReactElement, type ReactNode } from "react";
 import { observer } from "mobx-react-lite";
 import { extras } from "../frame/theme";
 import type { Priority, State } from "../lib/desk";
 import { NOEL_RAIL, NoelStateIcon } from "./noelIcons";
+import { cls } from "./sx";
 
 const FILL: Record<string, number> = { backlog: 0, running: 0.5, landing: 0.9 };
 
-export const StateIcon = observer(function StateIcon({ state, size = 14 }: { state: State; size?: number }) {
-  if (extras.icons === "noel") return <NoelStateIcon state={state} size={size} />;
+export const StateIcon = observer(function StateIcon({ state, size = 14, xstyle }: { state: State; size?: number; xstyle?: stylex.StyleXStyles }) {
+  const className = xstyle ? cls(xstyle) : undefined;
+  if (extras.icons === "noel") return <NoelStateIcon state={state} size={size} className={className} />;
+  const svg = stateSvg(state, size);
+  return className ? cloneElement(svg, { className }) : svg;
+});
+
+function stateSvg(state: State, size: number): ReactElement<{ className?: string }> {
   if (state === "done")
     return (
       <svg width={size} height={size} viewBox="0 0 14 14" style={{ color: "var(--state-done)" }}>
@@ -38,7 +46,7 @@ export const StateIcon = observer(function StateIcon({ state, size = 14 }: { sta
       {f > 0 && <circle cx="7" cy="7" r="2" stroke="currentColor" strokeWidth="4" strokeDasharray={`${(12.566 * f).toFixed(3)} 12.566`} transform="rotate(-90 7 7)" />}
     </svg>
   );
-});
+}
 
 export function PrioIcon({ level }: { level: Priority }) {
   if (level === "urgent")

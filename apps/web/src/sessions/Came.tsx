@@ -12,6 +12,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, useState } from "react";
 import { FoldButton } from "../ui/FoldButton";
+import { QuietButton } from "../ui/QuietButton";
 import { githubMark, jiraMark, slackMark } from "../ui/icons";
 import { sx } from "../ui/sx";
 import { color, radius, space, type } from "../ui/tokens.stylex";
@@ -88,7 +89,7 @@ function Folded({ text, xstyle }: { text: string; xstyle: stylex.StyleXStyles })
   return (
     <>
       <div ref={ref} {...stylex.props(xstyle, !all && c.fold)}>{text}</div>
-      {long && <button className="you-more came-show" type="button" onClick={() => setAll(!all)}>{all ? "Show less" : "Show more"}</button>}
+      {long && <QuietButton kind="more" xstyle={c.show} onClick={() => setAll(!all)}>{all ? "Show less" : "Show more"}</QuietButton>}
     </>
   );
 }
@@ -186,5 +187,6 @@ const c = stylex.create({
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
   },
+  show: { alignSelf: "flex-start", marginTop: 2, marginRight: 0, marginBottom: 0, marginLeft: -8 },
   fold: { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 4, lineClamp: 4, overflow: "hidden" },
 });

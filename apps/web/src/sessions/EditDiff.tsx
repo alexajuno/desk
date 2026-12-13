@@ -2,6 +2,8 @@
 // them. It needs no git and no issue: the lines are what Claude Code kept of the call.
 import * as stylex from "@stylexjs/stylex";
 import { Fragment, useState } from "react";
+import { StepName } from "../ui/Fold";
+import { QuietButton } from "../ui/QuietButton";
 import { color, space, type } from "../ui/tokens.stylex";
 import { Counts, diff } from "./Changes";
 import type { Item, Patch } from "./live";
@@ -22,7 +24,7 @@ export function EditDiff({ item, patch }: { item: Item; patch: Patch }) {
   return (
     <div {...stylex.props(s.edit)}>
       <div {...stylex.props(s.head)}>
-        <span className="step-name">{item.name}</span>
+        <StepName>{item.name}</StepName>
         <span {...stylex.props(s.path)}>{item.summary}</span>
         <Counts added={patch.added} deleted={patch.deleted} xstyle={s.counts} />
       </div>
@@ -43,9 +45,9 @@ export function EditDiff({ item, patch }: { item: Item; patch: Patch }) {
         </tbody>
       </table>
       {folds && (
-        <button className="cmd-more" type="button" onClick={() => setAll(!all)}>
+        <QuietButton kind="line" onClick={() => setAll(!all)}>
           {all ? "Show less" : `… ${(total - SHOWN + (patch.left ?? 0)).toLocaleString()} more lines`}
-        </button>
+        </QuietButton>
       )}
       {patch.left && (all || !folds) ? <p {...stylex.props(s.left)}>{patch.left.toLocaleString()} more lines not shown.</p> : null}
     </div>

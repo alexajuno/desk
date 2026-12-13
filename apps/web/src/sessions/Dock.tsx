@@ -393,7 +393,7 @@ const ChatHead = observer(function ChatHead({ s, docked, tabbed, inInbox }: { s:
     <header {...sx("dock-head", fr.head, inInbox && fr.gone)}>
       {here && <HeadStatus issue={here.issue} />}
       <div {...sx("dock-title", fr.title)}>
-        {m?.chat && !m.issue ? <Title line title={m.title} save={(t) => renameChat(s.id, t)} />
+        {m?.chat && !m.issue ? <Title line title={m.title} save={(t) => renameChat(s.id, t)} xstyle={fr.titleInput} />
           : <span {...stylex.props(fr.titleText)}>{m?.issue && issues.idOf(m.issue.slug) && <span {...stylex.props(fr.crumbId)}>{issues.idOf(m.issue.slug)}</span>}{m?.issue?.title ?? m?.title ?? ""}</span>}
         {!m?.issue && startsIn(s) && <span title={startsIn(s)} {...stylex.props(fr.folder)}>{startsIn(s)}</span>}
       </div>
@@ -436,7 +436,7 @@ const MateState = observer(function MateState({ s }: { s: LiveSession }) {
   useTick(s.working);
   return (
     <span {...stylex.props(fr.mateState)}>
-      <span className={`mate-dot ${s.working ? "working" : "idle"}`} aria-hidden="true" />
+      <span {...stylex.props(fr.mateDot, s.working ? fr.mateDotWorking : fr.mateDotIdle)} aria-hidden="true" />
       {s.working ? `Working${Date.now() - s.since >= 1000 ? ` · ${elapsed(s.since)}` : ""}` : "Idle"}
     </span>
   );
@@ -450,7 +450,7 @@ export const HeadStep = observer(function HeadStep({ data, inInbox = false }: { 
   if (landsShown(data)) return null; // Approve is on the card above the composer
   return (
     <div {...sx("chat-acts", fr.acts)}>
-      <StepButtons p={p} step={step} trust={trust} act={act} chat={null} />
+      <StepButtons p={p} step={step} trust={trust} act={act} chat={null} xstyle={fr.headStep} />
     </div>
   );
 });
@@ -719,8 +719,8 @@ const LandsCard = observer(function LandsCard({ data, inInbox }: { data: IssuePa
   if (!landsShown(data) || !steps) return null;
   return (
     <div {...sx("land-card", fr.land)}>
-      <Screens slug={p.slug} screens={data.screens} />
-      <Lands steps={steps} skip={skip} setSkip={setSkip} action={<StepButtons p={p} step={step} trust={trust} act={act} chat={null} />} />
+      <Screens card slug={p.slug} screens={data.screens} />
+      <Lands card steps={steps} skip={skip} setSkip={setSkip} action={<StepButtons p={p} step={step} trust={trust} act={act} chat={null} xstyle={fr.landStep} />} />
     </div>
   );
 });
@@ -1821,7 +1821,7 @@ export const Composer = observer(function Composer({ s, mates, steps, live, inIn
               <PickRow hook={p.issue ? "pick-issue" : undefined} issue={Boolean(p.issue)} on={n === at} onMouseDown={(e) => { e.preventDefault(); choose(p); }} onMouseEnter={() => setAt(n)}>
                 {p.issue ? (
                   <>
-                    <StateIcon state={p.issue.state} />
+                    <StateIcon state={p.issue.state} xstyle={fr.pickState} />
                     <PickId>{p.issue.id}</PickId>
                     <PickTitle>{p.label}</PickTitle>
                   </>
@@ -2541,6 +2541,44 @@ const fr = stylex.create({
   },
   titleText: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: color["--text-1"], textDecoration: "none" },
   crumbId: { marginRight: 6 },
+  titleInput: {
+    minWidth: 0,
+    maxWidth: "100%",
+    height: part["--chat-title-height"],
+    marginLeft: -8,
+    paddingBlock: 0,
+    paddingInline: 8,
+    borderWidth: 0,
+    borderStyle: "none",
+    borderColor: "currentcolor",
+    borderRadius: radius["--radius-control"],
+    outline: "none",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    textDecoration: "none",
+    fieldSizing: "content",
+    backgroundColor: { default: "transparent", ":hover": color["--btn-ghost-hover"], ":focus": color["--bg-hover"] },
+    backgroundPosition: { default: "0 0", ":hover": "initial", ":focus": "initial" },
+    fontFamily: type["--font-title"],
+    fontSize: part["--chat-title-size"],
+    fontWeight: part["--chat-title-weight"],
+    fontStyle: "normal",
+    lineHeight: part["--chat-title-height"],
+    color: color["--text-1"],
+  },
+  pickState: { flex: "none" },
+  landStep: { marginLeft: "auto" },
+  headStep: { flex: "none" },
+  mateDot: { flex: "none", boxSizing: "border-box", width: 6, height: 6, borderRadius: "50%" },
+  mateDotWorking: {
+    backgroundColor: color["--state-running"],
+    animationName: { default: breathe, [media.still]: "none" },
+    animationDuration: { default: "2s", [media.still]: "0s" },
+    animationTimingFunction: { default: "ease-in-out", [media.still]: "ease" },
+    animationIterationCount: { default: "infinite", [media.still]: 1 },
+  },
+  mateDotIdle: { boxShadow: `inset 0 0 0 1.25px ${color["--text-4"]}` },
   folder: {
     flex: "none",
     display: { default: null, [media.phone]: "none" },

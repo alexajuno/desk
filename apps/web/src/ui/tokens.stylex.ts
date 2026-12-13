@@ -280,4 +280,5 @@ export const part = stylex.defineVars({
   "--land-radius-bottom": "0px",
   "--chat-title-size": "var(--font-size-sm)",
   "--chat-title-weight": "var(--weight-medium)",
+  "--chat-title-height": "26px",
 });
