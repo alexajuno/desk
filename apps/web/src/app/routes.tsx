@@ -2,10 +2,10 @@ import { useEffect } from "react";
 import { createBrowserRouter, type LoaderFunctionArgs, Navigate, useLocation, useParams } from "react-router";
 import { prime } from "../api/page";
 import { AgentPage } from "../agents/AgentPage";
-import { BoardPage } from "../board/BoardPage";
 import { Frame } from "../frame/Frame";
 import { IssuePage } from "../issues/IssuePage";
 import { FilePage } from "../files/FilePage";
+import { FrontDoorPage } from "../frontdoor/FrontDoorPage";
 import { InboxPage } from "../inbox/InboxPage";
 import { ChatsPage } from "../lists/ChatsPage";
 import { ExtensionsPage } from "../extensions/ExtensionsPage";
@@ -64,7 +64,7 @@ export const router = createBrowserRouter(
     // The Inbox fetches nothing: its rows and its open issue come over the sync socket.
     { path: "/inbox", element: <InboxPage /> },
     { path: "/chats", element: <ChatsPage /> },
-    { path: "/board", element: <BoardPage />, loader: at(() => "/api/page/board") },
+    { path: "/front-door", element: <FrontDoorPage />, loader: at(() => "/api/page/front-door") },
     { path: "/search", element: <OldSearch /> },
     // Sessions left the sidebar on 17 Oct: it lists what runs, and the search finds the rest.
     { path: "/sessions", element: <Navigate to="/inbox" replace /> },

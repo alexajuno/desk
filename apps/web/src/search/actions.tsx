@@ -14,7 +14,7 @@ import { frame } from "../store/frame";
 import { issues } from "../store/issues";
 import { ui } from "../store/ui";
 import { datePicker } from "../ui/datepicker";
-import { BOARD_ICON, CHATS_ICON, EXTENSIONS_ICON, fieldIcon, GLYPH, INBOX_ICON, ISSUES_ICON } from "../ui/icons";
+import { CHATS_ICON, EXTENSIONS_ICON, fieldIcon, FRONT_DOOR_ICON, GLYPH, INBOX_ICON, ISSUES_ICON } from "../ui/icons";
 import { openIssue } from "../frame/open";
 import { openSessions } from "../frame/sessionList";
 import { scoreWords } from "./fuzzy";
@@ -91,10 +91,10 @@ export function appActions(): Action[] {
   return [
     { id: "new-chat", icon: GLYPH.chat, label: "New chat", also: "create add start session", hint: "Ctrl ⇧ O", group: "Create", run: () => newSession() },
     { id: "new-issue", icon: GLYPH.pencil, label: "New issue", also: "create add file task ticket", hint: "C", group: "Create", run: () => ui.openCreator() },
+    { id: "go-front-door", icon: FRONT_DOOR_ICON, label: "Go to front door", also: "talk dictate voice working running scheduled", hint: "G then F", ...goTo("Front door"), run: () => go("/front-door") },
     { id: "go-inbox", icon: INBOX_ICON, label: "Go to inbox", hint: "G then I", ...goTo("Inbox"), run: () => go("/inbox") },
     { id: "go-issues", icon: ISSUES_ICON, label: "Go to issues", hint: "G then E", ...goTo("Issues"), run: () => go("/issues") },
     { id: "go-chats", icon: CHATS_ICON, label: "Go to chats", hint: "G then C", ...goTo("Chats"), run: () => go("/chats") },
-    { id: "go-board", icon: BOARD_ICON, label: "Go to board", also: "working running agents scheduled needs status", hint: "G then B", ...goTo("Board"), run: () => go("/board") },
     { id: "go-sessions", icon: CHATS_ICON, label: "Open sessions", also: "working replied waiting attention", hint: "G then S", ...goTo("Sessions"), run: () => openSessions(document.querySelector<HTMLElement>(".sessions-open")) },
     { id: "go-extensions", icon: EXTENSIONS_ICON, label: "Go to extensions", also: "pool seat", hint: "G then X", ...goTo("Extensions"), run: () => go("/extensions") },
     { id: "open-issue", icon: GLYPH.circle, label: "Open issue…", also: "find jump", hint: "O then I", ...goTo("Open issue…"), run: openIssue },

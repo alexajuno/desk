@@ -7,11 +7,12 @@ import * as store from "./issues.ts";
 import type { Issue } from "./issues.ts";
 import * as land from "./land.ts";
 import { advance, chatTitle, notifications } from "./pages.ts";
+import * as pins from "./pins.ts";
 import { run } from "./proc.ts";
 import { turnNow } from "./teammates.ts";
 import * as turns from "./turns.ts";
 
-export type Need = "waiting" | "replied" | "approve" | "working" | "done" | "idle";
+export type Need = "waiting" | "replied" | "approve" | "working" | "idle";
 
 export interface Member {
   session: string;
@@ -23,9 +24,8 @@ export interface Member {
   at: number | null;
 }
 
-export interface Family {
-  lead: Member;
-  mates: Member[];
+export interface Card extends Member {
+  lead: string | null;
 }
 
 export interface Job {
@@ -38,7 +38,7 @@ export interface Job {
   repeats: string | null;
 }
 
-const DAY = 86400;
+const AGENT = "front-door";
 const NEEDS = new Set<Need>(["waiting", "replied", "approve"]);
 const LATER = join(process.env.XDG_DATA_HOME || join(HOME, ".local", "share"), "later");
 
@@ -57,35 +57,42 @@ function lineOf(need: Need, turn: ReturnType<typeof turnNow>, row: inbox.Row | u
   return firstLine(turn.text ?? "");
 }
 
-async function families(all: Map<string, Issue>): Promise<{ needs: Family[]; working: Family[]; done: Family[] }> {
+function frontDoor(): chats.Chat | null {
+  const own = chats.agentChats().filter((c) => c.agent === AGENT && c.session && !c.lead && !c.deleted)
+    .sort((a, b) => b.created.localeCompare(a.created));
+  const pinned = new Set(pins.all());
+  return own.find((c) => pinned.has(c.session)) ?? own[0] ?? null;
+}
+
+async function cards(all: Map<string, Issue>, door: chats.Chat | null): Promise<{ needs: Card[]; working: Card[] }> {
   const rows = new Map((await notifications(all)).filter((r) => r.session && r.gone === null).map((r) => [r.session!, r]));
   const open = new Map(turns.open().map((r) => [r.id, r]));
-  const now = Date.now() / 1000;
 
-  const member = (chat: chats.Chat): Member => {
+  const card = (chat: chats.Chat, lead: chats.Chat | null): Card | null => {
     const issue = (chat.issue && all.get(chat.issue)) || null;
     const row = chat.lead ? undefined : rows.get(chat.session);
     const agents = open.get(chat.session)?.agents ?? 0;
     const working = turns.working(chat.session) || agents > 0;
-    const ended = turns.ended(chat.session);
     const approve = !chat.lead && issue && chats.sessionOfIssue(issue.slug) === chat.session && land.approvable(issue);
-    const need: Need = row ? (row.waits ? "waiting" : "replied") : working ? "working" : approve ? "approve"
-      : ended && now - ended < DAY ? "done" : "idle";
-    const turn = need === "idle" ? null : turnNow(chat);
-    const since = need === "working" ? (turn!.since ?? 0) / 1000 || null : row ? row.at : ended;
+    const need: Need = row ? (row.waits ? "waiting" : "replied") : working ? "working" : approve ? "approve" : "idle";
+    if (need === "idle") return null;
+    const turn = turnNow(chat);
     const main = issue && !chat.lead && chats.sessionOfIssue(issue.slug) === chat.session;
+    const above = (lead?.issue && all.get(lead.issue)) || null;
+    const shown = above ?? issue;
     return {
       session: chat.session,
       url: main ? `/issue/${issue.slug}` : `/sessions/${chat.session}`,
       title: chat.lead ? chat.teammate! : issue ? issue.title : chatTitle(chat),
-      issue: !chat.lead && issue ? { id: store.idOf(issue), state: issue.state } : null,
+      lead: !lead ? null : lead.id === door?.id ? "Front door" : above ? store.idOf(above) : chatTitle(lead),
+      issue: shown ? { id: store.idOf(shown), state: shown.state } : null,
       need,
-      line: turn ? lineOf(need, turn, row, agents) : "",
-      at: since,
+      line: lineOf(need, turn, row, agents),
+      at: need === "working" ? (turn.since ?? 0) / 1000 || null : row ? row.at : turns.ended(chat.session),
     };
   };
 
-  const found = new Map<string, Family>(), had = new Set<string>();
+  const had = new Set<string>();
   const kept = chats.agentChats().filter((c) => {
     if (!c.session || had.has(c.session)) return false;
     had.add(c.session);
@@ -93,32 +100,17 @@ async function families(all: Map<string, Issue>): Promise<{ needs: Family[]; wor
     return !c.deleted || Boolean(issue && chats.AT_WORK.has(issue.state));
   });
   const leads = new Map(kept.filter((c) => !c.lead).map((c) => [c.id, c]));
-  const mates = kept.filter((c) => c.lead).sort((a, b) => a.created.localeCompare(b.created));
-  const familyOf = (chat: chats.Chat, lead: Member) => {
-    let family = found.get(chat.id);
-    if (!family) found.set(chat.id, (family = { lead, mates: [] }));
-    return family;
-  };
-  for (const chat of leads.values()) {
-    const lead = member(chat);
-    if (lead.need !== "idle") familyOf(chat, lead);
-  }
-  for (const chat of mates) {
-    const lead = leads.get(chat.lead!);
-    if (!lead) continue;
-    const mate = member(chat);
-    if (mate.need !== "idle") familyOf(lead, found.get(lead.id)?.lead ?? member(lead)).mates.push(mate);
-  }
+  const found = kept.flatMap((chat) => {
+    const lead = chat.lead ? leads.get(chat.lead) : null;
+    if (chat.id === door?.id || lead === undefined) return [];
+    return card(chat, lead) ?? [];
+  });
 
-  const groups = { needs: [] as Family[], working: [] as Family[], done: [] as Family[] };
-  for (const family of found.values()) {
-    const needs = [family.lead, ...family.mates].map((m) => m.need);
-    groups[needs.some((n) => NEEDS.has(n)) ? "needs" : needs.includes("working") ? "working" : "done"].push(family);
-  }
-  const latest = (f: Family) => Math.max(...[f.lead, ...f.mates].map((m) => m.at ?? 0));
-  const waits = (f: Family) => Number(f.lead.need === "waiting");
-  for (const group of Object.values(groups)) group.sort((a, b) => waits(b) - waits(a) || latest(b) - latest(a));
-  return groups;
+  const latest = (a: Card, b: Card) => Number(b.need === "waiting") - Number(a.need === "waiting") || (b.at ?? 0) - (a.at ?? 0);
+  return {
+    needs: found.filter((c) => NEEDS.has(c.need)).sort(latest),
+    working: found.filter((c) => c.need === "working").sort(latest),
+  };
 }
 
 async function nextRuns(): Promise<Map<string, number>> {
@@ -152,7 +144,7 @@ async function scheduled(all: Map<string, Issue>): Promise<Job[]> {
       jobs.push({
         name,
         line: firstLine(String(job.message ?? "")) || name,
-        url: issue ? `/issue/${issue.slug}` : agent ? `/agent/${encodeURIComponent(agent)}` : "/board",
+        url: issue ? `/issue/${issue.slug}` : agent ? `/agent/${encodeURIComponent(agent)}` : "/front-door",
         issue: issue ? { id: store.idOf(issue), state: issue.state } : null,
         agent,
         next: next.get(name) ?? null,
@@ -165,8 +157,9 @@ async function scheduled(all: Map<string, Issue>): Promise<Job[]> {
   return jobs.sort((a, b) => (a.next ?? 0) - (b.next ?? 0));
 }
 
-export async function boardPage() {
+export async function frontDoorPage() {
   const all = await advance(await store.shown());
-  const [groups, jobs] = [await families(all), await scheduled(all)];
-  return { ...groups, scheduled: jobs };
+  const door = frontDoor();
+  const [work, later] = [await cards(all, door), await scheduled(all)];
+  return { door: door?.session ?? null, ...work, later };
 }

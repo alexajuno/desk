@@ -66,13 +66,13 @@ export function openSession(id: string, slug?: string | null, type = false) {
 // I, as vim's insert: the cursor back into the composer of the chat in the middle, or of the one the Inbox shows. False
 // when no chat is there.
 export function focusComposer() {
-  const box = document.querySelector<HTMLElement>(".dock .composer-input, .harness .composer-input, .chat-open .composer-input, .chat-open .composer textarea");
+  const box = document.querySelector<HTMLElement>(".dock .composer-input, .harness .composer-input, .front-door .composer-input, .chat-open .composer-input, .chat-open .composer textarea");
   box?.focus();
   return Boolean(box);
 }
 
 export function sendNowHere() {
-  const box = [...document.querySelectorAll<HTMLElement>(".dock .composer, .harness .composer, .chat-open .composer")].find((el) => el.checkVisibility());
+  const box = [...document.querySelectorAll<HTMLElement>(".dock .composer, .harness .composer, .front-door .composer, .chat-open .composer")].find((el) => el.checkVisibility());
   return box ? !box.dispatchEvent(new Event("send-now", { cancelable: true })) : false;
 }
 
@@ -482,7 +482,7 @@ type Shot = { src: string; name: string };
 const PICTURE_FILE = /\.(?:png|jpe?g|gif|webp)$/i;
 const fromHome = (path: string) => path.replace(/^\/(?:home\/[^/]+|root)(?=\/)/, "~");
 
-function shotsIn(items: Item[], results: Map<string, Item>, session: string, running: boolean) {
+export function shotsIn(items: Item[], results: Map<string, Item>, session: string, running: boolean) {
   const under = new Map<string, Shot[]>(), alone = new Map<number, Shot[]>();
   const add = <K,>(map: Map<K, Shot[]>, key: K, shots: Shot[]) => map.set(key, [...(map.get(key) ?? []), ...shots]);
   const turn = (from: number, to: number) => {
@@ -730,7 +730,7 @@ function editableIn(items: Item[]): Set<string> {
 
 const LONG = 600; // characters past which a message shows its first lines only, as claude.ai shows a long paste
 
-function You({ at, text, thumbs, files, when, queued, lost, onSend, onSendNow, onEdit }: { at?: string; text: string; thumbs?: string[]; files?: string[]; when?: number;
+export function You({ at, text, thumbs, files, when, queued, lost, onSend, onSendNow, onEdit }: { at?: string; text: string; thumbs?: string[]; files?: string[]; when?: number;
   queued?: boolean; lost?: boolean; onSend?: () => void; onSendNow?: () => void; onEdit?: (text: string) => Promise<boolean> }) {
   const [all, setAll] = useState(false);
   const [big, setBig] = useState<string | null>(null);
@@ -815,7 +815,7 @@ function EditMessage({ text, bare, onSend, onCancel }: { text: string; bare: boo
 
 // A reply, marked with where it is (at), with its time (when) and Copy under it once it has all its words.
 // msg is the reply's message id, by which its landed Reply carries on the streaming one's fade (pace.ts).
-const Reply = function Reply({ at, msg, text: all, when, session, shots, streaming = false }: { at?: string; msg?: string; text: string; when?: number; session?: string; shots?: Shot[]; streaming?: boolean }) {
+export const Reply = function Reply({ at, msg, text: all, when, session, shots, streaming = false }: { at?: string; msg?: string; text: string; when?: number; session?: string; shots?: Shot[]; streaming?: boolean }) {
   const text = useEvenPace(all, streaming);
   // Its pictures once it has all its words, which the transcript then holds for the server to check (markdown.ts).
   const html = useMemo(() => markdown(text, streaming ? undefined : session), [text, streaming, session]);
@@ -892,7 +892,7 @@ function held(status: Status): string {
   return `${wait > 0 ? `Retrying in ${wait}s` : "Retrying"} · ${status.error.replace(/_/g, " ")} · attempt ${status.attempt} of ${status.of}`;
 }
 
-function Working({ since, status }: { since: number; status: Status | null }) {
+export function Working({ since, status }: { since: number; status: Status | null }) {
   useTick();
   return (
     <p className="working">
@@ -1276,7 +1276,7 @@ interface Question {
   multiSelect?: boolean;
 }
 
-const AskCard = observer(function AskCard({ s, ask }: { s: LiveSession; ask: Ask }) {
+export const AskCard = observer(function AskCard({ s, ask }: { s: LiveSession; ask: Ask }) {
   if (ask.tool === "AskUserQuestion") return <Questions s={s} ask={ask} />;
   const input = JSON.stringify(ask.input, null, 1);
   return (
@@ -1544,11 +1544,11 @@ function talkTo(s: LiveSession, agent: string | null) {
 // cursor was.
 interface Stash { text: string; attached: Attached[]; caret: number }
 
-const Composer = observer(function Composer({ s, mates, steps, live }: { s: LiveSession; mates: Teammates | null; steps: PlanStep[]; live: boolean }) {
+export const Composer = observer(function Composer({ s, mates, steps, live, front }: { s: LiveSession; mates: Teammates | null; steps: PlanStep[]; live: boolean; front?: string }) {
   const [part, setPart] = useState<Part | null>(null);
   const [text, setText] = useState(() => drafts()[s.id] ?? "");
   useEffect(() => keepDraft(s.id, text), [s.id, text]);
-  useLayoutEffect(() => s.talkTo(kept("composerAgents")[s.id] || null), [s]);
+  useLayoutEffect(() => s.talkTo(front ?? (kept("composerAgents")[s.id] || null)), [s, front]);
   const chats = useChats();
   const [attached, setAttached] = useState<Attached[]>([]);
   const [stash, setStash] = useState<Stash | null>(() => {
@@ -1827,7 +1827,7 @@ const Composer = observer(function Composer({ s, mates, steps, live }: { s: Live
       )}
       <div className="composer-text" onPointerDownCapture={touched} onKeyDownCapture={touched} onPasteCapture={touched}>
         <ComposerInput box={box} value={text} known={known} heard={voice.session === s ? voice.heard : ""} onFiles={(files) => void attach(files)}
-          placeholder={s.meta?.teammate ? `Message ${s.meta.teammate}` : s.working ? "Queue a message for when it's ready…" : "Reply…"}
+          placeholder={s.meta?.teammate ? `Message ${s.meta.teammate}` : s.working ? "Queue a message for when it's ready…" : front ? "Talk or type to your front door…" : "Reply…"}
           onChange={(next, caret) => { setText(next); void complete(tokenAt(next, caret)); }}
           onKey={(e) => {
             const el = box.current!;
@@ -1838,7 +1838,7 @@ const Composer = observer(function Composer({ s, mates, steps, live }: { s: Live
               return;
             }
             if (was && !mates!.selected) setPart(null);
-            if (e.key === "Tab" && e.shiftKey && chats && fresh(s)) {
+            if (e.key === "Tab" && e.shiftKey && !front && chats && fresh(s)) {
               e.preventDefault();
               talkTo(s, s.agent ? null : CHAT);
             } else if (picks.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
@@ -1885,8 +1885,8 @@ const Composer = observer(function Composer({ s, mates, steps, live }: { s: Live
           {GLYPH.plus}
           <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files) void attach(e.target.files); e.target.value = ""; }} />
         </label>
-        {fresh(s) && chats && <ModeSwitch s={s} />}
-        {fresh(s) && !s.agent && <StartIn s={s} />}
+        {!front && fresh(s) && chats && <ModeSwitch s={s} />}
+        {!front && fresh(s) && !s.agent && <StartIn s={s} />}
         {stash && (
           <button className="runs stashed" type="button" title={`${text.trim() || attached.length ? "Swap with the stash" : "Bring back the stash"}  Ctrl S`} onClick={swapStash}>
             {GLYPH.archive}<span>{stash.text.trim().split("\n")[0] || `${stash.attached.length} ${stash.attached.length === 1 ? "file" : "files"}`}</span>
@@ -1900,7 +1900,7 @@ const Composer = observer(function Composer({ s, mates, steps, live }: { s: Live
             <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><rect x="1" y="1" width="8" height="8" rx="1.5" /></svg>
           </button>
         )}
-        {canTalk && <Dictate s={s} ear={ear} focus={() => { if (!phone.matches) box.current?.focus(); }} />}
+        {canTalk && <Dictate s={s} ear={ear} big={Boolean(front)} focus={() => { if (!phone.matches) box.current?.focus(); }} />}
         <button className="send" type="button" title={s.working ? "Queue  Enter\nSend now  Ctrl Enter" : "Send  Enter"} aria-label="Send"
           disabled={!text.trim() && !attached.length} onClick={() => void send()}>{GLYPH.send}{voice.session === s && voice.counting && <Countdown />}</button>
       </div>
