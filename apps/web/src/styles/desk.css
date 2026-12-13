@@ -1257,7 +1257,7 @@ button.inbox-tool.on { background: var(--btn-ghost-on); color: var(--text-1); }
                 border: 0; border-radius: 9999px; background: none; color: var(--text-3); cursor: pointer; }
 .viewer-close:hover { background: var(--bg-active); color: var(--text-1); }
 .viewer-help { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); font-size: var(--font-size-xs); color: var(--text-3);
-               background: var(--bg-raised); border: 0.5px solid var(--border-3); border-radius: 8px; padding: 4px 10px; pointer-events: none; }
+               background: var(--bg-raised); border: 0.5px solid var(--border-3); border-radius: 9999px; padding: 4px 12px; font-variant-numeric: tabular-nums; pointer-events: none; }
 .viewer-help:empty { display: none; } /* one picture alone has nothing to count */
 
 /* the new issue panel, Linear's create modal as measured on linear.app on 2026-10-14 at 1436x862: 750px wide,
