@@ -6,8 +6,15 @@ import { defineConfig } from "vite";
 declare const process: { env: Record<string, string | undefined> };
 
 // StyleX goes before React's plugin, to keep Fast Refresh (stylexjs.com/docs/learn/installation/vite/vite-react).
+const modern = (version: number) => version << 16;
 export default defineConfig({
-  plugins: [stylex.vite({ useCSSLayers: true }), react()],
+  plugins: [
+    stylex.vite({
+      useCSSLayers: false,
+      lightningcssOptions: { targets: { chrome: modern(120), firefox: modern(128), safari: modern(17) } },
+    }),
+    react(),
+  ],
   server: {
     // While building, Vite serves the app with hot reload and hands every call of desk's to the desk on DESK
     // (default 8790), except a page itself, which is the app: the usual way to put an API behind a dev server.

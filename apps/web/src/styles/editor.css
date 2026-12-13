@@ -3,7 +3,7 @@
 .description.ProseMirror { outline: none; min-height: 48px; margin-bottom: 12px; }
 .description.ProseMirror > :last-child { margin-bottom: 0; }
 .description p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--text-3); pointer-events: none; }
-.description .ProseMirror-selectednode { outline: 2px solid var(--accent); border-radius: 4px; }
+.description .ProseMirror-selectednode { outline: 2px solid var(--accent); border-radius: var(--radius-mark); }
 
 /* The caret at a code box's edge, drawn by editor/code.ts in place of the browser's, inside the box or outside it, as
    Linear's style sheet draws it. */
@@ -37,8 +37,8 @@
 /* A d2 block: its drawing, and under it its source while the caret is in it, or until it is drawn. */
 .d2-block { position: relative; }
 .d2-block .d2-edit { position: absolute; top: 8px; right: 8px; height: 24px; padding: 0 8px; border: 0.5px solid var(--border-pop);
-                     border-radius: 6px; background: var(--bg-pop); color: var(--text-2); font: 500 var(--font-size-xs) var(--font); cursor: pointer;
-                     opacity: 0; transition: opacity 0.15s; }
+                     border-radius: var(--radius-control); background: var(--bg-pop); color: var(--text-2); font: var(--weight-medium) var(--font-size-xs) var(--font); cursor: pointer;
+                     opacity: 0; transition: opacity var(--duration-state); }
 .d2-block:hover .d2-edit { opacity: 1; }
 .d2-block .d2-edit:hover { color: var(--text-1); }
 .d2-block.editing .d2-edit, .d2-block.undrawn .d2-edit { display: none; }
@@ -49,9 +49,9 @@
 
 /* Linear's toolbar over selected text. */
 .toolbar { display: flex; gap: 2px; padding: 4px; z-index: 10; background: var(--bg-pop); border: 0.5px solid var(--border-pop);
-           border-radius: 8px; box-shadow: var(--shadow-pop); }
-.toolbar button { display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: 6px;
-                  background: none; color: var(--text-2); font: 500 var(--font-size-sm) var(--font); cursor: pointer; }
+           border-radius: var(--radius-field); box-shadow: var(--shadow-pop); }
+.toolbar button { display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: var(--radius-control);
+                  background: none; color: var(--text-2); font: var(--weight-medium) var(--font-size-sm) var(--font); cursor: pointer; }
 .toolbar button:hover, .toolbar button.on { background: var(--bg-pop-on); color: var(--text-1); }
 .toolbar button code { background: none; border: 0; padding: 0; font-size: var(--font-size-xs); }
 
@@ -60,7 +60,7 @@
    each with a 22px target, filled only by their colour under the mouse. */
 .description a { cursor: pointer; }
 .link-bar { display: flex; align-items: center; padding: 4px; z-index: 10; background: var(--bg-tip); border: 0.5px solid var(--border-link-bar);
-            border-radius: 8px; box-shadow: var(--shadow-panel); }
+            border-radius: var(--radius-field); box-shadow: var(--shadow-panel); }
 .link-bar input { width: 211px; height: 28px; box-sizing: border-box; margin: 0 4px 0 0; padding: 6px 12px; border: 0;
                   border-right: 1px solid var(--rule-link-bar); background: none; outline: none; font: 400 var(--font-size-xs) var(--font); color: var(--text-tip); }
 .link-bar button { position: relative; display: grid; place-items: center; width: 14px; height: 14px; margin: 0 5px; padding: 0; border: 0;

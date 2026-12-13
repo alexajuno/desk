@@ -1,6 +1,5 @@
 // Keeps desk's colours on its tokens: a colour written out (#hex, rgb(), lch(), color-mix of no
-// variable...) is allowed only as a custom property's value in a theme's block, a :root selector with nothing under
-// it, as the top of desk.css holds them. In a .ts or .tsx file it needs a `colour-ok` comment on its line, saying why
+// variable...). In a .ts or .tsx file it needs a `colour-ok` comment on its line, saying why
 // it cannot be a variable. Run it with `pnpm --filter web check`, which runs it after the types.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -9,6 +8,7 @@ const src = new URL("../src", import.meta.url).pathname;
 const COLOUR = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|lch|oklch|lab|oklab|hwb|color)\(|(?<![\w-])(?:white|black)(?![\w-])/gi;
 // In code, a hex counts only as a whole string ("#2684ff"), so "QA on #570" is no colour.
 const CODE_COLOUR = /["'`]#[0-9a-f]{3,8}["'`]|\b(?:rgba?|hsla?|lch|oklch|lab|oklab|hwb)\(/gi;
+const TOKENS = "ui/tokens.stylex.ts";
 const ROOT = /^:root(?:\[[^\]]*\]|:not\(\[[^\]]*\]\))*$/; // :root, :root[data-palette=paper][data-theme=light]...
 
 function files(dir: string): string[] {
@@ -21,6 +21,7 @@ const found: string[] = [];
 for (const file of files(src)) {
   const text = readFileSync(file, "utf8");
   const name = relative(src, file);
+  if (name === TOKENS) continue;
   if (!file.endsWith(".css")) {
     text.split("\n").forEach((line, i) => {
       const code = line.replace(/\/\/.*$/, (c) => (c.includes("colour-ok") ? "\0ok" : ""));

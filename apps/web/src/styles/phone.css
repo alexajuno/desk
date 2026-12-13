@@ -29,12 +29,12 @@
   .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 7; display: flex; box-sizing: border-box; height: var(--tabs-h);
           padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--border-1); background: var(--panel-fill); }
   .tabs .tab { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-               height: 56px; padding: 0; border: 0; border-radius: 0; background: none; font: 500 11px var(--font);
+               height: 56px; padding: 0; border: 0; border-radius: 0; background: none; font: var(--weight-medium) 11px var(--font);
                color: var(--text-3); text-decoration: none; -webkit-tap-highlight-color: transparent; }
   .tabs .tab svg { width: 18px; height: 18px; }
   .tabs .tab.here { color: var(--text-1); }
   .tabs .count { position: absolute; top: 5px; left: calc(50% + 6px); box-sizing: border-box; min-width: 16px; height: 16px; padding: 0 4px;
-                 border-radius: 9999px; background: var(--accent); font: 500 10px/16px var(--font); color: var(--on-accent); }
+                 border-radius: var(--radius-pill); background: var(--accent); font: var(--weight-medium) 10px/16px var(--font); color: var(--on-accent); }
 
   /* A menu's rows are tall enough for a finger. */
   .menu:not(.command) li:not(.heading, .divider) { height: 40px; }
