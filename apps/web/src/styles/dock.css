@@ -113,7 +113,7 @@
 .dock-foot::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--foot-fade); pointer-events: none;
                      background: var(--panel-fill); mask-image: linear-gradient(to top, var(--bg-panel), transparent); }
 /* Scrolled up from the chat's end, a pill over the fade says so and goes back (Dock.tsx), picked from three mockups on
-   31 Oct: a filled control, ringed as Display's round button is (desk.css, .view-btn), on a popover's shadow to float. */
+   31 Oct: a filled control, ringed as Display's round button is, on a popover's shadow to float. */
 .jump-latest { position: absolute; bottom: calc(100% + 12px); left: 50%; z-index: 2; transform: translateX(-50%); padding: 0 12px 0 10px;
                border: 0; box-shadow: 0 0 0 0.5px var(--ring-btn), var(--shadow-pop); }
 .jump-latest:hover { box-shadow: 0 0 0 0.5px var(--ring-btn-hover), var(--shadow-pop); }
@@ -193,7 +193,7 @@ button.change-file-fold { flex: 1; min-width: 0; align-self: stretch; height: au
 .change-file-head:has(> .change-whole) { padding-right: 4px; }
 .change-file-head:has(> .change-whole) > .change-file-fold { padding-right: 0; }
 button.change-file-fold:hover { background: transparent; }
-/* Whole file: a quiet 24px square in the row, as a group's + (desk.css .group-add), filled while the whole file shows */
+/* Whole file: a quiet 24px square in the row, as a group's +, filled while the whole file shows */
 /* Reviewed, as Linear's Diff view ticks a file: Linear's 14px checkbox (desk.css, .menu li .check) and the word, quiet
    until ticked, when the box fills with the accent */
 label.change-reviewed { flex: none; display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: var(--radius-control);

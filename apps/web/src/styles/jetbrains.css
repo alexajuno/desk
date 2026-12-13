@@ -205,7 +205,7 @@
 :where(:root[data-palette=jetbrains]) .status-bar .status-item { border-color: transparent; border-radius: 4px; }
 
 /* Rows: the IDE's 24px list rows, at 28px for desk's status icons, lit with 4px corners */
-:where(:root[data-palette=jetbrains]) :is(.inbox-row, .ext-row) { height: 28px; border-radius: 4px; }
+:where(:root[data-palette=jetbrains]) .ext-row { height: 28px; border-radius: 4px; }
 :root[data-palette=jetbrains] { --row-height: 28px; --row-radius: 4px; --group-height: 28px; --group-radius: 6px; }
 
 :root[data-palette=jetbrains] {

@@ -521,10 +521,9 @@ a.nav-label { text-decoration: none; } a.nav-label:hover, a.nav-label.here { col
 .add-sub { width: 24px; height: 24px; padding: 0; justify-content: center; margin-left: auto; border: 0; border-radius: var(--radius-control);
                        background: none; color: var(--text-3); }
 .add-sub:hover { background: var(--bg-active); color: var(--text-1); }
-:is(.inbox-row, .ext-row) { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px 0 24px; text-decoration: none; color: var(--text-1);
+.ext-row { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px 0 24px; text-decoration: none; color: var(--text-1);
         border-radius: var(--radius-control); }
-:is(.inbox-row, .ext-row):hover, :is(.inbox-row, .ext-row).focus { background: var(--bg-raised); }
-.inbox-row .title { font-weight: var(--weight-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ext-row:hover, .ext-row.focus { background: var(--bg-raised); }
 .prop .icon { display: inline-flex; align-items: center; justify-content: center; }
 
 /* where the keys typed after / wait for the search's box (search/catcher.tsx): out of sight, yet able to take the focus */
@@ -915,31 +914,23 @@ div.menu-filter:empty::after { content: attr(data-placeholder); color: var(--tex
 /* Half is the panel's width (cqw), so the list, the bar's line and "Inbox" over the list all measure the same. */
 .panel { container-type: inline-size; --inbox-list: min(400px, 50cqw); }
 @media (min-width: 901px) and (max-width: 1029px) { .panel { --inbox-list: 240px; } }
-.inbox, .ext-split { display: grid; grid-template-columns: var(--inbox-list) minmax(0, 1fr); height: 100%; }
+.ext-split { display: grid; grid-template-columns: var(--inbox-list) minmax(0, 1fr); height: 100%; }
 /* A line divides the list from the open notification, from the top bar down, as Linear's does. The bar draws its
    part at the list's edge, and "Inbox" fills the bar over the list, less the sidebar's toggle when that shows. */
-.inbox-list, .ext-list { overflow: auto; padding: 8px 0; border-right: 1px solid var(--border-1); }
-.bar .inbox-head, .bar .ext-bar-head { flex: none; display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: calc(var(--inbox-list) - 8px); }
-.bar .inbox-name, .bar .ext-bar-name { color: var(--text-2); font-family: var(--font-title); }
-/* Linear's Inbox header (measured on linear.app on 19 Oct, dark and light): beside "Inbox" its ⋯ menu, and at the
-   list's right edge, 11px in, Show unreads only, Filter and Display options, 6px apart. Each is a quiet 28px circle:
-   no fill or ring at rest, filled under the mouse, its icon in --text-3, then --text-1; Show unreads only, while on,
-   is filled brighter, as a current control is. Their Display panel is the issue lists' (views.ts). */
-.inbox-tools { display: flex; align-items: center; gap: 6px; margin: 0 19px 0 auto; }
-button.inbox-tool { position: relative; }
-.bar .inbox-more { margin-left: 4px; } /* Linear's sits 8px after "Inbox" */
+.ext-list { overflow: auto; padding: 8px 0; border-right: 1px solid var(--border-1); }
+.bar .ext-bar-head { flex: none; display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: calc(var(--inbox-list) - 8px); }
+.bar .ext-bar-name { color: var(--text-2); font-family: var(--font-title); }
 /* Linear's filter chips in the Inbox sit in a box at the top of the list: 10px round them, 8px corners, a 0.5px edge,
    the chips filled as buttons and ringed, 4px apart, with + and no Clear. */
 .inbox-filters { padding: 0 10px 8px 8px; }
 .inbox-filters .filter-bar { gap: 4px; min-height: 0; margin: 0; padding: 10px; border: 0.5px solid var(--border-filter-box);
                              background: var(--bg-filter-box); }
 .inbox-filters .filter-clear { display: none; }
-.bar:has(.inbox-head, .ext-bar-head) .sep { display: none; }
-.bar .inbox-crumb { font-family: var(--font-title); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar:has(.ext-bar-head) .sep { display: none; }
 /* The open notification is the issue's page, laid out by its own width, not the window's. Under 820px, where
    Linear's drops its Properties column (between an 817 and an 827px pane, measured), the properties move to a
    row of chips under the title: Linear's, 24px pills 6px apart, filled with the raised surface. */
-.inbox-open, .ext-open { overflow: auto; min-width: 0; container-type: inline-size; }
+.ext-open { overflow: auto; min-width: 0; container-type: inline-size; }
 .chips { display: none; flex-wrap: wrap; gap: 6px; margin: 0 0 24px; }
 .chips .field-chip { border-color: transparent; background: var(--bg-raised); }
 .chips .field-chip:hover { background: var(--bg-active); }
@@ -949,27 +940,9 @@ button.inbox-tool { position: relative; }
   .inbox-open .props { display: none; }
   .inbox-open .chips { display: flex; }
 }
-.item.inbox-row { height: auto; gap: 12px; margin: 0 10px; padding: 0 8px; border-radius: var(--radius-field); }
-.inbox-row.selected { background: var(--bg-raised); }
-.inbox-row .avatar { position: relative; flex: none; display: grid; place-items: center; width: 32px; height: 32px;
-                     border-radius: 50%; background: var(--avatar-session); color: var(--on-fill); }
-.inbox-row .avatar.agent { font: var(--weight-medium) var(--font-size-sm) var(--font); } /* an agent's initial, as a person's avatar has */
-.inbox-row .avatar.status { background: none; }
 .inbox-row .avatar.status > svg { width: 32px; height: 32px; }
-.inbox-row .badge { position: absolute; left: 19.5px; top: 17.5px; display: grid; place-items: center; width: 16px; height: 16px;
-                    border-radius: 50%; background: var(--bg-panel); color: var(--text-3); }
-.inbox-row .lines { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 10px 0; }
-.inbox-row .line { display: flex; align-items: center; gap: 4px; min-width: 0; height: 17px; }
-.inbox-row .dot { flex: none; width: 8px; height: 8px; margin-right: 2px; border-radius: 50%; background: var(--accent); }
-.inbox-row.read .dot { display: none; }
-.item.inbox-row .title { flex: 1; min-width: 0; font: var(--weight-medium) var(--font-size-sm) var(--font); color: var(--text-2); }
-.inbox-row.read .title { color: var(--text-3); }
-.inbox-row .sub { height: 15px; font: var(--weight-regular) var(--font-size-xs) var(--font); color: var(--text-3); }
-.inbox-row .says { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.inbox-row .age { flex: none; margin-left: 4px; }
 /* A thread's messages, as the card a chat opens on draws them (sessions/Came.tsx), mockup 5 of step 1.8 and mockup A of
    three on 3 Nov. */
-.inbox-row .badge svg { display: block; }
 .thread-msgs { display: flex; flex-direction: column; gap: 18px; margin-top: 24px; }
 .thread-msg { display: flex; gap: 10px; min-width: 0; }
 .thread-avatar { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
@@ -983,24 +956,6 @@ button.inbox-tool { position: relative; }
 /* The Inbox's pane ends where the corner's pills begin (sessions.css, .corner): a composer there sits clear above them. */
 .inbox-open .composer { margin-bottom: 30px; }
 /* The line offering desktop notifications (desk.js), above the rows, until Chrome has your answer. */
-.notify-ask { display: flex; align-items: center; gap: 8px; margin: 0 10px 8px; padding: 6px 6px 6px 10px;
-              border: 1px solid var(--border-2); border-radius: var(--radius-field); font: var(--weight-medium) var(--font-size-sm) var(--font); color: var(--text-2); }
-.notify-ask[hidden] { display: none; }
-.notify-ask svg { flex: none; color: var(--text-3); }
-.notify-ask span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.inbox-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; height: 100%;
-               font: var(--weight-medium) var(--font-size-sm) var(--font); color: var(--text-3); }
-@media (max-width: 769px) {
-  .inbox { grid-template-columns: minmax(0, 1fr); }
-  /* the open row takes the screen when it is an issue's page or a chat (a chat row), else the list does */
-  .inbox:has(.inbox-open :is(.issue, .session-view)) .inbox-list,
-  .inbox:not(:has(.inbox-open :is(.issue, .session-view))) .inbox-open { display: none; }
-  .inbox-list { border-right: 0; }
-  .bar .inbox-head { width: auto; }
-  .bar .inbox-name { color: var(--text-3); }
-  .inbox-tools { margin: 0; }
-  .bar:has(.inbox-head) .sep { display: inline; }
-}
 
 /* Keyboard shortcuts (keys.html), as Linear's panel, measured on linear.app on 2026-10-15: 360px at the window's right,
    12px in from its edges, with a 12px radius; a 15px title, a 44px search box, groups 32px apart with 13px names, and
@@ -1144,15 +1099,11 @@ button.chip-part:hover { background: var(--btn-hover); color: var(--text-1); }
 button.set-pick { height: 30px; padding: 0 8px 0 10px; border-radius: var(--radius-control); font-size: var(--font-size-sm); color: var(--text-1); box-shadow: var(--shadow-card); }
 button.set-pick svg { color: var(--text-3); }
 
-.inbox-row.selected { background: var(--bg-selected); }
-.inbox-row.selected:hover, .inbox-row.selected.focus { background: var(--bg-selected-hover); }
 .select-bar button svg { width: 14px; height: 14px; }
 
 
 /* A chat the Inbox opens on the right (inbox/InboxPage.tsx). The chat's own head goes: the top bar names it. */
-.chat-open { display: flex; flex-direction: column; overflow: hidden; }
 .chat-open .dock-head { display: none; }
-.inbox-row .from { flex: none; font-size: var(--font-size-xs); }
 
 /* The date picker (ui/datepicker.tsx), Linear's, measured on linear.app on 2026-10-20 at 2x, dark, from a project's
    Target date chip: a 304px popover in the Display panel's palette, 8px corners and 16px in, with three soft shadows.
