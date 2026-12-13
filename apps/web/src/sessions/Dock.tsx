@@ -76,6 +76,12 @@ export function sendNowHere() {
   return box ? !box.dispatchEvent(new Event("send-now", { cancelable: true })) : false;
 }
 
+export function pressMic(held: boolean) {
+  const mic = [...document.querySelectorAll<HTMLElement>(".voice-btn")].find((el) => el.checkVisibility());
+  if (mic && !held) mic.click();
+  return Boolean(mic);
+}
+
 // New session: an agent chat, in the middle. Its page is the harness's (harness/SessionPage.tsx).
 // A draft waits typed in its composer.
 export async function newSession(draft = "") {

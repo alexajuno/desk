@@ -23,7 +23,7 @@ import { datePicker } from "../ui/datepicker";
 import { ToastHost, toast } from "../ui/toast";
 import { closeViewer, openNearest, openPicture, stepViewer, viewerOpen } from "../ui/viewer";
 import { commentKey, dropPick } from "../sessions/Changes";
-import { arrange, Dock, focusComposer, newSession, openSession, sendNowHere } from "../sessions/Dock";
+import { arrange, Dock, focusComposer, newSession, openSession, pressMic, sendNowHere } from "../sessions/Dock";
 import { ease, glide, jump, letGo, LINE } from "../sessions/glide";
 import { stepMessage } from "../sessions/ChatNav";
 import { showChat, tabKey, toggleTab } from "../sessions/Half";
@@ -127,6 +127,7 @@ function onKeyDown(e: KeyboardEvent) {
   // The tab of a chat, from its composer too: Ctrl ⇧ G, VS Code's for its changes, its Changes.
   if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyG" && toggleTab("changes")) { e.preventDefault(); return; }
   if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyL" && showChat()) { e.preventDefault(); return; }
+  if (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyM" && pressMic(e.repeat)) { e.preventDefault(); return; }
   // Ctrl End and Ctrl Home, as in Claude Code: the chat to its end or its start, from its composer too. A reply still
   // coming grows on below it, as it does under the message that asked for it (Dock).
   const view = e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && (e.key === "End" || e.key === "Home") && chatView();

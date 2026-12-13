@@ -19,7 +19,7 @@ export const Dictate = observer(function Dictate({ s, ear, focus }: { s: LiveSes
     <>
       {on && <IconButton label={LANG_TITLE[voice.lang]} icon={<span {...stylex.props(styles.lang)}>{voice.lang}</span>} xstyle={styles.mic}
         onClick={() => voice.switchLang()} />}
-      <IconButton className="voice-btn" label={on ? "Stop dictating" : "Dictate"} icon={GLYPH.mic} on={on} aria-pressed={on}
+      <IconButton className="voice-btn" label={on ? "Stop dictating" : "Dictate"} title={on ? "Stop dictating  Ctrl M" : "Dictate  Ctrl M"} icon={GLYPH.mic} on={on} aria-pressed={on}
         xstyle={[styles.mic, on && styles.live]}
         onClick={() => {
           if (on) return voice.stop();
