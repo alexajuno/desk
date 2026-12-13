@@ -36,7 +36,7 @@
     "controls": 1
   },
   "sessions/Changes.tsx": {
-    "controls": 11
+    "controls": 1
   },
   "sessions/Dock.tsx": {
     "controls": 31
@@ -52,8 +52,8 @@
     "values": 4
   },
   "styles/dock.css": {
-    "rules": 351,
-    "values": 13
+    "rules": 259,
+    "values": 9
   },
   "styles/editor.css": {
     "rules": 9,

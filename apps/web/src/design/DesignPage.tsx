@@ -4,11 +4,15 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { PRIORITIES, STATES } from "../lib/desk";
 import { dayText } from "../lib/periods";
 import { look } from "../settings/choices";
+import { BareButton } from "../ui/BareButton";
+import { BarPill } from "../ui/BarPill";
 import { Button } from "../ui/Button";
 import { CodeBlock } from "../ui/CodeBlock";
-import { DueChip, FieldChip, LabelChip, LabelDot, Pill, type Hue } from "../ui/Chip";
 import { Checkbox } from "../ui/Checkbox";
+import { DueChip, FieldChip, LabelChip, LabelDot, Pill, type Hue } from "../ui/Chip";
+import { CheckChip } from "../ui/CheckChip";
 import { FoldToggle, foldHead } from "../ui/FoldToggle";
+import { FilterField } from "../ui/FilterField";
 import { IconButton } from "../ui/IconButton";
 import { Toggle } from "../ui/Toggle";
 import { LiveDot, SessionDots } from "../ui/LiveDot";
@@ -16,6 +20,7 @@ import { Bar, BarCrumb, BarLink, BarMore, BarSep, BarTitle, Scroll } from "../ui
 import { PropButton, PropText } from "../ui/Prop";
 import { RingButton } from "../ui/RingButton";
 import { GroupHead, Row, RowDate, RowIcon, RowTitle, Spacer, TreeList } from "../ui/Row";
+import { ShowLinesButton } from "../ui/ShowLinesButton";
 import { Switch, SwitchLabel } from "../ui/Switch";
 import { TextField } from "../ui/TextField";
 import { Title } from "../ui/Title";
@@ -28,6 +33,7 @@ import {
   StateIcon, TICK, TRIANGLE, githubMark, jiraMark, prGlyph, slackMark,
 } from "../ui/icons";
 import { color, motion, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
+import { TreeRow } from "../ui/TreeRow";
 import { ViewButton } from "../ui/ViewButton";
 import { ViewDot } from "../ui/ViewDot";
 import { CardRow } from "../ui/CardRow";
@@ -327,6 +333,45 @@ export const DesignPage = observer(function DesignPage() {
               </MenuBox>
             </div>
           </Section>
+          <Section title="BarPill">
+            <div {...stylex.props(s.row)}>
+              <BarPill title="Files" icon={GLYPH.files} count={10}>Files</BarPill>
+              <BarPill title="Files" icon={GLYPH.files} count={10} on>Files</BarPill>
+              <BarPill title="Pick a step" icon={GLYPH.commit} count={8}>All steps</BarPill>
+              <BarPill round title="Previous step" icon={GLYPH.up} />
+              <BarPill round title="Next step" icon={GLYPH.down} />
+            </div>
+          </Section>
+          <Section title="TreeRow">
+            <div {...stylex.props(s.tree)}>
+              <TreeRow title="src">{GLYPH.folder}src</TreeRow>
+              <TreeRow on title="App.tsx">{GLYPH.file}App.tsx</TreeRow>
+              <TreeRow nested title="main.tsx">{GLYPH.file}main.tsx, nested</TreeRow>
+            </div>
+          </Section>
+          <Section title="FilterField">
+            <div {...stylex.props(s.tree)}>
+              <FilterField icon={GLYPH.search} placeholder="Filter files…" aria-label="Filter files" />
+            </div>
+          </Section>
+          <Section title="CheckChip">
+            <div {...stylex.props(s.row)}>
+              <Tick label="Reviewed" />
+              <Tick on label="Reviewed" />
+            </div>
+          </Section>
+          <Section title="BareButton">
+            <div {...stylex.props(s.row)}>
+              <BareButton>{GLYPH.file}A button that takes its parent's font and colour</BareButton>
+            </div>
+          </Section>
+          <Section title="ShowLinesButton">
+            <div {...stylex.props(s.row)}>
+              <span {...stylex.props(s.lines)}><ShowLinesButton title="Show 20 more lines down">{GLYPH.openDown}</ShowLinesButton></span>
+              <span {...stylex.props(s.lines)}><ShowLinesButton title="Show 20 more lines up">{GLYPH.openUp}</ShowLinesButton></span>
+              <span {...stylex.props(s.lines)}><ShowLinesButton title="Show the 12 unchanged lines">{GLYPH.openAll}</ShowLinesButton></span>
+            </div>
+          </Section>
         </div>
       </Scroll>
     </>
@@ -355,6 +400,11 @@ function Toggle({ on: start = false, small, label }: { on?: boolean; small?: boo
   const [on, set] = useState(start);
   const box = <Switch small={small} on={on} change={set} aria-label={label ?? "Switch"} />;
   return label ? <SwitchLabel>{box}{label}</SwitchLabel> : box;
+}
+
+function Tick({ on: start = false, label }: { on?: boolean; label: string }) {
+  const [on, set] = useState(start);
+  return <CheckChip on={on} change={set}>{label}</CheckChip>;
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -433,6 +483,8 @@ const s = stylex.create({
     borderRadius: radius["--radius-card"],
     backgroundColor: color["--bg-raised"],
   },
+  tree: { display: "flex", flexDirection: "column", gap: 1, width: 236, marginBottom: space["--space-8"], fontSize: type["--font-size-xs"] },
+  lines: { display: "block", width: 48 },
 });
 
 const dyn = stylex.create({

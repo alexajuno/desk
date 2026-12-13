@@ -97,132 +97,13 @@
 .convo-note { margin: 0; text-align: center; font-size: var(--font-size-xs); color: var(--text-3); }
 .convo[hidden] { display: none; }
 
-/* how much changed, as Linear Diffs counts it beside a file: 11px, green then red (measured 28 Oct) */
-.diff-counts { display: inline-flex; gap: 4px; font: 400 11px var(--font); font-variant-numeric: tabular-nums; }
-.diff-added { color: var(--diff-add-text); }
-.diff-deleted { color: var(--diff-del-text); }
-
-/* An issue's Changes, a tab of its chat (Changes.tsx, ChangesHalf), as Linear's Diff view: a 44px bar under the chat's
-   head, its pills on the left (Files, the step filter, its arrows) as Linear's view tabs, how much
-   the shown part changed at its right; then the file list beside the files' cards, scrolling under it. */
-.changes-half { flex: 1; min-height: 0; display: flex; flex-direction: column; container: changes / inline-size; }
-.changes-bar { flex: none; display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 20px; min-width: 0; }
-button.changes-pill { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: var(--radius-pill);
-                      font: var(--weight-medium) var(--font-size-xs) var(--font); white-space: nowrap; background: var(--btn); color: var(--text-2);
-                      box-shadow: 0 0 0 0.5px var(--ring-btn), var(--shadow-panel); transition: background-color var(--duration-quick), color var(--duration-quick); }
-button.changes-pill:hover { background: var(--btn-ghost-hover); color: var(--text-1); box-shadow: 0 0 0 0.5px var(--ring-btn-hover), var(--shadow-panel); }
-button.changes-pill.on { background: var(--bg-tab-on); color: var(--text-1); box-shadow: 0 0 0 0.5px var(--ring-btn); }
-button.changes-pill.round { width: 28px; padding: 0; justify-content: center; }
-button.changes-pill .glyph { flex: none; color: var(--text-3); }
-.changes-pill-n { font-weight: var(--weight-regular); color: var(--text-3); }
-button.changes-step-pick { flex: 0 1 auto; min-width: 0; max-width: 340px; }
-.changes-pill-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.changes-bar-at { flex: none; display: flex; align-items: center; gap: 8px; margin-left: auto; font: var(--weight-regular) var(--font-size-xs) var(--font); color: var(--text-3); }
-.changes-bar-at .diff-counts { font-size: var(--font-size-xs); }
-.changes-reviewed { white-space: nowrap; }
-/* The file tree beside the cards, each scrolling by itself, so a long tree's foot can be reached while the cards stay. */
-.changes-body { flex: 1; min-height: 0; display: flex; gap: 12px; padding-left: 20px; }
-.changes-half-scroll { flex: 1; min-width: 0; overflow-y: auto; padding: 4px 20px 20px 0; }
-/* The file tree (FileTree): a filter box, then a 28px row a folder or a file, a plain line down an open folder from under
-   its chevron. Left out under 700px wide. */
-.changes-files { flex: none; width: 236px; min-height: 0; display: flex; flex-direction: column; padding: 4px 0 20px; font: var(--weight-regular) var(--font-size-xs) var(--font); }
-.changes-filter { flex: none; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; margin-bottom: 6px; border-radius: var(--radius-control);
-                  box-shadow: 0 0 0 0.5px var(--border-2); color: var(--text-4); }
-.changes-filter input { flex: 1; min-width: 0; height: 26px; padding: 0; border: 0; background: transparent; font: inherit; color: var(--text-1); outline: none; }
-.changes-tree-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
-.changes-tree { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
-.changes-tree .changes-tree { margin: 1px 0 0 13px; border-left: 1px solid var(--border-2); }
-button.changes-tree-row { display: flex; align-items: center; gap: 6px; width: 100%; height: 28px; padding: 0 8px 0 6px; border: 0; border-radius: var(--radius-control);
-                          background: transparent; font: inherit; color: var(--text-1); text-align: left; white-space: nowrap; min-width: 0; }
-.changes-tree .changes-tree button.changes-tree-row { border-radius: 0 var(--radius-control) var(--radius-control) 0; }
-button.changes-tree-row:hover { background: var(--bg-hover); }
-button.changes-tree-row.on { background: var(--bg-active); }
-.changes-tree-icon { flex: none; display: grid; place-items: center; width: 16px; height: 16px; color: var(--text-3); }
-.changes-tree-row.folder .changes-tree-icon { color: var(--text-4); }
-.changes-tree-row.folder .chev { transition: transform var(--duration-state) ease; }
-.changes-tree-row.folder.open .chev { transform: rotate(90deg); }
-.changes-tree-row.folder .changes-tree-name { color: var(--text-2); }
-.changes-tree-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.changes-tree-end { flex: none; display: grid; color: var(--text-4); }
-.changes-tree-end.read, .changes-tree-row.reviewed:not(.folder) .changes-tree-icon { color: var(--accent); }
-.changes-tree-row.reviewed .changes-tree-name { color: var(--text-3); }
-.changes-tree-row.gone .changes-tree-name { color: var(--text-3); text-decoration: line-through; text-decoration-color: var(--text-4); }
-@container changes (max-width: 700px) { .changes-files { display: none; } }
-/* The files' cards, each one framed, one under another. */
-.changes { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-.change-file { border: 0.5px solid var(--border-2); border-radius: var(--radius-field); background: var(--bg-panel); overflow: hidden; scroll-margin-top: 4px; }
-.change-file-head { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; border: 0; border-radius: 0;
-                    background: transparent; text-align: left; color: var(--text-2); }
-.change-file-head .glyph { flex: none; color: var(--text-3); }
-/* a file: its name, then its folder in the quiet grey, as Linear's file rows are (11px, measured 28 Oct) */
-.change-file-head { height: 36px; padding: 0; font: var(--weight-regular) var(--font-size-xs) var(--font); background: var(--bg-raised); }
-.change-file.open > .change-file-head, .change-file:has(> table, > .change-quiet) > .change-file-head { border-bottom: 0.5px solid var(--border-2); }
-/* the row folds its file from its name to its counts; Whole file, where the file has one, ends it */
-button.change-file-fold { flex: 1; min-width: 0; align-self: stretch; height: auto; gap: 8px; padding: 0 12px; border: 0; border-radius: 0;
-                          background: transparent; font: inherit; color: inherit; text-align: left; }
-.change-file-head:has(> .change-whole) { padding-right: 4px; }
-.change-file-head:has(> .change-whole) > .change-file-fold { padding-right: 0; }
-button.change-file-fold:hover { background: transparent; }
-/* Whole file: a quiet 24px square in the row, as a group's +, filled while the whole file shows */
-/* Reviewed, as Linear's Diff view ticks a file: Linear's 14px checkbox (ui/menu.tsx, MenuCheck) and the word, quiet
-   until ticked, when the box fills with the accent */
-label.change-reviewed { flex: none; display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: var(--radius-control);
-                        font: var(--weight-regular) var(--font-size-xs) var(--font); color: var(--text-3); cursor: pointer; user-select: none; }
-label.change-reviewed:hover { background: var(--bg-active); color: var(--text-1); }
-label.change-reviewed input { position: absolute; opacity: 0; width: 0; height: 0; }
-label.change-reviewed:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
-.change-check { flex: none; display: grid; place-items: center; width: 14px; height: 14px; box-sizing: border-box;
-                border: 0.5px solid var(--text-3); border-radius: 3px; }
-.change-check.checked { background: var(--accent); border-color: var(--accent); }
-.change-check .glyph { width: 10px; height: 10px; color: var(--on-accent); }
-.change-file-head:has(> .change-reviewed) { padding-right: 4px; }
-.change-file-head:has(> .change-reviewed) > .change-file-fold { padding-right: 0; }
-.change-file-name { flex: none; font-weight: var(--weight-medium); color: var(--text-1); }
-.change-file-dir { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); }
-.change-quiet { margin: 0; padding: 10px 16px; font-size: var(--font-size-xs); color: var(--text-3); }
-/* the lines: 13px mono on 20.8px, one number column, a tinted line with a 1px coloured edge for what was added or
-   deleted, as Linear Diffs draws them (measured 28 Oct, dark and light) */
-table.diff { width: 100%; border-collapse: collapse; table-layout: fixed; font: 400 var(--font-size-sm)/20.8px var(--mono); font-variant-ligatures: none; }
-table.diff td { padding: 0; vertical-align: top; }
-table.diff .diff-no-col { width: 48px; }
-/* the line under the mouse, which C picks: its number brightens, and a + stands on its number's edge,
-   as GitHub's does, to pick it by a click or a range by a drag (Changes.tsx) */
-table.diff tr[data-no]:hover .diff-no { color: var(--text-1); }
-table.diff .diff-no { position: relative; cursor: pointer; }
-table.diff tr[data-key]:hover > .diff-no::after { content: "+"; position: absolute; top: 1px; right: -9px; z-index: 1; width: 18px; height: 18px;
-  border-radius: var(--radius-mark); background: var(--accent); box-shadow: var(--shadow-panel); font: var(--weight-medium) var(--font-size-md)/18px var(--font); text-align: center; color: var(--on-accent); }
-/* the picked lines: the accent over their own tint, their number bright and their edge the accent */
-table.diff tr.picked > td { background-image: linear-gradient(var(--diff-pick-bg), var(--diff-pick-bg)); }
-table.diff tr.picked > .diff-no { color: var(--text-1); border-left-color: var(--accent); }
 /* the box under the picked lines: the chat's reply box, lined up with the code */
-table.diff tr.diff-comment > td { padding: 8px 12px 10px 48px; }
 .composer.diff-comment-box { width: auto; margin: 0; }
 .composer.diff-comment-box textarea { min-height: 40px; font: var(--weight-regular) var(--font-size-sm)/20px var(--font); }
 /* the threads' buttons are desk's own pills (ui/Button.tsx, and desk.css's button); only what they lack is here */
 .diff-comment-box button:disabled { opacity: 0.4; cursor: default; }
 .thread-key { font-weight: var(--weight-regular); opacity: 0.6; }
 /* In the Changes bar: the open threads, then Submit review with its count while comments wait, and its box under the bar. */
-.changes-bar { position: relative; }
-.diff-no { width: 48px; padding-right: 16px !important; box-sizing: border-box; text-align: right; color: var(--diff-line-no); user-select: none;
-           border-left: 1px solid transparent; }
-.diff-code { padding-right: 12px !important; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-2); }
-.diff-add { background: var(--diff-add-bg); }
-.diff-add .diff-no { border-left-color: var(--diff-add-edge); }
-.diff-del { background: var(--diff-del-bg); }
-.diff-del .diff-no { border-left-color: var(--diff-del-edge); }
-table.diff .diff-hunk td { padding: 4px 12px 4px 48px; font: 400 11px var(--mono); color: var(--text-4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-                border-top: 0.5px solid var(--border-1); }
-/* A run of hidden lines (Changes.tsx, Gap), where a hunk's dim row was: its arrows fill the number column, one under
-   the other, and its line says how many lines it hides across the middle, as Linear's, the function the hunk below is
-   in on hover. */
-table.diff tr.diff-gap > td { vertical-align: middle; border-top: 0.5px solid var(--border-1); border-bottom: 0.5px solid var(--border-1); }
-table.diff .diff-gap-arrows { padding: 1px 0; }
-.diff-gap-open { display: flex; align-items: center; justify-content: center; width: 100%; height: 22px; padding: 0; border: 0; border-radius: 0;
-                 background: transparent; color: var(--text-3); }
-.diff-gap-open:hover { background: var(--bg-hover); color: var(--text-1); }
-table.diff .diff-gap-line { padding: 0 60px 0 12px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.diff-gap-count { font: var(--weight-regular) 11px var(--font); color: var(--text-3); }
-
 .you { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
 .you-bubble { max-width: 85%; box-sizing: border-box; padding: 7px 11px; border-radius: var(--radius-bubble); background: var(--bg-raised);
               font: var(--weight-regular) var(--font-size-md)/21px var(--font); color: var(--text-1); white-space: pre-wrap; overflow-wrap: anywhere;
@@ -346,16 +227,6 @@ p.step.busy { box-sizing: border-box; border: 0.5px solid transparent; }
 button.cmd-more { display: block; height: auto; padding: 0; border: 0; border-radius: 0; background: none; font: inherit; color: var(--text-4);
                   text-align: left; cursor: pointer; transition: color var(--duration-quick); }
 button.cmd-more:hover { background: none; color: var(--text-2); }
-/* an edit's lines (EditDiff.tsx), drawn as Changes draws a file's, under the call's name and path, its numbers not for
-   picking */
-.edit { margin: 4px 0; padding: 0 6px; font-size: var(--font-size-xs); }
-.edit-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding: 2px 0; }
-.edit-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); color: var(--text-3); }
-.edit .diff-counts { flex: none; }
-.edit table.diff { font-size: 12.5px; line-height: 19px; }
-.edit table.diff .diff-no { cursor: auto; }
-.edit-skip td { color: var(--text-4); }
-.edit-left { margin: 0; color: var(--text-4); }
 .thought-text { margin: 2px 0 4px; padding: 0 6px; white-space: pre-wrap; font-size: var(--font-size-xs); line-height: 1.5; color: var(--text-3); }
 
 .working { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--font-size-sm); color: var(--text-3); }

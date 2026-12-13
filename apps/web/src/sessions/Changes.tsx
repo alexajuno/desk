@@ -5,14 +5,24 @@
 // problem early" (the user, 28 Oct). The lines are drawn as Linear Diffs draws them, measured on the demo on
 // linear.app's Reviews page on 28 Oct: one number column, a tinted line with a coloured edge for what was added or
 // deleted, and the counts in green and red.
+import * as stylex from "@stylexjs/stylex";
 import { compareStructural, observable, reaction, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
-import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+import { cloneElement, Fragment, type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
 import { usePage } from "../api/page";
 import { dock } from "../store/dock";
+import { BareButton } from "../ui/BareButton";
+import { BarPill } from "../ui/BarPill";
+import { CheckChip } from "../ui/CheckChip";
+import { FilterField } from "../ui/FilterField";
 import { CHEVRON, GLYPH } from "../ui/icons";
 import { openMenu, toggled, type MenuItem } from "../ui/menu";
+import { ShowLinesButton } from "../ui/ShowLinesButton";
+import { cls, join, sx } from "../ui/sx";
 import { toast } from "../ui/toast";
+import { color, motion, radius, shadow, space, type } from "../ui/tokens.stylex";
+import { TreeRow } from "../ui/TreeRow";
+import { line as lineMarker } from "./diff.stylex";
 import { openSession } from "./Dock";
 import { ask, ReviewBar, ThreadRow, threadsOn, toSession } from "./Threads";
 import { Button } from "../ui/Button";
@@ -114,7 +124,7 @@ let downAt = "";
 
 function pickDown(e: React.MouseEvent, path: string) {
   const row = rowAt(e.target);
-  if (e.button !== 0 || !row || !(e.target as Element).closest(".diff-no")) return;
+  if (e.button !== 0 || !row || !(e.target as Element).closest("tr[data-key] > td:first-child")) return;
   e.preventDefault(); // no text selection from the numbers
   downAt = `${e.clientX},${e.clientY}`;
   const place = row.closest<HTMLElement>("[data-place]")!.dataset.place!, key = row.dataset.key!;
@@ -134,7 +144,7 @@ function pickOver(e: React.MouseEvent, path: string) {
 // goes back into the box. Over Changes but off its lines it says how, rather than filing a new issue, which C does
 // elsewhere (Frame.tsx). Selecting the code's text only copies it.
 export function commentKey(): boolean {
-  const row = document.querySelector<HTMLTableRowElement>(".changes table.diff tr[data-key]:hover");
+  const row = document.querySelector<HTMLTableRowElement>(".changes tr[data-key]:hover");
   if (!row) return Boolean(document.querySelector(".changes:hover") && (toast("Point at a line to comment on it, or click its number"), true));
   const place = row.closest<HTMLElement>("[data-place]")!.dataset.place!, path = row.closest<HTMLElement>("[data-path]")!.dataset.path!;
   const key = row.dataset.key!;
@@ -143,8 +153,8 @@ export function commentKey(): boolean {
   return true;
 }
 
-export function Counts({ added, deleted }: { added: number; deleted: number }) {
-  return <span className="diff-counts"><span className="diff-added">+{added}</span><span className="diff-deleted">−{deleted}</span></span>;
+export function Counts({ added, deleted, xstyle }: { added: number; deleted: number; xstyle?: stylex.StyleXStyles }) {
+  return <span {...stylex.props(diff.counts, xstyle)}><span {...stylex.props(diff.added)}>+{added}</span><span {...stylex.props(diff.deleted)}>−{deleted}</span></span>;
 }
 
 // Which part of the changes the tab shows, per session, as Linear's Commit filter picks commits: "all", the whole, or a
@@ -186,9 +196,9 @@ export const ChangesHalf = observer(function ChangesHalf({ session, taken }: { s
     if (!looked.has(session)) runInAction(() => looked.set(session, data.seen ?? ""));
     if (newest && newest !== data.seen) see(session, newest);
   }, [session, data, newest]);
-  if (!data) return <div className="changes-half"><p className="convo-empty">Reading the changes…</p></div>;
+  if (!data) return <div {...stylex.props(s.half)}><p {...stylex.props(s.empty)}>Reading the changes…</p></div>;
   const { steps, whole, reviewed } = data, since = looked.get(session) && data.since?.base === looked.get(session) ? data.since : null;
-  if (!steps.length || !whole) return <div className="changes-half"><p className="convo-empty">This chat has changed no code yet.</p></div>;
+  if (!steps.length || !whole) return <div {...stylex.props(s.half)}><p {...stylex.props(s.empty)}>This chat has changed no code yet.</p></div>;
   const view = viewOf(session, steps, since), step = steps.find((s) => s.place === view);
   const branch = view === "since" ? since! : whole;
   const shown = step ? { place: step.place, commit: step.commit, files: step.files, added: step.added, deleted: step.deleted }
@@ -200,25 +210,23 @@ export const ChangesHalf = observer(function ChangesHalf({ session, taken }: { s
     runInAction(() => chosen.set(session, all[(at + by + all.length) % all.length]));
   };
   return (
-    <div className="changes-half">
-      <div className="changes-bar">
-        <button type="button" className={`changes-pill${listed.get() ? " on" : ""}`} aria-pressed={listed.get()} title="Files"
-          onClick={() => runInAction(() => listed.set(!listed.get()))}>
-          {GLYPH.files}Files<span className="changes-pill-n">{shown.files.length}</span>
-        </button>
+    <div {...stylex.props(s.half)}>
+      <div {...stylex.props(s.bar)}>
+        <BarPill on={listed.get()} aria-pressed={listed.get()} title="Files" icon={GLYPH.files} count={shown.files.length}
+          onClick={() => runInAction(() => listed.set(!listed.get()))}>Files</BarPill>
         <StepFilter session={session} steps={steps} since={since} view={view} step={step} />
-        <button type="button" className="changes-pill round" title="Previous step" onClick={() => walk(-1)}>{GLYPH.up}</button>
-        <button type="button" className="changes-pill round" title="Next step" onClick={() => walk(1)}>{GLYPH.down}</button>
-        <span className="changes-bar-at">
+        <BarPill round title="Previous step" icon={GLYPH.up} onClick={() => walk(-1)} />
+        <BarPill round title="Next step" icon={GLYPH.down} onClick={() => walk(1)} />
+        <span {...stylex.props(s.barAt)}>
           <ReviewBar session={session} />
-          <span className="changes-reviewed" title="Files ticked Reviewed">{done} / {shown.files.length} reviewed</span>
-          <Counts added={shown.added} deleted={shown.deleted} />
+          <span title="Files ticked Reviewed" {...stylex.props(s.reviewed)}>{done} / {shown.files.length} reviewed</span>
+          <Counts added={shown.added} deleted={shown.deleted} xstyle={s.barCounts} />
         </span>
       </div>
-      <div className="changes-body">
+      <div {...stylex.props(s.body)}>
         {listed.get() && <FileTree key={`${shown.commit}:${shown.place}`} tree={tree} done={(f) => isReviewed(session, f, reviewed)} />}
-        <div className="changes-half-scroll">
-          <div className="changes" data-place={shown.place}>
+        <div {...sx("changes-half-scroll", s.scroll)}>
+          <div data-place={shown.place} {...sx("changes", s.cards)}>
             {files.map((f) => (
               <FileCard key={`${shown.commit}:${f.path}`} f={f} place={shown.place} at={{ session, commit: f.at, path: f.path, since: view === "since" ? since!.base : "" }}
                 reviewed={isReviewed(session, f, reviewed)} />
@@ -243,13 +251,10 @@ const StepFilter = observer(function StepFilter({ session, steps, since, view, s
       run: () => pick(s.place), group: 1, heading: "Steps" })),
   ];
   return (
-    <button type="button" className="changes-pill changes-step-pick" title="Pick a step"
+    <BarPill title="Pick a step" icon={GLYPH.commit} xstyle={s.stepPick} count={step ? undefined : view === "since" ? after : steps.length}
       onClick={(e) => { if (!toggled(e.currentTarget)) openMenu({ anchor: e.currentTarget, items, className: "changes-steps" }); }}>
-      {GLYPH.commit}
-      {step ? <span className="changes-pill-title">{step.title}</span>
-        : view === "since" ? <>Since you last looked<span className="changes-pill-n">{after}</span></>
-        : <>All steps<span className="changes-pill-n">{steps.length}</span></>}
-    </button>
+      {step ? <span {...stylex.props(s.stepTitle)}>{step.title}</span> : view === "since" ? "Since you last looked" : "All steps"}
+    </BarPill>
   );
 });
 
@@ -318,7 +323,7 @@ const FileTree = observer(function FileTree({ tree, done }: { tree: Folder; done
   }, [tree]);
   // The lit row stays in view of the list, which scrolls by itself.
   useEffect(() => {
-    const box = list.current, row = box?.querySelector<HTMLElement>(".changes-tree-row.on");
+    const box = list.current, row = box?.querySelector<HTMLElement>(".changes-tree-on");
     if (!box || !row) return;
     const b = box.getBoundingClientRect(), r = row.getBoundingClientRect();
     if (r.top < b.top) box.scrollTop -= b.top - r.top + 8;
@@ -329,41 +334,41 @@ const FileTree = observer(function FileTree({ tree, done }: { tree: Folder; done
     setAt(path);
     nav.current?.parentElement?.querySelector(`.changes .change-file[data-path="${CSS.escape(path)}"]`)?.scrollIntoView({ block: "start" });
   };
-  const rows = (d: Folder): ReactNode => (
-    <ul className="changes-tree">
+  const rows = (d: Folder, nested: boolean): ReactNode => (
+    <ul {...stylex.props(s.tree, nested && s.treeNested)}>
       {d.folders.map((sub) => {
         const all = filesOf(sub), read = all.every(done);
         const open = Boolean(q) || !(folds[sub.path] ?? read);
         const lit = !open && all.some((f) => f.path === at);
         return (
           <li key={sub.path}>
-            <button type="button" className={`changes-tree-row folder${open ? " open" : ""}${read ? " reviewed" : ""}${lit ? " on" : ""}`}
+            <TreeRow on={lit} nested={nested} hook={lit ? "changes-tree-on" : undefined}
               aria-expanded={open} title={sub.path} onClick={() => setFolds({ ...folds, [sub.path]: open })}>
-              <span className="changes-tree-icon">{CHEVRON}</span>
-              <span className="changes-tree-name">{sub.name}</span>
-              {!open && (read ? <span className="changes-tree-end read" title="All reviewed">{GLYPH.check}</span>
-                : <span className="changes-tree-end">{all.length}</span>)}
-            </button>
-            {open && rows(sub)}
+              <span {...stylex.props(s.treeIcon, s.treeIconFolder)}>{tinted(CHEVRON, s.chev, open && s.chevOpen)}</span>
+              <span {...stylex.props(s.treeName, s.treeNameFolder, read && s.treeNameRead)}>{sub.name}</span>
+              {!open && (read ? <span title="All reviewed" {...stylex.props(s.treeEnd, s.treeEndRead)}>{GLYPH.check}</span>
+                : <span {...stylex.props(s.treeEnd)}>{all.length}</span>)}
+            </TreeRow>
+            {open && rows(sub, true)}
           </li>
         );
       })}
       {d.files.map((f) => (
         <li key={f.path}>
-          <button type="button" className={`changes-tree-row${at === f.path ? " on" : ""}${done(f) ? " reviewed" : ""}${f.gone ? " gone" : ""}`}
+          <TreeRow on={at === f.path} nested={nested} hook={at === f.path ? "changes-tree-on" : undefined}
             title={f.gone ? `${f.path}, deleted` : f.path} onClick={() => go(f.path)}>
-            <span className="changes-tree-icon">{done(f) ? GLYPH.check : GLYPH.file}</span>
-            <span className="changes-tree-name">{baseName(f.path)}</span>
-          </button>
+            <span {...stylex.props(s.treeIcon, done(f) && s.treeIconRead)}>{done(f) ? GLYPH.check : GLYPH.file}</span>
+            <span {...stylex.props(s.treeName, done(f) && s.treeNameRead, f.gone && s.treeNameGone)}>{baseName(f.path)}</span>
+          </TreeRow>
         </li>
       ))}
     </ul>
   );
   return (
-    <nav ref={nav} className="changes-files" aria-label="Files">
-      <label className="changes-filter">{GLYPH.search}<input type="text" placeholder="Filter files…" value={query} spellCheck={false}
-        onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setQuery(""); (e.target as HTMLElement).blur(); } }} /></label>
-      <div ref={list} className="changes-tree-scroll">{rows(shown)}</div>
+    <nav ref={nav} aria-label="Files" {...stylex.props(s.files)}>
+      <FilterField icon={GLYPH.search} xstyle={s.filter} placeholder="Filter files…" value={query} spellCheck={false}
+        onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setQuery(""); (e.target as HTMLElement).blur(); } }} />
+      <div ref={list} {...stylex.props(s.treeScroll)}>{rows(shown, false)}</div>
     </nav>
   );
 });
@@ -382,32 +387,30 @@ const FileCard = observer(function FileCard({ f, place, at, reviewed }: { f: Fil
   const p = picked.get(), lit = p && p.place === place && p.path === f.path ? litOf(p, rows) : null;
   const threads = threadsOn(at.session, at.commit, f.path);
   return (
-    <div className="change-file" data-path={f.path}>
-      <div className="change-file-head">
-        <button type="button" className="change-file-fold" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {GLYPH.file}
-          <span className="change-file-name">{f.path.slice(slash + 1)}</span>
-          <span className="change-file-dir">{f.was ? `from ${f.was}` : f.path.slice(0, slash + 1)}</span>
+    <div data-path={f.path} {...sx("change-file", s.card)}>
+      <div {...stylex.props(s.head, open && s.headOpen)}>
+        <BareButton aria-expanded={open} onClick={() => setOpen(!open)} xstyle={s.fold}>
+          {tinted(GLYPH.file, s.headGlyph)}
+          <span {...stylex.props(s.fileName)}>{f.path.slice(slash + 1)}</span>
+          <span {...stylex.props(s.fileDir)}>{f.was ? `from ${f.was}` : f.path.slice(0, slash + 1)}</span>
           <Counts added={f.added} deleted={f.deleted} />
-        </button>
-        <label className="change-reviewed" title={reviewed ? "Reviewed: untick when it needs reading again" : "Tick once you have read it"}>
-          <input type="checkbox" checked={reviewed} onChange={(e) => { tick(at.session, f, e.target.checked); setOpen(!e.target.checked); }} />
-          <span className={`change-check${reviewed ? " checked" : ""}`}>{reviewed && GLYPH.check}</span>Reviewed
-        </label>
+        </BareButton>
+        <CheckChip on={reviewed} change={(on) => { tick(at.session, f, on); setOpen(!on); }}
+          title={reviewed ? "Reviewed: untick when it needs reading again" : "Tick once you have read it"}>Reviewed</CheckChip>
         {canWhole && (
-          <IconButton size="sm" on={whole} type="button" className="change-whole" aria-pressed={whole}
+          <IconButton size="sm" on={whole} type="button" aria-pressed={whole}
             label={whole ? "Changes only" : "Whole file"} onClick={() => { setOpen(true); if (whole) foldBack(at); else void openWhole(at, runs!); }}
-            icon={GLYPH.wholeFile} />
+            icon={tinted(GLYPH.wholeFile, s.headGlyph)} />
         )}
       </div>
-      {open && (f.binary ? <p className="change-quiet">A binary file: no lines to show.</p>
-        : !f.hunks.length && !whole ? <p className="change-quiet">{f.was ? "Moved, unchanged." : "No lines changed."}</p>
+      {open && (f.binary ? <p {...stylex.props(s.quiet)}>A binary file: no lines to show.</p>
+        : !f.hunks.length && !whole ? <p {...stylex.props(s.quiet)}>{f.was ? "Moved, unchanged." : "No lines changed."}</p>
         : (
-          <table className="diff" onMouseDown={(e) => pickDown(e, f.path)} onMouseOver={(e) => pickOver(e, f.path)}>
-            <colgroup><col className="diff-no-col" /><col /></colgroup>
+          <table onMouseDown={(e) => pickDown(e, f.path)} onMouseOver={(e) => pickOver(e, f.path)} {...sx("diff", diff.table)}>
+            <colgroup><col {...stylex.props(diff.col)} /><col /></colgroup>
             <tbody>
               {rows.map((r, n) => r.t === "gap" ? <Gap key={r.key} at={at} k={r.k} last={r.last} left={r.left} header={r.header} />
-                : r.t === "head" ? <tr key={r.key} className="diff-hunk"><td colSpan={2}>{r.header || " "}</td></tr>
+                : r.t === "head" ? <tr key={r.key}><td colSpan={2} {...stylex.props(diff.td, s.hunk)}>{r.header || " "}</td></tr>
                 : (
                   <Fragment key={r.key}>
                     <LineRow r={r} picked={Boolean(lit && n >= lit[0] && n <= lit[1])} />
@@ -418,7 +421,7 @@ const FileCard = observer(function FileCard({ f, place, at, reviewed }: { f: Fil
             </tbody>
           </table>
         ))}
-      {open && f.cut && <p className="change-quiet">The rest of this file is cut: it changed too many lines to draw.</p>}
+      {open && f.cut && <p {...stylex.props(s.quiet)}>The rest of this file is cut: it changed too many lines to draw.</p>}
     </div>
   );
 });
@@ -551,12 +554,12 @@ function litOf(p: Picked, rows: Row[]): [number, number] | null {
 // read as one stretch of lines.
 function Gap({ at, k, last, left, header }: { at: FileAt; k: number; last: boolean; left: number; header: string }) {
   const arrow = (icon: React.ReactNode, title: string, more: Partial<Opened>) => (
-    <button type="button" className="diff-gap-open" title={title} onClick={() => void openRun(at, k, more)}>{icon}</button>
+    <ShowLinesButton title={title} onClick={() => void openRun(at, k, more)}>{icon}</ShowLinesButton>
   );
   const lineWord = left === 1 ? "line" : "lines";
   return (
-    <tr className="diff-gap">
-      <td className="diff-gap-arrows">
+    <tr>
+      <td {...stylex.props(diff.td, s.gap, s.gapArrows)}>
         {left <= MORE_LINES ? arrow(GLYPH.openAll, `Show the ${left} unchanged ${lineWord}`, k === 0 ? { bottom: left } : { top: left }) : (
           <>
             {k > 0 && arrow(GLYPH.openDown, `Show ${MORE_LINES} more lines down`, { top: MORE_LINES })}
@@ -564,18 +567,19 @@ function Gap({ at, k, last, left, header }: { at: FileAt; k: number; last: boole
           </>
         )}
       </td>
-      <td className="diff-gap-line" title={header || undefined}><span className="diff-gap-count">{left} unchanged {lineWord}</span></td>
+      <td title={header || undefined} {...stylex.props(diff.td, s.gap, s.gapLine)}><span {...stylex.props(s.gapCount)}>{left} unchanged {lineWord}</span></td>
     </tr>
   );
 }
 
 // A line of the file's table, lit while picked, its key and stretch on its row for the pick's mouse (pickDown).
-function LineRow({ r: { key, line: [kind, old, now, text], stretch, open }, picked }: { r: LineAt; picked: boolean }) {
-  const tint = kind === "+" ? "diff-add" : kind === "-" ? "diff-del" : open ? "diff-open" : "";
+function LineRow({ r: { key, line: [kind, old, now, text], stretch }, picked }: { r: LineAt; picked: boolean }) {
+  const look = stylex.props(kind === "+" && diff.add, kind === "-" && diff.del, lineMarker);
   return (
-    <tr className={`${tint}${picked ? " picked" : ""}`.trim() || undefined} data-key={key} data-stretch={stretch} data-no={kind === "-" ? old! : now!} data-kind={kind}>
-      <td className="diff-no">{kind === "-" ? old : now}</td>
-      <td className="diff-code">{text || " "}</td>
+    <tr data-key={key} data-stretch={stretch} data-no={kind === "-" ? old! : now!} data-kind={kind}
+      className={join(picked && "picked", look.className)} style={look.style}>
+      <td {...stylex.props(diff.td, diff.no, kind === "+" && diff.noAdd, kind === "-" && diff.noDel, s.noLive, picked && diff.picked, picked && s.noPicked)}>{kind === "-" ? old : now}</td>
+      <td {...stylex.props(diff.td, diff.code, picked && diff.picked)}>{text || " "}</td>
     </tr>
   );
 }
@@ -597,7 +601,7 @@ const CommentBox = observer(function CommentBox({ at, place, lines }: { at: File
   }
   return (
     <tr className="diff-comment">
-      <td colSpan={2}>
+      <td colSpan={2} {...stylex.props(diff.td, s.comment)}>
         <div className="composer diff-comment-box">
           <div className="composer-text">
             <textarea ref={box} rows={1} spellCheck={false} placeholder="Leave a comment…" value={text}
@@ -620,4 +624,203 @@ const CommentBox = observer(function CommentBox({ at, place, lines }: { at: File
       </td>
     </tr>
   );
+});
+
+const tinted = (node: ReactElement<{ className?: string }>, ...styles: (stylex.StyleXStyles | false)[]) =>
+  cloneElement(node, { className: join(node.props.className, cls(...styles)) });
+
+export const diff = stylex.create({
+  counts: {
+    display: "inline-flex",
+    gap: space["--space-4"],
+    fontFamily: type["--font"],
+    fontSize: 11,
+    fontWeight: 400,
+    lineHeight: "normal",
+    fontVariantNumeric: "tabular-nums",
+  },
+  added: { color: color["--diff-add-text"] },
+  deleted: { color: color["--diff-del-text"] },
+  table: {
+    width: "100%",
+    borderCollapse: "collapse",
+    tableLayout: "fixed",
+    fontFamily: type["--mono"],
+    fontSize: type["--font-size-sm"],
+    fontWeight: 400,
+    lineHeight: "20.8px",
+    fontVariantLigatures: "none",
+  },
+  col: { width: 48 },
+  td: { padding: 0, verticalAlign: "top" },
+  no: {
+    boxSizing: "border-box",
+    width: 48,
+    paddingRight: space["--space-16"],
+    borderLeftWidth: 1,
+    borderLeftStyle: "solid",
+    borderLeftColor: "transparent",
+    position: "relative",
+    textAlign: "right",
+    color: color["--diff-line-no"],
+    userSelect: "none",
+    cursor: "pointer",
+  },
+  noAdd: { borderLeftColor: color["--diff-add-edge"] },
+  noDel: { borderLeftColor: color["--diff-del-edge"] },
+  code: { paddingRight: space["--space-12"], whiteSpace: "pre-wrap", overflowWrap: "anywhere", color: color["--text-2"] },
+  add: { backgroundColor: color["--diff-add-bg"] },
+  del: { backgroundColor: color["--diff-del-bg"] },
+  picked: { backgroundImage: `linear-gradient(${color["--diff-pick-bg"]}, ${color["--diff-pick-bg"]})` },
+});
+
+const s = stylex.create({
+  half: { flex: 1, minHeight: 0, display: "flex", flexDirection: "column", containerName: "changes", containerType: "inline-size" },
+  empty: { marginBlock: 48, marginInline: space["--space-12"], textAlign: "center", fontSize: type["--font-size-sm"], color: color["--text-3"] },
+  bar: {
+    position: "relative",
+    flex: "none",
+    display: "flex",
+    alignItems: "center",
+    gap: space["--space-6"],
+    minWidth: 0,
+    height: 44,
+    paddingBlock: 0,
+    paddingInline: 20,
+  },
+  stepPick: { flex: "0 1 auto", minWidth: 0, maxWidth: 340 },
+  stepTitle: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" },
+  barAt: {
+    flex: "none",
+    display: "flex",
+    alignItems: "center",
+    gap: space["--space-8"],
+    marginLeft: "auto",
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontWeight: type["--weight-regular"],
+    lineHeight: "normal",
+    color: color["--text-3"],
+  },
+  reviewed: { whiteSpace: "nowrap" },
+  barCounts: { fontSize: type["--font-size-xs"] },
+  body: { flex: 1, minHeight: 0, display: "flex", gap: space["--space-12"], paddingLeft: 20 },
+  scroll: { flex: 1, minWidth: 0, overflowY: "auto", paddingTop: space["--space-4"], paddingRight: 20, paddingBottom: 20, paddingLeft: 0 },
+  files: {
+    flex: "none",
+    display: { default: "flex", "@container changes (max-width: 700px)": "none" },
+    flexDirection: "column",
+    width: 236,
+    minHeight: 0,
+    paddingTop: space["--space-4"],
+    paddingInline: 0,
+    paddingBottom: 20,
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontWeight: type["--weight-regular"],
+    lineHeight: "normal",
+  },
+  filter: { marginBottom: space["--space-6"] },
+  treeScroll: { flex: 1, minHeight: 0, overflowY: "auto", scrollbarWidth: "none" },
+  tree: { display: "flex", flexDirection: "column", gap: 1, margin: 0, padding: 0, listStyleType: "none" },
+  treeNested: { marginTop: 1, marginLeft: 13, borderLeftWidth: 1, borderLeftStyle: "solid", borderLeftColor: color["--border-2"] },
+  treeIcon: { flex: "none", display: "grid", placeItems: "center", width: 16, height: 16, color: color["--text-3"] },
+  treeIconFolder: { color: color["--text-4"] },
+  treeIconRead: { color: color["--accent"] },
+  chev: { transitionProperty: "transform", transitionDuration: motion["--duration-state"], transitionTimingFunction: "ease" },
+  chevOpen: { transform: "rotate(90deg)" },
+  treeName: { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" },
+  treeNameFolder: { color: color["--text-2"] },
+  treeNameRead: { color: color["--text-3"] },
+  treeNameGone: { color: color["--text-3"], textDecorationLine: "line-through", textDecorationColor: color["--text-4"] },
+  treeEnd: { flex: "none", display: "grid", color: color["--text-4"] },
+  treeEndRead: { color: color["--accent"] },
+  cards: { flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: space["--space-12"] },
+  card: {
+    borderWidth: "0.5px",
+    borderStyle: "solid",
+    borderColor: color["--border-2"],
+    borderRadius: radius["--radius-field"],
+    backgroundColor: color["--bg-panel"],
+    overflow: "hidden",
+    scrollMarginTop: 4,
+  },
+  head: {
+    display: "flex",
+    alignItems: "center",
+    gap: space["--space-8"],
+    width: "100%",
+    minWidth: 0,
+    height: 36,
+    paddingBlock: 0,
+    paddingLeft: 0,
+    paddingRight: space["--space-4"],
+    backgroundColor: color["--bg-raised"],
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontWeight: type["--weight-regular"],
+    lineHeight: "normal",
+    textAlign: "left",
+    color: color["--text-2"],
+  },
+  headOpen: { borderBottomWidth: "0.5px", borderBottomStyle: "solid", borderBottomColor: color["--border-2"] },
+  headGlyph: { flex: "none", color: color["--text-3"] },
+  fold: { flex: 1, minWidth: 0, alignSelf: "stretch", gap: space["--space-8"], paddingLeft: space["--space-12"] },
+  fileName: { flex: "none", fontWeight: type["--weight-medium"], color: color["--text-1"] },
+  fileDir: { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: color["--text-3"] },
+  quiet: { margin: 0, paddingBlock: space["--space-10"], paddingInline: space["--space-16"], fontSize: type["--font-size-xs"], color: color["--text-3"] },
+  noLive: {
+    color: { default: color["--diff-line-no"], [stylex.when.ancestor(":hover", lineMarker)]: color["--text-1"] },
+    "::after": {
+      content: { default: null, [stylex.when.ancestor(":hover", lineMarker)]: "'+'" },
+      position: "absolute",
+      top: 1,
+      right: -9,
+      zIndex: 1,
+      width: 18,
+      height: 18,
+      borderRadius: radius["--radius-mark"],
+      backgroundColor: color["--accent"],
+        boxShadow: shadow["--shadow-panel"],
+      fontFamily: type["--font"],
+      fontSize: type["--font-size-md"],
+      fontWeight: type["--weight-medium"],
+      lineHeight: "18px",
+      fontVariantLigatures: "normal",
+      textAlign: "center",
+      color: color["--on-accent"],
+    },
+  },
+  noPicked: { color: color["--text-1"], borderLeftColor: color["--accent"] },
+  hunk: {
+    paddingTop: space["--space-4"],
+    paddingRight: space["--space-12"],
+    paddingBottom: space["--space-4"],
+    paddingLeft: 48,
+    borderTopWidth: "0.5px",
+    borderTopStyle: "solid",
+    borderTopColor: color["--border-1"],
+    fontFamily: type["--mono"],
+    fontSize: 11,
+    fontWeight: 400,
+    lineHeight: "normal",
+    fontVariantLigatures: "normal",
+    color: color["--text-4"],
+    whiteSpace: "nowrap",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+  },
+  gap: {
+    verticalAlign: "middle",
+    borderTopWidth: "0.5px",
+    borderTopStyle: "solid",
+    borderTopColor: color["--border-1"],
+    borderBottomWidth: "0.5px",
+    borderBottomStyle: "solid",
+    borderBottomColor: color["--border-1"],
+  },
+  gapArrows: { paddingBlock: 1, paddingInline: 0 },
+  gapLine: { paddingBlock: 0, paddingRight: 60, paddingLeft: space["--space-12"], textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  gapCount: { fontFamily: type["--font"], fontSize: 11, fontWeight: type["--weight-regular"], lineHeight: "normal", fontVariantLigatures: "normal", color: color["--text-3"] },
+  comment: { paddingTop: space["--space-8"], paddingRight: space["--space-12"], paddingBottom: space["--space-10"], paddingLeft: 48 },
 });
