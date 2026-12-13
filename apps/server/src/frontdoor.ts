@@ -58,6 +58,10 @@ function lineOf(need: Need, turn: ReturnType<typeof turnNow>, row: inbox.Row | u
   return firstLine(turn.text ?? "");
 }
 
+export async function started(chat: chats.Chat) {
+  if (chat.agent === AGENT) await pins.set(chat.session, true);
+}
+
 function frontDoor(): chats.Chat | null {
   const own = chats.agentChats().filter((c) => c.agent === AGENT && c.session && !c.lead && !c.deleted)
     .sort((a, b) => b.created.localeCompare(a.created));
