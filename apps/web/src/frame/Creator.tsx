@@ -9,7 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
 import { draftLabelMenu, hue } from "../issues/labels";
-import { LabelDot } from "../ui/Chip";
+import { FieldChip, LabelDot } from "../ui/Chip";
 import { folderMenu, parentPicker, valueMenu, waitingMenu } from "../issues/menus";
 import { nameOf, type Field } from "../lib/desk";
 import { keyOf } from "../lib/keys";
@@ -130,8 +130,8 @@ function Creator({ preset }: { preset: CreatorPreset }) {
   const unset = { priority: draft.priority === "none", parent: !draft.parent };
   const labels = Object.entries(draft.labels ?? {});
   const chip = (what: Chip, titleText: string, content: React.ReactNode, isUnset = false, key?: string) => (
-    <button key={key} type="button" className={`field-chip${isUnset ? " unset" : ""}`} data-field={what} title={titleText}
-      onClick={(e) => { if (!toggled(e.currentTarget)) choose(what, e.currentTarget); }}>{content}</button>
+    <FieldChip key={key} unset={isUnset} data-field={what} title={titleText}
+      onClick={(e) => { if (!toggled(e.currentTarget)) choose(what, e.currentTarget); }}>{content}</FieldChip>
   );
   return (
     <div className="creator" onMouseDown={(e) => { if (e.target === e.currentTarget && !menus.justClosed) close(); }}>

@@ -1,8 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
-import { cloneElement, type MouseEvent, type ReactNode } from "react";
+import { cloneElement, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import { label, period } from "../lib/periods";
 import { GLYPH } from "./icons";
-import { sx } from "./sx";
+import { join, sx } from "./sx";
 import { color, part, radius, shadow, space, type } from "./tokens.stylex";
 
 export type Hue = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -23,6 +23,16 @@ export function Pill({ xstyle, children }: { xstyle?: stylex.StyleXStyles; child
   return <span {...stylex.props(s.pill, xstyle)}>{children}</span>;
 }
 
+export type FieldChipProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className" | "style" | "type"> & {
+  hook?: string;
+  unset?: boolean;
+  look?: "plain" | "filled" | "quiet";
+};
+
+export function FieldChip({ hook, unset, look = "plain", ...rest }: FieldChipProps) {
+  return <button type="button" {...rest} {...sx(join("field-chip", hook), s.field, unset && s.unset, look === "filled" && s.filled, look === "quiet" && s.quiet)} />;
+}
+
 export type DueAt = "row" | "chips" | "prop";
 
 export function DueChip({ due, closed, at }: { due: string; closed: boolean; at: DueAt }) {
@@ -41,6 +51,44 @@ export function DueChip({ due, closed, at }: { due: string; closed: boolean; at:
 }
 
 const s = stylex.create({
+  field: {
+    height: 24,
+    gap: space["--space-4"],
+    maxWidth: 260,
+    paddingTop: 0,
+    paddingRight: space["--space-8"],
+    paddingBottom: 0,
+    paddingLeft: space["--space-6"],
+    borderWidth: "0.5px",
+    borderStyle: "solid",
+    borderColor: color["--border-3"],
+    borderRadius: radius["--radius-pill"],
+    backgroundColor: { default: "transparent", ":hover": color["--bg-active"] },
+    backgroundPosition: { default: "0px 0px", ":hover": "initial" },
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontWeight: type["--weight-medium"],
+    lineHeight: "normal",
+    color: color["--text-2"],
+    outlineStyle: { default: null, ":focus-visible": "solid" },
+    outlineWidth: { default: null, ":focus-visible": 1 },
+    outlineColor: { default: null, ":focus-visible": color["--accent"] },
+    outlineOffset: { default: null, ":focus-visible": 1 },
+  },
+  unset: { color: color["--text-3"] },
+  filled: {
+    borderColor: "transparent",
+    backgroundColor: { default: color["--bg-raised"], ":hover": color["--bg-active"] },
+    backgroundPosition: { default: "initial", ":hover": "initial" },
+  },
+  quiet: {
+    flex: "none",
+    marginLeft: -5,
+    paddingRight: 5,
+    paddingLeft: 5,
+    borderColor: "transparent",
+    backgroundColor: { default: "transparent", ":hover": color["--btn-ghost-hover"] },
+  },
   dot: { display: part["--label-dot-display"], flex: "none", width: 9, height: 9, borderRadius: "50%" },
   label: {
     display: "inline-flex",

@@ -5,7 +5,7 @@ import { PRIORITIES, STATES } from "../lib/desk";
 import { look } from "../settings/choices";
 import { Button } from "../ui/Button";
 import { CodeBlock } from "../ui/CodeBlock";
-import { DueChip, LabelChip, LabelDot, Pill, type Hue } from "../ui/Chip";
+import { DueChip, FieldChip, LabelChip, LabelDot, Pill, type Hue } from "../ui/Chip";
 import { IconButton } from "../ui/IconButton";
 import { Toggle } from "../ui/Toggle";
 import { LiveDot, SessionDots } from "../ui/LiveDot";
@@ -144,6 +144,10 @@ export const DesignPage = observer(function DesignPage() {
               {(["row", "chips", "prop"] as const).map((at) => <Asset key={at} name={`DueChip ${at}`}><DueChip due={dayAfter(30)} closed={false} at={at} /></Asset>)}
               <Asset name="DueChip soon"><DueChip due={dayAfter(3)} closed={false} at="row" /></Asset>
               <Asset name="DueChip late"><DueChip due={dayAfter(-1)} closed={false} at="row" /></Asset>
+            </div>
+            <div {...stylex.props(s.row)}>
+              {(["plain", "filled", "quiet"] as const).map((look) => <Asset key={look} name={`FieldChip ${look}`}><FieldChip look={look}><StateIcon state="running" /><span>In Progress</span></FieldChip></Asset>)}
+              <Asset name="FieldChip unset"><FieldChip unset>{GLYPH.label}<span>Labels</span></FieldChip></Asset>
             </div>
           </Section>
           <Section title="Row">

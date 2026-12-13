@@ -916,14 +916,9 @@ div.menu-filter:empty::after { content: attr(data-placeholder); color: var(--tex
    Linear's drops its Properties column (between an 817 and an 827px pane, measured), the properties move to a
    row of chips under the title: Linear's, 24px pills 6px apart, filled with the raised surface. */
 .ext-open { overflow: auto; min-width: 0; container-type: inline-size; }
-.chips { display: none; flex-wrap: wrap; gap: 6px; margin: 0 0 24px; }
-.chips .field-chip { border-color: transparent; background: var(--bg-raised); }
-.chips .field-chip:hover { background: var(--bg-active); }
-.chips .field-chip .icon { display: inline-flex; }
 @container (max-width: 819px) {
   .inbox-open .issue { grid-template-columns: minmax(0, 1fr); }
   .inbox-open .props { display: none; }
-  .inbox-open .chips { display: flex; }
 }
 .inbox-row .avatar.status > svg { width: 32px; height: 32px; }
 /* A thread's messages, as the card a chat opens on draws them (sessions/Came.tsx), mockup 5 of step 1.8 and mockup A of
@@ -1012,15 +1007,11 @@ body:has(.creator) > .menu { z-index: 26; } /* menus portal to <body>, outside t
 .create-panel .create-body { min-height: 76px; max-height: 50vh; overflow: auto; padding: 6px 0 12px;
                              font: var(--weight-regular) var(--font-size-lg)/22.5px var(--font); letter-spacing: -0.1px; color: var(--text-2); }
 .create-fields { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.field-chip { height: 24px; gap: 4px; max-width: 260px; padding: 0 8px 0 6px; border: 0.5px solid var(--border-3); border-radius: var(--radius-pill);
-        background: none; font: var(--weight-medium) var(--font-size-xs) var(--font); color: var(--text-2); }
-.field-chip:hover { background: var(--bg-active); }
-.field-chip.unset { color: var(--text-3); }
 .field-chip svg { width: 14px; height: 14px; }
 .field-chip .glyph { color: var(--text-3); }
 .field-chip span { overflow: hidden; text-overflow: ellipsis; }
 .create-panel footer { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 24px; }
-.field-chip:focus-visible, .create-panel button:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+.create-panel button:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 
 /* Linear's chip (measured on linear.app, 12 Nov): 24px, 8px corners, a hairline ring, its three parts filled as buttons are
    and cut by hairlines, and a round + after it. A segment is a 28px button, so it takes the chip's 22px inside the ring. */

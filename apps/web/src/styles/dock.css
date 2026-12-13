@@ -46,7 +46,6 @@
 @container (max-width: 819px) {
   .issue { grid-template-columns: minmax(0, 1fr); }
   .issue .props { display: none; }
-  .issue .chips { display: flex; }
 }
 
 .session-view { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; animation: dock-fade 0.18s ease; } /* the rail sits on it (.chat-nav) */
@@ -68,11 +67,6 @@
                           background: transparent; font: var(--weight-medium) var(--font-size-sm)/26px var(--font-title); color: var(--text-1); outline: none; }
 .dock-title input.title:hover { background: var(--btn-ghost-hover); }
 .dock-title input.title:focus { background: var(--bg-hover); }
-/* an issue's status before its title (IssueView, HeadStatus): its icon alone, in a quiet chip filled under the mouse,
-   the icon where an issue row's starts */
-.field-chip.head-status { flex: none; margin-left: -5px; padding: 0 5px; border-color: transparent; background: transparent; }
-.field-chip.head-status:hover { background: var(--btn-ghost-hover); }
-.head-status .icon { display: inline-flex; }
 .dock-folder { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--weight-regular) var(--font-size-xs) var(--font); color: var(--text-3); }
 .details-threads { max-width: 560px; }
 .thread-group + .thread-group { margin-top: 12px; }

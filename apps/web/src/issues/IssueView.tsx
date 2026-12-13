@@ -2,6 +2,7 @@
 // same. Its actions sit in a row over its Properties (Actions), and its status shows once, in Properties, where a click
 // changes it. Open chat opens the issue as its chat, in the middle, its issue in its head, and hides once the chat is
 // open. Ctrl+Enter presses the step and I opens the chat, as the buttons' tooltips say.
+import * as stylex from "@stylexjs/stylex";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -22,7 +23,9 @@ import { openSession } from "../sessions/Dock";
 import { fieldMenu, folderMenu, waitingMenu } from "./menus";
 import { datePicker } from "../ui/datepicker";
 import { hue, labelMenu } from "./labels";
-import { DueChip, LabelChip, LabelDot, Pill } from "../ui/Chip";
+import { DueChip, FieldChip, LabelChip, LabelDot, Pill } from "../ui/Chip";
+import { sx } from "../ui/sx";
+import { space } from "../ui/tokens.stylex";
 import { painted } from "./painted";
 import { Tree } from "./Tree";
 import { Description } from "../editor/Description";
@@ -302,13 +305,10 @@ export function Lands({ steps, skip, setSkip, action }: { steps: string[]; skip:
 }
 
 // A pick button: opens the status or priority menu under itself.
-function Pick({ className, slug, field, value, title, children }: { className: string; slug: string; field: Field; value: string; title: string; children: ReactNode }) {
-  return (
-    <button className={className} type="button" data-slug={slug} data-field={field} {...{ [`data-${field}`]: value }} title={title}
-      onClick={(e) => { if (!toggled(e.currentTarget)) fieldMenu(slug, field, value, { anchor: e.currentTarget }); }}>
-      {children}
-    </button>
-  );
+function Pick({ className, look, unset, slug, field, value, title, children }: { className?: string; look?: "filled" | "quiet"; unset?: boolean; slug: string; field: Field; value: string; title: string; children: ReactNode }) {
+  const attrs = { "data-slug": slug, "data-field": field, [`data-${field}`]: value, title, onClick: (e: React.MouseEvent<HTMLButtonElement>) => { if (!toggled(e.currentTarget)) fieldMenu(slug, field, value, { anchor: e.currentTarget }); } };
+  if (look) return <FieldChip hook="pick" look={look} unset={unset} {...attrs}>{children}</FieldChip>;
+  return <button className={className} type="button" {...attrs}>{children}</button>;
 }
 
 // An issue's status at the head of its chat, before its title, as an issue's row in a list starts with it: its icon
@@ -317,8 +317,8 @@ function Pick({ className, slug, field, value, title, children }: { className: s
 export const HeadStatus = observer(function HeadStatus({ issue }: { issue: IssueRow }) {
   const p = painted(issue);
   return (
-    <Pick className="field-chip pick head-status" slug={p.slug} field="state" value={p.state} title={`${STATE_NAMES[p.state]}: change status  S`}>
-      <span className="icon" data-field="state"><StateIcon state={p.state} /></span>
+    <Pick look="quiet" slug={p.slug} field="state" value={p.state} title={`${STATE_NAMES[p.state]}: change status  S`}>
+      <span {...sx("icon", chipIcon.icon)} data-field="state"><StateIcon state={p.state} /></span>
     </Pick>
   );
 });
@@ -335,45 +335,45 @@ function Parents({ trail }: { trail: IssuePageData["trail"] }) {
 
 const Chips = observer(function Chips({ p }: { p: IssueRow }) {
   return (
-    <div className="chips">
-      <Pick className="field-chip pick" slug={p.slug} field="state" value={p.state} title="Change status  S">
-        <span className="icon" data-field="state"><StateIcon state={p.state} /></span><span className="field-label" data-field="state">{STATE_NAMES[p.state]}</span>
+    <div {...stylex.props(chipIcon.chips)}>
+      <Pick look="filled" slug={p.slug} field="state" value={p.state} title="Change status  S">
+        <span {...sx("icon", chipIcon.icon)} data-field="state"><StateIcon state={p.state} /></span><span className="field-label" data-field="state">{STATE_NAMES[p.state]}</span>
       </Pick>
-      <Pick className={`field-chip pick${p.priority === "none" ? " unset" : ""}`} slug={p.slug} field="priority" value={p.priority} title="Change priority  P">
-        <span className="icon" data-field="priority"><PrioIcon level={p.priority} /></span><span className="field-label" data-field="priority">{p.priority === "none" ? "Priority" : PRIORITY_NAMES[p.priority]}</span>
+      <Pick look="filled" unset={p.priority === "none"} slug={p.slug} field="priority" value={p.priority} title="Change priority  P">
+        <span {...sx("icon", chipIcon.icon)} data-field="priority"><PrioIcon level={p.priority} /></span><span className="field-label" data-field="priority">{p.priority === "none" ? "Priority" : PRIORITY_NAMES[p.priority]}</span>
       </Pick>
       {p.state === "waiting" && (
-        <button className={`field-chip waiting-pick${p.waiting_on ? "" : " unset"}`} type="button" data-slug={p.slug} data-value={p.waiting_on ?? ""} title="Who or what it waits on"
+        <FieldChip hook="waiting-pick" look="filled" unset={!p.waiting_on} data-slug={p.slug} data-value={p.waiting_on ?? ""} title="Who or what it waits on"
           onClick={(e) => { if (!toggled(e.currentTarget)) waitingMenu(p.waiting_on ?? "", { anchor: e.currentTarget }, (who) => setField(p.slug, "waiting_on", who)); }}>
           {GLYPH.clock}
           <span>{p.waiting_on || "Waiting on"}</span>
-        </button>
+        </FieldChip>
       )}
       {Object.entries(p.labels ?? {}).map(([k, v]) => (
-        <button key={k} className="field-chip label-pick" type="button" data-slug={p.slug} title="Change labels"
+        <FieldChip key={k} hook="label-pick" look="filled" data-slug={p.slug} title="Change labels"
           onClick={(e) => { if (!toggled(e.currentTarget)) labelMenu([p.slug], { anchor: e.currentTarget }); }}>
           <LabelDot hue={hue(`${k}:${v}`)} />
           <span>{k}:{v}</span>
-        </button>
+        </FieldChip>
       ))}
       {!Object.keys(p.labels ?? {}).length && (
-        <button className="field-chip label-pick unset" type="button" data-slug={p.slug} title="Add labels"
+        <FieldChip hook="label-pick" look="filled" unset data-slug={p.slug} title="Add labels"
           onClick={(e) => { if (!toggled(e.currentTarget)) labelMenu([p.slug], { anchor: e.currentTarget }); }}>
           {GLYPH.label}
           <span>Labels</span>
-        </button>
+        </FieldChip>
       )}
       {p.due && (
-        <button className="field-chip due-pick" type="button" data-slug={p.slug} title="Change due date  Shift D"
+        <FieldChip hook="due-pick" look="filled" data-slug={p.slug} title="Change due date  Shift D"
           onClick={(e) => { if (!toggled(e.currentTarget)) datePicker({ anchor: e.currentTarget, title: "Due date", current: p.due, kinds: ["day"], set: (t) => setField(p.slug, "due", t ?? "") }); }}>
           <DueChip due={p.due} closed={["done", "dropped"].includes(p.state)} at="chips" />
-        </button>
+        </FieldChip>
       )}
-      <button className={`field-chip folder-pick${p.folder ? "" : " unset"}`} type="button" data-slug={p.slug} data-value={p.folder ?? ""} title="Pick the folder the issue's session starts in; ~ until you pick one"
+      <FieldChip hook="folder-pick" look="filled" unset={!p.folder} data-slug={p.slug} data-value={p.folder ?? ""} title="Pick the folder the issue's session starts in; ~ until you pick one"
         onClick={(e) => { if (!toggled(e.currentTarget)) folderMenu(p.folder ?? "", e.currentTarget, (f) => setFolder(p.slug, f)); }}>
         <svg className="glyph" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M2 4.5c0-.83.67-1.5 1.5-1.5h3l1.5 1.5h4.5c.83 0 1.5.67 1.5 1.5v5.5c0 .83-.67 1.5-1.5 1.5h-9C2.67 13 2 12.33 2 11.5v-7z" /></svg>
         <span>{p.folder || "Folder"}</span>
-      </button>
+      </FieldChip>
     </div>
   );
 });
@@ -490,3 +490,11 @@ export function Title({ title, save, line = false }: { title: string; save: (tit
   };
   return line ? <input {...props} title="Rename" /> : <textarea rows={1} {...props} />;
 }
+
+const chipIcon = stylex.create({
+  chips: {
+    display: { default: "none", "@container (max-width: 819px)": "flex" }, flexWrap: "wrap", gap: space["--space-6"],
+    marginTop: 0, marginInline: 0, marginBottom: space["--space-24"],
+  },
+  icon: { display: "inline-flex" },
+});

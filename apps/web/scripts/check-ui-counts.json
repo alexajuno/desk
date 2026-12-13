@@ -9,7 +9,7 @@
     "controls": 1
   },
   "frame/Creator.tsx": {
-    "controls": 2
+    "controls": 1
   },
   "frame/KeysPanel.tsx": {
     "controls": 3
@@ -30,7 +30,7 @@
     "controls": 1
   },
   "issues/IssueView.tsx": {
-    "controls": 16
+    "controls": 11
   },
   "lists/parts.tsx": {
     "controls": 10
@@ -69,11 +69,11 @@
     "controls": 3
   },
   "styles/desk.css": {
-    "rules": 539,
+    "rules": 531,
     "values": 18
   },
   "styles/dock.css": {
-    "rules": 568,
+    "rules": 564,
     "values": 35
   },
   "styles/editor.css": {
