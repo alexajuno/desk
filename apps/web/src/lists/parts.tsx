@@ -21,7 +21,7 @@ import { Switch } from "../ui/Switch";
 import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
 import { sx } from "../ui/sx";
 import { FilterChip } from "../ui/FilterChip";
-import { QuietButton } from "../ui/QuietButton";
+import { BarButton } from "../ui/BarButton";
 import { Segment } from "../ui/Segment";
 import { SelectButton } from "../ui/SelectButton";
 import { ViewButton } from "../ui/ViewButton";
@@ -218,8 +218,8 @@ export function FilterBar({ list, boxed = false }: { list: Pick<ListData, "chips
             onRemove={() => setFilter(c.name, null)} />
         );
       })}
-      <QuietButton round title="Add filter  F" onClick={(e) => { if (!toggled(e.currentTarget)) filterMenu({ anchor: e.currentTarget }); }}>{PLUS}</QuietButton>
-      <QuietButton xstyle={[f.clearEnd, boxed && f.gone]} onClick={() => clearFilters(list)}>Clear</QuietButton>
+      <BarButton round title="Add filter  F" onClick={(e) => { if (!toggled(e.currentTarget)) filterMenu({ anchor: e.currentTarget }); }}>{PLUS}</BarButton>
+      <BarButton xstyle={[f.clearEnd, boxed && f.gone]} onClick={() => clearFilters(list)}>Clear</BarButton>
     </div>
   );
 }
@@ -229,7 +229,7 @@ const clearFilters = (list: Pick<ListData, "chips">) => setView(Object.fromEntri
 export function FilteredOut({ list, count, noun }: { list: Pick<ListData, "chips">; count: number; noun: string }) {
   return (
     <p {...stylex.props(f.out)}><span {...stylex.props(f.outCount)}>{`${count} ${noun}${count !== 1 ? "s" : ""}`}</span> hidden by filters
-      <QuietButton tone="strong" text="sm" onClick={() => clearFilters(list)}>Clear filters {CROSS}</QuietButton>
+      <BarButton tone="strong" text="sm" onClick={() => clearFilters(list)}>Clear filters {CROSS}</BarButton>
     </p>
   );
 }
@@ -335,8 +335,8 @@ export const DisplayPanel = observer(function DisplayPanel({ view }: { view: Vie
   const row = (o: ViewData["display"][number]) => (
     <div {...stylex.props(d.row)} key={o.key}><span {...stylex.props(d.label)}>{o.label}</span>
       {o.key === "order" && view.reversible && (
-        <QuietButton round tone="dim" title={view.reverse ? "Reversed" : "Reverse the order"}
-          onClick={() => setView({ reverse: !view.reverse })}>{direction(view.reverse)}</QuietButton>
+        <BarButton round tone="dim" title={view.reverse ? "Reversed" : "Reverse the order"}
+          onClick={() => setView({ reverse: !view.reverse })}>{direction(view.reverse)}</BarButton>
       )}
       <SelectButton data-key={o.key} onClick={(e) => {
         if (toggled(e.currentTarget)) return; // a click on the open one closes it
@@ -365,7 +365,7 @@ export const DisplayPanel = observer(function DisplayPanel({ view }: { view: Vie
           <Switch small data-key={w.key} on={view[w.key] === true} change={(on) => setView({ [w.key]: on })} />
         </label>
       ))}
-      <footer {...stylex.props(d.foot)}><QuietButton tone="strong" onClick={() => setView({ ...view.defaults, reverse: false, ...Object.fromEntries(view.switches.map((w) => [w.key, false])) })}>Reset</QuietButton></footer>
+      <footer {...stylex.props(d.foot)}><BarButton tone="strong" onClick={() => setView({ ...view.defaults, reverse: false, ...Object.fromEntries(view.switches.map((w) => [w.key, false])) })}>Reset</BarButton></footer>
     </div>
   );
 });

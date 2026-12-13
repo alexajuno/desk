@@ -46,7 +46,7 @@ import { HeadTab } from "../ui/HeadTab";
 import { PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle } from "../ui/Picks";
 import { RoundButton } from "../ui/RoundButton";
 import { Thumb } from "../ui/Thumb";
-import { QuietButton } from "../ui/QuietButton";
+import { BarButton } from "../ui/BarButton";
 import { RunRow } from "../ui/RunRow";
 import { MenuBox, MenuFoot, MenuFootButton, type MenuItem, MenuItems, MenuList, menuFootKbd } from "../ui/menu";
 import { Toast } from "../ui/toast";
@@ -325,7 +325,7 @@ export const DesignPage = observer(function DesignPage() {
                 <NavItem to="/design" icon={GLYPH.sliders}><NavTitle>NavItem</NavTitle></NavItem>
                 <NavItem to="/design" here icon={GLYPH.parent}><NavTitle>NavItem here</NavTitle></NavItem>
               </div>
-              <div {...stylex.props(s.rail)}>
+              <div {...stylex.props(s.sideRail)}>
                 <NavItem rail here to="/design" aria-label="Inbox" icon={<RailIcon which="inbox" />}><NavCount>3</NavCount></NavItem>
                 <NavItem rail to="/design" aria-label="Issues" icon={<RailIcon which="issues" />} />
               </div>
@@ -344,7 +344,7 @@ export const DesignPage = observer(function DesignPage() {
               <SettingCard>
                 <SettingRow id="design-pick" title="SettingPick" about="A menu of choices"><SettingPick id="design-pick" menu>System</SettingPick></SettingRow>
                 <SettingRow id="design-input" title="SettingInput" about="Saved when it loses focus"><SettingInput id="design-input" defaultValue="drawio" /></SettingRow>
-                <SettingRow id="design-switch" title="Switch" about="On or off"><Toggle on /></SettingRow>
+                <SettingRow id="design-switch" title="Switch" about="On or off"><SwitchDemo on /></SettingRow>
               </SettingCard>
               <ul {...stylex.props(s.flat)}>
                 <SettingRow flat id="design-short" title="SettingRow flat" about="A row in an extension's settings"><SettingInput id="design-short" short defaultValue="300" /></SettingRow>
@@ -359,13 +359,13 @@ export const DesignPage = observer(function DesignPage() {
               <Asset name="search foreign"><FilterChip search foreign label="state" op="is" opTitle="Change to is not" onOp={() => {}} values="working" valuesTitle="Edit as text" onValues={() => {}} onRemove={() => {}} /></Asset>
             </div>
           </Section>
-          <Section title="QuietButton">
+          <Section title="BarButton">
             <div {...stylex.props(s.row)}>
-              <Asset name="default"><QuietButton>Clear</QuietButton></Asset>
-              <Asset name="strong"><QuietButton tone="strong">Reset</QuietButton></Asset>
-              <Asset name="strong sm"><QuietButton tone="strong" text="sm">Clear filters</QuietButton></Asset>
-              <Asset name="round"><QuietButton round aria-label="Add filter">{PLUS}</QuietButton></Asset>
-              <Asset name="round dim"><QuietButton round tone="dim" aria-label="Reverse the order">{PLUS}</QuietButton></Asset>
+              <Asset name="default"><BarButton>Clear</BarButton></Asset>
+              <Asset name="strong"><BarButton tone="strong">Reset</BarButton></Asset>
+              <Asset name="strong sm"><BarButton tone="strong" text="sm">Clear filters</BarButton></Asset>
+              <Asset name="round"><BarButton round aria-label="Add filter">{PLUS}</BarButton></Asset>
+              <Asset name="round dim"><BarButton round tone="dim" aria-label="Reverse the order">{PLUS}</BarButton></Asset>
             </div>
           </Section>
           <Section title="SelectButton and Segment">
@@ -652,7 +652,7 @@ const s = stylex.create({
   icon: { display: "inline-grid", placeItems: "center", minWidth: size["--icon-md"], minHeight: size["--icon-md"], color: color["--text-2"] },
   top: { alignItems: "flex-start" },
   column: { display: "flex", flexDirection: "column", gap: 1, width: 220 },
-  rail: { display: "flex", flexDirection: "column", gap: space["--space-10"], paddingBlock: space["--space-12"], paddingInline: space["--space-12"] },
+  sideRail: { display: "flex", flexDirection: "column", gap: space["--space-10"], paddingBlock: space["--space-12"], paddingInline: space["--space-12"] },
   still: { position: "relative", zIndex: "auto", left: "auto", right: "auto", top: "auto", bottom: "auto", transform: "none", flexShrink: 0 },
   wide: { width: "100%", maxWidth: "100%" },
   props: { width: 272, paddingInline: space["--space-8"] },
