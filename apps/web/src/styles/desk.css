@@ -761,15 +761,6 @@ button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:h
    setting rather than a value to filter by, as the mockup the user picked drew it (2 Nov). */
 .menu.profiles { z-index: 16; width: 300px; } .menu.profiles li .check { visibility: visible; }
 .menu.session-list { z-index: 16; width: 600px; max-width: calc(100vw - 16px); }
-.menu.session-list ul { max-height: min(480px, 60vh); overflow: auto; padding-top: 4px; }
-.menu.session-list li.session-row.unread .name { font-weight: var(--weight-semibold); }
-.menu.session-list li.session-row .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.menu.session-list li.session-row.gone .name { color: var(--text-4); }
-.menu.session-list .session-age { flex: none; font-size: var(--font-size-xs); color: var(--text-4); font-variant-numeric: tabular-nums; }
-.menu.session-list .session-close { flex: none; display: none; place-items: center; width: 22px; height: 22px; margin: 0 -4px 0 -2px; padding: 0;
-                                    border: 0; border-radius: 5px; background: transparent; color: var(--text-3); }
-.menu.session-list li.session-row:hover .session-close { display: grid; }
-.menu.session-list .session-close:hover { background: var(--bg-icon-hover); color: var(--text-1); }
 
 /* Linear's command menu, as O then T, P and I open it, measured on linear.app on 2026-10-21 (an issue page, dark and light,
    at 2x): 720px wide, centred, 106px down an 815px window (taken as 13vh: not checked at another height), with no

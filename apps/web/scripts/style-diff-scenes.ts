@@ -37,5 +37,5 @@ export const SCENES: Scene[] = [
   { name: "inbox-hover", path: "/inbox", steps: [["hover", ".inbox-row"]] },
   { name: "inbox-filtered", path: "/inbox?from=chat,issue&project=imagenhub,none" },
   { name: "inbox-display", path: "/inbox", steps: [["click", ".display-open"], ["waitFor", "[aria-label='Display options'][role=dialog]"]] },
-  { name: "sessions-list", path: "/inbox", widths: ["desk"], steps: [["click", ".sessions-open"], ["hover", ".session-row"]] },
+  { name: "sessions-list", path: "/inbox", widths: ["desk"], steps: [["click", ".sessions-open"], ["hover", ".session-list li[title]"]] },
 ];
