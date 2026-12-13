@@ -5,7 +5,9 @@ export type Step =
   | ["type", string, string]
   | ["wait", string];
 
-export type Scene = { name: string; path: string; steps?: Step[]; widths?: ("desk" | "phone")[] };
+export type Scene = { name: string; path: string; steps?: Step[]; widths?: ("desk" | "phone")[]; keepScroll?: boolean };
+
+const TOP: Step[] = [["eval", "for (const el of document.querySelectorAll('.dock-scroll')) el.scrollTop = 0"], ["wait", "600"]];
 
 export const SCENES: Scene[] = [
   { name: "inbox", path: "/inbox" },
@@ -71,7 +73,7 @@ export const SCENES: Scene[] = [
   { name: "menu-open-issue", path: "/inbox", steps: [["press", "o"], ["press", "i"]] },
   { name: "menu-open-issue-typed", path: "/inbox", steps: [["press", "o"], ["press", "i"], ["type", ".menu input", "the"]] },
   { name: "menu-sessions", path: "/inbox", steps: [["click", ".sessions-open"]], widths: ["desk"] },
-  { name: "menu-model", path: "/issue/{issue}", steps: [["click", ".model-chip"]] },
+  { name: "menu-model", path: "/issue/{issue}", steps: [["click", "button[title='Model and effort']"]] },
   { name: "menu-context-card", path: "/issue/{issue}", steps: [["click", "button.used"]] },
   { name: "menu-chat-nav", path: "/issue/{issue}", steps: [["hover", "div[style*='--pitch']"], ["wait", "300"]], widths: ["desk"] },
   { name: "search-query", path: "/inbox", steps: [["press", "Control+k"], ["type", ".search input", "desk"], ["wait", "900"]] },
@@ -121,4 +123,17 @@ export const SCENES: Scene[] = [
   { name: "description-link", path: "/issue/{linkissue}", steps: [["press", "3"], ["click", ".description:visible > p"], ["click", ".description:visible a[href^=http]"]] },
   { name: "reply-code-hover", path: "/sessions/{codechat}", steps: [["waitFor", "pre"], ["eval", "for (const el of document.querySelectorAll('*')) if (el.scrollTop) el.scrollTop = 0"], ["wait", "300"], ["hover", "pre"]] },
   { name: "edit-diff", path: "/sessions/{editchat}", steps: [["waitFor", "table"]] },
+  { name: "chat-plain", path: "/sessions/{chat}" },
+  { name: "chat-mate", path: "/sessions/{mate}" },
+  { name: "chat-end", path: "/issue/{issue}", keepScroll: true, steps: [["wait", "1500"]] },
+  { name: "chat-mate-end", path: "/sessions/{mate}", keepScroll: true, steps: [["wait", "600"]] },
+  { name: "chat-hover", path: "/issue/{issue}", widths: ["desk"], steps: [...TOP, ["hover", ".convo .you"]] },
+  { name: "chat-reply-hover", path: "/issue/{issue}", widths: ["desk"], steps: [...TOP, ["hover", ".convo .reply"]] },
+  { name: "chat-typed", path: "/issue/{issue}", steps: [["click", ".composer-input"], ["type", ".composer-input", "Hello there, a line typed and not sent"]] },
+  { name: "chat-picks", path: "/issue/{issue}", steps: [["click", ".composer-input"], ["type", ".composer-input", "/"], ["wait", "600"]] },
+  { name: "chat-stash", path: "/issue/{issue}", steps: [["click", ".composer-input"], ["type", ".composer-input", "Put away for later"], ["press", "Control+s"], ["wait", "300"]] },
+  { name: "chat-steps", path: "/issue/{issue}", steps: [...TOP, ["click", ".convo button:has-text('Ran ')"]] },
+  { name: "chat-step-open", path: "/sessions/{mate}", steps: [...TOP, ["click", ".convo button:has-text('used')"], ["click", ".convo button:has-text('used') + div button"]] },
+  { name: "chat-changes", path: "/issue/{issue}", steps: [["click", "button[role=tab][title^=Changes]"], ["wait", "600"]] },
+  { name: "chat-issue-tab", path: "/issue/{issue}", steps: [["click", "button[role=tab][title^=Issue]"], ["wait", "300"]] },
 ];

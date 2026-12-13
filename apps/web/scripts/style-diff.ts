@@ -220,6 +220,13 @@ async function placeholders(): Promise<Record<string, string>> {
   const known = new Set(issues.map((i) => i.slug));
   const synced = await syncRows();
   const rows = synced.inbox ?? [];
+  const still = new Date(Date.now() - 3 * 3600e3 - new Date().getTimezoneOffset() * 60e3).toISOString().slice(0, 19);
+  const chats = (synced.chats ?? []).filter((c) => !c.deleted && c.updated < still).sort((a, b) => b.updated.localeCompare(a.updated));
+  const talked = new Set(rows.filter((r) => !r.issue && !r.agent && r.says === "replied").map((r) => r.slug));
+  const plainChat = chats.find((c) => talked.has(c.id) && !c.issue && !c.agent && !c.lead);
+  if (plainChat?.session) ids.chat = plainChat.session;
+  const mate = chats.find((c) => c.lead);
+  if (mate?.session) ids.mate = mate.session;
   const read = rows.filter((r) => !r.gone && r.read !== null && (!r.issue || known.has(r.slug))).sort((a, b) => b.at - a.at)[0];
   if (read) ids.inboxread = read.slug;
   Object.assign(ids, transcriptsOf(synced.chats ?? []), await changesOf(synced.chats ?? []), await filesOf((synced.issues ?? []).sort((a, b) => b.num - a.num).map((i) => i.slug)));
@@ -281,8 +288,8 @@ async function filesOf(slugs: string[]): Promise<Record<string, string>> {
   return ids;
 }
 
-type InboxRow = { slug: string; issue: boolean; read: number | null; gone: number | null; at: number };
-type ChatRow = { session: string | null; deleted: string | null; teammate: string | null; named: string | null; created: string; lead: string | null };
+type InboxRow = { slug: string; issue: boolean; agent: string | null; says: string; read: number | null; gone: number | null; at: number };
+type ChatRow = { id: string; session: string | null; issue: string | null; agent: string | null; lead: string | null; teammate: string | null; named: string | null; bare: boolean; kind: string | null; deleted: string | null; created: string; updated: string };
 type IssueRow = { slug: string; num: number };
 
 function syncRows(): Promise<{ inbox?: InboxRow[]; chats?: ChatRow[]; issues?: IssueRow[]; [table: string]: unknown[] | undefined }> {
@@ -355,7 +362,7 @@ for (const scene of scenes) {
         await page.goto(server + path, { waitUntil: "networkidle" });
         await page.waitForSelector("#splash", { state: "detached", timeout: 15000 });
         await act(page, scene.steps);
-        await page.evaluate(() => { for (const el of document.querySelectorAll("*")) if (el.scrollTop || el.scrollLeft) { el.scrollTop = 0; el.scrollLeft = 0; } });
+        if (!scene.keepScroll) await page.evaluate(() => { for (const el of document.querySelectorAll("*")) if (el.scrollTop || el.scrollLeft) { el.scrollTop = 0; el.scrollLeft = 0; } });
         await page.waitForTimeout(300);
       }));
     } catch (e) {
