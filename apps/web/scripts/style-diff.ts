@@ -79,6 +79,7 @@ function dump(props: string[]): Dump {
     return props.map((p) => {
       if (el?.style?.getPropertyValue(p)) return "(set by script)";
       if (map && laid.test(p)) return map.get(p)?.toString() ?? cs.getPropertyValue(p);
+      if (p === "animation-name") return cs.getPropertyValue(p).split(", ").map((n) => (n === "none" ? n : "(keyframes)")).join(", ");
       return cs.getPropertyValue(p);
     });
   };
