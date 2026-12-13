@@ -192,6 +192,29 @@ async function placeholders(): Promise<Record<string, string>> {
   }
   const agents: { name: string }[] = await get("/api/agents");
   for (const a of agents) if (!ids.agent && (await get(`/api/page/agent/${a.name}`)).chats?.length) ids.agent = a.name;
+  const need = new Set(scenes.flatMap((s) => [...s.path.matchAll(/\{(\w+)\}/g)].map((m) => m[1])));
+  if (need.has("mates") || need.has("lead")) {
+    for (const i of issues) {
+      if (!i.session || ids.mates || !(await get(`/api/live/${i.session}/teammates`)).length) continue;
+      ids.mates = i.slug;
+      ids.lead = i.session;
+    }
+  }
+  if (need.has("came")) {
+    const chats = ((await syncRows()).chats ?? []) as { session: string; named: string | null; created: string; deleted: string | null; lead: string | null }[];
+    const named = chats.filter((c) => c.named && !c.deleted && !c.lead).sort((a, b) => b.created.localeCompare(a.created)).slice(0, 30);
+    for (const c of named) {
+      const items = await liveItems(c.session);
+      if (items.some((i) => i.t === "came" && (i.came?.said?.length ?? 0) > 1)) { ids.came = c.session; break; }
+    }
+  }
+  if (need.has("threads") || need.has("review")) {
+    const threads = ((await syncRows()).diff_threads ?? []) as { session: string }[];
+    for (const session of new Set(threads.map((t) => t.session))) {
+      if (!ids.review && (await liveItems(session)).some((i) => i.t === "you" && i.text?.includes("\n\nAnswer each thread on its lines:"))) ids.review = session;
+      if (!ids.threads && (await get(`/api/page/session/${session}/changes`)).steps?.length) ids.threads = session;
+    }
+  }
   const known = new Set(issues.map((i) => i.slug));
   const rows = await inboxRows();
   const read = rows.filter((r) => !r.gone && r.read !== null && (!r.issue || known.has(r.slug))).sort((a, b) => b.at - a.at)[0];
@@ -201,16 +224,35 @@ async function placeholders(): Promise<Record<string, string>> {
 
 type InboxRow = { slug: string; issue: boolean; read: number | null; gone: number | null; at: number };
 
-function inboxRows(): Promise<InboxRow[]> {
+async function inboxRows(): Promise<InboxRow[]> {
+  return ((await syncRows()).inbox ?? []) as InboxRow[];
+}
+
+function syncRows(): Promise<Record<string, unknown[]>> {
   return new Promise((done) => {
     const ws = new WebSocket(`${server.replace(/^http/, "ws")}/api/sync?log=&since=`, { headers: { Origin: server } } as never);
-    const stop = setTimeout(() => { ws.close(); done([]); }, 10000);
+    const stop = setTimeout(() => { ws.close(); done({}); }, 10000);
     ws.onmessage = (m) => {
       const d = JSON.parse(String(m.data));
       if (d.type !== "snapshot") return;
       clearTimeout(stop);
       ws.close();
-      done(d.rows.inbox ?? []);
+      done(d.rows ?? {});
+    };
+    ws.onerror = () => { clearTimeout(stop); done({}); };
+  });
+}
+
+type LiveItem = { t: string; text?: string; came?: { said?: unknown[] } };
+
+function liveItems(session: string): Promise<LiveItem[]> {
+  return new Promise((done) => {
+    const ws = new WebSocket(`${server.replace(/^http/, "ws")}/api/live/${session}`, { headers: { Origin: server } } as never);
+    const stop = setTimeout(() => { ws.close(); done([]); }, 10000);
+    ws.onmessage = (m) => {
+      clearTimeout(stop);
+      ws.close();
+      done(JSON.parse(String(m.data)).items ?? []);
     };
     ws.onerror = () => { clearTimeout(stop); done([]); };
   });
