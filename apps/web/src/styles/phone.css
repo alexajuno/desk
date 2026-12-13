@@ -58,10 +58,6 @@
   .strip-total { display: inline; }
   /* A new chat's folder shows its end, where folders differ, as "…/projects/desk". */
   .start-in > span { direction: rtl; }
-  /* A phone's Chrome shows a notification only from a service worker, which desk has not; the line offering them
-     would turn on nothing. */
-  .notify-ask { display: none; }
-
   /* The picture viewer's counter walks with keys, which a phone has not (27 Oct: "since it's applicable on wide
      screen (desktop, laptop)"). */
   .viewer-help { display: none; }

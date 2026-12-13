@@ -1,4 +1,5 @@
 import { postJson, reason } from "../api/http";
+import { go } from "../app/nav";
 
 export type PushState = "unsupported" | "denied" | "off" | "on";
 
@@ -15,6 +16,7 @@ const keep = (subscription: PushSubscription) => post("/api/push/subscribe", sub
 
 export async function startPush() {
   if (!supported()) return;
+  navigator.serviceWorker.addEventListener("message", (event) => { if (typeof event.data?.open === "string") go(event.data.open); });
   await register();
   const subscription = await current();
   if (subscription) await keep(subscription);

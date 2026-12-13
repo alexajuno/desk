@@ -82,7 +82,7 @@ function NotifyAsk() {
   return (
     <div className="notify-ask">
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.25 1.5H2.75L4 11Z" /><path d="M6.5 14.25h3" /></svg>
-      <span>Desktop notifications are off</span>
+      <span>Notifications are off</span>
       <Button type="button" size="sm" onClick={async () => { await turnOn().catch((error: Error) => toast(error.message)); setAsked(Notification.permission !== "default"); }}>Turn on</Button>
     </div>
   );

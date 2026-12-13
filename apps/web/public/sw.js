@@ -14,6 +14,6 @@ self.addEventListener("notificationclick", (event) => {
 async function show(url) {
   const open = (await self.clients.matchAll({ type: "window" })).find((client) => client.frameType === "top-level");
   if (!open) return self.clients.openWindow(url);
-  const focused = await open.focus();
-  await focused.navigate(url);
+  await open.focus();
+  open.postMessage({ open: url });
 }
