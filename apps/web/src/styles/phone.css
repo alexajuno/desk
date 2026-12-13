@@ -38,20 +38,14 @@
   .corner > * { pointer-events: auto; }
   .dock-pill { max-width: 100%; box-shadow: var(--shadow-pop); }
   .corner .dock-pill .dock-pill-x { opacity: 1; } /* no mouse to show it */
-  .toast { left: 8px; right: 8px; bottom: calc(var(--floor) + 8px); }
 
   .composer { width: calc(100% - 16px); margin-bottom: 8px; }
   .mate-model, .mate-stop > span, .strip-title, .strip-word { display: none; }
   .strip-total { display: inline; }
   /* A new chat's folder shows its end, where folders differ, as "…/projects/desk". */
   .start-in > span { direction: rtl; }
-  /* The picture viewer's counter walks with keys, which a phone has not (27 Oct: "since it's applicable on wide
-     screen (desktop, laptop)"). */
-  .viewer-help { display: none; }
+
 
   /* A project's page: the column fills the screen, and its properties wrap. */
-
-  /* The picture viewer's × is a thumb's size. */
-  .viewer-close { width: 40px; height: 40px; top: calc(8px + env(safe-area-inset-top)); right: 8px; }
 
 }

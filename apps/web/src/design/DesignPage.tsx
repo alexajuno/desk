@@ -1,7 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
-import { useState, type ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { PRIORITIES, STATES } from "../lib/desk";
+import { dayText } from "../lib/periods";
 import { look } from "../settings/choices";
 import { Button } from "../ui/Button";
 import { CodeBlock } from "../ui/CodeBlock";
@@ -13,6 +14,10 @@ import { Bar, BarCrumb, BarLink, BarMore, BarSep, BarTitle, Scroll } from "../ui
 import { GroupHead, Row, RowDate, RowIcon, RowTitle, Spacer, TreeList } from "../ui/Row";
 import { Switch, SwitchLabel } from "../ui/Switch";
 import { TextField } from "../ui/TextField";
+import { DatePick } from "../ui/datepicker";
+import { MenuBox, MenuFoot, MenuFootButton, type MenuItem, MenuItems, MenuList, menuFootKbd } from "../ui/menu";
+import { Toast } from "../ui/toast";
+import { tipSample } from "../ui/tooltip";
 import {
   BELL, BELL_OFF, CHATS_ICON, CHEVRON, EXTENSIONS_ICON, FRONT_DOOR_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring,
   StateIcon, TICK, TRIANGLE, githubMark, jiraMark, prGlyph, slackMark,
@@ -20,6 +25,22 @@ import {
 import { color, motion, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
 import { ViewButton } from "../ui/ViewButton";
 import { ViewDot } from "../ui/ViewDot";
+
+const MENU: MenuItem[] = [
+  { group: 0, heading: "Status", icon: <StateIcon state="backlog" />, label: "Backlog", hint: 1, current: true },
+  { group: 0, icon: <StateIcon state="running" />, label: "Running", hint: 2 },
+  { group: 1, icon: GLYPH.pencil, label: "Rename", hint: "R" },
+  { group: 1, icon: GLYPH.pin, label: "Move to", more: true },
+  { group: 2, label: "Show sub-issues", toggle: () => {}, checked: true },
+  { group: 2, label: "Show empty groups", toggle: () => {} },
+  { group: 3, label: "desk", sub: "~/projects/desk" },
+];
+
+const COMMANDS: MenuItem[] = [
+  { group: 0, heading: "Navigation", icon: GLYPH.keys, label: "Go to inbox", keys: ["G", "I"] },
+  { group: 0, icon: GLYPH.sliders, label: "Open settings", keys: ["Ctrl", ","] },
+  { group: 1, heading: "Issues", icon: GLYPH.plus, label: "Create issue", keys: ["C"] },
+];
 
 const names = (group: object) => Object.keys(group).filter((k) => k.startsWith("--"));
 const valueOf = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -197,6 +218,40 @@ export const DesignPage = observer(function DesignPage() {
             <Bar crumb={<BarTitle page>Settings</BarTitle>} />
             <Bar crumb={<><BarLink crumb to="/design">Issues</BarLink><BarSep /><BarCrumb>An issue's title</BarCrumb></>} tools={<BarMore title="Actions">{MORE_ICON}</BarMore>} />
           </Section>
+          <Section title="Menu">
+            <div {...stylex.props(s.row, s.top)}>
+              <MenuBox xstyle={s.still}><MenuList><MenuItems items={MENU} at={1} /></MenuList></MenuBox>
+              <MenuBox xstyle={s.still}><MenuList><MenuItems items={[]} at={0} /></MenuList></MenuBox>
+            </div>
+            <MenuBox command xstyle={[s.still, s.wide]}>
+              <MenuList><MenuItems items={COMMANDS} at={0} /></MenuList>
+              <MenuFoot><MenuFootButton><kbd {...menuFootKbd()}>↵</kbd>Open</MenuFootButton></MenuFoot>
+            </MenuBox>
+          </Section>
+          <Section title="Tooltip">
+            <div {...stylex.props(s.row)}>
+              <TipSample title="Filter  F" />
+              <TipSample title="Go to inbox  G then I" />
+              <TipSample title={"Chat  1\nChanges  2\nIssue  3"} />
+              <TipSample title="" group raised />
+            </div>
+          </Section>
+          <Section title="Toast">
+            <div {...stylex.props(s.row)}>
+              <Toast text="Moved to Done" xstyle={s.still} />
+              <Toast text="Issue deleted" action={{ label: "Undo", kbd: "Ctrl Z", run: () => {} }} xstyle={s.still} />
+            </div>
+          </Section>
+          <Section title="Date picker">
+            <div {...stylex.props(s.row, s.top)}>
+              <MenuBox className="date-pick" xstyle={s.still}>
+                <DatePick focus={false} o={{ title: "Due date", current: dayText(new Date()), kinds: ["day"], set: () => {} }} />
+              </MenuBox>
+              <MenuBox className="date-pick" xstyle={s.still}>
+                <DatePick focus={false} o={{ title: "Target date", current: `${new Date().getFullYear() + 1}-Q2`, set: () => {} }} />
+              </MenuBox>
+            </div>
+          </Section>
         </div>
       </Scroll>
     </>
@@ -244,6 +299,12 @@ function Token({ name, children }: { name: string; children?: ReactNode }) {
   );
 }
 
+function TipSample({ title, group, raised }: { title: string; group?: boolean; raised?: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { box.current?.replaceChildren(tipSample(title, { group, raised })); }, [title, group, raised]);
+  return <div ref={box} />;
+}
+
 function Asset({ name, children }: { name: string; children: ReactNode }) {
   return (
     <div {...stylex.props(s.token)}>
@@ -279,6 +340,9 @@ const s = stylex.create({
   box: { flexShrink: 0, width: 32, height: 32, backgroundColor: color["--bg-active"] },
   bar: { flexShrink: 0, height: 8, borderRadius: radius["--radius-mark"], backgroundColor: color["--accent"] },
   icon: { display: "inline-grid", placeItems: "center", width: size["--icon-md"], height: size["--icon-md"], color: color["--text-2"] },
+  top: { alignItems: "flex-start" },
+  still: { position: "relative", zIndex: "auto", left: "auto", right: "auto", top: "auto", bottom: "auto", transform: "none", flexShrink: 0 },
+  wide: { width: "100%", maxWidth: "100%" },
 });
 
 const dyn = stylex.create({

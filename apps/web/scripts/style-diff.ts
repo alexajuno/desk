@@ -150,6 +150,7 @@ async function act(page: Page, steps: Step[] = []) {
     else if (kind === "context") await page.locator(a).first().click({ button: "right" });
     else if (kind === "hover") await page.locator(a).first().hover();
     else if (kind === "press") await page.keyboard.press(a);
+    else if (kind === "eval") await page.evaluate(a);
     else if (kind === "type") await page.locator(a).first().fill(b ?? "");
     else if (kind === "wait") await page.waitForTimeout(Number(a));
     else if (kind === "waitFor") await page.locator(a).first().waitFor({ timeout: 10000 });

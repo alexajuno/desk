@@ -1,7 +1,11 @@
-// desk's toast at the bottom right of the window (desk.css .toast): what an action did, and Undo where it can be undone.
+// desk's toast at the bottom right of the window: what an action did, and Undo where it can be undone.
+import * as stylex from "@stylexjs/stylex";
 import { action, makeObservable, observableRef } from "mobx";
 import { observer } from "mobx-react-lite";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { type Ref, useEffect, useLayoutEffect, useRef } from "react";
+import { media } from "./media.stylex";
+import { sx } from "./sx";
+import { color, part, radius, shadow, space, type } from "./tokens.stylex";
 
 interface ToastAction {
   label: string;
@@ -55,16 +59,39 @@ export const ToastHost = observer(function ToastHost() {
     return () => clearTimeout(timer);
   }, [t]);
   if (!t) return null;
+  return <Toast key={t.id} ref={ref} text={t.text} action={t.action && { ...t.action, run: () => { toasts.hide(t.id); t.action!.run(); } }} />;
+});
+
+export function Toast({ text, action: act, xstyle, ref }: { text: string; action?: ToastAction; xstyle?: stylex.StyleXStyles; ref?: Ref<HTMLDivElement> }) {
   return (
-    <div className="toast" role="status" key={t.id} ref={ref}>
-      <span>{t.text}</span>
-      {t.action && (
+    <div {...sx("toast", s.toast, !act && s.bare, xstyle)} role="status" ref={ref}>
+      <span>{text}</span>
+      {act && (
         <>
-          <span className="dot">·</span>
-          <button className="undo" onClick={() => { toasts.hide(t.id); t.action!.run(); }}>{t.action.label}</button>
-          {t.action.kbd && <kbd>{t.action.kbd}</kbd>}
+          <span {...stylex.props(s.dot)}>·</span>
+          <button {...sx("undo", s.undo)} onClick={act.run}>{act.label}</button>
+          {act.kbd && <kbd>{act.kbd}</kbd>}
         </>
       )}
     </div>
   );
+}
+
+const s = stylex.create({
+  toast: {
+    position: "fixed",
+    right: { default: 16, [media.phone]: 8 },
+    left: { default: null, [media.phone]: 8 },
+    bottom: { default: "calc(var(--status-bar-h) + 32px)", [media.phone]: `calc(${part["--floor"]} + 8px)` },
+    zIndex: 40, display: "flex", alignItems: "center", gap: space["--space-8"], height: 40,
+    paddingBlock: 0, paddingLeft: 14, paddingRight: 8,
+    backgroundColor: color["--bg-pop"], borderWidth: "0.5px", borderStyle: "solid", borderColor: color["--border-pop"],
+    borderRadius: radius["--radius-field"], boxShadow: shadow["--shadow-pop"], fontSize: type["--font-size-sm"], color: color["--text-1"],
+  },
+  bare: { paddingRight: 14 },
+  dot: { color: color["--text-4"] },
+  undo: {
+    height: 26, paddingBlock: 0, paddingInline: 8, borderWidth: 0, borderStyle: "none", borderColor: "currentcolor",
+    backgroundColor: { default: "transparent", ":hover": color["--bg-pop-on"] }, backgroundPosition: "0 0", color: color["--text-1"],
+  },
 });

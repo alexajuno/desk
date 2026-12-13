@@ -1,6 +1,7 @@
 export type Step =
   | ["click" | "context" | "hover" | "waitFor", string]
   | ["press", string]
+  | ["eval", string]
   | ["type", string, string]
   | ["wait", string];
 
@@ -65,8 +66,9 @@ export const SCENES: Scene[] = [
   { name: "date-pick", path: "/issue/{plain}", steps: [["press", "Shift+D"]] },
   { name: "toast", path: "/issue/{plain}", steps: [["press", "Shift+D"], ["type", ".date-pick-head input", "zzz"], ["press", "Enter"]] },
   { name: "tip", path: "/issues", steps: [["hover", ".filter-open"], ["wait", "700"]] },
-  { name: "tip-keys", path: "/issues", steps: [["hover", ".side .nav-item"], ["wait", "700"]] },
+  { name: "tip-keys", path: "/issues", steps: [["hover", ".side .nav-item"], ["wait", "700"]], widths: ["desk"] },
   { name: "tip-group", path: "/issues", steps: [["hover", ".group-toggle"], ["wait", "700"]] },
   { name: "keys-typed", path: "/inbox", steps: [["press", "Control+/"], ["type", ".keys-search input", "go to"]] },
+  { name: "viewer", path: "/issue/{plain}", steps: [["eval", "const at = document.querySelector('.panel .scroll') ?? document.body; at.insertAdjacentHTML('beforeend', '<div class=\"d2\"><svg viewBox=\"0 0 120 60\" width=\"120\" height=\"60\"><rect width=\"120\" height=\"60\" fill=\"currentColor\"/></svg></div><div class=\"body\"><img width=\"80\" height=\"40\" src=\"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2780%27 height=%2740%27/%3E\"></div>')"], ["click", ".panel .scroll .d2"]] },
   { name: "fold", path: "/issue/{plain}", steps: [["click", ".fold-head .sec-toggle"]] },
 ];

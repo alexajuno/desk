@@ -63,8 +63,8 @@
     "controls": 3
   },
   "styles/desk.css": {
-    "rules": 434,
-    "values": 11
+    "rules": 349,
+    "values": 5
   },
   "styles/dock.css": {
     "rules": 554,
@@ -86,7 +86,7 @@
     "values": 21
   },
   "styles/phone.css": {
-    "rules": 24
+    "rules": 21
   },
   "styles/sessions.css": {
     "rules": 3

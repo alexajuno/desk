@@ -61,7 +61,7 @@
   --bg-selected: lch(12.5% 6 282);         /* a selected row (the Selection block below), not measured */
   --bg-selected-hover: lch(15% 8 282);
   /* a group's triangle at rest (--text-2 under the mouse), and Linear's tooltip with its key caps: one shade
-     everywhere, a lighter one over the list's raised group header (the .tip block below) */
+     everywhere, a lighter one over the list's raised group header (ui/tooltip.ts) */
   --group-toggle: lch(20.032% 7 270.292);
   --bg-tip: lch(12.72% 0.85 272);
   --border-tip: lch(25.68% 1.93 272);
@@ -520,8 +520,6 @@ a.nav-label { text-decoration: none; } a.nav-label:hover, a.nav-label.here { col
 .ext-row:hover, .ext-row.focus { background: var(--bg-raised); }
 .prop .icon { display: inline-flex; align-items: center; justify-content: center; }
 
-/* where the keys typed after / wait for the search's box (search/catcher.tsx): out of sight, yet able to take the focus */
-.search-catch { position: fixed; top: -100px; left: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .dim-icon { display: contents; color: var(--text-3); }
 
 input[type=text] { font: var(--weight-regular) var(--font-size-sm) var(--font); height: 32px; padding: 0 10px; border-radius: var(--radius-field); border: 1px solid var(--border-3);
@@ -716,43 +714,6 @@ button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:h
 .s-bar .chip.foreign .chip-part { color: var(--danger); }
 .search mark { background: none; color: inherit; font-weight: var(--weight-bold); }
 
-/* a Linear-style toast, bottom right ("bottom right corner", the user, 29 Oct), above the corner's buttons
-   (sessions.css .corner, which end 28px above the window's bar) */
-.toast { position: fixed; right: 16px; bottom: calc(var(--status-bar-h) + 32px); z-index: 40; display: flex; align-items: center; gap: 8px; height: 40px;
-         padding: 0 8px 0 14px; background: var(--bg-pop); border: 0.5px solid var(--border-pop); border-radius: var(--radius-field);
-         box-shadow: var(--shadow-pop); font-size: var(--font-size-sm); color: var(--text-1); }
-.toast:not(:has(button)) { padding-right: 14px; }
-.toast .dot { color: var(--text-4); }
-.toast button.undo { height: 26px; padding: 0 8px; background: none; border: 0; color: var(--text-1); }
-.toast button.undo:hover { background: var(--bg-pop-on); }
-/* Linear's tooltip, measured on linear.app on 2026-10-15 on a dozen buttons, dark and light, at 1x and 2x: 12px on 18px
-   at weight 450, the label and then its keys, 8px apart, each key a cap; the list triangle's has a line per key, 6px
-   apart. It fades in from 98% size in about 70ms and out in about 200ms, and over the list's group header it takes
-   a lighter shade (.raised). desk.js places it and fills it from the element's title. */
-.tip { position: fixed; z-index: 50; display: flex; align-items: center; gap: 8px; max-width: 520px; box-sizing: border-box;
-       padding: 5px 8px; border-radius: var(--radius-field); background: var(--bg-tip); border: 0.5px solid var(--border-tip); box-shadow: var(--shadow-panel);
-       font: var(--weight-regular) var(--font-size-xs)/18px var(--font); color: var(--text-tip); pointer-events: none;
-       transform-origin: 50% 0; animation: tip-in 0.07s ease-out; }
-.tip.above { transform-origin: 50% 100%; }
-.tip.right { transform-origin: 0 50%; }
-/* A description link's address, measured on linear.app on 2026-10-19: in the brightest text, under the link from its
-   left end. */
-.tip.link { color: var(--text-1); transform-origin: 0 0; }
-.tip.out { opacity: 0; transform: scale(0.98); transition: opacity var(--duration-move), transform var(--duration-move); }
-@keyframes tip-in { from { opacity: 0; transform: scale(0.98); } }
-.tip.raised { --bg-tip: var(--bg-tip-raised); --border-tip: var(--border-tip-raised); --text-tip: var(--text-tip-raised);
-              --border-tip-key: var(--border-tip-key-raised); --text-tip-key: var(--text-tip-key-raised); }
-.tip .caps { display: inline-flex; gap: 3px; white-space: nowrap; }
-.tip > .caps { margin-top: -1px; }
-.tip .lines { display: flex; flex-direction: column; gap: 6px; white-space: nowrap; }
-.tip kbd { display: inline-block; box-sizing: border-box; min-width: 18px; padding: 2px; border: 0.5px solid var(--border-tip-key);
-           border-radius: var(--radius-mark); font: 400 var(--font-size-xs)/1.1 var(--font); color: var(--text-tip-key); text-align: center; }
-.tip .lines kbd { font-weight: var(--weight-regular); }
-/* A sidebar link's, measured on linear.app on 2026-10-17: "then" between a sequence's caps in 10px, the caps' shade.
-   Issues' has a row per tab, the label at weight 400 and the keys lined up in a column. */
-.tip .then { font-size: 10px; color: var(--text-tip-key); }
-.tip .rows { display: grid; grid-template-columns: auto auto; gap: 6px 12px; align-items: center; font-weight: 400; white-space: nowrap; }
-.tip .caps:has(.then) { align-items: center; }
 /* The Inbox (inbox.html), as Linear's, measured on linear.app on 2026-10-15: a list beside the open notification.
    Rows are 55px with 8px corners, 10px in from the list's edges: a 32px avatar with a 16px badge
    for the kind of notice, then two lines 2px apart, 10px from the row's top and bottom. The first holds an 8px
@@ -795,54 +756,11 @@ button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:h
 .inbox-open .composer { margin-bottom: 30px; }
 /* The line offering desktop notifications (desk.js), above the rows, until Chrome has your answer. */
 
-/* Keyboard shortcuts (keys.html), as Linear's panel, measured on linear.app on 2026-10-15: 360px at the window's right,
-   12px in from its edges, with a 12px radius; a 15px title, a 44px search box, groups 32px apart with 13px names, and
-   rows 23px tall, 12px apart. Key caps are 12px with a faint 1px border, 3px apart, "then" between a sequence's keys.
-   The page stays as it is behind it. */
-#keys { position: fixed; top: 12px; right: 12px; bottom: 12px; z-index: 30; display: flex; flex-direction: column;
-        width: 360px; max-width: calc(100vw - 24px); box-sizing: border-box; overflow: clip;
-        border: 1px solid var(--border-2); border-radius: 12px; background: var(--bg-pop); box-shadow: var(--shadow-keys); }
-#keys[hidden], #keys [hidden] { display: none; }
-#keys header { display: flex; align-items: center; gap: 12px; padding: 20px 20px 14px; }
-#keys h1 { margin: 0; font: var(--weight-semibold) var(--font-size-lg)/23px var(--font); color: var(--text-1); }
-.keys-close, .keys-clear { justify-content: center; padding: 0; border: 1px solid transparent; border-radius: var(--radius-pill); background: none; color: var(--text-3); }
-.keys-close { width: 24px; height: 24px; margin-left: auto; }
-.keys-close:hover, .keys-clear:hover { background: var(--bg-hover); color: var(--text-1); }
-.keys-search { position: relative; margin: 0 20px 25px; }
-.keys-search > svg { position: absolute; left: 14px; top: 14px; color: var(--text-3); pointer-events: none; }
-.keys-search input { display: block; width: 100%; height: 44px; box-sizing: border-box; padding: 12px 36px; border: 1px solid var(--border-3);
-                     border-radius: var(--radius-card); background: none; font: var(--weight-medium) var(--font-size-sm) var(--font); color: var(--text-1); outline: none; }
-.keys-search input:focus { outline: 1px solid var(--accent); outline-offset: -1px; }
-.keys-search input::placeholder { color: var(--text-3); }
-.keys-clear { position: absolute; right: 10px; top: 10px; width: 24px; height: 24px; }
-.keys-list { flex: 1; display: flex; flex-direction: column; gap: 32px; overflow: auto; padding: 0 20px 20px; }
-#keys section { display: flex; flex-direction: column; gap: 12px; }
-#keys h2 { margin: 0; font: var(--weight-medium) var(--font-size-sm)/16px var(--font); color: var(--text-1); }
-.key-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 23px; font: var(--weight-medium) var(--font-size-sm) var(--font); color: var(--text-3); }
-.key-row .seq { display: inline-flex; align-items: center; gap: 3px; flex: none; }
-#keys kbd { box-sizing: border-box; min-width: 20px; padding: 4px; border: 1px solid var(--border-2); border-radius: 3px;
-            font: var(--weight-regular) var(--font-size-xs)/13.2px var(--font); color: var(--text-3); text-align: center; }
-.key-row .then { font: var(--weight-regular) var(--font-size-xs)/23px var(--font); color: var(--text-3); }
-.keys-none { margin: 0; font-size: var(--font-size-sm); color: var(--text-3); }
-
 @media (max-width: 900px) {
   .issue { grid-template-columns: 1fr; gap: 24px; }
   .issue > .issue-side { display: contents; }
   .issue-acts { order: -1; margin: 0; }
 }
-
-/* full-screen diagram viewer */
-.viewer { position: fixed; inset: 0; z-index: 30; background: var(--bg-app); overflow: hidden; cursor: grab; }
-.viewer.dragging { cursor: grabbing; }
-.viewer-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.viewer-stage svg { display: block; max-height: none; }
-/* its × is the new issue panel's close, a quiet 28px circle, in the corner; 40px on a phone (phone.css) */
-.viewer-close { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 28px; padding: 0; justify-content: center;
-                border: 0; border-radius: var(--radius-pill); background: none; color: var(--text-3); cursor: pointer; }
-.viewer-close:hover { background: var(--bg-active); color: var(--text-1); }
-.viewer-help { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); font-size: var(--font-size-xs); color: var(--text-3);
-               background: var(--bg-raised); border: 0.5px solid var(--border-3); border-radius: var(--radius-pill); padding: 4px 12px; font-variant-numeric: tabular-nums; pointer-events: none; }
-.viewer-help:empty { display: none; } /* one picture alone has nothing to count */
 
 /* the new issue panel, Linear's create modal as measured on linear.app on 2026-10-14 at 1436x862: 750px wide,
    centred, 112px from the top, 21px corners and a 13px edge; an 18px/600 title over a 15px description,
@@ -922,54 +840,6 @@ button.set-pick svg { color: var(--text-3); }
 
 /* A chat the Inbox opens on the right (inbox/InboxPage.tsx). The chat's own head goes: the top bar names it. */
 .chat-open .dock-head { display: none; }
-
-/* The date picker (ui/datepicker.tsx), Linear's, measured on linear.app on 2026-10-20 at 2x, dark, from a project's
-   Target date chip: a 304px popover in the Display panel's palette, 8px corners and 16px in, with three soft shadows.
-   Its name in 12px/500, then a 32px box with 8px corners and a 0.5px edge, 12px text, a 1px accent outline while typed
-   in; 16px under it the five 28px pills, 6px apart, 12px/500, the picked one brighter; then a rule, and under it a
-   month of days, Monday first with the weekend shaded, or each year's months, quarters or halves as pills. Light is not
-   measured: it takes the Display panel's light palette. */
-.date-pick-head { padding: 16px 16px 16px; border-bottom: 0.5px solid var(--border-tip); }
-.date-pick-head label { display: block; margin-bottom: 8px; font: var(--weight-medium) var(--font-size-xs) var(--font); color: var(--text-tip-key); }
-.date-pick-head input { width: 100%; box-sizing: border-box; height: 32px; padding: 6px 12px; border-radius: var(--radius-field); border: 0.5px solid var(--border-link-bar);
-                        background: var(--bg-tip); color: var(--text-1); font: 400 var(--font-size-xs) var(--font); outline: none; }
-.date-pick-head input:focus { outline: 1px solid var(--accent); }
-.date-pick-head input::placeholder { color: var(--text-tip-key); }
-.date-kinds { display: flex; gap: 6px; margin-top: 16px; }
-.date-kinds button { height: 28px; padding: 0 6px; border: 0; border-radius: var(--radius-pill); background: var(--bg-dp-layout); color: var(--text-tip-key);
-                     font: var(--weight-medium) var(--font-size-xs) var(--font); box-shadow: none; }
-.date-kinds button:hover { background: var(--bg-dp-layout-hover); color: var(--text-tip); }
-.date-kinds button.on { background: var(--bg-dp-on); color: var(--text-dp-on); }
-.date-pick-body { max-height: 300px; overflow: auto; padding: 12px 16px 12px; }
-.cal-head { display: flex; align-items: center; gap: 4px; height: 28px; margin-bottom: 8px; font: var(--weight-medium) var(--font-size-xs) var(--font); color: var(--text-tip); }
-.cal-head span { flex: 1; }
-.cal-step { width: 24px; height: 24px; padding: 0; justify-content: center; border: 0; border-radius: var(--radius-pill); background: none; color: var(--text-tip-key); }
-.cal-step:hover { background: var(--bg-active); color: var(--text-1); }
-.cal { display: grid; grid-template-columns: repeat(7, 1fr); }
-.cal-week { display: grid; place-items: center; height: 32px; font: var(--weight-medium) var(--font-size-xs) var(--font); color: var(--text-tip-key); }
-.cal .weekend { background: var(--bg-dp-layout); }
-.cal-week.weekend { border-radius: var(--radius-control) var(--radius-control) 0 0; }
-.cal-day { justify-self: stretch; height: 34px; padding: 0; justify-content: center; border: 0; border-radius: 0; background: none;
-           color: var(--text-tip); font: 400 var(--font-size-xs) var(--font); box-shadow: none; }
-.cal-day span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius-pill); }
-.cal-day.out { color: var(--text-tip-key); }
-.cal-day.out span { opacity: 0.6; }
-.cal-day:hover span { box-shadow: inset 0 0 0 1px var(--border-tip); }
-.cal-day.today span { box-shadow: inset 0 0 0 1px var(--border-link-bar); }
-.cal-day.on span { background: var(--accent); color: var(--on-accent); }
-.date-year { margin-bottom: 12px; }
-.date-year > span { display: block; margin-bottom: 8px; font: var(--weight-medium) var(--font-size-xs) var(--font); color: var(--text-tip-key); }
-.date-grid { display: grid; gap: 6px; }
-.date-grid.two { grid-template-columns: repeat(2, 1fr); }
-.date-grid.three { grid-template-columns: repeat(3, 1fr); }
-.date-grid.four { grid-template-columns: repeat(4, 1fr); }
-.dp-cell { height: 24px; padding: 0; justify-content: center; border: 0; border-radius: var(--radius-pill); background: var(--bg-dp-layout); color: var(--text-tip);
-           font: var(--weight-medium) var(--font-size-xs) var(--font); box-shadow: 0 0 0 0.5px var(--ring-dp); }
-.dp-cell:hover { background: var(--bg-dp-layout-hover); color: var(--text-1); }
-.dp-cell.on { background: var(--accent); color: var(--on-accent); }
-.date-clear { display: block; margin: 4px 0 0 auto; height: 24px; padding: 0 8px; border: 0; border-radius: var(--radius-pill); background: none;
-              color: var(--text-tip-key); font: var(--weight-medium) var(--font-size-xs) var(--font); box-shadow: none; }
-.date-clear:hover { background: var(--bg-active); color: var(--text-1); }
 
 .prop .muted-icon { display: inline-flex; color: var(--text-3); }
 .composer-foot { display: flex; align-items: center; gap: 8px; }

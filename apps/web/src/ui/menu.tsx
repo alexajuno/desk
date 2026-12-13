@@ -252,27 +252,6 @@ function MenuView({ o }: { o: MenuOptions }) {
   }, [at]);
 
   const command = isCommand(o);
-  const rows: ReactNode[] = [];
-  let group: number | undefined;
-  (shown ?? []).forEach((item, i) => {
-    const opens = !i || item.group !== group;
-    if (opens && item.heading) rows.push(<MenuHeading key={`h${i}`}>{item.heading}</MenuHeading>);
-    else if (opens && i) rows.push(<MenuDivider key={`d${i}`} />);
-    group = item.group;
-    rows.push(
-      <MenuRow key={i} on={i === at} data-i={i} style={item.sub ? { height: 44 } : undefined}>
-        {item.toggle && <MenuCheck on={i === at} checked={!!item.checked} />}
-        {command ? item.icon : tinted(item.icon, s.glyph)}
-        <MenuName sub={item.sub && marked(item.sub, item.subMarks)}>{marked(item.label, item.marks)}</MenuName>
-        {item.current && MENU_TICK}
-        {item.hint !== undefined && <span {...stylex.props(s.shortcut)}>{item.hint}</span>}
-        {item.keys && <MenuKeys keys={item.keys} />}
-        {item.more && MENU_CHEVRON}
-      </MenuRow>,
-    );
-  });
-  if (shown && !shown.length) rows.push(<MenuEmpty key="empty">{o.empty ?? "No match"}</MenuEmpty>);
-
   const head = o.filter && (
     <div {...stylex.props(s.head, command && s.commandHead)}>
       {o.icon && <span {...stylex.props(command && s.icon)}>{o.icon}</span>}
@@ -290,7 +269,7 @@ function MenuView({ o }: { o: MenuOptions }) {
   );
 
   return (
-    <MenuBox ref={el} command={command} className={o.className} xstyle={looksOf(o.className)} tabIndex={-1}>
+    <MenuBox ref={el} command={command} className={o.className} tabIndex={-1}>
       {head}
       <MenuList
         xstyle={listLooksOf(o.className)}
@@ -306,7 +285,7 @@ function MenuView({ o }: { o: MenuOptions }) {
           else pick(+li.dataset.i!);
         }}
       >
-        {rows}
+        {shown && <MenuItems items={shown} at={at} empty={o.empty} />}
       </MenuList>
       {o.foot && (
         <MenuFoot>
@@ -337,7 +316,7 @@ function PopView({ o }: { o: MenuOptions }) {
   useLayoutEffect(() => { if (el.current) place(el.current, o); });
   usePlacedOnResize(el, o);
   useOpenBox(el);
-  return <MenuBox ref={el} className={o.className} xstyle={looksOf(o.className)} tabIndex={-1}>{o.render!()}</MenuBox>;
+  return <MenuBox ref={el} className={o.className} tabIndex={-1}>{o.render!()}</MenuBox>;
 }
 
 let openBox: HTMLElement | null = null;
@@ -380,7 +359,7 @@ export function MenuBox({ command = false, xstyle, className, children, ...rest 
   const layer = useContext(Layer);
   return (
     <Look.Provider value={command}>
-      <div {...rest} {...sx(join("menu", className), s.box, command && s.commandBox, xstyle, layer)}>{children}</div>
+      <div {...rest} {...sx(join("menu", className), s.box, command && s.commandBox, looksOf(className), xstyle, layer)}>{children}</div>
     </Look.Provider>
   );
 }
@@ -404,6 +383,31 @@ export function MenuRow({ on = false, xstyle, className, style, ...rest }: RowPr
   const command = useContext(Look);
   const p = sx(className, s.row, on && s.on, command && s.commandRow, command && on && s.commandOn, xstyle);
   return <li {...rest} className={p.className} style={style ? { ...p.style, ...style } : p.style} />;
+}
+
+export function MenuItems({ items, at, empty }: { items: MenuItem[]; at: number; empty?: string }) {
+  const command = useContext(Look);
+  const rows: ReactNode[] = [];
+  let group: number | undefined;
+  items.forEach((item, i) => {
+    const opens = !i || item.group !== group;
+    if (opens && item.heading) rows.push(<MenuHeading key={`h${i}`}>{item.heading}</MenuHeading>);
+    else if (opens && i) rows.push(<MenuDivider key={`d${i}`} />);
+    group = item.group;
+    rows.push(
+      <MenuRow key={i} on={i === at} data-i={i} style={item.sub ? { height: 44 } : undefined}>
+        {item.toggle && <MenuCheck on={i === at} checked={!!item.checked} />}
+        {command ? item.icon : tinted(item.icon, s.glyph)}
+        <MenuName sub={item.sub && marked(item.sub, item.subMarks)}>{marked(item.label, item.marks)}</MenuName>
+        {item.current && MENU_TICK}
+        {item.hint !== undefined && <span {...stylex.props(s.shortcut)}>{item.hint}</span>}
+        {item.keys && <MenuKeys keys={item.keys} />}
+        {item.more && MENU_CHEVRON}
+      </MenuRow>,
+    );
+  });
+  if (!items.length) rows.push(<MenuEmpty key="empty">{empty ?? "No match"}</MenuEmpty>);
+  return <>{rows}</>;
 }
 
 export function MenuHeading({ xstyle, children }: { xstyle?: stylex.StyleXStyles; children: ReactNode }) {

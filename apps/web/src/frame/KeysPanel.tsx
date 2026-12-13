@@ -2,10 +2,13 @@
 // search box, then groups of rows, each a name and its keys. In a row's keys, "then" separates the keys of a sequence
 // and "or" two ways to the same thing; any other word is a key cap. Ctrl / or the Help menu opens it; typing keeps the
 // rows whose name, keys or group name hold every word typed, and hides a group left with none.
+import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState } from "react";
 import { fold } from "../lib/desk";
 import { ui } from "../store/ui";
+import { sx } from "../ui/sx";
+import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
 
 const GROUPS: [string, [string, string][]][] = [
   ["General", [["Search, or run a command", "/ or Ctrl K"], ["Create an issue", "C"], ["View keyboard shortcuts", "Ctrl /"], ["Close a panel or menu", "Esc"], ["Undo a delete", "Ctrl Z"]]],
@@ -36,28 +39,84 @@ export const KeysPanel = observer(function KeysPanel() {
   const words = fold(text).split(/\s+/).filter(Boolean);
   const shown = GROUPS.map(([group, rows]) => [group, rows.filter(([label, keys]) => words.every((w) => fold(`${group} ${label}${keys}`).includes(w)))] as const);
   return (
-    <aside id="keys" aria-label="Keyboard shortcuts" hidden={!open}>
-      <header><h1>Keyboard Shortcuts</h1>
-        <button className="keys-close" type="button" aria-label="Close" title="Close  Esc" onClick={() => ui.setKeys(false)}>{CROSS(16)}</button></header>
-      <form className="keys-search" onSubmit={(e) => e.preventDefault()}>
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path fillRule="evenodd" d="M7 2a5 5 0 0 1 4.03 7.96l2.75 2.76a.75.75 0 1 1-1.06 1.06l-2.76-2.75A5 5 0 1 1 7 2zm0 1.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" /></svg>
-        <input ref={box} type="text" placeholder="Search shortcuts" aria-label="Search shortcuts" autoComplete="off" spellCheck={false} value={text}
+    <aside id="keys" aria-label="Keyboard shortcuts" hidden={!open} {...stylex.props(s.panel, !open && s.gone)}>
+      <header {...stylex.props(s.head)}><h1 {...stylex.props(s.title)}>Keyboard Shortcuts</h1>
+        <button {...stylex.props(s.round, s.close)} type="button" aria-label="Close" title="Close  Esc" onClick={() => ui.setKeys(false)}>{CROSS(16)}</button></header>
+      <form {...sx("keys-search", s.search)} onSubmit={(e) => e.preventDefault()}>
+        <svg {...stylex.props(s.glass)} width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path fillRule="evenodd" d="M7 2a5 5 0 0 1 4.03 7.96l2.75 2.76a.75.75 0 1 1-1.06 1.06l-2.76-2.75A5 5 0 1 1 7 2zm0 1.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" /></svg>
+        <input {...stylex.props(s.input)} ref={box} type="text" placeholder="Search shortcuts" aria-label="Search shortcuts" autoComplete="off" spellCheck={false} value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Escape") { ui.setKeys(false); e.currentTarget.blur(); } }} />
-        <button className="keys-clear" type="button" aria-label="Clear" hidden={!text} onClick={() => { setText(""); box.current?.focus(); }}>{CROSS(12)}</button>
+        <button {...stylex.props(s.round, s.clear, !text && s.gone)} type="button" aria-label="Clear" hidden={!text} onClick={() => { setText(""); box.current?.focus(); }}>{CROSS(12)}</button>
       </form>
-      <div className="keys-list">
+      <div {...stylex.props(s.list)}>
         {shown.map(([group, rows]) => (
-          <section key={group} hidden={!rows.length}><h2>{group}</h2>
+          <section key={group} hidden={!rows.length} {...stylex.props(s.group, !rows.length && s.gone)}><h2 {...stylex.props(s.name)}>{group}</h2>
             {rows.map(([label, keys]) => (
-              <div className="key-row" key={label}><span>{label}</span><span className="seq">
-                {keys.split(" ").map((key, i) => (key === "then" || key === "or" ? <span className="then" key={i}>{key}</span> : <kbd key={i}>{key}</kbd>))}
+              <div {...stylex.props(s.row)} key={label}><span>{label}</span><span {...stylex.props(s.seq)}>
+                {keys.split(" ").map((key, i) => (key === "then" || key === "or" ? <span {...stylex.props(s.then)} key={i}>{key}</span> : <kbd {...stylex.props(s.kbd)} key={i}>{key}</kbd>))}
               </span></div>
             ))}
           </section>
         ))}
-        <p className="keys-none" hidden={shown.some(([, rows]) => rows.length)}>No shortcuts found</p>
+        <p {...stylex.props(s.none)} hidden={shown.some(([, rows]) => rows.length)}>No shortcuts found</p>
       </div>
     </aside>
   );
+});
+
+const s = stylex.create({
+  panel: {
+    position: "fixed", top: 12, right: 12, bottom: 12, zIndex: 30, display: "flex", flexDirection: "column",
+    width: 360, maxWidth: "calc(100vw - 24px)", boxSizing: "border-box", overflow: "clip",
+    borderWidth: 1, borderStyle: "solid", borderColor: color["--border-2"], borderRadius: 12,
+    backgroundColor: color["--bg-pop"], boxShadow: shadow["--shadow-keys"],
+  },
+  gone: { display: "none" },
+  head: {
+    display: "flex", alignItems: "center", gap: space["--space-12"],
+    paddingTop: 20, paddingInline: 20, paddingBottom: 14,
+  },
+  title: {
+    margin: 0, fontFamily: type["--font"], fontSize: type["--font-size-lg"], fontWeight: type["--weight-semibold"], lineHeight: "23px",
+    color: color["--text-1"],
+  },
+  round: {
+    justifyContent: "center", padding: 0, borderWidth: 1, borderStyle: "solid", borderColor: "transparent", borderRadius: radius["--radius-pill"],
+    backgroundColor: { default: "transparent", ":hover": color["--bg-hover"] }, backgroundPosition: "0 0",
+    color: { default: color["--text-3"], ":hover": color["--text-1"] },
+  },
+  close: { width: 24, height: 24, marginLeft: "auto" },
+  search: { position: "relative", marginTop: 0, marginInline: 20, marginBottom: 25 },
+  glass: { position: "absolute", left: 14, top: 14, color: color["--text-3"], pointerEvents: "none" },
+  input: {
+    display: "block", width: "100%", height: 44, boxSizing: "border-box", paddingBlock: space["--space-12"], paddingInline: 36,
+    borderWidth: 1, borderStyle: "solid", borderColor: { default: color["--border-3"], ":focus": color["--accent"] },
+    borderRadius: radius["--radius-card"], backgroundColor: "transparent", backgroundPosition: "0 0",
+    fontFamily: type["--font"], fontSize: type["--font-size-sm"], fontWeight: type["--weight-medium"], lineHeight: "normal", color: color["--text-1"],
+    outline: { default: "none", ":focus": `1px solid ${color["--accent"]}` }, outlineOffset: { default: null, ":focus": -1 },
+    "::placeholder": { color: color["--text-3"] },
+  },
+  clear: { position: "absolute", right: 10, top: 10, width: 24, height: 24 },
+  list: {
+    flex: "1 1 0%", display: "flex", flexDirection: "column", gap: 32, overflow: "auto",
+    paddingTop: 0, paddingInline: 20, paddingBottom: 20,
+  },
+  group: { display: "flex", flexDirection: "column", gap: space["--space-12"] },
+  name: {
+    margin: 0, fontFamily: type["--font"], fontSize: type["--font-size-sm"], fontWeight: type["--weight-medium"], lineHeight: "16px",
+    color: color["--text-1"],
+  },
+  row: {
+    display: "flex", alignItems: "center", justifyContent: "space-between", gap: space["--space-8"], minHeight: 23,
+    fontFamily: type["--font"], fontSize: type["--font-size-sm"], fontWeight: type["--weight-medium"], lineHeight: "normal", color: color["--text-3"],
+  },
+  seq: { display: "inline-flex", alignItems: "center", gap: 3, flex: "none" },
+  kbd: {
+    boxSizing: "border-box", minWidth: 20, padding: 4, borderWidth: 1, borderStyle: "solid", borderColor: color["--border-2"], borderRadius: 3,
+    fontFamily: type["--font"], fontSize: type["--font-size-xs"], fontWeight: type["--weight-regular"], lineHeight: "13.2px",
+    color: color["--text-3"], textAlign: "center",
+  },
+  then: { fontFamily: type["--font"], fontSize: type["--font-size-xs"], fontWeight: type["--weight-regular"], lineHeight: "23px", color: color["--text-3"] },
+  none: { margin: 0, fontSize: type["--font-size-sm"], color: color["--text-3"] },
 });

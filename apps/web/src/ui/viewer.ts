@@ -4,6 +4,11 @@
 // the first; Esc leaves the chat at the last one seen (27 Oct: "i like the v and arrows"; "vim motion h/l for moving
 // between artifacts in v view?"). It names no keys, only the counter, "2 / 5" (the user, 4 Dec: "removing the
 // instructions on how to interact in that mode and keep the counter, and allowing to loop back from n/n to 1/n").
+import * as stylex from "@stylexjs/stylex";
+import { media } from "./media.stylex";
+import { cls } from "./sx";
+import { color, radius, type } from "./tokens.stylex";
+
 let viewer: HTMLDivElement | null = null;
 let walk: Element[] = [], at = 0, show: (() => void) | null = null;
 
@@ -61,10 +66,10 @@ function open(pictures: Element[], picture: Element) {
   walk = pictures.length ? pictures : [picture];
   at = Math.max(0, walk.indexOf(picture));
   viewer = document.createElement("div");
-  viewer.className = "viewer";
+  viewer.className = `viewer ${cls(vs.viewer)}`;
   // × closes it where no Esc key is, on a phone (27 Oct: "on phone there is no way to escape the view?").
-  viewer.innerHTML = `<div class="viewer-stage"></div><div class="viewer-help"></div>
-    <button class="viewer-close" type="button" title="Close  Esc" aria-label="Close">${CROSS}</button>`;
+  viewer.innerHTML = `<div class="viewer-stage ${cls(vs.stage)}"></div><div class="viewer-help ${cls(vs.help)}"></div>
+    <button class="viewer-close ${cls(vs.close)}" type="button" title="Close  Esc" aria-label="Close">${CROSS}</button>`;
   const stage = viewer.querySelector(".viewer-stage") as HTMLDivElement;
   const help = viewer.querySelector(".viewer-help") as HTMLDivElement;
   const close = viewer.querySelector(".viewer-close") as HTMLButtonElement;
@@ -91,8 +96,10 @@ function open(pictures: Element[], picture: Element) {
     source = drawingOf(walk[at])!;
     copyOf = source.cloneNode(true) as SVGSVGElement & HTMLImageElement;
     copyOf.removeAttribute("style");
+    if (copyOf instanceof SVGElement) copyOf.classList.add(...cls(vs.drawing).split(" "));
     stage.replaceChildren(copyOf);
     help.textContent = walk.length > 1 ? `${at + 1} / ${walk.length}` : "";
+    help.className = `viewer-help ${cls(vs.help, walk.length < 2 && vs.gone)}`;
     fit();
     const loading = copyOf;
     if (source instanceof HTMLImageElement && !source.complete) source.addEventListener("load", () => { if (loading === copyOf) fit(); }, { once: true });
@@ -107,9 +114,9 @@ function open(pictures: Element[], picture: Element) {
     scale *= k;
     apply();
   }, { passive: false });
-  v.addEventListener("mousedown", (e) => { drag = { sx: e.clientX - x, sy: e.clientY - y }; v.classList.add("dragging"); });
+  v.addEventListener("mousedown", (e) => { drag = { sx: e.clientX - x, sy: e.clientY - y }; v.className = `viewer ${cls(vs.viewer, vs.dragging)}`; });
   v.addEventListener("mousemove", (e) => { if (drag) { x = e.clientX - drag.sx; y = e.clientY - drag.sy; apply(); } });
-  v.addEventListener("mouseup", () => { drag = null; v.classList.remove("dragging"); });
+  v.addEventListener("mouseup", () => { drag = null; v.className = `viewer ${cls(vs.viewer)}`; });
   v.addEventListener("dblclick", fit);
 }
 
@@ -140,3 +147,27 @@ export function closeViewer(byBack = false) {
   }
   walk = [];
 }
+
+const vs = stylex.create({
+  viewer: { position: "fixed", inset: 0, zIndex: 30, backgroundColor: color["--bg-app"], overflow: "hidden", cursor: "grab" },
+  dragging: { cursor: "grabbing" },
+  stage: { position: "absolute", left: 0, top: 0, transformOrigin: "0 0" },
+  drawing: { display: "block", maxHeight: "none" },
+  close: {
+    position: "absolute",
+    top: { default: "calc(12px + env(safe-area-inset-top))", [media.phone]: "calc(8px + env(safe-area-inset-top))" },
+    right: { default: 12, [media.phone]: 8 },
+    width: { default: 28, [media.phone]: 40 },
+    height: { default: null, [media.phone]: 40 },
+    padding: 0, justifyContent: "center", borderWidth: 0, borderStyle: "none", borderColor: "currentcolor", borderRadius: radius["--radius-pill"],
+    backgroundColor: { default: "transparent", ":hover": color["--bg-active"] }, backgroundPosition: "0 0",
+    color: { default: color["--text-3"], ":hover": color["--text-1"] }, cursor: "pointer",
+  },
+  help: {
+    display: { default: null, [media.phone]: "none" },
+    position: "absolute", bottom: 16, left: "50%", transform: "translateX(-50%)", fontSize: type["--font-size-xs"], color: color["--text-3"],
+    backgroundColor: color["--bg-raised"], borderWidth: "0.5px", borderStyle: "solid", borderColor: color["--border-3"], borderRadius: radius["--radius-pill"],
+    paddingBlock: 4, paddingInline: 12, fontVariantNumeric: "tabular-nums", pointerEvents: "none",
+  },
+  gone: { display: "none" },
+});
