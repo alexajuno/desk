@@ -8,6 +8,7 @@ import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import * as agents from "./agents.ts";
 import * as api from "./api.ts";
+import * as board from "./board.ts";
 import * as chats from "./chats.ts";
 import * as customeditors from "./customeditors.ts";
 import { CONNECT, expand, HOME, PORT, TEST } from "./config.ts";
@@ -288,7 +289,7 @@ export async function create(): Promise<FastifyInstance> {
 
   // desk's pages are the app's: each address answers with it, and the app asks /api/page/... for the data. A team's or
   // a project's old address, from a link in an issue, is the app's too, which lists the issues of its label (routes.tsx).
-  for (const path of ["/issues", "/agent/:name", "/teams", "/team/:slug", "/team/:slug/*", "/projects", "/project/:slug", "/project/:slug/*", "/inbox", "/chats", "/search", "/issue/:slug", "/sessions/:id", "/settings", "/settings/:section", "/extensions", "/extensions/:id", "/design"])
+  for (const path of ["/issues", "/agent/:name", "/teams", "/team/:slug", "/team/:slug/*", "/projects", "/project/:slug", "/project/:slug/*", "/inbox", "/chats", "/board", "/search", "/issue/:slug", "/sessions/:id", "/settings", "/settings/:section", "/extensions", "/extensions/:id", "/design"])
     app.get(path, async (_req, reply) => web.index(reply));
   app.get("/", async (_req, reply) => reply.redirect("/inbox", 307)); // desk opens on the Inbox
   // The Backlog listed every open issue, and became All issues on 17 Oct; /park was its name before that. The Issues
@@ -351,6 +352,7 @@ export async function create(): Promise<FastifyInstance> {
   app.post("/api/page/threads/:id/resolve", async (req: Req) => { page(req, "resolves a thread"); return comments.resolve(req.params.id, body(req).on !== false); });
   app.get("/api/page/session/:id/changes/file", async (req: Req) => pages.changedFilePage(req.params.id, req.query.commit ?? "", req.query.path ?? "", req.query.since ?? ""));
   app.get("/api/page/issues", async (req) => pages.issuesPage(rawQuery(req)));
+  app.get("/api/page/board", async () => board.boardPage());
   app.get("/api/page/agent/:name", async (req: Req) => pages.agentPage(req.params.name));
   app.get("/api/page/search/fields", async () => fields.fields());
   app.post("/api/page/search/log", async (req: Req) => { await searchlog.add(req.body ?? {}); return { ok: true }; });

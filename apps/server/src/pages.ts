@@ -175,7 +175,7 @@ const saysOf = (why: string, i: Issue | null) => (why === "waiting" ? `replied: 
 
 // An agent's or a bare chat's title: Claude Code's own, or the user's first words, or who sent it the message it began
 // with.
-const chatTitle = (chat: chats.Chat) =>
+export const chatTitle = (chat: chats.Chat) =>
   sessions.chatTitleOf(chat.session) || (chat.from ? `From ${chat.from}` : chat.agent ?? "New chat");
 
 // The Inbox (inbox.ts): a row for each session that did something for you, whatever its issue's state: "inbox is now

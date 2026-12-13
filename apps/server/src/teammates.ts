@@ -51,14 +51,19 @@ export function list(leadSession: string) {
   const lead = chats.agentChatOf(leadSession);
   if (!lead) return [];
   return chats.teammatesOf(lead.id).map((c) => {
-    const working = turns.working(c.session), prompted = ms(turns.prompted(c.session));
-    const found = turnOf(c.session);
-    const turn = found && (!working || !prompted || (found.began ?? 0) >= prompted - 5000) ? found : null;
-    const here = tilde(c.cwd ?? "");
-    const since = working ? turn?.began ?? prompted : ms(turns.ended(c.session));
-    return { name: c.teammate!, chat: c.id, session: c.session, working, step: turn?.step ? turn.step.replace(` ${here}/`, " ") : null,
-      steps: turn?.steps ?? 0, since: since ?? Date.parse(c.created) };
+    const { working, step, steps, since } = turnNow(c);
+    return { name: c.teammate!, chat: c.id, session: c.session, working, step, steps, since: since ?? Date.parse(c.created) };
   });
+}
+
+export function turnNow(c: chats.Chat) {
+  const working = turns.working(c.session), prompted = ms(turns.prompted(c.session));
+  const found = turnOf(c.session);
+  const turn = found && (!working || !prompted || (found.began ?? 0) >= prompted - 5000) ? found : null;
+  const here = c.cwd && c.cwd !== HOME ? tilde(c.cwd) : null;
+  const step = turn?.step ?? null;
+  return { working, step: step && here ? step.replace(` ${here}/`, " ") : step, steps: turn?.steps ?? 0, text: turn?.text ?? null,
+    since: working ? turn?.began ?? prompted : ms(turns.ended(c.session)) };
 }
 
 export interface Task {
