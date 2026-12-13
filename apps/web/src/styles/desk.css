@@ -564,8 +564,6 @@ button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:h
 .body a, .you-bubble a { color: var(--text-link); text-decoration: none; text-decoration-thickness: 1px; text-underline-offset: 2px; transition: color var(--duration-state); }
 .body a:hover, .you-bubble a:hover { text-decoration: underline; }
 .body strong { color: var(--text-1); }
-/* Words for a screen reader alone, as a step's state beside its label (issues/Progress.tsx). */
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* A document under one of those headings (the plan, the result) has its own headings a step below
    it. The plan is a design doc whose title repeats the issue's, so its title is left out. */
 .sec-body > .body h2 { font-size: 16px; } .sec-body > .body h3 { font-size: var(--font-size-lg); }
@@ -685,18 +683,6 @@ button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:h
    row of chips under the title: Linear's, 24px pills 6px apart, filled with the raised surface. */
 .ext-open { overflow: auto; min-width: 0; container-type: inline-size; }
 .inbox-row .avatar.status > svg { width: 32px; height: 32px; }
-/* A thread's messages, as the card a chat opens on draws them (sessions/Came.tsx), mockup 5 of step 1.8 and mockup A of
-   three on 3 Nov. */
-.thread-msgs { display: flex; flex-direction: column; gap: 18px; margin-top: 24px; }
-.thread-msg { display: flex; gap: 10px; min-width: 0; }
-.thread-avatar { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
-                 background: var(--avatar-session); color: var(--on-fill); font: var(--weight-medium) var(--font-size-xs) var(--font); }
-.thread-body { flex: 1; min-width: 0; }
-.thread-meta { display: flex; align-items: baseline; gap: 8px; }
-.thread-who { font: var(--weight-medium) var(--font-size-sm) var(--font); color: var(--text-1); }
-.thread-at { font: var(--weight-regular) var(--font-size-xs) var(--font); color: var(--text-4); }
-.thread-text { margin-top: 2px; font: var(--weight-regular) var(--font-size-md)/22px var(--font); color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
-.thread-text strong { font-weight: var(--weight-medium); color: var(--text-1); }
 /* The Inbox's pane ends where the corner's pills begin (sessions.css, .corner): a composer there sits clear above them. */
 .inbox-open .composer { margin-bottom: 30px; }
 /* The line offering desktop notifications (desk.js), above the rows, until Chrome has your answer. */

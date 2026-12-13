@@ -33,13 +33,10 @@
     "controls": 1
   },
   "sessions/Came.tsx": {
-    "controls": 2
+    "controls": 1
   },
   "sessions/Changes.tsx": {
     "controls": 11
-  },
-  "sessions/ChatNav.tsx": {
-    "controls": 3
   },
   "sessions/Dock.tsx": {
     "controls": 31
@@ -47,25 +44,16 @@
   "sessions/EditDiff.tsx": {
     "controls": 1
   },
-  "sessions/ReviewCards.tsx": {
-    "controls": 2
-  },
-  "sessions/Strip.tsx": {
-    "controls": 1
-  },
-  "sessions/Threads.tsx": {
-    "controls": 5
-  },
   "settings/SettingsPage.tsx": {
     "controls": 3
   },
   "styles/desk.css": {
-    "rules": 295,
-    "values": 5
+    "rules": 285,
+    "values": 4
   },
   "styles/dock.css": {
-    "rules": 530,
-    "values": 31
+    "rules": 377,
+    "values": 18
   },
   "styles/editor.css": {
     "rules": 39,
@@ -83,7 +71,7 @@
     "values": 21
   },
   "styles/phone.css": {
-    "rules": 21
+    "rules": 19
   },
   "styles/sessions.css": {
     "rules": 3

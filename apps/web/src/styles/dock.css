@@ -42,7 +42,7 @@
 @keyframes dock-rise-in { from { opacity: 0; transform: translateY(12px) scale(0.99); } }
 
 
-.session-view { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; animation: dock-fade 0.18s ease; } /* the rail sits on it (.chat-nav) */
+.session-view { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; animation: dock-fade 0.18s ease; } /* the rail sits on it */
 @keyframes dock-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes dock-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 /* a dot that works breathes at its own size; a word that works keeps still while a brighter band sweeps across it, as
@@ -198,55 +198,11 @@ table.diff tr.picked > .diff-no { color: var(--text-1); border-left-color: var(-
 table.diff tr.diff-comment > td { padding: 8px 12px 10px 48px; }
 .composer.diff-comment-box { width: auto; margin: 0; }
 .composer.diff-comment-box textarea { min-height: 40px; font: var(--weight-regular) var(--font-size-sm)/20px var(--font); }
-/* The threads on a diff's lines (sessions/Threads.tsx), as GitHub's review threads: a card under the line a thread ends
-   on, lined up with the code as the comment box is, its comments one under another, then a reply and Resolve; a
-   resolved one a single quiet line. */
-table.diff tr.diff-thread > td { padding: 6px 12px 8px 48px; font: var(--weight-regular) var(--font-size-sm)/19px var(--font); }
-.thread-card { border: 0.5px solid var(--border-2); border-radius: var(--radius-field); background: var(--bg-raised); overflow: hidden; }
-.thread-comment { display: flex; gap: 10px; padding: 10px 12px; }
-.thread-comment + .thread-comment { border-top: 0.5px solid var(--border-1); }
-.thread-av { flex: none; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; font: var(--weight-semibold) 10px/20px var(--font); text-align: center;
-             background: var(--accent); color: var(--on-accent); }
-.thread-av-claude { background: var(--bg-active); color: var(--text-1); }
-.thread-comment-body { flex: 1; min-width: 0; }
-.thread-who { display: flex; align-items: center; gap: 6px; height: 18px; font: var(--weight-medium) var(--font-size-xs) var(--font); color: var(--text-1); }
-.thread-when { font-weight: var(--weight-regular); color: var(--text-4); }
-.thread-pending { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: var(--radius-pill); font: var(--weight-medium) 11px var(--font);
-                  color: var(--warning); box-shadow: 0 0 0 0.5px var(--border-3); }
-button.thread-drop { margin-left: auto; }
-.thread-text { margin-top: 2px; color: var(--text-1); white-space: pre-wrap; overflow-wrap: anywhere; }
-.thread-foot { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 0.5px solid var(--border-1); }
-input.thread-reply { flex: 1; min-width: 0; height: 28px; padding: 0 10px; border: 0.5px solid var(--border-2); border-radius: var(--radius-control);
-                     background: var(--bg-panel); font: var(--weight-regular) var(--font-size-sm) var(--font); color: var(--text-1); outline: none; }
-input.thread-reply:focus { border-color: var(--border-3); }
-input.thread-reply::placeholder { color: var(--text-4); }
 /* the threads' buttons are desk's own pills (ui/Button.tsx, and desk.css's button); only what they lack is here */
-.diff-comment-box button:disabled, .review-box button:disabled { opacity: 0.4; cursor: default; }
+.diff-comment-box button:disabled { opacity: 0.4; cursor: default; }
 .thread-key { font-weight: var(--weight-regular); opacity: 0.6; }
-button.thread-resolved { display: flex; align-items: center; gap: 8px; width: 100%; height: 30px; padding: 0 10px; border: 0.5px solid var(--border-1);
-                         border-radius: var(--radius-control); background: transparent; font: var(--weight-regular) var(--font-size-xs) var(--font); color: var(--text-3); text-align: left; }
-button.thread-resolved:hover { background: var(--bg-hover); color: var(--text-2); }
-button.thread-resolved .glyph { flex: none; color: var(--accent); }
-.thread-resolved > span { flex: none; }
-.thread-resolved .thread-resolved-quote { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-4); }
 /* In the Changes bar: the open threads, then Submit review with its count while comments wait, and its box under the bar. */
 .changes-bar { position: relative; }
-.changes-open-threads { white-space: nowrap; }
-button.review-submit { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 6px; border: 0; border-radius: var(--radius-pill);
-                       background: var(--btn-primary); color: var(--btn-primary-text); font: var(--weight-medium) var(--font-size-xs) var(--font); }
-button.review-submit:hover { background: var(--btn-primary-hover); }
-.review-count { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--radius-pill);
-                background: var(--on-accent); color: var(--accent); font: var(--weight-semibold) 10px var(--font); }
-.review-box { position: absolute; top: 40px; right: 20px; z-index: 5; width: 360px; display: flex; flex-direction: column; gap: 10px; padding: 12px;
-              border: 0.5px solid var(--border-pop); border-radius: var(--radius-card); background: var(--bg-pop); box-shadow: var(--shadow-pop); }
-.review-box-title { font: var(--weight-medium) var(--font-size-sm) var(--font); color: var(--text-1); }
-.review-box textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 0.5px solid var(--border-3); border-radius: var(--radius-control); resize: none;
-                       background: var(--bg-panel); font: var(--weight-regular) var(--font-size-sm)/19px var(--font); color: var(--text-1); outline: none; }
-.review-box textarea::placeholder { color: var(--text-4); }
-.review-box-list { display: flex; flex-direction: column; gap: 2px; max-height: 160px; overflow-y: auto; font: var(--weight-regular) var(--font-size-xs)/18px var(--font); color: var(--text-3); }
-.review-box-list > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.review-box-list span { font: 400 11.5px var(--mono); color: var(--text-2); }
-.review-box-foot { display: flex; justify-content: flex-end; gap: 8px; }
 .diff-no { width: 48px; padding-right: 16px !important; box-sizing: border-box; text-align: right; color: var(--diff-line-no); user-select: none;
            border-left: 1px solid transparent; }
 .diff-code { padding-right: 12px !important; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-2); }
@@ -271,20 +227,6 @@ table.diff .diff-gap-line { padding: 0 60px 0 12px; text-align: center; white-sp
 .you-bubble { max-width: 85%; box-sizing: border-box; padding: 7px 11px; border-radius: var(--radius-bubble); background: var(--bg-raised);
               font: var(--weight-regular) var(--font-size-md)/21px var(--font); color: var(--text-1); white-space: pre-wrap; overflow-wrap: anywhere;
               border: 1px solid transparent; transition: color 0.3s, background-color 0.3s, border-color 0.3s; }
-/* Comments on a diff's lines in the chat (sessions/ReviewCards.tsx): your review on the right, in your message's place,
-   and Claude's answers on the left, each a card with a row per thread, which opens it in Changes. */
-.review-card { width: 85%; box-sizing: border-box; border: 0.5px solid var(--border-2); border-radius: var(--radius-bubble); background: var(--bg-raised); overflow: hidden; }
-.review-card-claude { width: 100%; border-radius: var(--radius-card); background: transparent; }
-.review-card-head { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-bottom: 0.5px solid var(--border-2);
-                    font: var(--weight-medium) var(--font-size-sm) var(--font); color: var(--text-1); }
-.review-card-n { margin-left: auto; font-weight: var(--weight-regular); font-size: var(--font-size-xs); color: var(--text-3); }
-.review-card-row { display: block; width: 100%; height: auto; padding: 7px 12px; border: 0; border-radius: 0; background: transparent; text-align: left;
-                   font: var(--weight-regular) var(--font-size-sm)/19px var(--font); color: var(--text-1); white-space: pre-wrap; overflow-wrap: anywhere; }
-.review-card-row + .review-card-row { border-top: 0.5px solid var(--border-1); }
-button.review-card-row:hover:not(:disabled) { background: var(--bg-hover); }
-.review-card-at { display: block; margin-bottom: 1px; font: 400 11.5px var(--mono); color: var(--accent-text); }
-.review-card-resolved { display: flex; align-items: center; gap: 4px; margin-top: 3px; font: var(--weight-regular) var(--font-size-xs) var(--font); color: var(--text-3); }
-.review-card-resolved .glyph { width: 12px; height: 12px; color: var(--accent); }
 .you-thumbs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
 .you-thumbs img { max-width: 160px; max-height: 120px; border-radius: var(--radius-field); cursor: zoom-in; display: block; object-fit: cover; }
 .lightbox { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background: var(--overlay); backdrop-filter: blur(2px); cursor: zoom-out; outline: none; }
@@ -294,25 +236,6 @@ button.review-card-row:hover:not(:disabled) { background: var(--bg-hover); }
                      mask-image: linear-gradient(to bottom, var(--text-1) 60%, transparent); }
 .you-more { height: 22px; padding: 0 8px; background: transparent; font: var(--weight-medium) var(--font-size-xs) var(--font); color: var(--text-3); }
 .you-more:hover { background: var(--btn-ghost-hover); color: var(--text-2); }
-/* What a chat desk started from something that came in opens on (Came.tsx): a card at its top, mockup A of three on
-   3 Nov, its messages the thread's (desk.css, .thread-msg), the newest shown and the earlier ones folded above it, a long one folded at four lines. */
-.came { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 12px; border: 0.5px solid var(--border-2); border-radius: var(--radius-card);
-        background: var(--bg-raised); }
-.came-head { display: flex; align-items: center; gap: 8px; min-width: 0; font: var(--weight-medium) var(--font-size-xs) var(--font); color: var(--text-3); }
-.came-icon { flex: none; display: flex; color: var(--text-2); }
-.came-place { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--weight-medium) var(--font-size-sm) var(--font); color: var(--text-1); }
-.came-kind { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--weight-regular); }
-.came-head .spacer { flex: 1; }
-button.came-out { flex: none; }
-.came-more { align-self: flex-start; display: flex; align-items: center; gap: 6px; height: 22px; margin-left: 30px; padding: 0 8px 0 6px;
-             border-radius: var(--radius-control); background: transparent; font: var(--weight-medium) var(--font-size-xs) var(--font); color: var(--text-3); }
-.came-more:hover { background: var(--btn-ghost-hover); color: var(--text-2); }
-.came-more.open .steps-caret { transform: rotate(90deg); }
-.came .thread-msgs { gap: 14px; margin-top: 0; }
-.came-said { display: flex; flex-direction: column; gap: 2px; padding-left: 2px; }
-.came-from { font: var(--weight-regular) var(--font-size-xs) var(--font); color: var(--text-3); }
-.came-text { font: var(--weight-regular) var(--font-size-md)/22px var(--font); color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
-.came-fold { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
 .came-show { align-self: flex-start; margin: 2px 0 0 -8px; }
 /* a message waiting for the turn to end: greyed in a dashed outline, so it reads as not sent yet at a glance */
 .you.queued .you-bubble { background: transparent; border: 1px dashed var(--border-3); color: var(--text-3); }
@@ -404,52 +327,7 @@ button.code-copy:hover, button.code-run:hover { background: var(--btn-ghost-hove
 @keyframes brought { 0%, 40% { box-shadow: 0 0 0 2px var(--accent); } 100% { box-shadow: 0 0 0 2px transparent; } }
 .you-bubble.brought { border-radius: var(--radius-bubble); } /* a message of yours jumped to keeps its bubble's corners */
 
-/* A long chat's way back to your messages (ChatNav.tsx), as ChatGPT's table of contents: a rail on the chat's right
-   edge, left of its scrollbar's room (ChatRail sets its right), a bar per message, the one being read longer and in the
-   text's colour, those above it a step stronger than those below; your messages listed beside it while the mouse is on
-   it, as a menu. Mockups on the issue "Jump back to my earlier messages in a long chat", 15 Nov. */
-.chat-nav { position: absolute; right: 0; top: 50%; z-index: 3; transform: translateY(-50%); display: flex; align-items: center; gap: 6px; }
-.chat-rail { display: flex; flex-direction: column; align-items: flex-end; padding: 6px 4px; }
-.chat-rail.cut-top { mask-image: linear-gradient(to bottom, transparent, var(--text-1) 32px); }
-.chat-rail.cut-bottom { mask-image: linear-gradient(to top, transparent, var(--text-1) 32px); }
-.chat-rail.cut-top.cut-bottom { mask-image: linear-gradient(to bottom, transparent, var(--text-1) 32px, var(--text-1) calc(100% - 32px), transparent); }
-.chat-rail-bar { position: relative; display: block; width: 16px; height: var(--pitch); padding: 0; border: 0; border-radius: 0; background: none; }
-.chat-rail-bar::after { content: ""; position: absolute; right: 0; top: calc(50% - 1px); width: 10px; height: 2px; border-radius: 1px; background: var(--text-5); }
-.chat-rail-bar.read::after { background: var(--text-4); }
-.chat-rail-bar:hover::after { background: var(--text-2); }
-.chat-rail-bar.on::after { width: 16px; background: var(--text-1); }
-.chat-rail-gap { display: block; height: calc(var(--pitch) + 4px); }
-.chat-nav-list-head { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; margin-bottom: 4px; border-bottom: 0.5px solid var(--border-pop);
-                      font: var(--weight-medium) var(--font-size-xs) var(--font); color: var(--text-2); }
-.chat-nav-list-head .keys { margin-left: auto; color: var(--text-4); font-weight: var(--weight-regular); }
-.chat-nav-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-2); }
-li.on .chat-nav-text { color: var(--text-1); }
-.chat-nav-when { flex: none; font: var(--weight-regular) var(--font-size-xs) var(--font); color: var(--text-4); }
-/* a compaction: a line with its time, which Claude knows what is above only from its summary */
-.chat-nav-sheet li.chat-nav-compact { display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 8px; cursor: default;
-  font: var(--weight-regular) 11px var(--font); color: var(--text-4); }
-li.chat-nav-compact::before, li.chat-nav-compact::after { content: ""; flex: 1; border-top: 0.5px solid var(--border-2); }
-/* On a phone: the pill beside Jump to latest, which moves to the left to make room for it, and the sheet it opens. */
-.chat-nav-pill { position: absolute; bottom: calc(100% + 12px); right: 12px; z-index: 2; padding: 0 10px;
-                 box-shadow: 0 0 0 0.5px var(--ring-btn), var(--shadow-pop); }
-.chat-nav-pill .glyph { width: 14px; height: 14px; color: var(--text-3); }
 .dock-foot:has(> .chat-nav-pill) > .jump-latest { left: 12px; transform: none; }
-.chat-nav-overlay { position: fixed; inset: 0; z-index: 30; background: var(--overlay); animation: dock-fade 0.18s ease; }
-.chat-nav-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; height: 74%; display: flex; flex-direction: column; background: var(--bg-pop);
-                  border-radius: var(--radius-bubble) var(--radius-bubble) 0 0; box-shadow: 0 0 0 0.5px var(--border-pop), var(--shadow-pop); transition: transform var(--duration-move) ease; animation: chat-nav-up 0.2s ease; }
-@keyframes chat-nav-up { from { transform: translateY(100%); } }
-.chat-nav-sheet-top { flex: none; touch-action: none; }
-.chat-nav-grab { width: 36px; height: 4px; margin: 8px auto 4px; border-radius: 2px; background: var(--border-3); }
-.chat-nav-sheet-head { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 16px; font: var(--weight-medium) var(--font-size-sm) var(--font); color: var(--text-1); }
-.chat-nav-find { flex: none; position: relative; margin: 4px 12px 8px; }
-.chat-nav-find .glyph { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-3); pointer-events: none; }
-.chat-nav-find input[type=text] { height: 36px; padding-left: 32px; font-size: var(--font-size-md); }
-.chat-nav-sheet ul { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0 6px calc(8px + env(safe-area-inset-bottom)); }
-.chat-nav-sheet li { display: grid; padding: 9px 10px; border-radius: var(--radius-field); }
-.chat-nav-sheet li.on { background: var(--bg-pop-on); }
-.chat-nav-sheet .chat-nav-text { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font: var(--weight-regular) var(--font-size-md)/20px var(--font); }
-.chat-nav-sheet .chat-nav-when { line-height: 18px; }
-.chat-nav-sheet li.chat-nav-none { display: block; color: var(--text-3); font-size: var(--font-size-sm); }
 
 .steps { font-size: var(--font-size-sm); color: var(--text-3); }
 /* the Context the chat opens on (Dock.tsx, ContextFold): a fold as the steps are, its first line beside its name */
@@ -460,7 +338,6 @@ li.chat-nav-compact::before, li.chat-nav-compact::after { content: ""; flex: 1; 
 .steps-head { height: auto; min-height: 26px; max-width: 100%; padding: 3px 6px; gap: 4px; border-radius: var(--radius-control); background: transparent;
               font: var(--weight-regular) var(--font-size-sm)/20px var(--font); color: var(--text-3); white-space: normal; text-align: left; }
 .steps-head:hover { background: var(--btn-ghost-hover); color: var(--text-2); }
-.steps-caret { flex: none; transition: transform var(--duration-state) ease; }
 .steps-head .chev { flex: none; transition: transform var(--duration-state) ease; }
 .steps.open > .steps-head .chev { transform: rotate(90deg); }
 .steps-failed { color: var(--state-waiting); }
@@ -537,28 +414,7 @@ button.agent-more:hover { background: none; color: var(--text-2); }
 .reply.body.agent-text { margin: 2px 0 6px; padding: 0 6px; font-size: var(--font-size-sm); line-height: 20px; color: var(--text-2); }
 .reply.agent-text p, .reply.agent-text ul, .reply.agent-text ol, .reply.agent-text pre { margin-bottom: 6px; }
 
-/* positioned, so the rows' sr-only words scroll with the list: left to the foot, they stretch the conversation below the
-   composer */
-.strip-pop .progress-list { position: relative; max-height: 80px; overflow-y: auto; overscroll-behavior: contain;
-                            scroll-snap-type: y mandatory; scroll-behavior: smooth; scrollbar-width: none; }
-.strip-pop .progress-step { scroll-snap-align: start; transition: opacity var(--duration-state); }
-.strip-pop .progress-list:not([data-reading]) .progress-step:not([data-front]) { opacity: .45; }
-.strip-pop .progress-words { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.progress-owner { flex: 0 1 auto; min-width: 0; max-width: 55%; margin-left: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); }
-.progress-step[data-front] .progress-owner { color: var(--text-2); }
 
-.mates { font-size: var(--font-size-xs); color: var(--text-3); }
-.mates-row { position: relative; display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px; border-radius: var(--radius-control); white-space: nowrap; cursor: pointer; }
-.mates-row:hover, .mates-row.on { background: var(--bg-pop-on); }
-.mates-name { flex: none; font-weight: var(--weight-medium); color: var(--text-1); }
-.mates-fold .mates-name { color: var(--text-2); }
-.mates-tool { flex: none; color: var(--text-2); }
-.mates-rest { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-3); }
-.mates-time { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; }
-.mates-chev { display: inline-flex; flex: none; margin-left: auto; }
-.mates-row .mates-stop { position: absolute; top: 1px; right: 4px; opacity: 0; }
-.mates-row:hover .mates-stop, .mates-row.on .mates-stop { opacity: 1; }
-.mates-row:hover .mates-time, .mates-row.on .mates-time { visibility: hidden; }
 .mate-dot { flex: none; box-sizing: border-box; width: 6px; height: 6px; border-radius: 50%; }
 .mate-dot.working { background: var(--state-running); animation: dock-breathe 2s ease-in-out infinite; }
 .mate-dot.idle { box-shadow: inset 0 0 0 1.25px var(--text-4); }
@@ -572,9 +428,7 @@ button.agent-more:hover { background: none; color: var(--text-2); }
 .mate-stop { flex: none; gap: 6px; height: 28px; padding: 0 8px; border-radius: var(--radius-control); background: none; font: var(--weight-regular) var(--font-size-sm) var(--font); color: var(--text-1); }
 .mate-stop:hover { background: var(--bg-icon-hover); }
 @media (prefers-reduced-motion: reduce) {
-  .strip-pop, .mate-dot.working { animation: none; }
-  .strip-pop .progress-list { scroll-behavior: auto; }
-  .strip-pop .progress-step { transition: none; }
+  .mate-dot.working { animation: none; }
 }
 
 /* what waits on the user, in the foot above the composer: a permission, or Claude's questions as buttons */
@@ -602,23 +456,6 @@ button.agent-more:hover { background: none; color: var(--text-2); }
             border: 1px solid var(--border-2); border-radius: var(--radius-bubble); background: var(--bg-raised); transition: border-color var(--duration-state); }
 .composer:focus-within { border-color: var(--border-3); }
 .composer:has(.strip-pop) { z-index: 3; }
-.strip { display: flex; align-items: center; box-sizing: border-box; height: 28px; margin: -10px -8px 10px -12px; padding: 0 5px; border-bottom: 1px solid var(--border-2);
-         font: var(--weight-regular) var(--font-size-xs)/18px var(--font); font-variant-numeric: tabular-nums; color: var(--text-3); white-space: nowrap; }
-button.strip-part { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; height: 22px; min-width: 0; padding: 0 6px; border: 0; border-radius: var(--radius-control);
-                    background: none; font: inherit; color: inherit; }
-button.strip-part:hover { background: var(--bg-hover); }
-button.strip-part.on { background: var(--bg-active); color: var(--text-1); }
-button.strip-part + .strip-part { margin-left: 9px; }
-.strip-part + .strip-part::before { content: ""; position: absolute; left: -5px; top: 5px; bottom: 5px; width: 1px; background: var(--border-2); }
-button.strip-tasks { flex: 0 1 auto; gap: 8px; }
-.strip-tasks .progress-icon { height: 16px; }
-.strip-count { flex: none; font-weight: var(--weight-medium); color: var(--text-1); }
-.strip-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-1); }
-.strip-dots { display: inline-flex; gap: 3px; }
-.strip-total { display: none; }
-.strip-pop { position: absolute; left: -1px; right: -1px; bottom: calc(100% + 7px); box-sizing: border-box; max-height: 50dvh; overflow-y: auto; overscroll-behavior: contain; padding: 3px;
-             border: 1px solid var(--border-pop); border-radius: 12px; background: var(--bg-pop); box-shadow: var(--shadow-pop); animation: dock-rise 0.12s ease; }
-.strip-pop-tasks { padding: 11px; }
 /* It grows with what is typed, a line at a time, up to 240px, then scrolls inside. The browser sizes it to its text,
    as claude.ai's box grows by itself: measuring it by hand on each key shrank it to one line for a moment, which pulled
    the conversation's scroll up (18 Oct). */
@@ -648,16 +485,6 @@ button.runs:hover { background: var(--bg-icon-hover); color: var(--text-1); }
 .runs.model-chip { padding: 0 8px; }
 .runs.model-chip.open { background: color-mix(in srgb, var(--text-1) 10%, transparent); color: var(--text-1); }
 .runs.model-chip.open .effort { color: var(--text-3); }
-.model-panel > div { padding: 4px 0 12px; }
-.effort-head { display: flex; align-items: center; justify-content: space-between; height: 32px; margin-top: 4px; padding: 0 12px; border-top: 0.5px solid var(--border-pop); color: var(--text-1); }
-.effort-now { font-size: var(--font-size-xs); color: var(--text-3); }
-.effort-slider { --glide: 0.3s cubic-bezier(0.23, 1, 0.32, 1); position: relative; height: 24px; margin: 0 12px; border-radius: 12px; background: var(--slider); cursor: pointer; touch-action: none; }
-.effort-slider > span { position: absolute; pointer-events: none; }
-.effort-fill { top: 0; bottom: 0; left: 0; width: calc(24px + var(--at) * (100% - 24px)); border-radius: 12px; background: var(--slider-on); transition: width var(--glide); }
-.effort-stop { top: 10px; left: calc(10px + var(--at) * (100% - 24px)); width: 4px; height: 4px; border-radius: 50%; background: var(--text-4); }
-.effort-stop.on { background: var(--text-3); }
-.effort-knob { top: 2px; left: calc(2px + var(--at) * (100% - 24px)); width: 20px; height: 20px; border-radius: 50%; background: var(--slider-knob); box-shadow: var(--shadow-knob); transition: left var(--glide); }
-@media (prefers-reduced-motion: reduce) { .effort-fill, .effort-knob { transition: none; } }
 /* The context beside Manual (Dock.tsx, Used), and the live profile's numbers in the window's bar (frame/StatusBar.tsx):
    each a ring and its number after its word, in the chip's grey, the word a step quieter, named on hover. */
 .used { display: flex; flex: none; align-items: center; gap: 2px; }
@@ -666,15 +493,7 @@ button.runs:hover { background: var(--bg-icon-hover); color: var(--text-1); }
 .used .word { margin-right: 2px; color: var(--text-4); }
 button.used { height: auto; padding: 0; border: 0; border-radius: var(--radius-control); background: none; font: inherit; }
 .used.open > span { background: var(--bg-icon-hover); color: var(--text-1); }
-.context-head { display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 12px; }
 .context-name { font-weight: var(--weight-medium); color: var(--text-1); }
-.context-total, .context-tokens { font-size: var(--font-size-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
-.context-bar { display: flex; gap: 1.5px; height: 6px; margin: 0 12px 12px; overflow: hidden; border-radius: 3px; background: var(--bg-hover); }
-.context-bar > span { flex: none; min-width: 1.5px; background: var(--text-5); }
-.context-bar > span.lit { background: var(--text-1); }
-.context-bar > .context-buffer { margin-left: auto; background: var(--border-2); }
-.context-legend { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 4px; }
-.context-usage { display: none; }
 /* Linear's Workbench Chat and Code toggle, measured on linear.app on 12 Dec in dark and light: round 24px tabs 3px
    apart on no tray, the current one a raised pill with a ring and Linear's panel shadow, 14px icons. desk keeps them
    icons only, with the name in the tooltip. */
@@ -755,23 +574,10 @@ button.used { height: auto; padding: 0; border: 0; border-radius: var(--radius-c
 .half-btn > svg { width: 16px; height: 16px; }
 .half-btn.on { background: var(--bg-active); color: var(--text-1); }
 
-/* A chat's task list, as claude.ai draws a Claude Code session's plan (issues/Progress.tsx), its sizes read from
-   claude.ai's bundle but its text at desk's 13px, since claude.ai's 14px looked out of place: a row a step, its mark in a column of its own, the step in front brightest and the
-   rest a step down, as are the marks of the steps done and not started. */
-.progress-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; font: var(--weight-regular) var(--font-size-sm)/20px var(--font); }
-.progress-step { display: flex; align-items: flex-start; gap: 8px; color: var(--text-3); }
-.progress-step[data-front] { color: var(--text-1); }
-.progress-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 16px; height: 20px; color: var(--text-3); }
-.progress-step[data-state=running] .progress-icon { color: inherit; }
-.progress-words { min-width: 0; overflow-wrap: anywhere; }
-/* claude.ai's spinner: a faint track and an arc fading in along it, cut to a ring by the mask */
-.progress-spin { position: relative; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text-1) 8%, transparent); }
-.progress-spin::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(transparent 40%, var(--text-4));
-                        mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), currentColor calc(100% - 1px)); animation: thumb-spin 1.6s linear infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   .dock, .panel { transition: none; }
-  .session-view, .convo > *, .ask, .running-dot, .spark, .progress-spin::after { animation: none; }
+  .session-view, .convo > *, .ask, .running-dot, .spark { animation: none; }
 }
 /* Inline code, in a message and in the composer alike: one fill (--code-bg), a shade off what is around it, no edge,
    and 2px of room either side, so that a letter right after it does not touch its box. */

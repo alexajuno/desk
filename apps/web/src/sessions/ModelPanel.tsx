@@ -4,7 +4,8 @@ import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { keyOf } from "../lib/keys";
 import { closeMenu, MenuList, MenuName, MenuRow, menuTick, openMenu, toggled } from "../ui/menu";
-import { color } from "../ui/tokens.stylex";
+import { media } from "../ui/media.stylex";
+import { color, shadow, space, type } from "../ui/tokens.stylex";
 import { toast } from "../ui/toast";
 import type { LiveSession } from "./live";
 import { EFFORTS, effortName, loadModels, modelList, refreshModels, savedEffort, type Model, type Runs } from "./models";
@@ -82,7 +83,7 @@ const Panel = observer(function Panel({ s }: { s: LiveSession }) {
   }, []);
 
   return (
-    <div onMouseDown={(e) => e.preventDefault()}>
+    <div {...stylex.props(styles.panel)} onMouseDown={(e) => e.preventDefault()}>
       <MenuList role="radiogroup" aria-label="Model" onMouseMove={() => setLit(-1)}>
         {models.map((m, i) => (
           <MenuRow key={m.value} role="radio" aria-checked={i === now} on={i === lit} xstyle={styles.model}
@@ -92,7 +93,7 @@ const Panel = observer(function Panel({ s }: { s: LiveSession }) {
           </MenuRow>
         ))}
       </MenuList>
-      <div className="effort-head"><span>Effort</span><span className="effort-now">{efforts.length ? effortName(effort) : "None"}</span></div>
+      <div {...stylex.props(styles.head)}><span>Effort</span><span {...stylex.props(styles.now)}>{efforts.length ? effortName(effort) : "None"}</span></div>
       <Slider efforts={efforts} effort={effort} onSet={(to) => void pickEffort(s, to)} />
     </div>
   );
@@ -107,7 +108,7 @@ function Slider({ efforts, effort, onSet }: { efforts: string[]; effort: string;
   const held = (e: PointerEvent<HTMLDivElement>) => e.currentTarget.hasPointerCapture(e.pointerId);
   const along = (i: number) => ({ "--at": last > 0 ? i / last : 0 }) as CSSProperties;
   return (
-    <div className="effort-slider" role="slider" tabIndex={-1} aria-label="Effort" aria-disabled={last < 0} aria-valuemin={0} aria-valuemax={Math.max(0, last)}
+    <div {...stylex.props(styles.slider)} role="slider" tabIndex={-1} aria-label="Effort" aria-disabled={last < 0} aria-valuemin={0} aria-valuemax={Math.max(0, last)}
       aria-valuenow={Math.max(0, at)} aria-valuetext={efforts.length ? effortName(effort) : "None"} style={along(at)}
       onPointerDown={(e) => {
         if (e.button !== 0 || last < 0) return;
@@ -121,13 +122,73 @@ function Slider({ efforts, effort, onSet }: { efforts: string[]; effort: string;
         slideTo(null);
       }}
       onPointerCancel={() => slideTo(null)}>
-      {at >= 0 && <span className="effort-fill" />}
-      {efforts.map((value, i) => <span key={value} className={i <= at ? "effort-stop on" : "effort-stop"} style={along(i)} />)}
-      {at >= 0 && <span className="effort-knob" />}
+      {at >= 0 && <span {...stylex.props(styles.mark, styles.fill)} />}
+      {efforts.map((value, i) => <span key={value} {...stylex.props(styles.mark, styles.stop, i <= at && styles.stopOn)} style={along(i)} />)}
+      {at >= 0 && <span {...stylex.props(styles.mark, styles.knob)} />}
     </div>
   );
 }
 
+const GLIDE = "cubic-bezier(0.23, 1, 0.32, 1)";
+
 const styles = stylex.create({
   model: { backgroundColor: { default: null, ":hover": color["--bg-pop-on"] } },
+  panel: { paddingTop: space["--space-4"], paddingInline: 0, paddingBottom: space["--space-12"] },
+  head: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    height: 32,
+    marginTop: space["--space-4"],
+    paddingBlock: 0,
+    paddingInline: space["--space-12"],
+    borderTopWidth: "0.5px",
+    borderTopStyle: "solid",
+    borderTopColor: color["--border-pop"],
+    color: color["--text-1"],
+  },
+  now: { fontSize: type["--font-size-xs"], color: color["--text-3"] },
+  slider: {
+    position: "relative",
+    height: 24,
+    marginBlock: 0,
+    marginInline: space["--space-12"],
+    borderRadius: 12,
+    backgroundColor: color["--slider"],
+    cursor: "pointer",
+    touchAction: "none",
+  },
+  mark: { position: "absolute", pointerEvents: "none" },
+  fill: {
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: "calc(24px + var(--at) * (100% - 24px))",
+    borderRadius: 12,
+    backgroundColor: color["--slider-on"],
+    transitionProperty: { default: "width", [media.still]: "none" },
+    transitionDuration: { default: "0.3s", [media.still]: "0s" },
+    transitionTimingFunction: { default: GLIDE, [media.still]: "ease" },
+  },
+  stop: {
+    top: 10,
+    left: "calc(10px + var(--at) * (100% - 24px))",
+    width: 4,
+    height: 4,
+    borderRadius: "50%",
+    backgroundColor: color["--text-4"],
+  },
+  stopOn: { backgroundColor: color["--text-3"] },
+  knob: {
+    top: 2,
+    left: "calc(2px + var(--at) * (100% - 24px))",
+    width: 20,
+    height: 20,
+    borderRadius: "50%",
+    backgroundColor: color["--slider-knob"],
+    boxShadow: shadow["--shadow-knob"],
+    transitionProperty: { default: "left", [media.still]: "none" },
+    transitionDuration: { default: "0.3s", [media.still]: "0s" },
+    transitionTimingFunction: { default: GLIDE, [media.still]: "ease" },
+  },
 });

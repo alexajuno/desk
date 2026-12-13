@@ -360,7 +360,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
             <Composer s={s} mates={teams ? mates : null} steps={planOn ? steps : []} live={s.working || Boolean(mates?.working)} />
           </div>
         </div>
-        {nav === "rail" && <ChatRail view={scroller} marks={marks} />}
+        {nav === "rail" && <ChatRail view={scroller} marks={marks} covered={Boolean(tab)} />}
       </div>
       {tab && <Half tab={tab} session={id} taken={s.results.size} here={here} />}
     </div>

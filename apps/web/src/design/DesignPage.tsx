@@ -30,6 +30,16 @@ import {
 import { color, motion, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
 import { ViewButton } from "../ui/ViewButton";
 import { ViewDot } from "../ui/ViewDot";
+import { CardRow } from "../ui/CardRow";
+import { CountPill } from "../ui/CountPill";
+import { FloatPill } from "../ui/FloatPill";
+import { FoldButton } from "../ui/FoldButton";
+import { LineButton } from "../ui/LineButton";
+import { RailMark } from "../ui/RailMark";
+import { SmallField } from "../ui/SmallField";
+import { StripPart } from "../ui/StripPart";
+import { VoiceButton } from "../ui/VoiceButton";
+import { WorkDot } from "../ui/WorkDot";
 
 const MENU: MenuItem[] = [
   { group: 0, heading: "Status", icon: <StateIcon state="backlog" />, label: "Backlog", hint: 1, current: true },
@@ -243,6 +253,41 @@ export const DesignPage = observer(function DesignPage() {
               <Asset name="ViewDot inline"><span>Jump to latest<ViewDot inline /></span></Asset>
             </div>
           </Section>
+          <Section title="Chat parts">
+            <div {...stylex.props(s.row)}>
+              <FloatPill aria-label="Your messages" icon={GLYPH.messages} />
+              <span {...stylex.props(s.row, s.rail)}>
+                <RailMark label="Read" state="read" />
+                <RailMark label="Being read" state="on" />
+                <RailMark label="Ahead" state="ahead" />
+              </span>
+              <Asset name="WorkDot"><WorkDot working /></Asset>
+              <Asset name="idle"><WorkDot working={false} /></Asset>
+            </div>
+            <div {...stylex.props(s.row)}>
+              <StripPart wide>3/5 tasks</StripPart>
+              <StripPart after on>2 working</StripPart>
+              <StripPart after>1 running</StripPart>
+              <FoldButton open={false} caret={CARET}>2 earlier messages</FoldButton>
+              <FoldButton open caret={CARET}>Fold the earlier messages</FoldButton>
+            </div>
+            <div {...stylex.props(s.row)}>
+              <CountPill count={2}>Submit review</CountPill>
+              <SmallField placeholder="Reply…" aria-label="Reply" />
+            </div>
+            <div {...stylex.props(s.row)}>
+              <LineButton icon={GLYPH.check} quote="The words of the thread's first comment">Resolved by Claude · fixed in step 2</LineButton>
+            </div>
+            <div {...stylex.props(s.row, s.cardBox)}>
+              <CardRow>Overall words of a review</CardRow>
+              <CardRow divided onClick={() => {}}>A comment on its lines, a row that opens its thread</CardRow>
+            </div>
+            <div {...stylex.props(s.row)}>
+              <VoiceButton kind="mic" icon={VOICE.mic} title="Mute" />
+              <VoiceButton kind="mic" muted icon={VOICE.micOff} title="Unmute" />
+              <VoiceButton kind="end" icon={VOICE.close} title="End voice mode" />
+            </div>
+          </Section>
           <Section title="Bar">
             <Bar crumb={<BarTitle>Issues</BarTitle>} tools={<IconButton type="button" round label="Display options" icon={GLYPH.pencil} />} />
             <Bar crumb={<BarTitle page>Settings</BarTitle>} />
@@ -294,6 +339,8 @@ function ToggleDemo() {
 }
 
 const HUES: Hue[] = [0, 1, 2, 3, 4, 5, 6, 7];
+
+const CARET = <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M3 1.5l4 3.5-4 3.5z" /></svg>;
 
 const ROWS: [string, { focus?: boolean; selected?: boolean; context?: boolean; nested?: boolean; sub?: boolean }][] = [
   ["Row", {}], ["focus", { focus: true }], ["selected", { selected: true }], ["context", { context: true }], ["nested", { nested: true }], ["sub", { sub: true }],
@@ -375,6 +422,17 @@ const s = stylex.create({
   wide: { width: "100%", maxWidth: "100%" },
   props: { width: 272, paddingInline: space["--space-8"] },
   fold: { marginLeft: space["--space-24"], fontSize: type["--font-size-xl"], fontWeight: type["--weight-semibold"], color: color["--text-1"] },
+  rail: { flexDirection: "column", gap: 0, alignItems: "flex-end", "--pitch": "8px" },
+  cardBox: {
+    display: "block",
+    width: 360,
+    overflow: "hidden",
+    borderWidth: "0.5px",
+    borderStyle: "solid",
+    borderColor: color["--border-2"],
+    borderRadius: radius["--radius-card"],
+    backgroundColor: color["--bg-raised"],
+  },
 });
 
 const dyn = stylex.create({

@@ -32,16 +32,13 @@
   .tabs .count { position: absolute; top: 5px; left: calc(50% + 6px); box-sizing: border-box; min-width: 16px; height: 16px; padding: 0 4px;
                  border-radius: var(--radius-pill); background: var(--accent); font: var(--weight-medium) 10px/16px var(--font); color: var(--on-accent); }
 
-  .context-usage { display: block; margin-top: 4px !important; border-top: 0.5px solid var(--border-pop); }
-
   .corner { left: 8px; right: 8px; bottom: calc(var(--floor) + 8px); display: flex; justify-content: center; pointer-events: none; }
   .corner > * { pointer-events: auto; }
   .dock-pill { max-width: 100%; box-shadow: var(--shadow-pop); }
   .corner .dock-pill .dock-pill-x { opacity: 1; } /* no mouse to show it */
 
   .composer { width: calc(100% - 16px); margin-bottom: 8px; }
-  .mate-model, .mate-stop > span, .strip-title, .strip-word { display: none; }
-  .strip-total { display: inline; }
+  .mate-model, .mate-stop > span { display: none; }
   /* A new chat's folder shows its end, where folders differ, as "…/projects/desk". */
   .start-in > span { direction: rtl; }
 

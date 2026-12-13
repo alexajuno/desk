@@ -6,13 +6,17 @@
 // compaction is a gap on the rail and a line in the list: Claude knows what came before it only from its summary. The
 // picks, with their mockups, are on the issue "Jump back to my earlier messages in a long chat".
 import * as stylex from "@stylexjs/stylex";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { cloneElement, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { VirtuosoHandle } from "react-virtuoso";
+import { FloatPill } from "../ui/FloatPill";
 import { GLYPH } from "../ui/icons";
 import { media } from "../ui/media.stylex";
 import { MenuBox, MenuList, MenuRow } from "../ui/menu";
-import { color, shadow, space, type } from "../ui/tokens.stylex";
+import { RailMark } from "../ui/RailMark";
+import { cls, join, sx } from "../ui/sx";
+import { TextField } from "../ui/TextField";
+import { color, motion, radius, shadow, space, type } from "../ui/tokens.stylex";
 import type { Item } from "./live";
 import { sent, whole } from "./time";
 
@@ -144,7 +148,7 @@ function useReading(view: RefObject<HTMLElement | null>, marks: Mark[]): string 
 // rail shows the stretch around the message being read, and fades where it is cut.
 const PITCH = 8, TIGHT = 4;
 
-export function ChatRail({ view, marks }: { view: RefObject<HTMLDivElement | null>; marks: Mark[] }) {
+export function ChatRail({ view, marks, covered }: { view: RefObject<HTMLDivElement | null>; marks: Mark[]; covered: boolean }) {
   const at = useReading(view, marks);
   const [open, setOpen] = useState(false);
   const shut = useRef(0);
@@ -171,16 +175,15 @@ export function ChatRail({ view, marks }: { view: RefObject<HTMLDivElement | nul
   const from = marks.length <= fit ? 0 : Math.min(Math.max(0, now - Math.floor(fit / 2)), marks.length - fit);
   const shown = marks.slice(from, from + fit);
   const pitch = Math.max(TIGHT, Math.min(PITCH, room / marks.length));
-  const cut = `${from > 0 ? " cut-top" : ""}${from + fit < marks.length ? " cut-bottom" : ""}`;
+  const cutTop = from > 0, cutBottom = from + fit < marks.length;
   const go = (key: string) => { setOpen(false); jumpTo(view.current!, key); };
   return (
-    <div className="chat-nav" style={{ right: gutter }} onMouseEnter={() => hold(true)} onMouseLeave={() => hold(false)}>
+    <div {...stylex.props(s.nav, covered && s.covered)} style={{ right: gutter }} onMouseEnter={() => hold(true)} onMouseLeave={() => hold(false)}>
       {open && <NavList marks={marks} at={at} go={go} />}
-      <div className={`chat-rail${cut}`} style={{ "--pitch": `${pitch}px` } as CSSProperties}>
+      <div {...stylex.props(s.rail, cutTop && cutBottom ? s.cutBoth : cutTop ? s.cutTop : cutBottom && s.cutBottom)} style={{ "--pitch": `${pitch}px` } as CSSProperties}>
         {shown.map((m) => m.compact
-          ? <span key={m.key} className="chat-rail-gap" />
-          : <button key={m.key} type="button" aria-label={m.text} onClick={() => go(m.key)}
-            className={`chat-rail-bar${m.key === at ? " on" : marks.indexOf(m) < now ? " read" : ""}`} />)}
+          ? <span key={m.key} {...stylex.props(s.gap)} />
+          : <RailMark key={m.key} label={m.text} onClick={() => go(m.key)} state={m.key === at ? "on" : marks.indexOf(m) < now ? "read" : "ahead"} />)}
       </div>
     </div>
   );
@@ -191,27 +194,27 @@ function NavList({ marks, at, go }: { marks: Mark[]; at: string | null; go: (key
   const list = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => { list.current?.querySelector(".on")?.scrollIntoView({ block: "center" }); }, []);
   return (
-    <MenuBox className="chat-nav-list" xstyle={styles.box}>
-      <div className="chat-nav-list-head">
+    <MenuBox xstyle={s.box}>
+      <div {...stylex.props(s.listHead)}>
         Your messages
-        <span className="keys"><kbd>{"{"}</kbd> <kbd>{"}"}</kbd> previous, next</span>
+        <span {...stylex.props(s.keys)}><kbd>{"{"}</kbd> <kbd>{"}"}</kbd> previous, next</span>
       </div>
-      <MenuList ref={list} xstyle={styles.list}>{marks.map((m) => <Row key={m.key} m={m} on={m.key === at} go={go} menu />)}</MenuList>
+      <MenuList ref={list} xstyle={s.list}>{marks.map((m) => <Row key={m.key} m={m} on={m.key === at} go={go} menu />)}</MenuList>
     </MenuBox>
   );
 }
 
 function Row({ m, on, go, menu = false }: { m: Mark; on: boolean; go: (key: string) => void; menu?: boolean }) {
   const compacted = <>Compacted{m.at ? ` · ${sent(m.at)}` : ""}</>;
-  if (m.compact) return menu ? <MenuRow className="chat-nav-compact" xstyle={styles.compact}>{compacted}</MenuRow> : <li className="chat-nav-compact">{compacted}</li>;
+  if (m.compact) return menu ? <MenuRow xstyle={[s.compact, s.ruled]}>{compacted}</MenuRow> : <li {...stylex.props(s.sheetRow, s.compact, s.sheetCompact, s.ruled)}>{compacted}</li>;
   const line = (
     <>
-      <span className="chat-nav-text">{m.text}</span>
-      {m.at ? <time className="chat-nav-when" title={whole(m.at)}>{sent(m.at)}</time> : null}
+      <span {...stylex.props(s.text, on && s.textOn, !menu && s.sheetText)}>{m.text}</span>
+      {m.at ? <time {...stylex.props(s.when, !menu && s.sheetWhen)} title={whole(m.at)}>{sent(m.at)}</time> : null}
     </>
   );
-  if (menu) return <MenuRow className={on ? "on" : undefined} on={on} xstyle={[styles.row, !on && styles.hover]} onClick={() => go(m.key)}>{line}</MenuRow>;
-  return <li className={on ? "on" : undefined} onClick={() => go(m.key)}>{line}</li>;
+  if (menu) return <MenuRow className={on ? "on" : undefined} on={on} xstyle={[s.row, !on && s.hover]} onClick={() => go(m.key)}>{line}</MenuRow>;
+  return <li {...sx(on && "on", s.sheetRow, on && s.sheetOn)} onClick={() => go(m.key)}>{line}</li>;
 }
 
 // On a phone: a button above the composer, beside Jump to latest, that opens your messages.
@@ -220,7 +223,7 @@ export function NavPill({ view, marks }: { view: RefObject<HTMLDivElement | null
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="chat-nav-pill" type="button" aria-label="Your messages" onClick={() => setOpen(true)}>{GLYPH.messages}</button>
+      <FloatPill className="chat-nav-pill" xstyle={s.pill} aria-label="Your messages" onClick={() => setOpen(true)} icon={GLYPH.messages} />
       {open && createPortal(<NavSheet marks={marks} at={at} close={() => setOpen(false)} go={(key) => { setOpen(false); jumpTo(view.current!, key); }} />, document.body)}
     </>
   );
@@ -243,34 +246,74 @@ function NavSheet({ marks, at, close, go }: { marks: Mark[]; at: string | null; 
   const shown = words ? marks.filter((m) => !m.compact && m.text.toLowerCase().includes(words)) : marks;
   return (
     <>
-      <div className="chat-nav-overlay" onClick={close} />
-      <div className="chat-nav-sheet" style={drag ? { transform: `translateY(${drag}px)`, transition: "none" } : undefined}>
-        <div className="chat-nav-sheet-top"
+      <div {...stylex.props(s.overlay)} onClick={close} />
+      <div {...stylex.props(s.sheet)} style={drag ? { transform: `translateY(${drag}px)`, transition: "none" } : undefined}>
+        <div {...stylex.props(s.sheetTop)}
           onPointerDown={(e) => { from.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId); }}
           onPointerMove={(e) => { if (from.current !== null) setDrag(Math.max(0, e.clientY - from.current)); }}
           onPointerUp={() => { from.current = null; if (drag > 80) close(); else setDrag(0); }}
           onPointerCancel={() => { from.current = null; setDrag(0); }}>
-          <div className="chat-nav-grab" />
-          <div className="chat-nav-sheet-head">Your messages</div>
+          <div {...stylex.props(s.grab)} />
+          <div {...stylex.props(s.sheetHead)}>Your messages</div>
         </div>
-        <label className="chat-nav-find">
-          {GLYPH.search}
-          <input type="text" placeholder="Find a message" value={find} onChange={(e) => { setFind(e.target.value); list.current?.scrollTo(0, 0); }} />
+        <label {...stylex.props(s.find)}>
+          {cloneElement(GLYPH.search as ReactElement<{ className?: string }>, { className: join("glyph", cls(s.findGlyph)) })}
+          <TextField xstyle={s.findField} placeholder="Find a message" value={find} onChange={(e) => { setFind(e.target.value); list.current?.scrollTo(0, 0); }} />
         </label>
-        <ul ref={list}>
+        <ul ref={list} {...stylex.props(s.sheetList)}>
           {shown.map((m) => <Row key={m.key} m={m} on={m.key === at} go={go} />)}
-          {!shown.length && <li className="chat-nav-none">No message of yours has “{find.trim()}”</li>}
+          {!shown.length && <li {...stylex.props(s.sheetRow, s.none)}>No message of yours has “{find.trim()}”</li>}
         </ul>
       </div>
     </>
   );
 }
 
-const styles = stylex.create({
+const up = stylex.keyframes({ from: { transform: "translateY(100%)" } });
+const fade = stylex.keyframes({ from: { opacity: 0 }, to: { opacity: 1 } });
+
+const s = stylex.create({
+  nav: {
+    position: "absolute",
+    right: 0,
+    top: "50%",
+    zIndex: 3,
+    transform: "translateY(-50%)",
+    display: "flex",
+    alignItems: "center",
+    gap: space["--space-6"],
+  },
+  covered: { display: "none" },
+  rail: { display: "flex", flexDirection: "column", alignItems: "flex-end", paddingBlock: space["--space-6"], paddingInline: space["--space-4"] },
+  cutTop: { maskImage: `linear-gradient(to bottom, transparent, ${color["--text-1"]} 32px)` },
+  cutBottom: { maskImage: `linear-gradient(to top, transparent, ${color["--text-1"]} 32px)` },
+  cutBoth: { maskImage: `linear-gradient(to bottom, transparent, ${color["--text-1"]} 32px, ${color["--text-1"]} calc(100% - 32px), transparent)` },
+  gap: { display: "block", height: "calc(var(--pitch) + 4px)" },
   box: { position: "static", width: 440, paddingBottom: space["--space-4"], boxShadow: shadow["--shadow-pop"] },
+  listHead: {
+    display: "flex",
+    alignItems: "center",
+    gap: space["--space-6"],
+    height: 34,
+    paddingBlock: 0,
+    paddingInline: space["--space-12"],
+    marginBottom: space["--space-4"],
+    borderBottomWidth: "0.5px",
+    borderBottomStyle: "solid",
+    borderBottomColor: color["--border-pop"],
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontWeight: type["--weight-medium"],
+    lineHeight: "normal",
+    color: color["--text-2"],
+  },
+  keys: { marginLeft: "auto", color: color["--text-4"], fontWeight: type["--weight-regular"] },
   list: { maxHeight: "min(60vh, 520px)", overflowY: "auto", scrollbarWidth: "thin", scrollbarColor: "var(--scrollbar) transparent" },
   row: { gap: space["--space-8"], height: { default: 30, [media.phone]: 40 } },
   hover: { backgroundColor: { default: null, ":hover": color["--btn-ghost-hover"] } },
+  text: { flex: 1, minWidth: 0, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", color: color["--text-2"] },
+  textOn: { color: color["--text-1"] },
+  when: { flex: "none", fontFamily: type["--font"], fontSize: type["--font-size-xs"], fontWeight: type["--weight-regular"], lineHeight: "normal", color: color["--text-4"] },
   compact: {
     display: "flex",
     alignItems: "center",
@@ -285,4 +328,83 @@ const styles = stylex.create({
     color: color["--text-4"],
     cursor: "default",
   },
+  ruled: {
+    "::before": { content: "\"\"", flex: 1, borderTopWidth: "0.5px", borderTopStyle: "solid", borderTopColor: color["--border-2"] },
+    "::after": { content: "\"\"", flex: 1, borderTopWidth: "0.5px", borderTopStyle: "solid", borderTopColor: color["--border-2"] },
+  },
+  pill: { position: "absolute", bottom: "calc(100% + 12px)", right: 12, zIndex: 2 },
+  overlay: {
+    position: "fixed",
+    inset: 0,
+    zIndex: 30,
+    backgroundColor: color["--overlay"],
+    animationName: fade,
+    animationDuration: "0.18s",
+    animationTimingFunction: "ease",
+  },
+  sheet: {
+    position: "fixed",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 31,
+    height: "74%",
+    display: "flex",
+    flexDirection: "column",
+    backgroundColor: color["--bg-pop"],
+    borderTopLeftRadius: radius["--radius-bubble"],
+    borderTopRightRadius: radius["--radius-bubble"],
+    borderBottomRightRadius: 0,
+    borderBottomLeftRadius: 0,
+    boxShadow: `0 0 0 0.5px ${color["--border-pop"]}, ${shadow["--shadow-pop"]}`,
+    transitionProperty: "transform",
+    transitionDuration: motion["--duration-move"],
+    transitionTimingFunction: "ease",
+    animationName: up,
+    animationDuration: "0.2s",
+    animationTimingFunction: "ease",
+  },
+  sheetTop: { flex: "none", touchAction: "none" },
+  grab: { width: 36, height: 4, marginTop: 8, marginInline: "auto", marginBottom: 4, borderRadius: 2, backgroundColor: color["--border-3"] },
+  sheetHead: {
+    display: "flex",
+    alignItems: "center",
+    gap: space["--space-6"],
+    height: 36,
+    paddingBlock: 0,
+    paddingInline: space["--space-16"],
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-sm"],
+    fontWeight: type["--weight-medium"],
+    lineHeight: "normal",
+    color: color["--text-1"],
+  },
+  find: { flex: "none", position: "relative", marginTop: 4, marginInline: 12, marginBottom: 8 },
+  findGlyph: { position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: color["--text-3"], pointerEvents: "none" },
+  findField: { height: 36, paddingLeft: 32, fontSize: type["--font-size-md"] },
+  sheetList: {
+    flex: 1,
+    minHeight: 0,
+    overflowY: "auto",
+    listStyle: "none",
+    margin: 0,
+    paddingTop: 0,
+    paddingInline: space["--space-6"],
+    paddingBottom: "calc(8px + env(safe-area-inset-bottom))",
+  },
+  sheetRow: { display: "grid", paddingBlock: 9, paddingInline: space["--space-10"], borderRadius: radius["--radius-field"] },
+  sheetOn: { backgroundColor: color["--bg-pop-on"] },
+  sheetCompact: { height: 24 },
+  sheetText: {
+    whiteSpace: "normal",
+    display: "-webkit-box",
+    WebkitLineClamp: 2,
+    WebkitBoxOrient: "vertical",
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-md"],
+    fontWeight: type["--weight-regular"],
+    lineHeight: "20px",
+  },
+  sheetWhen: { lineHeight: "18px" },
+  none: { display: "block", color: color["--text-3"], fontSize: type["--font-size-sm"] },
 });

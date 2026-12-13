@@ -2,6 +2,7 @@
 // "Comments stay on their diff lines, as GitHub's threads", whose four mockups, 16 Nov, these follow): a comment waits on
 // its lines, Pending, until Submit review sends all of them to the session as one message; the session's answers come
 // under them; a resolved thread folds into one line, and opens again with a click.
+import * as stylex from "@stylexjs/stylex";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState } from "react";
@@ -11,7 +12,11 @@ import { GLYPH } from "../ui/icons";
 import { toast } from "../ui/toast";
 import { live } from "./live";
 import { Button } from "../ui/Button";
+import { CountPill } from "../ui/CountPill";
 import { IconButton } from "../ui/IconButton";
+import { LineButton } from "../ui/LineButton";
+import { SmallField } from "../ui/SmallField";
+import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
 
 // When it was written, as the Inbox writes it: now, 5m, 13h, 3d, 2w.
 function ago(at: number): string {
@@ -74,22 +79,20 @@ export const ThreadRow = observer(function ThreadRow({ t }: { t: DiffThread }) {
   if (t.resolved != null && !unfolded.has(t.id)) {
     const first = comments[0]?.body ?? "";
     return (
-      <tr className="diff-thread" data-thread={t.id}>
-        <td colSpan={2}>
-          <button type="button" className="thread-resolved" onClick={() => runInAction(() => unfolded.add(t.id))}>
-            {GLYPH.check}
-            <span>Resolved by {t.resolved_by === "claude" ? "Claude" : "you"}{t.fixed_in ? ` · fixed in step ${t.fixed_in}` : ""}</span>
-            <span className="thread-resolved-quote">{first}</span>
-          </button>
+      <tr data-thread={t.id}>
+        <td colSpan={2} {...stylex.props(s.cell)}>
+          <LineButton className="thread-resolved" onClick={() => runInAction(() => unfolded.add(t.id))} icon={GLYPH.check} quote={first}>
+            Resolved by {t.resolved_by === "claude" ? "Claude" : "you"}{t.fixed_in ? ` · fixed in step ${t.fixed_in}` : ""}
+          </LineButton>
         </td>
       </tr>
     );
   }
   return (
-    <tr className="diff-thread" data-thread={t.id}>
-      <td colSpan={2}>
-        <div className="thread-card">
-          {comments.map((c) => <CommentItem key={c.id} c={c} />)}
+    <tr data-thread={t.id}>
+      <td colSpan={2} {...stylex.props(s.cell)}>
+        <div {...stylex.props(s.card)}>
+          {comments.map((c, n) => <CommentItem key={c.id} c={c} divided={n > 0} />)}
           {sent && <ThreadFoot t={t} />}
         </div>
       </td>
@@ -97,22 +100,22 @@ export const ThreadRow = observer(function ThreadRow({ t }: { t: DiffThread }) {
   );
 });
 
-const CommentItem = observer(function CommentItem({ c }: { c: DiffComment }) {
+const CommentItem = observer(function CommentItem({ c, divided }: { c: DiffComment; divided: boolean }) {
   const pending = c.sent == null;
   return (
-    <div className="thread-comment">
-      <span className={`thread-av thread-av-${c.author}`}>{c.author === "claude" ? "C" : "Y"}</span>
-      <div className="thread-comment-body">
-        <div className="thread-who">
+    <div {...stylex.props(s.comment, divided && s.divided)}>
+      <span {...stylex.props(s.av, c.author === "claude" && s.avClaude)}>{c.author === "claude" ? "C" : "Y"}</span>
+      <div {...stylex.props(s.body)}>
+        <div {...stylex.props(s.who)}>
           {c.author === "claude" ? "Claude" : "You"}
-          <span className="thread-when">{ago(c.at)}</span>
-          {pending && <span className="thread-pending">Pending</span>}
+          <span {...stylex.props(s.when)}>{ago(c.at)}</span>
+          {pending && <span {...stylex.props(s.pending)}>Pending</span>}
           {pending && (
-            <IconButton size="xs" round type="button" className="thread-drop" label="Drop this comment"
+            <IconButton size="xs" round type="button" xstyle={s.drop} label="Drop this comment"
               onClick={() => void ask(`/api/page/comments/${c.id}`, {}, "DELETE")} icon={GLYPH.close} />
           )}
         </div>
-        <div className="thread-text">{c.body}</div>
+        <div {...stylex.props(s.text)}>{c.body}</div>
       </div>
     </div>
   );
@@ -130,17 +133,17 @@ const ThreadFoot = observer(function ThreadFoot({ t }: { t: DiffThread }) {
   }
   const resolved = t.resolved != null;
   return (
-    <div className="thread-foot">
-      <input className="thread-reply" placeholder="Reply…" value={text} onChange={(e) => setText(e.target.value)}
+    <div {...stylex.props(s.foot)}>
+      <SmallField placeholder="Reply…" value={text} onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void reply(); }
           else if (e.key === "Escape") { e.stopPropagation(); (e.target as HTMLElement).blur(); }
         }} />
-      <button type="button"
+      <Button type="button"
         onClick={() => {
           runInAction(() => unfolded.delete(t.id));
           void ask(`/api/page/threads/${t.id}/resolve`, { on: !resolved });
-        }}>{resolved ? "Reopen" : "Resolve"}</button>
+        }}>{resolved ? "Reopen" : "Resolve"}</Button>
     </div>
   );
 });
@@ -152,12 +155,8 @@ export const ReviewBar = observer(function ReviewBar({ session }: { session: str
   const [boxed, setBoxed] = useState(false);
   return (
     <>
-      {open > 0 && <span className="changes-open-threads" title="Threads not resolved yet">{open} open</span>}
-      {pending.length > 0 && (
-        <button type="button" className="review-submit" onClick={() => setBoxed(!boxed)}>
-          <span className="review-count">{pending.length}</span>Submit review
-        </button>
-      )}
+      {open > 0 && <span {...stylex.props(s.open)} title="Threads not resolved yet">{open} open</span>}
+      {pending.length > 0 && <CountPill count={pending.length} onClick={() => setBoxed(!boxed)}>Submit review</CountPill>}
       {boxed && pending.length > 0 && <ReviewBox session={session} pending={pending} close={() => setBoxed(false)} />}
     </>
   );
@@ -177,24 +176,174 @@ const ReviewBox = observer(function ReviewBox({ session, pending, close }: { ses
     if (await toSession(session, r.message)) toast(`Review sent: ${r.sent} comment${r.sent === 1 ? "" : "s"}`);
   }
   return (
-    <div className="review-box" onKeyDown={(e) => {
+    <div {...stylex.props(s.box)} onKeyDown={(e) => {
       if (e.key === "Escape") { e.stopPropagation(); close(); }
       else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void submit(); }
     }}>
-      <div className="review-box-title">Submit review</div>
-      <textarea ref={box} rows={3} placeholder="Overall words, optional" value={text} onChange={(e) => setText(e.target.value)} />
-      <div className="review-box-list">
+      <div {...stylex.props(s.title)}>Submit review</div>
+      <textarea ref={box} rows={3} placeholder="Overall words, optional" value={text} onChange={(e) => setText(e.target.value)} {...stylex.props(s.words)} />
+      <div {...stylex.props(s.list)}>
         {pending.map((c) => {
           const t = issues.diffThreads.get(c.thread);
-          return <div key={c.id}><span>{t ? `${t.path.slice(t.path.lastIndexOf("/") + 1)}:${t.start_line === t.line ? t.line : `${t.start_line}-${t.line}`}` : ""}</span> {c.body}</div>;
+          return <div key={c.id} {...stylex.props(s.line)}><span {...stylex.props(s.where)}>{t ? `${t.path.slice(t.path.lastIndexOf("/") + 1)}:${t.start_line === t.line ? t.line : `${t.start_line}-${t.line}`}` : ""}</span> {c.body}</div>;
         })}
       </div>
-      <div className="review-box-foot">
-        <button type="button" onClick={close}>Cancel</button>
+      <div {...stylex.props(s.boxFoot)}>
+        <Button type="button" onClick={close}>Cancel</Button>
         <Button type="button" variant="primary" disabled={going} onClick={() => void submit()}>
-          Send to Claude <span className="thread-key">Ctrl Enter</span>
+          Send to Claude <span {...stylex.props(s.key)}>Ctrl Enter</span>
         </Button>
       </div>
     </div>
   );
+});
+
+const s = stylex.create({
+  cell: {
+    paddingTop: space["--space-6"],
+    paddingRight: space["--space-12"],
+    paddingBottom: space["--space-8"],
+    paddingLeft: 48,
+    verticalAlign: "top",
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-sm"],
+    fontWeight: type["--weight-regular"],
+    lineHeight: "19px",
+    fontVariantLigatures: "normal",
+  },
+  card: {
+    borderWidth: "0.5px",
+    borderStyle: "solid",
+    borderColor: color["--border-2"],
+    borderRadius: radius["--radius-field"],
+    backgroundColor: color["--bg-raised"],
+    overflow: "hidden",
+  },
+  comment: { display: "flex", gap: space["--space-10"], paddingBlock: space["--space-10"], paddingInline: space["--space-12"] },
+  divided: { borderTopWidth: "0.5px", borderTopStyle: "solid", borderTopColor: color["--border-1"] },
+  av: {
+    flex: "none",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    width: 20,
+    height: 20,
+    borderRadius: "50%",
+    fontFamily: type["--font"],
+    fontSize: 10,
+    fontWeight: type["--weight-semibold"],
+    lineHeight: "20px",
+    textAlign: "center",
+    backgroundColor: color["--accent"],
+    color: color["--on-accent"],
+  },
+  avClaude: { backgroundColor: color["--bg-active"], color: color["--text-1"] },
+  body: { flex: 1, minWidth: 0 },
+  who: {
+    display: "flex",
+    alignItems: "center",
+    gap: space["--space-6"],
+    height: 18,
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontWeight: type["--weight-medium"],
+    lineHeight: "normal",
+    color: color["--text-1"],
+  },
+  when: { fontWeight: type["--weight-regular"], color: color["--text-4"] },
+  pending: {
+    display: "inline-flex",
+    alignItems: "center",
+    height: 18,
+    paddingBlock: 0,
+    paddingInline: space["--space-6"],
+    borderRadius: radius["--radius-pill"],
+    fontFamily: type["--font"],
+    fontSize: 11,
+    fontWeight: type["--weight-medium"],
+    lineHeight: "normal",
+    color: color["--warning"],
+    boxShadow: `0 0 0 0.5px ${color["--border-3"]}`,
+  },
+  drop: { marginLeft: "auto" },
+  text: {
+    marginTop: 2,
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-md"],
+    fontWeight: type["--weight-regular"],
+    lineHeight: "22px",
+    color: color["--text-1"],
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+  },
+  foot: {
+    display: "flex",
+    alignItems: "center",
+    gap: space["--space-8"],
+    paddingBlock: space["--space-8"],
+    paddingInline: space["--space-12"],
+    borderTopWidth: "0.5px",
+    borderTopStyle: "solid",
+    borderTopColor: color["--border-1"],
+  },
+  open: { whiteSpace: "nowrap" },
+  box: {
+    position: "absolute",
+    top: 40,
+    right: 20,
+    zIndex: 5,
+    width: 360,
+    display: "flex",
+    flexDirection: "column",
+    gap: space["--space-10"],
+    padding: space["--space-12"],
+    borderWidth: "0.5px",
+    borderStyle: "solid",
+    borderColor: color["--border-pop"],
+    borderRadius: radius["--radius-card"],
+    backgroundColor: color["--bg-pop"],
+    boxShadow: shadow["--shadow-pop"],
+  },
+  title: {
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-sm"],
+    fontWeight: type["--weight-medium"],
+    lineHeight: "normal",
+    color: color["--text-1"],
+  },
+  words: {
+    width: "100%",
+    boxSizing: "border-box",
+    paddingBlock: space["--space-8"],
+    paddingInline: space["--space-10"],
+    borderWidth: "0.5px",
+    borderStyle: "solid",
+    borderColor: color["--border-3"],
+    borderRadius: radius["--radius-control"],
+    resize: "none",
+    backgroundColor: color["--bg-panel"],
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-sm"],
+    fontWeight: type["--weight-regular"],
+    lineHeight: "19px",
+    color: color["--text-1"],
+    outline: "none",
+    "::placeholder": { color: color["--text-4"] },
+  },
+  list: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space["--space-2"],
+    maxHeight: 160,
+    overflowY: "auto",
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontWeight: type["--weight-regular"],
+    lineHeight: "18px",
+    color: color["--text-3"],
+  },
+  line: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  where: { fontFamily: type["--mono"], fontSize: 11.5, fontWeight: 400, lineHeight: "normal", color: color["--text-2"] },
+  boxFoot: { display: "flex", justifyContent: "flex-end", gap: space["--space-8"] },
+  key: { fontWeight: type["--weight-regular"], opacity: 0.6 },
 });

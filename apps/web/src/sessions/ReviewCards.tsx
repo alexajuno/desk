@@ -3,9 +3,14 @@
 // comment under where it sits; and the session's answers on threads, the same answers its Changes shows under your
 // comments, as one card where it made the calls: "for now, i want it to be in both" (the user, 16 Nov). A click on a
 // row opens its thread in Changes.
+import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
+import { cloneElement, type ReactElement } from "react";
 import { issues } from "../store/issues";
+import { CardRow } from "../ui/CardRow";
 import { GLYPH } from "../ui/icons";
+import { cls, join } from "../ui/sx";
+import { color, radius, space, type } from "../ui/tokens.stylex";
 import { showThread } from "./Changes";
 import type { Item } from "./live";
 
@@ -44,14 +49,14 @@ const shortWhere = (where: string) => where.slice(where.lastIndexOf("/") + 1);
 export function YourComments({ said, session }: { said: Said; session: string }) {
   const head = said.head ?? (said.items[0].reply ? "Reply on a thread" : "Comment on a diff");
   return (
-    <div className="review-card review-card-yours">
-      <div className="review-card-head">{head.replace(/, \d+ comments?$/, "")}{said.head && <span className="review-card-n">{said.items.length} comment{said.items.length === 1 ? "" : "s"}</span>}</div>
-      {said.overall && <div className="review-card-row">{said.overall}</div>}
-      {said.items.map((it) => (
-        <button key={it.thread + it.body} type="button" className="review-card-row" onClick={() => showThread(session, it.place, it.thread)}>
-          <span className="review-card-at">{shortWhere(it.where)}</span>
+    <div {...stylex.props(s.card)}>
+      <div {...stylex.props(s.head)}>{head.replace(/, \d+ comments?$/, "")}{said.head && <span {...stylex.props(s.n)}>{said.items.length} comment{said.items.length === 1 ? "" : "s"}</span>}</div>
+      {said.overall && <CardRow>{said.overall}</CardRow>}
+      {said.items.map((it, n) => (
+        <CardRow key={it.thread + it.body} divided={n > 0 || Boolean(said.overall)} onClick={() => showThread(session, it.place, it.thread)}>
+          <span {...stylex.props(s.at)}>{shortWhere(it.where)}</span>
           {it.body}
-        </button>
+        </CardRow>
       ))}
     </div>
   );
@@ -68,22 +73,66 @@ export function answeredBy(tool: Item, result: Item | undefined, session: string
 // Claude's side: its answers, each under where it sits, as its Changes shows them; resolved ones say so.
 export const ClaudeAnswers = observer(function ClaudeAnswers({ threads, at, session }: { threads: string[]; at: number | undefined; session: string }) {
   return (
-    <div className="review-card review-card-claude">
-      <div className="review-card-head">Answered on the lines<span className="review-card-n">{threads.length} thread{threads.length === 1 ? "" : "s"}</span></div>
-      {threads.map((id) => {
+    <div {...stylex.props(s.card, s.claude)}>
+      <div {...stylex.props(s.head)}>Answered on the lines<span {...stylex.props(s.n)}>{threads.length} thread{threads.length === 1 ? "" : "s"}</span></div>
+      {threads.filter((id) => issues.diffThreads.has(id)).map((id, n) => {
         const t = issues.diffThreads.get(id);
         if (!t) return null;
         // its answer: the newest of Claude's on the thread written by the time of the call, or its newest
         const mine = [...issues.diffComments.values()].filter((c) => c.thread === id && c.author === "claude").sort((a, b) => a.at - b.at);
         const answer = (at ? mine.filter((c) => c.at * 1000 <= at + 60_000).at(-1) : null) ?? mine.at(-1);
         return (
-          <button key={id} type="button" className="review-card-row" onClick={() => showThread(session, t.place, id)}>
-            <span className="review-card-at">{t.path.slice(t.path.lastIndexOf("/") + 1)}:{t.start_line === t.line ? t.line : `${t.start_line}-${t.line}`}</span>
+          <CardRow key={id} divided={n > 0} onClick={() => showThread(session, t.place, id)}>
+            <span {...stylex.props(s.at)}>{t.path.slice(t.path.lastIndexOf("/") + 1)}:{t.start_line === t.line ? t.line : `${t.start_line}-${t.line}`}</span>
             {answer?.body ?? ""}
-            {t.resolved != null && <span className="review-card-resolved">{GLYPH.check}Resolved{t.fixed_in ? `, fixed in step ${t.fixed_in}` : ""}</span>}
-          </button>
+            {t.resolved != null && <span {...stylex.props(s.resolved)}>{cloneElement(GLYPH.check as ReactElement<{ className?: string }>, { className: join("glyph", cls(s.tick)) })}Resolved{t.fixed_in ? `, fixed in step ${t.fixed_in}` : ""}</span>}
+          </CardRow>
         );
       })}
     </div>
   );
+});
+
+const s = stylex.create({
+  card: {
+    width: "85%",
+    boxSizing: "border-box",
+    borderWidth: "0.5px",
+    borderStyle: "solid",
+    borderColor: color["--border-2"],
+    borderRadius: radius["--radius-bubble"],
+    backgroundColor: color["--bg-raised"],
+    overflow: "hidden",
+  },
+  claude: { width: "100%", borderRadius: radius["--radius-card"], backgroundColor: "transparent", backgroundPosition: "0 0" },
+  head: {
+    display: "flex",
+    alignItems: "center",
+    gap: space["--space-8"],
+    height: 36,
+    paddingBlock: 0,
+    paddingInline: space["--space-12"],
+    borderBottomWidth: "0.5px",
+    borderBottomStyle: "solid",
+    borderBottomColor: color["--border-2"],
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-sm"],
+    fontWeight: type["--weight-medium"],
+    lineHeight: "normal",
+    color: color["--text-1"],
+  },
+  n: { marginLeft: "auto", fontWeight: type["--weight-regular"], fontSize: type["--font-size-xs"], color: color["--text-3"] },
+  at: { display: "block", marginBottom: 1, fontFamily: type["--mono"], fontSize: 11.5, fontWeight: 400, lineHeight: "normal", color: color["--accent-text"] },
+  resolved: {
+    display: "flex",
+    alignItems: "center",
+    gap: space["--space-4"],
+    marginTop: 3,
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontWeight: type["--weight-regular"],
+    lineHeight: "normal",
+    color: color["--text-3"],
+  },
+  tick: { width: 12, height: 12, color: color["--accent"] },
 });

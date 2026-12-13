@@ -2,10 +2,16 @@
 // shells running now, each a part shown only when it has something, whose list opens over the conversation only on a
 // click. "the tasks and the teammates view are blocking the view of the main chat. it takes even half of the screen",
 // then "on top of the composer is best, because composer itself doesn't have space anymore" (the user, 8 Dec).
+import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, type ReactNode } from "react";
 import { frontOf, Mark, TaskList, type PlanStep } from "../issues/Progress";
 import { keyOf } from "../lib/keys";
+import { media } from "../ui/media.stylex";
+import { StripPart } from "../ui/StripPart";
+import { sx } from "../ui/sx";
+import { color, shadow, type } from "../ui/tokens.stylex";
+import { WorkDot } from "../ui/WorkDot";
 import { counted, RunningList } from "./Dock";
 import type { LiveSession } from "./live";
 import type { Teammates } from "./mates";
@@ -46,43 +52,44 @@ export const Strip = observer(function Strip({ s, steps, live, mates, open, setO
   }, [on]);
   if (!has.tasks && !has.mates && !has.running) return null;
 
+  const first = has.tasks ? "tasks" : has.mates ? "mates" : "running";
   const part = (name: Part, title: string, body: ReactNode) => (
-    <button className={`strip-part strip-${name}${on === name ? " on" : ""}`} type="button" title={title} aria-expanded={on === name}
-      onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(on === name ? null : name)}>{body}</button>
+    <StripPart on={on === name} after={name !== first} wide={name === "tasks"} title={title} aria-expanded={on === name}
+      onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(on === name ? null : name)}>{body}</StripPart>
   );
 
   const tasks = () => {
     const front = frontOf(steps), step = steps[front] ?? steps[steps.length - 1];
     return part("tasks", "Tasks", <>
-      <Mark s={step} live={live} />
-      <span className="strip-count">{steps.filter((x) => x.state === "done").length}/{steps.length}</span>
-      {front >= 0 && <span className="strip-title">{step.title}</span>}
+      <Mark s={step} live={live} xstyle={st.mark} />
+      <span {...stylex.props(st.count)}>{steps.filter((x) => x.state === "done").length}/{steps.length}</span>
+      {front >= 0 && <span {...stylex.props(st.title)}>{step.title}</span>}
     </>);
   };
 
   const teammates = () => {
     const working = mates!.working, idle = mates!.list.length - working;
     return part("mates", "Teammates", <>
-      <span className="strip-dots" aria-hidden="true">
-        {mates!.list.map((m) => <span key={m.name} className={`mate-dot ${m.working ? "working" : "idle"}`} />)}
+      <span {...stylex.props(st.dots)} aria-hidden="true">
+        {mates!.list.map((m) => <WorkDot key={m.name} working={m.working} />)}
       </span>
-      <span>{working || idle}<span className="strip-word">{working ? " working" : " idle"}</span></span>
+      <span>{working || idle}<span {...stylex.props(st.word)}>{working ? " working" : " idle"}</span></span>
     </>);
   };
 
   const running = () => part("running", "Running", <>
-    <span className="running-dot" aria-hidden="true" />
-    <span className="strip-word">{counted(s)}</span>
-    <span className="strip-total">{s.tasks.length}</span>
+    <WorkDot working />
+    <span {...stylex.props(st.word)}>{counted(s)}</span>
+    <span {...stylex.props(st.total)}>{s.tasks.length}</span>
   </>);
 
   return (
-    <div className="strip" ref={root}>
+    <div {...stylex.props(st.strip)} ref={root}>
       {has.tasks && tasks()}
       {has.mates && teammates()}
       {has.running && running()}
       {on && (
-        <div className={`strip-pop strip-pop-${on}`}>
+        <div {...sx("strip-pop", st.pop, on === "tasks" && st.popTasks)}>
           {on === "tasks" ? <TaskList steps={steps} live={live} />
             : on === "mates" ? <TeammatesList mates={mates!} />
             : <RunningList s={s} picked={() => setOpen(null)} />}
@@ -90,4 +97,58 @@ export const Strip = observer(function Strip({ s, steps, live, mates, open, setO
       )}
     </div>
   );
+});
+
+const rise = stylex.keyframes({ from: { opacity: 0, transform: "translateY(4px)" }, to: { opacity: 1, transform: "none" } });
+
+const st = stylex.create({
+  strip: {
+    display: "flex",
+    alignItems: "center",
+    boxSizing: "border-box",
+    height: 28,
+    marginTop: -10,
+    marginRight: -8,
+    marginBottom: 10,
+    marginLeft: -12,
+    paddingBlock: 0,
+    paddingInline: 5,
+    borderBottomWidth: 1,
+    borderBottomStyle: "solid",
+    borderBottomColor: color["--border-2"],
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontWeight: type["--weight-regular"],
+    lineHeight: "18px",
+    fontVariantNumeric: "tabular-nums",
+    color: color["--text-3"],
+    whiteSpace: "nowrap",
+  },
+  mark: { height: 16 },
+  count: { flex: "none", fontWeight: type["--weight-medium"], color: color["--text-1"] },
+  title: { display: { default: null, [media.phone]: "none" }, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", color: color["--text-1"] },
+  dots: { display: "inline-flex", gap: 3 },
+  word: { display: { default: null, [media.phone]: "none" } },
+  total: { display: { default: "none", [media.phone]: "inline" } },
+  pop: {
+    position: "absolute",
+    left: -1,
+    right: -1,
+    bottom: "calc(100% + 7px)",
+    boxSizing: "border-box",
+    maxHeight: "50dvh",
+    overflowY: "auto",
+    overscrollBehavior: "contain",
+    padding: 3,
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: color["--border-pop"],
+    borderRadius: 12,
+    backgroundColor: color["--bg-pop"],
+    boxShadow: shadow["--shadow-pop"],
+    animationName: { default: rise, [media.still]: "none" },
+    animationDuration: { default: "0.12s", [media.still]: "0s" },
+    animationTimingFunction: "ease",
+  },
+  popTasks: { padding: 11 },
 });
