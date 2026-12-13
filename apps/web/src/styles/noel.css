@@ -27,6 +27,7 @@
   --bar-title-size: 18px;
   --bar-title-weight: 600;
   --bar-title-spacing: 0;
+  --live-replied: var(--state-done);
   --tag-mix: 18%;
   --tag-0: #5e6ad2; --tag-1: #26b5ce; --tag-2: #4cb782; --tag-3: #f2c94c;
   --tag-4: #f2994a; --tag-5: #eb5757; --tag-6: #bb87fc; --tag-7: #95a2b3;
@@ -99,6 +100,11 @@
   --tag-text-0: #b4bcf6; --tag-text-1: #7fdcee; --tag-text-2: #8fe0b5; --tag-text-3: #f3d77f;
   --tag-text-4: #f5bd86; --tag-text-5: #f9a6a3; --tag-text-6: #d9bcff; --tag-text-7: #c4ccd6;
   --tag-mix: 22%;
+  --live-glow: 0 0 6px 1px color-mix(in srgb, var(--text-4) 50%, transparent);
+  --live-glow-idle: 0 0 6px 1px color-mix(in srgb, var(--state-review) 50%, transparent);
+  --live-glow-working: 0 0 6px 1px color-mix(in srgb, var(--state-running) 50%, transparent);
+  --live-glow-asks: 0 0 6px 1px color-mix(in srgb, var(--state-waiting) 50%, transparent);
+  --live-glow-replied: 0 0 6px 1px color-mix(in srgb, var(--state-done) 50%, transparent);
   color-scheme: dark;
 }
 
@@ -155,6 +161,11 @@
   --tag-mix: 16%;
   color-scheme: light;
   --slider-knob: var(--switch-knob);
+  --live-glow: none;
+  --live-glow-idle: none;
+  --live-glow-working: none;
+  --live-glow-asks: none;
+  --live-glow-replied: none;
 }
 
 /* The window's background: a diagonal from shade to sun, with two soft drifts low in it, laid on the page once */
@@ -228,21 +239,6 @@
 /* The window's bar: its items quiet, the Sessions dots baubles on a wire */
 :where(:root[data-palette=noel]) .status-bar .status-item { border-color: transparent; }
 
-/* Sessions: each dot an 8px bauble hanging from a thin wire that sags between the first and the last, as far as the
-   dots reach and no further (their colours are the ones they have). The dots hold still: "just pure normal color"
-   (the user, 16 Nov). --hang is how far down the wire is at a dot (frame/StatusBar.tsx), 0 at the ends and 1 in the middle. */
-:root[data-palette=noel] .status-bar .status-item > span.session-dots { position: relative; gap: 4px; align-items: flex-start; height: 18px; padding: 1px 0 0; }
-:root[data-palette=noel] .session-dots::before { content: ""; position: absolute; top: 1px; left: 4px; right: 4px; height: 7px; box-sizing: border-box;
-                                                 border: 1px solid var(--decor-gold); border-top: 0; border-radius: 0 0 50% 50% / 0 0 100% 100%; pointer-events: none; }
-:root[data-palette=noel] .session-dots:has(> .live-dot:only-child)::before { left: calc(50% - 0.5px); right: auto; width: 0; height: 4px; border: 0; border-left: 1px solid var(--decor-gold); border-radius: 0; }
-:root[data-palette=noel] .session-dots .live-dot { position: relative; width: 8px; height: 8px; margin-top: calc(var(--hang, 1) * 7px); }
-:root[data-palette=noel][data-theme=dark] .session-dots .live-dot { box-shadow: 0 0 6px 1px color-mix(in srgb, var(--glow, var(--text-4)) 50%, transparent); }
-:root[data-palette=noel][data-theme=dark] .session-dots .live-dot.idle { --glow: var(--state-review); }
-:root[data-palette=noel][data-theme=dark] .session-dots .live-dot.working { --glow: var(--state-running); }
-:root[data-palette=noel][data-theme=dark] .session-dots .live-dot.asks { --glow: var(--state-waiting); }
-:root[data-palette=noel] .session-dots .live-dot { background-clip: padding-box; }
-:root[data-palette=noel] .live-dot.replied { background: var(--state-done); }
-:root[data-palette=noel][data-theme=dark] .session-dots .live-dot.replied { --glow: var(--state-done); }
 
 /* Settings keeps its own, wider sidebar, which the decor leaves bare */
 :root[data-palette=noel]:has(.settings-side) .decor-side { display: none; }

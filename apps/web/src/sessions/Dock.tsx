@@ -49,6 +49,7 @@ import { Button } from "../ui/Button";
 import { CodeBlock } from "../ui/CodeBlock";
 import { IconButton } from "../ui/IconButton";
 import { Toggle } from "../ui/Toggle";
+import { LiveDot } from "../ui/LiveDot";
 
 // The chat that takes the cursor: the one openSession opened. It takes it as it comes on screen, which a view transition
 // can make a frame or more after the address changes, or at once when it is there already (SessionView says where).
@@ -166,7 +167,7 @@ export const DockPill = observer(function DockPill() {
 
 const Dot = observer(function Dot({ s }: { s: LiveSession }) {
   const state = s.asks.length ? "asks" : s.working ? "working" : s.connected ? "idle" : "off";
-  return <span className={`live-dot ${state}`} title={{ asks: "Waiting for you", working: "Working", idle: "Idle", off: "Connecting…" }[state]} />;
+  return <LiveDot state={state} title={{ asks: "Waiting for you", working: "Working", idle: "Idle", off: "Connecting…" }[state]} />;
 });
 
 // Nothing said in the chat yet, by either side.

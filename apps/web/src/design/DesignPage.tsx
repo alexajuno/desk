@@ -7,6 +7,7 @@ import { Button } from "../ui/Button";
 import { CodeBlock } from "../ui/CodeBlock";
 import { IconButton } from "../ui/IconButton";
 import { Toggle } from "../ui/Toggle";
+import { LiveDot, SessionDots } from "../ui/LiveDot";
 import { Bar, BarTitle, Scroll } from "../ui/Page";
 import {
   BELL, BELL_OFF, CHATS_ICON, CHEVRON, EXTENSIONS_ICON, FRONT_DOOR_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring,
@@ -115,6 +116,15 @@ export const DesignPage = observer(function DesignPage() {
             <div {...stylex.props(s.row)}>
               <span {...stylex.props(s.label)}>two icons</span>
               <ToggleDemo />
+            </div>
+          </Section>
+          <Section title="LiveDot">
+            <div {...stylex.props(s.row)}>
+              {(["", "idle", "working", "asks", "replied", "closed"] as const).map((st) => <Asset key={st} name={st || "none"}><LiveDot state={st} /></Asset>)}
+            </div>
+            <div {...stylex.props(s.row)}>
+              <Asset name="SessionDots 1"><SessionDots dots={[{ key: "a", state: "working", hang: 0.6 }]} /></Asset>
+              <Asset name="SessionDots 3"><SessionDots dots={[{ key: "a", state: "asks", hang: 0 }, { key: "b", state: "replied", hang: 1 }, { key: "c", state: "working", hang: 0 }]} /></Asset>
             </div>
           </Section>
           <Section title="Bar">

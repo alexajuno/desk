@@ -96,13 +96,6 @@
 .chat-acts:empty { display: none; }
 .dock-btn { flex: none; width: 28px; height: 28px; padding: 0; justify-content: center; border-radius: var(--radius-control); background: transparent; color: var(--text-3); }
 .dock-btn:hover { background: var(--bg-icon-hover); color: var(--text-1); }
-.live-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--text-4); transition: background-color var(--duration-move); }
-.live-dot.idle { background: var(--state-review); }
-.live-dot.working { background: var(--state-running); animation: dock-breathe 2s ease-in-out infinite; }
-.live-dot.asks { background: var(--state-waiting); }
-.live-dot.replied { background: var(--accent); }
-/* The dot's hollow, for a session just closed in the bar's Sessions list (frame/sessionList.tsx) */
-.live-dot.closed { background: none; box-shadow: inset 0 0 0 1.5px var(--text-4); }
 
 /* the conversation, and its foot lying over its end, as claude.ai lays a chat out. The view keeps its height whatever
    the composer does, and keeps the scrollbar's room, so its width stays too. The conversation fills it when short, so
@@ -820,7 +813,7 @@ button.used { height: auto; padding: 0; border: 0; border-radius: var(--radius-c
 
 @media (prefers-reduced-motion: reduce) {
   .dock, .panel { transition: none; }
-  .session-view, .convo > *, .ask, .running-dot, .live-dot.working, .spark, .progress-spin::after { animation: none; }
+  .session-view, .convo > *, .ask, .running-dot, .spark, .progress-spin::after { animation: none; }
 }
 /* Inline code, in a message and in the composer alike: one fill (--code-bg), a shade off what is around it, no edge,
    and 2px of room either side, so that a letter right after it does not touch its box. */

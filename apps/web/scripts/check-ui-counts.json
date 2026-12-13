@@ -72,12 +72,12 @@
     "controls": 4
   },
   "styles/desk.css": {
-    "rules": 713,
+    "rules": 710,
     "values": 32
   },
   "styles/dock.css": {
-    "rules": 575,
-    "values": 36
+    "rules": 569,
+    "values": 35
   },
   "styles/editor.css": {
     "rules": 40,
@@ -91,8 +91,8 @@
     "values": 15
   },
   "styles/noel.css": {
-    "rules": 79,
-    "values": 26
+    "rules": 68,
+    "values": 25
   },
   "styles/phone.css": {
     "rules": 29

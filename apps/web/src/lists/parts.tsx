@@ -14,6 +14,7 @@ import { Board } from "./Board";
 import { listView, setFilter, setView, toggleValue } from "./current";
 import type { ViewData } from "./view";
 import { IconButton } from "../ui/IconButton";
+import { LiveDot, type Live } from "../ui/LiveDot";
 import { Page } from "../ui/Page";
 
 export interface Group {
@@ -43,7 +44,7 @@ function ListGlyph({ name }: { name: string }) {
 }
 
 // A chat's state as the dock's dot draws it (sessions/Dock.tsx, Dot): working, waiting for you, idle; closed in grey.
-const CHAT_DOT: Record<string, string> = { working: "working", waiting: "asks", open: "idle", closed: "" };
+const CHAT_DOT: Record<string, Live> = { working: "working", waiting: "asks", open: "idle", closed: "" };
 
 // An icon by the key the server's views.ts and fields.ts give it: state-running, priority-high,
 // chat-working, glyph-folder. In a menu a property's glyph is desk.js's (menu = true);
@@ -53,7 +54,7 @@ export function iconOf(key: string | null | undefined, menu = false): ReactNode 
   const [kind, ...rest] = key.split("-"), v = rest.join("-");
   if (kind === "state") return <StateIcon state={v as State} />;
   if (kind === "priority") return <PrioIcon level={v as Priority} />;
-  if (kind === "chat") return <span className={`live-dot ${CHAT_DOT[v] ?? ""}`} />;
+  if (kind === "chat") return <LiveDot state={CHAT_DOT[v] ?? ""} />;
   return menu ? GLYPH[v as keyof typeof GLYPH] ?? null : <ListGlyph name={v} />;
 }
 

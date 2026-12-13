@@ -7,9 +7,10 @@
 // numbers look like the choice ("there is no dropdown right?", the user, 15 Nov). The server sends the items as they
 // change. A phone has no bar (phone.css).
 import { observer } from "mobx-react-lite";
-import { Fragment, type CSSProperties } from "react";
+import { Fragment } from "react";
 import { Ring } from "../sessions/Dock";
 import { extensions, runCommand, statuses, type BarItem } from "../store/extensions";
+import { SessionDots } from "../ui/LiveDot";
 import { HelpButton } from "./help";
 import { dotOf, enterSessions, leaveSessions, needing, openSessions } from "./sessionList";
 
@@ -26,7 +27,7 @@ export const StatusBar = observer(function StatusBar() {
   );
 });
 
-const hanging = (i: number, n: number) => ({ "--hang": n > 1 ? Math.sqrt(Math.max(0, 1 - (2 * i / (n - 1) - 1) ** 2)).toFixed(3) : 0.6 }) as CSSProperties;
+const hanging = (i: number, n: number) => (n > 1 ? Number(Math.sqrt(Math.max(0, 1 - (2 * i / (n - 1) - 1) ** 2)).toFixed(3)) : 0.6);
 
 const Sessions = observer(function Sessions() {
   const list = needing();
@@ -34,7 +35,7 @@ const Sessions = observer(function Sessions() {
     <button className="status-item sessions-open" type="button" onClick={(e) => openSessions(e.currentTarget)}
       onMouseEnter={(e) => enterSessions(e.currentTarget)} onMouseLeave={leaveSessions}>
       <span className="name">Sessions</span>
-      {list.length > 0 && <span className="session-dots">{list.map((s, i) => <i key={s.session} className={`live-dot ${dotOf(s.need)}`} style={hanging(i, list.length)} />)}</span>}
+      {list.length > 0 && <SessionDots dots={list.map((s, i) => ({ key: s.session, state: dotOf(s.need), hang: hanging(i, list.length) }))} />}
     </button>
   );
 });

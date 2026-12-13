@@ -10,6 +10,7 @@ import { openSession } from "../sessions/Dock";
 import { frame, type OpenSession } from "../store/frame";
 import { issues } from "../store/issues";
 import { closeMenu, menus, openMenu, toggled } from "../ui/menu";
+import { LiveDot, type Live } from "../ui/LiveDot";
 import { toast } from "../ui/toast";
 
 const TICK = 5_000;
@@ -22,7 +23,7 @@ export type Need = "waiting" | "replied" | "working";
 export interface Entry { session: string; title: string; issue: string | null; need: Need; at: number | null }
 
 const GROUPS: [Need, string][] = [["waiting", "Waiting for you"], ["replied", "Replied"], ["working", "Working"]];
-const DOT: Record<Need, string> = { waiting: "asks", replied: "replied", working: "working" };
+const DOT: Record<Need, Live> = { waiting: "asks", replied: "replied", working: "working" };
 
 export function needing(): Entry[] {
   const rows = [...issues.inbox.values()]
@@ -146,7 +147,7 @@ function Line({ row, on, hover, open, close }: { row: Row; on: boolean; hover: (
   return (
     <li className={`session-row${phase ? " gone" : ""}${on ? " on" : ""}${e.need === "working" ? "" : " unread"}`} onMouseMove={hover}
       onClick={() => { if (!phase) open(e); }} title={phase ? "Closed: its next message starts it again" : "Open its chat"}>
-      <i className={`live-dot ${phase ? "closed" : DOT[e.need]}`} />
+      <LiveDot as="i" still state={phase ? "closed" : DOT[e.need]} />
       <span className="name">{e.title || "Untitled"}</span>
       <span className="session-age">{phase === "closing" ? "Closing…" : phase === "closed" ? "Closed" : e.at === null ? "" : age(e.at)}</span>
       {!phase && e.need === "working" && (

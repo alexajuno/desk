@@ -503,12 +503,6 @@ a.nav-label { text-decoration: none; } a.nav-label:hover, a.nav-label.here { col
 .status-bar .status-item .name { font-weight: var(--weight-medium); color: var(--text-2); }
 .status-bar .status-item > span:not(.name) { display: flex; align-items: center; gap: 5px; }
 .status-bar .status-item .word { color: var(--text-4); }
-/* A working dot holds still here and in the
-   list it opens (sessionList.tsx), in its plain colour ("just pure normal color", "just need the color is enough", the
-   user, 16 Nov). */
-.status-bar .status-item > span.session-dots { gap: 3px; }
-.session-dots .live-dot { width: 6px; height: 6px; }
-.session-dots .live-dot.working, .session-list .live-dot.working { animation: none; }
 /* An item's VS Code colour, as a role (the server's extensions.ts, TONES): pool's room, amber while a session waits for it
    and red while the brake is on. */
 .status-bar .status-item .tone-warning { color: var(--warning); }

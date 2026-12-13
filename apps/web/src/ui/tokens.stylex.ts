@@ -122,6 +122,7 @@ export const color = stylex.defineVars({
   "--diff-pick-bg": "color-mix(in srgb, var(--accent) 22%, transparent)",
   "--skill-text": "var(--link)",
   "--bar-edge": "var(--border-1)",
+  "--live-replied": "var(--accent)",
   "--code-bg": "var(--bg-active)", /* inline code's fill, the same in the chat and the composer */
     "--label-0": "#5e6ad2",
   "--label-1": "#26b5ce",
@@ -153,6 +154,11 @@ export const shadow = stylex.defineVars({
   "--shadow-keys": "var(--shadow-pop)",
   "--shadow-card": "0 0 0 1px var(--border-2)",
   "--shadow-knob": "var(--shadow-panel)",
+  "--live-glow": "none",
+  "--live-glow-idle": "none",
+  "--live-glow-working": "none",
+  "--live-glow-asks": "none",
+  "--live-glow-replied": "none",
 });
 
 export const type = stylex.defineVars({
