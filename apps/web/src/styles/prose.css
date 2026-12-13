@@ -167,3 +167,7 @@ button.code-copy:hover, button.code-run:hover { background: var(--btn-ghost-hove
    and 2px of room either side, so that a letter right after it does not touch its box. */
 .you-bubble code, .reply code, .context-body code, .composer-input code { font: 12.5px/1.5 var(--mono); padding: 1px 5px; margin: 0 2px; border-radius: 5px; border: 1px solid transparent; background: var(--code-bg); color: var(--text-1); }
 .reply pre code { border: 0; background: none; }
+.err { color: var(--text-error); white-space: pre-wrap; }
+.issue h1 { font: var(--weight-semibold) var(--font-size-2xl)/1.3 var(--font-title); margin: 0 0 16px; letter-spacing: -0.2px; }
+.search mark { background: none; color: inherit; font-weight: var(--weight-bold); }
+.ext-tile svg { width: var(--tile-icon); height: var(--tile-icon); }

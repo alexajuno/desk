@@ -416,8 +416,6 @@ a { color: inherit; }
 code { background: var(--bg-raised); border: 1px solid var(--border-2); padding: 0 4px; border-radius: var(--radius-mark); font-size: 0.92em; }
 p, ul, ol, table, blockquote, form { margin: 0 0 12px; }
 svg { flex: none; }
-.muted { color: var(--text-3); }
-.err { color: var(--text-error); white-space: pre-wrap; }
 kbd { font: var(--weight-medium) 11px var(--font); color: var(--text-3); border: 1px solid var(--border-3); border-radius: var(--radius-mark); padding: 0 4px; }
 
 /* sidebar */
@@ -435,19 +433,10 @@ kbd { font: var(--weight-medium) 11px var(--font); color: var(--text-3); border:
 @keyframes splash-mark { to { opacity: 0.4; } }
 .splashed #splash { opacity: 0; }
 
-/* the inset panel and its top bar */
 /* The window's bar (frame/StatusBar.tsx), as VS Code's status bar: on the window's background under the sidebar and
    the panel, which end where it starts, in the band that was the panel's 8px gap, grown to hold its 24px numbers,
    with the Help menu's ? at its left end. */
 :root { --status-bar-h: 32px; }
-.bar a { text-decoration: none; color: var(--text-3); } .bar a:hover { color: var(--text-1); }
-.bar .sep { color: var(--text-4); }
-
-.add-sub { width: 24px; height: 24px; padding: 0; justify-content: center; margin-left: auto; border: 0; border-radius: var(--radius-control);
-                       background: none; color: var(--text-3); }
-.add-sub:hover { background: var(--bg-active); color: var(--text-1); }
-
-.dim-icon { display: contents; color: var(--text-3); }
 
 input[type=text] { font: var(--weight-regular) var(--font-size-sm) var(--font); height: 32px; padding: 0 10px; border-radius: var(--radius-field); border: 1px solid var(--border-3);
                    background: var(--bg-raised); color: var(--text-1); box-sizing: border-box; width: 100%; }
@@ -456,8 +445,7 @@ input[type=text]:focus { outline: none; border-color: var(--accent); }
 
 /* Buttons, Linear's, measured on linear.app on 2026-10-15 (getComputedStyle at rest and under the mouse, dark and
    light, on an issue page and the New issue panel): a pill, 12px at weight 500, a 0.5px border that stays
-   transparent, 28px high, 0 10px. ui/Button.tsx and ui/IconButton.tsx draw them, with their kinds and sizes; these
-   rules give the same look to a <button> not yet made with them, which they leave alone by its data-ui. Like Linear,
+   transparent, 28px high, 0 10px. ui/Button.tsx and ui/IconButton.tsx draw them, with their kinds and sizes. Like Linear,
    a button names its key in its tooltip (title), not on its face. Disabled is not measured: half opacity. */
 button:where(:not([data-ui])) { font: var(--weight-medium) var(--font-size-xs) var(--font); height: 28px; padding: 0 10px; border-radius: var(--radius-pill); border: 0.5px solid transparent;
          background: var(--btn); color: var(--text-2); cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
@@ -465,36 +453,6 @@ button:where(:not([data-ui])) { font: var(--weight-medium) var(--font-size-xs) v
 button:where(:not([data-ui])):hover { background: var(--btn-hover); }
 button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:hover { opacity: 0.5; cursor: default; background: var(--btn); }
 
-.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-
-.issue h1 { font: var(--weight-semibold) var(--font-size-2xl)/1.3 var(--font-title); margin: 0 0 16px; letter-spacing: -0.2px; }
-
-.hint { font-size: var(--font-size-xs); color: var(--text-3); margin: 0 0 8px; } .hint a { color: var(--text-2); }
-.sessions { list-style: none; padding: 0; margin: 0; }
-.sessions li { display: flex; align-items: center; gap: 8px; height: 32px; }
-.sessions .what { flex: 1; color: var(--text-2); }
-.trail { font-size: var(--font-size-xs); color: var(--text-3); margin-bottom: 8px; } .trail a { text-decoration: none; } .trail a:hover { color: var(--text-1); }
-
-.search mark { background: none; color: inherit; font-weight: var(--weight-bold); }
-
-/* The Inbox (inbox.html), as Linear's, measured on linear.app on 2026-10-15: a list beside the open notification.
-   Rows are 55px with 8px corners, 10px in from the list's edges: a 32px avatar with a 16px badge
-   for the kind of notice, then two lines 2px apart, 10px from the row's top and bottom. The first holds an 8px
-   unread dot, the 13px title and the 14px status icon; the second, in 12px, who did what and how long ago. desk
-   draws the status in the avatar's place instead, at its size: every row's avatar was the same session (19 Oct).
-   The list is 400px, or half the panel when that is less. With the sidebar showing on a window of 890 to 1029px,
-   Linear narrows it to 240px so the notification keeps its room; under 770px only one of them shows. */
-/* The open notification is the issue's page, laid out by its own width, not the window's. Under 820px, where
-   Linear's drops its Properties column (between an 817 and an 827px pane, measured), the properties move to a
-   row of chips under the title: Linear's, 24px pills 6px apart, filled with the raised surface. */
-.inbox-row .avatar.status > svg { width: 32px; height: 32px; }
-/* The line offering desktop notifications (desk.js), above the rows, until Chrome has your answer. */
-
-/* the new issue panel, Linear's create modal as measured on linear.app on 2026-10-14 at 1436x862: 750px wide,
-   centred, 112px from the top, 21px corners and a 13px edge; an 18px/600 title over a 15px description,
-   24px pill chips with 14px icons and 12px/500 text, then a 22x14 Create more switch and a 28px pill
-   Create issue button. Linear's backdrop is lch(0 0 0 / 0.25) in its light theme and 0.4 in dark (measured on
-   2026-10-18, on its Create project modal). */
 .field-chip svg { width: 14px; height: 14px; }
 .field-chip .glyph { color: var(--text-3); }
 .field-chip span { overflow: hidden; text-overflow: ellipsis; }
@@ -504,5 +462,3 @@ button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:h
 
 .select-bar button svg { width: 14px; height: 14px; }
 
-/* The Extensions tab (extensions/ExtensionsPage.tsx) */
-.ext-tile svg { width: var(--tile-icon); height: var(--tile-icon); }

@@ -223,7 +223,7 @@ const IssueNotice = observer(function IssueNotice({ n, issue, open, query }: { n
       onMouseMove={() => { if (ui.focused !== n.slug) ui.focus(n.slug, true); }}
       onClick={(e) => clicked(e, n.session, n.slug)}
       onContextMenu={(e) => { e.preventDefault(); ui.focus(n.slug); actionsMenu(issue, { x: e.clientX, y: e.clientY }, open); }}>
-      <span {...sx("avatar status", ib.avatar, ib.status)} aria-label={STATE_NAMES[issue.state]}><StateIcon state={issue.state} />
+      <span {...sx("avatar status", ib.avatar, ib.status)} aria-label={STATE_NAMES[issue.state]}><StateIcon state={issue.state} size={32} />
         <span {...stylex.props(ib.badge)}>
           {DEADLINE.has(n.why) ? cloneElement(GLYPH.calendar, sx("glyph", ib.badgeIcon)) : n.kind === "review"
             ? <svg {...stylex.props(ib.badgeIcon)} width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>

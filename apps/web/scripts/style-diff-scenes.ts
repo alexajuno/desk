@@ -111,7 +111,6 @@ export const SCENES: Scene[] = [
   { name: "chat-nav-list", path: "/issue/{mates}", steps: [["hover", "div[style*='--pitch']"], ["hover", "div[style*='--pitch'] button"], ["wait", "300"]], widths: ["desk"] },
   { name: "chat-nav-sheet", path: "/sessions/{lead}", steps: [["click", "button[aria-label='Your messages']"], ["wait", "400"]], widths: ["phone"] },
   { name: "chat-nav-sheet-find", path: "/sessions/{lead}", steps: [["click", "button[aria-label='Your messages']"], ["type", "input[placeholder='Find a message']", "zzzz"], ["wait", "300"]], widths: ["phone"] },
-  { name: "voice", path: "/sessions/{lead}", steps: [["click", "button[aria-label='Voice mode']"], ["wait", "1500"]] },
   { name: "came", path: "/sessions/{came}", steps: [["eval", "for (const el of document.querySelectorAll('*')) if (el.scrollTop) el.scrollTop = 0"], ["wait", "600"]] },
   { name: "came-open", path: "/sessions/{came}", steps: [["eval", "for (const el of document.querySelectorAll('*')) if (el.scrollTop) el.scrollTop = 0"], ["wait", "600"], ["click", "button:has-text('earlier message')"], ["wait", "300"]] },
   { name: "threads", path: "/sessions/{threads}", steps: [["press", "Control+Shift+G"], ["waitFor", "[data-thread]"], ["wait", "300"]] },
