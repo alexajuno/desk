@@ -3,14 +3,15 @@ import { observer } from "mobx-react-lite";
 import { useEffect, useState, type ReactNode } from "react";
 import { postJson, reason } from "../api/http";
 import { usePage } from "../api/page";
-import { Go } from "../app/nav";
-import { Bar } from "../frame/Bar";
 import { age, needing } from "../frame/sessionList";
 import type { State } from "../lib/desk";
+import { ListEmpty } from "../lists/parts";
 import { Composer, focusComposer, openSession } from "../sessions/Dock";
 import { useLive } from "../sessions/live";
 import { ui } from "../store/ui";
 import { GLYPH, StateIcon } from "../ui/icons";
+import { Notice, NoticeLines, NoticeMark } from "../ui/Notice";
+import { Bar, BarTitle, Scroll } from "../ui/Page";
 import { toast } from "../ui/toast";
 import { color, space, type } from "../ui/tokens.stylex";
 
@@ -86,8 +87,8 @@ export const FrontDoorPage = observer(function FrontDoorPage() {
 
   return (
     <>
-      <Bar crumb={<span className="bar-title">Front door</span>} />
-      <div className={`front-door scroll ${stylex.props(s.scroll).className}`}>
+      <Bar crumb={<BarTitle>Front door</BarTitle>} />
+      <Scroll hook="front-door" xstyle={s.scroll}>
         <div {...stylex.props(s.home)}>
           <h1 {...stylex.props(s.moment)}>{moment(new Date())}</h1>
           <div {...stylex.props(s.composer)}>{session && <Talk key={session} id={session} />}</div>
@@ -99,9 +100,9 @@ export const FrontDoorPage = observer(function FrontDoorPage() {
           </Group>
           <Group label="Working" shown={working.length}>{working.map((r) => <Work key={r.session} row={r} />)}</Group>
           <Group label="Later" shown={later.length}>{later.map((j) => <Later key={j.name} job={j} />)}</Group>
-          {error && !data && <p className="muted list-empty">{error}</p>}
+          {error && !data && <ListEmpty>{error}</ListEmpty>}
         </div>
-      </div>
+      </Scroll>
     </>
   );
 });
@@ -126,26 +127,16 @@ function Group({ label, shown, children }: { label: string; shown: number; child
 
 const Entry = observer(function Entry({ at, to, read, children }: { at: string; to: string; read?: boolean; children: ReactNode }) {
   return (
-    <Go className={`item inbox-row${read ? " read" : ""}${ui.focused === at ? " focus" : ""}`} to={to} data-key={at}
-      onMouseMove={() => { if (ui.focused !== at) ui.focus(at, true); }}>
+    <Notice read={read} focus={ui.focused === at} to={to} data-key={at} onMouseMove={() => { if (ui.focused !== at) ui.focus(at, true); }}>
       {children}
-    </Go>
+    </Notice>
   );
 });
 
 function Mark({ issue, agent }: { issue: IssueRef | null; agent: string | null }) {
-  if (issue) return <span className="avatar status"><StateIcon state={issue.state} /></span>;
-  if (agent) return <span className="avatar agent" aria-label={agent}>{agent.slice(0, 1).toUpperCase()}</span>;
-  return <span className="avatar" aria-label="Chat">{GLYPH.chat}</span>;
-}
-
-function Lines({ title, from, says, when: at }: { title: string; from?: string | null; says: string; when: string }) {
-  return (
-    <span className="lines">
-      <span className="line"><span className="dot" aria-label="Unread" /><span className="title">{title}</span></span>
-      <span className="line sub">{from && <span className="from">{from}</span>}<span className="says">{says}</span><span className="age">{at}</span></span>
-    </span>
-  );
+  if (issue) return <NoticeMark kind="status"><StateIcon state={issue.state} size={32} /></NoticeMark>;
+  if (agent) return <NoticeMark kind="agent" label={agent}>{agent.slice(0, 1).toUpperCase()}</NoticeMark>;
+  return <NoticeMark label="Chat">{GLYPH.chat}</NoticeMark>;
 }
 
 function Work({ row }: { row: Row }) {
@@ -153,8 +144,8 @@ function Work({ row }: { row: Row }) {
     <li>
       <Entry at={row.session} to={row.url} read={row.need === "working" || row.need === "approve"}>
         <Mark issue={row.issue} agent={row.agent} />
-        <Lines title={row.title || "Untitled"} from={row.lead && `with ${row.lead}`} says={row.need === "approve" ? "To approve" : row.line}
-          when={row.at === null ? "" : age(row.at)} />
+        <NoticeLines read={row.need === "working" || row.need === "approve"} title={row.title || "Untitled"} from={row.lead && `with ${row.lead}`}
+          says={row.need === "approve" ? "To approve" : row.line} age={row.at === null ? "" : age(row.at)} />
       </Entry>
     </li>
   );
@@ -164,9 +155,9 @@ function Later({ job }: { job: Job }) {
   return (
     <li>
       <Entry at={`job:${job.name}`} to={job.url} read>
-        <span className="avatar">{GLYPH.clock}</span>
-        <Lines title={job.line} says={[job.issue?.id ?? job.agent, job.repeats ? "repeats" : ""].filter(Boolean).join(", ")}
-          when={job.next === null ? "Not sent" : when(job.next)} />
+        <NoticeMark>{GLYPH.clock}</NoticeMark>
+        <NoticeLines read title={job.line} says={[job.issue?.id ?? job.agent, job.repeats ? "repeats" : ""].filter(Boolean).join(", ")}
+          age={job.next === null ? "Not sent" : when(job.next)} />
       </Entry>
     </li>
   );

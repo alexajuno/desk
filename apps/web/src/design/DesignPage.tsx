@@ -20,6 +20,7 @@ import { LiveDot, SessionDots } from "../ui/LiveDot";
 import { Bar, BarCrumb, BarLink, BarMore, BarSep, BarTitle, Scroll } from "../ui/Page";
 import { PropButton, PropText } from "../ui/Prop";
 import { RingButton } from "../ui/RingButton";
+import { Notice, NoticeLines, NoticeMark } from "../ui/Notice";
 import { GroupHead, Row, RowDate, RowIcon, RowTitle, Spacer, TreeList } from "../ui/Row";
 import { ShowLinesButton } from "../ui/ShowLinesButton";
 import { CommandInput } from "../ui/CommandInput";
@@ -259,6 +260,13 @@ export const DesignPage = observer(function DesignPage() {
               <Asset name="card"><Row to="/design" card><RowTitle>A card</RowTitle><RowDate>Dec 13</RowDate></Row></Asset>
               <Asset name="card focus"><Row to="/design" card focus><RowTitle>A card</RowTitle><RowDate>Dec 13</RowDate></Row></Asset>
               <Asset name="card selected"><Row to="/design" card selected><RowTitle>A card</RowTitle><RowDate>Dec 13</RowDate></Row></Asset>
+            </div>
+          </Section>
+          <Section title="Notice">
+            <div {...stylex.props(s.notices)}>
+              <Notice to="/design"><NoticeMark kind="status"><StateIcon state="waiting" size={32} /></NoticeMark><NoticeLines title="Unread, an issue" says="Session replied" age="4m" /></Notice>
+              <Notice to="/design" read focus><NoticeMark kind="agent" label="secretary">S</NoticeMark><NoticeLines read title="Read, focused, an agent" from="with lead" says="secretary wrote to you" age="2h" /></Notice>
+              <Notice to="/design" read selected><NoticeMark label="Chat">{GLYPH.chat}</NoticeMark><NoticeLines read title="Selected, a chat" says="Chat replied" age="1d" /></Notice>
             </div>
           </Section>
           <Section title="Switch">
@@ -634,6 +642,7 @@ const s = stylex.create({
   },
   grid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: `0 ${space["--space-16"]}` },
   row: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: space["--space-8"], marginBottom: space["--space-8"] },
+  notices: { display: "flex", flexDirection: "column", width: 400 },
   token: { display: "flex", alignItems: "center", gap: space["--space-8"], minWidth: 0, minHeight: size["--control-md"] },
   name: { flexShrink: 0, fontFamily: type["--mono"], fontSize: type["--font-size-xs"], color: color["--text-2"] },
   value: {

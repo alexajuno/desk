@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode, Ref } from "react";
 import { Go } from "../app/nav";
-import { sx } from "./sx";
+import { join, sx } from "./sx";
 import { color, part, size, space, type } from "./tokens.stylex";
 
 type Div = Omit<HTMLAttributes<HTMLDivElement>, "style" | "className"> & { ref?: Ref<HTMLDivElement>; xstyle?: stylex.StyleXStyles };
@@ -36,8 +36,8 @@ export function BarMore(props: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "cl
   return <button type="button" {...props} {...stylex.props(s.more)} />;
 }
 
-export function Scroll({ clip, xstyle, ...rest }: Div & { clip?: boolean }) {
-  return <div {...rest} {...sx("scroll", s.scroll, clip && s.clip, xstyle)} />;
+export function Scroll({ clip, hook, xstyle, ...rest }: Div & { clip?: boolean; hook?: string }) {
+  return <div {...rest} {...sx(join("scroll", hook), s.scroll, clip && s.clip, xstyle)} />;
 }
 
 export function Page({ board, xstyle, ...rest }: Div & { board?: boolean }) {

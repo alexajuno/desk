@@ -43,7 +43,7 @@ import { IconButton } from "../ui/IconButton";
 import { Bar, BarMore, Scroll } from "../ui/Page";
 import { ViewDot } from "../ui/ViewDot";
 import { media } from "../ui/media.stylex";
-import { Row, RowTitle } from "../ui/Row";
+import { Notice, NoticeLines, NoticeMark } from "../ui/Notice";
 import { join, sx } from "../ui/sx";
 import { color, part, radius, space, type } from "../ui/tokens.stylex";
 
@@ -218,20 +218,21 @@ export const InboxPage = observer(function InboxPage() {
 // (InboxPage), and the dot would show only while that is written.
 const IssueNotice = observer(function IssueNotice({ n, issue, open, query }: { n: InboxRow; issue: Issue; open: string | null; query: string }) {
   return (
-    <Row hook={join("inbox-row", (n.read !== null || n.slug === open) && "read")} selected={n.slug === open} focus={ui.focused === n.slug} xstyle={ib.row}
+    <Notice read={n.read !== null || n.slug === open} selected={n.slug === open} focus={ui.focused === n.slug}
       to={rowHref(query, n.slug)} title={issue.title} data-slug={n.slug} data-state={issue.state} data-priority={issue.priority} data-parent={issue.parent ?? ""} data-row-key={n.id} data-waits={n.waits}
       onMouseMove={() => { if (ui.focused !== n.slug) ui.focus(n.slug, true); }}
       onClick={(e) => clicked(e, n.session, n.slug)}
       onContextMenu={(e) => { e.preventDefault(); ui.focus(n.slug); actionsMenu(issue, { x: e.clientX, y: e.clientY }, open); }}>
-      <span {...sx("avatar status", ib.avatar, ib.status)} aria-label={STATE_NAMES[issue.state]}><StateIcon state={issue.state} size={32} />
+      <NoticeMark kind="status" label={STATE_NAMES[issue.state]}><StateIcon state={issue.state} size={32} />
         <span {...stylex.props(ib.badge)}>
           {DEADLINE.has(n.why) ? cloneElement(GLYPH.calendar, sx("glyph", ib.badgeIcon)) : n.kind === "review"
             ? <svg {...stylex.props(ib.badgeIcon)} width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>
             : <svg {...stylex.props(ib.badgeIcon)} width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M8 2c3.6 0 6.5 2.4 6.5 5.4S11.6 12.8 8 12.8c-.6 0-1.2-.1-1.8-.2L3 14.1c-.4.2-.8-.2-.7-.6l.6-2.4C2 10.1 1.5 8.8 1.5 7.4 1.5 4.4 4.4 2 8 2z" /></svg>}
         </span>
-      </span>
-      <Lines read={n.read !== null || n.slug === open} title={issue.title} says={DEADLINE.has(n.why) || n.source ? n.says : `Session ${n.says}`} at={n.at} />
-    </Row>
+      </NoticeMark>
+      <NoticeLines read={n.read !== null || n.slug === open} title={issue.title} says={DEADLINE.has(n.why) || n.source ? n.says : `Session ${n.says}`}
+        age={ago(n.at)} ageTitle={dayAndTime(n.at)} />
+    </Notice>
   );
 });
 
@@ -240,26 +241,18 @@ const IssueNotice = observer(function IssueNotice({ n, issue, open, query }: { n
 const ChatRow = observer(function ChatRow({ n, open, query }: { n: InboxRow; open: boolean; query: string }) {
   const agent = n.agent;
   return (
-    <Row hook={join("inbox-row", (n.read !== null || open) && "read")} selected={open} focus={ui.focused === n.slug} xstyle={ib.row}
+    <Notice read={n.read !== null || open} selected={open} focus={ui.focused === n.slug}
       to={rowHref(query, n.slug)} title={n.title} data-key={n.slug} data-session={n.session ?? ""} data-row-key={n.id} data-waits={n.waits}
       onMouseMove={() => { if (ui.focused !== n.slug) ui.focus(n.slug, true); }}
       onClick={(e) => clicked(e, n.session)}>
       {agent
-        ? <span {...stylex.props(ib.avatar, ib.agent)} aria-label={agent}>{agent.slice(0, 1).toUpperCase()}</span>
-        : <span {...stylex.props(ib.avatar)} aria-label="Chat"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 2c3.6 0 6.5 2.4 6.5 5.4S11.6 12.8 8 12.8c-.6 0-1.2-.1-1.8-.2L3 14.1c-.4.2-.8-.2-.7-.6l.6-2.4C2 10.1 1.5 8.8 1.5 7.4 1.5 4.4 4.4 2 8 2z" /></svg></span>}
-      <Lines read={n.read !== null || open} title={n.title} says={n.source ? n.says : `${agent ?? "Chat"} ${n.says}`} at={n.at} />
-    </Row>
+        ? <NoticeMark kind="agent" label={agent}>{agent.slice(0, 1).toUpperCase()}</NoticeMark>
+        : <NoticeMark label="Chat"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 2c3.6 0 6.5 2.4 6.5 5.4S11.6 12.8 8 12.8c-.6 0-1.2-.1-1.8-.2L3 14.1c-.4.2-.8-.2-.7-.6l.6-2.4C2 10.1 1.5 8.8 1.5 7.4 1.5 4.4 4.4 2 8 2z" /></svg></NoticeMark>}
+      <NoticeLines read={n.read !== null || open} title={n.title} says={n.source ? n.says : `${agent ?? "Chat"} ${n.says}`} age={ago(n.at)} ageTitle={dayAndTime(n.at)} />
+    </Notice>
   );
 });
 
-function Lines({ read, title, says, at }: { read: boolean; title: string; says: string; at: number }) {
-  return (
-    <span {...stylex.props(ib.lines)}>
-      <span {...stylex.props(ib.line)}><span {...stylex.props(ib.dot, read && ib.gone)} aria-label="Unread" /><RowTitle xstyle={[ib.title, read && ib.titleRead]}>{title}</RowTitle></span>
-      <span {...stylex.props(ib.line, ib.sub)}><span {...stylex.props(ib.says)}>{says}</span><span {...stylex.props(ib.age)} title={dayAndTime(at)}>{ago(at)}</span></span>
-    </span>
-  );
-}
 
 const NARROW = "@media (max-width: 769px)";
 
@@ -310,33 +303,9 @@ const ib = stylex.create({
   askIcon: { flex: "none", color: color["--text-3"] },
   filters: { paddingTop: 0, paddingRight: space["--space-10"], paddingBottom: space["--space-8"], paddingLeft: space["--space-8"] },
   askText: { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-  row: {
-    height: "auto", gap: space["--space-12"], marginBlock: 0, marginInline: space["--space-10"],
-    paddingTop: 0, paddingRight: space["--space-8"], paddingBottom: 0, paddingLeft: space["--space-8"], borderRadius: radius["--radius-field"],
-  },
-  avatar: {
-    position: "relative", flex: "none", display: "grid", placeItems: "center", width: 32, height: 32, borderRadius: "50%",
-    backgroundColor: color["--avatar-session"], color: color["--on-fill"],
-  },
-  agent: { fontFamily: type["--font"], fontSize: type["--font-size-sm"], fontWeight: type["--weight-medium"], lineHeight: "normal" },
-  status: { backgroundColor: "transparent", backgroundPosition: "0px 0px" },
   badge: {
     position: "absolute", left: 19.5, top: 17.5, display: "grid", placeItems: "center", width: 16, height: 16, borderRadius: "50%",
     backgroundColor: color["--bg-panel"], color: color["--text-3"],
   },
   badgeIcon: { display: "block" },
-  lines: { flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2, paddingBlock: space["--space-10"], paddingInline: 0 },
-  line: { display: "flex", alignItems: "center", gap: space["--space-4"], minWidth: 0, height: 17 },
-  sub: {
-    height: 15, fontFamily: type["--font"], fontSize: type["--font-size-xs"], fontWeight: type["--weight-regular"], lineHeight: "normal", color: color["--text-3"],
-  },
-  dot: { flex: "none", width: 8, height: 8, marginRight: 2, borderRadius: "50%", backgroundColor: color["--accent"] },
-  gone: { display: "none" },
-  title: {
-    flex: 1, minWidth: 0, fontFamily: type["--font"], fontSize: type["--font-size-sm"], fontWeight: type["--weight-medium"], lineHeight: "normal",
-    color: color["--text-2"],
-  },
-  titleRead: { color: color["--text-3"] },
-  says: { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-  age: { flex: "none", marginLeft: space["--space-4"] },
 });
