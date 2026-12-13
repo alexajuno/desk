@@ -43,8 +43,8 @@ import { EFFORTS, effortName, loadModels, tokens, type Runs as RunsShown } from 
 import { stopMate, useTeammates, type Teammates } from "./mates";
 import { Strip, type Part } from "./Strip";
 import { STOP_ICON } from "./Teammates";
-import { VoiceFoot, VoiceStart } from "./Voice";
-import { canTalk, voice } from "./voice";
+import { Dictate } from "./Voice";
+import { canTalk, voice, type Ear } from "./voice";
 import { Button } from "../ui/Button";
 import { CodeBlock } from "../ui/CodeBlock";
 import { IconButton } from "../ui/IconButton";
@@ -327,7 +327,6 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
         <div className="dock-scroll" ref={scrollRef} onScroll={onScroll} tabIndex={-1}>
           <div className="convo">
             {!s.loaded ? <p className="convo-empty">Connecting…</p>
-              : quiet(s) && voice.session === s ? <VoiceStart />
               : quiet(s) ? <p className="convo-empty">{m?.agent ? `Talk to ${m.agent}.`
                 : m?.chat && m.issue ? "This issue's chat. Write to carry the issue on: it starts from the issue's document."
                 : fresh(s) && s.agent ? "Just talk. Claude can look things up on the web, and does no work here."
@@ -350,8 +349,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
             {nav === "pill" && <NavPill view={scroller} marks={marks} />}
             {here && <LandsCard data={here} inInbox={!docked} />}
             {s.asks.map((a) => <AskCard key={a.id} s={s} ask={a} />)}
-            {voice.session === s ? <VoiceFoot s={s} runs={<Runs s={s} />} />
-              : <Composer s={s} mates={teams ? mates : null} steps={planOn ? steps : []} live={s.working || Boolean(mates?.working)} />}
+            <Composer s={s} mates={teams ? mates : null} steps={planOn ? steps : []} live={s.working || Boolean(mates?.working)} />
           </div>
         </div>
         {nav === "rail" && <ChatRail view={scroller} marks={marks} />}
@@ -1562,6 +1560,10 @@ const Composer = observer(function Composer({ s, mates, steps, live }: { s: Live
   const [at, setAt] = useState(0);
   const [token, setToken] = useState<ReturnType<typeof tokenAt>>(null);
   const box = useRef<ComposerBox>(null);
+  const ear = useMemo<Ear>(() => ({
+    append: (words) => box.current?.append(words),
+    text: () => box.current?.text() ?? "",
+  }), []);
   const commands = useRef<Promise<Pick[]> | null>(null);
   const hints = useRef(new Map<string, string | undefined>());
   const [known, setKnown] = useState<Set<string> | null>(null); // the names / takes, once asked
@@ -1807,7 +1809,7 @@ const Composer = observer(function Composer({ s, mates, steps, live }: { s: Live
         </div>
       )}
       <div className="composer-text">
-        <ComposerInput box={box} value={text} known={known} onFiles={(files) => void attach(files)}
+        <ComposerInput box={box} value={text} known={known} heard={voice.session === s ? voice.heard : ""} onFiles={(files) => void attach(files)}
           placeholder={s.meta?.teammate ? `Message ${s.meta.teammate}` : s.working ? "Queue a message for when it's ready…" : "Reply…"}
           onChange={(next, caret) => { setText(next); void complete(tokenAt(next, caret)); }}
           onKey={(e) => {
@@ -1881,7 +1883,7 @@ const Composer = observer(function Composer({ s, mates, steps, live }: { s: Live
             <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><rect x="1" y="1" width="8" height="8" rx="1.5" /></svg>
           </button>
         )}
-        {canTalk && <button className="voice-btn" type="button" title="Voice mode" aria-label="Voice mode" onClick={() => voice.start(s)}>{GLYPH.mic}</button>}
+        {canTalk && <Dictate s={s} ear={ear} focus={() => { if (!phone.matches) box.current?.focus(); }} />}
         <button className="send" type="button" title={s.working ? "Queue  Enter\nSend now  Ctrl Enter" : "Send  Enter"} aria-label="Send"
           disabled={!text.trim() && !attached.length} onClick={() => void send()}>{GLYPH.send}</button>
       </div>

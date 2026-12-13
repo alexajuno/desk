@@ -10,7 +10,7 @@ import { IconButton } from "../ui/IconButton";
 import { Toggle } from "../ui/Toggle";
 import {
   BELL, BELL_OFF, CHATS_ICON, CHEVRON, EXTENSIONS_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring,
-  StateIcon, TICK, TRIANGLE, VOICE, githubMark, jiraMark, prGlyph, slackMark,
+  StateIcon, TICK, TRIANGLE, githubMark, jiraMark, prGlyph, slackMark,
 } from "../ui/icons";
 import { color, motion, radius, shadow, size, space, type } from "../ui/tokens.stylex";
 
@@ -67,7 +67,6 @@ export const DesignPage = observer(function DesignPage() {
           <Section title="Icons">
             <div {...stylex.props(s.grid)}>
               {Object.entries(GLYPH).map(([n, g]) => <Asset key={n} name={`GLYPH.${n}`}>{g}</Asset>)}
-              {Object.entries(VOICE).map(([n, g]) => <Asset key={n} name={`VOICE.${n}`}>{g}</Asset>)}
               {Object.entries({ TICK, CHEVRON, TRIANGLE, PLUS, MORE_ICON, BELL, BELL_OFF, INBOX_ICON, ISSUES_ICON, CHATS_ICON, EXTENSIONS_ICON })
                 .map(([n, g]) => <Asset key={n} name={n}>{g}</Asset>)}
               <Asset name="slackMark(16)">{slackMark(16)}</Asset>

@@ -13,12 +13,14 @@ import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, type 
 import StarterKit from "@tiptap/starter-kit";
 import { observer } from "mobx-react-lite";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
+import * as stylex from "@stylexjs/stylex";
 import { Code, pasteInCode } from "../editor/code";
 import { MENTION } from "../lib/desk";
 import { fence, fenced } from "../lib/fences";
 import { issues } from "../store/issues";
 import { codeBoxClass } from "../ui/CodeBlock";
 import { StateIcon } from "../ui/icons";
+import { color } from "../ui/tokens.stylex";
 
 const kit = StarterKit.configure({
   blockquote: false, bold: false, bulletList: false, code: false, codeBlock: false, dropcursor: false, gapcursor: false, hardBreak: false,
@@ -193,9 +195,25 @@ function skillMarks(doc: PMNode, known: Set<string> | null) {
   return DecorationSet.create(doc, found);
 }
 
-const Lines = Extension.create<{ known: () => Set<string> | null }>({
+const hearing = new PluginKey("composerHeard");
+const gapAfter = (para: PMNode) => {
+  const tail = para.lastChild;
+  return tail && !(tail.isText && /\s$/.test(tail.text ?? "")) ? " " : "";
+};
+function heardWords(doc: PMNode, heard: string) {
+  if (!heard) return DecorationSet.empty;
+  const last = doc.lastChild!, code = isFence(last);
+  return DecorationSet.create(doc, [Decoration.widget(doc.content.size - (code ? 0 : 1), () => {
+    const el = document.createElement("span");
+    el.className = stylex.props(styles.heard).className ?? "";
+    el.textContent = `${code ? "" : gapAfter(last)}${heard}`;
+    return el;
+  }, { side: 1, key: heard })]);
+}
+
+const Lines = Extension.create<{ known: () => Set<string> | null; heard: () => string }>({
   name: "composerLines",
-  addOptions: () => ({ known: () => null }),
+  addOptions: () => ({ known: () => null, heard: () => "" }),
   addKeyboardShortcuts() {
     return {
       "Shift-Enter": () => {
@@ -209,8 +227,11 @@ const Lines = Extension.create<{ known: () => Set<string> | null }>({
     };
   },
   addProseMirrorPlugins() {
-    const known = this.options.known;
-    return [new Plugin<DecorationSet>({
+    const { known, heard } = this.options;
+    return [new Plugin({
+      key: hearing,
+      props: { decorations: (state) => heardWords(state.doc, heard()) },
+    }), new Plugin<DecorationSet>({
       key: skills,
       state: {
         init: (_, state) => skillMarks(state.doc, known()),
@@ -230,10 +251,13 @@ export interface ComposerBox {
   blur: () => void;
   onFirstLine: () => boolean;
   selected: () => boolean;
+  text: () => string;
+  append: (words: string) => void;
 }
 
-export function ComposerInput({ value, onChange, known, placeholder, onKey, onFiles, box }: {
+export function ComposerInput({ value, onChange, known, heard, placeholder, onKey, onFiles, box }: {
   value: string;
+  heard: string;
   onChange: (text: string, caret: number) => void;
   known: Set<string> | null;
   placeholder: string;
@@ -241,11 +265,11 @@ export function ComposerInput({ value, onChange, known, placeholder, onKey, onFi
   onFiles: (files: File[]) => void;
   box: Ref<ComposerBox>;
 }) {
-  const now = useRef({ onChange, onKey, onFiles, known, placeholder });
-  now.current = { onChange, onKey, onFiles, known, placeholder };
+  const now = useRef({ onChange, onKey, onFiles, known, heard, placeholder });
+  now.current = { onChange, onKey, onFiles, known, heard, placeholder };
 
   const editor = useEditor({
-    extensions: [kit, Code, Fence, IssueRef, Placeholder.configure({ placeholder: () => now.current.placeholder }), Lines.configure({ known: () => now.current.known })],
+    extensions: [kit, Code, Fence, IssueRef, Placeholder.configure({ placeholder: () => (now.current.heard ? "" : now.current.placeholder) }), Lines.configure({ known: () => now.current.known, heard: () => now.current.heard })],
     content: toDoc(value),
     shouldRerenderOnTransaction: false,
     editorProps: {
@@ -292,6 +316,13 @@ export function ComposerInput({ value, onChange, known, placeholder, onKey, onFi
     if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(skills, true).setMeta("addToHistory", false));
   }, [editor, known, placeholder]);
 
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    const { view, state } = editor;
+    view.dispatch(state.tr.setMeta("addToHistory", false));
+    if (state.selection.head >= state.doc.content.size - 1) view.dom.scrollTop = view.dom.scrollHeight;
+  }, [editor, heard]);
+
   useImperativeHandle(box, () => ({
     el: () => (editor && !editor.isDestroyed ? editor.view.dom : null),
     caret: () => (editor ? offsetOf(editor.state.doc, editor.state.selection.head) : 0),
@@ -304,7 +335,21 @@ export function ComposerInput({ value, onChange, known, placeholder, onKey, onFi
       return $head.index(0) === 0 && !(isFence($head.parent) && $head.parent.textBetween(0, $head.parentOffset).includes("\n"));
     },
     selected: () => Boolean(editor && !editor.state.selection.empty),
+    text: () => (editor ? toText(editor.state.doc.content) : ""),
+    append: (words) => {
+      if (!editor || editor.isDestroyed) return;
+      const { doc, schema } = editor.state, last = doc.lastChild!;
+      editor.view.dispatch(isFence(last)
+        ? editor.state.tr.insert(doc.content.size, schema.nodes.paragraph.create(null, schema.text(words)))
+        : editor.state.tr.insert(doc.content.size - 1, schema.text(gapAfter(last) + words)));
+    },
   }), [editor]);
 
   return <EditorContent editor={editor} />;
 }
+
+const styles = stylex.create({
+  heard: {
+    color: color["--text-3"],
+  },
+});

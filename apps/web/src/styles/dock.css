@@ -733,46 +733,14 @@ button.used { height: auto; padding: 0; border: 0; border-radius: var(--radius-c
 .stashed { max-width: 240px; } /* the stash's first line, which Ctrl S brings back */
 /* Linear's composer foot, measured on its Workbench on 12 Dec: Dictate a quiet round button, the send a raised one,
    both grey with 14px icons, and the send kept at full strength while there is nothing to send. */
-.send, .stop, .voice-btn { flex: none; width: 28px; padding: 0; justify-content: center; border-radius: 50%; }
+.send, .stop { flex: none; width: 28px; padding: 0; justify-content: center; border-radius: 50%; }
 .send .glyph, .voice-btn .glyph { width: 14px; height: 14px; }
 .send { background: var(--btn); color: var(--text-3); box-shadow: 0 0 0 0.5px var(--ring-btn), var(--shadow-panel); }
 .send:hover { background: var(--btn-hover); color: var(--text-2); box-shadow: 0 0 0 0.5px var(--ring-btn-hover), var(--shadow-panel); }
 .send:disabled { cursor: default; }
 .send:disabled:hover { background: var(--btn); color: var(--text-3); box-shadow: 0 0 0 0.5px var(--ring-btn), var(--shadow-panel); }
-.voice-btn { background: none; color: var(--text-3); }
-.voice-btn:hover { background: var(--btn-ghost-hover); color: var(--text-1); }
 .composer-foot .attach { border-radius: 50%; }
 .stop { background: var(--btn-hover); color: var(--text-1); animation: dock-fade 0.15s ease; }
-.voice-foot { --voice-glow: var(--info); --voice-mix: 48%; position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 4px 24px 16px; }
-.voice-foot.working { --voice-glow: var(--state-running); --voice-mix: 32%; }
-.voice-foot > :not(.voice-glow) { position: relative; z-index: 1; }
-.voice-glow { position: absolute; left: 0; right: 0; bottom: 0; z-index: 0; height: 240px; pointer-events: none;
-              background: radial-gradient(60% 100% at 50% 100%, color-mix(in srgb, var(--voice-glow) var(--voice-mix), transparent), transparent);
-              animation: voice-breathe 3s ease-in-out infinite; }
-.voice-foot.muted .voice-glow { animation: none; opacity: 0; }
-.voice-line { display: flex; align-items: center; justify-content: center; min-height: 24px; max-width: var(--column); }
-.voice-heard { display: flex; flex-direction: column; justify-content: flex-end; max-height: 72px; overflow: hidden; text-align: center;
-               font: var(--weight-regular) var(--font-size-lg)/24px var(--font); color: var(--text-3); }
-.voice-heard.cut { mask-image: linear-gradient(to bottom, transparent, var(--text-1) 24px); }
-.voice-spark { display: inline-flex; color: var(--state-running); }
-.voice-spark .glyph { width: 24px; height: 24px; }
-.voice-foot.working .voice-spark { animation: voice-spin 2.4s linear infinite; }
-button.voice-mic { width: 52px; height: 52px; padding: 0; justify-content: center; border: 1px solid var(--border-2); border-radius: 50%;
-                   background: var(--bg-raised); color: var(--text-1); box-shadow: var(--shadow-pop); }
-button.voice-mic:hover { background: var(--bg-hover); }
-.voice-foot.muted button.voice-mic { background: var(--bg-active); color: var(--text-3); }
-.voice-mic .glyph { width: 22px; height: 22px; }
-.voice-row { display: grid; grid-template-columns: 36px 1fr 36px; align-items: center; justify-items: center; width: min(var(--column), 100%); }
-.voice-row .runs { padding: 0 12px; border-radius: var(--radius-bubble); background: var(--btn); box-shadow: 0 0 0 0.5px var(--ring-btn); color: var(--text-2); }
-.voice-row .voice-lang { padding: 0 8px; }
-button.voice-end { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 50%; background: var(--text-1); color: var(--bg-panel); }
-button.voice-end:hover { background: var(--text-2); }
-.voice-end .glyph { width: 18px; height: 18px; }
-.voice-start { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 28vh 12px 0; }
-.voice-start p { margin: 0; font: var(--weight-medium) var(--font-size-xl)/28px var(--font-title); color: var(--text-1); }
-@keyframes voice-breathe { 50% { opacity: 0.65; } }
-@keyframes voice-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .voice-glow, .voice-spark { animation: none !important; } }
 .attached { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .thumb { position: relative; width: 56px; height: 56px; overflow: hidden; border-radius: var(--radius-field); border: 1px solid var(--border-2); animation: dock-rise 0.15s ease; }
 .thumb img { width: 100%; height: 100%; object-fit: cover; }

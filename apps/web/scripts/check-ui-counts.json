@@ -54,7 +54,7 @@
     "controls": 3
   },
   "sessions/Dock.tsx": {
-    "controls": 32
+    "controls": 31
   },
   "sessions/EditDiff.tsx": {
     "controls": 1
@@ -68,9 +68,6 @@
   "sessions/Threads.tsx": {
     "controls": 5
   },
-  "sessions/Voice.tsx": {
-    "controls": 3
-  },
   "settings/SettingsPage.tsx": {
     "controls": 4
   },
@@ -79,8 +76,8 @@
     "values": 32
   },
   "styles/dock.css": {
-    "rules": 601,
-    "values": 38
+    "rules": 575,
+    "values": 36
   },
   "styles/editor.css": {
     "rules": 40,
