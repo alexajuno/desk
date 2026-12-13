@@ -301,7 +301,7 @@ const ib = stylex.create({
     fontFamily: type["--font"], fontSize: type["--font-size-sm"], fontWeight: type["--weight-medium"], lineHeight: "normal", color: color["--text-3"],
   },
   ask: {
-    display: { default: "flex", [media.phone]: "none" }, alignItems: "center", gap: space["--space-8"],
+    display: "flex", alignItems: "center", gap: space["--space-8"],
     marginTop: 0, marginInline: space["--space-10"], marginBottom: space["--space-8"],
     paddingTop: space["--space-6"], paddingRight: space["--space-6"], paddingBottom: space["--space-6"], paddingLeft: space["--space-10"],
     borderWidth: 1, borderStyle: "solid", borderColor: color["--border-2"], borderRadius: radius["--radius-field"],

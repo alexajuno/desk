@@ -60,7 +60,6 @@ import { LineButton } from "../ui/LineButton";
 import { RailMark } from "../ui/RailMark";
 import { SmallField } from "../ui/SmallField";
 import { StripPart } from "../ui/StripPart";
-import { VoiceButton } from "../ui/VoiceButton";
 import { WorkDot } from "../ui/WorkDot";
 
 const MENU: MenuItem[] = [
@@ -255,11 +254,11 @@ export const DesignPage = observer(function DesignPage() {
           </Section>
           <Section title="Switch">
             <div {...stylex.props(s.row)}>
-              <Asset name="off"><Toggle /></Asset>
-              <Asset name="on"><Toggle on /></Asset>
-              <Asset name="small"><Toggle small /></Asset>
-              <Asset name="small on"><Toggle small on /></Asset>
-              <Asset name="SwitchLabel"><Toggle small label="Create more" /></Asset>
+              <Asset name="off"><SwitchDemo /></Asset>
+              <Asset name="on"><SwitchDemo on /></Asset>
+              <Asset name="small"><SwitchDemo small /></Asset>
+              <Asset name="small on"><SwitchDemo small on /></Asset>
+              <Asset name="SwitchLabel"><SwitchDemo small label="Create more" /></Asset>
             </div>
           </Section>
           <Section title="TextField">
@@ -303,11 +302,6 @@ export const DesignPage = observer(function DesignPage() {
             <div {...stylex.props(s.row, s.cardBox)}>
               <CardRow>Overall words of a review</CardRow>
               <CardRow divided onClick={() => {}}>A comment on its lines, a row that opens its thread</CardRow>
-            </div>
-            <div {...stylex.props(s.row)}>
-              <VoiceButton kind="mic" icon={VOICE.mic} title="Mute" />
-              <VoiceButton kind="mic" muted icon={VOICE.micOff} title="Unmute" />
-              <VoiceButton kind="end" icon={VOICE.close} title="End voice mode" />
             </div>
           </Section>
           <Section title="Bar">
@@ -508,7 +502,7 @@ function dayAfter(days: number) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-function Toggle({ on: start = false, small, label }: { on?: boolean; small?: boolean; label?: string }) {
+function SwitchDemo({ on: start = false, small, label }: { on?: boolean; small?: boolean; label?: string }) {
   const [on, set] = useState(start);
   const box = <Switch small={small} on={on} change={set} aria-label={label ?? "Switch"} />;
   return label ? <SwitchLabel>{box}{label}</SwitchLabel> : box;

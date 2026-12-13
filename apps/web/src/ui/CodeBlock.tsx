@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { CODE_COPY } from "../lib/markdown";
-import { join } from "./Button";
+import { join } from "./sx";
 import { color, radius, space, type } from "./tokens.stylex";
 
 const styles = stylex.create({

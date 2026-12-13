@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { join } from "./Button";
+import { join } from "./sx";
 import { color, motion, radius, shadow, size } from "./tokens.stylex";
 
 export type ToggleOption<T> = { value: T; label: string; icon: ReactNode };
