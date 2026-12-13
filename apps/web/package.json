@@ -8,7 +8,8 @@
     "check": "tsc --noEmit && node scripts/check-ui.ts",
     "check:ui": "node scripts/check-ui.ts",
     "check:markdown": "node scripts/check-markdown.ts",
-    "check:voice": "node scripts/check-voice.ts"
+    "check:voice": "node scripts/check-voice.ts",
+    "diff:style": "node scripts/style-diff.ts"
   },
   "dependencies": {
     "@floating-ui/dom": "1.8.0",
@@ -40,6 +41,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
+    "playwright-core": "1.66.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.4"
   }
