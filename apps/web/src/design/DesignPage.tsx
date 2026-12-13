@@ -9,7 +9,7 @@ import { DueChip, FieldChip, LabelChip, LabelDot, Pill, type Hue } from "../ui/C
 import { IconButton } from "../ui/IconButton";
 import { Toggle } from "../ui/Toggle";
 import { LiveDot, SessionDots } from "../ui/LiveDot";
-import { Bar, BarTitle, Scroll } from "../ui/Page";
+import { Bar, BarCrumb, BarLink, BarMore, BarSep, BarTitle, Scroll } from "../ui/Page";
 import { GroupHead, Row, RowDate, RowIcon, RowTitle, Spacer, TreeList } from "../ui/Row";
 import { Switch, SwitchLabel } from "../ui/Switch";
 import { TextField } from "../ui/TextField";
@@ -195,6 +195,7 @@ export const DesignPage = observer(function DesignPage() {
           <Section title="Bar">
             <Bar crumb={<BarTitle>Issues</BarTitle>} tools={<IconButton type="button" round label="Display options" icon={GLYPH.pencil} />} />
             <Bar crumb={<BarTitle page>Settings</BarTitle>} />
+            <Bar crumb={<><BarLink crumb to="/design">Issues</BarLink><BarSep /><BarCrumb>An issue's title</BarCrumb></>} tools={<BarMore title="Actions">{MORE_ICON}</BarMore>} />
           </Section>
         </div>
       </Scroll>

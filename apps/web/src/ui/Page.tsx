@@ -1,5 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
-import type { HTMLAttributes, ReactNode, Ref } from "react";
+import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode, Ref } from "react";
+import { Go } from "../app/nav";
 import { sx } from "./sx";
 import { color, part, size, space, type } from "./tokens.stylex";
 
@@ -19,6 +20,22 @@ export function BarTitle({ page, xstyle, children }: { page?: boolean; xstyle?: 
   return <span {...stylex.props(s.title, !page && s.barTitle, xstyle)}>{children}</span>;
 }
 
+export function BarLink({ to, crumb, children }: { to: string; crumb?: boolean; children: ReactNode }) {
+  return <Go to={to} {...stylex.props(s.link, crumb && s.crumb, crumb && s.crumbLink)}>{children}</Go>;
+}
+
+export function BarSep() {
+  return <span {...stylex.props(s.sep)}>›</span>;
+}
+
+export function BarCrumb({ children }: { children: ReactNode }) {
+  return <span {...stylex.props(s.crumb)}>{children}</span>;
+}
+
+export function BarMore(props: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className" | "style" | "type">) {
+  return <button type="button" {...props} {...stylex.props(s.more)} />;
+}
+
 export function Scroll({ clip, xstyle, ...rest }: Div & { clip?: boolean }) {
   return <div {...rest} {...sx("scroll", s.scroll, clip && s.clip, xstyle)} />;
 }
@@ -28,6 +45,22 @@ export function Page({ board, xstyle, ...rest }: Div & { board?: boolean }) {
 }
 
 const s = stylex.create({
+  link: { textDecorationLine: "none", color: { default: color["--text-3"], ":hover": color["--text-1"] } },
+  sep: { color: color["--text-4"] },
+  crumb: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  crumbLink: { flexShrink: 0, maxWidth: "35%" },
+  more: {
+    width: 28,
+    height: 24,
+    padding: 0,
+    justifyContent: "center",
+    backgroundColor: { default: "transparent", ":hover": color["--bg-raised"] },
+    backgroundPosition: { default: "0px 0px", ":hover": "initial" },
+    borderWidth: 0,
+    borderStyle: "none",
+    borderColor: "currentcolor",
+    color: { default: color["--text-3"], ":hover": color["--text-1"] },
+  },
   bar: {
     display: "flex",
     alignItems: "center",

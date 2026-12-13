@@ -142,7 +142,7 @@ export const SelectionBar = observer(function SelectionBar() {
   return (
     <div {...sx("select-bar", b.bar)} role="toolbar" aria-label="Selected issues">
       <span {...stylex.props(b.count)}>{n} selected</span>
-      <IconButton type="button" size="sm" round className="select-clear" label="Clear selection" title="Clear selection  Esc" icon={GLYPH.close} onClick={() => ui.clearSelection()} />
+      <IconButton type="button" size="sm" round label="Clear selection" title="Clear selection  Esc" icon={GLYPH.close} onClick={() => ui.clearSelection()} />
       <span {...stylex.props(b.sep)} />
       <Button type="button" size="sm" title="Change status  S" onClick={open((w) => selectionField("state", w))}>{fieldIcon("state", "backlog")}Status</Button>
       <Button type="button" size="sm" title="Change priority  P" onClick={open((w) => selectionField("priority", w))}>{fieldIcon("priority", "none")}Priority</Button>

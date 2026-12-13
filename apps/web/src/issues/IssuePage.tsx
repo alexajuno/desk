@@ -3,8 +3,7 @@ import { observer } from "mobx-react-lite";
 import { Fragment, useEffect, useRef } from "react";
 import { Navigate, useParams } from "react-router";
 import { usePage } from "../api/page";
-import { Go } from "../app/nav";
-import { Bar, Scroll } from "../ui/Page";
+import { Bar, BarCrumb, BarLink, BarMore, BarSep, Scroll } from "../ui/Page";
 import { ID } from "../lib/desk";
 import { issues } from "../store/issues";
 import { toggled } from "../ui/menu";
@@ -37,14 +36,14 @@ export const IssuePage = observer(function IssuePage() {
       <Bar
         crumb={shown && p ? (
           <>
-            <Go className="crumb" to="/issues">Issues</Go>
-            {shown.trail.map((a) => (<Fragment key={a.slug}><span className="sep">›</span><Go className="crumb" to={`/issue/${a.slug}`}>{a.title}</Go></Fragment>))}
-            <span className="sep">›</span><span className="crumb">{id && <span className="crumb-id">{id}</span>}{p.title}</span>
+            <BarLink crumb to="/issues">Issues</BarLink>
+            {shown.trail.map((a) => (<Fragment key={a.slug}><BarSep /><BarLink crumb to={`/issue/${a.slug}`}>{a.title}</BarLink></Fragment>))}
+            <BarSep /><BarCrumb>{id && <span className="crumb-id">{id}</span>}{p.title}</BarCrumb>
           </>
         ) : null}
         tools={
-          <button className="more" type="button" title="Actions"
-            onClick={(e) => { if (shown && p && !toggled(e.currentTarget)) actionsMenu(p, { anchor: e.currentTarget }, p.slug); }}>{MORE_ICON}</button>
+          <BarMore title="Actions"
+            onClick={(e) => { if (shown && p && !toggled(e.currentTarget)) actionsMenu(p, { anchor: e.currentTarget }, p.slug); }}>{MORE_ICON}</BarMore>
         }
       />
       <Scroll ref={scroll}>

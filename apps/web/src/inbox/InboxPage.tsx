@@ -40,7 +40,7 @@ import { DISPLAY_ICON, FILTER_ICON, inboxMenu, MORE_ICON, rowHref, UNREADS_ICON 
 import { listing } from "./listing";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
-import { Bar, Scroll } from "../ui/Page";
+import { Bar, BarMore, Scroll } from "../ui/Page";
 import { ViewDot } from "../ui/ViewDot";
 import { media } from "../ui/media.stylex";
 import { Row, RowTitle } from "../ui/Row";
@@ -173,9 +173,9 @@ export const InboxPage = observer(function InboxPage() {
           <>
             {/* An issue's chat open here has no head of its own: its Go or Approve sits here, as in the chat's head. */}
             {talk && open?.issue.slug === i && <HeadStep data={open} inInbox />}
-            <button className="more" title="Actions" onClick={(e) => { if (!toggled(e.currentTarget)) actionsMenu(p, { anchor: e.currentTarget }, p.slug); }}>
+            <BarMore title="Actions" onClick={(e) => { if (!toggled(e.currentTarget)) actionsMenu(p, { anchor: e.currentTarget }, p.slug); }}>
               <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.25" /><circle cx="8" cy="8" r="1.25" /><circle cx="12.5" cy="8" r="1.25" /></svg>
-            </button>
+            </BarMore>
           </>
         )}
       />

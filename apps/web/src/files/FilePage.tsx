@@ -5,8 +5,7 @@ import { observer } from "mobx-react-lite";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { useParams } from "react-router";
 import { usePage } from "../api/page";
-import { Go } from "../app/nav";
-import { Bar, Scroll } from "../ui/Page";
+import { Bar, BarLink, BarSep, Scroll } from "../ui/Page";
 import { issues } from "../store/issues";
 import { showFolded, unfoldTo } from "../ui/folds";
 
@@ -46,7 +45,7 @@ export const FilePage = observer(function FilePage() {
   }, [data]);
   return (
     <>
-      <Bar crumb={<><Go to="/issues">Issues</Go><span className="sep">›</span><Go to={`/issue/${slug}`}>{data?.issue.title}</Go><span className="sep">›</span><span>{name}</span></>}
+      <Bar crumb={<><BarLink to="/issues">Issues</BarLink><BarSep /><BarLink to={`/issue/${slug}`}>{data?.issue.title}</BarLink><BarSep /><span>{name}</span></>}
         tools={data?.editor ? null : <ReadToggle />} />
       {data?.editor ? (
         <iframe className="editor-frame" aria-label={data.name} src={`/api/editors/${data.issue.slug}/${encodeURIComponent(data.name)}`} />

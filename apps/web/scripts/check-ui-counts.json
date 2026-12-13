@@ -23,12 +23,6 @@
   "frame/sessionList.tsx": {
     "controls": 1
   },
-  "inbox/InboxPage.tsx": {
-    "controls": 1
-  },
-  "issues/IssuePage.tsx": {
-    "controls": 1
-  },
   "issues/IssueView.tsx": {
     "controls": 11
   },
@@ -69,7 +63,7 @@
     "controls": 3
   },
   "styles/desk.css": {
-    "rules": 531,
+    "rules": 527,
     "values": 18
   },
   "styles/dock.css": {

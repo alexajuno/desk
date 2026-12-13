@@ -150,7 +150,7 @@ export const ChatsPage = observer(function ChatsPage() {
       <Scroll>
         <Page>
           {list && <FilterBar list={list} />}
-          <div className="issue-list">
+          <div>
             {groups.map((g) => {
               const folded = list!.headed && shut.includes(g.value);
               return (

@@ -385,7 +385,7 @@ export function Groups({ list, empty, here = null }: { list: ListData; empty: st
   const key = list.collapse_key;
   const { shut, toggle } = useFolded(key, list.groups.map((x) => x.value));
   return (
-    <div className="issue-list" data-collapse-key={key}>
+    <div data-collapse-key={key}>
       {list.groups.map((g) => {
         const folded = shut.includes(g.value);
         return (
