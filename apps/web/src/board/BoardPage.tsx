@@ -110,7 +110,7 @@ function Row({ m, mate }: { m: Member; mate?: boolean }) {
       </span>
       {!mate && <span {...stylex.props(s.id, !m.issue && s.blank)}>{m.issue?.id}</span>}
       <span {...stylex.props(s.title, fresh && s.fresh)}>{m.title || "Untitled"}</span>
-      <span {...stylex.props(s.line, m.need === "waiting" && s.waiting)}>{m.line}</span>
+      <span {...stylex.props(s.line, !m.line && s.blank, m.need === "waiting" && s.waiting)}>{m.line}</span>
       {m.need === "approve" && <span {...stylex.props(s.tag)}>Ready to approve</span>}
       <span {...stylex.props(s.age)}>{m.at === null ? "" : age(m.at)}</span>
     </Line>
@@ -121,7 +121,7 @@ function JobRow({ job }: { job: Job }) {
   return (
     <Line at={`job:${job.name}`} to={job.url}>
       <span {...stylex.props(s.mark, s.clock)}>{GLYPH.clock}</span>
-      <span {...stylex.props(s.id)}>{job.issue?.id ?? job.agent}</span>
+      <span {...stylex.props(s.id, s.target)}>{job.issue?.id ?? job.agent}</span>
       <span {...stylex.props(s.title, s.message)} title={job.line}>{job.line}</span>
       {job.repeats && <span {...stylex.props(s.tag, s.quiet)} title={job.repeats}>Repeats</span>}
       <span {...stylex.props(s.age, job.next === null && s.waiting)}>{job.next === null ? "Not sent" : when(job.next)}</span>
@@ -163,7 +163,15 @@ const s = stylex.create({
     textOverflow: "ellipsis",
     fontWeight: type["--weight-medium"],
   },
-  message: { flexGrow: 1, flexBasis: "0%", maxWidth: "none" },
+  target: { flexGrow: { default: 0, [PHONE]: 1 } },
+  message: {
+    order: { default: null, [PHONE]: 1 },
+    flexGrow: 1,
+    flexBasis: { default: "0%", [PHONE]: "100%" },
+    boxSizing: "border-box",
+    maxWidth: "none",
+    paddingInlineStart: { default: 0, [PHONE]: "26px" },
+  },
   fresh: { fontWeight: type["--weight-semibold"] },
   line: {
     order: { default: null, [PHONE]: 1 },
