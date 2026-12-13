@@ -26,7 +26,6 @@ import type { WebSocket } from "ws";
 import * as agents from "./agents.ts";
 import * as chats from "./chats.ts";
 import { HOME } from "./config.ts";
-import * as frontdoor from "./frontdoor.ts";
 import * as hosted from "./hosted.ts";
 import * as inbox from "./inbox.ts";
 import * as store from "./issues.ts";
@@ -329,7 +328,6 @@ export async function send(id: string, sent: Sent): Promise<void> {
     if (tagged) await chats.becomeAgent(chat, tagged, content(m));
     else if (picked) await chats.becomeAgent(chat, picked, content(m), HOME);
     else await chats.becomeBare(chat, content(m));
-    await frontdoor.started(chat);
     moved([id]);
     return;
   }

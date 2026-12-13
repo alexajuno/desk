@@ -178,7 +178,7 @@ function onKeyDown(e: KeyboardEvent) {
     if (key === "g") { const view = chatView(); if (view) jump(view, 0); return; }
     // Linear's G E for Issues, G I for the Inbox, and G C for Chats; G X for Extensions, VS Code's X there.
     if (key === "s") { openSessions(document.querySelector<HTMLElement>(".sessions-open")); e.preventDefault(); return; }
-    const to = { e: "/issues", i: "/inbox", c: "/chats", f: "/front-door", x: "/extensions" }[key];
+    const to = { e: "/issues", i: "/inbox", c: "/chats", x: "/extensions" }[key];
     if (to) go(to);
     return;
   }

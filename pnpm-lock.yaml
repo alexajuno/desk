@@ -147,8 +147,6 @@ importers:
 
   extensions/drawio: {}
 
-  extensions/later: {}
-
   extensions/pool: {}
 
   extensions/seat: {}

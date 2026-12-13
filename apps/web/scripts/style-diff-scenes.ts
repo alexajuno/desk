@@ -10,7 +10,6 @@ export type Scene = { name: string; path: string; steps?: Step[]; widths?: ("des
 const TOP: Step[] = [["eval", "for (const el of document.querySelectorAll('.dock-scroll')) el.scrollTop = 0"], ["wait", "600"]];
 
 export const SCENES: Scene[] = [
-  { name: "front-door", path: "/front-door", steps: [["waitFor", "h1"], ["wait", "800"]] },
   { name: "inbox", path: "/inbox" },
   { name: "issues", path: "/issues" },
   { name: "issues-board", path: "/issues?layout=board" },

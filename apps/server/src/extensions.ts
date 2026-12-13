@@ -127,9 +127,6 @@ export class Uri {
   get fsPath() {
     return fileURLToPath(this.#value);
   }
-  get path() {
-    return new URL(this.#value).pathname;
-  }
   toString() {
     return this.#value;
   }
@@ -307,14 +304,12 @@ function drawn() {
 export interface Step {
   toasts: string[]; // what showInformationMessage and the like said since the last step
   ask?: { id: string; placeholder: string | null; items: QuickPickItem[] }; // a quick pick, which the app answers
-  open?: string;
   error?: string;
 }
 
 interface Run {
   id: string;
   toasts: string[];
-  open?: string;
   pick: ((index: number | null) => void) | null; // the quick pick waiting for the app
   next: { promise: Promise<Step>; resolve: (step: Step) => void }; // the app's request waiting for the next step
 }
@@ -341,7 +336,7 @@ export function run(id: string, args: unknown[]): Promise<Step> {
     (error: Error) => (console.error(`desk: ${id}`, error), error.message || String(error)),
   ).then((error) => {
     runs.delete(r.id);
-    r.next.resolve({ toasts: r.toasts.splice(0), ...(r.open ? { open: r.open } : {}), ...(error ? { error } : {}) });
+    r.next.resolve({ toasts: r.toasts.splice(0), ...(error ? { error } : {}) });
   });
   return r.next.promise;
 }
@@ -372,15 +367,6 @@ function showQuickPick<T extends string | QuickPickItem>(items: T[] | Promise<T[
     was.resolve({ toasts: r.toasts.splice(0), ask: { id: r.id, placeholder: options?.placeHolder ?? options?.title ?? null, items: quick } });
   }));
 }
-
-commands.set("vscode.open", {
-  owner: "",
-  run: (uri) => {
-    if (!(uri instanceof Uri) || uri.scheme !== "desk") throw new Error("vscode.open opens desk's own pages, as desk:/issue/DESK-12.");
-    const r = running.getStore();
-    if (r) r.open = uri.path;
-  },
-});
 
 // A message for the app that ran the command, as a toast; one said with no app to show it goes to desk's log.
 function message(owner: string, text: string): Promise<undefined> {

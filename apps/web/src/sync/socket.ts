@@ -6,7 +6,6 @@ import type { IssueStore, SyncMessage } from "../store/issues";
 import { reloadPages } from "../store/ui";
 import { syncConnected } from "../sessions/opening";
 import { shown } from "./shown";
-import * as view from "./view";
 
 // The one connection to desk (the server's sync.ts): every row and the frame on connect, then each change as it is
 // written. On a drop, such as desk restarting, try again each second, naming the last change applied: desk sends every
@@ -21,16 +20,14 @@ export function connect(store: IssueStore, again = false) {
     store.setConnected(true);
     syncConnected(true);
     shown.attach(socket);
-    view.attach(socket);
     if (again) void reloadPages();
   };
   socket.onmessage = (event) => {
     const message = JSON.parse(event.data) as SyncMessage | { type: "frame"; frame: FrameData } | { type: "page"; slug: string; page: IssuePageData | null }
-      | { type: "extensions"; bar: BarItem[]; commands: Command[] } | { type: "view"; id: number; path: string };
+      | { type: "extensions"; bar: BarItem[]; commands: Command[] };
     if (message.type === "frame") return frame.take(message.frame);
     if (message.type === "extensions") return extensions.take(message);
     if (message.type === "page") return shown.take(message.slug, message.page);
-    if (message.type === "view") return view.take(message.id, message.path);
     if (message.type === "snapshot" && !message.rows) older = olderDesk();
     if (!older && !store.apply(message)) socket.close(); // a change missed: connect again, asking for it
   };

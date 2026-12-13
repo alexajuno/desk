@@ -18,17 +18,16 @@ import { NavCount, NavItem, Side, SideRail } from "../ui/Side";
 export const Sidebar = observer(function Sidebar() {
   const here = deskPath(useLocation().pathname);
   const under = (...paths: string[]) => paths.some((p) => here === p || here.startsWith(`${p}/`));
-  const lit = [under("/front-door"), under("/inbox"), under("/issues"), under("/chats", "/sessions"), under("/extensions")];
+  const lit = [under("/inbox"), under("/issues"), under("/chats", "/sessions"), under("/extensions")];
   return (
     <Side rail>
       <SideRail at={lit.findIndex(Boolean)}>
-        <NavItem rail here={lit[0]} to="/front-door" title="Front door  G then F" aria-label="Front door" icon={<RailIcon which="frontDoor" />} />
-        <NavItem rail here={lit[1]} to="/inbox" title="Inbox  G then I" aria-label="Inbox" icon={<RailIcon which="inbox" />}>
+        <NavItem rail here={lit[0]} to="/inbox" title="Inbox  G then I" aria-label="Inbox" icon={<RailIcon which="inbox" />}>
           {issues.unread.length > 0 && <NavCount>{issues.unread.length}</NavCount>}
         </NavItem>
-        <NavItem rail here={lit[2]} to="/issues" title="Issues  G then E" aria-label="Issues" icon={<RailIcon which="issues" />} />
-        <NavItem rail here={lit[3]} to="/chats" title="Chats  G then C" aria-label="Chats" icon={<RailIcon which="chats" />} />
-        <NavItem rail here={lit[4]} to="/extensions" title="Extensions  G then X" aria-label="Extensions" icon={<RailIcon which="extensions" />} />
+        <NavItem rail here={lit[1]} to="/issues" title="Issues  G then E" aria-label="Issues" icon={<RailIcon which="issues" />} />
+        <NavItem rail here={lit[2]} to="/chats" title="Chats  G then C" aria-label="Chats" icon={<RailIcon which="chats" />} />
+        <NavItem rail here={lit[3]} to="/extensions" title="Extensions  G then X" aria-label="Extensions" icon={<RailIcon which="extensions" />} />
       </SideRail>
     </Side>
   );

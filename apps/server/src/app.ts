@@ -12,7 +12,6 @@ import * as chats from "./chats.ts";
 import * as customeditors from "./customeditors.ts";
 import { CONNECT, expand, HOME, PORT, TEST } from "./config.ts";
 import * as fields from "./fields.ts";
-import * as frontdoor from "./frontdoor.ts";
 import * as github from "./github.ts";
 import * as jira from "./jira.ts";
 import * as githubstream from "./githubstream.ts";
@@ -289,7 +288,7 @@ export async function create(): Promise<FastifyInstance> {
 
   // desk's pages are the app's: each address answers with it, and the app asks /api/page/... for the data. A team's or
   // a project's old address, from a link in an issue, is the app's too, which lists the issues of its label (routes.tsx).
-  for (const path of ["/issues", "/agent/:name", "/teams", "/team/:slug", "/team/:slug/*", "/projects", "/project/:slug", "/project/:slug/*", "/inbox", "/chats", "/front-door", "/search", "/issue/:slug", "/sessions/:id", "/settings", "/settings/:section", "/extensions", "/extensions/:id", "/design"])
+  for (const path of ["/issues", "/agent/:name", "/teams", "/team/:slug", "/team/:slug/*", "/projects", "/project/:slug", "/project/:slug/*", "/inbox", "/chats", "/search", "/issue/:slug", "/sessions/:id", "/settings", "/settings/:section", "/extensions", "/extensions/:id", "/design"])
     app.get(path, async (_req, reply) => web.index(reply));
   app.get("/", async (_req, reply) => reply.redirect("/inbox", 307)); // desk opens on the Inbox
   // The Backlog listed every open issue, and became All issues on 17 Oct; /park was its name before that. The Issues
@@ -352,7 +351,6 @@ export async function create(): Promise<FastifyInstance> {
   app.post("/api/page/threads/:id/resolve", async (req: Req) => { page(req, "resolves a thread"); return comments.resolve(req.params.id, body(req).on !== false); });
   app.get("/api/page/session/:id/changes/file", async (req: Req) => pages.changedFilePage(req.params.id, req.query.commit ?? "", req.query.path ?? "", req.query.since ?? ""));
   app.get("/api/page/issues", async (req) => pages.issuesPage(rawQuery(req)));
-  app.get("/api/page/front-door", async () => frontdoor.frontDoorPage());
   app.get("/api/page/agent/:name", async (req: Req) => pages.agentPage(req.params.name));
   app.get("/api/page/search/fields", async () => fields.fields());
   app.post("/api/page/search/log", async (req: Req) => { await searchlog.add(req.body ?? {}); return { ok: true }; });
@@ -542,18 +540,6 @@ export async function create(): Promise<FastifyInstance> {
     }
     if (!raised) throw new HttpError(404, `No window shows ${title}.`);
     return { ok: true };
-  });
-
-  app.post("/api/view", async (req: Req) => {
-    const path = String(req.body?.path ?? "").trim();
-    if (!path.startsWith("/") || path.startsWith("//")) throw new HttpError(422, "Send a page of desk's, as {\"path\": \"/issue/DESK-12\"}.");
-    const issue = path.match(/^\/issue\/([^/?#]+)/)?.[1];
-    if (issue) await mustExist(await store.slugOf(issue), `No issue ${issue}.`);
-    const viewed = await sync.view(path);
-    if (!viewed) throw new HttpError(409, "no desk tab open");
-    if (!viewed.ok) throw new HttpError(409, `desk's app draws no page at ${path}`);
-    const raised = viewed.local && !TEST && (await window.raiseTitled(viewed.title).catch(() => false));
-    return { shown: true, on: viewed.local ? "laptop" : "phone", path, raised };
   });
 
   // --- an issue's fields: one, or the same one on every issue of a list's selection (slugs, field and value as JSON).
@@ -945,7 +931,7 @@ export async function create(): Promise<FastifyInstance> {
     preValidation: async (req, reply) => {
       if (!fromDesk(req)) await reply.code(403).send();
     },
-  }, (socket, req) => void sync.connect(socket, req.query as Record<string, string | undefined>, LOOPBACK.has(hostname(req.headers.host ?? ""))));
+  }, (socket, req) => void sync.connect(socket, req.query as Record<string, string | undefined>));
 
   // --- the session host (host.ts), which tells desk here what each session does (turns.ts)
   app.get("/api/host", {

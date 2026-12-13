@@ -13,7 +13,6 @@ const actions = [
   { label: "Open settings", also: "preferences config" },
   { label: "Go to design", also: "tokens components icons colours design system" },
   { label: "Keyboard shortcuts", also: "keys hotkeys keybindings help" },
-  { label: "Go to front door" },
 ];
 
 function means(said: string): string {
@@ -36,8 +35,6 @@ const cases: [string, string][] = [
   ["deck chats", "Go to chats"],
   ["đét inbox", "Go to inbox"],
   ["desk, go to inbox", "Go to inbox"],
-  ["desk front door", "Go to front door"],
-  ["desk go to front door", "Go to front door"],
   ["desk new chat", "New chat"],
   ["desk new issue", "New issue"],
   ["desk settings", "Open settings"],

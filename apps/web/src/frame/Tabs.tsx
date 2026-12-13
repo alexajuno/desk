@@ -18,7 +18,6 @@ export const Tabs = observer(function Tabs() {
   const at = (...paths: string[]) => paths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   return (
     <nav {...stylex.props(s.tabs)} style={FILL}>
-      <Tab here={at("/front-door")} to="/front-door" icon="frontDoor">Front door</Tab>
       <Tab here={at("/inbox")} to="/inbox" icon="inbox">
         Inbox{issues.unread.length > 0 && <span {...stylex.props(s.count)}>{issues.unread.length}</span>}
       </Tab>
@@ -29,7 +28,7 @@ export const Tabs = observer(function Tabs() {
   );
 });
 
-const Tab = observer(function Tab({ here, to, icon, children }: { here: boolean; to: string; icon: "frontDoor" | "inbox" | "issues" | "chats" | "extensions"; children: ReactNode }) {
+const Tab = observer(function Tab({ here, to, icon, children }: { here: boolean; to: string; icon: "inbox" | "issues" | "chats" | "extensions"; children: ReactNode }) {
   return (
     <Go {...stylex.props(s.tab, here && s.here)} to={to}>
       <RailIcon which={icon} className={stylex.props(s.icon, extras.decor === "noel" && s.iconNoel).className} />{children}

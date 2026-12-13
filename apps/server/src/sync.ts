@@ -13,7 +13,7 @@
 //     {"type": "page", "slug": "<slug>", "page": <page>}         the issue the app shows, then each time it changed
 //     {"type": "extensions", "bar": [<item>, ...], "commands": [<command>, ...]}   on connect, then when it changed
 //
-// The app sends {"type": "show", "slug": "<slug>"}, or "slug": null, naming the issue it shows, as the
+// The app sends one message, {"type": "show", "slug": "<slug>"}, or "slug": null, naming the issue it shows, as the
 // Inbox's right pane does: desk answers with its <page>, the issue as its page draws it (pages.ts, issuePageJson), or
 // null once it is gone, and again whenever it changed, until the app shows another or leaves.
 //
@@ -211,52 +211,19 @@ export function extensions(state: object) {
   for (const ws of listeners) ws.send(text);
 }
 
-const apps = new Map<WebSocket, { usedAt: number; local: boolean }>();
-type Viewed = { ok: boolean; title: string };
-const awaited = new Map<number, (answer: Viewed) => void>();
-const ANSWER_MS = 3000;
-let views = 0;
-
-function ask(ws: WebSocket, path: string): Promise<Viewed | null> {
-  const id = ++views;
-  return new Promise((done) => {
-    const finish = (answer: Viewed | null) => {
-      clearTimeout(late);
-      awaited.delete(id);
-      done(answer);
-    };
-    const late = setTimeout(finish, ANSWER_MS, null);
-    awaited.set(id, finish);
-    ws.send(JSON.stringify({ type: "view", id, path }));
-  });
-}
-
-export async function view(path: string): Promise<(Viewed & { local: boolean }) | null> {
-  const latest = [...apps].sort(([, a], [, b]) => b.usedAt - a.usedAt || Number(b.local) - Number(a.local));
-  for (const [ws, app] of latest) {
-    if (ws.readyState !== ws.OPEN) continue;
-    const answer = await ask(ws, path);
-    if (answer) return { ...answer, local: app.local };
-  }
-  return null;
-}
-
 // A connected app: every row, or what it missed since the change it names, and the frame; then each change until it
 // leaves. An app that names no change at all is one from before the log.
-export async function connect(ws: WebSocket, query: Record<string, string | undefined>, local: boolean) {
+export async function connect(ws: WebSocket, query: Record<string, string | undefined>) {
   const leave = () => {
     listeners.delete(ws);
     legacy.delete(ws);
     unframed.delete(ws);
     shown.delete(ws);
-    apps.delete(ws);
   };
   ws.on("close", leave);
   ws.on("error", leave);
   ws.on("message", (data) => {
-    const message = JSON.parse(String(data)) as { type: string; slug?: string | null; ago?: number | null; id?: number } & Partial<Viewed>;
-    if (message.type === "used") apps.set(ws, { usedAt: typeof message.ago === "number" ? Date.now() - message.ago : 0, local });
-    if (message.type === "viewed") awaited.get(message.id ?? 0)?.({ ok: message.ok === true, title: String(message.title ?? "") });
+    const message = JSON.parse(String(data)) as { type: string; slug?: string | null };
     if (message.type !== "show") return;
     if (message.slug) shown.set(ws, { slug: message.slug, text: "" });
     else shown.delete(ws);

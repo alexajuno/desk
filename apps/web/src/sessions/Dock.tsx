@@ -85,13 +85,13 @@ export function openSession(id: string, slug?: string | null, type = false) {
 // I, as vim's insert: the cursor back into the composer of the chat in the middle, or of the one the Inbox shows. False
 // when no chat is there.
 export function focusComposer() {
-  const box = document.querySelector<HTMLElement>(".dock .composer-input, .harness .composer-input, .front-door .composer-input, .chat-open .composer-input, .chat-open .composer textarea");
+  const box = document.querySelector<HTMLElement>(".dock .composer-input, .harness .composer-input, .chat-open .composer-input, .chat-open .composer textarea");
   box?.focus();
   return Boolean(box);
 }
 
 export function sendNowHere() {
-  const box = [...document.querySelectorAll<HTMLElement>(".dock .composer, .harness .composer, .front-door .composer, .chat-open .composer")].find((el) => el.checkVisibility());
+  const box = [...document.querySelectorAll<HTMLElement>(".dock .composer, .harness .composer, .chat-open .composer")].find((el) => el.checkVisibility());
   return box ? !box.dispatchEvent(new Event("send-now", { cancelable: true })) : false;
 }
 
@@ -1555,14 +1555,11 @@ function talkTo(s: LiveSession, agent: string | null) {
 // cursor was.
 interface Stash { text: string; attached: Attached[]; caret: number }
 
-export const Composer = observer(function Composer({ s, mates, steps, live, inInbox, front, sent }: { s: LiveSession; mates: Teammates | null; steps: PlanStep[]; live: boolean; inInbox?: boolean; front?: string; sent?: () => void }) {
+const Composer = observer(function Composer({ s, mates, steps, live, inInbox }: { s: LiveSession; mates: Teammates | null; steps: PlanStep[]; live: boolean; inInbox?: boolean }) {
   const [part, setPart] = useState<Part | null>(null);
   const [text, setText] = useState(() => drafts()[s.id] ?? "");
   useEffect(() => keepDraft(s.id, text), [s.id, text]);
-  useLayoutEffect(() => {
-    if (front) talkTo(s, front);
-    else s.talkTo(kept("composerAgents")[s.id] || null);
-  }, [s, front]);
+  useLayoutEffect(() => s.talkTo(kept("composerAgents")[s.id] || null), [s]);
   const chats = useChats();
   const [attached, setAttached] = useState<Attached[]>([]);
   const [stash, setStash] = useState<Stash | null>(() => {
@@ -1708,19 +1705,8 @@ export const Composer = observer(function Composer({ s, mates, steps, live, inIn
     const rest = await setRuns(typed);
     if (rest === null) return putBack();
     if (!rest && !sending.length) return;
-    const going = s.send(rest, sending);
-    leave();
-    if (!(await going)) {
-      if (sent) keepDraft(s.id, typed);
-      return putBack();
-    }
+    if (!(await s.send(rest, sending))) return putBack();
     if (s.agent) talkTo(s, null);
-  }
-
-  function leave() {
-    if (!sent) return;
-    if (voice.session === s) voice.carry();
-    sent();
   }
 
   sendNewest.current = () => void send();
@@ -1732,9 +1718,7 @@ export const Composer = observer(function Composer({ s, mates, steps, live, inIn
     const putBack = nextBox(t);
     const sending = await settle(waiting), rest = await setRuns(t);
     if (rest === null) return putBack(t, sending);
-    const going = s.sendNow(rest, sending);
-    leave();
-    const left = await going;
+    const left = await s.sendNow(rest, sending);
     if (left) putBack(left.text, left.attached);
   }
 
@@ -1846,7 +1830,7 @@ export const Composer = observer(function Composer({ s, mates, steps, live, inIn
       )}
       <ComposerText onPointerDownCapture={touched} onKeyDownCapture={touched} onPasteCapture={touched}>
         <ComposerInput box={box} value={text} known={known} heard={voice.session === s ? voice.heard : ""} onFiles={(files) => void attach(files)}
-          placeholder={s.meta?.teammate ? `Message ${s.meta.teammate}` : s.working ? "Queue a message for when it's ready…" : front ? "Talk or type to your front door…" : "Reply…"}
+          placeholder={s.meta?.teammate ? `Message ${s.meta.teammate}` : s.working ? "Queue a message for when it's ready…" : "Reply…"}
           onChange={(next, caret) => { setText(next); void complete(tokenAt(next, caret)); }}
           onKey={(e) => {
             const el = box.current!;
@@ -1857,7 +1841,7 @@ export const Composer = observer(function Composer({ s, mates, steps, live, inIn
               return;
             }
             if (was && !mates!.selected) setPart(null);
-            if (e.key === "Tab" && e.shiftKey && !front && chats && fresh(s)) {
+            if (e.key === "Tab" && e.shiftKey && chats && fresh(s)) {
               e.preventDefault();
               talkTo(s, s.agent ? null : CHAT);
             } else if (picks.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
@@ -1901,8 +1885,8 @@ export const Composer = observer(function Composer({ s, mates, steps, live, inIn
           moved the button up before the tap's click reached it, so the first tap did nothing (25 Oct). */}
       <ComposerFoot>
         <FileButton title="Attach a file  Ctrl U" inputRef={picker} onFiles={(files) => void attach(files)}>{GLYPH.plus}</FileButton>
-        {!front && fresh(s) && chats && <ModeSwitch s={s} />}
-        {!front && fresh(s) && !s.agent && <StartIn s={s} />}
+        {fresh(s) && chats && <ModeSwitch s={s} />}
+        {fresh(s) && !s.agent && <StartIn s={s} />}
         {stash && (
           <FootChip kind="shrinks" xstyle={cs.stashed} title={`${text.trim() || attached.length ? "Swap with the stash" : "Bring back the stash"}  Ctrl S`} onClick={swapStash}>
             {cloneElement(GLYPH.archive, sx("glyph", cs.chipGlyph))}<span {...stylex.props(cs.chipText)}>{stash.text.trim().split("\n")[0] || `${stash.attached.length} ${stash.attached.length === 1 ? "file" : "files"}`}</span>
