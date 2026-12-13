@@ -4,6 +4,7 @@
 // back as an answer, which the command menu shows, and the pick goes back to run it on.
 import { action, makeObservable, observableRef } from "mobx";
 import { postJson, reason } from "../api/http";
+import { go } from "../app/nav";
 import { openMenu, type MenuItem } from "../ui/menu";
 import { toast } from "../ui/toast";
 
@@ -33,6 +34,7 @@ export interface QuickPickItem {
 interface Step {
   toasts: string[];
   ask?: { id: string; placeholder: string | null; items: QuickPickItem[] };
+  open?: string;
   error?: string;
 }
 
@@ -63,6 +65,7 @@ export async function runCommand(command: string) {
     const step = (await res.json()) as Step;
     for (const text of step.toasts) toast(text);
     if (step.error) toast(step.error);
+    if (step.open) go(step.open);
     if (!step.ask) return;
     const pick = await quickPick(step.ask.placeholder, step.ask.items);
     res = await postJson(`/api/commands/asks/${encodeURIComponent(step.ask.id)}`, { pick }).catch(() => null);
