@@ -542,6 +542,18 @@ export async function create(): Promise<FastifyInstance> {
     return { ok: true };
   });
 
+  app.post("/api/view", async (req: Req) => {
+    const path = String(req.body?.path ?? "").trim();
+    if (!path.startsWith("/") || path.startsWith("//")) throw new HttpError(422, "Send a page of desk's, as {\"path\": \"/issue/DESK-12\"}.");
+    const issue = path.match(/^\/issue\/([^/?#]+)/)?.[1];
+    if (issue) await mustExist(await store.slugOf(issue), `No issue ${issue}.`);
+    const viewed = await sync.view(path);
+    if (!viewed) throw new HttpError(409, "no desk tab open");
+    if (!viewed.ok) throw new HttpError(409, `desk's app draws no page at ${path}`);
+    const raised = viewed.local && !TEST && (await window.raiseTitled(viewed.title).catch(() => false));
+    return { shown: true, on: viewed.local ? "laptop" : "phone", path, raised };
+  });
+
   // --- an issue's fields: one, or the same one on every issue of a list's selection (slugs, field and value as JSON).
   // Each answers with the issues the Workflow automations closed besides them, for the page to say so.
   app.post("/issue/:slug/set", async (req: Req) => {
@@ -931,7 +943,7 @@ export async function create(): Promise<FastifyInstance> {
     preValidation: async (req, reply) => {
       if (!fromDesk(req)) await reply.code(403).send();
     },
-  }, (socket, req) => void sync.connect(socket, req.query as Record<string, string | undefined>));
+  }, (socket, req) => void sync.connect(socket, req.query as Record<string, string | undefined>, LOOPBACK.has(hostname(req.headers.host ?? ""))));
 
   // --- the session host (host.ts), which tells desk here what each session does (turns.ts)
   app.get("/api/host", {

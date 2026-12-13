@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -euo pipefail
+desk=${DESK_URL:-http://127.0.0.1:8790}
+desk=${desk%/}
+local_desk=${desk/127.0.0.1/localhost}
+opener=${DESK_OPEN:-$HOME/.local/bin/open-link}
+command -v "$opener" >/dev/null || opener=xdg-open
+
+usage() {
+  cat <<EOF
+bin/show <what>, or desk show <what>: put a page in front of the user
+
+  a desk page    /issue/DESK-12, /sessions/<id>, DESK-12 or $desk/...
+                 the desk tab the user used last moves there, on the laptop or the phone
+  anything else  a URL or a file opens in the user's Chrome
+
+With no desk tab open, or for a file desk serves raw, a desk page opens in Chrome too.
+DESK_URL names another desk, DESK_OPEN another program to open with.
+EOF
+}
+
+open_it() {
+  "$opener" "$1"
+  echo "Opened in Chrome: $1"
+}
+
+case ${1:-} in
+  -h | --help) usage; exit ;;
+esac
+[ $# -eq 1 ] && [ -n "$1" ] || { usage >&2; exit 2; }
+
+case $1 in
+  DESK-[0-9]*) path=/issue/$1 ;;
+  "$desk" | "$local_desk") path=/ ;;
+  "$desk"/*) path=${1#"$desk"} ;;
+  "$local_desk"/*) path=${1#"$local_desk"} ;;
+  *://*) open_it "$1"; exit ;;
+  *)
+    if [ -e "$1" ]; then open_it "$(realpath "$1")"; exit; fi
+    [[ $1 == /* ]] || { usage >&2; exit 2; }
+    path=$1
+    ;;
+esac
+
+answer=$(jq -n --arg path "$path" '{$path}' |
+  curl -sS --max-time 30 -w '\n%{http_code}' --json @- "$desk/api/view" 2>&1) || true
+code=${answer##*$'\n'} body=${answer%$'\n'*}
+case $code in
+  200) jq -r 'if .on == "phone" then "Moved the desk tab on the phone to \(.path)."
+    elif .raised then "Moved the desk tab on the laptop to \(.path) and brought its window forward."
+    else "Moved the desk tab on the laptop to \(.path), but its window did not come forward." end' <<<"$body" ;;
+  409) jq -r .detail <<<"$body" >&2; open_it "$desk$path" ;;
+  *) jq -r '.detail // .' <<<"$body" >&2 2>/dev/null || echo "$body" >&2; exit 1 ;;
+esac
