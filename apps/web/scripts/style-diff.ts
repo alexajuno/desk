@@ -126,9 +126,10 @@ async function open(browser: Browser, width: keyof typeof WIDTHS, dist: string, 
   await page.clock.setFixedTime(new Date("2026-12-13T12:00:00+07:00"));
   await page.route(`${server}/**`, async (route) => {
     const req = route.request(), path = new URL(req.url()).pathname;
-    const file = join(dist, decodeURIComponent(path));
     if (req.resourceType() === "document") return route.fulfill({ path: join(dist, "index.html"), contentType: "text/html" });
-    if (!path.startsWith("/api/") && path !== "/" && existsSync(file) && statSync(file).isFile()) {
+    if (path.startsWith("/api/") || path === "/") return route.continue();
+    const file = join(dist, decodeURIComponent(path));
+    if (existsSync(file) && statSync(file).isFile()) {
       return route.fulfill({ body: readFileSync(file), contentType: TYPES[extname(file)] ?? "application/octet-stream" });
     }
     return route.continue();
