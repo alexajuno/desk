@@ -13,7 +13,7 @@ import { selectionMenu, selectTo } from "../issues/selection";
 import { ui, type CreatorPreset } from "../store/ui";
 import { PLUS, PrioIcon, StateIcon } from "../ui/icons";
 import { toggled } from "../ui/menu";
-import { iconOf, type Group, type ListData } from "./parts";
+import { iconOf, ListEmpty, type Group, type ListData } from "./parts";
 import { IconButton } from "../ui/IconButton";
 import { Row, RowDate, RowIcon, RowTitle, Spacer } from "../ui/Row";
 import { color, motion, radius, space, type } from "../ui/tokens.stylex";
@@ -47,7 +47,7 @@ export const Board = observer(function Board({ list, empty }: { list: ListData; 
   const group = list.view.group;
   const [dragging, setDragging] = useState<Card | null>(null);
   const [over, setOver] = useState<string | null>(null);
-  if (!list.groups.length) return <p className="muted list-empty">{list.hidden ? `${list.hidden} issue${list.hidden !== 1 ? "s" : ""} hidden by filters` : empty}</p>;
+  if (!list.groups.length) return <ListEmpty>{list.hidden ? `${list.hidden} issue${list.hidden !== 1 ? "s" : ""} hidden by filters` : empty}</ListEmpty>;
   return (
     <div {...stylex.props(k.board)} onDragEnd={() => { setDragging(null); setOver(null); }}>
       {list.groups.map((g) => {

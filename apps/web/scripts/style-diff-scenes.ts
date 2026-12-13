@@ -27,7 +27,7 @@ export const SCENES: Scene[] = [
   { name: "issues-selected", path: "/issues", steps: [["hover", ".tree li:nth-child(2) > .item"], ["press", "x"], ["hover", ".tree li:nth-child(3) > .item"], ["press", "x"], ["hover", ".tree li:nth-child(1) > .item"]] },
   { name: "issues-collapsed", path: "/issues", steps: [["click", ".group-toggle"]] },
   { name: "issues-display", path: "/issues", steps: [["click", ".display-open"], ["waitFor", "[aria-label='Display options'][role=dialog]"]] },
-  { name: "issues-filtered", path: "/issues?status=running", steps: [["hover", ".chip-values"]] },
+  { name: "issues-filtered", path: "/issues?status=running", steps: [["hover", "button[title='Change the values']"]] },
   { name: "issues-label-hover", path: "/issues", widths: ["desk"], steps: [["hover", ".tree .item > span > span[title]"]] },
   { name: "issues-board-hover", path: "/issues?layout=board", steps: [["hover", ".item[draggable]"], ["press", "x"]] },
   { name: "chats-hover", path: "/chats", steps: [["hover", ".tree .item"]] },

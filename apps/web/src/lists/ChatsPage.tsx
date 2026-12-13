@@ -22,8 +22,8 @@ import { toast } from "../ui/toast";
 import { ui } from "../store/ui";
 import { useLocation } from "react-router";
 import { chatListing } from "./chats";
-import { listView, setView } from "./current";
-import { CROSS, FilterBar, iconOf, Tools, useFolded } from "./parts";
+import { listView } from "./current";
+import { FilteredOut, FilterBar, iconOf, ListEmpty, Tools, useFolded } from "./parts";
 import { ViewButton } from "../ui/ViewButton";
 import { GroupHead, Row, RowDate, RowIcon, RowTitle, Spacer, TreeList } from "../ui/Row";
 import { color, type } from "../ui/tokens.stylex";
@@ -162,12 +162,8 @@ export const ChatsPage = observer(function ChatsPage() {
                 </Fragment>
               );
             })}
-            {list && !groups.length && !list.hidden && <p className="muted list-empty">No chats in hand.</p>}
-            {list && list.hidden > 0 && (
-              <p className="filtered-out"><span>{`${list.hidden} chat${list.hidden !== 1 ? "s" : ""}`}</span> hidden by filters
-                <button className="filter-clear" type="button" onClick={() => setView(Object.fromEntries(list.chips.map((c) => [c.name, null])))}>Clear filters {CROSS}</button>
-              </p>
-            )}
+            {list && !groups.length && !list.hidden && <ListEmpty>No chats in hand.</ListEmpty>}
+            {list && list.hidden > 0 && <FilteredOut list={list} count={list.hidden} noun="chat" />}
           </div>
         </Page>
       </Scroll>

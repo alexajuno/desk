@@ -32,9 +32,6 @@
   "issues/IssueView.tsx": {
     "controls": 16
   },
-  "lists/ChatsPage.tsx": {
-    "controls": 1
-  },
   "lists/parts.tsx": {
     "controls": 10
   },
@@ -72,7 +69,7 @@
     "controls": 3
   },
   "styles/desk.css": {
-    "rules": 560,
+    "rules": 547,
     "values": 19
   },
   "styles/dock.css": {

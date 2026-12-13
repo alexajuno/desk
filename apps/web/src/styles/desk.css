@@ -920,12 +920,6 @@ div.menu-filter:empty::after { content: attr(data-placeholder); color: var(--tex
 .ext-list { overflow: auto; padding: 8px 0; border-right: 1px solid var(--border-1); }
 .bar .ext-bar-head { flex: none; display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: calc(var(--inbox-list) - 8px); }
 .bar .ext-bar-name { color: var(--text-2); font-family: var(--font-title); }
-/* Linear's filter chips in the Inbox sit in a box at the top of the list: 10px round them, 8px corners, a 0.5px edge,
-   the chips filled as buttons and ringed, 4px apart, with + and no Clear. */
-.inbox-filters { padding: 0 10px 8px 8px; }
-.inbox-filters .filter-bar { gap: 4px; min-height: 0; margin: 0; padding: 10px; border: 0.5px solid var(--border-filter-box);
-                             background: var(--bg-filter-box); }
-.inbox-filters .filter-clear { display: none; }
 .bar:has(.ext-bar-head) .sep { display: none; }
 /* The open notification is the issue's page, laid out by its own width, not the window's. Under 820px, where
    Linear's drops its Properties column (between an 817 and an 827px pane, measured), the properties move to a
@@ -1037,11 +1031,6 @@ body:has(.creator) > .menu { z-index: 26; } /* menus portal to <body>, outside t
 .create-panel footer { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 24px; }
 .field-chip:focus-visible, .create-panel button:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 
-/* Filter and Display options on an issue list (views.ts), measured on linear.app on 16 Oct: two 28px
-   round buttons, ringed like the view tabs (18 Oct), the dot on Display when the list's display is not its default, a
-   filter bar of 24px chips, and a 300px Display panel with 12px labels, 24px selects and a 22x14 switch. */
-.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 36px; padding: 6px 8px; margin: 0 0 4px;
-              border-radius: var(--radius-field); background: var(--bg-raised); font-size: var(--font-size-xs); }
 /* Linear's chip (measured on linear.app, 12 Nov): 24px, 8px corners, a hairline ring, its three parts filled as buttons are
    and cut by hairlines, and a round + after it. A segment is a 28px button, so it takes the chip's 22px inside the ring. */
 .chip { box-sizing: border-box; display: inline-flex; align-items: stretch; height: 24px; border: 0.5px solid var(--ring-btn); border-radius: var(--radius-field);
@@ -1055,15 +1044,6 @@ body:has(.creator) > .menu { z-index: 26; } /* menus portal to <body>, outside t
 .chip-values svg + span { margin-left: 2px; }
 button.chip-part:hover { background: var(--btn-hover); color: var(--text-1); }
 .chip-remove { padding: 0 6px; color: var(--text-3); }
-.filter-add { width: 24px; height: 24px; padding: 0; justify-content: center; border: 0; border-radius: var(--radius-pill); background: none; color: var(--text-2); }
-.filter-add:hover { background: var(--btn-hover); color: var(--text-1); }
-.filter-clear { height: 24px; padding: 0 8px; border: 0; border-radius: var(--radius-pill); background: none; color: var(--text-2); font: var(--weight-medium) var(--font-size-xs) var(--font); }
-.filter-clear:hover { background: var(--bg-active); color: var(--text-1); }
-.filter-bar .filter-clear { margin-left: auto; }
-.filtered-out { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 24px 0; font-size: var(--font-size-sm); color: var(--text-3); }
-.filtered-out > span { color: var(--text-1); font-weight: var(--weight-medium); }
-.filtered-out .filter-clear { display: inline-flex; align-items: center; gap: 6px; color: var(--text-1); font-size: var(--font-size-sm); }
-.list-empty { padding: 16px; }
 .menu.options { width: 160px; }
 
 /* Settings, as Linear's, measured on linear.app's Settings pages on 2026-10-17 (dark): its own sidebar with Back to

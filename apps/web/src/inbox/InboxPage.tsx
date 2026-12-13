@@ -184,7 +184,7 @@ export const InboxPage = observer(function InboxPage() {
           <div {...stylex.props(ib.inbox)}>
             <div {...sx("inbox-list", ib.list, showing && ib.away)} ref={setList}>
               <NotifyAsk />
-              {chips.length > 0 && <div className="inbox-filters"><FilterBar list={{ chips }} /></div>}
+              {chips.length > 0 && <div {...stylex.props(ib.filters)}><FilterBar list={{ chips }} boxed /></div>}
               {list && shownRows.length > 0 && (
                 <Virtuoso customScrollParent={list} data={shownRows} computeItemKey={(_, n) => n.id} increaseViewportBy={400}
                   itemContent={(_, n) => {
@@ -308,6 +308,7 @@ const ib = stylex.create({
     fontFamily: type["--font"], fontSize: type["--font-size-sm"], fontWeight: type["--weight-medium"], lineHeight: "normal", color: color["--text-2"],
   },
   askIcon: { flex: "none", color: color["--text-3"] },
+  filters: { paddingTop: 0, paddingRight: space["--space-10"], paddingBottom: space["--space-8"], paddingLeft: space["--space-8"] },
   askText: { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   row: {
     height: "auto", gap: space["--space-12"], marginBlock: 0, marginInline: space["--space-10"],

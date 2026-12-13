@@ -19,6 +19,7 @@ import { Page } from "../ui/Page";
 import { GroupHead } from "../ui/Row";
 import { Switch } from "../ui/Switch";
 import { color, motion, radius, shadow, space, type } from "../ui/tokens.stylex";
+import { sx } from "../ui/sx";
 import { ViewButton } from "../ui/ViewButton";
 import { ViewDot } from "../ui/ViewDot";
 
@@ -144,6 +145,62 @@ const d = stylex.create({
   layoutIcon: { width: 14, height: 14, flex: "none" },
 });
 
+const f = stylex.create({
+  bar: {
+    display: "flex", flexWrap: "wrap", alignItems: "center", gap: space["--space-6"], minHeight: 36,
+    paddingBlock: space["--space-6"], paddingInline: space["--space-8"], marginTop: 0, marginInline: 0, marginBottom: space["--space-4"],
+    borderRadius: radius["--radius-field"], backgroundColor: color["--bg-raised"], fontSize: type["--font-size-xs"],
+  },
+  boxed: {
+    gap: space["--space-4"], minHeight: 0, marginBottom: 0, paddingBlock: space["--space-10"], paddingInline: space["--space-10"],
+    borderWidth: "0.5px", borderStyle: "solid", borderColor: color["--border-filter-box"], backgroundColor: color["--bg-filter-box"],
+  },
+  chip: {
+    boxSizing: "border-box", display: "inline-flex", alignItems: "stretch", height: 24,
+    borderWidth: "0.5px", borderStyle: "solid", borderColor: color["--ring-btn"], borderRadius: radius["--radius-field"],
+    overflow: "hidden", backgroundColor: color["--btn"],
+  },
+  part: {
+    display: "inline-flex", alignItems: "center", gap: space["--space-4"], height: "auto", paddingBlock: 0, paddingInline: space["--space-6"],
+    borderWidth: 0, borderStyle: "none", borderColor: "currentcolor", borderRadius: 0,
+    backgroundColor: "transparent", backgroundPosition: "0px 0px",
+    color: color["--text-2"], fontFamily: type["--font"], fontSize: type["--font-size-xs"], fontWeight: type["--weight-regular"], lineHeight: "normal",
+    whiteSpace: "nowrap",
+  },
+  cut: { borderLeftWidth: "0.5px", borderLeftStyle: "solid", borderLeftColor: color["--ring-btn"] },
+  press: {
+    backgroundColor: { default: "transparent", ":hover": color["--btn-hover"] },
+    backgroundPosition: { default: "0px 0px", ":hover": "initial" },
+    color: { default: color["--text-2"], ":hover": color["--text-1"] },
+  },
+  quiet: { color: { default: color["--text-3"], ":hover": color["--text-1"] } },
+  values: { maxWidth: 240 },
+  add: {
+    width: 24, height: 24, padding: 0, justifyContent: "center", borderWidth: 0, borderStyle: "none", borderColor: "currentcolor",
+    borderRadius: radius["--radius-pill"],
+    backgroundColor: { default: "transparent", ":hover": color["--btn-hover"] },
+    backgroundPosition: { default: "0px 0px", ":hover": "initial" },
+    color: { default: color["--text-2"], ":hover": color["--text-1"] },
+  },
+  clear: {
+    height: 24, paddingBlock: 0, paddingInline: space["--space-8"], borderWidth: 0, borderStyle: "none", borderColor: "currentcolor",
+    borderRadius: radius["--radius-pill"],
+    backgroundColor: { default: "transparent", ":hover": color["--bg-active"] },
+    backgroundPosition: { default: "0px 0px", ":hover": "initial" },
+    color: { default: color["--text-2"], ":hover": color["--text-1"] },
+    fontFamily: type["--font"], fontSize: type["--font-size-xs"], fontWeight: type["--weight-medium"], lineHeight: "normal",
+  },
+  clearEnd: { marginLeft: "auto" },
+  gone: { display: "none" },
+  clearOut: { display: "inline-flex", alignItems: "center", gap: space["--space-6"], color: color["--text-1"], fontSize: type["--font-size-sm"] },
+  out: {
+    display: "flex", alignItems: "center", justifyContent: "center", gap: space["--space-8"], marginBlock: space["--space-24"], marginInline: 0,
+    fontSize: type["--font-size-sm"], color: color["--text-3"],
+  },
+  outCount: { color: color["--text-1"], fontWeight: type["--weight-medium"] },
+  empty: { padding: space["--space-16"], color: color["--text-3"] },
+});
+
 export interface Group {
   value: string;
   label: string;
@@ -245,31 +302,45 @@ export const Tools = observer(function Tools({ view }: { view: ViewData }) {
 
 // Linear's filter bar: a chip per property, as "Priority is High ×", then + and Clear. The operator reads "is" for one
 // value, "is either of" for several, and "is not" (linear.app/docs/filters).
-export function FilterBar({ list }: { list: Pick<ListData, "chips"> }) {
+export function FilterBar({ list, boxed = false }: { list: Pick<ListData, "chips">; boxed?: boolean }) {
   if (!list.chips.length) return null;
   return (
-    <div className="filter-bar">
+    <div {...stylex.props(f.bar, boxed && f.boxed)}>
       {list.chips.map((c) => {
         const n = c.values.length, icons = [...new Set(c.values.map((x) => x[2]))].slice(0, 3);
         const plural = ({ status: "statuses", priority: "priorities", from: "senders" } as Record<string, string>)[c.name] ?? `${c.name}s`;
         return (
-          <span className="chip" data-name={c.name} key={c.name}>
-            <span className="chip-part chip-prop">{c.label}</span>
-            <button className="chip-part chip-op" type="button" title={c.not ? "Change to is" : "Change to is not"}
+          <span {...stylex.props(f.chip)} data-name={c.name} key={c.name}>
+            <span {...stylex.props(f.part)}>{c.label}</span>
+            <button {...stylex.props(f.part, f.cut, f.press, f.quiet)} type="button" title={c.not ? "Change to is" : "Change to is not"}
               onClick={() => setFilter(c.name, { not: !c.not, values: c.values.map((x) => x[0]) })}>{c.not ? "is not" : n > 1 ? "is either of" : "is"}</button>
-            <button className="chip-part chip-values" type="button" title="Change the values"
+            <button {...sx("chip-values", f.part, f.cut, f.press, f.values)} type="button" title="Change the values"
               onClick={(e) => { if (!toggled(e.currentTarget)) valuesMenu(c.name, { anchor: e.currentTarget }); }}>
               {icons.map((icon) => <Fragment key={icon}>{iconOf(icon)}</Fragment>)}
               <span>{n < 3 ? c.values.map((x) => x[1]).join(", ") : `${n} ${plural}`}</span>
             </button>
-            <button className="chip-part chip-remove" type="button" title="Remove filter" onClick={() => setFilter(c.name, null)}>{CROSS}</button>
+            <button {...stylex.props(f.part, f.cut, f.press, f.quiet)} type="button" title="Remove filter" onClick={() => setFilter(c.name, null)}>{CROSS}</button>
           </span>
         );
       })}
-      <button className="filter-add" type="button" title="Add filter  F" onClick={(e) => { if (!toggled(e.currentTarget)) filterMenu({ anchor: e.currentTarget }); }}>{PLUS}</button>
-      <button className="filter-clear" type="button" onClick={() => setView(Object.fromEntries(list.chips.map((c) => [c.name, null])))}>Clear</button>
+      <button {...stylex.props(f.add)} type="button" title="Add filter  F" onClick={(e) => { if (!toggled(e.currentTarget)) filterMenu({ anchor: e.currentTarget }); }}>{PLUS}</button>
+      <button {...stylex.props(f.clear, f.clearEnd, boxed && f.gone)} type="button" onClick={() => clearFilters(list)}>Clear</button>
     </div>
   );
+}
+
+const clearFilters = (list: Pick<ListData, "chips">) => setView(Object.fromEntries(list.chips.map((c) => [c.name, null])));
+
+export function FilteredOut({ list, count, noun }: { list: Pick<ListData, "chips">; count: number; noun: string }) {
+  return (
+    <p {...stylex.props(f.out)}><span {...stylex.props(f.outCount)}>{`${count} ${noun}${count !== 1 ? "s" : ""}`}</span> hidden by filters
+      <button {...stylex.props(f.clear, f.clearOut)} type="button" onClick={() => clearFilters(list)}>Clear filters {CROSS}</button>
+    </p>
+  );
+}
+
+export function ListEmpty({ children }: { children: ReactNode }) {
+  return <p {...stylex.props(f.empty)}>{children}</p>;
 }
 
 // Collapsed groups: the list groups folded on each page, remembered in this browser (localStorage.collapsed,
@@ -327,12 +398,8 @@ export function Groups({ list, empty, here = null }: { list: ListData; empty: st
           </Fragment>
         );
       })}
-      {!list.groups.length && !list.hidden && <p className="muted list-empty">{empty}</p>}
-      {list.hidden > 0 && (
-        <p className="filtered-out"><span>{`${list.hidden} issue${list.hidden !== 1 ? "s" : ""}`}</span> hidden by filters
-          <button className="filter-clear" type="button" onClick={() => setView(Object.fromEntries(list.chips.map((c) => [c.name, null])))}>Clear filters {CROSS}</button>
-        </p>
-      )}
+      {!list.groups.length && !list.hidden && <ListEmpty>{empty}</ListEmpty>}
+      {list.hidden > 0 && <FilteredOut list={list} count={list.hidden} noun="issue" />}
     </div>
   );
 }
