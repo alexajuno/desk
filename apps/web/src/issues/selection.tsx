@@ -8,6 +8,8 @@ import { labelMenu } from "./labels";
 import { ui } from "../store/ui";
 import { fieldIcon, GLYPH } from "../ui/icons";
 import { openMenu, toggled, type MenuItem, type MenuOptions } from "../ui/menu";
+import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 
 type Where = Pick<MenuOptions, "anchor" | "x" | "y" | "onClose">;
 
@@ -84,13 +86,13 @@ export const SelectionBar = observer(function SelectionBar() {
   return (
     <div className="select-bar" role="toolbar" aria-label="Selected issues">
       <span className="select-count">{n} selected</span>
-      <button type="button" className="ghost small select-clear" title="Clear selection  Esc" aria-label="Clear selection" onClick={() => ui.clearSelection()}>{GLYPH.close}</button>
+      <IconButton type="button" size="sm" round className="select-clear" label="Clear selection" title="Clear selection  Esc" icon={GLYPH.close} onClick={() => ui.clearSelection()} />
       <span className="select-sep" />
-      <button type="button" className="small" title="Change status  S" onClick={open((w) => selectionField("state", w))}>{fieldIcon("state", "backlog")}Status</button>
-      <button type="button" className="small" title="Change priority  P" onClick={open((w) => selectionField("priority", w))}>{fieldIcon("priority", "none")}Priority</button>
-      <button type="button" className="small" title="Set parent" onClick={open((w) => parentPicker(null, "", w, (to) => setFields(selection(), "parent", to)))}>{GLYPH.parent}Parent</button>
-      <button type="button" className="small" title="Labels" onClick={open((w) => labelMenu(selection(), w))}>{GLYPH.label}Labels</button>
-      <button type="button" className="small" title="Delete  Ctrl ⌫" onClick={() => removeMany(selection())}>{GLYPH.trash}Delete</button>
+      <Button type="button" size="sm" title="Change status  S" onClick={open((w) => selectionField("state", w))}>{fieldIcon("state", "backlog")}Status</Button>
+      <Button type="button" size="sm" title="Change priority  P" onClick={open((w) => selectionField("priority", w))}>{fieldIcon("priority", "none")}Priority</Button>
+      <Button type="button" size="sm" title="Set parent" onClick={open((w) => parentPicker(null, "", w, (to) => setFields(selection(), "parent", to)))}>{GLYPH.parent}Parent</Button>
+      <Button type="button" size="sm" title="Labels" onClick={open((w) => labelMenu(selection(), w))}>{GLYPH.label}Labels</Button>
+      <Button type="button" size="sm" title="Delete  Ctrl ⌫" onClick={() => removeMany(selection())}>{GLYPH.trash}Delete</Button>
     </div>
   );
 });

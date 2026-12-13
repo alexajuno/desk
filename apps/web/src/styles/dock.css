@@ -88,9 +88,7 @@
 .lozenge[data-category=done] { background: var(--jira-done-bg); color: var(--jira-done-text); }
 .thread-ref { flex: none; margin-left: auto; width: 112px; font-size: var(--font-size-xs); color: var(--text-3); white-space: nowrap; }
 .lozenge + .thread-ref { margin-left: 0; }
-.thread-bell { position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-3); cursor: pointer; }
-.thread-bell:hover { background: var(--bg-active); color: var(--text-1); }
-.thread-bell[aria-pressed=false] { color: var(--text-4); }
+.thread-bell { position: relative; }
 .thread-count { position: absolute; top: 1px; left: 16px; min-width: 14px; height: 14px; padding: 0 4px; border-radius: 7px; background: var(--accent); color: var(--on-accent); font: var(--weight-semibold) 10px/14px var(--font); }
 /* the issue's next step at its right, Try then Go or Approve, filled as the issue's own row over its Properties is
    (desk.css, .issue-acts) */
@@ -204,10 +202,6 @@ button.change-file-fold { flex: 1; min-width: 0; align-self: stretch; height: au
 .change-file-head:has(> .change-whole) > .change-file-fold { padding-right: 0; }
 button.change-file-fold:hover { background: transparent; }
 /* Whole file: a quiet 24px square in the row, as a group's + (desk.css .group-add), filled while the whole file shows */
-button.change-whole { flex: none; width: 24px; height: 24px; padding: 0; justify-content: center; border: 0; border-radius: var(--radius-control);
-                      background: transparent; color: var(--text-3); }
-button.change-whole:hover { background: var(--bg-active); color: var(--text-1); }
-button.change-whole.on { background: var(--bg-active); color: var(--text-1); }
 /* Reviewed, as Linear's Diff view ticks a file: Linear's 14px checkbox (desk.css, .menu li .check) and the word, quiet
    until ticked, when the box fills with the accent */
 label.change-reviewed { flex: none; display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: var(--radius-control);
@@ -257,16 +251,14 @@ table.diff tr.diff-thread > td { padding: 6px 12px 8px 48px; font: var(--weight-
 .thread-when { font-weight: var(--weight-regular); color: var(--text-4); }
 .thread-pending { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: var(--radius-pill); font: var(--weight-medium) 11px var(--font);
                   color: var(--warning); box-shadow: 0 0 0 0.5px var(--border-3); }
-button.thread-drop { width: 20px; height: 20px; margin-left: auto; padding: 0; justify-content: center; border: 0; border-radius: var(--radius-pill);
-                     background: transparent; color: var(--text-4); }
-button.thread-drop:hover { background: var(--bg-active); color: var(--text-1); }
+button.thread-drop { margin-left: auto; }
 .thread-text { margin-top: 2px; color: var(--text-1); white-space: pre-wrap; overflow-wrap: anywhere; }
 .thread-foot { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 0.5px solid var(--border-1); }
 input.thread-reply { flex: 1; min-width: 0; height: 28px; padding: 0 10px; border: 0.5px solid var(--border-2); border-radius: var(--radius-control);
                      background: var(--bg-panel); font: var(--weight-regular) var(--font-size-sm) var(--font); color: var(--text-1); outline: none; }
 input.thread-reply:focus { border-color: var(--border-3); }
 input.thread-reply::placeholder { color: var(--text-4); }
-/* the threads' buttons are desk's own pills (desk.css, button and button.primary); only what they lack is here */
+/* the threads' buttons are desk's own pills (ui/Button.tsx, and desk.css's button); only what they lack is here */
 .diff-comment-box button:disabled, .review-box button:disabled { opacity: 0.4; cursor: default; }
 .thread-key { font-weight: var(--weight-regular); opacity: 0.6; }
 button.thread-resolved { display: flex; align-items: center; gap: 8px; width: 100%; height: 30px; padding: 0 10px; border: 0.5px solid var(--border-1);
@@ -349,7 +341,7 @@ button.review-card-row:hover:not(:disabled) { background: var(--bg-hover); }
 .came-place { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--weight-medium) var(--font-size-sm) var(--font); color: var(--text-1); }
 .came-kind { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--weight-regular); }
 .came-head .spacer { flex: 1; }
-button.came-out { flex: none; height: 24px; padding: 0 8px; gap: 5px; font: var(--weight-medium) var(--font-size-xs) var(--font); color: var(--text-2); }
+button.came-out { flex: none; }
 .came-more { align-self: flex-start; display: flex; align-items: center; gap: 6px; height: 22px; margin-left: 30px; padding: 0 8px 0 6px;
              border-radius: var(--radius-control); background: transparent; font: var(--weight-medium) var(--font-size-xs) var(--font); color: var(--text-3); }
 .came-more:hover { background: var(--btn-ghost-hover); color: var(--text-2); }
@@ -377,9 +369,6 @@ button.came-out { flex: none; height: 24px; padding: 0 8px; gap: 5px; font: var(
 .you .msg-actions { margin: 0 -6px 0 0; }
 .you:hover .msg-actions, .said:hover .msg-actions, .msg-actions:focus-within, .msg-actions:has(.copied) { opacity: 1; }
 @media (hover: none) { .msg-actions { opacity: 1; } } /* a phone has no mouse to bring it */
-button.msg-edit, button.msg-copy { width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-3);
-                  display: grid; place-items: center; }
-button.msg-edit:hover, button.msg-copy:hover { background: var(--btn-ghost-hover); color: var(--text-1); }
 /* A message being edited (Dock.tsx, EditMessage): its bubble opened to the column's width, as claude.ai's. */
 .you-edit { align-self: stretch; display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 10px 12px; border-radius: var(--radius-bubble);
             background: var(--bg-raised); border: 1px solid var(--border-2); }
@@ -611,8 +600,7 @@ button.agent-more:hover { background: none; color: var(--text-2); }
 .mates-rest { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-3); }
 .mates-time { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; }
 .mates-chev { display: inline-flex; flex: none; margin-left: auto; }
-.mates-stop { position: absolute; top: 1px; right: 4px; width: 24px; height: 24px; padding: 0; justify-content: center; border-radius: var(--radius-control); background: none; color: var(--text-3); opacity: 0; }
-.mates-stop:hover { background: var(--bg-active); color: var(--text-1); }
+.mates-row .mates-stop { position: absolute; top: 1px; right: 4px; opacity: 0; }
 .mates-row:hover .mates-stop, .mates-row.on .mates-stop { opacity: 1; }
 .mates-row:hover .mates-time, .mates-row.on .mates-time { visibility: hidden; }
 .mate-dot { flex: none; box-sizing: border-box; width: 6px; height: 6px; border-radius: 50%; }

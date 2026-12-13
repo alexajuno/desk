@@ -5,6 +5,7 @@
 import { useEffect } from "react";
 import { useRouteError } from "react-router";
 import { firstDrawn } from "./splash";
+import { Button } from "../ui/Button";
 
 const AGAIN = 60_000; // ms within which a second crash stops the reloading
 
@@ -25,7 +26,7 @@ export function Crashed() {
     <div className="crashed">
       <h1>This page crashed</h1>
       <p>{error instanceof Error ? error.message : String(error)}</p>
-      <button className="primary" type="button" onClick={() => location.reload()}>Reload</button>
+      <Button variant="primary" type="button" onClick={() => location.reload()}>Reload</Button>
     </div>
   );
 }

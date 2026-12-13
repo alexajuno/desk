@@ -10,6 +10,8 @@ import { issues, type DiffComment, type DiffThread } from "../store/issues";
 import { GLYPH } from "../ui/icons";
 import { toast } from "../ui/toast";
 import { live } from "./live";
+import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 
 // When it was written, as the Inbox writes it: now, 5m, 13h, 3d, 2w.
 function ago(at: number): string {
@@ -106,8 +108,8 @@ const CommentItem = observer(function CommentItem({ c }: { c: DiffComment }) {
           <span className="thread-when">{ago(c.at)}</span>
           {pending && <span className="thread-pending">Pending</span>}
           {pending && (
-            <button type="button" className="thread-drop" title="Drop this comment"
-              onClick={() => void ask(`/api/page/comments/${c.id}`, {}, "DELETE")}>{GLYPH.close}</button>
+            <IconButton size="xs" round type="button" className="thread-drop" label="Drop this comment"
+              onClick={() => void ask(`/api/page/comments/${c.id}`, {}, "DELETE")} icon={GLYPH.close} />
           )}
         </div>
         <div className="thread-text">{c.body}</div>
@@ -189,9 +191,9 @@ const ReviewBox = observer(function ReviewBox({ session, pending, close }: { ses
       </div>
       <div className="review-box-foot">
         <button type="button" onClick={close}>Cancel</button>
-        <button type="button" className="primary" disabled={going} onClick={() => void submit()}>
+        <Button type="button" variant="primary" disabled={going} onClick={() => void submit()}>
           Send to Claude <span className="thread-key">Ctrl Enter</span>
-        </button>
+        </Button>
       </div>
     </div>
   );

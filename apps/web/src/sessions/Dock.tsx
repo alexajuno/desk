@@ -44,6 +44,8 @@ import { Strip, type Part } from "./Strip";
 import { STOP_ICON } from "./Teammates";
 import { VoiceFoot, VoiceStart } from "./Voice";
 import { canTalk, voice } from "./voice";
+import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 
 // The chat that takes the cursor: the one openSession opened. It takes it as it comes on screen, which a view transition
 // can make a frame or more after the address changes, or at once when it is there already (SessionView says where).
@@ -793,8 +795,8 @@ function EditMessage({ text, bare, onSend, onCancel }: { text: string; bare: boo
         }} />
       <div className="you-edit-foot">
         <span className="you-edit-note">Only the chat goes back. Files stay as they are.</span>
-        <button className="ghost small" type="button" title="Cancel  Esc" onClick={onCancel} disabled={sending}>Cancel</button>
-        <button className="primary small" type="button" title="Send  Enter" onClick={() => void send()} disabled={!can}>{sending ? "Sending…" : "Send"}</button>
+        <Button variant="ghost" size="sm" type="button" title="Cancel  Esc" onClick={onCancel} disabled={sending}>Cancel</Button>
+        <Button variant="primary" size="sm" type="button" title="Send  Enter" onClick={() => void send()} disabled={!can}>{sending ? "Sending…" : "Send"}</Button>
       </div>
     </div>
   );
@@ -834,10 +836,9 @@ function CopyMessage({ text, when, onEdit }: { text: string; when?: number; onEd
   return (
     <div className="msg-actions">
       {when ? <time className="msg-time" dateTime={new Date(when).toISOString()} title={whole(when)}>{sent(when)}</time> : null}
-      {onEdit && <button className="msg-edit" type="button" title="Edit" aria-label="Edit" onClick={onEdit}>{GLYPH.pencil}</button>}
-      <button className={`msg-copy${copied ? " copied" : ""}`} type="button" title="Copy" onClick={() => void toClipboard(text).then(() => setCopied(true))}>
-        {copied ? GLYPH.check : GLYPH.copy}
-      </button>
+      {onEdit && <IconButton size="sm" className="msg-edit" type="button" label="Edit" onClick={onEdit} icon={GLYPH.pencil} />}
+      <IconButton size="sm" className={copied ? "msg-copy copied" : "msg-copy"} type="button" label="Copy"
+        onClick={() => void toClipboard(text).then(() => setCopied(true))} icon={copied ? GLYPH.check : GLYPH.copy} />
     </div>
   );
 }
@@ -1272,8 +1273,8 @@ const AskCard = observer(function AskCard({ s, ask }: { s: LiveSession; ask: Ask
       <p className="ask-what">Claude wants to use <strong>{ask.tool}</strong></p>
       <pre className="ask-input">{input.length > 1200 ? `${input.slice(0, 1200)}…` : input}</pre>
       <div className="ask-buttons">
-        <button className="ghost" type="button" onClick={() => s.answer(ask.id, { behavior: "deny", message: "The user said no in desk's panel." })}>Deny</button>
-        <button className="primary" type="button" onClick={() => s.answer(ask.id, { behavior: "allow", updatedInput: ask.input })}>Allow</button>
+        <Button variant="ghost" type="button" onClick={() => s.answer(ask.id, { behavior: "deny", message: "The user said no in desk's panel." })}>Deny</Button>
+        <Button variant="primary" type="button" onClick={() => s.answer(ask.id, { behavior: "allow", updatedInput: ask.input })}>Allow</Button>
       </div>
     </div>
   );
@@ -1313,7 +1314,7 @@ const Questions = observer(function Questions({ s, ask }: { s: LiveSession; ask:
         </div>
       ))}
       {(questions.length > 1 || questions.some((q) => q.multiSelect) || Object.values(other).some((v) => v.trim())) && (
-        <div className="ask-buttons"><button className="primary" type="button" disabled={!done} onClick={() => submit()}>Answer</button></div>
+        <div className="ask-buttons"><Button variant="primary" type="button" disabled={!done} onClick={() => submit()}>Answer</Button></div>
       )}
     </div>
   );

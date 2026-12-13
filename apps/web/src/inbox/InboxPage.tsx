@@ -36,6 +36,8 @@ import { GLYPH, StateIcon } from "../ui/icons";
 import { toggled } from "../ui/menu";
 import { DISPLAY_ICON, FILTER_ICON, inboxMenu, MORE_ICON, rowHref, UNREADS_ICON } from "./actions";
 import { listing } from "./listing";
+import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 
 // A click on a row with a chat goes into that chat's page, to read, as Enter does but with no cursor in its composer; a
 // row with none, or a click that asks for a tab or a window, follows its link ("open the chat page, not stay on the
@@ -79,7 +81,7 @@ function NotifyAsk() {
     <div className="notify-ask">
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.25 1.5H2.75L4 11Z" /><path d="M6.5 14.25h3" /></svg>
       <span>Desktop notifications are off</span>
-      <button type="button" className="small" onClick={async () => { await Notification.requestPermission(); setAsked(Notification.permission !== "default"); }}>Turn on</button>
+      <Button type="button" size="sm" onClick={async () => { await Notification.requestPermission(); setAsked(Notification.permission !== "default"); }}>Turn on</Button>
     </div>
   );
 }
@@ -143,16 +145,16 @@ export const InboxPage = observer(function InboxPage() {
         crumb={<>
           <span className="inbox-head">
             <Go className="inbox-name" to={rowHref(query, "")}>Inbox</Go>
-            <button className="inbox-tool inbox-more" type="button" aria-label="Notification actions" title="Notification actions"
-              onClick={(e) => { if (!toggled(e.currentTarget)) inboxMenu(e.currentTarget); }}>{MORE_ICON}</button>
+            <IconButton round className="inbox-tool inbox-more" type="button" label="Notification actions"
+              onClick={(e) => { if (!toggled(e.currentTarget)) inboxMenu(e.currentTarget); }} icon={MORE_ICON} />
             <span className="inbox-tools">
-              <button className={`inbox-tool unreads${unreads ? " on" : ""}`} type="button" aria-pressed={unreads}
-                aria-label={unreads ? "Show read" : "Show unreads only"} title={unreads ? "Show read" : "Show unreads only"}
-                onClick={() => setView({ unread: !unreads })}>{UNREADS_ICON}</button>
-              <button className="inbox-tool filter-open" type="button" aria-label="Add filter" title="Filter  F"
-                onClick={(e) => { if (!toggled(e.currentTarget)) filterMenu({ anchor: e.currentTarget }); }}>{FILTER_ICON}</button>
-              <button className="inbox-tool display-open" type="button" aria-label="Display options" title="Display options  Shift V"
-                onClick={() => listView.setDisplay(!listView.displayOpen)}>{DISPLAY_ICON}<span className="view-dot" hidden={view.default} /></button>
+              <IconButton round on={unreads} className="inbox-tool unreads" type="button" aria-pressed={unreads}
+                label={unreads ? "Show read" : "Show unreads only"}
+                onClick={() => setView({ unread: !unreads })} icon={UNREADS_ICON} />
+              <IconButton round className="inbox-tool filter-open" type="button" label="Add filter" title="Filter  F"
+                onClick={(e) => { if (!toggled(e.currentTarget)) filterMenu({ anchor: e.currentTarget }); }} icon={FILTER_ICON} />
+              <IconButton round className="inbox-tool display-open" type="button" label="Display options" title="Display options  Shift V"
+                onClick={() => listView.setDisplay(!listView.displayOpen)} icon={<>{DISPLAY_ICON}<span className="view-dot" hidden={view.default} /></>} />
               {listView.displayOpen && <DisplayPanel view={view} />}
             </span>
           </span>

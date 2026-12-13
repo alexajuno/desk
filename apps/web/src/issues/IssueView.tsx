@@ -26,6 +26,7 @@ import { hue, labelMenu } from "./labels";
 import { painted } from "./painted";
 import { Tree } from "./Tree";
 import { Description } from "../editor/Description";
+import { Button } from "../ui/Button";
 
 export interface Screen { key: string; before: string | null; after: string | null }
 interface Artifact { name: string; editor: string; mtime: number }
@@ -263,14 +264,14 @@ export function StepButtons({ p, step, trust, act, chat }: {
   return (
     <>
       {trust ? (
-        <button className="primary step" type="button" title="Tells Claude Code to trust this folder, as accepting its prompt does"
-          onClick={() => act("trust")}>Trust folder</button>
+        <Button variant="primary" className="step" type="button" title="Tells Claude Code to trust this folder, as accepting its prompt does"
+          onClick={() => act("trust")}>Trust folder</Button>
       ) : b?.chat ? chat && (
-        <button className="primary step open-chat" type="button" title={stepTip("Open the issue's chat  Ctrl Enter or O", step.text, p.state)}
-          onClick={chat}>Open chat</button>
+        <Button variant="primary" className="step open-chat" type="button" title={stepTip("Open the issue's chat  Ctrl Enter or O", step.text, p.state)}
+          onClick={chat}>Open chat</Button>
       ) : b && (
-        <button className="primary step" type="button" disabled={b.disabled} title={b.disabled ? undefined : stepTip(`${b.label}  Ctrl Enter`, step.text, p.state)}
-          onClick={() => act(b.action!)}>{b.label}</button>
+        <Button variant="primary" className="step" type="button" disabled={b.disabled} title={b.disabled ? undefined : stepTip(`${b.label}  Ctrl Enter`, step.text, p.state)}
+          onClick={() => act(b.action!)}>{b.label}</Button>
       )}
     </>
   );

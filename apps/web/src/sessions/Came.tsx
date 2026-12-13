@@ -13,6 +13,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { githubMark, jiraMark, slackMark } from "../ui/icons";
 import type { Came } from "./live";
 import { sent, whole } from "./time";
+import { Button } from "../ui/Button";
 
 const ENVELOPE = <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><rect x="1.75" y="3.25" width="12.5" height="9.5" rx="1.5" /><path d="M2.25 4l5.75 4.5L13.75 4" /></svg>;
 const CLOCK = <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><circle cx="8" cy="8" r="5.75" /><path d="M8 5v3.25l2 1.25" /></svg>;
@@ -39,7 +40,7 @@ export function CameCard({ came, at }: { came: Came; at?: number }) {
         <span className="came-place">{came.name}</span>
         <span className="came-kind">{kind}</span>
         <span className="spacer" />
-        {out && <button className="ghost came-out" type="button" onClick={out}>{OUT}Open {where}</button>}
+        {out && <Button variant="ghost" size="sm" className="came-out" type="button" onClick={out} icon={OUT}>Open {where}</Button>}
       </div>
       {earlier > 0 && (
         <button className={`came-more${open ? " open" : ""}`} type="button" onClick={() => setOpen(!open)}>

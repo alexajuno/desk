@@ -3,6 +3,9 @@ import { useEffect, useState } from "react";
 import { usePage } from "../api/page";
 import { BELL, BELL_OFF, prGlyph } from "../ui/icons";
 import { toast } from "../ui/toast";
+import { IconButton } from "../ui/IconButton";
+import * as stylex from "@stylexjs/stylex";
+import { color } from "../ui/tokens.stylex";
 
 interface FollowedThread {
   id: string;
@@ -56,15 +59,18 @@ export const Threads = observer(function Threads({ slug }: { slug: string }) {
               <a className="thread-title" href={t.url} target="_blank" rel="noreferrer">{t.title || t.name}</a>
               {t.source === "jira" && t.status && <span className="lozenge" data-category={t.category}>{t.status}</span>}
               <span className="thread-ref">{refOf(t.name)}</span>
-              <button className="thread-bell" type="button" aria-pressed={t.on} aria-label={`Subscribed to ${t.name}`}
+              <IconButton className="thread-bell" xstyle={!t.on && styles.muted} type="button" aria-pressed={t.on} label={`Subscribed to ${t.name}`}
                 title={t.on ? "Subscribed: new messages wake this chat. Click to mute." : `Muted${t.waiting ? `: ${t.waiting} waiting` : ""}. Click to subscribe.`}
-                onClick={() => void change(t, !t.on)}>
-                {t.on ? BELL : BELL_OFF}{!t.on && t.waiting > 0 && <span className="thread-count">{t.waiting}</span>}
-              </button>
+                onClick={() => void change(t, !t.on)}
+                icon={<>{t.on ? BELL : BELL_OFF}{!t.on && t.waiting > 0 && <span className="thread-count">{t.waiting}</span>}</>} />
             </div>
           ))}
         </div>
       ))}
     </section>
   );
+});
+
+const styles = stylex.create({
+  muted: { color: { default: color["--text-4"], ":hover:not(:disabled)": color["--text-1"] } },
 });

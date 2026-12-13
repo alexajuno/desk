@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { CHEVRON } from "../ui/icons";
 import { elapsed, openSession, useTick } from "./Dock";
 import { rowKey, type Mate, type Teammates } from "./mates";
+import { IconButton } from "../ui/IconButton";
 
 export const STOP_ICON = (
   <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true"><rect x="1.25" y="1.25" width="7.5" height="7.5" rx="1.5" /></svg>
@@ -29,8 +30,8 @@ const Row = observer(function Row({ mates, m }: { mates: Teammates; m: Mate }) {
       <span className="mates-name">{m.name}</span>
       {doing(mates, m)}
       <span className="mates-time">{elapsed(m.since)}</span>
-      <button className="mates-stop" type="button" title="Stop teammate  x" aria-label={`Stop ${m.name}`}
-        onClick={(e) => { e.stopPropagation(); void mates.stop(m.name); }}>{STOP_ICON}</button>
+      <IconButton size="sm" className="mates-stop" type="button" title="Stop teammate  x" label={`Stop ${m.name}`}
+        onClick={(e) => { e.stopPropagation(); void mates.stop(m.name); }} icon={STOP_ICON} />
     </div>
   );
 });

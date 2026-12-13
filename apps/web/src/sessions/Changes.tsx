@@ -15,6 +15,8 @@ import { openMenu, toggled, type MenuItem } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { openSession } from "./Dock";
 import { ask, ReviewBar, ThreadRow, threadsOn, toSession } from "./Threads";
+import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 
 type Line = [kind: " " | "+" | "-", old: number | null, now: number | null, text: string];
 // A file's length is how many lines it has at the step's commit (changes.ts), there when its hidden lines can open.
@@ -393,10 +395,9 @@ const FileCard = observer(function FileCard({ f, place, at, reviewed }: { f: Fil
           <span className={`change-check${reviewed ? " checked" : ""}`}>{reviewed && GLYPH.check}</span>Reviewed
         </label>
         {canWhole && (
-          <button type="button" className={`change-whole${whole ? " on" : ""}`} aria-pressed={whole}
-            title={whole ? "Changes only" : "Whole file"} onClick={() => { setOpen(true); if (whole) foldBack(at); else void openWhole(at, runs!); }}>
-            {GLYPH.wholeFile}
-          </button>
+          <IconButton size="sm" on={whole} type="button" className="change-whole" aria-pressed={whole}
+            label={whole ? "Changes only" : "Whole file"} onClick={() => { setOpen(true); if (whole) foldBack(at); else void openWhole(at, runs!); }}
+            icon={GLYPH.wholeFile} />
         )}
       </div>
       {open && (f.binary ? <p className="change-quiet">A binary file: no lines to show.</p>
@@ -611,9 +612,9 @@ const CommentBox = observer(function CommentBox({ at, place, lines }: { at: File
             <button type="button" disabled={!text.trim()} onClick={() => void keep(true)}>
               Send now <span className="thread-key">Ctrl Enter</span>
             </button>
-            <button type="button" className="primary" disabled={!text.trim()} onClick={() => void keep(false)}>
+            <Button type="button" variant="primary" disabled={!text.trim()} onClick={() => void keep(false)}>
               Add to review <span className="thread-key">Enter</span>
-            </button>
+            </Button>
           </div>
         </div>
       </td>

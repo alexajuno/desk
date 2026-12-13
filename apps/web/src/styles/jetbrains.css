@@ -36,6 +36,7 @@
   --font-size-xl: 16px;
   --font-size-2xl: 16px;
   --radius-panel: 10px;
+  --radius-button: 4px;
   --shadow-panel: none;
 }
 
@@ -238,4 +239,4 @@
 :root[data-palette=jetbrains] :is(.send, .stop, .voice-btn) { border-radius: 4px; }
 
 /* Buttons with the IDE's 4px corners (Button.arc 8), where a button sets no shape of its own */
-:where(:root[data-palette=jetbrains]) button { border-radius: 4px; }
+:where(:root[data-palette=jetbrains]) button:where(:not([data-ui])) { border-radius: 4px; }

@@ -19,6 +19,7 @@ import { closeMenu, menus, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { reloadPages, ui, type CreatorPreset } from "../store/ui";
 import { showChat } from "../sessions/Half";
+import { Button } from "../ui/Button";
 
 const BLANK = { title: "", body: "", state: "backlog", priority: "none", waiting_on: "", due: "", folder: "", parent: "", parentTitle: "",
   labels: {} as Record<string, string> };
@@ -155,7 +156,7 @@ function Creator({ preset }: { preset: CreatorPreset }) {
         <footer>
           <label className="switch"><input type="checkbox" role="switch" checked={more}
             onChange={(e) => { setMore(e.target.checked); if (e.target.checked) localStorage.createMore = "1"; else delete localStorage.createMore; }} />Create more</label>
-          <button className="primary" title="Create issue  Ctrl Enter">Create issue</button>
+          <Button variant="primary" title="Create issue  Ctrl Enter">Create issue</Button>
         </footer>
       </form>
     </div>

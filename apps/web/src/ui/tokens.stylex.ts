@@ -178,6 +178,7 @@ export const radius = stylex.defineVars({
   "--radius-panel": "12px",
   "--radius-bubble": "14px",
   "--radius-pill": "9999px",
+  "--radius-button": "var(--radius-pill)",
 });
 
 export const size = stylex.defineVars({

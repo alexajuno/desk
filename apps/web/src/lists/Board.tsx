@@ -14,6 +14,7 @@ import { ui, type CreatorPreset } from "../store/ui";
 import { PLUS, PrioIcon, StateIcon } from "../ui/icons";
 import { toggled } from "../ui/menu";
 import { iconOf, type Group, type ListData } from "./parts";
+import { IconButton } from "../ui/IconButton";
 
 type Card = TreeRow & { context?: boolean; subs?: [number, number] | null };
 
@@ -79,7 +80,7 @@ function ColumnHead({ g, grouped }: { g: Group; grouped: boolean }) {
   return (
     <header className="column-head">
       {iconOf(g.icon)}<span className="column-name">{grouped ? g.label : "All issues"}</span><span className="count">{g.count}</span>
-      {g.preset && <button className="group-add" type="button" title="New issue" onClick={() => ui.openCreator(g.preset as CreatorPreset)}>{PLUS}</button>}
+      {g.preset && <IconButton size="sm" className="group-add" type="button" label="New issue" onClick={() => ui.openCreator(g.preset as CreatorPreset)} icon={PLUS} />}
     </header>
   );
 }

@@ -13,6 +13,7 @@ import { ui, type CreatorPreset } from "../store/ui";
 import { Board } from "./Board";
 import { listView, setFilter, setView, toggleValue } from "./current";
 import type { ViewData } from "./view";
+import { IconButton } from "../ui/IconButton";
 
 export interface Group {
   value: string;
@@ -195,7 +196,7 @@ export function Groups({ list, empty, here = null }: { list: ListData; empty: st
                   onClick={(e) => toggle(g.value, e.altKey, e.currentTarget)}>{TRIANGLE}</button>
                 {iconOf(g.icon)}{g.label}<span className="count">{g.count}</span>
                 {g.preset && (
-                  <button className="group-add" type="button" title="New issue" onClick={() => ui.openCreator(g.preset as CreatorPreset)}>{PLUS}</button>
+                  <IconButton size="sm" className="group-add" type="button" label="New issue" onClick={() => ui.openCreator(g.preset as CreatorPreset)} icon={PLUS} />
                 )}
               </div>
             )}

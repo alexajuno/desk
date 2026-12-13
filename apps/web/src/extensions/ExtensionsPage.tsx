@@ -18,6 +18,7 @@ import { ui } from "../store/ui";
 import { GLYPH } from "../ui/icons";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
+import { Button } from "../ui/Button";
 
 interface Setting {
   key: string;
@@ -197,7 +198,7 @@ export function ExtensionsPage() {
   const status = (c: Claude) => c.auth === "in" ? <span className="ext-installed">Connected</span>
     : c.auth !== "needed" ? undefined
     : signing === c.name ? <span className="ext-installed">Signing in…</span>
-    : <button type="button" className="small" title={`Sign Claude Code in to ${c.name}`} onClick={() => void connect(c.name)}>Connect</button>;
+    : <Button type="button" size="sm" title={`Sign Claude Code in to ${c.name}`} onClick={() => void connect(c.name)}>Connect</Button>;
   const install = async (e: Entry) => {
     setBusy(e.name);
     const res = await fetch("/api/registry/install", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: e.name }) }).catch(() => null);
@@ -216,8 +217,8 @@ export function ExtensionsPage() {
     changed({ ...e, installed: null });
   };
   const act = (e: Entry, small: boolean) => e.installed
-    ? small ? <span className="ext-installed">Installed</span> : <button type="button" disabled={busy === e.name} onClick={() => void uninstall(e)}>Uninstall</button>
-    : <button type="button" className={small ? "small" : "primary"} disabled={!e.config || busy === e.name} title={e.why ?? `Add ${e.title} to Claude Code`} onClick={() => void install(e)}>Install</button>;
+    ? small ? <span className="ext-installed">Installed</span> : <Button type="button" disabled={busy === e.name} onClick={() => void uninstall(e)}>Uninstall</Button>
+    : <Button type="button" variant={small ? "default" : "primary"} size={small ? "sm" : "md"} disabled={!e.config || busy === e.name} title={e.why ?? `Add ${e.title} to Claude Code`} onClick={() => void install(e)}>Install</Button>;
   const installed = claude?.servers.filter((c) => c.by === "registry") ?? [];
   const hand = claude?.servers.filter((c) => c.by === "hand") ?? [];
   const local = (e: Entry) => list?.find((x) => x.name === e.extension);
@@ -365,7 +366,7 @@ function SignIn({ c, title, file, sign }: { c: Claude; title: string; file: stri
       <Row id="ext-sign-in" title={`${title} account`} about={about}>
         {c.auth === "in"
           ? <button id="ext-sign-in" type="button" onClick={() => sign.disconnect(c.name)}>Disconnect</button>
-          : <button id="ext-sign-in" type="button" className="primary" onClick={() => sign.connect(c.name)}>Connect</button>}
+          : <Button id="ext-sign-in" type="button" variant="primary" onClick={() => sign.connect(c.name)}>Connect</Button>}
       </Row>
     </Group>
   );
