@@ -22,6 +22,7 @@ import { PropButton, PropText } from "../ui/Prop";
 import { RingButton } from "../ui/RingButton";
 import { GroupHead, Row, RowDate, RowIcon, RowTitle, Spacer, TreeList } from "../ui/Row";
 import { ShowLinesButton } from "../ui/ShowLinesButton";
+import { NavCount, NavItem, NavLabel, NavTitle } from "../ui/Side";
 import { Switch, SwitchLabel } from "../ui/Switch";
 import { TextField } from "../ui/TextField";
 import { Title } from "../ui/Title";
@@ -43,7 +44,7 @@ import { MenuBox, MenuFoot, MenuFootButton, type MenuItem, MenuItems, MenuList, 
 import { Toast } from "../ui/toast";
 import { tipSample } from "../ui/tooltip";
 import {
-  BELL, BELL_OFF, CHATS_ICON, CHEVRON, EXTENSIONS_ICON, FRONT_DOOR_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring,
+  BELL, BELL_OFF, CHATS_ICON, RailIcon, CHEVRON, EXTENSIONS_ICON, FRONT_DOOR_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring,
   StateIcon, TICK, TRIANGLE, githubMark, jiraMark, prGlyph, slackMark,
 } from "../ui/icons";
 import { color, motion, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
@@ -308,6 +309,19 @@ export const DesignPage = observer(function DesignPage() {
             <Bar crumb={<BarTitle>Issues</BarTitle>} tools={<IconButton type="button" round label="Display options" icon={GLYPH.pencil} />} />
             <Bar crumb={<BarTitle page>Settings</BarTitle>} />
             <Bar crumb={<><BarLink crumb to="/design">Issues</BarLink><BarSep /><BarCrumb>An issue's title</BarCrumb></>} tools={<BarMore title="Actions">{MORE_ICON}</BarMore>} />
+          </Section>
+          <Section title="Side">
+            <div {...stylex.props(s.row, s.top)}>
+              <div {...stylex.props(s.column)}>
+                <NavLabel>Personal</NavLabel>
+                <NavItem to="/design" icon={GLYPH.sliders}><NavTitle>NavItem</NavTitle></NavItem>
+                <NavItem to="/design" here icon={GLYPH.parent}><NavTitle>NavItem here</NavTitle></NavItem>
+              </div>
+              <div {...stylex.props(s.rail)}>
+                <NavItem rail here to="/design" aria-label="Inbox" icon={<RailIcon which="inbox" />}><NavCount>3</NavCount></NavItem>
+                <NavItem rail to="/design" aria-label="Issues" icon={<RailIcon which="issues" />} />
+              </div>
+            </div>
           </Section>
           <Section title="Menu">
             <div {...stylex.props(s.row, s.top)}>
@@ -579,6 +593,8 @@ const s = stylex.create({
   bar: { flexShrink: 0, height: 8, borderRadius: radius["--radius-mark"], backgroundColor: color["--accent"] },
   icon: { display: "inline-grid", placeItems: "center", width: size["--icon-md"], height: size["--icon-md"], color: color["--text-2"] },
   top: { alignItems: "flex-start" },
+  column: { display: "flex", flexDirection: "column", gap: 1, width: 220 },
+  rail: { display: "flex", flexDirection: "column", gap: space["--space-10"], paddingBlock: space["--space-12"], paddingInline: space["--space-12"] },
   still: { position: "relative", zIndex: "auto", left: "auto", right: "auto", top: "auto", bottom: "auto", transform: "none", flexShrink: 0 },
   wide: { width: "100%", maxWidth: "100%" },
   props: { width: 272, paddingInline: space["--space-8"] },

@@ -35,6 +35,9 @@ export const color = stylex.defineVars({
   "--bridge-fill": "var(--bg-panel)",
   "--panel-edge": "var(--border-2)",
   "--bg-side-hover": "var(--bg-hover)",
+  "--rail-here": "transparent",
+  "--rail-here-hover": "transparent",
+  "--rail-here-icon": "var(--text-1)",
   "--bg-icon-hover": "var(--bg-hover)",
   "--scrollbar": "var(--text-5)",
   "--btn": "var(--bg-raised)",
@@ -281,4 +284,6 @@ export const part = stylex.defineVars({
   "--chat-title-size": "var(--font-size-sm)",
   "--chat-title-weight": "var(--weight-medium)",
   "--chat-title-height": "26px",
+  "--rail-bridge": "block",
+  "--rail-here-radius": "var(--radius-field)",
 });

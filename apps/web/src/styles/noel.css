@@ -181,15 +181,7 @@
 }
 
 /* The rail: 18px icons, the open page's on an accent tile, with no bridge */
-:root[data-palette=noel] .rail-bridge { display: none; }
-:root[data-palette=noel] .rail-links { --rail-gap: 8px; }
-:root[data-palette=noel] .rail .nav-item { width: 34px; height: 34px; padding: 0; justify-content: center; border-radius: 10px; }
-:root[data-palette=noel] .rail .nav-item svg { width: 18px; height: 18px; }
-:root[data-palette=noel] .rail .nav-item.here, :root[data-palette=noel] .rail .nav-item.here:hover { background: var(--accent); }
-:root[data-palette=noel] .rail .nav-item.here:hover { background: var(--accent-hover); }
-:root[data-palette=noel] .rail .nav-item.here svg { color: var(--on-accent); }
-:root[data-palette=noel] .rail .nav-item .count { top: -4px; right: -6px; }
-:where(:root[data-palette=noel]) .tabs .tab svg { width: 20px; height: 20px; }
+:root[data-palette=noel] { --rail-bridge: none; --rail-here: var(--accent); --rail-here-hover: var(--accent-hover); --rail-here-icon: var(--on-accent); }
 
 /* Rows: 34px, lit with the hover colour and 10px corners; a group's header a band of it */
 :where(:root[data-palette=noel]) .ext-row { height: 34px; border-radius: 10px; font-weight: 500; }

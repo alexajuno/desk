@@ -11,9 +11,6 @@
   "frame/StatusBar.tsx": {
     "controls": 2
   },
-  "frame/help.tsx": {
-    "controls": 1
-  },
   "frame/sessionList.tsx": {
     "controls": 1
   },
@@ -30,8 +27,8 @@
     "controls": 3
   },
   "styles/desk.css": {
-    "rules": 206,
-    "values": 4
+    "rules": 178,
+    "values": 3
   },
   "styles/dock.css": {
     "rules": 26
@@ -40,15 +37,15 @@
     "rules": 2
   },
   "styles/jetbrains.css": {
-    "rules": 10,
-    "values": 9
+    "rules": 7,
+    "values": 8
   },
   "styles/noel.css": {
-    "rules": 45,
-    "values": 14
+    "rules": 36,
+    "values": 13
   },
   "styles/phone.css": {
-    "rules": 12
+    "rules": 5
   },
   "styles/prose.css": {
     "rules": 114,

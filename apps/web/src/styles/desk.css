@@ -421,51 +421,8 @@ svg { flex: none; }
 kbd { font: var(--weight-medium) 11px var(--font); color: var(--text-3); border: 1px solid var(--border-3); border-radius: var(--radius-mark); padding: 0 4px; }
 
 /* sidebar */
-/* Linear's sidebar scrolls with a thin scrollbar whose room is always kept, its right padding 2px beside it (measured
-   2026-10-19 on /team/OE/all, dark and light): the rows stay as wide with or without it. */
 :root { --side-w: 52px; }
 :root:has(.settings-side) { --side-w: 244px; }  /* Settings keeps Linear's sidebar of names */
-.side { position: fixed; top: 0; left: 0; bottom: var(--status-bar-h); width: var(--side-w); box-sizing: border-box; padding: 12px 2px 12px 12px;
-        overflow: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 1px;
-        scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent; scrollbar-gutter: stable; }
-.side > * { flex: none; }
-/* Linear's sidebar icon buttons, measured 2026-10-14: a 28px circle (radius 9999px) around a 14px filled icon */
-.side-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-pill); color: var(--text-3); }
-.side-icon:hover { background: var(--bg-icon-hover); color: var(--text-1); }
-.side-icon.here { background: var(--bg-active); color: var(--text-1); }
-/* A sidebar button is quiet as its links are, Search too since it opens the search's box rather than a page (31 Oct) */
-button.side-icon { padding: 0; border: 0; background: none; }
-.nav-item { position: relative; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 9px 0 6px; border-radius: var(--radius-field); color: var(--text-3);
-            font-weight: var(--weight-medium); text-decoration: none; white-space: nowrap; }
-.nav-item svg { width: 16px; height: 16px; color: var(--text-3); }
-.nav-item:hover { background: var(--bg-side-hover); color: var(--text-2); }
-.nav-item.here { background: var(--bg-active); color: var(--text-1); }
-.nav-item.soon { color: var(--text-4); cursor: default; } .nav-item.soon:hover { background: none; }
-.nav-item .count { margin-left: auto; font-size: var(--font-size-xs); font-weight: var(--weight-regular); color: var(--text-3); }
-a.nav-label { text-decoration: none; } a.nav-label:hover, a.nav-label.here { color: var(--text-1); }
-.nav-label { display: flex; align-items: center; height: 28px; padding: 12px 6px 0; font-size: var(--font-size-xs); font-weight: var(--weight-medium); color: var(--text-3); }
-.nav-title { overflow: hidden; text-overflow: ellipsis; }
-.nav-item .from { margin-left: auto; font-size: var(--font-size-xs); }
-/* Linear's Help button, measured 2026-10-15: a 24px circle 10px in from the window's bottom left corner,
-   level with the Agent button, its 16px question mark text-3 until hovered. desk's sits in the window's bar, at its
-   left end (2 Nov, below). */
-.side-icon.help-open { width: 24px; height: 24px; margin-left: -2px; background: none; }
-/* The app's sidebar is a rail of its three links' icons, as VS Code's activity bar, always (17 Nov): each 28px square
-   where Linear's row stood, its name in a tooltip to its right (ui/tooltip.ts), the Inbox's unread count a badge on its
-   icon's corner, as VS Code's. The icons stand in the rail's middle, apart, and the current one sits on the bridge
-   (frame/Sidebar.tsx), the page reaching out to it, which slides from icon to icon; the rail is above the page and the
-   chat, whose edge the bridge covers where it joins them. */
-.side.rail { z-index: 6; justify-content: center; padding-right: 12px; overflow: visible; scrollbar-gutter: auto; }
-.rail-links { --rail-gap: 10px; position: relative; display: flex; flex-direction: column; gap: var(--rail-gap); }
-.rail .nav-item { width: 28px; box-sizing: border-box; padding: 0 6px; }
-.rail .nav-item.here, .rail .nav-item.here:hover { background: none; }
-.rail .nav-item.here svg { color: var(--text-1); }
-/* 4px of the page round the 28px icon, and the flare above it; it ends at the page's edge, as Sidebar.tsx draws it. */
-.rail-bridge { position: absolute; left: -6px; top: -12px; pointer-events: none;
-               translate: 0 calc(var(--at) * (28px + var(--rail-gap))); transition: translate 0.18s ease; }
-@media (prefers-reduced-motion: reduce) { .rail-bridge { transition: none; } }
-.rail .nav-item .count { position: absolute; top: -3px; right: -5px; box-sizing: border-box; min-width: 15px; height: 15px; padding: 0 4px;
-                         border-radius: var(--radius-pill); background: var(--accent); font: var(--weight-medium) 10px/15px var(--font); color: var(--on-accent); text-align: center; }
 
 /* The splash (index.html, app/splash.ts), Linear's, read from linear.app's own HTML on 25 Oct: the window's background
    and the panel's empty outline, drawn before any script runs, in the page's theme, beside the sidebar's rail. It covers the app until the page can draw whole, then fades out in 0.1s, as Linear's does.
@@ -489,8 +446,6 @@ a.nav-label { text-decoration: none; } a.nav-label:hover, a.nav-label.here { col
 :root { --status-bar-h: 32px; }
 .status-bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: flex-end;
               height: var(--status-bar-h); padding: 0 9px; box-sizing: border-box; }
-/* The Help menu's ? at the bar's left end, 10px in, where Linear's Help button sits ("A. proceed", the user, 2 Nov) */
-.status-bar .help-open { margin: 0 0 0 1px; }
 .status-bar .status-gap { flex: 1; } /* between the items at the left, after the ?, and those at the right */
 /* The Sessions item, then the extensions' items ("for each integration, there should be a single component and just
    statuses in it", the user, 15 Nov): a quiet chip with a hairline edge, so it reads as one piece with no mouse on it,

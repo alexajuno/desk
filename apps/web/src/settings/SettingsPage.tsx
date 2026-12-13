@@ -5,11 +5,11 @@
 // has no teams, so they are desk's.
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Navigate, useLocation, useParams } from "react-router";
 import { usePage } from "../api/page";
 import { reason } from "../api/http";
-import { deskPath, Go } from "../app/nav";
+import { deskPath } from "../app/nav";
 import * as push from "../lib/push";
 import { Bar, BarTitle, Scroll } from "../ui/Page";
 import { look, PALETTES, patchSettings, setPalette, setTheme, THEMES } from "./choices";
@@ -19,7 +19,8 @@ import { GLYPH } from "../ui/icons";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { Switch as Toggle } from "../ui/Switch";
-import { space } from "../ui/tokens.stylex";
+import { NavItem, NavLabel, NavTitle, Side } from "../ui/Side";
+import { color, space } from "../ui/tokens.stylex";
 
 interface Settings {
   sub_issue_auto_close: boolean;
@@ -29,7 +30,7 @@ interface Settings {
   voice_auto_send: boolean;
 }
 
-const PAGES: { group: string; pages: { slug: string; title: string; icon: ReactNode }[] }[] = [
+const PAGES: { group: string; pages: { slug: string; title: string; icon: ReactElement<{ className?: string }> }[] }[] = [
   { group: "Personal", pages: [{ slug: "preferences", title: "Preferences", icon: GLYPH.sliders }] },
   { group: "Issues", pages: [{ slug: "workflow", title: "Workflows & automations", icon: GLYPH.parent }] },
 ];
@@ -64,23 +65,28 @@ export function noteAppPath(path: string) {
 export const SettingsNav = observer(function SettingsNav() {
   const here = deskPath(useLocation().pathname);
   return (
-    <aside className="side settings-side">
-      <Go className="nav-item settings-back" to={lastApp}>
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M10 3.5L5.5 8l4.5 4.5" /></svg>
+    <Side hook="settings-side">
+      <NavItem to={lastApp} xstyle={[nav.child, nav.back]}
+        icon={<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M10 3.5L5.5 8l4.5 4.5" /></svg>}>
         Back to app
-      </Go>
+      </NavItem>
       {PAGES.map((g) => (
-        <div key={g.group}>
-          <div className="nav-label">{g.group}</div>
+        <div key={g.group} {...stylex.props(nav.child)}>
+          <NavLabel>{g.group}</NavLabel>
           {g.pages.map((p) => (
-            <Go key={p.slug} className={`nav-item${here === `/settings/${p.slug}` ? " here" : ""}`} to={`/settings/${p.slug}`}>
-              {p.icon}<span className="nav-title">{p.title}</span>
-            </Go>
+            <NavItem key={p.slug} here={here === `/settings/${p.slug}`} to={`/settings/${p.slug}`} icon={p.icon}>
+              <NavTitle>{p.title}</NavTitle>
+            </NavItem>
           ))}
         </div>
       ))}
-    </aside>
+    </Side>
   );
+});
+
+const nav = stylex.create({
+  child: { flex: "none" },
+  back: { marginBottom: space["--space-8"], color: { default: color["--text-2"], ":hover": color["--text-2"] } },
 });
 
 // A card of settings rows under a section's heading, as Linear's; the first card of a page may have none.
