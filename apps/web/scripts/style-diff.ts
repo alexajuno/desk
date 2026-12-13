@@ -1,5 +1,5 @@
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { SCENES, type Scene, type Step } from "./style-diff-scenes.ts";
@@ -17,7 +17,9 @@ const HELP = `Draws desk's screens with two builds of the web app on one desk's 
 --widths  desk (1436x862), phone (390x844), both by default
 --out     also write the report to this file
 --shots   save a screenshot of each side where they differ
---every   with --shots, save one of every drawing, to see what each scene draws`;
+--every   with --shots, save one of every drawing, to see what each scene draws
+
+STYLE_DIFF_IDS=1 prints what each path's placeholder stands for on this server.`;
 
 const { values: args } = parseArgs({
   options: {
@@ -201,11 +203,11 @@ async function placeholders(): Promise<Record<string, string>> {
     }
   }
   if (need.has("came")) {
-    const chats = ((await syncRows()).chats ?? []) as { session: string; named: string | null; created: string; deleted: string | null; lead: string | null }[];
-    const named = chats.filter((c) => c.named && !c.deleted && !c.lead).sort((a, b) => b.created.localeCompare(a.created)).slice(0, 30);
+    const chats = (await syncRows()).chats ?? [];
+    const named = chats.filter((c) => c.session && c.named && !c.deleted && !c.lead).sort((a, b) => b.created.localeCompare(a.created)).slice(0, 30);
     for (const c of named) {
-      const items = await liveItems(c.session);
-      if (items.some((i) => i.t === "came" && (i.came?.said?.length ?? 0) > 1)) { ids.came = c.session; break; }
+      const items = await liveItems(c.session!);
+      if (items.some((i) => i.t === "came" && (i.came?.said?.length ?? 0) > 1)) { ids.came = c.session!; break; }
     }
   }
   if (need.has("threads") || need.has("review")) {
@@ -216,19 +218,74 @@ async function placeholders(): Promise<Record<string, string>> {
     }
   }
   const known = new Set(issues.map((i) => i.slug));
-  const rows = await inboxRows();
+  const synced = await syncRows();
+  const rows = synced.inbox ?? [];
   const read = rows.filter((r) => !r.gone && r.read !== null && (!r.issue || known.has(r.slug))).sort((a, b) => b.at - a.at)[0];
   if (read) ids.inboxread = read.slug;
+  Object.assign(ids, transcriptsOf(synced.chats ?? []), await changesOf(synced.chats ?? []), await filesOf((synced.issues ?? []).sort((a, b) => b.num - a.num).map((i) => i.slug)));
+  return ids;
+}
+
+type Entry = { type?: string; message?: { content?: string | { type: string; text?: string }[] }; toolUseResult?: { structuredPatch?: unknown } };
+
+function transcriptsOf(chats: ChatRow[]): Record<string, string> {
+  const root = join(process.env.HOME ?? "", ".claude/projects"), where = new Map<string, string>(), ids: Record<string, string> = {};
+  if (!existsSync(root)) return ids;
+  for (const dir of readdirSync(root)) for (const f of readdirSync(join(root, dir))) if (f.endsWith(".jsonl")) where.set(f.slice(0, -6), join(root, dir, f));
+  const blocksOf = (lines: Entry[]) => lines.flatMap((e) => (e.type === "assistant" && Array.isArray(e.message?.content) ? e.message.content : []));
+  for (const c of chats) {
+    const file = c.session && !c.deleted && !c.teammate ? where.get(c.session) : undefined;
+    if (!file || statSync(file).size > 400_000) continue;
+    const lines: Entry[] = readFileSync(file, "utf8").split("\n").flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
+    const fence = blocksOf(lines).filter((b) => b.type === "text").map((b) => b.text ?? "").join("\n").indexOf("```");
+    const patch = lines.findIndex((e) => e.toolUseResult?.structuredPatch);
+    if (!ids.codechat && fence >= 0 && fence < 600) ids.codechat = c.session!;
+    if (!ids.editchat && patch >= 0 && blocksOf(lines.slice(0, patch)).filter((b) => b.type === "tool_use").length <= 3) ids.editchat = c.session!;
+    if (ids.codechat && ids.editchat) break;
+  }
+  return ids;
+}
+
+async function changesOf(chats: ChatRow[]): Promise<Record<string, string>> {
+  const sessions = chats.filter((c) => c.session && !c.deleted).map((c) => c.session!).slice(0, 800);
+  for (let i = 0; i < sessions.length; i += 16) {
+    const found = await Promise.all(sessions.slice(i, i + 16).map(async (session) => {
+      const d = await fetch(`${server}/api/page/session/${session}/changes`).then((r) => r.json()).catch(() => null);
+      const files: { path: string; length?: number }[] = d?.whole?.files ?? [];
+      return d?.steps?.length >= 2 && files.length >= 4 && files.length <= 20 && files.some((f) => f.path.includes("/") && f.length) ? session : null;
+    }));
+    const session = found.find(Boolean);
+    if (session) return { changes: session };
+  }
+  return {};
+}
+
+async function filesOf(slugs: string[]): Promise<Record<string, string>> {
+  const ids: Record<string, string> = {};
+  const look = async (slug: string) => {
+    const i: { files?: string[]; body?: string } = await fetch(`${server}/api/issues/${slug}`).then((r) => r.json()).catch(() => ({}));
+    const found: Record<string, string> = {};
+    if (/^```d2/m.test(i.body ?? "")) found.d2issue = slug;
+    if (/\]\(https?:/.test(i.body ?? "")) found.linkissue = slug;
+    for (const name of i.files ?? []) {
+      if (name.endsWith(".d2")) found.d2file ??= `${slug}/f/${encodeURIComponent(name)}`;
+      if (found.file || !name.endsWith(".md")) continue;
+      const page: { toc?: string; body?: string } = await fetch(`${server}/api/page/file/${slug}/${encodeURIComponent(name)}`).then((r) => r.json()).catch(() => ({}));
+      if (page.toc?.includes("<li>") && page.body?.includes("<pre")) found.file = `${slug}/f/${encodeURIComponent(name)}`;
+    }
+    return found;
+  };
+  for (let i = 0; i < slugs.length && Object.keys(ids).length < 4; i += 16) {
+    for (const found of await Promise.all(slugs.slice(i, i + 16).map(look))) for (const [k, v] of Object.entries(found)) ids[k] ??= v;
+  }
   return ids;
 }
 
 type InboxRow = { slug: string; issue: boolean; read: number | null; gone: number | null; at: number };
+type ChatRow = { session: string | null; deleted: string | null; teammate: string | null; named: string | null; created: string; lead: string | null };
+type IssueRow = { slug: string; num: number };
 
-async function inboxRows(): Promise<InboxRow[]> {
-  return ((await syncRows()).inbox ?? []) as InboxRow[];
-}
-
-function syncRows(): Promise<Record<string, unknown[]>> {
+function syncRows(): Promise<{ inbox?: InboxRow[]; chats?: ChatRow[]; issues?: IssueRow[]; [table: string]: unknown[] | undefined }> {
   return new Promise((done) => {
     const ws = new WebSocket(`${server.replace(/^http/, "ws")}/api/sync?log=&since=`, { headers: { Origin: server } } as never);
     const stop = setTimeout(() => { ws.close(); done({}); }, 10000);
@@ -254,7 +311,7 @@ function liveItems(session: string): Promise<LiveItem[]> {
       ws.close();
       done(JSON.parse(String(m.data)).items ?? []);
     };
-    ws.onerror = () => { clearTimeout(stop); done([]); };
+    ws.onerror = () => { clearTimeout(stop); done({}); };
   });
 }
 
@@ -283,6 +340,7 @@ const lines: string[] = [];
 const say = (s: string) => { lines.push(s); console.log(s); };
 const browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--disable-features=LocalNetworkAccessChecks"] });
 const ids = await placeholders();
+if (process.env.STYLE_DIFF_IDS) console.log(ids);
 let differing = 0, compared = 0;
 
 for (const scene of scenes) {
