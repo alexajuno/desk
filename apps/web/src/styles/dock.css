@@ -4,14 +4,9 @@
 
 :root { --dock-ease: cubic-bezier(0.2, 0.8, 0.2, 1); }
 
-/* With a chat in the middle, its issue's page stays under it, hidden: the chat shows the issue in its head and details. */
-.chat-center .panel { display: none; }
-.chat-center .corner { display: none; }
-
 /* The move between layouts (Dock.tsx, move), one view transition: the issue's panel and the chat each carry a name, and
    only those two move; the rest of the screen changes at once. A part with no partner comes or goes on its own: the
    chat rises or fades, and the issue's page fades as the chat comes over it, and back. */
-.panel { view-transition-name: page; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 ::view-transition-group(page), ::view-transition-group(chat) { animation-duration: 0.32s; animation-timing-function: var(--dock-ease); }
 /* The issue page keeps its text size: each picture rides its box's left edge, clipped to the box, and the old one fades
@@ -70,6 +65,5 @@
    icons only, with the name in the tooltip. */
 
 @media (prefers-reduced-motion: reduce) {
-  .panel { transition: none; }
   .convo > * { animation: none; }
 }

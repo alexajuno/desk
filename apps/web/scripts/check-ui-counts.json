@@ -1,15 +1,6 @@
 {
-  "extensions/ExtensionsPage.tsx": {
-    "controls": 4
-  },
-  "frame/Creator.tsx": {
-    "controls": 1
-  },
   "frame/KeysPanel.tsx": {
     "controls": 3
-  },
-  "frame/StatusBar.tsx": {
-    "controls": 2
   },
   "frame/sessionList.tsx": {
     "controls": 1
@@ -23,35 +14,26 @@
   "search/catcher.tsx": {
     "controls": 1
   },
-  "settings/SettingsPage.tsx": {
-    "controls": 3
-  },
   "styles/desk.css": {
-    "rules": 178,
-    "values": 3
+    "rules": 60,
+    "values": 1
   },
   "styles/dock.css": {
-    "rules": 26
-  },
-  "styles/harness.css": {
-    "rules": 2
+    "rules": 22
   },
   "styles/jetbrains.css": {
-    "rules": 7,
-    "values": 8
+    "rules": 4,
+    "values": 6
   },
   "styles/noel.css": {
-    "rules": 36,
-    "values": 13
+    "rules": 6,
+    "values": 8
   },
   "styles/phone.css": {
-    "rules": 5
+    "rules": 2
   },
   "styles/prose.css": {
     "rules": 114,
     "values": 5
-  },
-  "styles/sessions.css": {
-    "rules": 1
   }
 }

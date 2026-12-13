@@ -20,7 +20,8 @@ import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { Switch as Toggle } from "../ui/Switch";
 import { NavItem, NavLabel, NavTitle, Side } from "../ui/Side";
-import { color, space } from "../ui/tokens.stylex";
+import { SettingCard, SettingInput, SettingPick, SettingRow } from "../ui/Setting";
+import { color, part, space, type } from "../ui/tokens.stylex";
 
 interface Settings {
   sub_issue_auto_close: boolean;
@@ -92,24 +93,19 @@ const nav = stylex.create({
 // A card of settings rows under a section's heading, as Linear's; the first card of a page may have none.
 export function Section({ title, about, children }: { title?: string; about?: string; children: ReactNode }) {
   return (
-    <section className="set-section">
-      {title && <h3>{title}</h3>}
-      {about && <p className="set-about">{about}</p>}
-      <ul className="set-card">{children}</ul>
+    <section {...stylex.props(p.section)}>
+      {title && <h3 {...stylex.props(p.heading)}>{title}</h3>}
+      {about && <p {...stylex.props(p.about)}>{about}</p>}
+      <SettingCard>{children}</SettingCard>
     </section>
   );
 }
 
 // A setting's row, named as SETTINGS names it, or as it says itself.
-export function Row({ id, title = SETTING.get(id)?.title ?? id, about = SETTING.get(id)?.about, children }: {
-  id: string; title?: string; about?: string; children: ReactNode;
+export function Row({ id, title = SETTING.get(id)?.title ?? id, about = SETTING.get(id)?.about, flat, wrap, children }: {
+  id: string; title?: string; about?: string; flat?: boolean; wrap?: boolean; children: ReactNode;
 }) {
-  return (
-    <li className="set-row">
-      <div className="set-text"><label htmlFor={id}>{title}</label>{about && <span>{about}</span>}</div>
-      {children}
-    </li>
-  );
+  return <SettingRow id={id} title={title} about={about} flat={flat} wrap={wrap}>{children}</SettingRow>;
 }
 
 // Linear's switch: a 30x20 checkbox drawn as a pill, its knob a 14px circle.
@@ -122,8 +118,8 @@ const inRow = stylex.create({ switch: { marginRight: space["--space-6"] } });
 // Linear's text field in a row, which saves what was typed when it loses focus or on Enter, and puts back what it held on
 // Escape, or when the save says false. clean shapes the text as it is typed, such as an identifier's lowercase; the
 // placeholder shows, dimmed, what holds while it is empty, such as a program's default.
-export function TextField({ id, value, save, clean = (typed) => typed, placeholder }: {
-  id: string; value: string; save: (value: string) => Promise<boolean>; clean?: (typed: string) => string; placeholder?: string;
+export function TextField({ id, value, save, clean = (typed) => typed, placeholder, short }: {
+  id: string; value: string; save: (value: string) => Promise<boolean>; clean?: (typed: string) => string; placeholder?: string; short?: boolean;
 }) {
   const [shown, setShown] = useState(value);
   const box = useRef<HTMLInputElement>(null);
@@ -140,12 +136,10 @@ export function TextField({ id, value, save, clean = (typed) => typed, placehold
   }
   const keys = useEditorKeys((_e, k) => k === "Enter", finish);
   return (
-    <input ref={box} id={id} className="set-input" value={shown} placeholder={placeholder} spellCheck={false} autoComplete="off" {...keys}
+    <SettingInput ref={box} id={id} short={short} value={shown} placeholder={placeholder} spellCheck={false} autoComplete="off" {...keys}
       onChange={(e) => setShown(clean(e.target.value))} onFocus={() => { done.current = false; ui.setEditing(true); }} onBlur={() => finish(true)} />
   );
 }
-
-const CHEVRON_DOWN = <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 6.5L8 10l3.5-3.5" /></svg>;
 
 // The settings, as the server has them, and a change that shows at once and goes back if the server refuses it.
 function useSettings(): [Settings | null, (changes: Partial<Settings>) => Promise<void>] {
@@ -182,24 +176,22 @@ const Preferences = observer(function Preferences() {
   return (
     <Section title="Interface and theme">
       <Row id="theme">
-        <button id="theme" type="button" className="set-pick" onClick={(e) => {
+        <SettingPick id="theme" menu onClick={(e) => {
           if (toggled(e.currentTarget)) return;
           openMenu({ anchor: e.currentTarget, items: () => THEMES.map(([value, label]) => ({
             icon: GLYPH[value as keyof typeof GLYPH], label, current: value === theme, run: () => setTheme(value) })) });
         }}>
           {THEMES.find(([value]) => value === theme)?.[1]}
-          {CHEVRON_DOWN}
-        </button>
+        </SettingPick>
       </Row>
       <Row id="palette">
-        <button id="palette" type="button" className="set-pick" onClick={(e) => {
+        <SettingPick id="palette" menu onClick={(e) => {
           if (toggled(e.currentTarget)) return;
           openMenu({ anchor: e.currentTarget, items: () => PALETTES.map(([value, label]) => ({
             label, current: value === palette, run: () => setPalette(value) })) });
         }}>
           {PALETTES.find(([value]) => value === palette)?.[1]}
-          {CHEVRON_DOWN}
-        </button>
+        </SettingPick>
       </Row>
     </Section>
   );
@@ -272,12 +264,36 @@ export function SettingsPage() {
     <>
       <Bar crumb={<BarTitle page>Settings</BarTitle>} />
       <Scroll>
-        <div className="settings">
-          <h1>{TITLES[section]}</h1>
-          {section === "workflow" && <p className="set-lead">Manage issue automations and other workflows.</p>}
+        <div {...stylex.props(p.page)}>
+          <h1 {...stylex.props(p.title)}>{TITLES[section]}</h1>
+          {section === "workflow" && <p {...stylex.props(p.about)}>Manage issue automations and other workflows.</p>}
           {section === "preferences" ? <><Preferences /><ComposerPrefs /><Sessions /><Notifications /></> : <Workflow />}
         </div>
       </Scroll>
     </>
   );
 }
+
+const p = stylex.create({
+  page: { width: 640, maxWidth: "calc(100% - 32px)", marginBlock: 0, marginInline: "auto", paddingTop: 19, paddingInline: 0, paddingBottom: 120 },
+  title: {
+    marginBlock: 0,
+    marginInline: space["--space-16"],
+    fontFamily: type["--font-title"],
+    fontSize: part["--settings-title-size"],
+    fontWeight: part["--settings-title-weight"],
+    lineHeight: "32px",
+    letterSpacing: part["--settings-title-spacing"],
+    color: color["--text-1"],
+  },
+  about: { marginBlock: 0, marginInline: space["--space-16"], fontSize: type["--font-size-sm"], lineHeight: "22px", color: color["--text-3"] },
+  section: { marginTop: { default: 48, ":first-of-type": 32 } },
+  heading: {
+    marginBlock: 0,
+    marginInline: space["--space-16"],
+    fontSize: type["--font-size-lg"],
+    fontWeight: type["--weight-medium"],
+    lineHeight: "23px",
+    color: color["--text-1"],
+  },
+});

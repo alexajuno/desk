@@ -3,10 +3,6 @@
    corner keeps only the pill of a chat you left. Linear's phone app is native, so nothing here is measured on
    linear.app: it follows desk's heights and colours. */
 @media (max-width: 640px) {
-  .panel {
-    top: 0; left: 0; right: 0; bottom: var(--floor); width: auto; border: 0; border-radius: 0; box-shadow: none;
-  }
-
   /* The splash (desk.css): the page's panel fills the screen above the tabs' bar, as the page will. */
   .splash-panel { inset: 0 0 var(--tabs-h); border: 0; border-radius: 0; box-shadow: none; }
   #splash::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabs-h); box-sizing: border-box;
@@ -14,13 +10,5 @@
 
   /* No window bar (frame/StatusBar.tsx). */
   :root { --status-bar-h: 0px; }
-  .status-bar { display: none; }
-
-
-
-  .corner { left: 8px; right: 8px; bottom: calc(var(--floor) + 8px); display: flex; justify-content: center; pointer-events: none; }
-
-
-  /* A project's page: the column fills the screen, and its properties wrap. */
 
 }

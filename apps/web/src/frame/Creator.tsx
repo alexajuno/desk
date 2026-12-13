@@ -4,6 +4,7 @@
 // the title moves to the description, Ctrl+Enter creates, Esc closes, and what you typed waits in localStorage as a
 // draft until it is created, as Linear keeps its drafts. Its keys are read on the window in the capture phase, ahead
 // of the page's Esc and its shortcuts; an open menu still gets its keys first, since the panel steps aside then.
+import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { postJson, reason } from "../api/http";
@@ -21,7 +22,10 @@ import { toast } from "../ui/toast";
 import { reloadPages, ui, type CreatorPreset } from "../store/ui";
 import { showChat } from "../sessions/Half";
 import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
+import { sx } from "../ui/sx";
 import { Switch, SwitchLabel } from "../ui/Switch";
+import { color, shadow, space, type } from "../ui/tokens.stylex";
 
 const BLANK = { title: "", body: "", state: "backlog", priority: "none", waiting_on: "", due: "", folder: "", parent: "", parentTitle: "",
   labels: {} as Record<string, string> };
@@ -134,18 +138,18 @@ function Creator({ preset }: { preset: CreatorPreset }) {
       onClick={(e) => { if (!toggled(e.currentTarget)) choose(what, e.currentTarget); }}>{content}</FieldChip>
   );
   return (
-    <div className="creator" onMouseDown={(e) => { if (e.target === e.currentTarget && !menus.justClosed) close(); }}>
-      <form ref={form} className="create-panel" role="dialog" aria-modal="true" aria-label="New issue"
+    <div {...sx("creator", c.creator)} onMouseDown={(e) => { if (e.target === e.currentTarget && !menus.justClosed) close(); }}>
+      <form ref={form} {...stylex.props(c.panel)} role="dialog" aria-modal="true" aria-label="New issue"
         onSubmit={(e) => { e.preventDefault(); submit(); }}
         onFocus={(e) => { if ((e.target as Element).matches("textarea")) s.current.box = e.target as unknown as HTMLTextAreaElement; }}
         onCompositionStart={() => { s.current.composing = true; }} onCompositionEnd={() => { s.current.composing = false; }}>
-        <header><span>New issue</span><button type="button" className="close" title="Close  Esc" onClick={() => close()}>{GLYPH.close}</button></header>
+        <header {...stylex.props(c.head)}><span>New issue</span><IconButton round xstyle={c.close} type="button" label="Close" title="Close  Esc" onClick={() => close()} icon={GLYPH.close} /></header>
         {/* A title is one line: a pasted line break becomes a space. */}
-        <textarea ref={title} className="create-title" rows={1} placeholder="Issue title" aria-label="Issue title" value={draft.title}
+        <textarea ref={title} {...stylex.props(c.box, c.title)} rows={1} placeholder="Issue title" aria-label="Issue title" value={draft.title}
           onChange={(e) => setDraft({ ...draft, title: e.target.value.replace(/\s*\n\s*/g, " ") })} />
-        <textarea ref={body} className="create-body" placeholder="Add description…" aria-label="Issue description" value={draft.body}
+        <textarea ref={body} {...stylex.props(c.box, c.body)} placeholder="Add description…" aria-label="Issue description" value={draft.body}
           onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
-        <div className="create-fields">
+        <div {...stylex.props(c.fields)}>
           {chip("state", "Change status", <>{fieldIcon("state", draft.state)}<span>{nameOf("state", draft.state)}</span></>)}
           {chip("priority", "Change priority", <>{fieldIcon("priority", draft.priority)}<span>{unset.priority ? "Priority" : nameOf("priority", draft.priority)}</span></>, unset.priority)}
           {draft.state === "waiting" && chip("waiting", "Who or what it waits on", <>{GLYPH.clock}<span>{draft.waiting_on || "Waiting on"}</span></>, !draft.waiting_on)}
@@ -155,7 +159,7 @@ function Creator({ preset }: { preset: CreatorPreset }) {
           {chip("folder", "Pick the folder the issue's session starts in; ~ until you pick one", <>{GLYPH.folder}<span>{draft.folder || "Folder"}</span></>, !draft.folder)}
           {chip("parent", "Set parent", <>{GLYPH.parent}<span>{unset.parent ? "Parent" : draft.parentTitle || draft.parent}</span></>, unset.parent)}
         </div>
-        <footer>
+        <footer {...stylex.props(c.foot)}>
           <SwitchLabel><Switch small on={more}
             change={(on) => { setMore(on); if (on) localStorage.createMore = "1"; else delete localStorage.createMore; }} />Create more</SwitchLabel>
           <Button variant="primary" title="Create issue  Ctrl Enter">Create issue</Button>
@@ -164,3 +168,74 @@ function Creator({ preset }: { preset: CreatorPreset }) {
     </div>
   );
 }
+
+const c = stylex.create({
+  creator: { position: "fixed", inset: 0, zIndex: 25, backgroundColor: color["--overlay"] },
+  panel: {
+    position: "absolute",
+    top: "13vh",
+    left: "50%",
+    transform: "translateX(-50%)",
+    width: "min(750px, calc(100vw - 32px))",
+    boxSizing: "border-box",
+    display: "flex",
+    flexDirection: "column",
+    margin: 0,
+    padding: 13,
+    backgroundColor: color["--bg-pop"],
+    borderWidth: "0.5px",
+    borderStyle: "solid",
+    borderColor: color["--border-pop"],
+    borderRadius: 21,
+    boxShadow: shadow["--shadow-pop"],
+  },
+  head: { display: "flex", alignItems: "center", height: 28, paddingLeft: space["--space-6"], color: color["--text-2"] },
+  close: { marginLeft: "auto" },
+  box: {
+    display: "block",
+    boxSizing: "border-box",
+    width: "calc(100% - 12px)",
+    marginBlock: 0,
+    marginInline: space["--space-6"],
+    padding: 0,
+    borderWidth: 0,
+    borderStyle: "none",
+    borderColor: "currentcolor",
+    backgroundColor: "transparent",
+    backgroundImage: "none",
+    backgroundPosition: "0 0",
+    resize: "none",
+    outline: "none",
+    overflow: "hidden",
+    fontFamily: type["--font"],
+    color: color["--text-1"],
+    "::placeholder": { color: color["--text-4"] },
+  },
+  title: {
+    marginTop: 17,
+    fontStyle: "normal",
+    fontVariant: "normal",
+    fontStretch: "normal",
+    fontWeight: type["--weight-semibold"],
+    fontSize: type["--font-size-xl"],
+    lineHeight: "26px",
+    letterSpacing: "-0.1px",
+  },
+  body: {
+    minHeight: 76,
+    maxHeight: "50vh",
+    overflow: "auto",
+    paddingTop: space["--space-6"],
+    paddingBottom: space["--space-12"],
+    fontStyle: "normal",
+    fontVariant: "normal",
+    fontStretch: "normal",
+    fontWeight: type["--weight-regular"],
+    fontSize: type["--font-size-lg"],
+    lineHeight: "22.5px",
+    letterSpacing: "-0.1px",
+    color: color["--text-2"],
+  },
+  fields: { display: "flex", flexWrap: "wrap", gap: space["--space-6"], marginTop: space["--space-6"] },
+  foot: { display: "flex", alignItems: "center", justifyContent: "flex-end", gap: space["--space-12"], marginTop: space["--space-24"] },
+});

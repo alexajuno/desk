@@ -1,3 +1,0 @@
-/* A session of desk's harness (harness/SessionPage.tsx): the chat's own view, in the page's panel. */
-.harness { flex: 1; min-height: 0; }
-body:has(.harness) .corner { display: none; } /* the pill of a chat you left, which would cover Send on a phone */

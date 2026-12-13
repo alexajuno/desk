@@ -436,41 +436,16 @@ kbd { font: var(--weight-medium) 11px var(--font); color: var(--text-3); border:
 .splashed #splash { opacity: 0; }
 
 /* the inset panel and its top bar */
-.panel { position: fixed; top: 8px; right: 8px; bottom: var(--status-bar-h); left: var(--side-w); display: flex; flex-direction: column;
-         background: var(--panel-fill); border: 0.5px solid var(--border-2); border-radius: var(--radius-panel);
-         box-shadow: var(--shadow-panel); overflow: hidden; transition: left var(--duration-move) ease; }
 /* The window's bar (frame/StatusBar.tsx), as VS Code's status bar: on the window's background under the sidebar and
    the panel, which end where it starts, in the band that was the panel's 8px gap, grown to hold its 24px numbers,
-   with the Help menu's ? at its left end.
-   A phone has none (phone.css). */
+   with the Help menu's ? at its left end. */
 :root { --status-bar-h: 32px; }
-.status-bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: flex-end;
-              height: var(--status-bar-h); padding: 0 9px; box-sizing: border-box; }
-.status-bar .status-gap { flex: 1; } /* between the items at the left, after the ?, and those at the right */
-/* The Sessions item, then the extensions' items ("for each integration, there should be a single component and just
-   statuses in it", the user, 15 Nov): a quiet chip with a hairline edge, so it reads as one piece with no mouse on it,
-   its name a step brighter than its statuses, each a grey word and its number. One with a command is a button, filled
-   under the mouse; none has a drop-down icon. Linear has no such bar, so nothing here is measured. */
-.status-bar .status-item { display: flex; align-items: center; gap: 10px; height: 24px; margin-left: 6px; padding: 0 9px; box-sizing: border-box;
-                           border: 0.5px solid var(--border-2); border-radius: var(--radius-control); background: transparent; font: inherit; font-size: var(--font-size-xs);
-                           color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: default; }
-.status-bar button.status-item:hover { background: var(--bg-icon-hover); }
-.status-bar .status-item .name { font-weight: var(--weight-medium); color: var(--text-2); }
-.status-bar .status-item > span:not(.name) { display: flex; align-items: center; gap: 5px; }
-.status-bar .status-item .word { color: var(--text-4); }
-/* An item's VS Code colour, as a role (the server's extensions.ts, TONES): pool's room, amber while a session waits for it
-   and red while the brake is on. */
-.status-bar .status-item .tone-warning { color: var(--warning); }
-.status-bar .status-item .tone-danger { color: var(--danger); }
 .bar a { text-decoration: none; color: var(--text-3); } .bar a:hover { color: var(--text-1); }
 .bar .sep { color: var(--text-4); }
 
 .add-sub { width: 24px; height: 24px; padding: 0; justify-content: center; margin-left: auto; border: 0; border-radius: var(--radius-control);
                        background: none; color: var(--text-3); }
 .add-sub:hover { background: var(--bg-active); color: var(--text-1); }
-.ext-row { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px 0 24px; text-decoration: none; color: var(--text-1);
-        border-radius: var(--radius-control); }
-.ext-row:hover, .ext-row.focus { background: var(--bg-raised); }
 
 .dim-icon { display: contents; color: var(--text-3); }
 
@@ -490,11 +465,6 @@ button:where(:not([data-ui])) { font: var(--weight-medium) var(--font-size-xs) v
 button:where(:not([data-ui])):hover { background: var(--btn-hover); }
 button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:hover { opacity: 0.5; cursor: default; background: var(--btn); }
 
-/* A page that crashed twice in a minute (app/Crashed.tsx): what broke and a Reload button, alone in the middle of the
-   window, since the frame around the page may be what broke. Not measured: Linear shows no such page on purpose. */
-.crashed { box-sizing: border-box; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }
-.crashed h1 { margin: 0; font-size: var(--font-size-lg); font-weight: var(--weight-medium); color: var(--text-1); }
-.crashed p { margin: 0; max-width: 60ch; color: var(--text-3); overflow-wrap: anywhere; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
 .issue h1 { font: var(--weight-semibold) var(--font-size-2xl)/1.3 var(--font-title); margin: 0 0 16px; letter-spacing: -0.2px; }
@@ -504,7 +474,6 @@ button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:h
 .sessions li { display: flex; align-items: center; gap: 8px; height: 32px; }
 .sessions .what { flex: 1; color: var(--text-2); }
 .trail { font-size: var(--font-size-xs); color: var(--text-3); margin-bottom: 8px; } .trail a { text-decoration: none; } .trail a:hover { color: var(--text-1); }
-
 
 .s-bar .chip { flex: none; border-color: var(--border-tip); background: none; cursor: default; }
 .s-bar .chip-part { height: auto; color: var(--text-tip); } /* a button is 28px tall, the chip 24 */
@@ -522,20 +491,9 @@ button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:h
    draws the status in the avatar's place instead, at its size: every row's avatar was the same session (19 Oct).
    The list is 400px, or half the panel when that is less. With the sidebar showing on a window of 890 to 1029px,
    Linear narrows it to 240px so the notification keeps its room; under 770px only one of them shows. */
-/* Half is the panel's width (cqw), so the list, the bar's line and "Inbox" over the list all measure the same. */
-.panel { container-type: inline-size; --inbox-list: min(400px, 50cqw); }
-@media (min-width: 901px) and (max-width: 1029px) { .panel { --inbox-list: 240px; } }
-.ext-split { display: grid; grid-template-columns: var(--inbox-list) minmax(0, 1fr); height: 100%; }
-/* A line divides the list from the open notification, from the top bar down, as Linear's does. The bar draws its
-   part at the list's edge, and "Inbox" fills the bar over the list, less the sidebar's toggle when that shows. */
-.ext-list { overflow: auto; padding: 8px 0; border-right: 1px solid var(--border-1); }
-.bar .ext-bar-head { flex: none; display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: calc(var(--inbox-list) - 8px); }
-.bar .ext-bar-name { color: var(--text-2); font-family: var(--font-title); }
-.bar:has(.ext-bar-head) .sep { display: none; }
 /* The open notification is the issue's page, laid out by its own width, not the window's. Under 820px, where
    Linear's drops its Properties column (between an 817 and an 827px pane, measured), the properties move to a
    row of chips under the title: Linear's, 24px pills 6px apart, filled with the raised surface. */
-.ext-open { overflow: auto; min-width: 0; container-type: inline-size; }
 .inbox-row .avatar.status > svg { width: 32px; height: 32px; }
 /* The line offering desktop notifications (desk.js), above the rows, until Chrome has your answer. */
 
@@ -544,26 +502,9 @@ button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:h
    24px pill chips with 14px icons and 12px/500 text, then a 22x14 Create more switch and a 28px pill
    Create issue button. Linear's backdrop is lch(0 0 0 / 0.25) in its light theme and 0.4 in dark (measured on
    2026-10-18, on its Create project modal). */
-.creator { position: fixed; inset: 0; z-index: 25; background: var(--overlay); }
-.create-panel { position: absolute; top: 13vh; left: 50%; transform: translateX(-50%); width: min(750px, calc(100vw - 32px));
-                box-sizing: border-box; display: flex; flex-direction: column; margin: 0; padding: 13px;
-                background: var(--bg-pop); border: 0.5px solid var(--border-pop); border-radius: 21px; box-shadow: var(--shadow-pop); }
-.create-panel header { display: flex; align-items: center; height: 28px; padding-left: 6px; color: var(--text-2); }
-.create-panel .close { width: 28px; padding: 0; justify-content: center; margin-left: auto; border: 0; border-radius: var(--radius-pill);
-                       background: none; color: var(--text-3); }
-.create-panel .close:hover { background: var(--bg-active); color: var(--text-1); }
-.create-panel textarea { display: block; box-sizing: border-box; width: calc(100% - 12px); margin: 0 6px; padding: 0; border: 0;
-                         background: none; resize: none; outline: none; overflow: hidden; font-family: var(--font); color: var(--text-1); }
-.create-panel textarea::placeholder { color: var(--text-4); }
-.create-panel .create-title { margin-top: 17px; font: var(--weight-semibold) var(--font-size-xl)/26px var(--font); letter-spacing: -0.1px; }
-.create-panel .create-body { min-height: 76px; max-height: 50vh; overflow: auto; padding: 6px 0 12px;
-                             font: var(--weight-regular) var(--font-size-lg)/22.5px var(--font); letter-spacing: -0.1px; color: var(--text-2); }
-.create-fields { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .field-chip svg { width: 14px; height: 14px; }
 .field-chip .glyph { color: var(--text-3); }
 .field-chip span { overflow: hidden; text-overflow: ellipsis; }
-.create-panel footer { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 24px; }
-.create-panel button:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 
 /* Linear's chip (measured on linear.app, 12 Nov): 24px, 8px corners, a hairline ring, its three parts filled as buttons are
    and cut by hairlines, and a round + after it. A segment is a 28px button, so it takes the chip's 22px inside the ring. */
@@ -579,111 +520,7 @@ button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:h
 button.chip-part:hover { background: var(--btn-hover); color: var(--text-1); }
 .chip-remove { padding: 0 6px; color: var(--text-3); }
 
-/* Settings, as Linear's, measured on linear.app's Settings pages on 2026-10-17 (dark): its own sidebar with Back to
-   app; a 640px column whose title, 24px on 32px at weight 500 and -0.16px, sits 64px under the panel's top; each
-   section a 15px on 23px heading with an optional 13px on 22px note, 16px above its card, 48px under the card before
-   it. A card is --bg-card with 10px corners and a 0.5px ring; its rows are 16px padded and at least 60px high, parted
-   by a 0.5px hairline 16px in from each side; a row's name is 13px at weight 500 and its note 12px, 2px under it.
-   The switch is a 30x20 pill, --btn-primary when on, its 14px knob 3px in from the end, moving in 0.15s. */
-.settings-side .settings-back { margin-bottom: 8px; color: var(--text-2); }
-.settings { width: 640px; max-width: calc(100% - 32px); margin: 0 auto; padding: 19px 0 120px; }
-.settings h1 { font-family: var(--font-title); margin: 0 16px; font-size: var(--font-size-2xl); font-weight: var(--weight-medium); line-height: 32px; letter-spacing: -0.16px; color: var(--text-1); }
-.settings .set-lead { margin: 0 16px; font-size: var(--font-size-sm); line-height: 22px; color: var(--text-3); }
-.set-section { margin-top: 32px; }
-.set-section + .set-section { margin-top: 48px; }
-.set-section h3 { margin: 0 16px; font-size: var(--font-size-lg); font-weight: var(--weight-medium); line-height: 23px; color: var(--text-1); }
-.set-about { margin: 0 16px; font-size: var(--font-size-sm); line-height: 22px; color: var(--text-3); }
-.set-card { margin: 16px 0 0; padding: 0; list-style: none; background: var(--bg-card); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
-.set-row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 60px; box-sizing: border-box; padding: 16px; }
-.set-row + .set-row::before { content: ""; position: absolute; top: 0; left: 16px; right: 16px; border-top: 0.5px solid var(--hairline); }
-.set-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.set-text label { font-size: var(--font-size-sm); font-weight: var(--weight-medium); color: var(--text-1); }
-.set-text span { font-size: var(--font-size-xs); line-height: normal; color: var(--text-3); }
-/* A text field in a row, as a team's Name and Identifier in Linear's team General settings (measured 2026-10-25, dark
-   and light): 200x32, 13px at weight 400, 6px 12px padded, 8px corners, the card's own fill and a 0.5px border that
-   changes in 0.15s under the mouse; focused, a 1px outline in --btn-primary, 1px inside. A card that holds a text,
-   as its Description, pads it 16px, at least 120px high. */
-.set-input { flex: none; width: 200px; height: 32px; box-sizing: border-box; padding: 6px 12px; border: 0.5px solid var(--border-field);
-             border-radius: var(--radius-field); background: var(--bg-card); color: var(--text-1); font: 400 var(--font-size-sm) var(--font); transition: border var(--duration-state); }
-.set-input:hover { border-color: var(--border-field-hover); }
-.set-input:focus { outline: 1px solid var(--btn-primary); outline-offset: -1px; }
-.set-body { min-height: 120px; box-sizing: border-box; padding: 16px; }
-.set-body .body { font-size: var(--font-size-sm); line-height: 22px; }
-button.set-pick { height: 30px; padding: 0 8px 0 10px; border-radius: var(--radius-control); font-size: var(--font-size-sm); color: var(--text-1); box-shadow: var(--shadow-card); }
-button.set-pick svg { color: var(--text-3); }
-
 .select-bar button svg { width: 14px; height: 14px; }
 
-
-
-
-/* The compact threshold's field: a number in thousands of tokens, with its unit beside it ("entered number", the user, 10 Nov). */
-.set-input#compact_over { width: 72px; text-align: right; }
-.set-unit { flex: none; width: 56px; font-size: var(--font-size-sm); color: var(--text-3); }
-
 /* The Extensions tab (extensions/ExtensionsPage.tsx) */
-.ext-slot { position: relative; margin: 0 10px 2px; }
-.item.ext-row { height: auto; gap: 12px; padding: 10px 46px 10px 8px; border-radius: var(--radius-field); }
-.ext-slot:hover .ext-row, .ext-row.selected-ext { background: var(--bg-raised); }
-.ext-tile { flex: none; display: grid; place-items: center; width: 32px; height: 32px; box-sizing: border-box; border: 1px solid var(--border-2); border-radius: var(--radius-field);
-            background: var(--bg-card); color: var(--text-2); }
-.ext-tile svg { width: 18px; height: 18px; }
-.ext-lines { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.ext-name, .ext-about { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ext-name { font: var(--weight-medium) var(--font-size-sm)/17px var(--font); color: var(--text-1); }
-.ext-about { font: var(--weight-regular) var(--font-size-xs)/15px var(--font); color: var(--text-3); }
-.ext-slot.off .ext-name { color: var(--text-3); }
-.ext-slot.off .ext-about, .ext-slot.off .ext-tile { color: var(--text-4); }
-.ext-switch { position: absolute; right: 8px; top: 0; bottom: 0; display: flex; align-items: center; }
-.ext-crumb { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text-1); white-space: nowrap; }
-.ext-bar-switch { display: none; }
-.ext-detail { width: 640px; max-width: calc(100% - 32px); margin: 0 auto; padding: 28px 0 120px; }
-.ext-lead { margin: 0; font-size: var(--font-size-sm); line-height: 20px; color: var(--text-2); }
-.ext-group { margin-top: 22px; }
-.ext-group h3 { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 18px; margin: 0 0 6px; font-size: var(--font-size-sm); font-weight: var(--weight-medium); line-height: 20px; color: var(--text-1); }
-.ext-group h3 span { font-size: var(--font-size-xs); font-weight: var(--weight-regular); color: var(--text-4); }
-.ext-rows { margin: 0; padding: 0; list-style: none; }
-.ext-rows .set-row { min-height: 57px; padding: 12px 0; }
-.ext-rows .set-row + .set-row::before { left: 0; right: 0; border-top: 1px solid var(--border-1); }
-.ext-rows .set-row:has(.ext-code) { flex-wrap: wrap; align-items: flex-start; row-gap: 8px; }
-.ext-rows .set-row:has(.ext-code) .set-text { flex-basis: 0; }
-.ext-field { flex: none; display: flex; align-items: center; }
-.ext-tool { position: relative; display: flex; align-items: baseline; gap: 16px; padding: 8px 0; }
-.ext-tool + .ext-tool::before { content: ""; position: absolute; top: 0; left: 0; right: 0; border-top: 1px solid var(--border-1); }
-.ext-tool-name { flex: none; width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--font-size-xs)/16px var(--mono); color: var(--text-1); }
-.ext-tool-about { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-xs); line-height: 16px; color: var(--text-3); }
-.ext-field .set-input { width: 120px; text-align: right; }
-.ext-value { flex: none; font-size: var(--font-size-xs); color: var(--text-4); }
-.ext-code { flex-basis: 100%; min-width: 0; box-sizing: border-box; padding: 9px 12px; border-radius: var(--radius-field); background: var(--bg-raised);
-            font: 12px/18px var(--mono); color: var(--text-2); overflow-wrap: anywhere; }
-.ext-code.fallback { color: var(--text-3); }
-.ext-search { position: relative; display: block; margin: 0 10px 4px; }
-.ext-search > svg { position: absolute; left: 10px; top: 8px; color: var(--text-3); pointer-events: none; }
-.ext-search input[type=text] { padding-left: 32px; }
-.ext-section h3 { display: flex; align-items: baseline; gap: 12px; min-width: 0; margin: 14px 18px 6px; white-space: nowrap; font: var(--weight-medium) var(--font-size-xs)/16px var(--font); color: var(--text-3); }
-.ext-section h3 span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--weight-regular); color: var(--text-4); }
-.ext-slot.wide .item.ext-row { padding-right: 84px; }
-.ext-installed { font-size: var(--font-size-xs); color: var(--text-4); }
-.ext-empty { margin: 4px 18px; font-size: var(--font-size-xs); color: var(--text-4); }
-.ext-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-.ext-head .ext-tile { width: 40px; height: 40px; }
-.ext-head .ext-tile svg { width: 20px; height: 20px; }
-.ext-head-name { font: var(--weight-medium) var(--font-size-sm)/18px var(--font); color: var(--text-1); }
-.ext-head-line { display: flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; font: var(--weight-regular) var(--font-size-xs)/16px var(--font); color: var(--text-3); }
-.ext-head-line svg { flex: none; width: 14px; height: 14px; color: var(--accent-text); }
-.ext-mono, .ext-link { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-xs); line-height: 16px; }
-.ext-mono { font-family: var(--mono); color: var(--text-1); }
-.ext-link { color: var(--text-3); text-decoration: none; }
-.ext-link:hover { color: var(--text-1); }
-@media (max-width: 769px) {
-  .ext-split { grid-template-columns: minmax(0, 1fr); }
-  .ext-split.picked .ext-list, .ext-split:not(.picked) .ext-open { display: none; }
-  .ext-list { border-right: 0; }
-  .ext-split:not(.picked) .ext-row.selected-ext { background: none; }
-  .bar .ext-bar-head { width: auto; }
-  .bar .ext-bar-name { color: var(--text-3); }
-  .bar:has(.ext-bar-head) .sep { display: inline; }
-  .ext-crumb.unpicked { display: none; }
-  .ext-bar-switch { display: flex; }
-  .ext-field .set-input { width: 80px; }
-}
+.ext-tile svg { width: var(--tile-icon); height: var(--tile-icon); }

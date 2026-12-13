@@ -2,9 +2,10 @@
 // on a page that is one (an issue with a chat, its issue on its tabs, or /sessions/<id>), the corner's session buttons,
 // the shortcuts panel, the new issue panel, and the menus and toasts over them. desk's keys and the clicks that act
 // across the page live here, as desk.js read them on the document.
+import * as stylex from "@stylexjs/stylex";
 import { compareStructural, reaction } from "mobx";
 import { observer } from "mobx-react-lite";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, type CSSProperties, type ReactNode } from "react";
 import { Outlet, useLocation } from "react-router";
 import { deskPath, go } from "../app/nav";
 import { firstDrawn } from "../app/splash";
@@ -44,6 +45,9 @@ import { Tabs } from "./Tabs";
 import { dock } from "../store/dock";
 import { issues } from "../store/issues";
 import { toast as say } from "../ui/toast";
+import { media } from "../ui/media.stylex";
+import { sx } from "../ui/sx";
+import { color, motion, part, radius, shadow } from "../ui/tokens.stylex";
 
 // The issue's chat, in the middle; an issue with none yet says so.
 function openIssueSession(slug: string) {
@@ -355,7 +359,7 @@ export const Frame = observer(function Frame() {
       <Decor />
       {/* Settings has its own sidebar, as Linear's. */}
       {pathname.startsWith("/settings") ? <SettingsNav /> : <Sidebar />}
-      <div className="panel"><Outlet /></div>
+      <Panel><Outlet /></Panel>
       <Dock />
       <Catcher />
       <Corner />
@@ -373,3 +377,34 @@ export const Frame = observer(function Frame() {
 });
 
 export const here = () => deskPath();
+
+const FILL: CSSProperties = { background: "var(--panel-fill)" };
+
+const Panel = observer(function Panel({ children }: { children: ReactNode }) {
+  return <div {...sx("panel", f.panel, Boolean(dock.center && dock.session) && f.hidden)} style={FILL}>{children}</div>;
+});
+
+const f = stylex.create({
+  panel: {
+    position: "fixed",
+    top: { default: part["--panel-top"], [media.phone]: 0 },
+    right: { default: 8, [media.phone]: 0 },
+    bottom: { default: "var(--status-bar-h)", [media.phone]: part["--floor"] },
+    left: { default: "var(--side-w)", [media.phone]: 0 },
+    display: "flex",
+    flexDirection: "column",
+    borderWidth: { default: "0.5px", [media.phone]: 0 },
+    borderStyle: { default: "solid", [media.phone]: "none" },
+    borderColor: { default: color["--panel-edge"], [media.phone]: "currentcolor" },
+    borderRadius: { default: radius["--radius-panel"], [media.phone]: 0 },
+    boxShadow: { default: shadow["--shadow-panel"], [media.phone]: "none" },
+    overflow: "hidden",
+    transitionProperty: { default: "left", [media.still]: "none" },
+    transitionDuration: { default: motion["--duration-move"], [media.still]: "0s" },
+    transitionTimingFunction: "ease",
+    containerType: "inline-size",
+    viewTransitionName: "page",
+    "--inbox-list": { default: "min(400px, 50cqw)", "@media (min-width: 901px) and (max-width: 1029px)": "240px" },
+  },
+  hidden: { display: "none" },
+});

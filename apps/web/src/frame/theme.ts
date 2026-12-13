@@ -9,7 +9,7 @@ const systemLight = matchMedia("(prefers-color-scheme: light)");
 export type IconSet = "desk" | "noel";
 export type DecorSet = "none" | "noel";
 const EXTRAS: Record<string, { icons: IconSet; decor: DecorSet }> = { noel: { icons: "noel", decor: "noel" } };
-export const extras = observable({ icons: "desk" as IconSet, decor: "none" as DecorSet });
+export const extras = observable({ icons: "desk" as IconSet, decor: "none" as DecorSet, dark: true });
 
 // The phone's bar takes the panel's colour (index.html's theme-color): each palette's --bg-panel, dark and light, as
 // hex, since a meta tag reads no CSS variable.
@@ -22,8 +22,8 @@ export function previewTheme(picked: string | undefined, mode: string | undefine
   const brought = EXTRAS[palette] ?? { icons: "desk", decor: "none" };
   root.dataset.icons = brought.icons;
   root.dataset.decor = brought.decor;
-  runInAction(() => Object.assign(extras, brought));
   root.dataset.theme = mode === "light" || mode === "dark" ? mode : systemLight.matches ? "light" : "dark";
+  runInAction(() => Object.assign(extras, brought, { dark: root.dataset.theme === "dark" }));
   const [dark, light] = BAR[palette];
   document.querySelector('meta[name=theme-color][media*="dark"]')?.setAttribute("content", dark);
   document.querySelector('meta[name=theme-color][media*="light"]')?.setAttribute("content", light);

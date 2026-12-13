@@ -1,10 +1,12 @@
 // /sessions/<id>: a chat with no issue on a page of its own, drawn with the chat's own view, which runs as the user's
 // `claude` does (the server's host.ts). /sessions/new starts a new one.
+import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
 import { Navigate, useParams } from "react-router";
 import { ChatView } from "../sessions/Dock";
 import { useHarness } from "../sessions/live";
+import { sx } from "../ui/sx";
 
 export function NewSession() {
   return <Navigate to={`/sessions/${crypto.randomUUID()}`} replace />;
@@ -20,8 +22,12 @@ const Session = observer(function Session({ id }: { id: string }) {
   const title = s.meta?.title ?? "Session";
   useEffect(() => { document.title = `${title} · desk`; }, [title]);
   return (
-    <div className={`harness${s.meta?.lead ? " teammate" : ""}`}>
+    <div {...sx(s.meta?.lead ? "harness teammate" : "harness", h.harness)}>
       <ChatView s={s} own />
     </div>
   );
+});
+
+const h = stylex.create({
+  harness: { flex: 1, minHeight: 0 },
 });

@@ -191,7 +191,6 @@
    more particular rule, such as the Inbox's two-line row or a board's card, keeps its own size. */
 
 /* The page an island on the window, with no edge, as the IDE's tool windows; the bar under its title has no rule */
-:where(:root[data-palette=jetbrains]) .panel { border-color: transparent; }
 :where(:root[data-palette=jetbrains]) .splash-panel { border-color: transparent; }
 :root[data-palette=jetbrains] { --bar-edge: transparent; --panel-edge: transparent; }
 
@@ -202,10 +201,9 @@
 }
 
 /* The window's bar: its items as the IDE's status bar widgets, words with no box until hovered */
-:where(:root[data-palette=jetbrains]) .status-bar .status-item { border-color: transparent; border-radius: 4px; }
+:root[data-palette=jetbrains] { --status-item-edge: transparent; --status-item-radius: 4px; }
 
 /* Rows: the IDE's 24px list rows, at 28px for desk's status icons, lit with 4px corners */
-:where(:root[data-palette=jetbrains]) .ext-row { height: 28px; border-radius: 4px; }
 :root[data-palette=jetbrains] { --row-height: 28px; --row-radius: 4px; --group-height: 28px; --group-radius: 6px; }
 
 :root[data-palette=jetbrains] {

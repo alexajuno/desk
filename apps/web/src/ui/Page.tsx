@@ -24,8 +24,8 @@ export function BarLink({ to, crumb, children }: { to: string; crumb?: boolean; 
   return <Go to={to} {...stylex.props(s.link, crumb && s.crumb, crumb && s.crumbLink)}>{children}</Go>;
 }
 
-export function BarSep() {
-  return <span {...stylex.props(s.sep)}>›</span>;
+export function BarSep({ xstyle }: { xstyle?: stylex.StyleXStyles }) {
+  return <span {...stylex.props(s.sep, xstyle)}>›</span>;
 }
 
 export function BarCrumb({ children }: { children: ReactNode }) {

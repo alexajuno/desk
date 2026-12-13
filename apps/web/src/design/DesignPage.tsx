@@ -22,7 +22,9 @@ import { PropButton, PropText } from "../ui/Prop";
 import { RingButton } from "../ui/RingButton";
 import { GroupHead, Row, RowDate, RowIcon, RowTitle, Spacer, TreeList } from "../ui/Row";
 import { ShowLinesButton } from "../ui/ShowLinesButton";
+import { SettingCard, SettingInput, SettingPick, SettingRow } from "../ui/Setting";
 import { NavCount, NavItem, NavLabel, NavTitle } from "../ui/Side";
+import { StatusItem, StatusName, StatusText, StatusWord } from "../ui/StatusItem";
 import { Switch, SwitchLabel } from "../ui/Switch";
 import { TextField } from "../ui/TextField";
 import { Title } from "../ui/Title";
@@ -323,6 +325,27 @@ export const DesignPage = observer(function DesignPage() {
               </div>
             </div>
           </Section>
+          <Section title="StatusItem">
+            <div {...stylex.props(s.row)}>
+              <Asset name="StatusItem"><StatusItem><StatusName>Pool</StatusName><StatusText>5.2 GB</StatusText></StatusItem></Asset>
+              <Asset name="StatusItem with a command"><StatusItem onClick={() => {}}><StatusName>Seat</StatusName><StatusText><StatusWord>Week</StatusWord>54%</StatusText></StatusItem></Asset>
+              <Asset name="StatusText warning"><StatusItem><StatusText tone="warning">waiting</StatusText></StatusItem></Asset>
+              <Asset name="StatusText danger"><StatusItem><StatusText tone="danger">brake</StatusText></StatusItem></Asset>
+            </div>
+          </Section>
+          <Section title="Setting">
+            <div {...stylex.props(s.setting)}>
+              <SettingCard>
+                <SettingRow id="design-pick" title="SettingPick" about="A menu of choices"><SettingPick id="design-pick" menu>System</SettingPick></SettingRow>
+                <SettingRow id="design-input" title="SettingInput" about="Saved when it loses focus"><SettingInput id="design-input" defaultValue="drawio" /></SettingRow>
+                <SettingRow id="design-switch" title="Switch" about="On or off"><Toggle on /></SettingRow>
+              </SettingCard>
+              <ul {...stylex.props(s.flat)}>
+                <SettingRow flat id="design-short" title="SettingRow flat" about="A row in an extension's settings"><SettingInput id="design-short" short defaultValue="300" /></SettingRow>
+                <SettingRow flat id="design-run" title="SettingPick" about="A command"><SettingPick id="design-run">Run</SettingPick></SettingRow>
+              </ul>
+            </div>
+          </Section>
           <Section title="Menu">
             <div {...stylex.props(s.row, s.top)}>
               <MenuBox xstyle={s.still}><MenuList><MenuItems items={MENU} at={1} /></MenuList></MenuBox>
@@ -612,6 +635,8 @@ const s = stylex.create({
   },
   tree: { display: "flex", flexDirection: "column", gap: 1, width: 236, marginBottom: space["--space-8"], fontSize: type["--font-size-xs"] },
   lines: { display: "block", width: 48 },
+  setting: { display: "flex", flexDirection: "column", gap: space["--space-16"], maxWidth: 640 },
+  flat: { margin: 0, padding: 0, listStyle: "none" },
 });
 
 const dyn = stylex.create({

@@ -5,22 +5,26 @@
 // item is one chip, its name then its text ("for each integration, there should be a single component and just statuses
 // in it", the user, 15 Nov), and one with a command is a button that runs it, with no drop-down icon, which made the
 // numbers look like the choice ("there is no dropdown right?", the user, 15 Nov). The server sends the items as they
-// change. A phone has no bar (phone.css).
+// change. A phone has no bar.
+import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { Fragment } from "react";
 import { Ring } from "../sessions/Dock";
 import { extensions, runCommand, statuses, type BarItem } from "../store/extensions";
 import { SessionDots } from "../ui/LiveDot";
+import { media } from "../ui/media.stylex";
+import { StatusItem, StatusName, StatusText, StatusWord } from "../ui/StatusItem";
+import { sx } from "../ui/sx";
 import { HelpButton } from "./help";
 import { dotOf, enterSessions, leaveSessions, needing, openSessions } from "./sessionList";
 
 export const StatusBar = observer(function StatusBar() {
   const left = extensions.bar.filter((i) => i.left), right = extensions.bar.filter((i) => !i.left);
   return (
-    <div className="status-bar">
+    <div {...stylex.props(s.bar)}>
       <HelpButton />
       {left.map((i) => <Item key={i.id} i={i} />)}
-      <span className="status-gap" />
+      <span {...sx("status-gap", s.gap)} />
       <Sessions />
       {right.map((i) => <Item key={i.id} i={i} />)}
     </div>
@@ -32,19 +36,20 @@ const hanging = (i: number, n: number) => (n > 1 ? Number(Math.sqrt(Math.max(0, 
 const Sessions = observer(function Sessions() {
   const list = needing();
   return (
-    <button className="status-item sessions-open" type="button" onClick={(e) => openSessions(e.currentTarget)}
+    <StatusItem hook="sessions-open" onClick={(e) => openSessions(e.currentTarget)}
       onMouseEnter={(e) => enterSessions(e.currentTarget)} onMouseLeave={leaveSessions}>
-      <span className="name">Sessions</span>
+      <StatusName>Sessions</StatusName>
       {list.length > 0 && <SessionDots dots={list.map((s, i) => ({ key: s.session, state: dotOf(s.need), hang: hanging(i, list.length) }))} />}
-    </button>
+    </StatusItem>
   );
 });
 
 function Item({ i }: { i: BarItem }) {
-  const inside = <>{i.name && <span className="name">{i.name}</span>}{statuses(i.text).map((t, n) => <Status key={n} text={t} tone={i.tone} />)}</>;
-  return i.command
-    ? <button className="status-item" type="button" title={i.tooltip ?? undefined} onClick={() => void runCommand(i.command!)}>{inside}</button>
-    : <span className="status-item" title={i.tooltip ?? undefined}>{inside}</span>;
+  return (
+    <StatusItem title={i.tooltip ?? undefined} onClick={i.command ? () => void runCommand(i.command!) : undefined}>
+      {i.name && <StatusName>{i.name}</StatusName>}{statuses(i.text).map((t, n) => <Status key={n} text={t} tone={i.tone} />)}
+    </StatusItem>
+  );
 }
 
 // A status as VS Code draws an item's text, $(name) an icon in it, of which desk has one, $(ring-<percent>), a ring of
@@ -52,13 +57,30 @@ function Item({ i }: { i: BarItem }) {
 function Status({ text, tone }: { text: string; tone: BarItem["tone"] }) {
   const parts = text.split(/(\$\([\w-]+\))/), icon = parts.findIndex((p) => p.startsWith("$("));
   return (
-    <span className={tone ? `tone-${tone}` : undefined}>
+    <StatusText tone={tone}>
       {parts.map((part, n) => {
         const ring = /^\$\(ring-(\d+)\)$/.exec(part);
         if (ring) return <Ring key={n} percent={Number(ring[1])} />;
         if (part.startsWith("$(") || !part.trim()) return null;
-        return n < icon ? <span key={n} className="word">{part.trim()}</span> : <Fragment key={n}>{part.trim()}</Fragment>;
+        return n < icon ? <StatusWord key={n}>{part.trim()}</StatusWord> : <Fragment key={n}>{part.trim()}</Fragment>;
       })}
-    </span>
+    </StatusText>
   );
 }
+
+const s = stylex.create({
+  bar: {
+    position: "fixed",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    display: { default: "flex", [media.phone]: "none" },
+    alignItems: "center",
+    justifyContent: "flex-end",
+    height: "var(--status-bar-h)",
+    paddingBlock: 0,
+    paddingInline: 9,
+    boxSizing: "border-box",
+  },
+  gap: { flex: 1 },
+});

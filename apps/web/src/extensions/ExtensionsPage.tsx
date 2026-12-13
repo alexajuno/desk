@@ -5,13 +5,14 @@
 // drawn from its JSON Schema as VS Code's Settings draws one: a switch for a boolean, a menu for an enum, a text field
 // for a string or a number, which shows the default dimmed while settings.json leaves it out, and a list as its items,
 // to edit in settings.json.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import * as stylex from "@stylexjs/stylex";
+import { cloneElement, useEffect, useRef, useState, type ReactNode } from "react";
 import { observer } from "mobx-react-lite";
 import { useParams, useSearchParams } from "react-router";
 import { reason } from "../api/http";
 import { Go } from "../app/nav";
 import { useSplash } from "../app/splash";
-import { Bar, Scroll } from "../ui/Page";
+import { Bar, BarSep, Scroll } from "../ui/Page";
 import { Row, Switch, TextField } from "../settings/SettingsPage";
 import { Switch as Toggle } from "../ui/Switch";
 import { runCommand } from "../store/extensions";
@@ -20,6 +21,10 @@ import { GLYPH } from "../ui/icons";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { Button } from "../ui/Button";
+import { SettingPick } from "../ui/Setting";
+import { sx } from "../ui/sx";
+import { TextField as SearchField } from "../ui/TextField";
+import { color, part, radius, space, type } from "../ui/tokens.stylex";
 
 interface Setting {
   key: string;
@@ -196,9 +201,9 @@ export function ExtensionsPage() {
     setClaude((await res.json()) as Claudes);
   };
   const sign: Signing = { name: signing, connect: (name) => void connect(name), disconnect: (name) => void disconnect(name) };
-  const status = (c: Claude) => c.auth === "in" ? <span className="ext-installed">Connected</span>
+  const status = (c: Claude) => c.auth === "in" ? <span {...stylex.props(x.quiet)}>Connected</span>
     : c.auth !== "needed" ? undefined
-    : signing === c.name ? <span className="ext-installed">Signing in…</span>
+    : signing === c.name ? <span {...stylex.props(x.quiet)}>Signing in…</span>
     : <Button type="button" size="sm" title={`Sign Claude Code in to ${c.name}`} onClick={() => void connect(c.name)}>Connect</Button>;
   const install = async (e: Entry) => {
     setBusy(e.name);
@@ -218,7 +223,7 @@ export function ExtensionsPage() {
     changed({ ...e, installed: null });
   };
   const act = (e: Entry, small: boolean) => e.installed
-    ? small ? <span className="ext-installed">Installed</span> : <Button type="button" disabled={busy === e.name} onClick={() => void uninstall(e)}>Uninstall</Button>
+    ? small ? <span {...stylex.props(x.quiet)}>Installed</span> : <Button type="button" disabled={busy === e.name} onClick={() => void uninstall(e)}>Uninstall</Button>
     : <Button type="button" variant={small ? "default" : "primary"} size={small ? "sm" : "md"} disabled={!e.config || busy === e.name} title={e.why ?? `Add ${e.title} to Claude Code`} onClick={() => void install(e)}>Install</Button>;
   const installed = claude?.servers.filter((c) => c.by === "registry") ?? [];
   const hand = claude?.servers.filter((c) => c.by === "hand") ?? [];
@@ -227,19 +232,19 @@ export function ExtensionsPage() {
     <>
       <Bar split
         crumb={<>
-          <span className="ext-bar-head"><Go className="ext-bar-name" to={`/extensions${keep}`}>Extensions</Go></span>
-          {label && <span className={`ext-crumb${id ? "" : " unpicked"}`}><span className="sep">›</span><span>{label}</span></span>}
+          <span {...stylex.props(x.barHead)}><Go {...stylex.props(x.barName)} to={`/extensions${keep}`}>Extensions</Go></span>
+          {label && <span {...stylex.props(x.crumb, !id && x.unpicked)}><BarSep xstyle={x.sep} /><span>{label}</span></span>}
         </>}
-        tools={picked ? <span className="ext-bar-switch" title={`desk runs ${picked.displayName}`}><Toggle id={`ext-bar-${picked.name}`} on={picked.on} change={(on) => void turn(picked, on)} /></span>
+        tools={picked ? <span {...stylex.props(x.barSwitch)} title={`desk runs ${picked.displayName}`}><Toggle id={`ext-bar-${picked.name}`} on={picked.on} change={(on) => void turn(picked, on)} /></span>
           : entry && !entry.extension ? act(entry, false) : null}
       />
       <Scroll clip={Boolean(list && claude)}>
         {list && claude && (
-          <div className={`ext-split${id ? " picked" : ""}`}>
-            <div className="ext-list">
-              <label className="ext-search">
-                {GLYPH.search}
-                <input type="text" placeholder="Search extensions and MCP servers" aria-label="Search extensions and MCP servers" autoComplete="off" spellCheck={false}
+          <div {...stylex.props(x.split)}>
+            <div {...stylex.props(x.list, Boolean(id) && x.away)}>
+              <label {...stylex.props(x.search)}>
+                {cloneElement(GLYPH.search, sx("glyph", x.searchIcon))}
+                <SearchField xstyle={x.searchField} placeholder="Search extensions and MCP servers" aria-label="Search extensions and MCP servers" autoComplete="off" spellCheck={false}
                   value={q} onChange={(m) => setParams(m.target.value ? { q: m.target.value } : {}, { replace: true })} />
               </label>
               {q ? (
@@ -247,12 +252,12 @@ export function ExtensionsPage() {
                   {found && found.desk.length > 0 && <Section title="From desk’s registry">
                     {found.desk.map((d) => {
                       const e = local(d);
-                      if (e) return <ExtensionRow key={e.name} e={e} to={`/extensions/${e.name}${keep}`} open={e.name === open?.name && Boolean(id)} turn={(on) => void turn(e, on)} />;
+                      if (e) return <ExtensionRow key={e.name} e={e} to={`/extensions/${e.name}${keep}`} open={e.name === open?.name && Boolean(id)} picked turn={(on) => void turn(e, on)} />;
                       return d.extension ? null : <ServerRow key={d.name} title={d.title} about={d.description} to={`${entryPath(d.name)}${keep}`} open={d.name === entryName} act={act(d, true)} />;
                     })}
                   </Section>}
                   <Section title="From the MCP Registry" about={!found ? "searching registry.modelcontextprotocol.io" : found.error ?? "registry.modelcontextprotocol.io"}>
-                    {found && !found.error && found.mcp.length === 0 && <p className="ext-empty">No server there matches {q}.</p>}
+                    {found && !found.error && found.mcp.length === 0 && <p {...stylex.props(x.empty)}>No server there matches {q}.</p>}
                     {found?.mcp.map((e) => (
                       <ServerRow key={e.name} title={e.title} about={e.description} to={`${entryPath(e.name)}${keep}`} open={e.name === entryName} act={act(e, true)} />
                     ))}
@@ -261,7 +266,7 @@ export function ExtensionsPage() {
               ) : (
                 <>
                   <Section title="Installed">
-                    {list.map((e) => <ExtensionRow key={e.name} e={e} to={`/extensions/${e.name}`} open={e.name === open?.name} turn={(on) => void turn(e, on)} />)}
+                    {list.map((e) => <ExtensionRow key={e.name} e={e} to={`/extensions/${e.name}`} open={e.name === open?.name} picked={Boolean(id)} turn={(on) => void turn(e, on)} />)}
                     {installed.map((c) => (
                       <ServerRow key={c.name} title={c.name} about={`${c.registry} · ${c.where}`} to={entryPath(c.registry!)} open={c.registry === entryName} act={status(c)} />
                     ))}
@@ -274,7 +279,7 @@ export function ExtensionsPage() {
                 </>
               )}
             </div>
-            <div className="ext-open">
+            <div {...stylex.props(x.open, !id && x.away)}>
               {open && <Detail key={open.name} e={open} took={took} />}
               {entry && <EntryDetail key={entry.name} e={entry} claude={claude} sign={sign} />}
               {server && <ClaudeDetail key={server.name} c={server} claude={claude} sign={sign} />}
@@ -288,8 +293,8 @@ export function ExtensionsPage() {
 
 function Section({ title, about, children }: { title: string; about?: string; children: ReactNode }) {
   return (
-    <section className="ext-section">
-      <h3>{title}{about && <span>{about}</span>}</h3>
+    <section>
+      <h3 {...stylex.props(x.sectionHead)}>{title}{about && <span {...stylex.props(x.sectionAbout)}>{about}</span>}</h3>
       {children}
     </section>
   );
@@ -297,21 +302,21 @@ function Section({ title, about, children }: { title: string; about?: string; ch
 
 function ServerRow({ title, about, to, open, act }: { title: string; about: string; to: string; open: boolean; act?: ReactNode }) {
   return (
-    <div className={`ext-slot${act ? " wide" : ""}`}>
-      <Go className={`item ext-row${open ? " selected-ext" : ""}`} to={to}>
-        <span className="ext-tile">{GLYPH.server}</span>
-        <span className="ext-lines"><span className="ext-name">{title}</span><span className="ext-about">{about}</span></span>
+    <div {...stylex.props(x.slot, stylex.defaultMarker())}>
+      <Go {...sx("item", x.row, Boolean(act) && x.rowWide, open && x.selected)} to={to}>
+        <span {...sx("ext-tile", x.tile)}>{GLYPH.server}</span>
+        <span {...stylex.props(x.lines)}><span {...stylex.props(x.name)}>{title}</span><span {...stylex.props(x.about)}>{about}</span></span>
       </Go>
-      {act && <span className="ext-switch">{act}</span>}
+      {act && <span {...stylex.props(x.switch)}>{act}</span>}
     </div>
   );
 }
 
 function Head({ icon, html, title, children }: { icon?: ReactNode; html?: string | null; title: string; children: ReactNode }) {
   return (
-    <div className="ext-head">
-      {html ? <span className="ext-tile" dangerouslySetInnerHTML={{ __html: html }} /> : <span className="ext-tile">{icon}</span>}
-      <span className="ext-lines"><span className="ext-head-name">{title}</span><span className="ext-head-line">{children}</span></span>
+    <div {...stylex.props(x.head)}>
+      {html ? <span {...sx("ext-tile", x.tile, x.bigTile)} dangerouslySetInnerHTML={{ __html: html }} /> : <span {...sx("ext-tile", x.tile, x.bigTile)}>{icon}</span>}
+      <span {...stylex.props(x.lines)}><span {...stylex.props(x.headName)}>{title}</span><span {...stylex.props(x.headLine)}>{children}</span></span>
     </div>
   );
 }
@@ -319,14 +324,14 @@ function Head({ icon, html, title, children }: { icon?: ReactNode; html?: string
 function EntryDetail({ e, claude, sign }: { e: Entry; claude: Claudes; sign: Signing }) {
   const file = claude.file, c = claude.servers.find((s) => s.name === e.installed);
   return (
-    <div className="ext-detail">
+    <div {...stylex.props(x.detail)}>
       <Head icon={GLYPH.server} title={e.title}>{e.name} · {e.source === "desk" ? "from desk’s registry" : "from the MCP Registry, not reviewed by desk"} · {e.version}</Head>
-      {e.description && <p className="ext-lead">{e.description}</p>}
+      {e.description && <p {...stylex.props(x.lead)}>{e.description}</p>}
       <Group title="Server" about={e.installed ? `Installed as ${e.installed}, in ${file}` : e.why ?? `Install adds it to Claude Code, in ${file}`}>
-        {e.remote && <Row id="ext-remote" title="Remote" about={KIND[e.remote.type] ?? e.remote.type}><span className="ext-mono">{e.remote.url}</span></Row>}
+        {e.remote && <Row flat id="ext-remote" title="Remote" about={KIND[e.remote.type] ?? e.remote.type}><span {...stylex.props(x.mono)}>{e.remote.url}</span></Row>}
         {e.package && (
-          <Row id="ext-package" title="Package" about={`${e.package.registryType}${RUNNER[e.package.registryType] ? `, run with ${RUNNER[e.package.registryType]}` : ""} over ${KIND[e.package.transport] ?? e.package.transport}`}>
-            <span className="ext-mono">{e.package.identifier}</span>
+          <Row flat id="ext-package" title="Package" about={`${e.package.registryType}${RUNNER[e.package.registryType] ? `, run with ${RUNNER[e.package.registryType]}` : ""} over ${KIND[e.package.transport] ?? e.package.transport}`}>
+            <span {...stylex.props(x.mono)}>{e.package.identifier}</span>
           </Row>
         )}
       </Group>
@@ -334,8 +339,8 @@ function EntryDetail({ e, claude, sign }: { e: Entry; claude: Claudes; sign: Sig
       <ServerTools name={e.installed} where={e.remote ? shortUrl(e.remote.url) : ""} auth={c?.auth ?? null} />
       {(e.repository || e.website) && (
         <Group title="Links" about="">
-          {e.repository && <Row id="ext-repository" title="Repository"><a className="ext-link" href={e.repository} target="_blank" rel="noreferrer">{shortUrl(e.repository)}</a></Row>}
-          {e.website && <Row id="ext-website" title="Website"><a className="ext-link" href={e.website} target="_blank" rel="noreferrer">{shortUrl(e.website)}</a></Row>}
+          {e.repository && <Row flat id="ext-repository" title="Repository"><a {...stylex.props(x.link)} href={e.repository} target="_blank" rel="noreferrer">{shortUrl(e.repository)}</a></Row>}
+          {e.website && <Row flat id="ext-website" title="Website"><a {...stylex.props(x.link)} href={e.website} target="_blank" rel="noreferrer">{shortUrl(e.website)}</a></Row>}
         </Group>
       )}
     </div>
@@ -345,11 +350,11 @@ function EntryDetail({ e, claude, sign }: { e: Entry; claude: Claudes; sign: Sig
 function ClaudeDetail({ c, claude, sign }: { c: Claude; claude: Claudes; sign: Signing }) {
   const file = claude.file;
   return (
-    <div className="ext-detail">
+    <div {...stylex.props(x.detail)}>
       <Head icon={GLYPH.server} title={c.name}>Added by hand, in {file}</Head>
-      <p className="ext-lead">desk leaves a server you added yourself as it is.</p>
+      <p {...stylex.props(x.lead)}>desk leaves a server you added yourself as it is.</p>
       <Group title="Server" about={`in ${file}`}>
-        <Row id="ext-claude-server" title={c.type === "stdio" ? "Command" : "Remote"} about={KIND[c.type] ?? c.type}><span className="ext-mono">{c.where}</span></Row>
+        <Row flat id="ext-claude-server" title={c.type === "stdio" ? "Command" : "Remote"} about={KIND[c.type] ?? c.type}><span {...stylex.props(x.mono)}>{c.where}</span></Row>
       </Group>
       <SignIn c={c} title={c.name} file={claude.credentials} sign={sign} />
       <ServerTools name={c.name} where={c.where} auth={c.auth} />
@@ -364,9 +369,9 @@ function SignIn({ c, title, file, sign }: { c: Claude; title: string; file: stri
     : `Not signed in. Connect opens ${title}’s sign-in in a new tab`;
   return (
     <Group title="Sign-in" about={`kept by Claude Code, in ${file}`}>
-      <Row id="ext-sign-in" title={`${title} account`} about={about}>
+      <Row flat id="ext-sign-in" title={`${title} account`} about={about}>
         {c.auth === "in"
-          ? <button id="ext-sign-in" type="button" onClick={() => sign.disconnect(c.name)}>Disconnect</button>
+          ? <Button id="ext-sign-in" type="button" onClick={() => sign.disconnect(c.name)}>Disconnect</Button>
           : <Button id="ext-sign-in" type="button" variant="primary" onClick={() => sign.connect(c.name)}>Connect</Button>}
       </Row>
     </Group>
@@ -386,30 +391,30 @@ function ServerTools({ name, where, auth }: { name: string | null; where: string
   return (
     <Group title="Tools" about={about}>
       {got?.tools?.map((t) => (
-        <li key={t.name} className="ext-tool"><span className="ext-tool-name">{t.name}</span><span className="ext-tool-about">{t.description}</span></li>
+        <li key={t.name} {...stylex.props(x.tool)}><span {...stylex.props(x.toolName)}>{t.name}</span><span {...stylex.props(x.toolAbout)}>{t.description}</span></li>
       ))}
     </Group>
   );
 }
 
-const ExtensionRow = observer(function ExtensionRow({ e, to, open, turn }: { e: Extension; to: string; open: boolean; turn: (on: boolean) => void }) {
+const ExtensionRow = observer(function ExtensionRow({ e, to, open, picked, turn }: { e: Extension; to: string; open: boolean; picked: boolean; turn: (on: boolean) => void }) {
   return (
-    <div className={`ext-slot${e.on ? "" : " off"}`}>
-      <Go className={`item ext-row${open ? " selected-ext" : ""}${ui.focused === e.name ? " focus" : ""}`} to={to} data-key={e.name}
+    <div {...stylex.props(x.slot, stylex.defaultMarker())}>
+      <Go {...sx("item", x.row, ui.focused === e.name && x.focus, open && (picked ? x.selected : x.selectedWide))} to={to} data-key={e.name}
         onMouseMove={() => { if (ui.focused !== e.name) ui.focus(e.name, true); }}>
-        <span className="ext-tile" dangerouslySetInnerHTML={{ __html: e.icon ?? "" }} />
-        <span className="ext-lines"><span className="ext-name">{e.displayName}</span><span className="ext-about">{e.description}</span></span>
+        <span {...sx("ext-tile", x.tile, !e.on && x.offText)} dangerouslySetInnerHTML={{ __html: e.icon ?? "" }} />
+        <span {...stylex.props(x.lines)}><span {...stylex.props(x.name, !e.on && x.offName)}>{e.displayName}</span><span {...stylex.props(x.about, !e.on && x.offText)}>{e.description}</span></span>
       </Go>
-      <span className="ext-switch" title={`desk runs ${e.displayName}`}><Toggle id={`ext-${e.name}`} on={e.on} change={turn} /></span>
+      <span {...stylex.props(x.switch)} title={`desk runs ${e.displayName}`}><Toggle id={`ext-${e.name}`} on={e.on} change={turn} /></span>
     </div>
   );
 });
 
 function Group({ title, about, children }: { title: string; about: string; children: ReactNode }) {
   return (
-    <section className="ext-group">
-      <h3>{title}<span>{about}</span></h3>
-      <ul className="ext-rows">{children}</ul>
+    <section {...stylex.props(x.group)}>
+      <h3 {...stylex.props(x.groupHead)}>{title}<span {...stylex.props(x.groupAbout)}>{about}</span></h3>
+      <ul {...stylex.props(x.rows)}>{children}</ul>
     </section>
   );
 }
@@ -421,12 +426,12 @@ function Detail({ e, took }: { e: Extension; took: (e: Extension | null) => void
     return next !== null;
   };
   return (
-    <div className="ext-detail">
+    <div {...stylex.props(x.detail)}>
       <Head html={e.icon} title={e.displayName}>
-        {e.registry?.official && GLYPH.badge}
+        {e.registry?.official && cloneElement(GLYPH.badge, sx("glyph", x.badge))}
         {e.registry ? `${e.registry.official ? "Official, from" : "From"} desk’s registry` : "In desk’s extensions folder"}{e.version && ` · ${e.version}`}
       </Head>
-      <p className="ext-lead">{e.description}</p>
+      <p {...stylex.props(x.lead)}>{e.description}</p>
       {e.mcp.length > 0 && <Tools e={e} />}
       {e.settings.length > 0 && (
         <Group title="Settings" about={`in ${e.file}`}>
@@ -436,8 +441,8 @@ function Detail({ e, took }: { e: Extension; took: (e: Extension | null) => void
       {e.commands.length > 0 && (
         <Group title="Commands" about="also in the command menu, Ctrl K">
           {e.commands.map((c) => (
-            <Row key={c.command} id={c.command} title={c.title} about={c.command}>
-              <button id={c.command} type="button" className="set-pick" disabled={!e.on} onClick={() => void runCommand(c.command)}>Run</button>
+            <Row flat key={c.command} id={c.command} title={c.title} about={c.command}>
+              <SettingPick id={c.command} disabled={!e.on} onClick={() => void runCommand(c.command)}>Run</SettingPick>
             </Row>
           ))}
         </Group>
@@ -462,7 +467,7 @@ function Tools({ e }: { e: Extension }) {
     return (
       <Group key={m.id} title="Tools" about={about}>
         {got?.tools?.map((t) => (
-          <li key={t.name} className="ext-tool"><span className="ext-tool-name">{t.name}</span><span className="ext-tool-about">{t.description}</span></li>
+          <li key={t.name} {...stylex.props(x.tool)}><span {...stylex.props(x.toolName)}>{t.name}</span><span {...stylex.props(x.toolAbout)}>{t.description}</span></li>
         ))}
       </Group>
     );
@@ -472,19 +477,19 @@ function Tools({ e }: { e: Extension }) {
 function SettingRow({ s, file, save }: { s: Setting; file: string; save: (key: string, value: unknown) => Promise<boolean> }) {
   const type = [s.type ?? typeof s.default].flat()[0];
   const id = s.key;
-  if (type === "boolean") return <Row id={id} title={titleOf(s.key)} about={s.description}><Switch id={id} on={s.value === true} change={(on) => void save(s.key, on)} /></Row>;
+  if (type === "boolean") return <Row flat id={id} title={titleOf(s.key)} about={s.description}><Switch id={id} on={s.value === true} change={(on) => void save(s.key, on)} /></Row>;
   if (s.enum) return (
-    <Row id={id} title={titleOf(s.key)} about={s.description}>
-      <button id={id} type="button" className="set-pick" onClick={(m) => {
+    <Row flat id={id} title={titleOf(s.key)} about={s.description}>
+      <SettingPick id={id} onClick={(m) => {
         if (toggled(m.currentTarget)) return;
         openMenu({ anchor: m.currentTarget, items: () => s.enum!.map((v, n) => ({ label: String(v), hint: s.enumDescriptions?.[n], current: v === s.value, run: () => save(s.key, v) })) });
-      }}>{String(s.value)}</button>
+      }}>{String(s.value)}</SettingPick>
     </Row>
   );
   if (type === "array" || type === "object") return (
-    <Row id={id} title={titleOf(s.key)} about={s.description}>
-      <span className="ext-value">Edit in {file.split("/").pop()}</span>
-      <div className={`ext-code${s.set ? "" : " fallback"}`}>
+    <Row flat wrap id={id} title={titleOf(s.key)} about={s.description}>
+      <span {...stylex.props(x.value)}>Edit in {file.split("/").pop()}</span>
+      <div {...stylex.props(x.code, !s.set && x.fallback)}>
         {[s.value].flat().map((item, n) => <div key={n}>{JSON.stringify(item, null, 1).replace(/\n\s*/g, " ")}</div>)}
       </div>
     </Row>
@@ -492,11 +497,259 @@ function SettingRow({ s, file, save }: { s: Setting; file: string; save: (key: s
   // A number field sends a number. The default typed in takes the setting out of settings.json, as desk's own.
   const number = type === "number" || type === "integer";
   return (
-    <Row id={id} title={titleOf(s.key)} about={s.description}>
-      <span className="ext-field">
-        <TextField id={id} value={s.set ? String(s.value) : ""} placeholder={String(s.default ?? "")}
+    <Row flat id={id} title={titleOf(s.key)} about={s.description}>
+      <span {...stylex.props(x.field)}>
+        <TextField id={id} short value={s.set ? String(s.value) : ""} placeholder={String(s.default ?? "")}
           save={(typed) => save(s.key, number ? (Number.isNaN(Number(typed)) ? typed : Number(typed)) : typed)} />
       </span>
     </Row>
   );
 }
+
+const NARROW = "@media (max-width: 769px)";
+
+const x = stylex.create({
+  barHead: {
+    flex: "none",
+    display: "flex",
+    alignItems: "center",
+    gap: space["--space-6"],
+    boxSizing: "border-box",
+    width: { default: "calc(var(--inbox-list) - 8px)", [NARROW]: "auto" },
+  },
+  barName: {
+    textDecorationLine: "none",
+    fontFamily: type["--font-title"],
+    fontSize: part["--bar-title-size"],
+    fontWeight: part["--bar-title-weight"],
+    letterSpacing: part["--bar-title-spacing"],
+    color: { default: color["--text-2"], [NARROW]: color["--text-3"], ":hover": color["--text-1"] },
+  },
+  crumb: { display: "flex", alignItems: "center", gap: space["--space-8"], minWidth: 0, color: color["--text-1"], whiteSpace: "nowrap" },
+  unpicked: { display: { default: "flex", [NARROW]: "none" } },
+  sep: { display: { default: "none", [NARROW]: "inline" } },
+  barSwitch: { display: { default: "none", [NARROW]: "flex" } },
+  split: { display: "grid", gridTemplateColumns: { default: "var(--inbox-list) minmax(0, 1fr)", [NARROW]: "minmax(0, 1fr)" }, height: "100%" },
+  list: {
+    overflow: "auto",
+    paddingBlock: space["--space-8"],
+    paddingInline: 0,
+    borderRightWidth: { default: 1, [NARROW]: 0 },
+    borderRightStyle: { default: "solid", [NARROW]: "none" },
+    borderRightColor: { default: color["--border-1"], [NARROW]: "currentcolor" },
+  },
+  open: { overflow: "auto", minWidth: 0, containerType: "inline-size" },
+  away: { display: { default: null, [NARROW]: "none" } },
+  search: { position: "relative", display: "block", marginTop: 0, marginInline: space["--space-10"], marginBottom: space["--space-4"] },
+  searchIcon: { position: "absolute", left: 10, top: 8, color: color["--text-3"], pointerEvents: "none" },
+  searchField: { paddingLeft: 32 },
+  sectionHead: {
+    display: "flex",
+    alignItems: "baseline",
+    gap: space["--space-12"],
+    minWidth: 0,
+    marginTop: 14,
+    marginInline: 18,
+    marginBottom: space["--space-6"],
+    whiteSpace: "nowrap",
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontStyle: "normal",
+    fontWeight: type["--weight-medium"],
+    lineHeight: "16px",
+    color: color["--text-3"],
+  },
+  sectionAbout: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: type["--weight-regular"], color: color["--text-4"] },
+  empty: { marginBlock: space["--space-4"], marginInline: 18, fontSize: type["--font-size-xs"], color: color["--text-4"] },
+  slot: { position: "relative", marginTop: 0, marginInline: space["--space-10"], marginBottom: 2 },
+  row: {
+    display: "flex",
+    alignItems: "center",
+    gap: space["--space-12"],
+    height: "auto",
+    paddingTop: space["--space-10"],
+    paddingRight: 46,
+    paddingBottom: space["--space-10"],
+    paddingLeft: space["--space-8"],
+    borderRadius: radius["--radius-field"],
+    textDecorationLine: "none",
+    fontWeight: part["--row-weight"],
+    color: color["--text-1"],
+    backgroundColor: { default: null, [stylex.when.ancestor(":hover")]: color["--bg-raised"] },
+  },
+  rowWide: { paddingRight: 84 },
+  focus: { backgroundColor: { default: color["--row-hover"], [stylex.when.ancestor(":hover")]: color["--bg-raised"] } },
+  selected: { backgroundColor: color["--bg-raised"] },
+  selectedWide: {
+    backgroundColor: { default: color["--bg-raised"], [NARROW]: "transparent" },
+    backgroundImage: { default: null, [NARROW]: "none" },
+    backgroundPosition: { default: null, [NARROW]: "0 0" },
+  },
+  tile: {
+    flex: "none",
+    display: "grid",
+    placeItems: "center",
+    width: 32,
+    height: 32,
+    boxSizing: "border-box",
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: color["--border-2"],
+    borderRadius: part["--ext-tile-radius"],
+    backgroundColor: color["--bg-card"],
+    color: color["--text-2"],
+    "--tile-icon": "18px",
+  },
+  bigTile: { width: 40, height: 40, "--tile-icon": "20px" },
+  lines: { flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 },
+  name: {
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-sm"],
+    fontStyle: "normal",
+    fontWeight: type["--weight-medium"],
+    lineHeight: "17px",
+    color: color["--text-1"],
+  },
+  about: {
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontStyle: "normal",
+    fontWeight: type["--weight-regular"],
+    lineHeight: "15px",
+    color: color["--text-3"],
+  },
+  offName: { color: color["--text-3"] },
+  offText: { color: color["--text-4"] },
+  switch: { position: "absolute", right: 8, top: 0, bottom: 0, display: "flex", alignItems: "center" },
+  head: { display: "flex", alignItems: "center", gap: space["--space-12"], marginBottom: space["--space-16"] },
+  headName: {
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-sm"],
+    fontStyle: "normal",
+    fontWeight: type["--weight-medium"],
+    lineHeight: "18px",
+    color: color["--text-1"],
+  },
+  headLine: {
+    display: "flex",
+    alignItems: "center",
+    gap: space["--space-4"],
+    minWidth: 0,
+    overflow: "hidden",
+    whiteSpace: "nowrap",
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontStyle: "normal",
+    fontWeight: type["--weight-regular"],
+    lineHeight: "16px",
+    color: color["--text-3"],
+  },
+  badge: { flex: "none", width: 14, height: 14, color: color["--accent-text"] },
+  detail: { width: 640, maxWidth: "calc(100% - 32px)", marginBlock: 0, marginInline: "auto", paddingTop: 28, paddingInline: 0, paddingBottom: 120 },
+  lead: { margin: 0, fontSize: type["--font-size-sm"], lineHeight: "20px", color: color["--text-2"] },
+  group: { marginTop: 22 },
+  groupHead: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    columnGap: 18,
+    marginTop: 0,
+    marginInline: 0,
+    marginBottom: space["--space-6"],
+    fontSize: type["--font-size-sm"],
+    fontWeight: type["--weight-medium"],
+    lineHeight: "20px",
+    color: color["--text-1"],
+  },
+  groupAbout: { fontSize: type["--font-size-xs"], fontWeight: type["--weight-regular"], color: color["--text-4"] },
+  rows: { margin: 0, padding: 0, listStyle: "none" },
+  tool: {
+    position: "relative",
+    display: "flex",
+    alignItems: "baseline",
+    gap: space["--space-16"],
+    paddingBlock: space["--space-8"],
+    paddingInline: 0,
+    "::before": {
+      content: { default: null, ":not(:first-child)": "\"\"" } as unknown as string,
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      borderTopWidth: 1,
+      borderTopStyle: "solid",
+      borderTopColor: color["--border-1"],
+    },
+  },
+  toolName: {
+    flex: "none",
+    width: 170,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    fontFamily: type["--mono"],
+    fontSize: type["--font-size-xs"],
+    fontStyle: "normal",
+    fontWeight: 400,
+    lineHeight: "16px",
+    color: color["--text-1"],
+  },
+  toolAbout: {
+    flex: 1,
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    fontSize: type["--font-size-xs"],
+    lineHeight: "16px",
+    color: color["--text-3"],
+  },
+  quiet: { fontSize: type["--font-size-xs"], color: color["--text-4"] },
+  mono: {
+    flex: "none",
+    maxWidth: "55%",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    fontFamily: type["--mono"],
+    fontSize: type["--font-size-xs"],
+    lineHeight: "16px",
+    color: color["--text-1"],
+  },
+  link: {
+    flex: "none",
+    maxWidth: "55%",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    fontSize: type["--font-size-xs"],
+    lineHeight: "16px",
+    textDecorationLine: "none",
+    color: { default: color["--text-3"], ":hover": color["--text-1"] },
+  },
+  value: { flex: "none", fontSize: type["--font-size-xs"], color: color["--text-4"] },
+  code: {
+    flexBasis: "100%",
+    minWidth: 0,
+    boxSizing: "border-box",
+    paddingBlock: 9,
+    paddingInline: space["--space-12"],
+    borderRadius: radius["--radius-field"],
+    backgroundColor: color["--bg-raised"],
+    fontFamily: type["--mono"],
+    fontSize: 12,
+    fontStyle: "normal",
+    fontWeight: 400,
+    lineHeight: "18px",
+    color: color["--text-2"],
+    overflowWrap: "anywhere",
+  },
+  fallback: { color: color["--text-3"] },
+  field: { flex: "none", display: "flex", alignItems: "center" },
+});
