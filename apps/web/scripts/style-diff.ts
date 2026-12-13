@@ -73,7 +73,15 @@ type Dump = { paths: string[]; desc: string[]; rows: string[][] };
 
 function dump(props: string[]): Dump {
   const paths: string[] = [], desc: string[] = [], rows: string[][] = [];
-  const read = (cs: CSSStyleDeclaration) => props.map((p) => cs.getPropertyValue(p));
+  const laid = /^(?:margin|padding|top|right|bottom|left|inset|grid-template)/;
+  const read = (cs: CSSStyleDeclaration, el?: HTMLElement) => {
+    const map = el?.computedStyleMap?.();
+    return props.map((p) => {
+      if (el?.style?.getPropertyValue(p)) return "(set by script)";
+      if (map && laid.test(p)) return map.get(p)?.toString() ?? cs.getPropertyValue(p);
+      return cs.getPropertyValue(p);
+    });
+  };
   const say = (el: Element) => {
     const cls = typeof el.className === "string" ? el.className.split(/\s+/).filter((c) => c && !/^x[a-z0-9]{5,}$/.test(c)).slice(0, 3).join(".") : "";
     const text = (el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
@@ -81,7 +89,7 @@ function dump(props: string[]): Dump {
   };
   const walk = (el: Element, path: string) => {
     const cs = getComputedStyle(el);
-    paths.push(path); desc.push(say(el)); rows.push(read(cs));
+    paths.push(path); desc.push(say(el)); rows.push(read(cs, el as HTMLElement));
     if (cs.display === "none") return;
     for (const pseudo of ["::before", "::after", "::marker", "::placeholder"]) {
       const ps = getComputedStyle(el, pseudo);
