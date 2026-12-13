@@ -12,6 +12,7 @@ import { LiveDot, SessionDots } from "../ui/LiveDot";
 import { Bar, BarTitle, Scroll } from "../ui/Page";
 import { GroupHead, Row, RowDate, RowIcon, RowTitle, Spacer, TreeList } from "../ui/Row";
 import { Switch, SwitchLabel } from "../ui/Switch";
+import { TextField } from "../ui/TextField";
 import {
   BELL, BELL_OFF, CHATS_ICON, CHEVRON, EXTENSIONS_ICON, FRONT_DOOR_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring,
   StateIcon, TICK, TRIANGLE, githubMark, jiraMark, prGlyph, slackMark,
@@ -176,6 +177,12 @@ export const DesignPage = observer(function DesignPage() {
               <Asset name="small"><Toggle small /></Asset>
               <Asset name="small on"><Toggle small on /></Asset>
               <Asset name="SwitchLabel"><Toggle small label="Create more" /></Asset>
+            </div>
+          </Section>
+          <Section title="TextField">
+            <div {...stylex.props(s.row)}>
+              <Asset name="empty"><TextField placeholder="Search extensions and MCP servers" aria-label="Empty field" /></Asset>
+              <Asset name="filled"><TextField defaultValue="drawio" aria-label="Filled field" /></Asset>
             </div>
           </Section>
           <Section title="ViewButton">

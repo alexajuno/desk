@@ -1,0 +1,33 @@
+import * as stylex from "@stylexjs/stylex";
+import { forwardRef, type InputHTMLAttributes } from "react";
+import { color, radius, space, type } from "./tokens.stylex";
+
+export type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "className" | "style"> & { xstyle?: stylex.StyleXStyles };
+
+export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField({ xstyle, ...rest }, ref) {
+  return <input ref={ref} type="text" {...rest} {...stylex.props(s.field, xstyle)} />;
+});
+
+const s = stylex.create({
+  field: {
+    boxSizing: "border-box",
+    width: "100%",
+    height: 32,
+    paddingBlock: 0,
+    paddingInline: space["--space-10"],
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: { default: color["--border-3"], ":focus": color["--accent"] },
+    borderRadius: radius["--radius-field"],
+    backgroundColor: color["--bg-raised"],
+    color: color["--text-1"],
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-sm"],
+    fontWeight: type["--weight-regular"],
+    lineHeight: "normal",
+    outlineStyle: { default: null, ":focus": "none" },
+    outlineWidth: { default: null, ":focus": "medium" },
+    outlineColor: { default: null, ":focus": "currentcolor" },
+    "::placeholder": { color: color["--text-3"] },
+  },
+});
