@@ -2492,7 +2492,7 @@ const fr = stylex.create({
     overflow: "hidden",
     borderWidth: { default: "0.5px", [media.phone]: 0 },
     borderStyle: { default: "solid", [media.phone]: "none" },
-    borderColor: { default: color["--panel-edge"], [media.phone]: "currentcolor" },
+    borderColor: { default: color["--panel-edge"], [media.phone]: color["--panel-edge-phone"] },
     borderRadius: { default: radius["--radius-panel"], [media.phone]: 0 },
     boxShadow: { default: shadow["--shadow-panel"], [media.phone]: "none" },
     transitionProperty: { default: "left", [media.still]: "none" },

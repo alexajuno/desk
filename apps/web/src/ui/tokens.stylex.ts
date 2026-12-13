@@ -150,6 +150,7 @@ export const color = stylex.defineVars({
   "--composer-bg": "var(--bg-raised)",
   "--composer-border": "var(--border-2)",
   "--composer-focus": "var(--border-3)",
+  "--panel-edge-phone": "currentcolor",
     "--label-0": "#5e6ad2",
   "--label-1": "#26b5ce",
   "--label-2": "#4cb782",
