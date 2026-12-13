@@ -32,6 +32,7 @@ export interface Settings {
   parent_auto_close: boolean;
   stash_back_on_send: boolean;
   command_details: boolean;
+  voice_auto_send: boolean;
 }
 
 // Sub-issue auto-close is on from the start, as the user asked for it (17 Oct); Parent auto-close is off, Linear's default.
@@ -42,7 +43,7 @@ export interface Settings {
 // always did (20 Oct); the setting is for hiding them ("a config in desk's chat to show/not show detail of commands", 9 Nov).
 export const DEFAULTS: Settings = {
   sub_issue_auto_close: true, parent_auto_close: false,
-  stash_back_on_send: true, command_details: true,
+  stash_back_on_send: true, command_details: true, voice_auto_send: true,
 };
 
 // Why the value is no good for the setting, or "" when it is.
@@ -56,7 +57,7 @@ const known = (name: string): name is keyof Settings => name in DEFAULTS;
 const FILE_NAMES: Record<keyof Settings, string> = {
   command_details: "chat.commandDetails",
   stash_back_on_send: "composer.stashBackOnSend", sub_issue_auto_close: "issues.subIssueAutoClose",
-  parent_auto_close: "issues.parentAutoClose",
+  parent_auto_close: "issues.parentAutoClose", voice_auto_send: "voice.autoSend",
 };
 
 // The user's file, as VS Code's sits in ~/.config/Code/User; a test desk keeps its own in its copy of the data, which

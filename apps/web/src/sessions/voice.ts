@@ -19,6 +19,8 @@ const Recognizer = found.SpeechRecognition ?? found.webkitSpeechRecognition;
 
 export const canTalk = Boolean(Recognizer);
 
+export const PAUSE = 1200;
+export const COUNTDOWN = 2500;
 const RETRY = 300;
 const GIVE_UP = 5;
 
@@ -27,6 +29,8 @@ export type Lang = "en" | "vi";
 export type Ear = {
   append: (words: string) => void;
   text: () => string;
+  send: () => void;
+  auto: () => boolean;
 };
 
 const tagFor = (l: Lang) => (l === "vi" ? "vi-VN" : navigator.language?.startsWith("en") ? navigator.language : "en-US");
@@ -36,14 +40,19 @@ class Voice {
   session: LiveSession | null = null;
   heard = "";
   lang: Lang = firstLang();
+  counting = false;
+  private auto = false;
+  private left = "";
+  private pause = 0;
+  private due = 0;
   private ear: Ear | null = null;
   private rec: Recognition | null = null;
   private failing = 0;
 
   constructor() {
-    makeObservable<Voice, "hear">(this, {
-      session: observableRef, heard: observable, lang: observable,
-      start: action, stop: action, switchLang: action, hear: action,
+    makeObservable<Voice, "hear" | "arm" | "fire">(this, {
+      session: observableRef, heard: observable, lang: observable, counting: observable,
+      start: action, stop: action, switchLang: action, touch: action, cancel: action, changed: action, hear: action, arm: action, fire: action,
     });
   }
 
@@ -52,11 +61,14 @@ class Voice {
     this.session = s;
     this.ear = ear;
     this.failing = 0;
+    this.auto = false;
+    this.left = "";
     this.listen(true);
   }
 
   stop() {
     this.listen(false);
+    this.cancel();
     this.session = null;
     this.ear = null;
   }
@@ -69,6 +81,21 @@ class Voice {
     this.listen(true);
   }
 
+  touch() {
+    this.auto = false;
+    this.cancel();
+  }
+
+  cancel() {
+    clearTimeout(this.pause);
+    clearTimeout(this.due);
+    this.counting = false;
+  }
+
+  changed(text: string) {
+    if (this.counting && text !== this.left) this.cancel();
+  }
+
   private listen(on: boolean) {
     if (on === Boolean(this.rec) || (on && !(Recognizer && this.session))) return;
     if (!on) {
@@ -76,6 +103,7 @@ class Voice {
       this.rec = null;
       r?.abort();
       this.hear("", "");
+      this.cancel();
       return;
     }
     const r = new Recognizer!();
@@ -114,8 +142,35 @@ class Voice {
   }
 
   private hear(final: string, interim: string) {
+    const ear = this.ear, spoke = Boolean(final || interim || this.heard);
+    if (final || interim) this.cancel();
     this.heard = interim;
-    if (final) this.ear?.append(final);
+    if (!ear || !spoke) return;
+    if (final) {
+      const before = ear.text();
+      this.auto = !before.trim() || (this.auto && before === this.left);
+      ear.append(final);
+      this.left = ear.text();
+    }
+    clearTimeout(this.pause);
+    if (!interim) this.pause = window.setTimeout(() => this.arm(), PAUSE);
+  }
+
+  private sendable() {
+    return Boolean(this.auto && this.ear?.auto() && this.ear.text() === this.left);
+  }
+
+  private arm() {
+    if (this.counting || !this.sendable()) return;
+    this.counting = true;
+    this.due = window.setTimeout(() => this.fire(), COUNTDOWN);
+  }
+
+  private fire() {
+    this.counting = false;
+    if (!this.sendable()) return;
+    this.auto = false;
+    this.ear!.send();
   }
 
   private give(why: string) {

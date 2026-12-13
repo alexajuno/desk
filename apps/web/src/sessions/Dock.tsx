@@ -43,7 +43,7 @@ import { EFFORTS, effortName, loadModels, tokens, type Runs as RunsShown } from 
 import { stopMate, useTeammates, type Teammates } from "./mates";
 import { Strip, type Part } from "./Strip";
 import { STOP_ICON } from "./Teammates";
-import { Dictate } from "./Voice";
+import { Countdown, Dictate } from "./Voice";
 import { canTalk, voice, type Ear } from "./voice";
 import { Button } from "../ui/Button";
 import { CodeBlock } from "../ui/CodeBlock";
@@ -1550,7 +1550,8 @@ const Composer = observer(function Composer({ s, mates, steps, live }: { s: Live
     return t ? { text: t, attached: [], caret: t.length } : null;
   });
   useEffect(() => keep("composerStashes", s.id, stash?.text ?? ""), [s.id, stash]);
-  const stashBack = usePage<{ stash_back_on_send: boolean }>("/api/settings").data?.stash_back_on_send ?? true;
+  const settings = usePage<{ stash_back_on_send: boolean; voice_auto_send: boolean }>("/api/settings").data;
+  const stashBack = settings?.stash_back_on_send ?? true;
   const attachedNow = useRef(attached); // the box's files as they stand, for a send that fails after the stash came back
   attachedNow.current = attached;
   const textNow = useRef(text); // and its text
@@ -1560,10 +1561,17 @@ const Composer = observer(function Composer({ s, mates, steps, live }: { s: Live
   const [at, setAt] = useState(0);
   const [token, setToken] = useState<ReturnType<typeof tokenAt>>(null);
   const box = useRef<ComposerBox>(null);
+  const autoSend = useRef(true);
+  autoSend.current = settings?.voice_auto_send ?? true;
+  const sendNewest = useRef(() => {});
   const ear = useMemo<Ear>(() => ({
     append: (words) => box.current?.append(words),
     text: () => box.current?.text() ?? "",
+    send: () => sendNewest.current(),
+    auto: () => autoSend.current,
   }), []);
+  useEffect(() => { if (voice.session === s) voice.changed(box.current?.text() ?? ""); }, [text]);
+  const touched = () => { if (voice.session === s) voice.touch(); };
   const commands = useRef<Promise<Pick[]> | null>(null);
   const hints = useRef(new Map<string, string | undefined>());
   const [known, setKnown] = useState<Set<string> | null>(null); // the names / takes, once asked
@@ -1683,6 +1691,8 @@ const Composer = observer(function Composer({ s, mates, steps, live }: { s: Live
     if (s.agent) talkTo(s, null);
   }
 
+  sendNewest.current = () => void send();
+
   // Ctrl+Enter while Claude works, Claude Code's send now: what is typed and what is queued go in at once.
   async function sendNow() {
     const t = text.trim(), waiting = attached;
@@ -1759,6 +1769,7 @@ const Composer = observer(function Composer({ s, mates, steps, live }: { s: Live
   function attach(files: Iterable<File>) {
     const list = [...files], has = attached.reduce((n, a) => n + a.size, 0), adds = list.reduce((n, f) => n + f.size, 0);
     if (!list.length) return;
+    touched();
     if (has + adds > MAX_ATTACHED) return toast(`A message carries up to ${megabytes(MAX_ATTACHED)} of files${has ? `, and ${megabytes(has)} is attached already` : ""}.`);
     const adding = list.map(attaching);
     setAttached((now) => [...now, ...adding]);
@@ -1766,7 +1777,7 @@ const Composer = observer(function Composer({ s, mates, steps, live }: { s: Live
   }
 
   return (
-    <div className="composer" ref={root} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void attach(e.dataTransfer.files); }}>
+    <div className="composer" ref={root} onPointerDownCapture={() => { if (voice.session === s) voice.cancel(); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void attach(e.dataTransfer.files); }}>
       <Strip s={s} steps={steps} live={live} mates={mates} open={part} setOpen={setPart} />
       {picks.length > 0 && (
         <div className="picks" role="listbox">
@@ -1808,7 +1819,7 @@ const Composer = observer(function Composer({ s, mates, steps, live }: { s: Live
           ))}
         </div>
       )}
-      <div className="composer-text">
+      <div className="composer-text" onPointerDownCapture={touched} onKeyDownCapture={touched} onPasteCapture={touched}>
         <ComposerInput box={box} value={text} known={known} heard={voice.session === s ? voice.heard : ""} onFiles={(files) => void attach(files)}
           placeholder={s.meta?.teammate ? `Message ${s.meta.teammate}` : s.working ? "Queue a message for when it's ready…" : "Reply…"}
           onChange={(next, caret) => { setText(next); void complete(tokenAt(next, caret)); }}
@@ -1885,7 +1896,7 @@ const Composer = observer(function Composer({ s, mates, steps, live }: { s: Live
         )}
         {canTalk && <Dictate s={s} ear={ear} focus={() => { if (!phone.matches) box.current?.focus(); }} />}
         <button className="send" type="button" title={s.working ? "Queue  Enter\nSend now  Ctrl Enter" : "Send  Enter"} aria-label="Send"
-          disabled={!text.trim() && !attached.length} onClick={() => void send()}>{GLYPH.send}</button>
+          disabled={!text.trim() && !attached.length} onClick={() => void send()}>{GLYPH.send}{voice.session === s && voice.counting && <Countdown />}</button>
       </div>
     </div>
   );

@@ -6,7 +6,7 @@ import { IconButton } from "../ui/IconButton";
 import { GLYPH } from "../ui/icons";
 import { radius } from "../ui/tokens.stylex";
 import type { LiveSession } from "./live";
-import { voice, type Ear } from "./voice";
+import { COUNTDOWN, voice, type Ear } from "./voice";
 
 const LANG_TITLE = {
   en: "Listening in English. Switch to Vietnamese",
@@ -30,9 +30,31 @@ export const Dictate = observer(function Dictate({ s, ear, focus }: { s: LiveSes
   );
 });
 
+export function Countdown() {
+  const p = stylex.props(styles.ring);
+  return (
+    <svg className={p.className} style={{ ...p.style, animationDuration: `${COUNTDOWN}ms` }} viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <circle cx="14" cy="14" r="13.25" stroke="currentColor" strokeWidth="1.5" pathLength="1" strokeDasharray="1" transform="rotate(-90 14 14)" />
+    </svg>
+  );
+}
+
+const fill = stylex.keyframes({ from: { strokeDashoffset: 1 }, to: { strokeDashoffset: 0 } });
+
 const pulse = stylex.keyframes({ "50%": { opacity: 0.55 } });
 
 const styles = stylex.create({
+  ring: {
+    position: "absolute",
+    inset: 0,
+    width: "100%",
+    height: "100%",
+    pointerEvents: "none",
+    strokeDashoffset: 1,
+    animationName: fill,
+    animationTimingFunction: "linear",
+    animationFillMode: "forwards",
+  },
   mic: {
     borderRadius: radius["--radius-button"],
   },

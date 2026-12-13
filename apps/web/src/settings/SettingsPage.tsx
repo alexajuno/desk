@@ -25,6 +25,7 @@ interface Settings {
   parent_auto_close: boolean;
   stash_back_on_send: boolean;
   command_details: boolean;
+  voice_auto_send: boolean;
 }
 
 const PAGES: { group: string; pages: { slug: string; title: string; icon: ReactNode }[] }[] = [
@@ -40,6 +41,8 @@ export const SETTINGS = [
   { page: "preferences", section: "Interface and theme", id: "palette", title: "Palette", about: "Linear's colours, or your own Paper and oneui, JetBrains' Islands, or Noel's Christmas" },
   { page: "preferences", section: "Composer", id: "stash_back_on_send", title: "Bring the stash back on send",
     about: "What Ctrl S put away comes back into the box as soon as you send the next message, as in Claude Code. Off, it waits for Ctrl S" },
+  { page: "preferences", section: "Composer", id: "voice_auto_send", title: "Send dictation after a pause",
+    about: "A dictated message sends itself a few seconds after you stop speaking, unless you touch it. Off, it waits for Enter" },
   { page: "preferences", section: "Sessions", id: "command_details", title: "Show command details",
     about: "A chat opens the steps its agent took, with each command and what it printed. Off, they fold to one line, such as “Ran 2 commands”, until you click it" },
   { page: "preferences", section: "Notifications", id: "push", title: "Notify this device",
@@ -210,6 +213,9 @@ function ComposerPrefs() {
     <Section title="Composer">
       <Row id="stash_back_on_send">
         <Switch id="stash_back_on_send" on={shown.stash_back_on_send} change={(on) => change({ stash_back_on_send: on })} />
+      </Row>
+      <Row id="voice_auto_send">
+        <Switch id="voice_auto_send" on={shown.voice_auto_send} change={(on) => change({ voice_auto_send: on })} />
       </Row>
     </Section>
   );
