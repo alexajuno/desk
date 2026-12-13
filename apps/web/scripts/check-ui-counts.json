@@ -1,0 +1,106 @@
+{
+  "editor/Description.tsx": {
+    "controls": 4
+  },
+  "extensions/ExtensionsPage.tsx": {
+    "controls": 4
+  },
+  "files/FilePage.tsx": {
+    "controls": 1
+  },
+  "frame/Creator.tsx": {
+    "controls": 3
+  },
+  "frame/KeysPanel.tsx": {
+    "controls": 3
+  },
+  "frame/StatusBar.tsx": {
+    "controls": 2
+  },
+  "frame/help.tsx": {
+    "controls": 1
+  },
+  "frame/sessionList.tsx": {
+    "controls": 1
+  },
+  "inbox/InboxPage.tsx": {
+    "controls": 1
+  },
+  "issues/IssuePage.tsx": {
+    "controls": 1
+  },
+  "issues/IssueView.tsx": {
+    "controls": 16
+  },
+  "lists/ChatsPage.tsx": {
+    "controls": 3
+  },
+  "lists/parts.tsx": {
+    "controls": 14
+  },
+  "search/SearchBox.tsx": {
+    "controls": 6
+  },
+  "search/catcher.tsx": {
+    "controls": 1
+  },
+  "sessions/Came.tsx": {
+    "controls": 2
+  },
+  "sessions/Changes.tsx": {
+    "controls": 11
+  },
+  "sessions/ChatNav.tsx": {
+    "controls": 3
+  },
+  "sessions/Dock.tsx": {
+    "controls": 33
+  },
+  "sessions/EditDiff.tsx": {
+    "controls": 1
+  },
+  "sessions/ReviewCards.tsx": {
+    "controls": 2
+  },
+  "sessions/Strip.tsx": {
+    "controls": 1
+  },
+  "sessions/Threads.tsx": {
+    "controls": 5
+  },
+  "sessions/Voice.tsx": {
+    "controls": 3
+  },
+  "settings/SettingsPage.tsx": {
+    "controls": 4
+  },
+  "styles/desk.css": {
+    "rules": 730,
+    "values": 32
+  },
+  "styles/dock.css": {
+    "rules": 607,
+    "values": 38
+  },
+  "styles/editor.css": {
+    "rules": 40,
+    "values": 1
+  },
+  "styles/harness.css": {
+    "rules": 2
+  },
+  "styles/jetbrains.css": {
+    "rules": 30,
+    "values": 15
+  },
+  "styles/noel.css": {
+    "rules": 79,
+    "values": 26
+  },
+  "styles/phone.css": {
+    "rules": 30
+  },
+  "styles/sessions.css": {
+    "rules": 3
+  }
+}
