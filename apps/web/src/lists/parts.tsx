@@ -18,8 +18,12 @@ import { LiveDot, type Live } from "../ui/LiveDot";
 import { Page } from "../ui/Page";
 import { GroupHead } from "../ui/Row";
 import { Switch } from "../ui/Switch";
-import { color, motion, radius, shadow, space, type } from "../ui/tokens.stylex";
+import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
 import { sx } from "../ui/sx";
+import { FilterChip } from "../ui/FilterChip";
+import { QuietButton } from "../ui/QuietButton";
+import { Segment } from "../ui/Segment";
+import { SelectButton } from "../ui/SelectButton";
 import { ViewButton } from "../ui/ViewButton";
 import { ViewDot } from "../ui/ViewDot";
 
@@ -50,41 +54,6 @@ const d = stylex.create({
   },
   label: { flex: 1 },
   switchRow: { justifyContent: "space-between", cursor: "pointer", userSelect: "none" },
-  select: {
-    position: "relative",
-    minWidth: 116,
-    height: 24,
-    paddingBlock: 1,
-    paddingLeft: space["--space-8"],
-    paddingRight: 18,
-    borderRadius: radius["--radius-field"],
-    justifyContent: "flex-start",
-    backgroundColor: { default: color["--bg-dp-select"], ":hover": color["--bg-dp-select-hover"] },
-    boxShadow: {
-      default: `0 0 0 0.5px ${color["--ring-dp"]}, ${shadow["--shadow-panel"]}`,
-      ":hover": `0 0 0 0.5px ${color["--ring-dp-strong"]}, ${shadow["--shadow-panel"]}`,
-    },
-    color: { default: color["--text-tip"], ":hover": color["--text-dp-on"] },
-    fontFamily: type["--font"],
-    fontSize: type["--font-size-xs"],
-    fontWeight: 400,
-    transitionProperty: "background-color, color",
-    transitionDuration: `${motion["--duration-state"]}, ${motion["--duration-state"]}`,
-  },
-  chev: { position: "absolute", right: 6, top: 9.5 },
-  dir: {
-    width: 24,
-    height: 24,
-    padding: 0,
-    justifyContent: "center",
-    borderWidth: 0,
-    borderStyle: "none",
-    borderColor: "currentcolor",
-    borderRadius: radius["--radius-pill"],
-    backgroundColor: { default: "transparent", ":hover": color["--bg-active"] },
-    backgroundPosition: "0px 0px",
-    color: { default: color["--text-3"], ":hover": color["--text-1"] },
-  },
   reversed: { transform: "scaleY(-1)" },
   rule: {
     height: "0.5px",
@@ -107,41 +76,7 @@ const d = stylex.create({
     borderTopStyle: "solid",
     borderTopColor: color["--border-tip"],
   },
-  reset: {
-    height: 24,
-    paddingBlock: 0,
-    paddingInline: space["--space-8"],
-    borderWidth: 0,
-    borderStyle: "none",
-    borderColor: "currentcolor",
-    borderRadius: radius["--radius-pill"],
-    backgroundColor: { default: "transparent", ":hover": color["--bg-active"] },
-    backgroundPosition: "0px 0px",
-    color: color["--text-1"],
-    fontFamily: type["--font"],
-    fontSize: type["--font-size-xs"],
-    fontWeight: type["--weight-medium"],
-  },
   layout: { display: "flex", gap: space["--space-6"], marginTop: space["--space-8"], marginInline: space["--space-2"], marginBottom: 18 },
-  pick: {
-    flex: 1,
-    paddingBlock: space["--space-6"],
-    paddingInline: space["--space-8"],
-    justifyContent: "center",
-    backgroundColor: { default: color["--bg-dp-layout"], ":hover": color["--bg-dp-layout-hover"] },
-    boxShadow: {
-      default: `0 0 0 0.5px ${color["--ring-dp"]}, ${shadow["--shadow-panel"]}`,
-      ":hover": `0 0 0 0.5px ${color["--ring-dp-strong"]}, ${shadow["--shadow-panel"]}`,
-    },
-    color: { default: color["--text-tip-key"], ":hover": color["--text-tip"] },
-    transitionProperty: "background-color, color",
-    transitionDuration: `${motion["--duration-state"]}, ${motion["--duration-state"]}`,
-  },
-  picked: {
-    backgroundColor: { default: color["--bg-dp-on"], ":hover": color["--bg-dp-on"] },
-    boxShadow: { default: `0 0 0 0.5px ${color["--ring-dp-strong"]}`, ":hover": `0 0 0 0.5px ${color["--ring-dp-strong"]}` },
-    color: { default: color["--text-dp-on"], ":hover": color["--text-dp-on"] },
-  },
   layoutIcon: { width: 14, height: 14, flex: "none" },
 });
 
@@ -155,44 +90,8 @@ const f = stylex.create({
     gap: space["--space-4"], minHeight: 0, marginBottom: 0, paddingBlock: space["--space-10"], paddingInline: space["--space-10"],
     borderWidth: "0.5px", borderStyle: "solid", borderColor: color["--border-filter-box"], backgroundColor: color["--bg-filter-box"],
   },
-  chip: {
-    boxSizing: "border-box", display: "inline-flex", alignItems: "stretch", height: 24,
-    borderWidth: "0.5px", borderStyle: "solid", borderColor: color["--ring-btn"], borderRadius: radius["--radius-field"],
-    overflow: "hidden", backgroundColor: color["--btn"],
-  },
-  part: {
-    display: "inline-flex", alignItems: "center", gap: space["--space-4"], height: "auto", paddingBlock: 0, paddingInline: space["--space-6"],
-    borderWidth: 0, borderStyle: "none", borderColor: "currentcolor", borderRadius: 0,
-    backgroundColor: "transparent", backgroundPosition: "0px 0px",
-    color: color["--text-2"], fontFamily: type["--font"], fontSize: type["--font-size-xs"], fontWeight: type["--weight-regular"], lineHeight: "normal",
-    whiteSpace: "nowrap",
-  },
-  cut: { borderLeftWidth: "0.5px", borderLeftStyle: "solid", borderLeftColor: color["--ring-btn"] },
-  press: {
-    backgroundColor: { default: "transparent", ":hover": color["--btn-hover"] },
-    backgroundPosition: { default: "0px 0px", ":hover": "initial" },
-    color: { default: color["--text-2"], ":hover": color["--text-1"] },
-  },
-  quiet: { color: { default: color["--text-3"], ":hover": color["--text-1"] } },
-  values: { maxWidth: 240 },
-  add: {
-    width: 24, height: 24, padding: 0, justifyContent: "center", borderWidth: 0, borderStyle: "none", borderColor: "currentcolor",
-    borderRadius: radius["--radius-pill"],
-    backgroundColor: { default: "transparent", ":hover": color["--btn-hover"] },
-    backgroundPosition: { default: "0px 0px", ":hover": "initial" },
-    color: { default: color["--text-2"], ":hover": color["--text-1"] },
-  },
-  clear: {
-    height: 24, paddingBlock: 0, paddingInline: space["--space-8"], borderWidth: 0, borderStyle: "none", borderColor: "currentcolor",
-    borderRadius: radius["--radius-pill"],
-    backgroundColor: { default: "transparent", ":hover": color["--bg-active"] },
-    backgroundPosition: { default: "0px 0px", ":hover": "initial" },
-    color: { default: color["--text-2"], ":hover": color["--text-1"] },
-    fontFamily: type["--font"], fontSize: type["--font-size-xs"], fontWeight: type["--weight-medium"], lineHeight: "normal",
-  },
   clearEnd: { marginLeft: "auto" },
   gone: { display: "none" },
-  clearOut: { display: "inline-flex", alignItems: "center", gap: space["--space-6"], color: color["--text-1"], fontSize: type["--font-size-sm"] },
   out: {
     display: "flex", alignItems: "center", justifyContent: "center", gap: space["--space-8"], marginBlock: space["--space-24"], marginInline: 0,
     fontSize: type["--font-size-sm"], color: color["--text-3"],
@@ -310,21 +209,17 @@ export function FilterBar({ list, boxed = false }: { list: Pick<ListData, "chips
         const n = c.values.length, icons = [...new Set(c.values.map((x) => x[2]))].slice(0, 3);
         const plural = ({ status: "statuses", priority: "priorities", from: "senders" } as Record<string, string>)[c.name] ?? `${c.name}s`;
         return (
-          <span {...stylex.props(f.chip)} data-name={c.name} key={c.name}>
-            <span {...stylex.props(f.part)}>{c.label}</span>
-            <button {...stylex.props(f.part, f.cut, f.press, f.quiet)} type="button" title={c.not ? "Change to is" : "Change to is not"}
-              onClick={() => setFilter(c.name, { not: !c.not, values: c.values.map((x) => x[0]) })}>{c.not ? "is not" : n > 1 ? "is either of" : "is"}</button>
-            <button {...sx("chip-values", f.part, f.cut, f.press, f.values)} type="button" title="Change the values"
-              onClick={(e) => { if (!toggled(e.currentTarget)) valuesMenu(c.name, { anchor: e.currentTarget }); }}>
-              {icons.map((icon) => <Fragment key={icon}>{iconOf(icon)}</Fragment>)}
-              <span>{n < 3 ? c.values.map((x) => x[1]).join(", ") : `${n} ${plural}`}</span>
-            </button>
-            <button {...stylex.props(f.part, f.cut, f.press, f.quiet)} type="button" title="Remove filter" onClick={() => setFilter(c.name, null)}>{CROSS}</button>
-          </span>
+          <FilterChip key={c.name} data-name={c.name} label={c.label}
+            op={c.not ? "is not" : n > 1 ? "is either of" : "is"} opTitle={c.not ? "Change to is" : "Change to is not"}
+            onOp={() => setFilter(c.name, { not: !c.not, values: c.values.map((x) => x[0]) })}
+            icons={icons.map((icon) => <Fragment key={icon}>{iconOf(icon)}</Fragment>)}
+            values={n < 3 ? c.values.map((x) => x[1]).join(", ") : `${n} ${plural}`} valuesTitle="Change the values"
+            onValues={(e) => { if (!toggled(e.currentTarget)) valuesMenu(c.name, { anchor: e.currentTarget }); }}
+            onRemove={() => setFilter(c.name, null)} />
         );
       })}
-      <button {...stylex.props(f.add)} type="button" title="Add filter  F" onClick={(e) => { if (!toggled(e.currentTarget)) filterMenu({ anchor: e.currentTarget }); }}>{PLUS}</button>
-      <button {...stylex.props(f.clear, f.clearEnd, boxed && f.gone)} type="button" onClick={() => clearFilters(list)}>Clear</button>
+      <QuietButton round title="Add filter  F" onClick={(e) => { if (!toggled(e.currentTarget)) filterMenu({ anchor: e.currentTarget }); }}>{PLUS}</QuietButton>
+      <QuietButton xstyle={[f.clearEnd, boxed && f.gone]} onClick={() => clearFilters(list)}>Clear</QuietButton>
     </div>
   );
 }
@@ -334,7 +229,7 @@ const clearFilters = (list: Pick<ListData, "chips">) => setView(Object.fromEntri
 export function FilteredOut({ list, count, noun }: { list: Pick<ListData, "chips">; count: number; noun: string }) {
   return (
     <p {...stylex.props(f.out)}><span {...stylex.props(f.outCount)}>{`${count} ${noun}${count !== 1 ? "s" : ""}`}</span> hidden by filters
-      <button {...stylex.props(f.clear, f.clearOut)} type="button" onClick={() => clearFilters(list)}>Clear filters {CROSS}</button>
+      <QuietButton tone="strong" text="sm" onClick={() => clearFilters(list)}>Clear filters {CROSS}</QuietButton>
     </p>
   );
 }
@@ -408,7 +303,6 @@ export function Groups({ list, empty, here = null }: { list: ListData; empty: st
 // left, 24px selects on the right, the direction button beside Ordering, a 22x14 switch, and Reset at its foot. Its
 // choices are the page's own (views.ts, PAGES): Grouping and Ordering first, the rest under a line. A select's chevron is
 // Linear's, copied on 19 Oct.
-const SELECT_CHEV = <svg {...stylex.props(d.chev)} width="9" height="5" viewBox="0 0 9 5" fill="currentColor"><path d="M1.915.557a.667.667 0 0 0-.943.943l2.862 2.862a.942.942 0 0 0 1.333 0L8.028 1.5a.667.667 0 0 0-.943-.943L4.5 3.14 1.915.557Z" /></svg>;
 // Linear's Direction icon: an arrow beside bars that shorten. Reversed, it flips.
 const direction = (reversed: boolean) => (
   <svg {...stylex.props(reversed && d.reversed)} width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path fillRule="evenodd" clipRule="evenodd" d="M8.23 3.674a.75.75 0 0 1-.961 1.152l-1.77-1.475V14.25a.75.75 0 0 1-1.5 0V3.351L2.23 4.826a.75.75 0 1 1-.96-1.152l3-2.5a.75.75 0 0 1 .96 0z" /><path fillRule="evenodd" clipRule="evenodd" d="M6.999 7.25a.75.75 0 0 1 .75-.75h6.5a.75.75 0 0 1 0 1.5h-6.5a.75.75 0 0 1-.75-.75M6.999 10.25a.75.75 0 0 1 .75-.75h4.5a.75.75 0 0 1 0 1.5h-4.5a.75.75 0 0 1-.75-.75M6.999 13.25a.75.75 0 0 1 .75-.75h1.5a.75.75 0 0 1 0 1.5h-1.5a.75.75 0 0 1-.75-.75" /></svg>
@@ -441,15 +335,15 @@ export const DisplayPanel = observer(function DisplayPanel({ view }: { view: Vie
   const row = (o: ViewData["display"][number]) => (
     <div {...stylex.props(d.row)} key={o.key}><span {...stylex.props(d.label)}>{o.label}</span>
       {o.key === "order" && view.reversible && (
-        <button {...stylex.props(d.dir)} type="button" title={view.reverse ? "Reversed" : "Reverse the order"}
-          onClick={() => setView({ reverse: !view.reverse })}>{direction(view.reverse)}</button>
+        <QuietButton round tone="dim" title={view.reverse ? "Reversed" : "Reverse the order"}
+          onClick={() => setView({ reverse: !view.reverse })}>{direction(view.reverse)}</QuietButton>
       )}
-      <button {...stylex.props(d.select)} type="button" data-key={o.key} onClick={(e) => {
+      <SelectButton data-key={o.key} onClick={(e) => {
         if (toggled(e.currentTarget)) return; // a click on the open one closes it
         openMenu({ anchor: e.currentTarget, className: "options", items: () => Object.entries(o.options).map(([value, name]) => ({
           label: name, current: value === view[o.key], run: () => setView({ [o.key]: value }),
         })) });
-      }}>{o.options[view[o.key] as string]}{SELECT_CHEV}</button>
+      }}>{o.options[view[o.key] as string]}</SelectButton>
     </div>
   );
   const layout = view.display.find((o) => o.key === "layout");
@@ -459,8 +353,7 @@ export const DisplayPanel = observer(function DisplayPanel({ view }: { view: Vie
       {layout && (
         <div {...stylex.props(d.layout)} role="radiogroup" aria-label="Layout">
           {Object.entries(layout.options).map(([value, name]) => (
-            <button key={value} type="button" role="radio" aria-checked={view.layout === value} {...stylex.props(d.pick, view.layout === value && d.picked)}
-              title={`${name}  Ctrl B`} onClick={() => setView({ layout: value })}>{LAYOUT_ICON[value]}{name}</button>
+            <Segment key={value} on={view.layout === value} title={`${name}  Ctrl B`} onClick={() => setView({ layout: value })}>{LAYOUT_ICON[value]}{name}</Segment>
           ))}
         </div>
       )}
@@ -472,7 +365,7 @@ export const DisplayPanel = observer(function DisplayPanel({ view }: { view: Vie
           <Switch small data-key={w.key} on={view[w.key] === true} change={(on) => setView({ [w.key]: on })} />
         </label>
       ))}
-      <footer {...stylex.props(d.foot)}><button {...stylex.props(d.reset)} type="button" onClick={() => setView({ ...view.defaults, reverse: false, ...Object.fromEntries(view.switches.map((w) => [w.key, false])) })}>Reset</button></footer>
+      <footer {...stylex.props(d.foot)}><QuietButton tone="strong" onClick={() => setView({ ...view.defaults, reverse: false, ...Object.fromEntries(view.switches.map((w) => [w.key, false])) })}>Reset</QuietButton></footer>
     </div>
   );
 });

@@ -22,6 +22,12 @@ import { PropButton, PropText } from "../ui/Prop";
 import { RingButton } from "../ui/RingButton";
 import { GroupHead, Row, RowDate, RowIcon, RowTitle, Spacer, TreeList } from "../ui/Row";
 import { ShowLinesButton } from "../ui/ShowLinesButton";
+import { CommandInput } from "../ui/CommandInput";
+import { FilterChip } from "../ui/FilterChip";
+import { PanelSearch } from "../ui/PanelSearch";
+import { QuietButton } from "../ui/QuietButton";
+import { Segment } from "../ui/Segment";
+import { SelectButton } from "../ui/SelectButton";
 import { SettingCard, SettingInput, SettingPick, SettingRow } from "../ui/Setting";
 import { NavCount, NavItem, NavLabel, NavTitle } from "../ui/Side";
 import { StatusItem, StatusName, StatusText, StatusWord } from "../ui/StatusItem";
@@ -344,6 +350,35 @@ export const DesignPage = observer(function DesignPage() {
                 <SettingRow flat id="design-short" title="SettingRow flat" about="A row in an extension's settings"><SettingInput id="design-short" short defaultValue="300" /></SettingRow>
                 <SettingRow flat id="design-run" title="SettingPick" about="A command"><SettingPick id="design-run">Run</SettingPick></SettingRow>
               </ul>
+            </div>
+          </Section>
+          <Section title="FilterChip">
+            <div {...stylex.props(s.row)}>
+              <Asset name="FilterChip"><FilterChip label="Status" op="is" opTitle="Change to is not" onOp={() => {}} icons={<StateIcon state="running" />} values="In Progress" valuesTitle="Change the values" onValues={() => {}} onRemove={() => {}} /></Asset>
+              <Asset name="search"><FilterChip search label="state" op="is" opTitle="Change to is not" onOp={() => {}} values="working" valuesTitle="Edit as text" onValues={() => {}} onRemove={() => {}} /></Asset>
+              <Asset name="search foreign"><FilterChip search foreign label="state" op="is" opTitle="Change to is not" onOp={() => {}} values="working" valuesTitle="Edit as text" onValues={() => {}} onRemove={() => {}} /></Asset>
+            </div>
+          </Section>
+          <Section title="QuietButton">
+            <div {...stylex.props(s.row)}>
+              <Asset name="default"><QuietButton>Clear</QuietButton></Asset>
+              <Asset name="strong"><QuietButton tone="strong">Reset</QuietButton></Asset>
+              <Asset name="strong sm"><QuietButton tone="strong" text="sm">Clear filters</QuietButton></Asset>
+              <Asset name="round"><QuietButton round aria-label="Add filter">{PLUS}</QuietButton></Asset>
+              <Asset name="round dim"><QuietButton round tone="dim" aria-label="Reverse the order">{PLUS}</QuietButton></Asset>
+            </div>
+          </Section>
+          <Section title="SelectButton and Segment">
+            <div {...stylex.props(s.row)}>
+              <Asset name="SelectButton"><SelectButton>Status</SelectButton></Asset>
+              <Asset name="Segment"><Segment on={false}>List</Segment></Asset>
+              <Asset name="Segment on"><Segment on>Board</Segment></Asset>
+            </div>
+          </Section>
+          <Section title="Fields">
+            <div {...stylex.props(s.row)}>
+              <Asset name="PanelSearch"><PanelSearch placeholder="Search shortcuts" aria-label="Panel search" /></Asset>
+              <Asset name="CommandInput"><CommandInput placeholder="Type a command or search…" aria-label="Command input" /></Asset>
             </div>
           </Section>
           <Section title="Menu">

@@ -18,7 +18,9 @@ import { createPortal } from "react-dom";
 import { go } from "../app/nav";
 import type { IssueRow } from "../lib/desk";
 import { keyOf } from "../lib/keys";
-import { CROSS, iconOf } from "../lists/parts";
+import { iconOf } from "../lists/parts";
+import { CommandInput } from "../ui/CommandInput";
+import { FilterChip } from "../ui/FilterChip";
 import { openSession } from "../sessions/Dock";
 import { pickSetting } from "../settings/choices";
 import { issues } from "../store/issues";
@@ -544,15 +546,11 @@ const SearchView = observer(function SearchView() {
     const foreign = !!tab && !fieldOf(fields, tab, f.key) && Object.keys(fields).length > 0;
     const said = chipWords(f, fieldsNamed(fields, tab, f.key));
     return (
-      <span key={`${i}/${textOf(f)}`} className={`chip${foreign ? " foreign" : ""}`} title={foreign ? `${kindName} have no ${f.key}: searched as words` : undefined}>
-        <span className="chip-part chip-prop">{f.key}</span>
-        <button className="chip-part chip-op" type="button" title={f.not ? "Change to is" : "Change to is not"}
-          onClick={() => setChips((now) => now.map((x, j) => (j === i ? { ...x, not: !x.not } : x)))}>{said.op}</button>
-        <button className="chip-part chip-values" type="button" title="Edit as text" onClick={() => unchip(i)}>
-          {said.icon}<span>{said.values}</span>
-        </button>
-        <button className="chip-part chip-remove" type="button" title="Remove filter" onClick={() => setChips((now) => now.filter((_, j) => j !== i))}>{CROSS}</button>
-      </span>
+      <FilterChip key={`${i}/${textOf(f)}`} search foreign={foreign} title={foreign ? `${kindName} have no ${f.key}: searched as words` : undefined}
+        label={f.key} op={said.op} opTitle={f.not ? "Change to is" : "Change to is not"}
+        onOp={() => setChips((now) => now.map((x, j) => (j === i ? { ...x, not: !x.not } : x)))}
+        icons={said.icon} values={said.values} valuesTitle="Edit as text" onValues={() => unchip(i)}
+        onRemove={() => setChips((now) => now.filter((_, j) => j !== i))} />
     );
   };
 
@@ -569,7 +567,7 @@ const SearchView = observer(function SearchView() {
         <span {...stylex.props(st.glass)}>{GLYPH.search}</span>
         <div {...sx("s-bar", st.bar)} onMouseDown={(e) => { if (e.target === e.currentTarget) input.current?.focus(); }}>
           {chips.map(chip)}
-          <input ref={input} {...stylex.props(st.input)} type="text" placeholder={chips.length ? "" : "Type a command or search…"} autoComplete="off" spellCheck={false}
+          <CommandInput ref={input} xstyle={st.input} placeholder={chips.length ? "" : "Type a command or search…"} autoComplete="off" spellCheck={false}
             value={query} onChange={(e) => { setQuery(e.target.value); setShut(""); track(); }} onSelect={track}
             onCompositionStart={() => { state.current.composing = true; }}
             onCompositionEnd={() => { state.current.composing = false; }} />
@@ -662,29 +660,7 @@ const st = stylex.create({
     paddingInline: 0,
     cursor: "text",
   },
-  input: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: 80,
-    minWidth: 80,
-    height: 24,
-    paddingTop: 0,
-    paddingRight: 0,
-    paddingBottom: 0,
-    paddingLeft: space["--space-2"],
-    borderWidth: 0,
-    borderStyle: "none",
-    borderColor: { default: "currentcolor", ":focus": color["--accent"] },
-    borderRadius: 0,
-    backgroundColor: "transparent",
-    backgroundPosition: "0 0",
-    fontFamily: type["--font"],
-    fontSize: type["--font-size-sm"],
-    fontWeight: 400,
-    lineHeight: "normal",
-    color: color["--text-tip"],
-    "::placeholder": { color: color["--text-cmd-hint"] },
-  },
+  input: { flexGrow: 1, flexShrink: 1, flexBasis: 80, minWidth: 80 },
   ghost: {
     position: "absolute",
     height: 24,

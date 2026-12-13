@@ -7,8 +7,10 @@ import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState } from "react";
 import { fold } from "../lib/desk";
 import { ui } from "../store/ui";
+import { IconButton } from "../ui/IconButton";
+import { PanelSearch } from "../ui/PanelSearch";
 import { sx } from "../ui/sx";
-import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
+import { color, shadow, space, type } from "../ui/tokens.stylex";
 
 const GROUPS: [string, [string, string][]][] = [
   ["General", [["Search, or run a command", "/ or Ctrl K"], ["Create an issue", "C"], ["View keyboard shortcuts", "Ctrl /"], ["Close a panel or menu", "Esc"], ["Undo a delete", "Ctrl Z"]]],
@@ -41,13 +43,13 @@ export const KeysPanel = observer(function KeysPanel() {
   return (
     <aside id="keys" aria-label="Keyboard shortcuts" hidden={!open} {...stylex.props(s.panel, !open && s.gone)}>
       <header {...stylex.props(s.head)}><h1 {...stylex.props(s.title)}>Keyboard Shortcuts</h1>
-        <button {...stylex.props(s.round, s.close)} type="button" aria-label="Close" title="Close  Esc" onClick={() => ui.setKeys(false)}>{CROSS(16)}</button></header>
+        <IconButton size="sm" round xstyle={s.close} type="button" label="Close" title="Close  Esc" onClick={() => ui.setKeys(false)} icon={CROSS(16)} /></header>
       <form {...sx("keys-search", s.search)} onSubmit={(e) => e.preventDefault()}>
         <svg {...stylex.props(s.glass)} width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path fillRule="evenodd" d="M7 2a5 5 0 0 1 4.03 7.96l2.75 2.76a.75.75 0 1 1-1.06 1.06l-2.76-2.75A5 5 0 1 1 7 2zm0 1.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" /></svg>
-        <input {...stylex.props(s.input)} ref={box} type="text" placeholder="Search shortcuts" aria-label="Search shortcuts" autoComplete="off" spellCheck={false} value={text}
+        <PanelSearch ref={box} placeholder="Search shortcuts" aria-label="Search shortcuts" autoComplete="off" spellCheck={false} value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Escape") { ui.setKeys(false); e.currentTarget.blur(); } }} />
-        <button {...stylex.props(s.round, s.clear, !text && s.gone)} type="button" aria-label="Clear" hidden={!text} onClick={() => { setText(""); box.current?.focus(); }}>{CROSS(12)}</button>
+        <IconButton size="sm" round xstyle={[s.clear, !text && s.gone]} type="button" label="Clear" title="" hidden={!text} onClick={() => { setText(""); box.current?.focus(); }} icon={CROSS(12)} />
       </form>
       <div {...stylex.props(s.list)}>
         {shown.map(([group, rows]) => (
@@ -81,23 +83,10 @@ const s = stylex.create({
     margin: 0, fontFamily: type["--font"], fontSize: type["--font-size-lg"], fontWeight: type["--weight-semibold"], lineHeight: "23px",
     color: color["--text-1"],
   },
-  round: {
-    justifyContent: "center", padding: 0, borderWidth: 1, borderStyle: "solid", borderColor: "transparent", borderRadius: radius["--radius-pill"],
-    backgroundColor: { default: "transparent", ":hover": color["--bg-hover"] }, backgroundPosition: "0 0",
-    color: { default: color["--text-3"], ":hover": color["--text-1"] },
-  },
-  close: { width: 24, height: 24, marginLeft: "auto" },
+  close: { marginLeft: "auto" },
   search: { position: "relative", marginTop: 0, marginInline: 20, marginBottom: 25 },
   glass: { position: "absolute", left: 14, top: 14, color: color["--text-3"], pointerEvents: "none" },
-  input: {
-    display: "block", width: "100%", height: 44, boxSizing: "border-box", paddingBlock: space["--space-12"], paddingInline: 36,
-    borderWidth: 1, borderStyle: "solid", borderColor: { default: color["--border-3"], ":focus": color["--accent"] },
-    borderRadius: radius["--radius-card"], backgroundColor: "transparent", backgroundPosition: "0 0",
-    fontFamily: type["--font"], fontSize: type["--font-size-sm"], fontWeight: type["--weight-medium"], lineHeight: "normal", color: color["--text-1"],
-    outline: { default: "none", ":focus": `1px solid ${color["--accent"]}` }, outlineOffset: { default: null, ":focus": -1 },
-    "::placeholder": { color: color["--text-3"] },
-  },
-  clear: { position: "absolute", right: 10, top: 10, width: 24, height: 24 },
+  clear: { position: "absolute", right: 10, top: 10 },
   list: {
     flex: "1 1 0%", display: "flex", flexDirection: "column", gap: 32, overflow: "auto",
     paddingTop: 0, paddingInline: 20, paddingBottom: 20,

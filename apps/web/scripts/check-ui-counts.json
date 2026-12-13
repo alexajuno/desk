@@ -1,21 +1,6 @@
 {
-  "frame/KeysPanel.tsx": {
-    "controls": 3
-  },
-  "frame/sessionList.tsx": {
-    "controls": 1
-  },
-  "lists/parts.tsx": {
-    "controls": 10
-  },
-  "search/SearchBox.tsx": {
-    "controls": 4
-  },
-  "search/catcher.tsx": {
-    "controls": 1
-  },
   "styles/desk.css": {
-    "rules": 60,
+    "rules": 45,
     "values": 1
   },
   "styles/dock.css": {

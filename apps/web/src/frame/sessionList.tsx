@@ -11,6 +11,7 @@ import { openSession } from "../sessions/Dock";
 import { frame, type OpenSession } from "../store/frame";
 import { issues } from "../store/issues";
 import { closeMenu, MenuEmpty, MenuHeading, MenuList, MenuName, MenuRow, menus, openMenu, toggled } from "../ui/menu";
+import { IconButton } from "../ui/IconButton";
 import { LiveDot, type Live } from "../ui/LiveDot";
 import { toast } from "../ui/toast";
 import { color, space, type } from "../ui/tokens.stylex";
@@ -153,10 +154,8 @@ function Line({ row, on, hover, open, close }: { row: Row; on: boolean; hover: (
       <MenuName xstyle={[styles.name, e.need !== "working" && styles.unread, !!phase && styles.gone]}>{e.title || "Untitled"}</MenuName>
       <span {...stylex.props(styles.age)}>{phase === "closing" ? "Closing…" : phase === "closed" ? "Closed" : e.at === null ? "" : age(e.at)}</span>
       {!phase && e.need === "working" && (
-        <button {...stylex.props(styles.close)} type="button" title="Close its process; its next message starts it again"
-          onClick={(ev) => { ev.stopPropagation(); void close(e); }}>
-          {CROSS}
-        </button>
+        <IconButton size="xs" xstyle={styles.close} type="button" label="Close its process" title="Close its process; its next message starts it again"
+          onClick={(ev) => { ev.stopPropagation(); void close(e); }} icon={CROSS} />
       )}
     </MenuRow>
   );
@@ -175,21 +174,10 @@ const styles = stylex.create({
   gone: { color: color["--text-4"] },
   age: { flex: "none", fontSize: type["--font-size-xs"], fontVariantNumeric: "tabular-nums", color: color["--text-4"] },
   close: {
-    flex: "none",
     display: { default: "none", [stylex.when.ancestor(":hover")]: "grid" },
-    placeItems: "center",
-    width: 22,
-    height: 22,
     marginTop: 0,
     marginRight: -4,
     marginBottom: 0,
     marginLeft: -2,
-    padding: 0,
-    borderWidth: 0,
-    borderStyle: "none",
-    borderColor: "currentcolor",
-    borderRadius: 5,
-    backgroundColor: { default: "transparent", ":hover": color["--bg-icon-hover"] },
-    color: { default: color["--text-3"], ":hover": color["--text-1"] },
   },
 });
