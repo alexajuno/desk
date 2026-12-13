@@ -42,12 +42,6 @@
 @keyframes dock-rise-in { from { opacity: 0; transform: translateY(12px) scale(0.99); } }
 
 
-/* An issue in a narrow page or the Inbox's pane: its properties go under its title as chips. */
-@container (max-width: 819px) {
-  .issue { grid-template-columns: minmax(0, 1fr); }
-  .issue .props { display: none; }
-}
-
 .session-view { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; animation: dock-fade 0.18s ease; } /* the rail sits on it (.chat-nav) */
 @keyframes dock-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes dock-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
@@ -68,24 +62,7 @@
 .dock-title input.title:hover { background: var(--btn-ghost-hover); }
 .dock-title input.title:focus { background: var(--bg-hover); }
 .dock-folder { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--weight-regular) var(--font-size-xs) var(--font); color: var(--text-3); }
-.details-threads { max-width: 560px; }
-.thread-group + .thread-group { margin-top: 12px; }
-.thread-group-head { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px 0 12px; border-radius: 7px; background: var(--bg-raised); font: var(--weight-medium) var(--font-size-sm) var(--font); color: var(--text-2); }
-.thread-group-count { font-weight: var(--weight-regular); color: var(--text-3); }
-.thread { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 4px 0 8px; border-radius: 7px; }
-.thread:hover { background: var(--bg-hover); }
-.thread-glyph { flex: none; display: grid; place-items: center; width: 16px; height: 16px; }
-.thread-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--weight-medium) var(--font-size-sm) var(--font); color: var(--link); text-decoration: none; }
-.thread-title:hover { text-decoration: underline; }
-.lozenge { flex: none; margin-left: auto; padding: 2px 4px; border-radius: var(--radius-mark); font: 400 12px/16px var(--font); white-space: nowrap; background: var(--jira-todo-bg); color: var(--jira-todo-text); }
-.lozenge[data-category=indeterminate] { background: var(--jira-progress-bg); color: var(--jira-progress-text); }
-.lozenge[data-category=done] { background: var(--jira-done-bg); color: var(--jira-done-text); }
-.thread-ref { flex: none; margin-left: auto; width: 112px; font-size: var(--font-size-xs); color: var(--text-3); white-space: nowrap; }
-.lozenge + .thread-ref { margin-left: 0; }
-.thread-bell { position: relative; }
-.thread-count { position: absolute; top: 1px; left: 16px; min-width: 14px; height: 14px; padding: 0 4px; border-radius: 7px; background: var(--accent); color: var(--on-accent); font: var(--weight-semibold) 10px/14px var(--font); }
-/* the issue's next step at its right, Try then Go or Approve, filled as the issue's own row over its Properties is
-   (desk.css, .issue-acts) */
+/* the issue's next step at its right, Try then Go or Approve, filled as the issue's own row over its Properties is */
 .chat-acts { flex: none; display: flex; gap: 6px; }
 .chat-acts:empty { display: none; }
 .dock-btn { flex: none; width: 28px; height: 28px; padding: 0; justify-content: center; border-radius: var(--radius-control); background: transparent; color: var(--text-3); }
@@ -416,8 +393,6 @@ button.code-copy:hover, button.code-run:hover { background: var(--btn-ghost-hove
    bottom tucked 14px under the composer's top so the two read as one block (Dock.tsx, LandsCard) */
 .land-card { position: relative; box-sizing: border-box; width: min(var(--column), calc(100% - 48px)); margin: 0 auto -14px; padding: 10px 14px 26px;
              border: 1px solid var(--border-2); border-bottom: 0; border-radius: var(--radius-bubble) var(--radius-bubble) 0 0; background: var(--bg-panel); }
-.land-card .review-lands { margin: 0; }
-.land-card .review-lands-head { display: flex; align-items: center; height: 28px; margin-bottom: 2px; }
 .land-card .review-lands-head .step { margin-left: auto; }
 @media (max-width: 640px) { .land-card { width: calc(100% - 16px); } }
 
@@ -802,10 +777,3 @@ button.used { height: auto; padding: 0; border: 0; border-radius: var(--radius-c
    and 2px of room either side, so that a letter right after it does not touch its box. */
 .you-bubble code, .reply code, .context-body code, .composer-input code { font: 12.5px/1.5 var(--mono); padding: 1px 5px; margin: 0 2px; border-radius: 5px; border: 1px solid transparent; background: var(--code-bg); color: var(--text-1); }
 .reply pre code { border: 0; background: none; }
-
-
-/* The review card's screens: small, one row, so the card stays short; a click opens one full size. */
-.land-card .screens { flex-direction: row; gap: 16px; overflow-x: auto; margin-bottom: 8px; }
-.land-card .screen { flex: none; }
-.land-card .screen-pair { grid-template-columns: none; grid-auto-flow: column; }
-.land-card .screen-shot img { max-width: none; max-height: none; height: 130px; }

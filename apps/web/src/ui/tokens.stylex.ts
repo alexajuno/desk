@@ -259,4 +259,5 @@ export const part = stylex.defineVars({
   "--group-height": "36px",
   "--group-radius": "var(--radius-field)",
   "--group-margin-top": "8px",
+  "--issue-title-spacing": "-0.2px",
 });

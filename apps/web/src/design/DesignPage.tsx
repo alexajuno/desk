@@ -7,13 +7,18 @@ import { look } from "../settings/choices";
 import { Button } from "../ui/Button";
 import { CodeBlock } from "../ui/CodeBlock";
 import { DueChip, FieldChip, LabelChip, LabelDot, Pill, type Hue } from "../ui/Chip";
+import { Checkbox } from "../ui/Checkbox";
+import { FoldToggle, foldHead } from "../ui/FoldToggle";
 import { IconButton } from "../ui/IconButton";
 import { Toggle } from "../ui/Toggle";
 import { LiveDot, SessionDots } from "../ui/LiveDot";
 import { Bar, BarCrumb, BarLink, BarMore, BarSep, BarTitle, Scroll } from "../ui/Page";
+import { PropButton, PropText } from "../ui/Prop";
+import { RingButton } from "../ui/RingButton";
 import { GroupHead, Row, RowDate, RowIcon, RowTitle, Spacer, TreeList } from "../ui/Row";
 import { Switch, SwitchLabel } from "../ui/Switch";
 import { TextField } from "../ui/TextField";
+import { Title } from "../ui/Title";
 import { DatePick } from "../ui/datepicker";
 import { MenuBox, MenuFoot, MenuFootButton, type MenuItem, MenuItems, MenuList, menuFootKbd } from "../ui/menu";
 import { Toast } from "../ui/toast";
@@ -144,6 +149,31 @@ export const DesignPage = observer(function DesignPage() {
               <span {...stylex.props(s.label)}>two icons</span>
               <ToggleDemo />
             </div>
+          </Section>
+          <Section title="RingButton">
+            <div {...stylex.props(s.row)}>
+              <RingButton type="button" label="Copy issue URL" icon={GLYPH.link} />
+              <RingButton type="button" label="Copy issue ID" icon={GLYPH.id} />
+              <RingButton type="button" disabled label="Disabled" icon={GLYPH.chat} />
+            </div>
+          </Section>
+          <Section title="Prop">
+            <div {...stylex.props(s.props)}>
+              <PropButton title="PropButton"><StateIcon state="running" /><span>In Progress</span></PropButton>
+              <PropButton tall title="PropButton tall"><LabelChip hue={1}>project:desk</LabelChip><LabelChip hue={4}>kind:design</LabelChip></PropButton>
+              <PropText>PropText</PropText>
+              <PropText wrap>PropText wrap: ~/projects/desk/.claude/worktrees/where-the-work-landed/and-on-and-on</PropText>
+            </div>
+          </Section>
+          <Section title="FoldToggle and Checkbox">
+            <div {...stylex.props(s.row)}>
+              <span {...stylex.props(s.fold, foldHead.head, stylex.defaultMarker())}><FoldToggle />A section</span>
+              <Checkbox defaultChecked aria-label="Checked" />
+              <Checkbox aria-label="Unchecked" />
+            </div>
+          </Section>
+          <Section title="Title">
+            <Title title="An issue's title, editable where it is" save={() => {}} />
           </Section>
           <Section title="LiveDot">
             <div {...stylex.props(s.row)}>
@@ -343,6 +373,8 @@ const s = stylex.create({
   top: { alignItems: "flex-start" },
   still: { position: "relative", zIndex: "auto", left: "auto", right: "auto", top: "auto", bottom: "auto", transform: "none", flexShrink: 0 },
   wide: { width: "100%", maxWidth: "100%" },
+  props: { width: 272, paddingInline: space["--space-8"] },
+  fold: { marginLeft: space["--space-24"], fontSize: type["--font-size-xl"], fontWeight: type["--weight-semibold"], color: color["--text-1"] },
 });
 
 const dyn = stylex.create({

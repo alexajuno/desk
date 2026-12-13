@@ -1,4 +1,5 @@
 // An issue's page (templates/issue.html): the top bar's crumb and its … button, then the issue (IssueView).
+import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { Fragment, useEffect, useRef } from "react";
 import { Navigate, useParams } from "react-router";
@@ -9,9 +10,10 @@ import { issues } from "../store/issues";
 import { toggled } from "../ui/menu";
 import { MORE_ICON } from "../ui/icons";
 import { painted } from "./painted";
-import { IssueView, type IssuePageData } from "./IssueView";
+import { IssueId, IssueView, type IssuePageData } from "./IssueView";
 import { actionsMenu } from "./menus";
 import { useLive } from "./useLive";
+import { color, space } from "../ui/tokens.stylex";
 
 export const IssuePage = observer(function IssuePage() {
   const { slug = "" } = useParams();
@@ -38,7 +40,7 @@ export const IssuePage = observer(function IssuePage() {
           <>
             <BarLink crumb to="/issues">Issues</BarLink>
             {shown.trail.map((a) => (<Fragment key={a.slug}><BarSep /><BarLink crumb to={`/issue/${a.slug}`}>{a.title}</BarLink></Fragment>))}
-            <BarSep /><BarCrumb>{id && <span className="crumb-id">{id}</span>}{p.title}</BarCrumb>
+            <BarSep /><BarCrumb>{id && <IssueId id={id} />}{p.title}</BarCrumb>
           </>
         ) : null}
         tools={
@@ -47,8 +49,12 @@ export const IssuePage = observer(function IssuePage() {
         }
       />
       <Scroll ref={scroll}>
-        {shown ? <IssueView data={shown} parents={false} /> : error ? <p className="muted" style={{ padding: 24 }}>{error}</p> : null}
+        {shown ? <IssueView data={shown} parents={false} /> : error ? <p {...stylex.props(s.error)}>{error}</p> : null}
       </Scroll>
     </>
   );
+});
+
+const s = stylex.create({
+  error: { padding: space["--space-24"], color: color["--text-3"] },
 });

@@ -23,9 +23,6 @@
   "frame/sessionList.tsx": {
     "controls": 1
   },
-  "issues/IssueView.tsx": {
-    "controls": 11
-  },
   "lists/parts.tsx": {
     "controls": 10
   },
@@ -63,15 +60,15 @@
     "controls": 3
   },
   "styles/desk.css": {
-    "rules": 349,
+    "rules": 295,
     "values": 5
   },
   "styles/dock.css": {
-    "rules": 554,
-    "values": 35
+    "rules": 530,
+    "values": 31
   },
   "styles/editor.css": {
-    "rules": 40,
+    "rules": 39,
     "values": 1
   },
   "styles/harness.css": {

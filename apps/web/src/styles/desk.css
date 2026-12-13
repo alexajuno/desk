@@ -518,7 +518,6 @@ a.nav-label { text-decoration: none; } a.nav-label:hover, a.nav-label.here { col
 .ext-row { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px 0 24px; text-decoration: none; color: var(--text-1);
         border-radius: var(--radius-control); }
 .ext-row:hover, .ext-row.focus { background: var(--bg-raised); }
-.prop .icon { display: inline-flex; align-items: center; justify-content: center; }
 
 .dim-icon { display: contents; color: var(--text-3); }
 
@@ -545,35 +544,10 @@ button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:h
 .crashed p { margin: 0; max-width: 60ch; color: var(--text-3); overflow-wrap: anywhere; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
-/* problem page: content on the left, properties and agents on the right, as Linear's issue page */
-.issue { display: grid; grid-template-columns: minmax(0, 1fr) 272px; gap: 48px; max-width: 1040px; margin: 0 auto; padding: 32px 24px 0; }
-.issue h1, .issue textarea.title { font: var(--weight-semibold) var(--font-size-2xl)/1.3 var(--font-title); margin: 0 0 16px; letter-spacing: -0.2px; }
-/* its parents over its title, where no top bar names them (a chat's details, the Inbox): the bar's crumb in its colours,
-   one line, each title cut short rather than wrapped */
-.issue-parents { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0 0 6px; font: var(--weight-regular) var(--font-size-sm)/20px var(--font); color: var(--text-3); }
-.issue-parents a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; color: var(--text-3); }
-.issue-parents a:hover { color: var(--text-1); }
-.issue-parents .sep { flex: none; color: var(--text-4); }
-
-/* An issue's actions (IssueView.tsx, Actions), as Linear's issue page has Copy issue URL, Copy issue ID, Copy branch
-   name and Copy as prompt, measured on linear.app on 2026-10-20 at 2x, dark and light: a row of 28px circles 6px
-   apart over the Properties column, filled and ringed as Filter and Display are, with a 14px icon in --text-2 at rest
-   and under the mouse. It stays where it is while the issue scrolls, and Properties with it. desk's row ends in the
-   step, the one primary button. Where the issue is too narrow for its Properties column, the row moves above the
-   title and scrolls with it. */
-.issue > .issue-side { position: sticky; top: 32px; align-self: start; }
-.issue-acts { display: flex; justify-content: flex-end; gap: 6px; margin-bottom: 24px; }
-.issue-acts button, .chat-acts button { flex: none; }
-.issue-acts button:where(:not([data-ui])), .chat-acts button:where(:not([data-ui])) { box-shadow: 0 0 0 0.5px var(--ring-btn), var(--shadow-panel); }
-.issue-acts button:where(:not([data-ui])):hover, .chat-acts button:where(:not([data-ui])):hover { box-shadow: 0 0 0 0.5px var(--ring-btn-hover), var(--shadow-panel); }
-.issue-acts button.act { width: 28px; padding: 0; justify-content: center; }
-.issue-acts .act svg { width: 14px; height: 14px; }
-.prop.landed { height: auto; min-height: 32px; overflow-wrap: anywhere; }
-@container (max-width: 819px) {
-  .issue { row-gap: 16px; }
-  .issue > .issue-side { display: contents; }
-  .issue-acts { order: -1; margin: 0; }
-}
+.issue h1 { font: var(--weight-semibold) var(--font-size-2xl)/1.3 var(--font-title); margin: 0 0 16px; letter-spacing: -0.2px; }
+.chat-acts button { flex: none; }
+.chat-acts button:where(:not([data-ui])) { box-shadow: 0 0 0 0.5px var(--ring-btn), var(--shadow-panel); }
+.chat-acts button:where(:not([data-ui])):hover { box-shadow: 0 0 0 0.5px var(--ring-btn-hover), var(--shadow-panel); }
 
 .description { cursor: text; }
 .body { font-size: var(--font-size-lg); line-height: 24px; color: var(--text-2); letter-spacing: -0.1px; }
@@ -590,12 +564,8 @@ button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:h
 .body a, .you-bubble a { color: var(--text-link); text-decoration: none; text-decoration-thickness: 1px; text-underline-offset: 2px; transition: color var(--duration-state); }
 .body a:hover, .you-bubble a:hover { text-decoration: underline; }
 .body strong { color: var(--text-1); }
-/* The issue page's own parts (Plan, Result, Sub-issues) head like the description's ## sections. */
-.section-label { display: flex; align-items: center; gap: 8px; font-size: var(--font-size-xl); font-weight: var(--weight-semibold); color: var(--text-1); margin: 32px 0 8px; }
-.section-label .muted { font-size: var(--font-size-sm); font-weight: var(--weight-regular); }
 /* Words for a screen reader alone, as a step's state beside its label (issues/Progress.tsx). */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.section-label a.muted { color: var(--text-3); }
 /* A document under one of those headings (the plan, the result) has its own headings a step below
    it. The plan is a design doc whose title repeats the issue's, so its title is left out. */
 .sec-body > .body h2 { font-size: 16px; } .sec-body > .body h3 { font-size: var(--font-size-lg); }
@@ -615,33 +585,12 @@ button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:h
 .sec-toggle svg { fill: currentColor; transform: rotate(90deg); transition: transform var(--duration-state); }
 .sec.folded > .sec-head .sec-toggle svg { transform: none; }
 .sec.folded > .sec-body { display: none; }
-.props { font-size: var(--font-size-sm); }
-.props .label { font-size: var(--font-size-sm); font-weight: var(--weight-medium); color: var(--text-3); margin: 0 0 8px; }
-.props .label:not(:first-child) { margin-top: 24px; }
-.prop { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; margin: 0 -8px; border-radius: var(--radius-control); border: 0;
-        background: none; width: calc(100% + 16px); font: var(--weight-regular) var(--font-size-sm) var(--font); color: var(--text-1); cursor: pointer; }
-.prop:hover { background: var(--bg-raised); }
-.prop.static { cursor: default; } .prop.static:hover { background: none; }
-.prop .key { color: var(--text-3); min-width: 64px; }
-.prop a { color: var(--text-1); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.prop a:hover { color: var(--link); }
-.folder-pick span, .waiting-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hint { font-size: var(--font-size-xs); color: var(--text-3); margin: 0 0 8px; } .hint a { color: var(--text-2); }
 .sessions { list-style: none; padding: 0; margin: 0; }
 .sessions li { display: flex; align-items: center; gap: 8px; height: 32px; }
 .sessions .what { flex: 1; color: var(--text-2); }
-.live { font-size: var(--font-size-xs); color: var(--text-3); } .live.working { color: var(--text-running); } .live.idle { color: var(--text-done); }
 .trail { font-size: var(--font-size-xs); color: var(--text-3); margin-bottom: 8px; } .trail a { text-decoration: none; } .trail a:hover { color: var(--text-1); }
 
-.review { border: 1px solid var(--border-3); border-radius: var(--radius-card); padding: 14px 16px; background: var(--bg-raised); margin: 0 0 24px; }
-/* The steps Approve runs (IssueView, Lands), ticked as the description's checklist is; a step left out dims and is struck. */
-.review-lands { margin: 0 0 12px; font-size: var(--font-size-sm); }
-.review-lands-head { font-weight: var(--weight-medium); color: var(--text-3); margin-bottom: 4px; }
-.review-lands ul { list-style: none; margin: 0; padding-left: 4px; }
-.review-lands li label { display: flex; align-items: flex-start; gap: 8px; min-height: 24px; cursor: pointer; }
-.review-lands li input { flex: none; margin: 5px 0 0; accent-color: var(--accent); cursor: pointer; }
-.review-lands li code { margin-top: 2px; word-break: break-all; }
-.review-lands li.skip code { color: var(--text-3); text-decoration: line-through; }
 .review-details { margin: 0 0 12px; }
 .review-details summary { cursor: pointer; width: fit-content; font-size: var(--font-size-sm); font-weight: var(--weight-medium); color: var(--text-3); }
 .review-details summary:hover { color: var(--text-2); }
@@ -735,10 +684,6 @@ button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:h
    Linear's drops its Properties column (between an 817 and an 827px pane, measured), the properties move to a
    row of chips under the title: Linear's, 24px pills 6px apart, filled with the raised surface. */
 .ext-open { overflow: auto; min-width: 0; container-type: inline-size; }
-@container (max-width: 819px) {
-  .inbox-open .issue { grid-template-columns: minmax(0, 1fr); }
-  .inbox-open .props { display: none; }
-}
 .inbox-row .avatar.status > svg { width: 32px; height: 32px; }
 /* A thread's messages, as the card a chat opens on draws them (sessions/Came.tsx), mockup 5 of step 1.8 and mockup A of
    three on 3 Nov. */
@@ -755,12 +700,6 @@ button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:h
 /* The Inbox's pane ends where the corner's pills begin (sessions.css, .corner): a composer there sits clear above them. */
 .inbox-open .composer { margin-bottom: 30px; }
 /* The line offering desktop notifications (desk.js), above the rows, until Chrome has your answer. */
-
-@media (max-width: 900px) {
-  .issue { grid-template-columns: 1fr; gap: 24px; }
-  .issue > .issue-side { display: contents; }
-  .issue-acts { order: -1; margin: 0; }
-}
 
 /* the new issue panel, Linear's create modal as measured on linear.app on 2026-10-14 at 1436x862: 750px wide,
    centred, 112px from the top, 21px corners and a 13px edge; an 18px/600 title over a 15px description,
@@ -841,11 +780,8 @@ button.set-pick svg { color: var(--text-3); }
 /* A chat the Inbox opens on the right (inbox/InboxPage.tsx). The chat's own head goes: the top bar names it. */
 .chat-open .dock-head { display: none; }
 
-.prop .muted-icon { display: inline-flex; color: var(--text-3); }
 .composer-foot { display: flex; align-items: center; gap: 8px; }
 .composer-foot .spacer { flex: 1; }
-/* In an issue's Properties, Linear's pills again, key:value each, wrapping. */
-.prop.label-pick { height: auto; min-height: 32px; } .prop-labels { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0; }
 
 /* The compact threshold's field: a number in thousands of tokens, with its unit beside it ("entered number", the user, 10 Nov). */
 .set-input#compact_over { width: 72px; text-align: right; }
@@ -917,13 +853,3 @@ button.set-pick svg { color: var(--text-3); }
   .ext-bar-switch { display: flex; }
   .ext-field .set-input { width: 80px; }
 }
-
-
-/* An issue's screens: before beside after, each at a size to read; a lone one (new or removed) stands alone. */
-.screens { display: flex; flex-direction: column; gap: 20px; margin-bottom: 12px; }
-.screen-name { display: flex; align-items: center; gap: 8px; font-size: var(--font-size-sm); font-weight: var(--weight-medium); color: var(--text-2); text-transform: capitalize; margin-bottom: 6px; }
-.screen-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 12px; align-items: start; }
-.screen-shot { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: inherit; text-decoration: none; }
-.screen-label { font-size: var(--font-size-xs); color: var(--text-3); }
-.screen-shot img { display: block; max-width: 100%; max-height: 420px; width: auto; height: auto; object-fit: contain; object-position: top left; border: 1px solid var(--border-shot); border-radius: var(--radius-control); }
-.artifacts .screen-shot img { box-sizing: border-box; padding: 12px; }

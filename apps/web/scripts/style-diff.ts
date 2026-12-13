@@ -176,6 +176,20 @@ async function placeholders(): Promise<Record<string, string>> {
   if (parent) ids.parent = parent.slug;
   const plain = issues.find((i) => !i.session);
   if (plain) ids.plain = plain.slug;
+  const own = issues.filter((i) => !i.session);
+  const fresh = own.find((i) => i.state === "backlog");
+  if (fresh) ids.fresh = fresh.slug;
+  const kin = own.find((i) => issues.some((c) => c.parent === i.slug));
+  if (kin) ids.kin = kin.slug;
+  const waits = own.find((i) => i.state === "waiting");
+  if (waits) ids.waits = waits.slug;
+  for (const i of own.filter((i) => i.state === "running")) {
+    if ((await get(`/api/page/issue/${i.slug}`)).reviewing) { ids.review = i.slug; break; }
+  }
+  for (const i of issues.filter((i) => i.session && i.state === "done")) {
+    const page: { issue: { link?: string }; landed?: string } = await get(`/api/page/issue/${i.slug}`);
+    if (page.issue.link && page.landed) { ids.linked = i.slug; break; }
+  }
   const agents: { name: string }[] = await get("/api/agents");
   for (const a of agents) if (!ids.agent && (await get(`/api/page/agent/${a.name}`)).chats?.length) ids.agent = a.name;
   const known = new Set(issues.map((i) => i.slug));

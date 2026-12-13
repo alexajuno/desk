@@ -27,6 +27,7 @@
   --bar-title-size: 18px;
   --bar-title-weight: 600;
   --bar-title-spacing: 0;
+  --issue-title-spacing: 0;
   --live-replied: var(--state-done);
   --tag-mix: 18%;
   --tag-0: #5e6ad2; --tag-1: #26b5ce; --tag-2: #4cb782; --tag-3: #f2c94c;
@@ -205,7 +206,7 @@
 :root[data-palette=noel] .dock-title input.title { font-size: 18px; font-weight: 600; height: 32px; line-height: 32px; }
 :root[data-palette=noel] .reply :is(h1, h2, h3) { font-size: 18px; font-weight: 600; }
 :root[data-palette=noel] :is(.body h2, .doc h2) { font-weight: 600; }
-:root[data-palette=noel] :is(.issue h1, .issue textarea.title, .doc h1) { font-weight: 600; letter-spacing: 0; }
+:root[data-palette=noel] :is(.issue h1, .doc h1) { font-weight: 600; letter-spacing: 0; }
 
 /* Chat text in 14px Nunito at 500 */
 :where(:root[data-palette=noel]) :is(.reply, .you-bubble, .composer-input) { font-weight: 500; }

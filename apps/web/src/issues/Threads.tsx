@@ -5,7 +5,8 @@ import { BELL, BELL_OFF, prGlyph } from "../ui/icons";
 import { toast } from "../ui/toast";
 import { IconButton } from "../ui/IconButton";
 import * as stylex from "@stylexjs/stylex";
-import { color } from "../ui/tokens.stylex";
+import { sx } from "../ui/sx";
+import { color, radius, space, type } from "../ui/tokens.stylex";
 
 interface FollowedThread {
   id: string;
@@ -44,33 +45,126 @@ export const Threads = observer(function Threads({ slug }: { slug: string }) {
   const groups = GROUPS.map((g) => ({ ...g, rows: list.filter((t) => t.group === g.key) })).filter((g) => g.rows.length);
   if (!groups.length) return null;
   return (
-    <section className="sec details-threads">
-      <div className="section-label">Threads</div>
-      {groups.map((g) => (
-        <div className="thread-group" key={g.key}>
-          <div className="thread-group-head"><span>{g.rows.length === 1 ? g.one : g.many}</span><span className="thread-group-count">{g.rows.length}</span></div>
-          {g.rows.map((t) => (
-            <div className="thread" key={t.id}>
-              <span className="thread-glyph" title={t.source === "jira" ? t.type : t.status}>
-                {t.source === "jira"
-                  ? t.typeIcon && <img src={t.typeIcon} width="16" height="16" alt="" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
-                  : prGlyph(t.state)}
-              </span>
-              <a className="thread-title" href={t.url} target="_blank" rel="noreferrer">{t.title || t.name}</a>
-              {t.source === "jira" && t.status && <span className="lozenge" data-category={t.category}>{t.status}</span>}
-              <span className="thread-ref">{refOf(t.name)}</span>
-              <IconButton className="thread-bell" xstyle={!t.on && styles.muted} type="button" aria-pressed={t.on} label={`Subscribed to ${t.name}`}
-                title={t.on ? "Subscribed: new messages wake this chat. Click to mute." : `Muted${t.waiting ? `: ${t.waiting} waiting` : ""}. Click to subscribe.`}
-                onClick={() => void change(t, !t.on)}
-                icon={<>{t.on ? BELL : BELL_OFF}{!t.on && t.waiting > 0 && <span className="thread-count">{t.waiting}</span>}</>} />
-            </div>
-          ))}
+    <section {...sx("sec", s.threads)}>
+      <div {...stylex.props(s.label)}>Threads</div>
+      {groups.map((g, n) => (
+        <div {...stylex.props(n > 0 && s.groupNext)} key={g.key}>
+          <div {...stylex.props(s.groupHead)}><span>{g.rows.length === 1 ? g.one : g.many}</span><span {...stylex.props(s.groupCount)}>{g.rows.length}</span></div>
+          {g.rows.map((t) => {
+            const lozenge = Boolean(t.source === "jira" && t.status);
+            return (
+              <div {...stylex.props(s.thread)} key={t.id}>
+                <span {...stylex.props(s.glyph)} title={t.source === "jira" ? t.type : t.status}>
+                  {t.source === "jira"
+                    ? t.typeIcon && <img src={t.typeIcon} width="16" height="16" alt="" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
+                    : prGlyph(t.state)}
+                </span>
+                <a {...stylex.props(s.title)} href={t.url} target="_blank" rel="noreferrer">{t.title || t.name}</a>
+                {lozenge && <span {...stylex.props(s.lozenge, t.category === "indeterminate" && s.lozengeDoing, t.category === "done" && s.lozengeDone)} data-category={t.category}>{t.status}</span>}
+                <span {...stylex.props(s.ref, lozenge && s.refAfter)}>{refOf(t.name)}</span>
+                <IconButton xstyle={[s.bell, !t.on && s.muted]} type="button" aria-pressed={t.on} label={`Subscribed to ${t.name}`}
+                  title={t.on ? "Subscribed: new messages wake this chat. Click to mute." : `Muted${t.waiting ? `: ${t.waiting} waiting` : ""}. Click to subscribe.`}
+                  onClick={() => void change(t, !t.on)}
+                  icon={<>{t.on ? BELL : BELL_OFF}{!t.on && t.waiting > 0 && <span {...stylex.props(s.count)}>{t.waiting}</span>}</>} />
+              </div>
+            );
+          })}
         </div>
       ))}
     </section>
   );
 });
 
-const styles = stylex.create({
+const s = stylex.create({
+  threads: { maxWidth: 560 },
+  label: {
+    display: "flex",
+    alignItems: "center",
+    gap: space["--space-8"],
+    marginTop: 32,
+    marginInline: 0,
+    marginBottom: space["--space-8"],
+    fontSize: type["--font-size-xl"],
+    fontWeight: type["--weight-semibold"],
+    color: color["--text-1"],
+  },
+  groupNext: { marginTop: space["--space-12"] },
+  groupHead: {
+    display: "flex",
+    alignItems: "center",
+    gap: space["--space-8"],
+    height: 36,
+    paddingBlock: 0,
+    paddingLeft: space["--space-12"],
+    paddingRight: space["--space-8"],
+    borderRadius: 7,
+    backgroundColor: color["--bg-raised"],
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-sm"],
+    fontWeight: type["--weight-medium"],
+    lineHeight: "normal",
+    color: color["--text-2"],
+  },
+  groupCount: { fontWeight: type["--weight-regular"], color: color["--text-3"] },
+  thread: {
+    display: "flex",
+    alignItems: "center",
+    gap: space["--space-8"],
+    height: 36,
+    paddingBlock: 0,
+    paddingLeft: space["--space-8"],
+    paddingRight: space["--space-4"],
+    borderRadius: 7,
+    backgroundColor: { default: null, ":hover": color["--bg-hover"] },
+  },
+  glyph: { flex: "none", display: "grid", placeItems: "center", width: 16, height: 16 },
+  title: {
+    flex: "0 1 auto",
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-sm"],
+    fontWeight: type["--weight-medium"],
+    lineHeight: "normal",
+    color: color["--link"],
+    textDecorationLine: { default: "none", ":hover": "underline" },
+  },
+  lozenge: {
+    flex: "none",
+    marginLeft: "auto",
+    paddingBlock: space["--space-2"],
+    paddingInline: space["--space-4"],
+    borderRadius: radius["--radius-mark"],
+    fontFamily: type["--font"],
+    fontSize: 12,
+    fontWeight: 400,
+    lineHeight: "16px",
+    whiteSpace: "nowrap",
+    backgroundColor: color["--jira-todo-bg"],
+    color: color["--jira-todo-text"],
+  },
+  lozengeDoing: { backgroundColor: color["--jira-progress-bg"], color: color["--jira-progress-text"] },
+  lozengeDone: { backgroundColor: color["--jira-done-bg"], color: color["--jira-done-text"] },
+  ref: { flex: "none", marginLeft: "auto", width: 112, fontSize: type["--font-size-xs"], color: color["--text-3"], whiteSpace: "nowrap" },
+  refAfter: { marginLeft: 0 },
+  bell: { position: "relative" },
   muted: { color: { default: color["--text-4"], ":hover:not(:disabled)": color["--text-1"] } },
+  count: {
+    position: "absolute",
+    top: 1,
+    left: 16,
+    minWidth: 14,
+    height: 14,
+    paddingBlock: 0,
+    paddingInline: space["--space-4"],
+    borderRadius: 7,
+    backgroundColor: color["--accent"],
+    fontFamily: type["--font"],
+    fontSize: 10,
+    fontWeight: type["--weight-semibold"],
+    lineHeight: "14px",
+    color: color["--on-accent"],
+  },
 });
