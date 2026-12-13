@@ -36,11 +36,18 @@ export const ToastHost = observer(function ToastHost() {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const r = el.getBoundingClientRect();
-    for (const box of document.querySelectorAll(".composer")) {
-      const b = box.getBoundingClientRect();
-      if (b.left < r.right && r.left < b.right && b.top < r.bottom && r.top < b.bottom) el.style.bottom = `${innerHeight - b.top + 8}px`;
-    }
+    const place = () => {
+      el.style.bottom = "";
+      const r = el.getBoundingClientRect();
+      for (const box of document.querySelectorAll(".composer")) {
+        const b = box.getBoundingClientRect();
+        if (b.left < r.right && r.left < b.right && b.top < r.bottom && r.top < b.bottom) el.style.bottom = `${innerHeight - b.top + 8}px`;
+      }
+    };
+    place();
+    const drawn = new MutationObserver(place);
+    drawn.observe(document.body, { childList: true, subtree: true });
+    return () => drawn.disconnect();
   }, [t]);
   useEffect(() => {
     if (!t) return;
