@@ -7,6 +7,7 @@ import { cloneElement, useEffect } from "react";
 import { useParams } from "react-router";
 import { usePage } from "../api/page";
 import { Go } from "../app/nav";
+import { Pill } from "../ui/Chip";
 import { GLYPH, Ring } from "../ui/icons";
 import { Bar, BarTitle, Page, Scroll } from "../ui/Page";
 import { sx } from "../ui/sx";
@@ -45,7 +46,7 @@ const Agent = observer(function Agent({ name }: { name: string }) {
               <Go key={c.session} className="item project-row" to={`/sessions/${c.session}`}>
                 <Ring />
                 <span className="title">{c.title}</span>
-                {c.working && <span className="pill">Working</span>}
+                {c.working && <Pill>Working</Pill>}
                 {c.unread && <span className="unread" aria-label="Unread" />}
                 <span className="spacer" />
                 <span className="date">{c.moved_short}</span>

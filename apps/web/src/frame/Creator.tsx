@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
 import { draftLabelMenu, hue } from "../issues/labels";
+import { LabelDot } from "../ui/Chip";
 import { folderMenu, parentPicker, valueMenu, waitingMenu } from "../issues/menus";
 import { nameOf, type Field } from "../lib/desk";
 import { keyOf } from "../lib/keys";
@@ -148,7 +149,7 @@ function Creator({ preset }: { preset: CreatorPreset }) {
           {chip("state", "Change status", <>{fieldIcon("state", draft.state)}<span>{nameOf("state", draft.state)}</span></>)}
           {chip("priority", "Change priority", <>{fieldIcon("priority", draft.priority)}<span>{unset.priority ? "Priority" : nameOf("priority", draft.priority)}</span></>, unset.priority)}
           {draft.state === "waiting" && chip("waiting", "Who or what it waits on", <>{GLYPH.clock}<span>{draft.waiting_on || "Waiting on"}</span></>, !draft.waiting_on)}
-          {labels.map(([k, v]) => chip("labels", "Change labels", <><span className={`label-dot ${hue(`${k}:${v}`)}`} /><span>{k}:{v}</span></>, false, k))}
+          {labels.map(([k, v]) => chip("labels", "Change labels", <><LabelDot hue={hue(`${k}:${v}`)} /><span>{k}:{v}</span></>, false, k))}
           {!labels.length && chip("labels", "Add labels", <>{GLYPH.label}<span>Labels</span></>, true)}
           {chip("due", "Set due date", <>{GLYPH.calendar}<span>{draft.due ? dayLabel(draft.due) : "Due date"}</span></>, !draft.due)}
           {chip("folder", "Pick the folder the issue's session starts in; ~ until you pick one", <>{GLYPH.folder}<span>{draft.folder || "Folder"}</span></>, !draft.folder)}

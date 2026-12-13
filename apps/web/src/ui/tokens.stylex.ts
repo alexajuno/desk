@@ -123,6 +123,23 @@ export const color = stylex.defineVars({
   "--skill-text": "var(--link)",
   "--bar-edge": "var(--border-1)",
   "--live-replied": "var(--accent)",
+  "--label-chip-bg-0": "transparent",
+  "--label-chip-bg-1": "transparent",
+  "--label-chip-bg-2": "transparent",
+  "--label-chip-bg-3": "transparent",
+  "--label-chip-bg-4": "transparent",
+  "--label-chip-bg-5": "transparent",
+  "--label-chip-bg-6": "transparent",
+  "--label-chip-bg-7": "transparent",
+  "--label-chip-text-0": "var(--text-2)",
+  "--label-chip-text-1": "var(--text-2)",
+  "--label-chip-text-2": "var(--text-2)",
+  "--label-chip-text-3": "var(--text-2)",
+  "--label-chip-text-4": "var(--text-2)",
+  "--label-chip-text-5": "var(--text-2)",
+  "--label-chip-text-6": "var(--text-2)",
+  "--label-chip-text-7": "var(--text-2)",
+  "--label-chip-hover": "var(--text-1)",
   "--code-bg": "var(--bg-active)", /* inline code's fill, the same in the chat and the composer */
     "--label-0": "#5e6ad2",
   "--label-1": "#26b5ce",
@@ -159,6 +176,7 @@ export const shadow = stylex.defineVars({
   "--live-glow-working": "none",
   "--live-glow-asks": "none",
   "--live-glow-replied": "none",
+  "--chip-ring": "inset 0 0 0 0.5px var(--border-3)",
 });
 
 export const type = stylex.defineVars({
@@ -224,4 +242,11 @@ export const part = stylex.defineVars({
   "--bar-title-size": "var(--font-size-sm)",
   "--bar-title-weight": "var(--weight-medium)",
   "--bar-title-spacing": "normal",
+  "--label-chip-height": "22px",
+  "--label-chip-padding": "0 8px 0 7px",
+  "--label-chip-radius": "var(--radius-pill)",
+  "--label-chip-weight": "initial",
+  "--label-dot-display": "inline",
+  "--due-chip-row-height": "22px",
+  "--due-chip-row-padding": "0 8px 0 6px",
 });

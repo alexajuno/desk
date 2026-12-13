@@ -5,6 +5,7 @@ import { PRIORITIES, STATES } from "../lib/desk";
 import { look } from "../settings/choices";
 import { Button } from "../ui/Button";
 import { CodeBlock } from "../ui/CodeBlock";
+import { DueChip, LabelChip, LabelDot, Pill, type Hue } from "../ui/Chip";
 import { IconButton } from "../ui/IconButton";
 import { Toggle } from "../ui/Toggle";
 import { LiveDot, SessionDots } from "../ui/LiveDot";
@@ -130,6 +131,20 @@ export const DesignPage = observer(function DesignPage() {
               <Asset name="SessionDots 3"><SessionDots dots={[{ key: "a", state: "asks", hang: 0 }, { key: "b", state: "replied", hang: 1 }, { key: "c", state: "working", hang: 0 }]} /></Asset>
             </div>
           </Section>
+          <Section title="Chips">
+            <div {...stylex.props(s.row)}>
+              {HUES.map((h) => <Asset key={h} name={`LabelChip ${h}`}><LabelChip hue={h}>{`hue:${h}`}</LabelChip></Asset>)}
+            </div>
+            <div {...stylex.props(s.row)}>
+              {HUES.map((h) => <Asset key={h} name={`LabelDot ${h}`}><LabelDot hue={h} /></Asset>)}
+            </div>
+            <div {...stylex.props(s.row)}>
+              <Asset name="Pill"><Pill>3 open</Pill></Asset>
+              {(["row", "chips", "prop"] as const).map((at) => <Asset key={at} name={`DueChip ${at}`}><DueChip due={dayAfter(30)} closed={false} at={at} /></Asset>)}
+              <Asset name="DueChip soon"><DueChip due={dayAfter(3)} closed={false} at="row" /></Asset>
+              <Asset name="DueChip late"><DueChip due={dayAfter(-1)} closed={false} at="row" /></Asset>
+            </div>
+          </Section>
           <Section title="Switch">
             <div {...stylex.props(s.row)}>
               <Asset name="off"><Toggle /></Asset>
@@ -159,6 +174,13 @@ export const DesignPage = observer(function DesignPage() {
 function ToggleDemo() {
   const [mode, setMode] = useState<"code" | "chat">("code");
   return <Toggle options={[{ value: "code", label: "Code", icon: GLYPH.code }, { value: "chat", label: "Chat", icon: GLYPH.chatLine }]} value={mode} onChange={setMode} />;
+}
+
+const HUES: Hue[] = [0, 1, 2, 3, 4, 5, 6, 7];
+
+function dayAfter(days: number) {
+  const d = new Date(Date.now() + days * 86_400_000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 function Toggle({ on: start = false, small, label }: { on?: boolean; small?: boolean; label?: string }) {

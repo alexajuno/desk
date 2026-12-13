@@ -208,20 +208,21 @@
 :where(:root[data-palette=jetbrains]) .item { height: 28px; border-radius: 4px; }
 :where(:root[data-palette=jetbrains]) .group { height: 28px; border-radius: 6px; }
 
-:where(:root[data-palette=jetbrains]) .label-chip { height: 18px; padding: 0 6px; border-radius: 4px; box-shadow: none;
-                                                     font-size: var(--font-size-xs); }
-:where(:root[data-palette=jetbrains]) .label-dot { display: none; }
-:root[data-palette=jetbrains] .label-chip:has(> .hue-0) { background: color-mix(in srgb, var(--badge-0), transparent); color: var(--badge-0-text); }
-:root[data-palette=jetbrains] .label-chip:has(> .hue-1) { background: color-mix(in srgb, var(--badge-1), transparent); color: var(--badge-1-text); }
-:root[data-palette=jetbrains] .label-chip:has(> .hue-2) { background: color-mix(in srgb, var(--badge-2), transparent); color: var(--badge-2-text); }
-:root[data-palette=jetbrains] .label-chip:has(> .hue-3) { background: color-mix(in srgb, var(--badge-3), transparent); color: var(--badge-3-text); }
-:root[data-palette=jetbrains] .label-chip:has(> .hue-4) { background: color-mix(in srgb, var(--badge-4), transparent); color: var(--badge-4-text); }
-:root[data-palette=jetbrains] .label-chip:has(> .hue-5) { background: color-mix(in srgb, var(--badge-5), transparent); color: var(--badge-5-text); }
-:root[data-palette=jetbrains] .label-chip:has(> .hue-6) { background: color-mix(in srgb, var(--badge-6), transparent); color: var(--badge-6-text); }
-:root[data-palette=jetbrains] .label-chip:has(> .hue-7) { background: color-mix(in srgb, var(--badge-7), transparent); color: var(--badge-7-text); }
+:root[data-palette=jetbrains] {
+  --label-chip-height: 18px; --label-chip-padding: 0 6px; --label-chip-radius: 4px; --chip-ring: none; --label-dot-display: none;
+  --label-chip-bg-0: color-mix(in srgb, var(--badge-0), transparent); --label-chip-text-0: var(--badge-0-text);
+  --label-chip-bg-1: color-mix(in srgb, var(--badge-1), transparent); --label-chip-text-1: var(--badge-1-text);
+  --label-chip-bg-2: color-mix(in srgb, var(--badge-2), transparent); --label-chip-text-2: var(--badge-2-text);
+  --label-chip-bg-3: color-mix(in srgb, var(--badge-3), transparent); --label-chip-text-3: var(--badge-3-text);
+  --label-chip-bg-4: color-mix(in srgb, var(--badge-4), transparent); --label-chip-text-4: var(--badge-4-text);
+  --label-chip-bg-5: color-mix(in srgb, var(--badge-5), transparent); --label-chip-text-5: var(--badge-5-text);
+  --label-chip-bg-6: color-mix(in srgb, var(--badge-6), transparent); --label-chip-text-6: var(--badge-6-text);
+  --label-chip-bg-7: color-mix(in srgb, var(--badge-7), transparent); --label-chip-text-7: var(--badge-7-text);
+  --label-chip-hover: initial;
+}
 
 /* A row’s due date and what it waits on as words, the wait in Waiting’s colour */
-:where(:root[data-palette=jetbrains]) .item .due-chip { height: auto; padding: 0; box-shadow: none; }
+:root[data-palette=jetbrains] { --due-chip-row-height: auto; --due-chip-row-padding: 0; }
 :where(:root[data-palette=jetbrains]) .item :is(.waiting-on, .waiting-for) { color: var(--state-waiting); }
 
 /* Your message: a card across the column, one layer up, as the IDE's AI chat draws a prompt */

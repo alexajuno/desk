@@ -21,8 +21,8 @@ import { copyId, copyUrl, setField, setFolder } from "./actions";
 import { openSession } from "../sessions/Dock";
 import { fieldMenu, folderMenu, waitingMenu } from "./menus";
 import { datePicker } from "../ui/datepicker";
-import { DueChip } from "./Tree";
 import { hue, labelMenu } from "./labels";
+import { DueChip, LabelChip, LabelDot, Pill } from "../ui/Chip";
 import { painted } from "./painted";
 import { Tree } from "./Tree";
 import { Description } from "../editor/Description";
@@ -179,7 +179,7 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
           {data.kids.length > 0 && (
             <section className="sec" data-sec="sub-issues">
               <div className="section-label sec-head"><Fold />Sub-issues
-                {data.progress[1] > 0 && <span className="pill">{`${data.progress[0]}/${data.progress[1]} done`}</span>}
+                {data.progress[1] > 0 && <Pill>{`${data.progress[0]}/${data.progress[1]} done`}</Pill>}
               </div>
               <div className="sec-body"><Tree items={data.kids} /></div>
             </section>
@@ -228,7 +228,7 @@ export function Screens({ slug, screens }: { slug: string; screens: Screen[] }) 
     <div className="screens">
       {screens.map((s) => (
         <div className="screen" key={s.key}>
-          <div className="screen-name">{s.key.replace(/-/g, " ")}{!s.before && <span className="pill">new</span>}{!s.after && <span className="pill">removed</span>}</div>
+          <div className="screen-name">{s.key.replace(/-/g, " ")}{!s.before && <Pill>new</Pill>}{!s.after && <Pill>removed</Pill>}</div>
           <div className="screen-pair">
             {s.before && shot(s.before, "Before", s.key)}
             {s.after && shot(s.after, "After", s.key)}
@@ -352,7 +352,7 @@ const Chips = observer(function Chips({ p }: { p: IssueRow }) {
       {Object.entries(p.labels ?? {}).map(([k, v]) => (
         <button key={k} className="field-chip label-pick" type="button" data-slug={p.slug} title="Change labels"
           onClick={(e) => { if (!toggled(e.currentTarget)) labelMenu([p.slug], { anchor: e.currentTarget }); }}>
-          <span className={`label-dot ${hue(`${k}:${v}`)}`} />
+          <LabelDot hue={hue(`${k}:${v}`)} />
           <span>{k}:{v}</span>
         </button>
       ))}
@@ -366,7 +366,7 @@ const Chips = observer(function Chips({ p }: { p: IssueRow }) {
       {p.due && (
         <button className="field-chip due-pick" type="button" data-slug={p.slug} title="Change due date  Shift D"
           onClick={(e) => { if (!toggled(e.currentTarget)) datePicker({ anchor: e.currentTarget, title: "Due date", current: p.due, kinds: ["day"], set: (t) => setField(p.slug, "due", t ?? "") }); }}>
-          <DueChip due={p.due} closed={["done", "dropped"].includes(p.state)} />
+          <DueChip due={p.due} closed={["done", "dropped"].includes(p.state)} at="chips" />
         </button>
       )}
       <button className={`field-chip folder-pick${p.folder ? "" : " unset"}`} type="button" data-slug={p.slug} data-value={p.folder ?? ""} title="Pick the folder the issue's session starts in; ~ until you pick one"
@@ -410,13 +410,13 @@ function Properties({ data, p }: { data: IssuePageData; p: IssueRow }) {
         onClick={(e) => { if (!toggled(e.currentTarget)) labelMenu([p.slug], { anchor: e.currentTarget }); }}>
         {Object.keys(p.labels ?? {}).length
           ? <span className="prop-labels">{Object.entries(p.labels ?? {}).map(([k, v]) => (
-              <span key={k} className="label-chip"><span className={`label-dot ${hue(`${k}:${v}`)}`} /><span>{k}:{v}</span></span>))}</span>
+              <LabelChip key={k} hue={hue(`${k}:${v}`)}>{k}:{v}</LabelChip>))}</span>
           : <><span className="muted-icon">{GLYPH.label}</span><span className="muted">Add labels</span></>}
       </button>
       <div className="label">Due date</div>
       <button className="prop due-pick" type="button" data-slug={p.slug} title="Set due date  Shift D"
         onClick={(e) => { if (!toggled(e.currentTarget)) datePicker({ anchor: e.currentTarget, title: "Due date", current: p.due, kinds: ["day"], set: (t) => setField(p.slug, "due", t ?? "") }); }}>
-        {p.due ? <DueChip due={p.due} closed={["done", "dropped"].includes(p.state)} /> : <><span className="muted-icon">{GLYPH.calendar}</span><span className="muted">Set due date</span></>}
+        {p.due ? <DueChip due={p.due} closed={["done", "dropped"].includes(p.state)} at="prop" /> : <><span className="muted-icon">{GLYPH.calendar}</span><span className="muted">Set due date</span></>}
       </button>
       <div className="label">Works in</div>
       <button className="prop folder-pick" type="button" data-slug={p.slug} data-value={p.folder ?? ""} title="Pick the folder the issue's session starts in; ~ until you pick one"

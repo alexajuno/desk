@@ -1,6 +1,7 @@
 // An issue's labels (the server's labels.ts), tags until 17 Nov: their colours and their menu, Linear's label picker,
 // as a chat's labels have it (sessions/labels.ts).
 import { issues } from "../store/issues";
+import type { Hue } from "../ui/Chip";
 import { GLYPH } from "../ui/icons";
 import { openMenu, type MenuItem, type MenuOptions } from "../ui/menu";
 import { toast } from "../ui/toast";
@@ -8,13 +9,13 @@ import { setField, setFields } from "./actions";
 
 const text = ([k, v]: [string, string]) => `${k}:${v}`;
 
-// A label's colour, one of Linear's 8 label colours (desk.css, .label-dot), picked by its text, so that a label is the
+// A label's colour, one of Linear's 8 label colours (ui/Chip.tsx, LabelDot), picked by its text, so that a label is the
 // same colour on every row and page. desk keeps no colour of its own for a label.
 const HUES = 8;
-export function hue(label: string): string {
+export function hue(label: string): Hue {
   let h = 0;
   for (const c of label) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return `hue-${h % HUES}`;
+  return (h % HUES) as Hue;
 }
 
 // key:value as typed, or null.

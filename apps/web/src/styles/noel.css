@@ -195,7 +195,7 @@
 :where(:root[data-palette=noel]) .group { height: 30px; margin-top: 6px; border-radius: 10px; background: var(--bg-hover); }
 :where(:root[data-palette=noel]) .item .icon { border-radius: 8px; }
 :where(:root[data-palette=noel]) .item :is(.waiting-on, .waiting-for) { color: var(--state-waiting); }
-:where(:root[data-palette=noel]) .item .due-chip { height: auto; padding: 0; box-shadow: none; }
+:root[data-palette=noel] { --due-chip-row-height: auto; --due-chip-row-padding: 0; }
 
 /* Titles in Fraunces 600: the page's and the chat's at 18px, an issue's at 28px (--font-size-2xl) */
 :root[data-palette=noel] .bar :is(.inbox-name, .ext-bar-name, .inbox-crumb),
@@ -225,16 +225,19 @@
 :where(:root[data-palette=noel]) :is(.land-card, .ask, .ext-tile, .ext-card) { border-radius: 14px; }
 
 /* Labels: soft round tags, a tint of each hue with its own deep word, no dot */
-:where(:root[data-palette=noel]) .label-chip { height: 20px; padding: 0 10px; border-radius: 9999px; box-shadow: none; font-size: var(--font-size-xs); font-weight: 600; }
-:where(:root[data-palette=noel]) .label-dot { display: none; }
-:root[data-palette=noel] .label-chip:has(> .hue-0) { background: color-mix(in srgb, var(--tag-0) var(--tag-mix), var(--bg-panel)); color: var(--tag-text-0); }
-:root[data-palette=noel] .label-chip:has(> .hue-1) { background: color-mix(in srgb, var(--tag-1) var(--tag-mix), var(--bg-panel)); color: var(--tag-text-1); }
-:root[data-palette=noel] .label-chip:has(> .hue-2) { background: color-mix(in srgb, var(--tag-2) var(--tag-mix), var(--bg-panel)); color: var(--tag-text-2); }
-:root[data-palette=noel] .label-chip:has(> .hue-3) { background: color-mix(in srgb, var(--tag-3) var(--tag-mix), var(--bg-panel)); color: var(--tag-text-3); }
-:root[data-palette=noel] .label-chip:has(> .hue-4) { background: color-mix(in srgb, var(--tag-4) var(--tag-mix), var(--bg-panel)); color: var(--tag-text-4); }
-:root[data-palette=noel] .label-chip:has(> .hue-5) { background: color-mix(in srgb, var(--tag-5) var(--tag-mix), var(--bg-panel)); color: var(--tag-text-5); }
-:root[data-palette=noel] .label-chip:has(> .hue-6) { background: color-mix(in srgb, var(--tag-6) var(--tag-mix), var(--bg-panel)); color: var(--tag-text-6); }
-:root[data-palette=noel] .label-chip:has(> .hue-7) { background: color-mix(in srgb, var(--tag-7) var(--tag-mix), var(--bg-panel)); color: var(--tag-text-7); }
+:root[data-palette=noel] {
+  --label-chip-height: 20px; --label-chip-padding: 0 10px; --label-chip-radius: 9999px; --label-chip-weight: 600; --chip-ring: none;
+  --label-dot-display: none;
+  --label-chip-bg-0: color-mix(in srgb, var(--tag-0) var(--tag-mix), var(--bg-panel)); --label-chip-text-0: var(--tag-text-0);
+  --label-chip-bg-1: color-mix(in srgb, var(--tag-1) var(--tag-mix), var(--bg-panel)); --label-chip-text-1: var(--tag-text-1);
+  --label-chip-bg-2: color-mix(in srgb, var(--tag-2) var(--tag-mix), var(--bg-panel)); --label-chip-text-2: var(--tag-text-2);
+  --label-chip-bg-3: color-mix(in srgb, var(--tag-3) var(--tag-mix), var(--bg-panel)); --label-chip-text-3: var(--tag-text-3);
+  --label-chip-bg-4: color-mix(in srgb, var(--tag-4) var(--tag-mix), var(--bg-panel)); --label-chip-text-4: var(--tag-text-4);
+  --label-chip-bg-5: color-mix(in srgb, var(--tag-5) var(--tag-mix), var(--bg-panel)); --label-chip-text-5: var(--tag-text-5);
+  --label-chip-bg-6: color-mix(in srgb, var(--tag-6) var(--tag-mix), var(--bg-panel)); --label-chip-text-6: var(--tag-text-6);
+  --label-chip-bg-7: color-mix(in srgb, var(--tag-7) var(--tag-mix), var(--bg-panel)); --label-chip-text-7: var(--tag-text-7);
+  --label-chip-hover: initial;
+}
 
 /* The window's bar: its items quiet, the Sessions dots baubles on a wire */
 :where(:root[data-palette=noel]) .status-bar .status-item { border-color: transparent; }

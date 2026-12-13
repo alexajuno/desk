@@ -2,12 +2,15 @@
 // status menus; right-click opens its actions; the mouse or J and K put it in focus, as in Linear. A row in a list is
 // selected with X, Shift-click or the checkbox its left edge shows under the mouse (selection.tsx); a selected row's
 // right-click acts on the whole selection.
+import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import type { ReactNode } from "react";
 import { Go } from "../app/nav";
 import { CLOSED, type IssueRow, type TreeRow } from "../lib/desk";
-import { GLYPH, PrioIcon, StateIcon } from "../ui/icons";
-import { label, period } from "../lib/periods";
+import { DueChip, LabelChip, Pill } from "../ui/Chip";
+import { PrioIcon, StateIcon } from "../ui/icons";
+import { media } from "../ui/media.stylex";
+import { space } from "../ui/tokens.stylex";
 import { toggled } from "../ui/menu";
 import { ui } from "../store/ui";
 import { painted } from "./painted";
@@ -52,18 +55,6 @@ export const Row = observer(function Row({ issue, context = false, here = null, 
   );
 });
 
-// Linear's due date on a row: a calendar icon "red when the issue is due today or overdue, orange when due within a week,
-// and gray otherwise" (linear.app/docs/issue-property#due-dates), and on hover how many days are left or have passed.
-export function DueChip({ due, closed }: { due: string; closed: boolean }) {
-  const d = period(due)?.start;
-  if (!d) return null;
-  const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const days = Math.round((d.getTime() - today.getTime()) / 86_400_000);
-  const tone = closed ? "" : days <= 0 ? " late" : days <= 7 ? " soon" : "";
-  const tip = days === 0 ? "Due today" : days > 0 ? `Due in ${days} day${days === 1 ? "" : "s"}` : `${-days} day${days === -1 ? "" : "s"} overdue`;
-  return <span className={`due-chip${tone}`} title={`Due ${label(due)}: ${tip}`}>{GLYPH.calendar}<span>{label(due)}</span></span>;
-}
-
 // Linear's labels on a row: a pill each, a coloured dot (labels.ts, hue) and the value, project:desk showing as desk with
 // its key in the tooltip, so that issues tell apart at a glance ("tags are necessary on issue display, allowing me to
 // quickly separate issues to each other", the user, 17 Nov). A click opens the label menu, as Linear's does.
@@ -71,15 +62,15 @@ export function LabelChips({ slug, labels }: { slug: string; labels: Record<stri
   const all = Object.entries(labels);
   if (!all.length) return null;
   return (
-    <span className="row-labels">
+    <span {...stylex.props(s.rowLabels)}>
       {all.map(([k, v]) => (
-        <span key={k} className="label-chip" title={`${k}:${v}`}
+        <LabelChip key={k} hue={hue(`${k}:${v}`)} title={`${k}:${v}`}
           onClick={(e) => {
             e.preventDefault(); // the row is a link
             if (!toggled(e.currentTarget)) labelMenu([slug], { anchor: e.currentTarget });
           }}>
-          <span className={`label-dot ${hue(`${k}:${v}`)}`} /><span>{v}</span>
-        </span>
+          {v}
+        </LabelChip>
       ))}
     </span>
   );
@@ -91,8 +82,8 @@ export function Tree({ items, context = [], here = null }: { items: (TreeRow & {
       {items.map((p) => (
         <li key={p.slug}>
           <Row issue={p} context={p.context || context.includes(p.slug)} here={here}>
-            {p.open > 0 && <span className="pill">{`${p.open} open`}</span>}
-            {p.due && <DueChip due={p.due} closed={CLOSED.includes(p.state)} />}
+            {p.open > 0 && <Pill>{`${p.open} open`}</Pill>}
+            {p.due && <DueChip due={p.due} closed={CLOSED.includes(p.state)} at="row" />}
             <span className="spacer" /><LabelChips slug={p.slug} labels={p.labels} /><span className="date">{p.created_short}</span>
           </Row>
           {p.kids.length > 0 && <Tree items={p.kids} context={context} here={here} />}
@@ -101,5 +92,9 @@ export function Tree({ items, context = [], here = null }: { items: (TreeRow & {
     </ul>
   );
 }
+
+const s = stylex.create({
+  rowLabels: { display: { default: "inline-flex", [media.phone]: "none" }, gap: space["--space-6"], flex: "none" },
+});
 
 export const isOpen = (state: string) => !CLOSED.includes(state as never);

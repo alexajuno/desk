@@ -72,8 +72,8 @@
     "controls": 3
   },
   "styles/desk.css": {
-    "rules": 677,
-    "values": 26
+    "rules": 656,
+    "values": 24
   },
   "styles/dock.css": {
     "rules": 568,
@@ -87,12 +87,12 @@
     "rules": 2
   },
   "styles/jetbrains.css": {
-    "rules": 29,
-    "values": 15
+    "rules": 18,
+    "values": 14
   },
   "styles/noel.css": {
-    "rules": 68,
-    "values": 25
+    "rules": 57,
+    "values": 23
   },
   "styles/phone.css": {
     "rules": 29

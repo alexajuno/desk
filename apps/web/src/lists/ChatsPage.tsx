@@ -13,7 +13,7 @@ import { newSession } from "../sessions/Dock";
 import { deleteChat, pinChat, renameChat } from "../sessions/live";
 import { frame, type ChatRow } from "../store/frame";
 import { issues } from "../store/issues";
-import { DueChip } from "../issues/Tree";
+import { DueChip } from "../ui/Chip";
 import { fieldMenu } from "../issues/menus";
 import { GLYPH, PrioIcon, Ring, StateIcon, TRIANGLE } from "../ui/icons";
 import { openMenu, toggled, type MenuOptions } from "../ui/menu";
@@ -108,7 +108,7 @@ const ChatItem = observer(function ChatItem({ c, pinned }: { c: ChatRow; pinned:
           : <span className="icon blank"><Ring /></span>}
         <span className="title">{c.title}</span>
         {c.agent && <span className="agent-tag">{c.agent}</span>}
-        {i?.due && <DueChip due={i.due} closed={CLOSED.includes(i.state)} />}
+        {i?.due && <DueChip due={i.due} closed={CLOSED.includes(i.state)} at="row" />}
         <span className="spacer" />
         {!c.working && unread && <span className="unread" title="Said something you have not read" />}
         {c.created_short && <span className="date">{c.created_short}</span>}
