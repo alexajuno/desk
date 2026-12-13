@@ -1,0 +1,169 @@
+.description { cursor: text; }
+.body { font-size: var(--font-size-lg); line-height: 24px; color: var(--text-2); letter-spacing: -0.1px; }
+.body img { max-width: 100%; cursor: zoom-in; }  /* a screenshot in a plan is 1436px wide, and pushed the page sideways (15 Oct) */
+/* A local image a reply names (markdown.ts), under its words, shown only once its file loads. */
+.body img.local-shot { display: none; max-height: 420px; border-radius: var(--radius-control); border: 1px solid var(--border-2); }
+.body img.local-shot.loaded { display: block; }
+.body .local-shots { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px; }
+.body p img.local-shot.loaded { display: inline-block; }
+.body h2 { font-family: var(--font-title); font-size: var(--font-size-xl); line-height: 1.4; font-weight: var(--weight-semibold); color: var(--text-1); margin: 24px 0 6px; }
+.body h3 { font-size: var(--font-size-lg); font-weight: var(--weight-semibold); color: var(--text-1); margin: 16px 0 4px; }
+/* A link in a document, as Linear's in an issue's description (measured on linear.app on 2026-10-19, dark and light):
+   no underline until the mouse is on it. */
+.body a, .you-bubble a { color: var(--text-link); text-decoration: none; text-decoration-thickness: 1px; text-underline-offset: 2px; transition: color var(--duration-state); }
+.body a:hover, .you-bubble a:hover { text-decoration: underline; }
+.body strong { color: var(--text-1); }
+/* A document under one of those headings (the plan, the result) has its own headings a step below
+   it. The plan is a design doc whose title repeats the issue's, so its title is left out. */
+.sec-body > .body h2 { font-size: 16px; } .sec-body > .body h3 { font-size: var(--font-size-lg); }
+.plan > h1:first-child { display: none; }
+/* A code block as a chat reply draws one, rather than each line boxed as inline code. */
+.body pre { padding: 10px 12px; border-radius: var(--radius-field); background: var(--bg-raised); overflow-x: auto; font: 13px/20px var(--mono); }
+.body pre code { padding: 0; border: 0; background: none; font: inherit; }
+.body table { border-collapse: collapse; font-size: var(--font-size-sm); line-height: 20px; margin: 0 0 12px; }
+.body td, .body th { border: 1px solid var(--border-3); padding: 4px 8px; vertical-align: top; }
+.body blockquote { margin: 0 0 12px; background: var(--bg-raised); border-left: 3px solid var(--accent); padding: 6px 14px; border-radius: 0 var(--radius-field) var(--radius-field) 0; }
+/* A section folds from the triangle in the gutter left of its heading, or a click on the heading: render.ts's
+   ## and ### sections, and the issue page's labelled parts. The triangle is the group's, turned down while open. */
+.sec-head { position: relative; cursor: pointer; }
+.sec-toggle { position: absolute; left: -24px; top: 50%; translate: 0 -50%; box-sizing: border-box; width: 20px; height: 20px;
+              padding: 2px; justify-content: center; border: 0; border-radius: var(--radius-pill); background: none; color: var(--group-toggle); }
+.sec-toggle:hover, .sec-head:hover .sec-toggle { background: none; color: var(--text-2); }
+.sec-toggle svg { fill: currentColor; transform: rotate(90deg); transition: transform var(--duration-state); }
+.sec.folded > .sec-head .sec-toggle svg { transform: none; }
+.sec.folded > .sec-body { display: none; }
+
+/* documents: normal mode, at the app's size */
+.doc h1 { font-family: var(--font-title); font-size: var(--font-size-2xl); line-height: 1.3; color: var(--text-1); font-weight: var(--weight-semibold); margin: 0 0 16px; letter-spacing: -0.2px; }
+.doc h2 { font-family: var(--font-title); font-size: var(--font-size-xl); line-height: 1.4; font-weight: var(--weight-semibold); color: var(--text-1); margin: 32px 0 8px; }
+.doc h3 { font-size: var(--font-size-lg); font-weight: var(--weight-semibold); color: var(--text-1); margin: 24px 0 4px; }
+.doc p, .doc ul, .doc ol, .doc table, .doc blockquote { margin: 0 0 12px; }
+.doc li { margin-bottom: 4px; }
+.doc a { color: var(--link); }
+.doc strong { color: var(--text-1); }
+.doc table { border-collapse: collapse; font-size: var(--font-size-sm); line-height: 20px; }
+.doc td, .doc th { border: 1px solid var(--border-3); padding: 4px 8px; vertical-align: top; }
+.doc blockquote { background: var(--bg-raised); border-left: 3px solid var(--accent); padding: 6px 14px; border-radius: 0 var(--radius-field) var(--radius-field) 0; }
+
+/* documents in read mode: the big reading style */
+.read-mode .doc h1 { font-size: 32px; line-height: 1.25; margin: 0 0 8px; letter-spacing: normal; }
+.read-mode .doc h2 { font-size: 25px; line-height: inherit; margin: 2em 0 0.6em; padding-bottom: 6px; border-bottom: 1px solid var(--border-2); }
+.read-mode .doc h3 { font-size: 21px; margin: 1.6em 0 0.4em; }
+.read-mode .doc p, .read-mode .doc ul, .read-mode .doc ol, .read-mode .doc table, .read-mode .doc blockquote { margin: 0 0 1.2em; }
+.read-mode .doc li { margin-bottom: 0.35em; }
+.read-mode .doc table { font-size: 16px; line-height: inherit; } .read-mode .doc td, .read-mode .doc th { padding: 6px 10px; }
+.read-mode .doc blockquote { border-left-width: 4px; padding: 8px 18px; }
+
+/* a document's section list */
+.onpage ul { list-style: none; padding-left: 0; margin: 0; }
+.onpage ul ul { padding-left: 12px; } .onpage li { margin: 0; }
+.onpage a { display: block; padding: 3px 0; color: var(--text-3); text-decoration: none; } .onpage a:hover { color: var(--text-1); }
+.onpage-label { font-size: var(--font-size-xs); font-weight: var(--weight-medium); color: var(--text-3); margin-bottom: 6px; }
+
+/* diagrams */
+.d2 { box-sizing: border-box; max-width: calc(var(--w, 99999) * 1px + 2px); margin: 0 0 1.2em; cursor: zoom-in; border: 1px solid var(--border-2); border-radius: var(--radius-field); overflow: hidden; background: var(--bg-raised); }
+.d2 svg { display: block; width: 100%; height: auto; }
+/* A run of d2 blocks, such as Today and After, is a row of pictures (render.ts): each starts at the width where its text
+   reads 12px, 0.75 of its own (d2 draws text at 16px), and grows with the room left up to its own width, so two sit side
+   by side while both still read 12px and break onto two lines when they would not (tested at 1440x900, 29 Oct). --w is
+   the picture's own width, from its SVG. A caption, the word after d2 on the fence line, is meta text: 12px, dim. */
+.d2-pic { margin: 0; }
+.d2-pic figcaption { margin: 0 0 4px; font-size: var(--font-size-xs); line-height: 16px; color: var(--text-3); }
+.d2-row { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 12px; }
+.d2-row > .d2-pic { flex: var(--w, 760) 1 calc(var(--w, 760) * 0.75px); min-width: 0; max-width: calc(var(--w, 760) * 1px); }
+/* each diagram comes in D2's dark and light theme; the page shows the one for desk's */
+/* A diagram comes drawn in every theme (render.ts): show the one for the palette and the mode on screen. */
+.d2 > [class^="for-"] { display: none; }
+:root:not([data-palette=paper]):not([data-theme=light]) .d2 > .for-dark,
+:root:not([data-palette=paper])[data-theme=light] .d2 > .for-light,
+:root[data-palette=paper]:not([data-theme=light]) .d2 > .for-paper-dark,
+:root[data-palette=paper][data-theme=light] .d2 > .for-paper-light { display: block; }
+
+/* The description editor (src/editor/). */
+.description.ProseMirror { outline: none; min-height: 48px; margin-bottom: 12px; }
+.description.ProseMirror > :last-child { margin-bottom: 0; }
+.description p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--text-3); pointer-events: none; }
+.description .ProseMirror-selectednode { outline: 2px solid var(--accent); border-radius: var(--radius-mark); }
+
+/* The caret at a code box's edge, drawn by editor/code.ts in place of the browser's, inside the box or outside it, as
+   Linear's style sheet draws it. */
+.ProseMirror.no-cursor { caret-color: transparent; }
+.ProseMirror:focus .fake-cursor { position: relative; z-index: 1; }
+.ProseMirror:focus .fake-cursor::after {
+  content: ""; position: absolute; inset-inline-start: 0; top: 50%; transform: translateY(-50%); height: calc(1lh - .15em);
+  border-left: 1px solid; animation: fake-cursor-blink 1s infinite;
+}
+@keyframes fake-cursor-blink { 0%, 49% { border-color: currentColor; } 50%, 100% { border-color: transparent; } }
+
+/* Sections fold from render.ts's triangle in the gutter. */
+.description .fold-head { position: relative; }
+.description .fold-head:hover .sec-toggle { color: var(--text-2); }
+.description .fold-head.folded .sec-toggle svg { transform: none; }
+.description .fold-hidden { display: none; }
+
+/* A list item and a table cell hold a paragraph here, where the drawn page has bare text: no gap under it. */
+.description li > p, .description li > div > p, .description td > p, .description th > p { margin: 0; }
+.description li > p + p { margin-top: 8px; }
+
+/* Checklists: TipTap's <label><input type=checkbox></label><div>text</div>, a ticked item dimmed as in Linear. */
+.description ul[data-type=taskList] { list-style: none; padding-left: 4px; }
+.description ul[data-type=taskList] ul[data-type=taskList] { padding-left: 24px; }
+.description ul[data-type=taskList] > li { display: flex; align-items: flex-start; gap: 8px; }
+.description ul[data-type=taskList] > li > label { flex: none; display: flex; height: 24px; align-items: center; }
+.description ul[data-type=taskList] > li > label input { margin: 0; accent-color: var(--accent); cursor: pointer; }
+.description ul[data-type=taskList] > li > div { flex: 1; min-width: 0; }
+.description ul[data-type=taskList] > li[data-checked=true] > div { color: var(--text-3); }
+
+/* A d2 block: its drawing, and under it its source while the caret is in it, or until it is drawn. */
+.d2-block { position: relative; }
+.d2-block .d2-edit { position: absolute; top: 8px; right: 8px; height: 24px; padding: 0 8px; border: 0.5px solid var(--border-pop);
+                     border-radius: var(--radius-control); background: var(--bg-pop); color: var(--text-2); font: var(--weight-medium) var(--font-size-xs) var(--font); cursor: pointer;
+                     opacity: 0; transition: opacity var(--duration-state); }
+.d2-block:hover .d2-edit { opacity: 1; }
+.d2-block .d2-edit:hover { color: var(--text-1); }
+.d2-block.editing .d2-edit, .d2-block.undrawn .d2-edit { display: none; }
+.d2-block:not(.editing):not(.undrawn) .d2-source { display: none; }
+.d2-block .d2-drawing:empty { display: none; }
+.d2-block .d2-drawing .d2 { margin-bottom: 8px; }
+.d2-source { margin: 0 0 12px; }
+
+/* A link takes a hand even while typing, and a click on it while typing brings up Linear's link bar over it (measured
+   on linear.app on 2026-10-19, dark and light): the address in a 12px field, a rule, then 14px icons 10px apart,
+   each with a 22px target, filled only by their colour under the mouse. */
+.description a { cursor: pointer; }
+
+.reply p, .reply ul, .reply ol, .reply pre, .reply table, .reply blockquote { margin: 0 0 10px; }
+.reply > :last-child { margin-bottom: 0; }
+.reply ul, .reply ol { padding-left: 22px; }
+.reply li { margin-bottom: 2px; }
+.reply h1, .reply h2, .reply h3 { font-family: var(--font-title); font-size: var(--font-size-lg); line-height: 1.4; margin: 14px 0 6px; color: var(--text-1); }
+.reply code { font: 12.5px/1.5 var(--mono); padding: 1px 4px; border-radius: var(--radius-mark); background: var(--bg-raised); }
+.reply pre { padding: 10px 12px; border-radius: var(--radius-field); background: var(--bg-raised); overflow-x: auto; }
+.reply pre code { padding: 0; background: none; }
+/* A code block's Copy (lib/markdown.ts), Linear's code block toolbar (measured on a Linear issue,
+   30 Nov, light and dark): a round pill in the block's fill with a hairline edge, 2px round a 26px round button. It shows
+   0.1s after the mouse comes onto the block, and always on a phone. 4px in from the corner, which centres it on a
+   one-line block. A streaming reply has none, since each draw would replace it under the mouse. */
+.code-block { position: relative; margin: 0 0 10px; }
+.reply.body .code-block > pre { margin: 0; }
+.reply.agent-text .code-block:not(:last-child) { margin-bottom: 6px; }
+.code-actions { position: absolute; top: 4px; right: 4px; display: flex; padding: 2px; border: 0.5px solid var(--border-2); border-radius: 999px;
+                background: var(--bg-raised); opacity: 0; transition: opacity 0.04s ease-out; }
+.code-block:hover .code-actions { opacity: 1; transition-delay: 0.1s; }
+.code-actions:focus-within, .code-actions:has(.copied) { opacity: 1; }
+@media (hover: none) { .code-actions { opacity: 1; } }
+.reply.streaming .code-actions { display: none; }
+button.code-copy, button.code-run { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; background: transparent; color: var(--text-3); }
+button.code-copy:hover, button.code-run:hover { background: var(--btn-ghost-hover); color: var(--text-1); }
+.code-copy svg { grid-area: 1 / 1; }
+.code-copy .tick, .code-copy.copied .copy { visibility: hidden; }
+.code-copy.copied .tick { visibility: visible; }
+.reply.streaming > :last-child::after { content: ""; display: inline-block; width: 7px; height: 14px; margin-left: 3px; vertical-align: -2px;
+                                        border-radius: 1px; background: var(--text-3); animation: dock-blink 1s steps(2) infinite; }
+.sent .sent-body .d2 { margin-bottom: 12px; }
+.reply.agent-text p, .reply.agent-text ul, .reply.agent-text ol, .reply.agent-text pre { margin-bottom: 6px; }
+
+/* Inline code, in a message and in the composer alike: one fill (--code-bg), a shade off what is around it, no edge,
+   and 2px of room either side, so that a letter right after it does not touch its box. */
+.you-bubble code, .reply code, .context-body code, .composer-input code { font: 12.5px/1.5 var(--mono); padding: 1px 5px; margin: 0 2px; border-radius: 5px; border: 1px solid transparent; background: var(--code-bg); color: var(--text-1); }
+.reply pre code { border: 0; background: none; }

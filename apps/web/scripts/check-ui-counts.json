@@ -48,15 +48,15 @@
     "controls": 3
   },
   "styles/desk.css": {
-    "rules": 285,
+    "rules": 227,
     "values": 4
   },
   "styles/dock.css": {
-    "rules": 377,
-    "values": 18
+    "rules": 351,
+    "values": 13
   },
   "styles/editor.css": {
-    "rules": 39,
+    "rules": 9,
     "values": 1
   },
   "styles/harness.css": {
@@ -72,6 +72,10 @@
   },
   "styles/phone.css": {
     "rules": 19
+  },
+  "styles/prose.css": {
+    "rules": 114,
+    "values": 5
   },
   "styles/sessions.css": {
     "rules": 3

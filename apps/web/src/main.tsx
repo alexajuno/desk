@@ -18,6 +18,7 @@ import "./styles/desk.css";
 import "./styles/editor.css";
 import "./styles/sessions.css";
 import "./styles/dock.css";
+import "./styles/prose.css";
 import "./styles/phone.css";
 import "./styles/harness.css";
 import "./styles/jetbrains.css";
