@@ -166,7 +166,30 @@ async function placeholders(): Promise<Record<string, string>> {
   if (parent) ids.parent = parent.slug;
   const plain = issues.find((i) => !i.session);
   if (plain) ids.plain = plain.slug;
+  const agents: { name: string }[] = await get("/api/agents");
+  for (const a of agents) if (!ids.agent && (await get(`/api/page/agent/${a.name}`)).chats?.length) ids.agent = a.name;
+  const known = new Set(issues.map((i) => i.slug));
+  const rows = await inboxRows();
+  const read = rows.filter((r) => !r.gone && r.read !== null && (!r.issue || known.has(r.slug))).sort((a, b) => b.at - a.at)[0];
+  if (read) ids.inboxread = read.slug;
   return ids;
+}
+
+type InboxRow = { slug: string; issue: boolean; read: number | null; gone: number | null; at: number };
+
+function inboxRows(): Promise<InboxRow[]> {
+  return new Promise((done) => {
+    const ws = new WebSocket(`${server.replace(/^http/, "ws")}/api/sync?log=&since=`, { headers: { Origin: server } } as never);
+    const stop = setTimeout(() => { ws.close(); done([]); }, 10000);
+    ws.onmessage = (m) => {
+      const d = JSON.parse(String(m.data));
+      if (d.type !== "snapshot") return;
+      clearTimeout(stop);
+      ws.close();
+      done(d.rows.inbox ?? []);
+    };
+    ws.onerror = () => { clearTimeout(stop); done([]); };
+  });
 }
 
 function compare(base: Dump, head: Dump) {
