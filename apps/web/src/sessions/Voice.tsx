@@ -1,10 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
-import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { GLYPH } from "../ui/icons";
-import { radius } from "../ui/tokens.stylex";
+import { radius, type } from "../ui/tokens.stylex";
 import type { LiveSession } from "./live";
 import { COUNTDOWN, voice, type Ear } from "./voice";
 
@@ -18,7 +17,8 @@ export const Dictate = observer(function Dictate({ s, ear, focus }: { s: LiveSes
   const on = voice.session === s;
   return (
     <>
-      {on && <Button variant="ghost" title={LANG_TITLE[voice.lang]} onClick={() => voice.switchLang()}>{voice.lang}</Button>}
+      {on && <IconButton label={LANG_TITLE[voice.lang]} icon={<span {...stylex.props(styles.lang)}>{voice.lang}</span>} xstyle={styles.mic}
+        onClick={() => voice.switchLang()} />}
       <IconButton className="voice-btn" label={on ? "Stop dictating" : "Dictate"} icon={GLYPH.mic} on={on} aria-pressed={on}
         xstyle={[styles.mic, on && styles.live]}
         onClick={() => {
@@ -54,6 +54,11 @@ const styles = stylex.create({
     animationName: fill,
     animationTimingFunction: "linear",
     animationFillMode: "forwards",
+  },
+  lang: {
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontWeight: type["--weight-medium"],
   },
   mic: {
     borderRadius: radius["--radius-button"],

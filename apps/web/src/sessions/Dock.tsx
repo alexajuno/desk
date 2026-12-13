@@ -1965,7 +1965,7 @@ const Used = observer(function Used({ s }: { s: LiveSession }) {
   return (
     <button type="button" className={open ? "used open" : "used"}
       onClick={(e) => { if (openContext(e.currentTarget, s, () => setOpen(false))) setOpen(true); }}>
-      <Gauge word="Context" percent={context.percent} title={`Context · ${tokens(context.tokens)} of ${tokens(context.max)}`} />
+      <Gauge word={phone.matches && voice.session === s ? "" : "Context"} percent={context.percent} title={`Context · ${tokens(context.tokens)} of ${tokens(context.max)}`} />
     </button>
   );
 });
@@ -1975,7 +1975,7 @@ const Used = observer(function Used({ s }: { s: LiveSession }) {
 // for a meter not read. No colour at any number: "i kinda hate the warning stuff. just gimme the number" (17 Oct), and
 // "coloring is bad. usually we should use black and white" (1 Nov).
 export function Gauge({ word, percent, text, title }: { word: string; percent?: number; text?: string; title: string }) {
-  return <span title={title}><span className="word">{word}</span>{percent !== undefined && <Ring percent={percent} />}{text ?? `${percent}%`}</span>;
+  return <span title={title}>{word && <span className="word">{word}</span>}{percent !== undefined && <Ring percent={percent} />}{text ?? `${percent}%`}</span>;
 }
 
 export function Ring({ percent }: { percent: number }) {
