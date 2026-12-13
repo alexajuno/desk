@@ -140,6 +140,9 @@ export const color = stylex.defineVars({
   "--label-chip-text-6": "var(--text-2)",
   "--label-chip-text-7": "var(--text-2)",
   "--label-chip-hover": "var(--text-1)",
+  "--row-hover": "var(--bg-raised)",
+  "--row-waiting": "var(--text-3)",
+  "--group-bg": "var(--bg-raised)",
   "--code-bg": "var(--bg-active)", /* inline code's fill, the same in the chat and the composer */
     "--label-0": "#5e6ad2",
   "--label-1": "#26b5ce",
@@ -249,4 +252,11 @@ export const part = stylex.defineVars({
   "--label-dot-display": "inline",
   "--due-chip-row-height": "22px",
   "--due-chip-row-padding": "0 8px 0 6px",
+  "--row-height": "44px",
+  "--row-radius": "var(--radius-control)",
+  "--row-weight": "initial",
+  "--row-icon-radius": "var(--radius-mark)",
+  "--group-height": "36px",
+  "--group-radius": "var(--radius-field)",
+  "--group-margin-top": "8px",
 });

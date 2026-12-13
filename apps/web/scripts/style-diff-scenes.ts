@@ -29,7 +29,7 @@ export const SCENES: Scene[] = [
   { name: "issues-display", path: "/issues", steps: [["click", ".display-open"], ["waitFor", "[aria-label='Display options'][role=dialog]"]] },
   { name: "issues-filtered", path: "/issues?status=running", steps: [["hover", ".chip-values"]] },
   { name: "issues-label-hover", path: "/issues", widths: ["desk"], steps: [["hover", ".tree .item > span > span[title]"]] },
-  { name: "issues-board-hover", path: "/issues?layout=board", steps: [["hover", ".item.card"], ["press", "x"]] },
+  { name: "issues-board-hover", path: "/issues?layout=board", steps: [["hover", ".item[draggable]"], ["press", "x"]] },
   { name: "chats-hover", path: "/chats", steps: [["hover", ".tree .item"]] },
   { name: "chats-display", path: "/chats", steps: [["click", ".display-open"], ["waitFor", "[aria-label='Display options'][role=dialog]"]] },
   { name: "agent", path: "/agent/{agent}" },

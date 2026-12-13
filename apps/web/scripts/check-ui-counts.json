@@ -33,10 +33,10 @@
     "controls": 16
   },
   "lists/ChatsPage.tsx": {
-    "controls": 2
+    "controls": 1
   },
   "lists/parts.tsx": {
-    "controls": 11
+    "controls": 10
   },
   "search/SearchBox.tsx": {
     "controls": 6
@@ -72,8 +72,8 @@
     "controls": 3
   },
   "styles/desk.css": {
-    "rules": 656,
-    "values": 24
+    "rules": 597,
+    "values": 22
   },
   "styles/dock.css": {
     "rules": 568,
@@ -87,12 +87,12 @@
     "rules": 2
   },
   "styles/jetbrains.css": {
-    "rules": 18,
-    "values": 14
+    "rules": 16,
+    "values": 13
   },
   "styles/noel.css": {
-    "rules": 57,
-    "values": 23
+    "rules": 54,
+    "values": 21
   },
   "styles/phone.css": {
     "rules": 29

@@ -3,9 +3,10 @@
 // every other one, the newest first (pages.ts's chatsNow). Older ones are in the corner's history.
 // An issue in progress or landing shows here, by its session ("now that the chats section display all issues, feel like
 // we don't need the in progress section anymore", the user, 19 Oct); the rest stay in Issues.
+import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { Fragment, useEffect } from "react";
-import { deskPath, go, Go } from "../app/nav";
+import { deskPath, go } from "../app/nav";
 import { Bar, BarTitle, Page, Scroll } from "../ui/Page";
 import { CLOSED, type State } from "../lib/desk";
 import { keyOf } from "../lib/keys";
@@ -15,7 +16,7 @@ import { frame, type ChatRow } from "../store/frame";
 import { issues } from "../store/issues";
 import { DueChip } from "../ui/Chip";
 import { fieldMenu } from "../issues/menus";
-import { GLYPH, PrioIcon, Ring, StateIcon, TRIANGLE } from "../ui/icons";
+import { GLYPH, PrioIcon, Ring, StateIcon } from "../ui/icons";
 import { openMenu, toggled, type MenuOptions } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { ui } from "../store/ui";
@@ -24,6 +25,8 @@ import { chatListing } from "./chats";
 import { listView, setView } from "./current";
 import { CROSS, FilterBar, iconOf, Tools, useFolded } from "./parts";
 import { ViewButton } from "../ui/ViewButton";
+import { GroupHead, Row, RowDate, RowIcon, RowTitle, Spacer, TreeList } from "../ui/Row";
+import { color, type } from "../ui/tokens.stylex";
 import { addressOf, hasView, lastView, remember } from "./view";
 
 // The states of an issue being worked, whose chat has no Delete: the server's chats.ts, AT_WORK.
@@ -97,22 +100,22 @@ const ChatItem = observer(function ChatItem({ c, pinned }: { c: ChatRow; pinned:
   };
   return (
     <li>
-      <Go className={`item chat-item${ui.focused === c.session ? " focus" : ""}`} to={c.issue ? `/issue/${c.issue.slug}` : `/sessions/${c.session}`}
+      <Row hook="chat-item" inTree focus={ui.focused === c.session} to={c.issue ? `/issue/${c.issue.slug}` : `/sessions/${c.session}`}
         data-chat={c.session} data-key={c.session} onMouseMove={() => { if (ui.focused !== c.session) ui.focus(c.session, true); }}
         onContextMenu={(e) => { e.preventDefault(); ui.focus(c.session); chatMenu(c, pinned, { x: e.clientX, y: e.clientY }); }}>
         {c.issue
-          ? <span className="icon" title="Change priority" onClick={icon("priority", i?.priority ?? "none")}><PrioIcon level={i?.priority ?? "none"} /></span>
-          : <span className="icon blank" />}
+          ? <RowIcon title="Change priority" onClick={icon("priority", i?.priority ?? "none")}><PrioIcon level={i?.priority ?? "none"} /></RowIcon>
+          : <RowIcon blank />}
         {state
-          ? <span className="icon" title="Change status" onClick={icon("state", state)}><StateIcon state={state} /></span>
-          : <span className="icon blank"><Ring /></span>}
-        <span className="title">{c.title}</span>
-        {c.agent && <span className="agent-tag">{c.agent}</span>}
+          ? <RowIcon title="Change status" onClick={icon("state", state)}><StateIcon state={state} /></RowIcon>
+          : <RowIcon blank><Ring /></RowIcon>}
+        <RowTitle xstyle={c2.title}>{c.title}</RowTitle>
+        {c.agent && <span {...stylex.props(c2.agent)}>{c.agent}</span>}
         {i?.due && <DueChip due={i.due} closed={CLOSED.includes(i.state)} at="row" />}
-        <span className="spacer" />
-        {!c.working && unread && <span className="unread" title="Said something you have not read" />}
-        {c.created_short && <span className="date">{c.created_short}</span>}
-      </Go>
+        <Spacer />
+        {!c.working && unread && <span {...stylex.props(c2.unread)} title="Said something you have not read" />}
+        {c.created_short && <RowDate>{c.created_short}</RowDate>}
+      </Row>
     </li>
   );
 });
@@ -153,13 +156,9 @@ export const ChatsPage = observer(function ChatsPage() {
               return (
                 <Fragment key={g.value}>
                   {list!.headed && (
-                    <div className={`group${folded ? " collapsed" : ""}`} data-group={g.value}>
-                      <button className="group-toggle" type="button" aria-label="Collapse group" aria-expanded={!folded}
-                        onClick={(e) => toggle(g.value, e.altKey, e.currentTarget)}>{TRIANGLE}</button>
-                      {iconOf(g.icon)}{g.label}<span className="count">{g.rows.length}</span>
-                    </div>
+                    <GroupHead value={g.value} folded={folded} toggle={(all, el) => toggle(g.value, all, el)} icon={iconOf(g.icon)} label={g.label} count={g.rows.length} />
                   )}
-                  <ul className="tree">{g.rows.map((c) => <ChatItem key={c.session} c={c} pinned={list!.pinned.has(c.session)} />)}</ul>
+                  <TreeList folded={folded}>{g.rows.map((c) => <ChatItem key={c.session} c={c} pinned={list!.pinned.has(c.session)} />)}</TreeList>
                 </Fragment>
               );
             })}
@@ -174,4 +173,13 @@ export const ChatsPage = observer(function ChatsPage() {
       </Scroll>
     </>
   );
+});
+
+const c2 = stylex.create({
+  title: { minWidth: 0 },
+  agent: {
+    flex: "none", maxWidth: "30%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+    fontSize: type["--font-size-xs"], color: color["--text-4"],
+  },
+  unread: { flex: "none", width: 8, height: 8, borderRadius: "50%", backgroundColor: color["--accent"] },
 });

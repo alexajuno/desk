@@ -190,11 +190,12 @@
 :where(:root[data-palette=noel]) .tabs .tab svg { width: 20px; height: 20px; }
 
 /* Rows: 34px, lit with the hover colour and 10px corners; a group's header a band of it */
-:where(:root[data-palette=noel]) .item { height: 34px; border-radius: 10px; font-weight: 500; }
-:where(:root[data-palette=noel]) .item:hover, :where(:root[data-palette=noel]) .item.focus { background: var(--bg-hover); }
-:where(:root[data-palette=noel]) .group { height: 30px; margin-top: 6px; border-radius: 10px; background: var(--bg-hover); }
-:where(:root[data-palette=noel]) .item .icon { border-radius: 8px; }
-:where(:root[data-palette=noel]) .item :is(.waiting-on, .waiting-for) { color: var(--state-waiting); }
+:where(:root[data-palette=noel]) :is(.inbox-row, .ext-row) { height: 34px; border-radius: 10px; font-weight: 500; }
+:where(:root[data-palette=noel]) :is(.inbox-row, .ext-row):hover, :where(:root[data-palette=noel]) :is(.inbox-row, .ext-row).focus { background: var(--bg-hover); }
+:root[data-palette=noel] {
+  --row-height: 34px; --row-radius: 10px; --row-weight: 500; --row-hover: var(--bg-hover); --row-icon-radius: 8px; --row-waiting: var(--state-waiting);
+  --group-height: 30px; --group-margin-top: 6px; --group-radius: 10px; --group-bg: var(--bg-hover);
+}
 :root[data-palette=noel] { --due-chip-row-height: auto; --due-chip-row-padding: 0; }
 
 /* Titles in Fraunces 600: the page's and the chat's at 18px, an issue's at 28px (--font-size-2xl) */

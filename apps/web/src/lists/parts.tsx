@@ -7,16 +7,16 @@ import { observer } from "mobx-react-lite";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { fold, type Priority, type State, type TreeRow } from "../lib/desk";
 import { Tree } from "../issues/Tree";
-import { GLYPH, PLUS, PrioIcon, StateIcon, TRIANGLE } from "../ui/icons";
+import { GLYPH, PLUS, PrioIcon, StateIcon } from "../ui/icons";
 import { closeMenu, menus, openMenu, toggled, type MenuOptions } from "../ui/menu";
 import { showTip, tipShownFor } from "../ui/tooltip";
 import { ui, type CreatorPreset } from "../store/ui";
 import { Board } from "./Board";
 import { listView, setFilter, setView, toggleValue } from "./current";
 import type { ViewData } from "./view";
-import { IconButton } from "../ui/IconButton";
 import { LiveDot, type Live } from "../ui/LiveDot";
 import { Page } from "../ui/Page";
+import { GroupHead } from "../ui/Row";
 import { Switch } from "../ui/Switch";
 import { color, motion, radius, shadow, space, type } from "../ui/tokens.stylex";
 import { ViewButton } from "../ui/ViewButton";
@@ -320,16 +320,10 @@ export function Groups({ list, empty, here = null }: { list: ListData; empty: st
         return (
           <Fragment key={g.value}>
             {list.grouped && (
-              <div className={`group${folded ? " collapsed" : ""}`} data-group={g.value}>
-                <button className="group-toggle" type="button" aria-label="Collapse group" aria-expanded={!folded}
-                  onClick={(e) => toggle(g.value, e.altKey, e.currentTarget)}>{TRIANGLE}</button>
-                {iconOf(g.icon)}{g.label}<span className="count">{g.count}</span>
-                {g.preset && (
-                  <IconButton size="sm" className="group-add" type="button" label="New issue" onClick={() => ui.openCreator(g.preset as CreatorPreset)} icon={PLUS} />
-                )}
-              </div>
+              <GroupHead value={g.value} folded={folded} toggle={(all, el) => toggle(g.value, all, el)} icon={iconOf(g.icon)} label={g.label} count={g.count}
+                add={g.preset ? () => ui.openCreator(g.preset as CreatorPreset) : undefined} />
             )}
-            <Tree items={g.items} here={here} />
+            <Tree items={g.items} here={here} folded={list.grouped && folded} />
           </Fragment>
         );
       })}

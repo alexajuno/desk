@@ -181,7 +181,7 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
               <div className="section-label sec-head"><Fold />Sub-issues
                 {data.progress[1] > 0 && <Pill>{`${data.progress[0]}/${data.progress[1]} done`}</Pill>}
               </div>
-              <div className="sec-body"><Tree items={data.kids} /></div>
+              <div className="sec-body"><Tree items={data.kids} sub /></div>
             </section>
           )}
           {inChat && <Threads slug={p.slug} />}

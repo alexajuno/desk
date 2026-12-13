@@ -1,6 +1,7 @@
 // Selecting many issues at once, as Linear's lists do (linear.app/docs/select-issues): X selects the row in focus,
 // Shift-click a range from the row last selected, Shift ↑ ↓ grows it a row at a time, Ctrl A takes the whole list, Esc
 // clears it. S, P, Ctrl Delete, a selected row's right-click and the bar at the bottom then act on every selected issue.
+import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { setFields, removeMany } from "./actions";
 import { parentPicker, valueMenu } from "./menus";
@@ -10,6 +11,8 @@ import { fieldIcon, GLYPH } from "../ui/icons";
 import { openMenu, toggled, type MenuItem, type MenuOptions } from "../ui/menu";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
+import { sx } from "../ui/sx";
+import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
 
 type Where = Pick<MenuOptions, "anchor" | "x" | "y" | "onClose">;
 
@@ -40,12 +43,65 @@ export function selectTo(slug: string) {
 export const selectAll = () => ui.select(slugsOf(rows()));
 
 // A row's checkbox, in its left gutter under the mouse, and on every row once one is selected.
-export const SelectBox = ({ id, selected }: { id: string; selected: boolean }) => (
-  <span className="select-box" role="checkbox" aria-checked={selected} aria-label="Select" title="Select  X"
-    onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (e.shiftKey) selectTo(id); else ui.toggleSelect(id); }}>
-    <svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>
-  </span>
-);
+export const SelectBox = observer(function SelectBox({ id, selected, nested, sub }: { id: string; selected: boolean; nested?: boolean; sub?: boolean }) {
+  return (
+    <span {...stylex.props(b.box, nested && b.nested, sub && b.sub, ui.selected.size > 0 && b.shown, selected && b.on)} role="checkbox" aria-checked={selected} aria-label="Select" title="Select  X"
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (e.shiftKey) selectTo(id); else ui.toggleSelect(id); }}>
+      <svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>
+    </span>
+  );
+});
+
+const b = stylex.create({
+  box: {
+    position: "absolute",
+    left: 5,
+    top: "50%",
+    translate: "0 -50%",
+    display: "grid",
+    placeItems: "center",
+    boxSizing: "border-box",
+    width: 14,
+    height: 14,
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: color["--border-3"],
+    borderRadius: radius["--radius-mark"],
+    backgroundColor: color["--bg-panel"],
+    color: "transparent",
+    cursor: "pointer",
+    opacity: { default: 0, [stylex.when.ancestor(":hover")]: 1 },
+  },
+  nested: { left: 1 },
+  sub: { display: "none" },
+  shown: { opacity: 1 },
+  on: { opacity: 1, borderColor: color["--accent"], backgroundColor: color["--accent"], color: color["--on-accent"] },
+  bar: {
+    position: "fixed",
+    bottom: "calc(var(--status-bar-h) + 16px)",
+    left: { default: "calc(var(--side-w) + (100vw - var(--side-w) - 8px) / 2)", "@media (max-width: 900px)": "50%" },
+    translate: "-50% 0",
+    zIndex: 30,
+    display: "flex",
+    alignItems: "center",
+    gap: space["--space-4"],
+    height: 40,
+    paddingTop: 0,
+    paddingRight: space["--space-6"],
+    paddingBottom: 0,
+    paddingLeft: 14,
+    boxSizing: "border-box",
+    backgroundColor: color["--bg-pop"],
+    borderWidth: "0.5px",
+    borderStyle: "solid",
+    borderColor: color["--border-pop"],
+    borderRadius: radius["--radius-card"],
+    boxShadow: shadow["--shadow-pop"],
+    whiteSpace: "nowrap",
+  },
+  count: { fontWeight: type["--weight-medium"], color: color["--text-1"] },
+  sep: { width: "0.5px", height: 20, marginBlock: 0, marginInline: space["--space-4"], backgroundColor: color["--border-pop"] },
+});
 
 // What the selected issues share of a field, or "" when they differ.
 function shared(slugs: string[], field: "state" | "priority"): string {
@@ -84,10 +140,10 @@ export const SelectionBar = observer(function SelectionBar() {
     if (!toggled(e.currentTarget)) run({ anchor: e.currentTarget });
   };
   return (
-    <div className="select-bar" role="toolbar" aria-label="Selected issues">
-      <span className="select-count">{n} selected</span>
+    <div {...sx("select-bar", b.bar)} role="toolbar" aria-label="Selected issues">
+      <span {...stylex.props(b.count)}>{n} selected</span>
       <IconButton type="button" size="sm" round className="select-clear" label="Clear selection" title="Clear selection  Esc" icon={GLYPH.close} onClick={() => ui.clearSelection()} />
-      <span className="select-sep" />
+      <span {...stylex.props(b.sep)} />
       <Button type="button" size="sm" title="Change status  S" onClick={open((w) => selectionField("state", w))}>{fieldIcon("state", "backlog")}Status</Button>
       <Button type="button" size="sm" title="Change priority  P" onClick={open((w) => selectionField("priority", w))}>{fieldIcon("priority", "none")}Priority</Button>
       <Button type="button" size="sm" title="Set parent" onClick={open((w) => parentPicker(null, "", w, (to) => setFields(selection(), "parent", to)))}>{GLYPH.parent}Parent</Button>

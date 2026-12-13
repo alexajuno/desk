@@ -205,8 +205,8 @@
 :where(:root[data-palette=jetbrains]) .status-bar .status-item { border-color: transparent; border-radius: 4px; }
 
 /* Rows: the IDE's 24px list rows, at 28px for desk's status icons, lit with 4px corners */
-:where(:root[data-palette=jetbrains]) .item { height: 28px; border-radius: 4px; }
-:where(:root[data-palette=jetbrains]) .group { height: 28px; border-radius: 6px; }
+:where(:root[data-palette=jetbrains]) :is(.inbox-row, .ext-row) { height: 28px; border-radius: 4px; }
+:root[data-palette=jetbrains] { --row-height: 28px; --row-radius: 4px; --group-height: 28px; --group-radius: 6px; }
 
 :root[data-palette=jetbrains] {
   --label-chip-height: 18px; --label-chip-padding: 0 6px; --label-chip-radius: 4px; --chip-ring: none; --label-dot-display: none;
@@ -223,7 +223,7 @@
 
 /* A row’s due date and what it waits on as words, the wait in Waiting’s colour */
 :root[data-palette=jetbrains] { --due-chip-row-height: auto; --due-chip-row-padding: 0; }
-:where(:root[data-palette=jetbrains]) .item :is(.waiting-on, .waiting-for) { color: var(--state-waiting); }
+:root[data-palette=jetbrains] { --row-waiting: var(--state-waiting); }
 
 /* Your message: a card across the column, one layer up, as the IDE's AI chat draws a prompt */
 :root[data-palette=jetbrains] .you { align-items: stretch; }

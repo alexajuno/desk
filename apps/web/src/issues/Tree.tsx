@@ -5,12 +5,12 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import type { ReactNode } from "react";
-import { Go } from "../app/nav";
 import { CLOSED, type IssueRow, type TreeRow } from "../lib/desk";
 import { DueChip, LabelChip, Pill } from "../ui/Chip";
 import { PrioIcon, StateIcon } from "../ui/icons";
 import { media } from "../ui/media.stylex";
-import { space } from "../ui/tokens.stylex";
+import { Row as ListRow, RowDate, RowIcon, RowTitle, Spacer, TreeList } from "../ui/Row";
+import { color, space, type } from "../ui/tokens.stylex";
 import { toggled } from "../ui/menu";
 import { ui } from "../store/ui";
 import { painted } from "./painted";
@@ -18,7 +18,7 @@ import { actionsMenu, fieldMenu } from "./menus";
 import { SelectBox, selectionMenu, selectTo } from "./selection";
 import { hue, labelMenu } from "./labels";
 
-export const Row = observer(function Row({ issue, context = false, here = null, children }: { issue: IssueRow; context?: boolean; here?: string | null; children?: ReactNode }) {
+export const Row = observer(function Row({ issue, context = false, here = null, nested = false, sub = false, children }: { issue: IssueRow; context?: boolean; here?: string | null; nested?: boolean; sub?: boolean; children?: ReactNode }) {
   const p = painted(issue);
   const icon = (field: "priority" | "state") => (e: React.MouseEvent) => {
     e.preventDefault(); // the row is a link
@@ -26,7 +26,7 @@ export const Row = observer(function Row({ issue, context = false, here = null, 
   };
   const selected = ui.selected.has(p.slug);
   return (
-    <Go to={`/issue/${p.slug}`} className={`item${context ? " context" : ""}${ui.focused === p.slug ? " focus" : ""}${selected ? " selected" : ""}`}
+    <ListRow to={`/issue/${p.slug}`} inTree nested={nested} sub={sub} context={context} focus={ui.focused === p.slug} selected={selected}
       data-slug={p.slug} data-state={p.state} data-priority={p.priority} data-parent={p.parent ?? ""}
       onMouseMove={() => { if (ui.focused !== p.slug) ui.focus(p.slug, true); }}
       onClick={(e) => {
@@ -40,18 +40,18 @@ export const Row = observer(function Row({ issue, context = false, here = null, 
         if (selected) selectionMenu({ x: e.clientX, y: e.clientY });
         else actionsMenu(p, { x: e.clientX, y: e.clientY }, here);
       }}>
-      <SelectBox id={p.slug} selected={selected} />
-      <span className="icon" data-field="priority" title="Change priority  P" onClick={icon("priority")}><PrioIcon level={p.priority} /></span>
-      <span className="icon" data-field="state" title="Change status  S" onClick={icon("state")}><StateIcon state={p.state} /></span>
-      <span className="title">{p.title}</span>
+      <SelectBox id={p.slug} selected={selected} nested={nested} sub={sub} />
+      <RowIcon field="priority" title="Change priority  P" dim={context} onClick={icon("priority")}><PrioIcon level={p.priority} /></RowIcon>
+      <RowIcon field="state" title="Change status  S" dim={context} onClick={icon("state")}><StateIcon state={p.state} /></RowIcon>
+      <RowTitle>{p.title}</RowTitle>
       {p.state === "waiting" && (
         <>
-          <span className="waiting-on" title={`${p.waiting_on || "Waiting"}, since ${p.waiting_since_short}`}>{p.waiting_on || "Waiting"}</span>
-          <span className="waiting-for">{p.waited}</span>
+          <span {...stylex.props(s.waitingOn)} title={`${p.waiting_on || "Waiting"}, since ${p.waiting_since_short}`}>{p.waiting_on || "Waiting"}</span>
+          <span {...stylex.props(s.waitingFor)}>{p.waited}</span>
         </>
       )}
       {children}
-    </Go>
+    </ListRow>
   );
 });
 
@@ -76,25 +76,37 @@ export function LabelChips({ slug, labels }: { slug: string; labels: Record<stri
   );
 }
 
-export function Tree({ items, context = [], here = null }: { items: (TreeRow & { context?: boolean })[]; context?: string[]; here?: string | null }) {
+export function Tree({ items, context = [], here = null, nested = false, sub = false, folded = false }: { items: (TreeRow & { context?: boolean })[]; context?: string[]; here?: string | null; nested?: boolean; sub?: boolean; folded?: boolean }) {
   return (
-    <ul className="tree">
-      {items.map((p) => (
-        <li key={p.slug}>
-          <Row issue={p} context={p.context || context.includes(p.slug)} here={here}>
-            {p.open > 0 && <Pill>{`${p.open} open`}</Pill>}
-            {p.due && <DueChip due={p.due} closed={CLOSED.includes(p.state)} at="row" />}
-            <span className="spacer" /><LabelChips slug={p.slug} labels={p.labels} /><span className="date">{p.created_short}</span>
-          </Row>
-          {p.kids.length > 0 && <Tree items={p.kids} context={context} here={here} />}
-        </li>
-      ))}
-    </ul>
+    <TreeList nested={nested} folded={folded}>
+      {items.map((p) => {
+        const dim = p.context || context.includes(p.slug);
+        return (
+          <li key={p.slug}>
+            <Row issue={p} context={dim} here={here} nested={nested} sub={sub}>
+              {p.open > 0 && <Pill xstyle={dim && s.dim}>{`${p.open} open`}</Pill>}
+              {p.due && <DueChip due={p.due} closed={CLOSED.includes(p.state)} at="row" />}
+              <Spacer /><LabelChips slug={p.slug} labels={p.labels} /><RowDate dim={dim}>{p.created_short}</RowDate>
+            </Row>
+            {p.kids.length > 0 && <Tree items={p.kids} context={context} here={here} nested sub={sub} />}
+          </li>
+        );
+      })}
+    </TreeList>
   );
 }
 
 const s = stylex.create({
   rowLabels: { display: { default: "inline-flex", [media.phone]: "none" }, gap: space["--space-6"], flex: "none" },
+  waitingOn: {
+    flex: "0 1 auto", minWidth: 0, maxWidth: "40%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+    fontSize: type["--font-size-xs"], color: color["--row-waiting"],
+  },
+  waitingFor: {
+    flex: "none", marginLeft: -4, fontSize: type["--font-size-xs"], color: color["--row-waiting"],
+    "::before": { content: "\"· \"" },
+  },
+  dim: { opacity: 0.5 },
 });
 
 export const isOpen = (state: string) => !CLOSED.includes(state as never);

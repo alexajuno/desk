@@ -19,8 +19,8 @@ export function LabelChip({ hue, title, onClick, children }: { hue: Hue; title?:
   );
 }
 
-export function Pill({ children }: { children: ReactNode }) {
-  return <span {...sx("pill", s.pill)}>{children}</span>;
+export function Pill({ xstyle, children }: { xstyle?: stylex.StyleXStyles; children: ReactNode }) {
+  return <span {...stylex.props(s.pill, xstyle)}>{children}</span>;
 }
 
 export type DueAt = "row" | "chips" | "prop";

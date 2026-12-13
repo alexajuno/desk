@@ -10,6 +10,7 @@ import { IconButton } from "../ui/IconButton";
 import { Toggle } from "../ui/Toggle";
 import { LiveDot, SessionDots } from "../ui/LiveDot";
 import { Bar, BarTitle, Scroll } from "../ui/Page";
+import { GroupHead, Row, RowDate, RowIcon, RowTitle, Spacer, TreeList } from "../ui/Row";
 import { Switch, SwitchLabel } from "../ui/Switch";
 import {
   BELL, BELL_OFF, CHATS_ICON, CHEVRON, EXTENSIONS_ICON, FRONT_DOOR_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring,
@@ -145,6 +146,25 @@ export const DesignPage = observer(function DesignPage() {
               <Asset name="DueChip late"><DueChip due={dayAfter(-1)} closed={false} at="row" /></Asset>
             </div>
           </Section>
+          <Section title="Row">
+            <GroupHead value="open" folded={false} toggle={() => {}} icon={<StateIcon state="running" />} label="In Progress" count={3} add={() => {}} />
+            <TreeList>
+              {ROWS.map(([name, look]) => (
+                <li key={name}>
+                  <Row to="/design" inTree {...look}>
+                    <RowIcon dim={look.context}><PrioIcon level="high" /></RowIcon><RowIcon dim={look.context}><StateIcon state="running" /></RowIcon>
+                    <RowTitle>{name}</RowTitle><Spacer /><RowDate dim={look.context}>Dec 13</RowDate>
+                  </Row>
+                </li>
+              ))}
+            </TreeList>
+            <GroupHead value="folded" folded toggle={() => {}} icon={<StateIcon state="backlog" />} label="Backlog" count={12} />
+            <div {...stylex.props(s.row)}>
+              <Asset name="card"><Row to="/design" card><RowTitle>A card</RowTitle><RowDate>Dec 13</RowDate></Row></Asset>
+              <Asset name="card focus"><Row to="/design" card focus><RowTitle>A card</RowTitle><RowDate>Dec 13</RowDate></Row></Asset>
+              <Asset name="card selected"><Row to="/design" card selected><RowTitle>A card</RowTitle><RowDate>Dec 13</RowDate></Row></Asset>
+            </div>
+          </Section>
           <Section title="Switch">
             <div {...stylex.props(s.row)}>
               <Asset name="off"><Toggle /></Asset>
@@ -177,6 +197,10 @@ function ToggleDemo() {
 }
 
 const HUES: Hue[] = [0, 1, 2, 3, 4, 5, 6, 7];
+
+const ROWS: [string, { focus?: boolean; selected?: boolean; context?: boolean; nested?: boolean; sub?: boolean }][] = [
+  ["Row", {}], ["focus", { focus: true }], ["selected", { selected: true }], ["context", { context: true }], ["nested", { nested: true }], ["sub", { sub: true }],
+];
 
 function dayAfter(days: number) {
   const d = new Date(Date.now() + days * 86_400_000);

@@ -9,7 +9,7 @@ import { setField, setFields } from "./actions";
 
 const text = ([k, v]: [string, string]) => `${k}:${v}`;
 
-// A label's colour, one of Linear's 8 label colours (ui/Chip.tsx, LabelDot), picked by its text, so that a label is the
+// A label's colour, one of Linear's 8 label colours, picked by its text, so that a label is the
 // same colour on every row and page. desk keeps no colour of its own for a label.
 const HUES = 8;
 export function hue(label: string): Hue {

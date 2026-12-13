@@ -518,43 +518,17 @@ a.nav-label { text-decoration: none; } a.nav-label:hover, a.nav-label.here { col
 .crumb-id { margin-right: 6px; }
 .editor-frame { flex: 1; width: 100%; min-height: 0; border: 0; }
 
-/* list: group headers and 44px rows, as Linear's list view */
-.group { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 8px; margin: 8px 0 0; border-radius: var(--radius-field);
-         background: var(--bg-raised); font-size: var(--font-size-xs); font-weight: var(--weight-medium); }
-.group .count { color: var(--text-3); font-weight: var(--weight-regular); }
-/* Linear's collapse triangle at a group's left, measured on linear.app on 2026-10-15: a 16px triangle in a
-   20px circle, faint until the mouse is on it, turned down while the group is open, in 0.15s */
-.group-toggle { box-sizing: border-box; width: 20px; height: 20px; padding: 2px; margin-right: -2px; justify-content: center;
-                border: 0; border-radius: var(--radius-pill); background: none; color: var(--group-toggle); }
-.group-toggle:hover { background: none; color: var(--text-2); }
-.group-toggle svg { fill: currentColor; transform: rotate(90deg); transition: transform var(--duration-state); }
-.group.collapsed .group-toggle svg { transform: none; }
-.group.collapsed + .tree { display: none; }
-/* Linear's + at the right of a group, and of the Sub-issues label: a new issue that starts in that group, or under this issue */
-.group-add { margin-left: auto; }
 .add-sub { width: 24px; height: 24px; padding: 0; justify-content: center; margin-left: auto; border: 0; border-radius: var(--radius-control);
                        background: none; color: var(--text-3); }
 .add-sub:hover { background: var(--bg-active); color: var(--text-1); }
-.tree { list-style: none; margin: 0; padding: 0; }
-.tree .tree { margin-left: 30px; border-left: 1px solid var(--border-3); }
-.item { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px 0 24px; text-decoration: none; color: var(--text-1);
+:is(.inbox-row, .ext-row) { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px 0 24px; text-decoration: none; color: var(--text-1);
         border-radius: var(--radius-control); }
-.tree .tree .item { padding-left: 16px; }
-.item:hover, .item.focus { background: var(--bg-raised); }
-.item .title { font-weight: var(--weight-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.item .icon, .prop .icon { display: inline-flex; align-items: center; justify-content: center; }
-.item .icon { flex: none; width: 22px; height: 22px; margin: 0 -3px; border-radius: var(--radius-mark); cursor: pointer; }
-.item .icon:hover { background: var(--bg-active); }
-.item .spacer { flex: 1; }
-/* A waiting issue's row says who it waits on, and for how long: the list to chase */
-.item .waiting-on { flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-xs); color: var(--text-3); }
-.item .waiting-for { flex: none; margin-left: -4px; font-size: var(--font-size-xs); color: var(--text-3); }
-.item .waiting-for::before { content: "· "; }
-.item .date { flex: none; white-space: nowrap; font-size: var(--font-size-xs); color: var(--text-3); min-width: 44px; text-align: right; }
+:is(.inbox-row, .ext-row):hover, :is(.inbox-row, .ext-row).focus { background: var(--bg-raised); }
+.inbox-row .title { font-weight: var(--weight-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prop .icon { display: inline-flex; align-items: center; justify-content: center; }
 
 /* where the keys typed after / wait for the search's box (search/catcher.tsx): out of sight, yet able to take the focus */
 .search-catch { position: fixed; top: -100px; left: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.item .snippet { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); }
 .dim-icon { display: contents; color: var(--text-3); }
 
 /* search's @ menu (measured on linear.app's search on 25 Oct at 2x, dark and light): 350px wide, 4px under the box, its left
@@ -663,8 +637,6 @@ button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:h
 .sec-toggle svg { fill: currentColor; transform: rotate(90deg); transition: transform var(--duration-state); }
 .sec.folded > .sec-head .sec-toggle svg { transform: none; }
 .sec.folded > .sec-body { display: none; }
-.issue .tree .item { padding-left: 8px; height: 36px; }
-.issue .tree .tree .item { padding-left: 10px; }
 .props { font-size: var(--font-size-sm); }
 .props .label { font-size: var(--font-size-sm); font-weight: var(--weight-medium); color: var(--text-3); margin: 0 0 8px; }
 .props .label:not(:first-child) { margin-top: 24px; }
@@ -1137,9 +1109,6 @@ button.chip-part:hover { background: var(--btn-hover); color: var(--text-1); }
 .filtered-out > span { color: var(--text-1); font-weight: var(--weight-medium); }
 .filtered-out .filter-clear { display: inline-flex; align-items: center; gap: 6px; color: var(--text-1); font-size: var(--font-size-sm); }
 .list-empty { padding: 16px; }
-/* A parent shown only for its matching sub-issues, greyed out as Linear's "Show matching" */
-.item.context { color: var(--text-3); }
-.item.context .icon, .item.context .pill, .item.context .date { opacity: 0.5; }
 .menu.options { width: 160px; }
 
 /* Settings, as Linear's, measured on linear.app's Settings pages on 2026-10-17 (dark): its own sidebar with Back to
@@ -1175,53 +1144,10 @@ button.chip-part:hover { background: var(--btn-hover); color: var(--text-1); }
 button.set-pick { height: 30px; padding: 0 8px 0 10px; border-radius: var(--radius-control); font-size: var(--font-size-sm); color: var(--text-1); box-shadow: var(--shadow-card); }
 button.set-pick svg { color: var(--text-3); }
 
-/* Selection, as Linear's lists: a selected row tinted, a 14px checkbox in the row's left gutter under the mouse, on
-   every row once one is selected; and the bar of what to do with them, floating over the foot of the panel. Rows with
-   no gutter (an issue's sub-issues, a project's issues) select with X and Shift-click only. */
-.tree .item { position: relative; }
-.item.selected { background: var(--bg-selected); }
-.item.selected:hover, .item.selected.focus { background: var(--bg-selected-hover); }
-.item .select-box { display: none; }
-.tree .item .select-box { position: absolute; left: 5px; top: 50%; translate: 0 -50%; display: grid; place-items: center; box-sizing: border-box;
-                          width: 14px; height: 14px; border: 1px solid var(--border-3); border-radius: var(--radius-mark); background: var(--bg-panel);
-                          color: transparent; cursor: pointer; opacity: 0; }
-.tree .tree .item .select-box { left: 1px; }
-.issue .tree .item .select-box { display: none; }
-.tree .item:hover .select-box, .item.selected .select-box,
-:root:has(.item.selected) .tree .item .select-box { opacity: 1; }
-.item.selected .select-box { border-color: var(--accent); background: var(--accent); color: var(--on-accent); } /* as a menu's ticked box */
-.select-bar { position: fixed; bottom: calc(var(--status-bar-h) + 16px); left: calc(var(--side-w) + (100vw - var(--side-w) - 8px) / 2); translate: -50% 0; z-index: 30; display: flex;
-              align-items: center; gap: 4px; height: 40px; padding: 0 6px 0 14px; box-sizing: border-box; background: var(--bg-pop);
-              border: 0.5px solid var(--border-pop); border-radius: var(--radius-card); box-shadow: var(--shadow-pop); white-space: nowrap; }
-.select-count { font-weight: var(--weight-medium); color: var(--text-1); }
-.select-sep { width: 0.5px; height: 20px; margin: 0 4px; background: var(--border-pop); }
+.inbox-row.selected { background: var(--bg-selected); }
+.inbox-row.selected:hover, .inbox-row.selected.focus { background: var(--bg-selected-hover); }
 .select-bar button svg { width: 14px; height: 14px; }
-@media (max-width: 900px) { .select-bar { left: 50%; } }
 
-/* Linear's Board (lists/Board.tsx): columns side by side that scroll across, each a header and its cards. A card is a
-   row too, so it keeps .item's focus and selection; dragged, the columns that take it light up and the ones that refuse
-   say why. */
-.board { flex: 1; min-height: 0; display: flex; gap: 8px; overflow-x: auto; padding: 4px 4px 16px; }
-.column { flex: none; display: flex; flex-direction: column; width: 320px; min-height: 0; border-radius: var(--radius-card); transition: background var(--duration-quick); }
-.column.over { background: var(--bg-raised); box-shadow: inset 0 0 0 1px var(--border-3); }
-.column.refuses { opacity: 0.55; }
-.column-head { flex: none; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px; font-size: var(--font-size-xs); font-weight: var(--weight-medium); color: var(--text-1); }
-.column-head .count { color: var(--text-3); font-weight: var(--weight-regular); }
-.column-head .group-add { margin-left: auto; }
-.column-refuse { margin: 0 8px 8px; padding: 8px 10px; border: 1px dashed var(--border-3); border-radius: var(--radius-field); font-size: var(--font-size-xs); color: var(--text-3); }
-.cards { flex: 1; min-height: 40px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; padding: 2px 4px 8px; }
-.item.card { flex: none; flex-direction: column; align-items: stretch; gap: 8px; height: auto; padding: 10px 12px; border-radius: var(--radius-field);
-             background: var(--bg-card); box-shadow: var(--shadow-card); cursor: default; }
-.item.card:hover, .item.card.focus { background: var(--bg-hover); }
-.item.card.selected { box-shadow: inset 0 0 0 1px var(--accent), var(--shadow-card); }
-.item.card[draggable]:active { cursor: grabbing; }
-.card-top { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
-.card-top .icon { flex: none; margin-top: -2px; }
-.card-top .title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 18px; font-size: var(--font-size-sm); }
-.card-props { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.card-chip { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; height: 20px; line-height: 20px;
-             padding: 0 7px; border-radius: 48px; box-shadow: inset 0 0 0 0.5px var(--border-3); font-size: 11.5px; color: var(--text-2); }
-.card-props .date { min-width: 0; }
 
 /* A chat the Inbox opens on the right (inbox/InboxPage.tsx). The chat's own head goes: the top bar names it. */
 .chat-open { display: flex; flex-direction: column; overflow: hidden; }
@@ -1354,14 +1280,6 @@ button.set-pick svg { color: var(--text-3); }
   .ext-field .set-input { width: 80px; }
 }
 
-/* An agent's page (agents/AgentPage.tsx): its chats and the events it owns, as Projects' rows. */
-/* Chats (lists/ChatsPage.tsx): an issue list's rows, an agent's name a faint tag after the title, and the Inbox row's dot
-   while its row there is unread. */
-.chat-item .icon { flex: none; }
-.chat-item .icon.blank { cursor: default; } .chat-item .icon.blank:hover { background: none; }
-.chat-item .title { min-width: 0; }
-.chat-item .agent-tag { flex: none; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-xs); color: var(--text-4); }
-.chat-item .unread { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 
 /* An issue's screens: before beside after, each at a size to read; a lone one (new or removed) stands alone. */
 .screens { display: flex; flex-direction: column; gap: 20px; margin-bottom: 12px; }
