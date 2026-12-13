@@ -5,6 +5,7 @@ import { setNavigate } from "./app/nav";
 import { router } from "./app/routes";
 import { watchMesh } from "./frame/mesh";
 import { watchTheme } from "./frame/theme";
+import { startPush } from "./lib/push";
 import { startFrame } from "./store/frame";
 import { startInbox } from "./store/inbox";
 import { issues } from "./store/issues";
@@ -29,6 +30,7 @@ installTooltips();
 connect(issues);
 startFrame();
 startInbox();
+void startPush().catch((error) => console.error("push", error));
 setNavigate((to, opts) => router.navigate(to, opts));
 
 createRoot(document.getElementById("root")!).render(

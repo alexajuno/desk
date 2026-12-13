@@ -23,6 +23,7 @@ import * as models from "./models.ts";
 import * as pages from "./pages.ts";
 import * as periods from "./periods.ts";
 import * as pins from "./pins.ts";
+import * as push from "./push.ts";
 import * as reviews from "./reviews.ts";
 import * as runner from "./runner.ts";
 import * as comments from "./comments.ts";
@@ -315,6 +316,7 @@ export async function create(): Promise<FastifyInstance> {
   app.get("/favicon.svg", async (_req, reply) => web.asset(reply, "favicon.svg", "no-cache"));
   // What Chrome on the phone needs to install desk as an app: its manifest and its icons.
   app.get("/manifest.webmanifest", async (_req, reply) => web.asset(reply, "manifest.webmanifest", "no-cache"));
+  app.get("/sw.js", async (_req, reply) => web.asset(reply, "sw.js", "no-cache"));
   app.get("/icons/*", async (req: Req, reply) => web.asset(reply, `icons/${req.params["*"]}`, "no-cache"));
 
   // --- the pages' data
@@ -478,6 +480,23 @@ export async function create(): Promise<FastifyInstance> {
     if (!fromPage(req)) throw new HttpError(403, "Only desk’s page changes the Inbox.");
     const { keys, read } = (req.body ?? {}) as unknown as { keys?: string[]; read?: boolean };
     return { changed: await pages.markRows("delete", Array.isArray(keys) ? keys : null, read === true) };
+  });
+
+  app.get("/api/push/key", async () => ({ key: (await push.vapid()).publicKey }));
+  app.post("/api/push/subscribe", async (req: Req) => {
+    if (!fromPage(req)) throw new HttpError(403, "Only desk’s page subscribes a browser.");
+    const { endpoint, keys } = (req.body ?? {}) as unknown as Partial<push.Subscription>;
+    if (typeof endpoint !== "string" || !endpoint.startsWith("https://") || typeof keys?.p256dh !== "string" || typeof keys.auth !== "string")
+      throw new HttpError(422, "Send the browser’s PushSubscription.");
+    await push.subscribe({ endpoint, keys }, req.headers["user-agent"] ?? "");
+    return { ok: true };
+  });
+  app.post("/api/push/unsubscribe", async (req: Req) => {
+    if (!fromPage(req)) throw new HttpError(403, "Only desk’s page unsubscribes a browser.");
+    const { endpoint } = (req.body ?? {}) as unknown as { endpoint?: unknown };
+    if (typeof endpoint !== "string" || !endpoint) throw new HttpError(422, "Send the subscription’s endpoint.");
+    await push.unsubscribe(endpoint);
+    return { ok: true };
   });
 
   app.get("/issue/:slug/f/:name", async (req: Req, reply) => {

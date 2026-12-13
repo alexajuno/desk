@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { DATA_DIR } from "./config.ts";
 import * as db from "./db.ts";
 import { sql } from "./db.ts";
+import * as push from "./push.ts";
 
 export interface Row {
   id: string; // the session's id, or a row's own key
@@ -110,6 +111,7 @@ async function put(tx: db.Db, r: Row) {
 // marked unread stays unread though you saw the session. A row no longer wanted leaves, as a deleted one a day old, and
 // the oldest read rows past KEEP; one the table never had that is a day old is no news, and stays out.
 export async function take(wanted: Want[]): Promise<void> {
+  const news: Row[] = [];
   await db.write(async (tx) => {
     const now = Date.now() / 1000, next = new Map<string, Row>();
     for (const w of wanted) {
@@ -128,6 +130,7 @@ export async function take(wanted: Want[]): Promise<void> {
     for (const row of next.values()) {
       const had = rows.get(row.id);
       if (!had || !same(had, row)) await put(tx, row);
+      if (filled && row.read === null && row.marked === null && (!had || row.at > had.at || had.read !== null)) news.push(row);
     }
     const gone = [...rows.keys()].filter((id) => !next.has(id));
     if (gone.length) await tx.query("delete from inbox where id = any($1)", [gone]);
@@ -136,6 +139,7 @@ export async function take(wanted: Want[]): Promise<void> {
     for (const [id, r] of next) rows.set(id, r);
     filled = true;
   });
+  void push.send(news);
 }
 
 // You read the session's row: now, unless already read.

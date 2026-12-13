@@ -3,16 +3,19 @@
 // has a setting for: Preferences (the theme, how an issue's steps card starts, whether the stash comes back on the next
 // message) and Workflows & automations (the two auto-close toggles). The server's settings are settings.ts. Linear keeps the auto-close toggles under each team; desk
 // has no teams, so they are desk's.
+import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Navigate, useLocation, useParams } from "react-router";
 import { usePage } from "../api/page";
 import { reason } from "../api/http";
 import { deskPath, Go } from "../app/nav";
+import * as push from "../lib/push";
 import { Bar } from "../frame/Bar";
 import { look, PALETTES, patchSettings, setPalette, setTheme, THEMES } from "./choices";
 import { useEditorKeys } from "../issues/IssueView";
 import { ui } from "../store/ui";
+import { join } from "../ui/Button";
 import { GLYPH } from "../ui/icons";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
@@ -39,6 +42,8 @@ export const SETTINGS = [
     about: "What Ctrl S put away comes back into the box as soon as you send the next message, as in Claude Code. Off, it waits for Ctrl S" },
   { page: "preferences", section: "Sessions", id: "command_details", title: "Show command details",
     about: "A chat opens the steps its agent took, with each command and what it printed. Off, they fold to one line, such as “Ran 2 commands”, until you click it" },
+  { page: "preferences", section: "Notifications", id: "push", title: "Notify this device",
+    about: "Each new Inbox row comes to this browser or phone as a notification, even with desk closed" },
   { page: "workflow", section: "Auto-close automations", id: "parent_auto_close", title: "Auto-close parent issues",
     about: "Automatically close an open parent issue when its last sub-issue is closed" },
   { page: "workflow", section: "Auto-close automations", id: "sub_issue_auto_close", title: "Auto-close sub-issues",
@@ -98,9 +103,18 @@ export function Row({ id, title = SETTING.get(id)?.title ?? id, about = SETTING.
 }
 
 // Linear's switch: a 30x20 checkbox drawn as a pill, its knob a 14px circle.
-export function Switch({ id, on, change }: { id: string; on: boolean; change: (on: boolean) => void }) {
-  return <input id={id} className="switch" type="checkbox" role="switch" checked={on} onChange={(e) => change(e.target.checked)} />;
+export function Switch({ id, on, change, disabled }: { id: string; on: boolean; change: (on: boolean) => void; disabled?: boolean }) {
+  const p = stylex.props(styles.switch);
+  return <input id={id} className={join("switch", p.className)} style={p.style} type="checkbox" role="switch" checked={on} disabled={disabled}
+    onChange={(e) => change(e.target.checked)} />;
 }
+
+const styles = stylex.create({
+  switch: {
+    cursor: { default: null, ":disabled": "default" },
+    opacity: { default: null, ":disabled": 0.5 },
+  },
+});
 
 // Linear's text field in a row, which saves what was typed when it loses focus or on Enter, and puts back what it held on
 // Escape, or when the save says false. clean shapes the text as it is typed, such as an identifier's lowercase; the
@@ -201,6 +215,33 @@ function ComposerPrefs() {
   );
 }
 
+const PUSH_BLOCKED: Partial<Record<push.PushState, string>> = {
+  denied: "Blocked in the browser’s site settings",
+  unsupported: "This browser cannot take push notifications",
+};
+
+function Notifications() {
+  const [now, setNow] = useState<push.PushState | null>(null);
+  useEffect(() => { void push.state().then(setNow); }, []);
+  if (!now) return null;
+  const change = async (on: boolean) => {
+    setNow(on ? "on" : "off");
+    try {
+      await (on ? push.turnOn() : push.turnOff());
+    } catch (error) {
+      toast((error as Error).message);
+    }
+    setNow(await push.state());
+  };
+  return (
+    <Section title="Notifications">
+      <Row id="push" about={PUSH_BLOCKED[now]}>
+        <Switch id="push" on={now === "on"} disabled={now in PUSH_BLOCKED} change={change} />
+      </Row>
+    </Section>
+  );
+}
+
 function Workflow() {
   const [shown, set] = useSettings();
   if (!shown) return null;
@@ -228,7 +269,7 @@ export function SettingsPage() {
         <div className="settings">
           <h1>{TITLES[section]}</h1>
           {section === "workflow" && <p className="set-lead">Manage issue automations and other workflows.</p>}
-          {section === "preferences" ? <><Preferences /><ComposerPrefs /><Sessions /></> : <Workflow />}
+          {section === "preferences" ? <><Preferences /><ComposerPrefs /><Sessions /><Notifications /></> : <Workflow />}
         </div>
       </div>
     </>

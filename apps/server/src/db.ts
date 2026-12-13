@@ -323,6 +323,7 @@ create table if not exists inbox ( -- the Inbox's rows (inbox.ts): what each ses
   who text -- and who wrote last
 );
 create table if not exists meta (name text primary key, value text not null); -- what desk notes of itself, by name
+create table if not exists push_subscriptions (endpoint text primary key, keys json, made real, agent text);
 -- What the user read of a session's Changes (reviews.ts): each file ticked Reviewed, by git's id for it as it was then,
 -- so that a later step changing it unticks it; and the newest commit Changes showed, for Since you last looked.
 create table if not exists reviewed (session text not null, path text not null, blob text not null, primary key (session, path, blob));

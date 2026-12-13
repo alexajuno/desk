@@ -38,6 +38,7 @@ import * as store from "./issues.ts";
 import type { Issue } from "./issues.ts";
 import * as live from "./live.ts";
 import * as pages from "./pages.ts";
+import * as push from "./push.ts";
 import * as turns from "./turns.ts";
 
 const listeners = new Set<WebSocket>();
@@ -110,12 +111,18 @@ let frameText = ""; // the frame as the apps were last told
 const unframed = new Set<WebSocket>();
 
 async function frameNow() {
-  if (!listeners.size && !legacy.size) {
+  const open = listeners.size > 0 || legacy.size > 0;
+  if (!open) {
     frameText = ""; // an app that connects next is told afresh
-    return;
+    if (!(await push.wanted())) return;
   }
   if (!turns.reports()) await agents.live(true); // the frame's own asks of the host reuse this answer
   const all = await store.shown();
+  if (!open) {
+    await pages.notifications(all);
+    wakeAt(pages.nextMove(all));
+    return;
+  }
   const text = JSON.stringify(await pages.framePage(legacy.size > 0, all));
   wakeAt(pages.nextMove(all));
   const to = text === frameText ? [...unframed] : [...listeners, ...legacy];

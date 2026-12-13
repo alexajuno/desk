@@ -24,6 +24,7 @@ import { Bar } from "../frame/Bar";
 import { IssueView } from "../issues/IssueView";
 import { actionsMenu } from "../issues/menus";
 import { painted } from "../issues/painted";
+import { turnOn } from "../lib/push";
 import { HeadStep, openSession, SessionView } from "../sessions/Dock";
 import { STATE_NAMES } from "../lib/desk";
 import { listView, setView } from "../lists/current";
@@ -34,6 +35,7 @@ import { ui } from "../store/ui";
 import { shown } from "../sync/shown";
 import { GLYPH, StateIcon } from "../ui/icons";
 import { toggled } from "../ui/menu";
+import { toast } from "../ui/toast";
 import { DISPLAY_ICON, FILTER_ICON, inboxMenu, MORE_ICON, rowHref, UNREADS_ICON } from "./actions";
 import { listing } from "./listing";
 import { Button } from "../ui/Button";
@@ -81,7 +83,7 @@ function NotifyAsk() {
     <div className="notify-ask">
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.25 1.5H2.75L4 11Z" /><path d="M6.5 14.25h3" /></svg>
       <span>Desktop notifications are off</span>
-      <Button type="button" size="sm" onClick={async () => { await Notification.requestPermission(); setAsked(Notification.permission !== "default"); }}>Turn on</Button>
+      <Button type="button" size="sm" onClick={async () => { await turnOn().catch((error: Error) => toast(error.message)); setAsked(Notification.permission !== "default"); }}>Turn on</Button>
     </div>
   );
 }
