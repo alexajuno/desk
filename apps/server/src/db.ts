@@ -412,6 +412,7 @@ export async function open(): Promise<Db> {
     delete from inbox where id like 'slack:%' or id = 'login:slack';
     update chats set threads = (select json_group_array(value) from json_each(chats.threads) where value not like 'slack:%')
       where threads like '%"slack:%'`);
+  opened.exec("delete from extensions_off where name = 'penpot'; delete from meta where name = 'mcp penpot'");
   opened.exec(triggers(opened));
   opened.exec("delete from changed;"); // what a write cut short by a crash noted
   db = opened;

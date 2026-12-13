@@ -146,8 +146,6 @@ importers:
 
   extensions/later: {}
 
-  extensions/penpot: {}
-
   extensions/pool: {}
 
   extensions/seat: {}

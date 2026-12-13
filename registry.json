@@ -3,19 +3,6 @@
     {
       "server": {
         "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-        "name": "dev.desk/penpot",
-        "title": "Penpot",
-        "description": "Draws and reads designs in Penpot, through its MCP",
-        "version": "1.0.0",
-        "websiteUrl": "https://help.penpot.app/mcp/",
-        "repository": { "url": "https://github.com/penpot/penpot", "source": "github" },
-        "remotes": [{ "type": "streamable-http", "url": "https://design.penpot.app/mcp/stream" }]
-      },
-      "_meta": { "dev.desk": { "extension": "penpot", "official": true } }
-    },
-    {
-      "server": {
-        "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
         "name": "dev.desk/drawio",
         "title": "draw.io",
         "description": "Draws diagrams live in draw.io, through its MCP",
