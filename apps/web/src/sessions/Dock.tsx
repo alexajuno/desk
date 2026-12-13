@@ -1958,8 +1958,7 @@ const StartIn = observer(function StartIn({ s }: { s: LiveSession }) {
   );
 });
 
-// The chat's context, outright beside Manual after its grey word, as Claude desktop's ring by its model picker (the
-// user, 31 Oct: "display the current context and weekly usage outright"). The 5 hours and the week hold for the whole
+// The 5 hours and the week hold for the whole
 // account, so they sit in the window's bar, as the live profile's (frame/StatusBar.tsx; 1 Nov: "so only 5hourly usage
 // and weekly usage move to global status bar").
 const Used = observer(function Used({ s }: { s: LiveSession }) {
@@ -1968,7 +1967,7 @@ const Used = observer(function Used({ s }: { s: LiveSession }) {
   if (!context) return null;
   return (
     <QuietButton kind="bare" onClick={(e) => { if (openContext(e.currentTarget, s, () => setOpen(false))) setOpen(true); }}>
-      <Gauge word={phone.matches && voice.session === s ? "" : "Context"} percent={context.percent} open={open} title={`Context · ${tokens(context.tokens)} of ${tokens(context.max)}`} />
+      <Gauge word={phone.matches ? "" : "Context"} percent={context.percent} text={phone.matches ? "" : undefined} open={open} title={`Context · ${tokens(context.tokens)} of ${tokens(context.max)}`} />
     </QuietButton>
   );
 });
