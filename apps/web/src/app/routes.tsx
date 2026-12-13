@@ -8,6 +8,7 @@ import { FilePage } from "../files/FilePage";
 import { InboxPage } from "../inbox/InboxPage";
 import { ChatsPage } from "../lists/ChatsPage";
 import { ExtensionsPage } from "../extensions/ExtensionsPage";
+import { DesignPage } from "../design/DesignPage";
 import { IssuesPage } from "../lists/IssuesPage";
 import { listUrl } from "../lists/useList";
 import { openSearch } from "../search/SearchBox";
@@ -69,6 +70,7 @@ export const router = createBrowserRouter(
     { path: "/sessions/:id", element: <SessionPage /> },
     { path: "/extensions", element: <ExtensionsPage /> },
     { path: "/extensions/:id", element: <ExtensionsPage /> },
+    { path: "/design", element: <DesignPage /> },
     { path: "/settings", element: <Navigate to="/settings/preferences" replace /> },
     { path: "/settings/:section", element: <SettingsPage />, loader: at(() => "/api/settings") },
   ] }],

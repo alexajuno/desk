@@ -1,0 +1,174 @@
+import * as stylex from "@stylexjs/stylex";
+import { observer } from "mobx-react-lite";
+import type { ReactNode } from "react";
+import { Bar } from "../frame/Bar";
+import { PRIORITIES, STATES } from "../lib/desk";
+import { look } from "../settings/choices";
+import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
+import {
+  BELL, BELL_OFF, CHATS_ICON, CHEVRON, EXTENSIONS_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring,
+  StateIcon, TICK, TRIANGLE, VOICE, githubMark, jiraMark, prGlyph, slackMark,
+} from "../ui/icons";
+import { color, motion, radius, shadow, size, space, type } from "../ui/tokens.stylex";
+
+const names = (group: object) => Object.keys(group).filter((k) => k.startsWith("--"));
+const valueOf = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+export const DesignPage = observer(function DesignPage() {
+  const theme = `${look.palette} ${look.theme}`;
+  return (
+    <>
+      <Bar crumb={<span className="bar-title">Design</span>} tools={<span {...stylex.props(s.meta)}>{theme}</span>} />
+      <div className="scroll">
+        <div {...stylex.props(s.page)} key={theme}>
+          <Section title="Colours">
+            <div {...stylex.props(s.grid)}>
+              {names(color).map((n) => (
+                <Token key={n} name={n}><span {...stylex.props(s.swatch, dyn.fill(`var(${n})`))} /></Token>
+              ))}
+            </div>
+          </Section>
+          <Section title="Shadows">
+            <div {...stylex.props(s.row)}>
+              {names(shadow).map((n) => (
+                <Token key={n} name={n}><span {...stylex.props(s.card, dyn.shadow(`var(${n})`))} /></Token>
+              ))}
+            </div>
+          </Section>
+          <Section title="Type">
+            {names(type).filter((n) => n.startsWith("--font-size")).map((n) => (
+              <Token key={n} name={n}><span {...stylex.props(s.sample, dyn.fontSize(`var(${n})`))}>Ship the composer's model chip</span></Token>
+            ))}
+            {names(type).filter((n) => n.startsWith("--weight")).map((n) => (
+              <Token key={n} name={n}><span {...stylex.props(s.sample, dyn.weight(`var(${n})`))}>Ship the composer's model chip</span></Token>
+            ))}
+            {["--font", "--font-title", "--mono"].map((n) => (
+              <Token key={n} name={n}><span {...stylex.props(s.sample, dyn.family(`var(${n})`))}>Ship the composer's model chip</span></Token>
+            ))}
+          </Section>
+          <Section title="Corners">
+            <div {...stylex.props(s.row)}>
+              {names(radius).map((n) => (
+                <Token key={n} name={n}><span {...stylex.props(s.box, dyn.radius(`var(${n})`))} /></Token>
+              ))}
+            </div>
+          </Section>
+          <Section title="Sizes and space">
+            {[...names(size), ...names(space)].map((n) => (
+              <Token key={n} name={n}><span {...stylex.props(s.bar, dyn.width(`var(${n})`))} /></Token>
+            ))}
+          </Section>
+          <Section title="Motion">
+            {names(motion).map((n) => <Token key={n} name={n} />)}
+          </Section>
+          <Section title="Icons">
+            <div {...stylex.props(s.grid)}>
+              {Object.entries(GLYPH).map(([n, g]) => <Asset key={n} name={`GLYPH.${n}`}>{g}</Asset>)}
+              {Object.entries(VOICE).map(([n, g]) => <Asset key={n} name={`VOICE.${n}`}>{g}</Asset>)}
+              {Object.entries({ TICK, CHEVRON, TRIANGLE, PLUS, MORE_ICON, BELL, BELL_OFF, INBOX_ICON, ISSUES_ICON, CHATS_ICON, EXTENSIONS_ICON })
+                .map(([n, g]) => <Asset key={n} name={n}>{g}</Asset>)}
+              <Asset name="slackMark(16)">{slackMark(16)}</Asset>
+              <Asset name="jiraMark(16)">{jiraMark(16)}</Asset>
+              <Asset name="githubMark(16)">{githubMark(16)}</Asset>
+            </div>
+          </Section>
+          <Section title="Marks">
+            <div {...stylex.props(s.grid)}>
+              {STATES.map((st) => <Asset key={st} name={`StateIcon ${st}`}><StateIcon state={st} /></Asset>)}
+              {PRIORITIES.map((p) => <Asset key={p} name={`PrioIcon ${p}`}><PrioIcon level={p} /></Asset>)}
+              {["open", "draft", "merged", "closed"].map((st) => <Asset key={st} name={`prGlyph ${st}`}>{prGlyph(st)}</Asset>)}
+              <Asset name="Ring"><Ring /></Asset>
+            </div>
+          </Section>
+          <Section title="Button">
+            {(["default", "primary", "ghost"] as const).map((v) => (
+              <div key={v} {...stylex.props(s.row)}>
+                <span {...stylex.props(s.label)}>{v}</span>
+                {(["sm", "md", "lg"] as const).map((z) => <Button key={z} type="button" variant={v} size={z}>Size {z}</Button>)}
+                <Button type="button" variant={v} icon={GLYPH.plus}>With icon</Button>
+                <Button type="button" variant={v} disabled>Disabled</Button>
+              </div>
+            ))}
+          </Section>
+          <Section title="IconButton">
+            {([false, true] as const).map((round) => (
+              <div key={String(round)} {...stylex.props(s.row)}>
+                <span {...stylex.props(s.label)}>{round ? "round" : "square"}</span>
+                {(["xs", "sm", "md"] as const).map((z) => <IconButton key={z} type="button" size={z} round={round} label={`Size ${z}`} icon={GLYPH.pencil} />)}
+                <IconButton type="button" round={round} on label="On" icon={GLYPH.pin} />
+                <IconButton type="button" round={round} disabled label="Disabled" icon={GLYPH.trash} />
+              </div>
+            ))}
+          </Section>
+        </div>
+      </div>
+    </>
+  );
+});
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section {...stylex.props(s.section)}>
+      <h2 {...stylex.props(s.heading)}>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Token({ name, children }: { name: string; children?: ReactNode }) {
+  return (
+    <div {...stylex.props(s.token)}>
+      {children}
+      <span {...stylex.props(s.name)}>{name}</span>
+      <span {...stylex.props(s.value)} title={valueOf(name)}>{valueOf(name)}</span>
+    </div>
+  );
+}
+
+function Asset({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div {...stylex.props(s.token)}>
+      <span {...stylex.props(s.icon)}>{children}</span>
+      <span {...stylex.props(s.name)}>{name}</span>
+    </div>
+  );
+}
+
+const s = stylex.create({
+  page: { boxSizing: "border-box", maxWidth: size["--column"], marginInline: "auto", paddingBlock: `${space["--space-24"]} 120px`, paddingInline: space["--space-24"] },
+  meta: { color: color["--text-3"], fontSize: type["--font-size-xs"] },
+  section: { marginBottom: space["--space-24"] },
+  heading: {
+    margin: `0 0 ${space["--space-8"]}`, fontFamily: type["--font-title"], fontSize: type["--font-size-md"],
+    fontWeight: type["--weight-medium"], color: color["--text-1"],
+  },
+  grid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: `0 ${space["--space-16"]}` },
+  row: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: space["--space-8"], marginBottom: space["--space-8"] },
+  token: { display: "flex", alignItems: "center", gap: space["--space-8"], minWidth: 0, minHeight: size["--control-md"] },
+  name: { flexShrink: 0, fontFamily: type["--mono"], fontSize: type["--font-size-xs"], color: color["--text-2"] },
+  value: {
+    minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+    fontFamily: type["--mono"], fontSize: type["--font-size-xs"], color: color["--text-4"],
+  },
+  sample: { flexShrink: 0, whiteSpace: "nowrap" },
+  label: { width: 56, fontSize: type["--font-size-xs"], color: color["--text-3"] },
+  swatch: {
+    flexShrink: 0, width: size["--icon-md"], height: size["--icon-md"], borderRadius: radius["--radius-mark"],
+    boxShadow: `0 0 0 1px ${color["--border-2"]}`,
+  },
+  card: { flexShrink: 0, width: 40, height: 28, borderRadius: radius["--radius-field"], backgroundColor: color["--bg-raised"] },
+  box: { flexShrink: 0, width: 32, height: 32, backgroundColor: color["--bg-active"] },
+  bar: { flexShrink: 0, height: 8, borderRadius: radius["--radius-mark"], backgroundColor: color["--accent"] },
+  icon: { display: "inline-grid", placeItems: "center", width: size["--icon-md"], height: size["--icon-md"], color: color["--text-2"] },
+});
+
+const dyn = stylex.create({
+  fill: (v: string) => ({ backgroundColor: v }),
+  shadow: (v: string) => ({ boxShadow: v }),
+  fontSize: (v: string) => ({ fontSize: v, color: color["--text-1"] }),
+  weight: (v: string) => ({ fontWeight: v, color: color["--text-1"] }),
+  family: (v: string) => ({ fontFamily: v, color: color["--text-1"] }),
+  radius: (v: string) => ({ borderRadius: v }),
+  width: (v: string) => ({ width: v }),
+});
