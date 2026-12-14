@@ -9,7 +9,7 @@ export const ON_ISSUE = "{title}\n{base}/issue/{id}\n\n{body}";
 export const HANDED = "<desk-push from=\"{who}\">\n{note}\n</desk-push>";
 
 // A thread's new messages, which wake the chat following it (wakes.ts), drawn as a card in the same way.
-export const WAKE = "<desk-thread id=\"{id}\" wake=\"{wake}\">\n{count} in {kind}, which this chat follows. Its link in {where}: {link}.\n\nThe new messages, oldest first:\n\n{thread}\n</desk-thread>";
+export const WAKE = "<desk-thread id=\"{id}\" wake=\"{wake}\">\n{count} in {kind}, which this chat follows. Its link in {where}: {link}.\nThis wake's verdict, now, later or noted, goes to desk as: curl -s http://127.0.0.1:{port}/api/wakes/{wake} --json '{\"verdict\": \"…\"}'\n\nThe new messages, oldest first:\n\n{thread}\n</desk-thread>";
 
 // Approve ran the steps the session gave, and one failed (land.ts, runSteps).
 export const STEPS_FAILED = "Approve ran the steps that land this issue's work, and one failed:\n\n{ran}";

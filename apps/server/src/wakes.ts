@@ -27,6 +27,7 @@
 import { randomBytes } from "node:crypto";
 import * as agents from "./agents.ts";
 import * as chats from "./chats.ts";
+import { PORT } from "./config.ts";
 import { sql } from "./db.ts";
 import * as gate from "./gate.ts";
 import * as notices from "./notices.ts";
@@ -158,7 +159,7 @@ async function wake(chat: chats.Chat, carried: notices.Notice[]) {
   void gated(w, chat, carried); // beside the wake, never in its way
   const shown = carried.slice(-LAST), left = carried.length - shown.length;
   const message = fill(WAKE, {
-    id: thread, wake: id, count: carried.length === 1 ? "A new message" : `${carried.length} new messages`, kind: threads.kindOf(newest),
+    id: thread, wake: id, port: String(PORT), count: carried.length === 1 ? "A new message" : `${carried.length} new messages`, kind: threads.kindOf(newest),
     where: threads.WHERE[newest.source], link: newest.link || "none kept",
     thread: (left ? `(${left} earlier ones left out)\n\n` : "") + threads.asText(shown),
   });
