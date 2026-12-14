@@ -10,5 +10,8 @@ export function keyOf(e: KeyboardEvent | React.KeyboardEvent): string {
   return BY_CODE[e.code] ?? (digit ? digit[1] : e.key);
 }
 
+export const enterSends = (e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) =>
+  !e.shiftKey && (e.ctrlKey || e.metaKey || !matchMedia("(pointer: coarse)").matches);
+
 export const typing = (el: EventTarget | Element | null) =>
   (el as Element | null)?.closest?.("input, textarea, select, [contenteditable]") ?? null;

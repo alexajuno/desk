@@ -28,6 +28,7 @@ import { ask, ReviewBar, ThreadRow, threadsOn, toSession } from "./Threads";
 import { Button } from "../ui/Button";
 import { composerArea, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText } from "../ui/Composer";
 import { IconButton } from "../ui/IconButton";
+import { enterSends } from "../lib/keys";
 
 type Line = [kind: " " | "+" | "-", old: number | null, now: number | null, text: string];
 // A file's length is how many lines it has at the step's commit (changes.ts), there when its hidden lines can open.
@@ -608,7 +609,7 @@ const CommentBox = observer(function CommentBox({ at, place, lines }: { at: File
             <textarea ref={box} rows={1} spellCheck={false} placeholder="Leave a comment…" value={text} {...stylex.props(composerArea.area, cm.area)}
               onChange={(e) => runInAction(() => words.set(e.target.value))}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void keep(e.ctrlKey || e.metaKey); }
+                if (e.key === "Enter" && enterSends(e) && !e.nativeEvent.isComposing) { e.preventDefault(); void keep(e.ctrlKey || e.metaKey); }
                 else if (e.key === "Escape") { e.stopPropagation(); dropPick(); } // before Frame's Esc, which only leaves the box
               }} />
           </ComposerText>

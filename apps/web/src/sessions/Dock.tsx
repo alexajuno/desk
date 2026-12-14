@@ -16,6 +16,7 @@ import { splashUp, useSplash } from "../app/splash";
 import { CLOSED, fold, KEY, type State } from "../lib/desk";
 import { drawnBy, linksIn, markdown } from "../lib/markdown";
 import { fenced } from "../lib/fences";
+import { enterSends } from "../lib/keys";
 import { prime, seenPage, usePage } from "../api/page";
 import { HeadStatus, Lands, Screens, StepButtons, Title, useStep, type IssuePageData } from "../issues/IssueView";
 import { useLive as useIssueLive } from "../issues/useLive";
@@ -808,7 +809,7 @@ function EditMessage({ text, bare, onSend, onCancel }: { text: string; bare: boo
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing) return;
-          if (e.key === "Enter" && !e.shiftKey) {
+          if (e.key === "Enter" && enterSends(e)) {
             e.preventDefault();
             void send();
           } else if (e.key === "Escape") {
@@ -1858,7 +1859,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox }: 
               void sendNow();
             } else if (e.key === "Enter" && e.ctrlKey && !text.trim() && !attached.length && pressStep(el.el()!)) {
               e.preventDefault();
-            } else if (e.key === "Enter" && !e.shiftKey) {
+            } else if (e.key === "Enter" && enterSends(e)) {
               e.preventDefault();
               void send();
             } else if (e.key === "ArrowUp" && queued && el.onFirstLine()) {

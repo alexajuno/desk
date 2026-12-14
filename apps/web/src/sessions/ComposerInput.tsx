@@ -225,16 +225,15 @@ const Lines = Extension.create<{ known: () => Set<string> | null; heard: () => s
   name: "composerLines",
   addOptions: () => ({ known: () => null, heard: () => "" }),
   addKeyboardShortcuts() {
-    return {
-      "Shift-Enter": () => {
-        const { $head, empty } = this.editor.state.selection;
-        if (!isFence($head.parent)) return this.editor.commands.splitBlock();
-        if (empty && $head.parentOffset === $head.parent.content.size && $head.parent.textContent.endsWith("\n")) {
-          return this.editor.chain().command(({ tr }) => (tr.delete($head.pos - 1, $head.pos), true)).exitCode().run();
-        }
-        return this.editor.commands.newlineInCode();
-      },
+    const newLine = () => {
+      const { $head, empty } = this.editor.state.selection;
+      if (!isFence($head.parent)) return this.editor.commands.splitBlock();
+      if (empty && $head.parentOffset === $head.parent.content.size && $head.parent.textContent.endsWith("\n")) {
+        return this.editor.chain().command(({ tr }) => (tr.delete($head.pos - 1, $head.pos), true)).exitCode().run();
+      }
+      return this.editor.commands.newlineInCode();
     };
+    return { Enter: newLine, "Shift-Enter": newLine };
   },
   addProseMirrorPlugins() {
     const { known, heard } = this.options;
