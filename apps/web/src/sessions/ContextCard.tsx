@@ -1,9 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useState } from "react";
-import { extensions, statuses } from "../store/extensions";
-import { media } from "../ui/media.stylex";
-import { MenuList, MenuName, MenuRow, openMenu, toggled } from "../ui/menu";
+import { openMenu, toggled } from "../ui/menu";
 import { color, space, type } from "../ui/tokens.stylex";
 import type { LiveSession } from "./live";
 import { scale, tokens } from "./models";
@@ -50,14 +48,6 @@ const Card = observer(function Card({ s }: { s: LiveSession }) {
           </>
         )}
       </div>
-      <MenuList xstyle={styles.usageList}>
-        {extensions.bar.map((i) => (
-          <MenuRow key={i.id} xstyle={styles.usage}>
-            <MenuName>{i.name}</MenuName>
-            {statuses(i.text).map((t, n) => <span key={n} {...stylex.props(styles.tokens)}>{t.replace(/\$\([\w-]+\)/g, "").replace(/\s+/g, " ").trim()}</span>)}
-          </MenuRow>
-        ))}
-      </MenuList>
     </>
   );
 });
@@ -80,12 +70,4 @@ const styles = stylex.create({
   compacts: { position: "absolute", top: 12, whiteSpace: "nowrap" },
   part: { flex: "none", minWidth: 1.5, backgroundColor: color["--text-5"] },
   lit: { backgroundColor: color["--text-1"] },
-  usageList: {
-    display: { default: "none", [media.phone]: "block" },
-    marginTop: { default: 0, [media.phone]: 4 },
-    borderTopWidth: { default: null, [media.phone]: "0.5px" },
-    borderTopStyle: { default: null, [media.phone]: "solid" },
-    borderTopColor: { default: null, [media.phone]: color["--border-pop"] },
-  },
-  usage: { cursor: { default: "pointer", [media.phone]: "default" } },
 });
