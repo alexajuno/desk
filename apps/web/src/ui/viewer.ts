@@ -97,6 +97,7 @@ function open(pictures: Element[], picture: Element) {
     copyOf = source.cloneNode(true) as SVGSVGElement & HTMLImageElement;
     copyOf.removeAttribute("style");
     if (copyOf instanceof SVGElement) copyOf.classList.add(...cls(vs.drawing).split(" "));
+    if (copyOf.tagName === "IMG") copyOf.removeAttribute("class");
     stage.replaceChildren(copyOf);
     help.textContent = walk.length > 1 ? `${at + 1} / ${walk.length}` : "";
     help.className = `viewer-help ${cls(vs.help, walk.length < 2 && vs.gone)}`;
