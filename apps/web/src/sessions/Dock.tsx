@@ -40,7 +40,7 @@ import { answeredBy, ClaudeAnswers, saidOf, YourComments } from "./ReviewCards";
 import * as opens from "./opening";
 import { held as heldChats, live, renameChat, useLive, type Ask, type Attachment, type Block, type Item, type LiveSession, type Status, type Task } from "./live";
 import { openModels, slidingTo } from "./ModelPanel";
-import { EFFORTS, effortName, loadModels, tokens, type Runs as RunsShown } from "./models";
+import { EFFORTS, effortName, loadModels, scale, tokens, type Runs as RunsShown } from "./models";
 import { stopMate, useTeammates, type Teammates } from "./mates";
 import { Strip, type Part } from "./Strip";
 import { STOP_ICON } from "./Teammates";
@@ -1965,9 +1965,12 @@ const Used = observer(function Used({ s }: { s: LiveSession }) {
   const [open, setOpen] = useState(false);
   const context = s.meta?.usage?.context;
   if (!context) return null;
+  const { window, compactsAt } = scale(context);
   return (
     <QuietButton kind="bare" onClick={(e) => { if (openContext(e.currentTarget, s, () => setOpen(false))) setOpen(true); }}>
-      <Gauge word={phone.matches ? "" : "Context"} percent={context.percent} text={phone.matches ? "" : undefined} open={open} title={`Context · ${tokens(context.tokens)} of ${tokens(context.max)}`} />
+      <Gauge word={phone.matches ? "" : "Context"} percent={(context.tokens / window) * 100}
+        text={phone.matches ? "" : tokens(context.tokens)} open={open}
+        title={`Context: ${tokens(context.tokens)} of ${tokens(window)}${compactsAt ? `, auto-compacts at ${tokens(compactsAt)}` : ""}`} />
     </QuietButton>
   );
 });

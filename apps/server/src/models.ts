@@ -167,7 +167,7 @@ async function keepCount(session: string, value: Context) {
   await db.write((tx) => tx.query(`insert into sessions (id, context_tokens, context_max, context_parts, context_at, updated) values ($1, $2, $3, $4, $5, $5)
     on conflict (id) do update set context_tokens = excluded.context_tokens, context_max = excluded.context_max,
     context_parts = excluded.context_parts, context_at = excluded.context_at`,
-    [session, value.tokens, value.max, { parts: value.parts ?? [], buffer: value.buffer ?? 0 }, at / 1000]));
+    [session, value.tokens, value.max, { parts: value.parts ?? [], buffer: value.buffer ?? 0, window: value.window, compactsAt: value.compactsAt }, at / 1000]));
 }
 
 const keepList = (told: Told) =>
@@ -306,6 +306,8 @@ export interface Context {
   percent: number;
   parts?: { name: string; tokens: number }[];
   buffer?: number;
+  window?: number;
+  compactsAt?: number;
 }
 
 const counting = new Set<string>();
@@ -338,11 +340,11 @@ export function outright(session: string): { context: Context | null } {
 
 // What desk last heard, as it starts, then the host's word of each turn's end.
 async function listen() {
-  const rows = (await sql().query<{ id: string; tokens: number; max: number; parts: { parts: Context["parts"]; buffer: number } | null; at: number }>(
+  const rows = (await sql().query<{ id: string; tokens: number; max: number; parts: { parts: Context["parts"]; buffer: number; window?: number; compactsAt?: number } | null; at: number }>(
     "select id, context_tokens as tokens, context_max as max, context_parts as parts, context_at as at from sessions where context_at is not null")).rows;
   for (const r of rows) {
-    const { parts, buffer } = r.parts ?? {};
-    counted.set(r.id, { value: { tokens: r.tokens, max: r.max, percent: r.max ? Math.round((r.tokens / r.max) * 100) : 0, parts, buffer }, at: r.at * 1000 });
+    const { parts, buffer, window, compactsAt } = r.parts ?? {};
+    counted.set(r.id, { value: { tokens: r.tokens, max: r.max, percent: r.max ? Math.round((r.tokens / r.max) * 100) : 0, parts, buffer, window, compactsAt }, at: r.at * 1000 });
   }
   const kept = (await sql().query<{ value: string }>("select value from meta where name = 'claude models'")).rows[0]?.value;
   if (kept) told = JSON.parse(kept) as Told;

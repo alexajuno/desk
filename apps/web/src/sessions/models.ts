@@ -42,7 +42,12 @@ export interface Context {
   percent: number;
   parts?: { name: string; tokens: number }[];
   buffer?: number;
+  window?: number;
+  compactsAt?: number;
 }
+
+export const scale = (c: Context) =>
+  c.window ? { window: c.window, compactsAt: c.compactsAt } : { window: c.max, compactsAt: c.buffer ? c.max - c.buffer : undefined };
 
 export const tokens = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : `${n}`);
 
