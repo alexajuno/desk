@@ -89,6 +89,7 @@ interface Session extends Streamed {
   replied: number | null; // when its last turn ended with its reply
   finished: number | null; // when its last turn ended, however: its reply, Stop, an error, or its process going
   spent: Spent | null; // what it has spent so far, from its last turn's result (spentOf)
+  windows: Record<string, number>;
   watchers: Set<WebSocket>;
   closing: boolean; // its process asked to end: it reads no more messages
   moving: string | null; // the folder it starts again in once its turn ends
@@ -153,7 +154,7 @@ function start(o: StartOptions, waiting: SDKUserMessage[] = []): Session {
   const id = o.id ?? randomUUID();
   // The message and where to resume at are for this start alone: a later one, as after a move, takes the session whole.
   const s: Session = { id, o: { ...o, id, message: undefined, uuid: undefined, resumeAt: undefined }, q: null as unknown as Query, inbox: [...waiting], after: [], wake: null, working: false,
-    since: Date.now(), heard: Date.now(), prompted: null, replied: null, finished: null, spent: null, watchers: new Set(), closing: false,
+    since: Date.now(), heard: Date.now(), prompted: null, replied: null, finished: null, spent: null, windows: {}, watchers: new Set(), closing: false,
     moving: null, closed: false, opening: new Set(), ended: Promise.resolve(), ...streamed.nothing() };
   // The first message waits in the inbox before the SDK first reads it, which it does as query() starts.
   if (o.message) s.inbox.push(userMessage(o.message, o.uuid));
@@ -229,6 +230,7 @@ function take(s: Session, m: SDKMessage) {
   s.finished = Date.now();
   if (m.subtype === "success") s.replied = s.finished;
   s.spent = spentOf(m) ?? s.spent;
+  for (const [model, u] of Object.entries(m.modelUsage ?? {})) if (u.contextWindow) s.windows[model] = u.contextWindow;
   tell(s);
   const waited = s.after.shift();
   if (waited) {
@@ -449,13 +451,14 @@ app.get<{ Params: { id: string } }>("/sessions/:id/commands", async (req) => {
 
 // How full the session's context is, as /context counts it.
 app.get<{ Params: { id: string } }>("/sessions/:id/context", async (req) => {
-  const { totalTokens, maxTokens, rawMaxTokens, percentage, categories, autoCompactThreshold, isAutoCompactEnabled } =
-    await find(req.params.id).q.getContextUsage();
+  const s = find(req.params.id);
+  const { totalTokens, maxTokens, rawMaxTokens, percentage, categories, autoCompactThreshold, isAutoCompactEnabled, model } =
+    await s.q.getContextUsage();
   const parts = categories.filter((c) => c.kind === "used" && c.tokens > 0).map(({ name, tokens }) => ({ name, tokens }))
     .sort((a, b) => b.tokens - a.tokens);
   const buffer = categories.filter((c) => c.kind === "buffer").reduce((n, c) => n + c.tokens, 0);
   const compactsAt = isAutoCompactEnabled ? autoCompactThreshold : undefined;
-  return { tokens: totalTokens, max: maxTokens, percent: percentage, parts, buffer, window: rawMaxTokens, compactsAt };
+  return { tokens: totalTokens, max: maxTokens, percent: percentage, parts, buffer, window: s.windows[model] ?? rawMaxTokens, compactsAt };
 });
 
 app.get<{ Params: { id: string } }>("/sessions/:id/events", { websocket: true }, (ws, req) => {
