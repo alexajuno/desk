@@ -72,6 +72,7 @@ export async function adopt(o: Owner) {
         await tx.query("update changes set owner = $2 where id = $1", [r.id, o.id]);
         continue;
       }
+      await tx.query("update or replace reviewed set change = $2 where change = $1", [r.id, had.id]);
       await tx.query("delete from changes where id = $1", [r.id]);
     }
   });

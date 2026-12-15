@@ -4,7 +4,7 @@ import { run } from "./proc.ts";
 // One line of a hunk: what it is (" " kept, "+" added, "-" deleted), its numbers in the old and the new file, its text.
 export type Line = [kind: " " | "+" | "-", old: number | null, now: number | null, text: string];
 export type Hunk = { header: string; lines: Line[] };
-export type FileDiff = { path: string; was?: string; old?: string; blob?: string; gone?: true; added: number; deleted: number; binary?: true; cut?: true; length?: number; hunks: Hunk[] };
+export type FileDiff = { path: string; was?: string; old?: string; blob?: string; gone?: true; added: number; deleted: number; binary?: true; cut?: true; length?: number; hunks: Hunk[]; since?: FileDiff };
 
 // A file's hunks stop past this many lines, marked cut, so one generated file can't swamp the page.
 const MOST_LINES = 3000;
@@ -38,6 +38,17 @@ async function measured(cwd: string, commit: string, files: FileDiff[]): Promise
   }
   for (const f of files) if (lengths.has(f.path)) f.length = lengths.get(f.path);
   return files;
+}
+
+export async function sinceOf(cwd: string, blob: string, f: FileDiff): Promise<FileDiff | null> {
+  const text = f.blob && (await git(cwd, "diff", ...DIFF, blob, f.blob));
+  const got = text ? parse(text)[0] : undefined;
+  return got ? { ...got, path: f.path, was: undefined, length: f.length } : null;
+}
+
+export async function editsOf(cwd: string, old: string, blob: string): Promise<string | null> {
+  const text = await git(cwd, "diff", "--no-color", "--no-ext-diff", "-U0", old, blob);
+  return text === null ? null : text.split("\n").slice(4).filter((l) => l[0] === "+" || l[0] === "-").join("\n");
 }
 
 const held = new Map<string, Promise<string[] | null>>();

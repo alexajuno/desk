@@ -1,31 +1,42 @@
-// What the user read of a session's Changes, as Linear's Diff view keeps it: each file ticked Reviewed, and the newest
-// commit Changes showed, from which Since you last looked starts (step 1, 11 Nov). A file is ticked by its blob, git's
-// id for it as the diff leaves it, so a later change to it unticks it with no write: its new blob has no tick.
 import * as db from "./db.ts";
 import { sql } from "./db.ts";
+import { editsOf, sinceOf, type FileDiff } from "./diff.ts";
 
 // A deleted file has no blob; its tick holds while it stays deleted.
 const GONE = "gone";
 
-// The files ticked on the session, each as path and blob, joined by a NUL.
-export async function ticked(session: string): Promise<string[]> {
-  const rows = (await sql().query<{ path: string; blob: string }>("select path, blob from reviewed where session = $1", [session])).rows;
-  return rows.map((r) => `${r.path}\0${r.blob}`);
-}
+export type Tick = { path: string; old: string | null; blob: string | null };
 
-export async function tick(session: string, path: string, blob: string | null, on: boolean) {
+export const ticksOf = async (change: string): Promise<Tick[]> =>
+  (await sql().query<Tick>("select path, old, blob from reviewed where change = $1", [change])).rows;
+
+export async function tick(change: string, { path, old, blob }: Tick, on: boolean) {
   await db.write(async (tx) => {
-    if (on) await tx.query("insert into reviewed (session, path, blob) values ($1, $2, $3) on conflict do nothing", [session, path, blob || GONE]);
-    else await tx.query("delete from reviewed where session = $1 and path = $2 and blob = $3", [session, path, blob || GONE]);
+    await tx.query("delete from reviewed where change = $1 and path = $2", [change, path]);
+    if (on) await tx.query("insert into reviewed (change, path, old, blob, at) values ($1, $2, $3, $4, $5)", [change, path, old, blob, Date.now() / 1000]);
   });
 }
 
-export async function seen(session: string): Promise<string | null> {
-  return (await sql().query<{ seen: string }>("select seen from changes_seen where session = $1", [session])).rows[0]?.seen ?? null;
+export async function weigh(cwd: string, ticks: Tick[], files: FileDiff[]): Promise<{ files: FileDiff[]; reviewed: Record<string, string> }> {
+  const reviewed: Record<string, string> = {}, by = new Map(ticks.map((t) => [t.path, t]));
+  const out = await Promise.all(files.map(async (f) => {
+    const t = by.get(f.path) ?? (f.was ? by.get(f.was) : undefined);
+    if (!t) return f;
+    if (t.blob === (f.blob ?? null) || (await sameEdits(cwd, t, f))) reviewed[f.path] = f.blob ?? GONE;
+    else if (t.blob && f.blob) {
+      const since = await sinceOf(cwd, t.blob, f);
+      if (since) {
+        reviewed[f.path] = t.blob;
+        return { ...f, since };
+      }
+    }
+    return f;
+  }));
+  return { files: out, reviewed };
 }
 
-export async function see(session: string, commit: string) {
-  await db.write(async (tx) => {
-    await tx.query("insert into changes_seen (session, seen) values ($1, $2) on conflict (session) do update set seen = excluded.seen", [session, commit]);
-  });
+async function sameEdits(cwd: string, t: Tick, f: FileDiff): Promise<boolean> {
+  if (!t.old || !t.blob || !f.old || !f.blob || t.old === f.old) return false;
+  const then = await editsOf(cwd, t.old, t.blob);
+  return then !== null && then === (await editsOf(cwd, f.old, f.blob));
 }

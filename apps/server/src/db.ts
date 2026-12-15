@@ -341,10 +341,7 @@ create table if not exists changes (
   removed double precision
 );
 create index if not exists changes_owner on changes (owner);
--- What the user read of a session's Changes (reviews.ts): each file ticked Reviewed, by git's id for it as it was then,
--- so that a later step changing it unticks it; and the newest commit Changes showed, for Since you last looked.
-create table if not exists reviewed (session text not null, path text not null, blob text not null, primary key (session, path, blob));
-create table if not exists changes_seen (session text primary key, seen text not null);
+create table if not exists reviewed (change text not null, path text not null, old text, blob text, at double precision not null, primary key (change, path));
 -- The rows a write changed, each by its table and key, noted by the triggers below in the write's transaction and taken
 -- out again before it commits (write): the push then sends those rows as they stand. Empty between writes.
 create table if not exists changed (kind text not null, key text not null, primary key (kind, key));
@@ -386,15 +383,18 @@ const FILLED: Record<string, string> = {
     or (o.created = issues.created and o.slug <= issues.slug))`,
 };
 // Columns renamed, each once: an issue's tags became its labels on 17 Nov (labels.ts), the values kept.
-// Changes and its threads, kept by issue until they became the session's, whose old rows name no session and show nowhere.
-const RENAMED: [table: string, from: string, to: string][] = [["issues", "tags", "labels"], ["diff_threads", "issue", "session"],
-  ["reviewed", "issue", "session"], ["changes_seen", "issue", "session"]];
+const RENAMED: [table: string, from: string, to: string][] = [["issues", "tags", "labels"], ["diff_threads", "issue", "session"]];
+const REMADE: [table: string, has: string][] = [["reviewed", "change"]];
+const has = (d: DatabaseSync, table: string, column?: string) =>
+  d.prepare(`select 1 from pragma_table_info('${table}')${column ? " where name = ?" : ""}`).get(...(column ? [column] : []));
+function remade(d: DatabaseSync) {
+  for (const [table, column] of REMADE) if (has(d, table) && !has(d, table, column)) d.exec(`drop table ${table}`);
+}
 function added(d: DatabaseSync) {
-  const has = (table: string, column: string) => d.prepare(`select 1 from pragma_table_info('${table}') where name = ?`).get(column);
   for (const [table, from, to] of RENAMED)
-    if (has(table, from) && !has(table, to)) d.exec(`alter table ${table} rename column ${from} to ${to}`);
+    if (has(d, table, from) && !has(d, table, to)) d.exec(`alter table ${table} rename column ${from} to ${to}`);
   for (const [table, column, kind] of ADDED) {
-    if (has(table, column)) continue;
+    if (has(d, table, column)) continue;
     d.exec(`alter table ${table} add column ${column} ${kind}`);
     const fill = FILLED[`${table}.${column}`];
     if (fill) d.exec(fill);
@@ -408,6 +408,7 @@ export async function open(): Promise<Db> {
   const opened = new DatabaseSync(DB_FILE);
   // A write waits on the disk only at checkpoints, and a read never waits on a write; like matches case, as Postgres's.
   opened.exec("pragma journal_mode = wal; pragma synchronous = normal; pragma busy_timeout = 5000; pragma case_sensitive_like = true;");
+  remade(opened);
   opened.exec(SCHEMA);
   added(opened);
   opened.exec("create unique index if not exists issues_num on issues (num)");
@@ -430,6 +431,7 @@ export async function open(): Promise<Db> {
     update chats set threads = (select json_group_array(value) from json_each(chats.threads) where value not like 'slack:%')
       where threads like '%"slack:%'`);
   opened.exec("delete from extensions_off where name = 'penpot'; delete from meta where name = 'mcp penpot'");
+  opened.exec("drop table if exists changes_seen");
   opened.exec(triggers(opened));
   opened.exec("delete from changed;"); // what a write cut short by a crash noted
   db = opened;

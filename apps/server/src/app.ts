@@ -24,8 +24,8 @@ import * as pages from "./pages.ts";
 import * as periods from "./periods.ts";
 import * as pins from "./pins.ts";
 import * as push from "./push.ts";
-import * as reviews from "./reviews.ts";
 import * as runner from "./runner.ts";
+import * as changes from "./changes.ts";
 import * as comments from "./comments.ts";
 import * as extensions from "./extensions.ts";
 import * as registry from "./registry.ts";
@@ -323,20 +323,11 @@ export async function create(): Promise<FastifyInstance> {
   app.get("/api/page/frame", async () => pages.framePage(sync.oldTabs()));
   app.get("/api/page/issue/:slug", async (req: Req) => pages.issuePage(req.params.slug));
   app.get("/api/page/session/:id/changes", async (req: Req) => pages.changesPage(req.params.id, req.query));
-  // What the user read of a session's Changes, as Linear's Diff view keeps it (reviews.ts): a file ticked Reviewed or
-  // unticked, by its blob, and the newest commit Changes showed. Only desk's page reads a diff.
   app.post("/api/page/session/:id/reviewed", async (req: Req) => {
     if (!fromPage(req)) throw new HttpError(403, "Only desk’s page ticks a file Reviewed.");
-    const b = (req.body ?? {}) as { path?: unknown; blob?: unknown; on?: unknown };
-    if (typeof b.path !== "string" || !b.path) throw new HttpError(422, "Send the file’s path.");
-    await reviews.tick(req.params.id, b.path, typeof b.blob === "string" ? b.blob : null, b.on !== false);
-    return { ok: true };
-  });
-  app.post("/api/page/session/:id/seen", async (req: Req) => {
-    if (!fromPage(req)) throw new HttpError(403, "Only desk’s page marks Changes seen.");
-    const commit = (req.body as { commit?: unknown } | null)?.commit;
-    if (typeof commit !== "string" || !commit) throw new HttpError(422, "Send the commit Changes showed.");
-    await reviews.see(req.params.id, commit);
+    const b = (req.body ?? {}) as { change?: unknown; path?: unknown; old?: unknown; blob?: unknown; on?: unknown };
+    if (typeof b.change !== "string" || typeof b.path !== "string" || !b.path) throw new HttpError(422, "Send the file’s change and path.");
+    await changes.tick(req.params.id, b.change, { path: b.path, old: typeof b.old === "string" ? b.old : null, blob: typeof b.blob === "string" ? b.blob : null }, b.on !== false);
     return { ok: true };
   });
   // The user's comments on a session's diff lines (comments.ts): a new thread, its words while pending, Submit review, a

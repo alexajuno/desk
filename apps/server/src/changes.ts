@@ -9,13 +9,14 @@ import * as github from "./github.ts";
 import { HttpError } from "./httperror.ts";
 import { adopt, asRow, cwdOf, listed, ofSession, rowIn, rowsOf, type Owner, type Row } from "./owners.ts";
 import { sleep } from "./proc.ts";
+import * as reviews from "./reviews.ts";
 import { touchedBy } from "./touched.ts";
 import * as turns from "./turns.ts";
 
 export const UNCOMMITTED = "uncommitted";
 
 export type Shown = { added: number; deleted: number; files: FileDiff[] };
-export type Change = { id: string; name: string; branch: string | null; base: string; landed: boolean; pr: Pick<github.Pull, "number" | "url" | "state"> | null; commits: Commit[]; } & Shown;
+export type Change = { id: string; name: string; branch: string | null; base: string; landed: boolean; pr: Pick<github.Pull, "number" | "url" | "state"> | null; commits: Commit[]; reviewed: Record<string, string> } & Shown;
 
 const spanIn = (r: Row): Span | null => (r.fork && r.trunk && r.tip ? { base: r.base, fork: r.fork, trunk: r.trunk, tip: r.tip } : null);
 const sum = (files: FileDiff[]): Shown => ({ added: files.reduce((n, f) => n + f.added, 0), deleted: files.reduce((n, f) => n + f.deleted, 0), files });
@@ -208,9 +209,9 @@ async function changeOf(h: Held): Promise<Change> {
     commits.push({ sha: UNCOMMITTED, title: "Uncommitted", body: "", at: Date.now() / 1000, added, deleted });
   }
   const { id, name, branch, base, pr, landed } = h.row;
-  const files = await between(h.cwd, h.from, h.to);
+  const files = await between(h.cwd, h.from, h.to), weighed = await reviews.weigh(h.cwd, await reviews.ticksOf(id), files);
   return { id, name, branch, base, landed: landed != null, pr: pr && { number: pr.number, url: pr.url, state: pr.state }, commits,
-    ...sum(files) };
+    ...sum(files), ...weighed };
 }
 
 export async function read(o: Owner): Promise<Change[]> {
@@ -230,6 +231,11 @@ export async function range(o: Owner, id: string, from: string, to: string): Pro
   const picked = all.slice(a, b + 1), trees = await branches.treesOf(held.cwd, picked.filter((c) => c !== UNCOMMITTED), picked.includes(UNCOMMITTED) ? held.dirty : []);
   if (!trees) throw new HttpError(404, "Those commits could not be read.");
   return sum(await between(held.cwd, trees.from, trees.to));
+}
+
+export async function tick(session: string, id: string, t: reviews.Tick, on: boolean) {
+  const { row } = await rowIn(await ofSession(session), id);
+  await reviews.tick(row.id, t, on);
 }
 
 export async function file(o: Owner, id: string, blob: string): Promise<{ lines: string[] }> {
