@@ -11,6 +11,7 @@ import { HttpError } from "./httperror.ts";
 import { adopt, asRow, cwdOf, listed, ofSession, rowIn, rowsOf, type Owner, type Row } from "./owners.ts";
 import { sleep } from "./proc.ts";
 import * as reviews from "./reviews.ts";
+import * as settings from "./settings.ts";
 import { touchedBy } from "./touched.ts";
 import * as turns from "./turns.ts";
 
@@ -68,7 +69,7 @@ async function lookAt(o: Owner): Promise<Found> {
   return { repos, edits, calls: facts.flatMap((f) => f.calls), known };
 }
 
-const covers = (folder: string, repo: Repo, home: Repo | null) => home?.common === repo.common || `${cwdOf(repo.common)}/`.startsWith(`${folder}/`);
+const under = (folder: string, repo: Repo) => `${cwdOf(repo.common)}/`.startsWith(`${folder}/`);
 
 async function look(o: Owner) {
   await adopt(o);
@@ -106,7 +107,7 @@ async function look(o: Owner) {
   const went = new Map<string, string | undefined>();
   for (const dir of new Set(calls.flatMap((c) => c.dirs))) went.set(dir, (await repoAt(dir, known))?.common);
   const homes = await Promise.all(o.folders.map((f) => repoAt(f, known)));
-  const straight: { repo: Repo; direct: Row | undefined; home: boolean; commits: string[] }[] = [];
+  const straight: { repo: Repo; direct: Row | undefined; counts: boolean; commits: string[] }[] = [];
   for (const repo of repos.values()) {
     const cwd = cwdOf(repo.common), made = await branches.madeIn(repo, calls, (call) => call.dirs.some((d) => went.get(d) === repo.common));
     const landed = await branches.onTrunk(cwd, made.map((c) => c.sha));
@@ -134,12 +135,13 @@ async function look(o: Owner) {
     const kept = await branches.madeBy(cwd, direct?.commits ?? []);
     const commits = [...new Map([...kept, ...made.filter((c) => landed.has(c.sha))].map((c) => [branches.sameAs(c), c])).values()]
       .filter((c) => !theirs.has(branches.sameAs(c))).sort((a, b) => a.made - b.made || a.at - b.at).map((c) => c.sha);
-    straight.push({ repo, direct, home: o.folders.some((f, n) => covers(f, repo, homes[n])), commits });
+    const counts = homes.some((h) => h?.common === repo.common) || [...o.folders, ...settings.roots()].some((f) => under(f, repo));
+    straight.push({ repo, direct, counts, commits });
   }
 
-  const inside = [...rows.values()].some((r) => r.branch && !r.removed) || straight.some((s) => s.home && s.commits.length);
-  for (const { repo, direct, home, commits } of straight) {
-    if (!direct && !home && inside) continue;
+  const inside = (await rowsOf(o.id)).some((r) => r.branch && r.tip && !r.removed) || straight.some((s) => s.counts && s.commits.length);
+  for (const { repo, direct, counts, commits } of straight) {
+    if (!direct && !counts && inside) continue;
     const cwd = cwdOf(repo.common);
     if (!direct && !commits.length && !(await loose(cwd, edits.get(cwd) ?? [], rows)).length) continue;
     const base = (await branches.branchAt(cwd)) ?? "main", at = direct ?? (await row(repo, null, base));

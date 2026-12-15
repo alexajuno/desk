@@ -10,7 +10,7 @@ import * as agents from "./agents.ts";
 import * as api from "./api.ts";
 import * as chats from "./chats.ts";
 import * as customeditors from "./customeditors.ts";
-import { CONNECT, expand, HOME, PORT, TEST } from "./config.ts";
+import { CONNECT, HOME, PORT, TEST } from "./config.ts";
 import * as fields from "./fields.ts";
 import * as github from "./github.ts";
 import * as jira from "./jira.ts";
@@ -203,8 +203,7 @@ const isDir = (path: string) => {
 
 function repos(): string[] {
   if (Date.now() / 1000 - reposCache[0] < 60) return reposCache[1];
-  const roots = settings.value("folders.roots");
-  const found: string[] = [], stack: [string, number][] = (Array.isArray(roots) ? roots.map(String) : ["~/projects"]).map((root) => [expand(root), 0]);
+  const found: string[] = [], stack: [string, number][] = settings.roots().map((root) => [root, 0]);
   while (stack.length) {
     const [folder, depth] = stack.pop()!;
     let entries: string[];

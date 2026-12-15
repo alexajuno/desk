@@ -20,8 +20,8 @@
 // it's own effort"): a chat starts on what Claude Code gives it under the user's own settings (models.ts).
 import { existsSync, readFileSync, watch } from "node:fs";
 import { mkdir, rename, writeFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
-import { DATA_DIR, HOME, TEST } from "./config.ts";
+import { basename, dirname, join, resolve } from "node:path";
+import { DATA_DIR, expand, HOME, TEST } from "./config.ts";
 import { sql } from "./db.ts";
 
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
@@ -77,6 +77,11 @@ export const onChange = (listener: (names: string[]) => void) => void listeners.
 
 // The value a name has in the file, as it last read; undefined while the file leaves it out.
 export const value = (name: string): unknown => whole[name];
+
+export function roots(): string[] {
+  const set = value("folders.roots");
+  return (Array.isArray(set) ? set.map(String) : ["~/projects"]).map((root) => resolve(expand(root)));
+}
 
 function took(file: Record<string, unknown>) {
   const names = [...new Set([...Object.keys(whole), ...Object.keys(file)])].filter((n) => JSON.stringify(whole[n]) !== JSON.stringify(file[n]));
