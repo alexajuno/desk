@@ -21,7 +21,6 @@ import * as live_ from "./live.ts";
 import * as notices from "./notices.ts";
 import * as periods from "./periods.ts";
 import * as pins from "./pins.ts";
-import * as reviews from "./reviews.ts";
 import { drawAll, toHtml, toHtmlWithToc } from "./render.ts";
 import * as roster from "./roster.ts";
 import { findScored, markRanges } from "./search.ts";
@@ -33,6 +32,7 @@ import * as wakes from "./wakes.ts";
 import { nearDay, parseLocal, shortDate, shortDateTime, waited } from "./when.ts";
 
 import { HttpError } from "./httperror.ts";
+import { ofSession } from "./owners.ts";
 export { HttpError };
 
 // Changes whenever an issue's file is added, removed or edited: "<files>:<newest mtime in ns>".
@@ -537,23 +537,13 @@ export async function issuePage(slug: string) {
   return issuePageJson(all, slug);
 }
 
-// A session's Changes: each commit's diff, what it has not committed, and the whole (changes.ts). With since, a commit,
-// what came after it too: the page asks with the commit it found seen as it opened Changes, so Since you last looked
-// stays put while it marks the newest seen (Changes.tsx).
-export async function changesPage(session: string, since: string) {
-  const { steps, whole, since: after } = await changes.ofSession(session, since || undefined);
-  return { steps, whole, since: after, seen: await reviews.seen(session), reviewed: await reviews.ticked(session) };
+export async function changesPage(session: string, pick: { change?: string; from?: string; to?: string }) {
+  const owner = await ofSession(session);
+  if (pick.change) return changes.range(owner, pick.change, pick.from ?? "", pick.to ?? "");
+  return { changes: await changes.read(owner) };
 }
 
-// A file the session changed, whole as its diff leaves it: at the commit, or on disk for lines not committed, for the
-// lines its diff leaves out (Changes.tsx). Only a file the diffs hold is read, so the page reads nothing else.
-export async function changedFilePage(session: string, at: string, path: string, since: string) {
-  const source = (await changes.ofSession(session, since || undefined)).sources.get(`${at}\0${path}`);
-  if (!source) throw new HttpError(404, "The session's changes hold no such file.");
-  const lines = source.commit ? await changes.fileAt(source.cwd, source.commit, source.rel) : changes.onDisk(join(source.cwd, source.rel));
-  if (!lines) throw new HttpError(404, "That file could not be read.");
-  return { lines };
-}
+export const changedFilePage = async (session: string, change: string, blob: string) => changes.file(await ofSession(session), change, blob);
 
 // A list's groups, chips and view. A group's + opens the new issue panel with what the group says, where the panel can
 // take it: its priority, its label, or Backlog, and with what the page adds (add). No add, no +.

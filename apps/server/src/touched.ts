@@ -7,7 +7,7 @@ import { HOME } from "./config.ts";
 import * as transcript from "./transcript.ts";
 
 // A command that commits: when it ran, in seconds, and its words and output, which may name the commit.
-export interface Call { from: number; to: number; said: string }
+export interface Call { from: number; to: number; said: string; dirs: string[] }
 export interface Touched { edited: string[]; calls: Call[]; dirs: string[] }
 
 const COMMITS = /\bgit\b[^\n;|&]*?\s(commit|cherry-pick|revert)\b/;
@@ -33,7 +33,7 @@ function factsOf(path: string): Touched {
   const kept = held.get(path);
   if (kept?.[0] === size) return kept[1];
   const edited = new Set<string>(), dirs = new Set<string>(), calls: Call[] = [];
-  const editing = new Map<string, string>(), committing = new Map<string, { from: number; said: string }>();
+  const editing = new Map<string, string>(), committing = new Map<string, { from: number; said: string; dirs: string[] }>();
   for (const line of readFileSync(path, "utf8").split("\n")) {
     if (!line.includes('"tool_use')) continue; // a tool_use block, or a result naming its tool_use_id
     let e: transcript.Entry;
@@ -52,12 +52,13 @@ function factsOf(path: string): Touched {
         const file = input.file_path ?? input.notebook_path;
         if (EDITS.has(b.name) && typeof file === "string") editing.set(b.id, file);
         else if (b.name === "Bash" && typeof input.command === "string" && COMMITS.test(input.command)) {
-          committing.set(b.id, { from: at, said: input.command });
-          dirs.add(cwd);
+          const went = [cwd];
           for (const m of input.command.matchAll(GOES)) {
             const to = m[1].replace(/^["']|["']$/g, "").replace(/^(~|\$HOME|\$\{HOME\})(?=\/|$)/, HOME);
-            if (!to.includes("$")) dirs.add(isAbsolute(to) ? to : resolve(cwd, to));
+            if (!to.includes("$")) went.push(isAbsolute(to) ? to : resolve(cwd, to));
           }
+          for (const dir of went) dirs.add(dir);
+          committing.set(b.id, { from: at, said: input.command, dirs: went.length > 1 ? went.slice(1) : went });
         }
       } else if (b.type === "tool_result") {
         const file = editing.get(b.tool_use_id), call = committing.get(b.tool_use_id);
@@ -68,7 +69,7 @@ function factsOf(path: string): Touched {
         if (call) {
           const out = typeof b.content === "string" ? b.content
             : Array.isArray(b.content) ? b.content.map((c: transcript.Entry) => c.text ?? "").join("\n") : "";
-          calls.push({ from: call.from, to: at, said: `${call.said}\n${out}` });
+          calls.push({ from: call.from, to: at, said: `${call.said}\n${out}`, dirs: call.dirs });
           committing.delete(b.tool_use_id);
         }
       }

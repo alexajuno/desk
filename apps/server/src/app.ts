@@ -322,7 +322,7 @@ export async function create(): Promise<FastifyInstance> {
   // --- the pages' data
   app.get("/api/page/frame", async () => pages.framePage(sync.oldTabs()));
   app.get("/api/page/issue/:slug", async (req: Req) => pages.issuePage(req.params.slug));
-  app.get("/api/page/session/:id/changes", async (req: Req) => pages.changesPage(req.params.id, req.query.since ?? ""));
+  app.get("/api/page/session/:id/changes", async (req: Req) => pages.changesPage(req.params.id, req.query));
   // What the user read of a session's Changes, as Linear's Diff view keeps it (reviews.ts): a file ticked Reviewed or
   // unticked, by its blob, and the newest commit Changes showed. Only desk's page reads a diff.
   app.post("/api/page/session/:id/reviewed", async (req: Req) => {
@@ -349,7 +349,7 @@ export async function create(): Promise<FastifyInstance> {
   app.delete("/api/page/comments/:id", async (req: Req) => { page(req, "drops a comment"); await comments.drop(req.params.id); return { ok: true }; });
   app.post("/api/page/threads/:id/reply", async (req: Req) => { page(req, "replies on a thread"); return comments.yours(req.params.id, body(req).body); });
   app.post("/api/page/threads/:id/resolve", async (req: Req) => { page(req, "resolves a thread"); return comments.resolve(req.params.id, body(req).on !== false); });
-  app.get("/api/page/session/:id/changes/file", async (req: Req) => pages.changedFilePage(req.params.id, req.query.commit ?? "", req.query.path ?? "", req.query.since ?? ""));
+  app.get("/api/page/session/:id/changes/file", async (req: Req) => pages.changedFilePage(req.params.id, req.query.change ?? "", req.query.blob ?? ""));
   app.get("/api/page/issues", async (req) => pages.issuesPage(rawQuery(req)));
   app.get("/api/page/agent/:name", async (req: Req) => pages.agentPage(req.params.name));
   app.get("/api/page/search/fields", async () => fields.fields());

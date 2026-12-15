@@ -20,7 +20,7 @@ import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, s
 import { extname, join } from "node:path";
 import { HOME, UPLOADS_DIR } from "./config.ts";
 import * as uploads from "./uploads.ts";
-import type { Hunk } from "./changes.ts";
+import type { Hunk } from "./diff.ts";
 
 export const PROJECTS = join(HOME, ".claude", "projects");
 

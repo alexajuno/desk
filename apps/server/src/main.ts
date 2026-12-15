@@ -1,6 +1,7 @@
 import v8 from "node:v8";
 import { runInNewContext } from "node:vm";
 import { create } from "./app.ts";
+import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
 import { CONNECT, PORT, TEST } from "./config.ts";
 import * as db from "./db.ts";
@@ -41,6 +42,7 @@ await inbox.load();
 const app = await create();
 await sync.start();
 teammates.start();
+changes.start();
 await wakes.start(); // a followed thread's new messages wake its chat, each minute, on a test desk's made-up ones too
 await githubstream.start();
 // Once a host's code lands, a host of it starts beside the older one, at once, so that no new chat waits for its start

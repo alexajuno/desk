@@ -109,6 +109,25 @@ export async function summaryOf(id: string): Promise<Summary> {
   return { title: String(pr.title ?? ""), state, status: STATUS[state] };
 }
 
+export interface Pull { repo: string; number: number; url: string; state: Summary["state"]; branch: string; base: string; head: string; merge: string | null }
+
+const FRESH = 60_000;
+const pulls = new Map<string, { at: number; got: Promise<Pull> }>();
+
+export function pullOf(id: string): Promise<Pull> {
+  const kept = pulls.get(id);
+  if (kept && Date.now() - kept.at < FRESH) return kept.got;
+  const { repo, number } = partsOf(id);
+  const got = gh("pr", "view", String(number), "-R", repo, "--json", "url,state,isDraft,baseRefName,headRefName,headRefOid,mergeCommit").then((pr): Pull => ({
+    repo: repo.toLowerCase(), number, url: pr.url, state: pr.state === "MERGED" ? "merged" : pr.state === "CLOSED" ? "closed" : pr.isDraft ? "draft" : "open",
+    branch: pr.headRefName, base: pr.baseRefName, head: pr.headRefOid, merge: pr.mergeCommit?.oid ?? null }));
+  pulls.set(id, { at: Date.now(), got });
+  got.catch(() => { if (pulls.get(id)?.got === got) pulls.delete(id); });
+  if (!kept) return got;
+  got.catch(() => {});
+  return kept.got;
+}
+
 const REVIEWED: Record<string, string> = { APPROVED: "approved it", CHANGES_REQUESTED: "asked for changes", COMMENTED: "reviewed it", DISMISSED: "reviewed it, a review dismissed since" };
 
 // Its checks in a line: how many passed, and the name of each that failed or still runs.
