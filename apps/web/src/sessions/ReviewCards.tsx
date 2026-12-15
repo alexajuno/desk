@@ -14,8 +14,6 @@ import { color, radius, space, type } from "../ui/tokens.stylex";
 import { showThread } from "./Changes";
 import type { Item } from "./live";
 
-// The message the server writes (comments.ts): "Review of step 2.1, 2 comments", your words, then each thread as
-// "Thread t-1a2b3c, Step 2.1, apps/x.ts:3-4", a diff block and the words; or one thread, or "Reply on thread ...".
 // The line on how to answer closes it.
 const HEAD = /^Review of (step [\d.]+|the changes), \d+ comments?$/;
 const THREAD = /^(?:Reply on t|T)hread (t-[0-9a-f]{6}), (?:Step ([\d.]+), )?(.+)$/;
@@ -85,7 +83,7 @@ export const ClaudeAnswers = observer(function ClaudeAnswers({ threads, at, sess
           <CardRow key={id} divided={n > 0} onClick={() => showThread(session, id)}>
             <span {...stylex.props(s.at)}>{t.path.slice(t.path.lastIndexOf("/") + 1)}:{t.start_line === t.line ? t.line : `${t.start_line}-${t.line}`}</span>
             {answer?.body ?? ""}
-            {t.resolved != null && <span {...stylex.props(s.resolved)}>{cloneElement(GLYPH.check as ReactElement<{ className?: string }>, { className: join("glyph", cls(s.tick)) })}Resolved{t.fixed_in ? `, fixed in step ${t.fixed_in}` : ""}</span>}
+            {t.resolved != null && <span {...stylex.props(s.resolved)}>{cloneElement(GLYPH.check as ReactElement<{ className?: string }>, { className: join("glyph", cls(s.tick)) })}Resolved{t.fixed_in ? `, fixed in ${t.fixed_in}` : ""}</span>}
           </CardRow>
         );
       })}

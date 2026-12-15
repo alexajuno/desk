@@ -8,6 +8,7 @@ import * as stylex from "@stylexjs/stylex";
 import { compareStructural, observable, reaction, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { cloneElement, Fragment, type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
+import { usePage } from "../api/page";
 import { dock } from "../store/dock";
 import { BareButton } from "../ui/BareButton";
 import { BarPill } from "../ui/BarPill";
@@ -20,20 +21,21 @@ import { cls, join, sx } from "../ui/sx";
 import { toast } from "../ui/toast";
 import { color, motion, part, radius, shadow, space, type } from "../ui/tokens.stylex";
 import { TreeRow } from "../ui/TreeRow";
-import { linesOf, rangeOf, useChanges, type Shown } from "./changesMock";
 import { line as lineMarker } from "./diff.stylex";
 import { openSession } from "./Dock";
-import { ago, ask, outdatedOn, OutdatedThread, ReviewBar, reviewOf, ThreadRow, threadsOn, toSession } from "./Threads";
+import { ago, ask, LooseThread, ReviewBar, reviewOf, seatsOf, ThreadRow, threadsOf, toSession, type Placed } from "./Threads";
 import { Button } from "../ui/Button";
 import { composerArea, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText } from "../ui/Composer";
 import { IconButton } from "../ui/IconButton";
 import { enterSends } from "../lib/keys";
 
 type Line = [kind: " " | "+" | "-", old: number | null, now: number | null, text: string];
-export type FileDiff = { path: string; at: string; since?: FileDiff; was?: string; blob?: string; gone?: true; added: number; deleted: number; binary?: true; cut?: true; length?: number; hunks: { header: string; lines: Line[] }[] };
+export type FileDiff = { path: string; since?: FileDiff; threads?: Placed[]; was?: string; old?: string; blob?: string; gone?: true; added: number; deleted: number; binary?: true; cut?: true; length?: number; hunks: { header: string; lines: Line[] }[] };
 type Commit = { sha: string; title: string; body: string; at: number; added: number; deleted: number };
-export type Change = { id: string; name: string; branch: string | null; base: string; pr?: { number: number; url: string; state: string }; commits: Commit[] } & Shown;
-export type ChangesData = { changes: Change[]; reviewed: Record<string, string> };
+type Shown = { added: number; deleted: number; files: FileDiff[] };
+type Change = { id: string; name: string; branch: string | null; base: string; landed: boolean; pr: { number: number; url: string; state: string } | null; commits: Commit[]; reviewed: Record<string, string> } & Shown;
+
+const UNCOMMITTED = "uncommitted";
 
 // A file with more changed lines than this starts folded, so one big file doesn't bury the rest.
 const OPEN_LINES = 400;
@@ -45,14 +47,35 @@ const WHOLE_LINES = 5000;
 
 const ticks = observable.map<string, string | null>({}, { deep: false });
 const blobOf = (f: FileDiff) => f.blob ?? "gone";
-const reviewedAt = (session: string, data: ChangesData, change: string, path: string) =>
-  ticks.has(`${session}\0${change}\0${path}`) ? ticks.get(`${session}\0${change}\0${path}`) : data.reviewed[`${change}\0${path}`];
+const reviewedAt = (change: Change, path: string) => {
+  const key = `${change.id}\0${path}`;
+  return ticks.has(key) ? ticks.get(key) : change.reviewed[path];
+};
 
-function tick(session: string, change: string, f: FileDiff, on: boolean) {
-  runInAction(() => ticks.set(`${session}\0${change}\0${f.path}`, on ? blobOf(f) : null));
+async function tick(session: string, change: Change, f: FileDiff, on: boolean, reload: () => Promise<void>) {
+  const key = `${change.id}\0${f.path}`, whole = change.files.find((w) => w.path === f.path && w.blob === f.blob) ?? f;
+  runInAction(() => ticks.set(key, on ? blobOf(f) : null));
+  if (await ask(`/api/page/session/${session}/reviewed`, { change: change.id, path: f.path, old: whole.old ?? null, blob: f.blob ?? null, on })) await reload();
+  runInAction(() => ticks.delete(key));
 }
 
-// Lines picked in a step's diff to comment on, as GitHub's + picks them: a click on a line's number picks the line, and
+const ranges = observable.map<string, Shown>({}, { deep: false });
+
+function useRange(session: string, view: View | undefined, data: unknown): Shown | null {
+  const url = view?.from ? `/api/page/session/${session}/changes?${new URLSearchParams({ change: view.change, from: view.from, to: view.to! })}` : null;
+  useEffect(() => {
+    if (!url) return;
+    let here = true;
+    void fetch(url, { cache: "no-store" }).then(async (res) => {
+      const shown = res.ok ? ((await res.json()) as Shown) : null;
+      if (here) runInAction(() => void (shown ? ranges.set(url, shown) : chosen.delete(session)));
+    }, () => {});
+    return () => { here = false; };
+  }, [url, data, session]);
+  return url ? ranges.get(url) ?? null : null;
+}
+
+// Lines picked in a diff to comment on, as GitHub's + picks them: a click on a line's number picks the line, and
 // a drag along the numbers or a shift-click picks a range ("line selection effect similar to github's", the user, 28
 // Oct), the hunks' lines and those opened round them alike, inside the stretch of lines you can see that it started in:
 // a row that still hides lines ends it (step 1.3, 4 Nov). from is the line where the pick started and to where it ends,
@@ -76,10 +99,10 @@ export function dropPick(): boolean {
 const sideOf = ([kind, old, now]: Line) => (kind === "-" ? `old:${old}` : `new:${now}`);
 
 // The picked lines as a thread holds them: its first and last line by side and number, and the lines as a diff block's,
-// which the message quotes to the session ("Step 2.1, apps/server/src/api.ts:222", then the diff block, prompts.ts).
+// which the message quotes to the session.
 function pickOf(at: FileAt, lines: Line[]) {
   const [s0, n0] = sideOf(lines[0]).split(":"), [s1, n1] = sideOf(lines[lines.length - 1]).split(":");
-  return { place: "", commit: at.commit, path: at.path, start_side: s0, start_line: Number(n0), side: s1, line: Number(n1),
+  return { change: at.change, path: at.path, blob: at.blob, old: at.old, start_side: s0, start_line: Number(n0), side: s1, line: Number(n1),
     quote: lines.map((l) => l[0] + l[3]).join("\n") };
 }
 
@@ -134,42 +157,47 @@ const folded = observable.set<string>();
 // The file list beside the cards, which Linear's Files pill shows and hides.
 const listed = observable.box(true);
 
+const sought = observable.box<string | null>(null);
+
 // A thread's lines in Changes, from its card in the chat: the thread scrolls into view, opened if it was resolved
 // (Threads.tsx).
 export function showThread(session: string, thread: string) {
   if (!document.querySelector(`.head-tabs[data-session="${session}"]`)) openSession(session); // from the Inbox, which has no tabs
-  runInAction(() => { chosen.delete(session); dock.setTab(session, "changes"); });
+  runInAction(() => { chosen.delete(session); sought.set(thread); dock.setTab(session, "changes"); });
   let tries = 0;
   const look = () => {
     const row = document.querySelector<HTMLElement>(`.changes [data-thread="${thread}"]`);
-    if (row) { row.scrollIntoView({ block: "center" }); row.querySelector<HTMLElement>(".thread-resolved")?.click(); }
-    else if (++tries < 20) setTimeout(look, 100);
+    if (row) { row.scrollIntoView({ block: "center" }); row.querySelector<HTMLElement>(".thread-resolved")?.click(); runInAction(() => sought.set(null)); }
+    else if (++tries < 40) setTimeout(look, 100);
   };
   requestAnimationFrame(look);
 }
 
 type Section = { change: Change; place: string; tree: Folder; files: FileDiff[]; commits: Commit[] } & Pick<Shown, "added" | "deleted">;
 
-function sectionOf(session: string, change: Change, view: View | undefined): Section {
+const NOTHING: Shown = { added: 0, deleted: 0, files: [] };
+
+function sectionOf(change: Change, view: View | undefined, range: Shown | null): Section {
   const from = change.commits.findIndex((c) => c.sha === view?.from), to = change.commits.findIndex((c) => c.sha === view?.to);
-  const shown = from < 0 ? change : rangeOf(session, change.id, view!.from!, view!.to!);
+  const shown = from < 0 ? change : range ?? NOTHING;
   const tree = treeOf(shown.files);
   return { change, place: from < 0 ? change.id : `${change.id} ${view!.from}..${view!.to}`, tree, files: filesOf(tree), added: shown.added, deleted: shown.deleted,
     commits: from < 0 ? [] : change.commits.slice(from, to + 1) };
 }
 
-export const ChangesHalf = observer(function ChangesHalf({ session }: { session: string; taken: number }) {
-  const data = useChanges(session);
-  if (data === undefined) return <div {...stylex.props(s.half)}><p {...stylex.props(s.empty)}>Reading the changes…</p></div>;
-  if (!data?.changes.length) return <div {...stylex.props(s.half)}><p {...stylex.props(s.empty)}>This chat has changed no code yet.</p></div>;
-  const { changes } = data, many = changes.length > 1;
-  const view = changes.some((c) => c.id === chosen.get(session)?.change) ? chosen.get(session) : undefined;
-  const sections = changes.filter((c) => !view || c.id === view.change).map((c) => sectionOf(session, c, view));
+export const ChangesHalf = observer(function ChangesHalf({ session, taken }: { session: string; taken: number }) {
+  const { data, error, reload } = usePage<{ changes: Change[] }>(`/api/page/session/${session}/changes`, taken, false);
+  const picked = chosen.get(session), view = data?.changes.some((c) => c.id === picked?.change && (!picked.from || [picked.from, picked.to].every((sha) => c.commits.some((m) => m.sha === sha)))) ? picked : undefined;
+  const range = useRange(session, view, data);
+  if (!data) return <div {...stylex.props(s.half)}><p {...stylex.props(s.empty)}>{error ? "The changes could not be read." : "Reading the changes…"}</p></div>;
+  if (!data.changes.length) return <div {...stylex.props(s.half)}><p {...stylex.props(s.empty)}>This chat has changed no code yet.</p></div>;
+  const { changes } = data, many = changes.length > 1, ids = new Set(changes.map((c) => c.id));
+  const sections = changes.filter((c) => !view || c.id === view.change).map((c) => sectionOf(c, view, range));
   const read = (x: Section, f: FileDiff) => {
-    const blob = reviewedAt(session, data, x.change.id, f.path);
+    const blob = reviewedAt(x.change, f.path);
     return blob != null && (blob === blobOf(f) || (x.commits.length > 0 && blob === x.change.files.find((w) => w.path === f.path)?.blob));
   };
-  const stale = (x: Section, f: FileDiff) => Boolean(f.since && reviewedAt(session, data, x.change.id, f.path) && !read(x, f));
+  const stale = (x: Section, f: FileDiff) => Boolean(f.since && reviewedAt(x.change, f.path) && !read(x, f));
   const all = sections.flatMap((x) => x.files.map((f) => read(x, f)));
   const walk = (by: 1 | -1) => {
     const stops = [undefined, ...changes.flatMap((c) => c.commits.map((m) => ({ change: c.id, from: m.sha, to: m.sha })))];
@@ -186,8 +214,8 @@ export const ChangesHalf = observer(function ChangesHalf({ session }: { session:
         <BarPill round title="Previous commit" icon={GLYPH.up} onClick={() => walk(-1)} />
         <BarPill round title="Next commit" icon={GLYPH.down} onClick={() => walk(1)} />
         <span {...stylex.props(s.barAt)}>
-          <ReviewBar session={session} />
-          <span title="Files ticked Reviewed" {...stylex.props(s.reviewed, reviewOf(session).pending.length > 0 && s.reviewedPending)}>{all.filter(Boolean).length} / {all.length} reviewed</span>
+          <ReviewBar session={session} changes={ids} />
+          <span title="Files ticked Reviewed" {...stylex.props(s.reviewed, reviewOf(ids).pending.length > 0 && s.reviewedPending)}>{all.filter(Boolean).length} / {all.length} reviewed</span>
           <Counts added={sum(sections, "added")} deleted={sum(sections, "deleted")} xstyle={[s.barCounts, s.barSum]} />
         </span>
       </div>
@@ -203,9 +231,9 @@ export const ChangesHalf = observer(function ChangesHalf({ session }: { session:
                     fold={() => runInAction(() => void (open ? folded.add(key) : folded.delete(key)))} />
                   {open && x.commits.length > 0 && <CommitCard commits={x.commits} />}
                   {open && x.files.map((f) => (
-                    <FileCard key={f.path} f={f} place={x.place} at={{ session, change: x.change.id, commit: f.at, path: f.path, blob: f.blob ?? "", since: false }}
-                      reviewed={read(x, f)} stale={stale(x, f)} />
+                    <FileCard key={f.path} f={f} place={x.place} session={session} change={x.change} whole={!x.commits.length} reviewed={read(x, f)} stale={stale(x, f)} reload={reload} />
                   ))}
+                  {open && !x.commits.length && <LeftThreads change={x.change} />}
                 </section>
               );
             })}
@@ -219,15 +247,15 @@ export const ChangesHalf = observer(function ChangesHalf({ session }: { session:
 const sum = (sections: Section[], key: "added" | "deleted") => sections.reduce((n, x) => n + x[key], 0);
 
 function ChangeHead({ x: { change, added, deleted }, open, tally, fold }: { x: Section; open: boolean; tally: string | null; fold: () => void }) {
-  const { name, branch, base, pr } = change;
+  const { name, branch, base, pr, landed } = change, into = landed ? "landed in" : "into";
   return (
     <div style={FILL} {...stylex.props(s.stick)}>
       <div {...stylex.props(s.change)}>
-        <BareButton aria-expanded={open} title={branch ? `${name}: ${branch} into ${base}` : `${name}: ${base}`} onClick={fold} xstyle={s.changeFold}>
+        <BareButton aria-expanded={open} title={branch ? `${name}: ${branch} ${into} ${base}` : `${name}: ${base}`} onClick={fold} xstyle={s.changeFold}>
           {tinted(CHEVRON, s.headGlyph, s.chev, open && s.chevOpen)}
           <span {...stylex.props(s.changeName)}>{name}</span>
           <span {...stylex.props(s.branch)}>{tinted(GLYPH.branch, s.headGlyph)}<span {...stylex.props(s.branchName)}>{branch ?? base}</span></span>
-          {branch && <span {...stylex.props(s.into)}>into <span {...stylex.props(s.intoName)}>{base}</span></span>}
+          {branch && <span {...stylex.props(s.into)}>{into} <span {...stylex.props(s.intoName)}>{base}</span></span>}
         </BareButton>
         {pr && <a href={pr.url} target="_blank" rel="noreferrer" title={`Pull request ${pr.number}, ${pr.state}`} {...stylex.props(s.pr)}>{prGlyph(pr.state)}#{pr.number}</a>}
         {tally && <span title="Files ticked Reviewed" {...stylex.props(s.tally)}>{tally}</span>}
@@ -247,8 +275,8 @@ function CommitCard({ commits }: { commits: Commit[] }) {
         <div key={c.sha} {...stylex.props(s.commitHead)}>
           {tinted(GLYPH.commit, s.headGlyph)}
           <span {...stylex.props(s.commitTitle, !one && s.commitOne)}>{c.title}</span>
-          <span {...stylex.props(s.sha)}>{c.sha.slice(0, 8)}</span>
-          <span {...stylex.props(s.when)}>{ago(c.at)}</span>
+          {c.sha !== UNCOMMITTED && <span {...stylex.props(s.sha)}>{c.sha.slice(0, 8)}</span>}
+          {c.sha !== UNCOMMITTED && <span {...stylex.props(s.when)}>{ago(c.at)}</span>}
         </div>
       ))}
       {one?.body && <div {...stylex.props(s.commitBody)}>{unwrapped(one.body)}</div>}
@@ -283,7 +311,7 @@ const CommitFilter = observer(function CommitFilter({ session, changes, view }: 
   const [a, b] = change ? span(change) : [-1, -1];
   return (
     <BarPill title="Pick a repo or commits" icon={GLYPH.commit} xstyle={s.stepPick} count={!view ? total : a < 0 ? change!.commits.length : undefined}
-      onClick={(e) => { if (!toggled(e.currentTarget)) openMenu({ anchor: e.currentTarget, items, className: "changes-steps" }); }}>
+      onClick={(e) => { if (!toggled(e.currentTarget)) openMenu({ anchor: e.currentTarget, items, className: "changes-filter" }); }}>
       <span {...stylex.props(s.stepTitle)}>{!view ? "All commits" : a < 0 ? change!.name : a === b ? change!.commits[a].title : `${b - a + 1} commits of ${change!.name}`}</span>
     </BarPill>
   );
@@ -417,9 +445,9 @@ const StaleDot = () => <span title="Modified after review" {...stylex.props(s.st
 
 // A file's card, as Linear's: its icon, name and folder, how much it changed, then its lines.
 // Reviewed, as Linear's, folds the file, and unticking opens it again; a file ticked starts folded.
-const FileCard = observer(function FileCard({ f: whole0, place, at: at0, reviewed, stale }: { f: FileDiff; place: string; at: FileAt; reviewed: boolean; stale: boolean }) {
+const FileCard = observer(function FileCard({ f: whole0, place, session, change, whole: all, reviewed, stale, reload }: { f: FileDiff; place: string; session: string; change: Change; whole: boolean; reviewed: boolean; stale: boolean; reload: () => Promise<void> }) {
   const [open, setOpen] = useState(!reviewed && whole0.added + whole0.deleted <= OPEN_LINES), [full, setFull] = useState(false);
-  const since = stale && !full, f = since ? whole0.since! : whole0, at = { ...at0, since };
+  const since = stale && !full, f = since ? whole0.since! : whole0, at: FileAt = { session, change: change.id, path: f.path, blob: f.blob ?? null, old: f.old ?? null, since };
   const runs = f.length && !f.cut ? hiddenRuns(f, f.length) : null; // none to open with no length, or past the cut
   // Whole file, on a file that hides lines and is short enough to draw at once: lit while none is hidden, by it or by
   // the arrows, and pressed then it folds the file back to its changes alone.
@@ -428,27 +456,29 @@ const FileCard = observer(function FileCard({ f: whole0, place, at: at0, reviewe
   const slash = f.path.lastIndexOf("/");
   const rows = rowsOf(f, at, runs);
   const p = picked.get(), lit = p && p.place === place && p.path === f.path ? litOf(p, rows) : null;
-  const threads = threadsOn(at.session, at.commit, f.path), outdated = outdatedOn(at.session, at.commit, f.path);
+  const { threads, loose } = seatsOf(change.id, f, new Set(rows.flatMap((r) => (r.t === "line" ? [sideOf(r.line)] : []))), all);
+  const seeking = sought.get(), wanted = Boolean(seeking && (loose.some((l) => l.t.id === seeking) || [...threads.values()].flat().some((t) => t.id === seeking)));
+  useEffect(() => { if (wanted) setOpen(true); }, [wanted]);
   return (
     <div data-path={f.path} data-file={`${at.change}\0${f.path}`} {...sx("change-file", s.card)}>
       <div {...stylex.props(s.head, open && s.headOpen)}>
         <BareButton aria-expanded={open} onClick={() => setOpen(!open)} xstyle={s.fold}>
           {tinted(GLYPH.file, s.headGlyph)}
-          <span {...stylex.props(s.fileName)}>{f.path.slice(slash + 1)}</span>
+          <span {...stylex.props(s.fileName, slash < 0 && !f.was && s.nameAlone)}>{f.path.slice(slash + 1)}</span>
           <span {...stylex.props(s.fileDir)}>{f.was ? `from ${f.was}` : f.path.slice(0, slash + 1)}</span>
           <Counts added={f.added} deleted={f.deleted} />
         </BareButton>
         {stale && <span {...stylex.props(s.stale)}><StaleDot />Modified after review<Button size="sm" variant="ghost" type="button" xstyle={s.staleSwitch} title={full ? "Show only what changed since you reviewed it" : "Show everything the branch changed in it"}
           onClick={() => { setOpen(true); setFull(!full); dropPick(); }}>{full ? "Since review" : "Full diff"}</Button></span>}
-        <CheckChip on={reviewed} change={(on) => { tick(at.session, at.change, whole0, on); setFull(false); setOpen(!on); }}
+        <CheckChip on={reviewed} change={(on) => { void tick(session, change, whole0, on, reload); setFull(false); setOpen(!on); }}
           title={reviewed ? "Reviewed: untick when it needs reading again" : "Tick once you have read it"}>Reviewed</CheckChip>
         {canWhole && (
           <IconButton size="sm" on={whole} type="button" xstyle={s.wholeFile} aria-pressed={whole}
-            label={whole ? "Changes only" : "Whole file"} onClick={() => { setOpen(true); if (whole) foldBack(at); else openWhole(at, runs!); }}
+            label={whole ? "Changes only" : "Whole file"} onClick={() => { setOpen(true); if (whole) foldBack(at); else void openWhole(at, runs!); }}
             icon={tinted(GLYPH.wholeFile, s.headGlyph)} />
         )}
       </div>
-      {open && outdated.length > 0 && <div {...stylex.props(s.outdated)}>{outdated.map((t) => <OutdatedThread key={t.id} t={t} />)}</div>}
+      {open && loose.length > 0 && <div {...stylex.props(s.outdated)}>{loose.map((l) => <LooseThread key={l.t.id} {...l} />)}</div>}
       {open && (f.binary ? <p {...stylex.props(s.quiet)}>A binary file: no lines to show.</p>
         : !f.hunks.length && !whole ? <p {...stylex.props(s.quiet)}>{f.was ? "Moved, unchanged." : "No lines changed."}</p>
         : (
@@ -472,10 +502,28 @@ const FileCard = observer(function FileCard({ f: whole0, place, at: at0, reviewe
   );
 });
 
-type FileAt = { session: string; change: string; commit: string; path: string; blob: string; since: boolean };
-const fileKey = ({ session, commit, path, since }: FileAt) => `${session}\0${commit}\0${path}\0${since}`;
+const LeftThreads = observer(function LeftThreads({ change }: { change: Change }) {
+  const held = new Set(change.files.flatMap((f) => (f.threads ?? []).map((p) => p.id))), paths = new Set(change.files.map((f) => f.path));
+  const left = threadsOf(change.id).filter((t) => !held.has(t.id) && !paths.has(t.path));
+  return [...new Set(left.map((t) => t.path))].map((path) => (
+    <div key={path} {...stylex.props(s.card)}>
+      <div {...stylex.props(s.head, s.headOpen)}>
+        <span {...stylex.props(s.fold, s.foldStill)}>
+          {tinted(GLYPH.file, s.headGlyph)}
+          <span {...stylex.props(s.fileName, !path.includes("/") && s.nameAlone)}>{baseName(path)}</span>
+          <span {...stylex.props(s.fileDir)}>{path.slice(0, path.length - baseName(path).length)}</span>
+        </span>
+        <span {...stylex.props(s.unchanged)}>No longer changed</span>
+      </div>
+      <div {...stylex.props(s.outdated, s.left)}>{left.filter((t) => t.path === path).map((t) => <LooseThread key={t.id} t={t} outdated />)}</div>
+    </div>
+  ));
+});
 
-// The runs of lines a file's hunks leave out, in the file's numbers at the step's commit: one above each hunk, then one
+type FileAt = { session: string; change: string; path: string; blob: string | null; old: string | null; since: boolean };
+const fileKey = ({ change, path, blob, since }: FileAt) => `${change}\0${path}\0${blob}\0${since}`;
+
+// The runs of lines a file's hunks leave out, in the file's numbers: one above each hunk, then one
 // under the last, down to the file's end. A run can be empty, as above a hunk that starts on line 1.
 type Run = { from: number; to: number };
 function hiddenRuns(f: FileDiff, length: number): Run[] {
@@ -490,23 +538,38 @@ function hiddenRuns(f: FileDiff, length: number): Run[] {
   return runs;
 }
 
-// A file as the step's commit left it, read the first time one of its hidden lines opens (changes.ts, fileAt), and what
+// A file's lines, read the first time one of its hidden lines opens, and what
 // is open of each of its runs: so many lines from the run's top, under the hunk above, and from its bottom, over the hunk
-// below. Both stay while the chat does, through a step folded and opened again, and go when you leave it, so each visit
+// below. Both stay while the chat does, and go when you leave it, so each visit
 // starts on the changes alone.
 type Opened = { top: number; bottom: number };
 const read = observable.map<string, string[]>({}, { deep: false });
 const opened = observable.map<string, Opened[]>({}, { deep: false });
 reaction(() => [dock.session, dock.center], () => runInAction(() => { read.clear(); opened.clear(); folded.clear(); }), { equals: compareStructural });
 
-function readFile(at: FileAt): string[] | null {
-  const lines = linesOf(at.session, at.blob);
-  if (lines) runInAction(() => read.set(fileKey(at), lines));
-  return lines;
+const asking = new Map<string, Promise<string[] | null>>();
+
+function readFile(at: FileAt): Promise<string[] | null> {
+  const key = fileKey(at), had = read.get(key);
+  if (had) return Promise.resolve(had);
+  let got = asking.get(key);
+  if (!got) {
+    got = fetch(`/api/page/session/${at.session}/changes/file?${new URLSearchParams({ change: at.change, blob: at.blob ?? "" })}`, { cache: "no-store" })
+      .then(async (r) => {
+        const body = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(body.detail ?? `desk answered ${r.status}`);
+        return (body as { lines: string[] }).lines;
+      })
+      .then((lines) => { runInAction(() => read.set(key, lines)); return lines; },
+        (e: Error) => { toast(`Could not read ${at.path}: ${e.message}`); return null; })
+      .finally(() => asking.delete(key));
+    asking.set(key, got);
+  }
+  return got;
 }
 
-function openRun(at: FileAt, k: number, more: Partial<Opened>) {
-  if (!readFile(at)) return;
+async function openRun(at: FileAt, k: number, more: Partial<Opened>) {
+  if (!(await readFile(at))) return;
   const key = fileKey(at);
   runInAction(() => {
     const all = [...(opened.get(key) ?? [])], was = all[k] ?? { top: 0, bottom: 0 };
@@ -522,8 +585,8 @@ function hiddenLeft(at: FileAt, runs: Run[]): number {
 }
 
 // Whole file opens every run at once; pressed again it folds them all back, the ones the arrows opened too.
-function openWhole(at: FileAt, runs: Run[]) {
-  if (!readFile(at)) return;
+async function openWhole(at: FileAt, runs: Run[]) {
+  if (!(await readFile(at))) return;
   runInAction(() => opened.set(fileKey(at), runs.map((r) => ({ top: Math.max(0, r.to - r.from + 1), bottom: 0 }))));
 }
 
@@ -584,7 +647,7 @@ function litOf(p: Picked, rows: Row[]): [number, number] | null {
 // read as one stretch of lines.
 function Gap({ at, k, last, left, header }: { at: FileAt; k: number; last: boolean; left: number; header: string }) {
   const arrow = (icon: React.ReactNode, title: string, more: Partial<Opened>) => (
-    <ShowLinesButton title={title} onClick={() => openRun(at, k, more)}>{icon}</ShowLinesButton>
+    <ShowLinesButton title={title} onClick={() => void openRun(at, k, more)}>{icon}</ShowLinesButton>
   );
   const lineWord = left === 1 ? "line" : "lines";
   return (
@@ -624,10 +687,10 @@ const CommentBox = observer(function CommentBox({ at, lines }: { at: FileAt; lin
   const text = words.get();
   async function keep(send: boolean) {
     if (!text.trim()) return;
-    const r = await ask<{ message: string | null }>(`/api/page/session/${at.session}/comments`, { ...pickOf(at, lines), body: text.trim(), send });
+    const r = await ask<{ message: string | null; to: string }>(`/api/page/session/${at.session}/comments`, { ...pickOf(at, lines), body: text.trim(), send });
     if (!r) return;
     dropPick();
-    if (send && (await toSession(at.session, r.message))) toast("Sent to the chat");
+    if (send && (await toSession(r.to, r.message))) toast("Sent to the chat");
   }
   return (
     <tr className="diff-comment">
@@ -835,6 +898,7 @@ const s = stylex.create({
   staleSwitch: { marginLeft: { default: 0, "@container changes (max-width: 560px)": "auto" } },
   staleDot: { flex: "none", width: 6, height: 6, borderRadius: "50%", backgroundColor: color["--warning"] },
   outdated: { display: "flex", flexDirection: "column", gap: space["--space-8"], padding: space["--space-12"], borderBottomWidth: "0.5px", borderBottomStyle: "solid", borderBottomColor: color["--border-1"] },
+  left: { borderBottomWidth: 0 },
   card: {
     borderWidth: "0.5px",
     borderStyle: "solid",
@@ -878,6 +942,9 @@ const s = stylex.create({
     paddingLeft: space["--space-12"],
   },
   fileName: { flex: { default: "0 1 auto", "@container changes (max-width: 560px)": "1 0 calc(100% - 24px)" }, width: { default: "auto", "@container changes (max-width: 560px)": 0 }, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", fontWeight: type["--weight-medium"], color: color["--text-1"] },
+  foldStill: { display: "flex", alignItems: "center" },
+  unchanged: { flex: "none", paddingRight: space["--space-8"], color: color["--text-3"] },
+  nameAlone: { flex: "0 1 auto", width: "auto" },
   fileDir: { flex: "1 1 0", minWidth: 0, marginLeft: { default: 0, "@container changes (max-width: 560px)": space["--space-24"] }, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: color["--text-3"] },
   quiet: { margin: 0, paddingBlock: space["--space-10"], paddingInline: space["--space-16"], fontSize: type["--font-size-xs"], color: color["--text-3"] },
   noLive: {

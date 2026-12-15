@@ -16,9 +16,6 @@
 //     GET    /api/sessions/<id>/comments        the threads on its diff lines, each with its comments (comments.ts)
 //     POST   /api/sessions/<id>/comments/<thread>   the session's answer on a thread: body, and resolve with fixed_in once
 //                                                  a commit fixed it
-//     GET    /api/issues/<slug>/changes         the branches its work is on, each with its commits and files (changes.ts)
-//     POST   /api/issues/<slug>/changes         add a branch desk missed: folder, and branch when it is not the one there
-//     DELETE /api/issues/<slug>/changes/<id>    take out one that is not the issue's work
 //     POST   /api/issues/<slug>/chat    hand work on to its chat: message, from, and model for a chat this call starts
 //     POST   /api/issues/<slug>/start   start its own session in the background
 //     POST   /api/issues/<slug>/test    a test desk for its branch, {"branch": ...}: its address, or its place in line

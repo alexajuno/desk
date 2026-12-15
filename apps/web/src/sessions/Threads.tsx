@@ -1,4 +1,4 @@
-// The threads on a step's diff lines in Changes, as GitHub's review threads (the server's comments.ts; desk issue
+// The threads on diff lines in Changes, as GitHub's review threads (the server's comments.ts; desk issue
 // "Comments stay on their diff lines, as GitHub's threads", whose four mockups, 16 Nov, these follow): a comment waits on
 // its lines, Pending, until Submit review sends all of them to the session as one message; the session's answers come
 // under them; a resolved thread folds into one line, and opens again with a click.
@@ -45,29 +45,32 @@ export async function ask<T>(url: string, body: unknown, method = "POST"): Promi
   return res.json() as Promise<T>;
 }
 
-// The threads of a session on one file of one commit, by the line each shows under: old:12 or new:40.
-export function threadsOn(session: string, commit: string, path: string): Map<string, DiffThread[]> {
-  const by = new Map<string, DiffThread[]>();
-  for (const t of issues.diffThreads.values()) {
-    if (t.session !== session || t.commit !== commit || t.path !== path || t.outdated) continue;
-    const k = `${t.side}:${t.line}`;
-    by.set(k, [...(by.get(k) ?? []), t]);
-  }
-  for (const list of by.values()) list.sort((a, b) => a.created - b.created);
-  return by;
-}
+export type Placed = { id: string; start_line: number; line: number } | { id: string; outdated: true };
+type Loose = { t: DiffThread; outdated?: boolean };
 
-export const outdatedOn = (session: string, commit: string, path: string): DiffThread[] =>
-  [...issues.diffThreads.values()].filter((t) => t.outdated && t.session === session && t.commit === commit && t.path === path).sort((a, b) => a.created - b.created);
+export const threadsOf = (change: string): DiffThread[] =>
+  [...issues.diffThreads.values()].filter((t) => t.change === change).sort((a, b) => a.created - b.created);
+
+export function seatsOf(change: string, f: { path: string; blob?: string; old?: string; threads?: Placed[] }, shown: Set<string>, whole: boolean): { threads: Map<string, DiffThread[]>; loose: Loose[] } {
+  const threads = new Map<string, DiffThread[]>(), loose: Loose[] = [];
+  for (const t of threadsOf(change)) {
+    const same = (side: "old" | "new") => (side === "old" ? t.old === (f.old ?? null) : t.blob === (f.blob ?? null));
+    const at = t.path === f.path && same(t.side) && same(t.start_side) ? t : f.threads?.find((p) => p.id === t.id);
+    if (!at) continue;
+    const key = "outdated" in at ? null : `${t.side}:${at.line}`;
+    if (key && shown.has(key)) threads.set(key, [...(threads.get(key) ?? []), t]);
+    else if (whole) loose.push({ t, outdated: !key });
+  }
+  return { threads, loose };
+}
 
 const commentsOf = (thread: string): DiffComment[] =>
   [...issues.diffComments.values()].filter((c) => c.thread === thread).sort((a, b) => a.at - b.at);
 
-// The comments waiting in the user's review of the session, and its threads still open.
-export function reviewOf(session: string): { pending: DiffComment[]; open: number } {
-  const mine = new Set([...issues.diffThreads.values()].filter((t) => t.session === session).map((t) => t.id));
+export function reviewOf(changes: Set<string>): { pending: DiffComment[]; open: number } {
+  const mine = new Set([...issues.diffThreads.values()].filter((t) => changes.has(t.change)).map((t) => t.id));
   const pending = [...issues.diffComments.values()].filter((c) => mine.has(c.thread) && c.sent == null);
-  const open = [...issues.diffThreads.values()].filter((t) => t.session === session && t.resolved == null
+  const open = [...issues.diffThreads.values()].filter((t) => changes.has(t.change) && t.resolved == null
     && [...issues.diffComments.values()].some((c) => c.thread === t.id && c.sent != null)).length;
   return { pending, open };
 }
@@ -75,7 +78,7 @@ export function reviewOf(session: string): { pending: DiffComment[]; open: numbe
 // Threads opened by a click while resolved, for this visit.
 const unfolded = observable.set<string>();
 
-const ThreadBody = observer(function ThreadBody({ t }: { t: DiffThread }) {
+const ThreadBody = observer(function ThreadBody({ t, quoted, outdated }: { t: DiffThread; quoted?: boolean; outdated?: boolean }) {
   const comments = commentsOf(t.id);
   if (t.resolved != null && !unfolded.has(t.id))
     return (
@@ -85,8 +88,8 @@ const ThreadBody = observer(function ThreadBody({ t }: { t: DiffThread }) {
     );
   return (
     <div {...stylex.props(s.card)}>
-      {t.outdated && <Quote t={t} />}
-      {comments.map((c, n) => <CommentItem key={c.id} c={c} divided={n > 0} outdated={t.outdated && !n} />)}
+      {quoted && <Quote t={t} />}
+      {comments.map((c, n) => <CommentItem key={c.id} c={c} divided={n > 0} outdated={outdated && !n} />)}
       {comments.some((c) => c.sent != null) && <ThreadFoot t={t} />}
     </div>
   );
@@ -97,7 +100,7 @@ export const ThreadRow = ({ t }: { t: DiffThread }) => (
   <tr data-thread={t.id}><td colSpan={2} {...stylex.props(s.cell)}><ThreadBody t={t} /></td></tr>
 );
 
-export const OutdatedThread = ({ t }: { t: DiffThread }) => <div data-thread={t.id} {...stylex.props(s.loose)}><ThreadBody t={t} /></div>;
+export const LooseThread = ({ t, outdated }: Loose) => <div data-thread={t.id} {...stylex.props(s.loose)}><ThreadBody t={t} quoted outdated={outdated} /></div>;
 
 const Quote = ({ t }: { t: DiffThread }) => (
   <div {...stylex.props(s.quote)}>
@@ -134,10 +137,10 @@ const ThreadFoot = observer(function ThreadFoot({ t }: { t: DiffThread }) {
   const [text, setText] = useState("");
   async function reply() {
     if (!text.trim()) return;
-    const r = await ask<{ message: string | null }>(`/api/page/threads/${t.id}/reply`, { body: text });
+    const r = await ask<{ message: string | null; to: string }>(`/api/page/threads/${t.id}/reply`, { body: text });
     if (!r) return;
     setText("");
-    await toSession(t.session, r.message);
+    await toSession(r.to, r.message);
   }
   const resolved = t.resolved != null;
   return (
@@ -158,8 +161,8 @@ const ThreadFoot = observer(function ThreadFoot({ t }: { t: DiffThread }) {
 
 // In the Changes bar: the threads still open, and while comments wait, Review with their count and Submit review,
 // which opens a box for your words over them and sends them all as one message.
-export const ReviewBar = observer(function ReviewBar({ session }: { session: string }) {
-  const { pending, open } = reviewOf(session);
+export const ReviewBar = observer(function ReviewBar({ session, changes }: { session: string; changes: Set<string> }) {
+  const { pending, open } = reviewOf(changes);
   const [boxed, setBoxed] = useState(false);
   return (
     <>
@@ -177,11 +180,11 @@ const ReviewBox = observer(function ReviewBox({ session, pending, close }: { ses
   useEffect(() => box.current?.focus({ preventScroll: true }), []);
   async function submit() {
     setGoing(true);
-    const r = await ask<{ message: string; sent: number }>(`/api/page/session/${session}/review`, { body: text });
+    const r = await ask<{ message: string; sent: number; to: string }>(`/api/page/session/${session}/review`, { body: text });
     setGoing(false);
     if (!r) return;
     close();
-    if (await toSession(session, r.message)) toast(`Review sent: ${r.sent} comment${r.sent === 1 ? "" : "s"}`);
+    if (await toSession(r.to, r.message)) toast(`Review sent: ${r.sent} comment${r.sent === 1 ? "" : "s"}`);
   }
   return (
     <div {...stylex.props(s.box)} onKeyDown={(e) => {

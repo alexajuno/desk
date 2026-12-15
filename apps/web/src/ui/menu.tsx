@@ -775,7 +775,7 @@ const looks = stylex.create({
   help: { width: 248 },
   wide: { width: 340 },
   sessionList: { zIndex: 16, width: 600, maxWidth: "calc(100vw - 16px)" },
-  changesSteps: { width: "min(480px, calc(100vw - 16px))" },
+  changesFilter: { width: "min(480px, calc(100vw - 16px))" },
   modelPanel: { width: 232, paddingBottom: 0 },
   contextCard: { width: 320 },
   options: { width: 160 },
@@ -799,7 +799,7 @@ const listLooks = stylex.create({
 
 const LOOKS: [string, keyof typeof looks][] = [
   ["folders", "folders"], ["actions", "actions"], ["help", "help"], ["wide", "wide"], ["session-list", "sessionList"],
-  ["changes-steps", "changesSteps"], ["model-panel", "modelPanel"], ["context-card", "contextCard"], ["options", "options"], ["date-pick", "datePick"],
+  ["changes-filter", "changesFilter"], ["model-panel", "modelPanel"], ["context-card", "contextCard"], ["options", "options"], ["date-pick", "datePick"],
 ];
 const words = (name?: string) => name?.split(" ") ?? [];
 const looksOf = (name?: string): stylex.StyleXStyles => LOOKS.filter(([word]) => words(name).includes(word)).map(([, key]) => looks[key]) as unknown as stylex.StyleXStyles;

@@ -63,14 +63,14 @@ export interface InboxRow {
   who?: string | null; // who wrote the thread's newest message
 }
 
-// A thread on a session's diff lines and its comments (the server's comments.ts): the lines on a commit, by side
+// A thread on diff lines and its comments (the server's comments.ts): the lines, by side
 // and number, and the user's and the session's words on them, a comment of the user's pending until its review goes.
 export interface DiffThread {
   id: string;
-  session: string;
-  place: string;
-  commit: string;
+  change: string;
   path: string;
+  blob: string | null;
+  old: string | null;
   start_side: "old" | "new";
   start_line: number;
   side: "old" | "new";
@@ -80,7 +80,6 @@ export interface DiffThread {
   resolved: number | null;
   resolved_by: "you" | "claude" | null;
   fixed_in: string | null;
-  outdated?: boolean;
 }
 export interface DiffComment {
   id: string;
