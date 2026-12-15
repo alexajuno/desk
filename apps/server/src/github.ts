@@ -338,7 +338,7 @@ const MERGE: Partial<Record<Merge["state"], (m: Merge) => string>> = {
   held: (m) => `${m.key} passed QA, and its pull requests are not merged into dev yet: ${m.why}`,
 };
 
-async function tellPulls(delivery: string, p: { pulls: string[]; at: string }, text: string | undefined, link: string, follower: (thread: string) => string | null): Promise<number> {
+async function tellPulls(delivery: string, p: { pulls: string[]; at: string }, text: string | undefined, link: string, follower: (thread: string) => string | null, ticket = ""): Promise<number> {
   if (!text) return 0;
   const told = new Set<string>();
   let written = 0;
@@ -348,6 +348,9 @@ async function tellPulls(delivery: string, p: { pulls: string[]; at: string }, t
     told.add(chat);
     if (await notices.add({ id: `${thread}:${delivery}`, source: "github", thread, place: nameOf(thread), who: "genai-delivery", text: clip(text), link, at: seconds(p.at) })) written++;
   }
+  const thread = `jira:${ticket}`;
+  if (ticket && !told.size && follower(thread) &&
+    await notices.add({ id: `${thread}:${delivery}`, source: "jira", thread, place: ticket, who: "genai-delivery", text: clip(text), link, at: seconds(p.at) })) written++;
   return written;
 }
 
@@ -358,7 +361,7 @@ export async function takeHook(hook: Hook, followed: Set<string>, follower: (thr
   }
   if (hook.event === "merge") {
     const m = hook.payload as Merge;
-    return tellPulls(hook.delivery, m, MERGE[m.state]?.(m), m.url, follower);
+    return tellPulls(hook.delivery, m, MERGE[m.state]?.(m), m.url, follower, m.key);
   }
   const told = toldOf(hook);
   const [owner, repo] = String(hook.payload.repository?.full_name ?? "").split("/");
