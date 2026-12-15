@@ -1,34 +1,29 @@
 // Comments on a session's diff lines that stay on their lines, as GitHub's review threads (desk issue "Comments stay on
 // their diff lines, as GitHub's threads", the user, 28 Oct: "we need to clone github's comment system").
 //
-// A thread is the lines it sits on: the commit, the file, and its first and last line by side and number. A commit never
-// changes, so a thread never drifts or goes outdated as GitHub's can: it stays on its lines in its commit's card for
-// good, and a fix comes as a later commit with its own card (step 1, 16 Nov). One on lines not committed holds the
-// file's blob in the commit's place, so it shows while the file stays as it was. Its comments are the user's and the
-// session's words on it. Both belong to the session, whether or not it has an issue.
-//
 // The user's comment waits on its lines, pending, until Submit review sends every pending one of the session as one
 // message to it (step 2); Ctrl Enter sends one at once. The message names each thread by its id, and the
 // session answers on it (POST /api/sessions/<session>/comments/<thread>), which puts its words under the user's in Changes,
 // and the chat draws the same answer where it sees that call: "for now, i want it to be in both" (the user, 16 Nov,
-// step 3). The session resolves a thread when a later step fixed it; the user resolves or reopens any, and a reply of
-// theirs on a sent thread goes at once, opening it again (step 4).
+// step 3).
 import { randomUUID } from "node:crypto";
 import * as db from "./db.ts";
 import { sql, type Db } from "./db.ts";
 import { PORT } from "./config.ts";
+import { git } from "./agents.ts";
+import type { FileDiff, Placed } from "./diff.ts";
 import { HttpError } from "./httperror.ts";
-import * as transcript from "./transcript.ts";
+import { cwdOf, listed, ofOwner, ofSession, rowIn, rowsOf, type Owner } from "./owners.ts";
 
 export type Side = "old" | "new";
 export type Author = "you" | "claude";
 
 export interface Thread {
   id: string;
-  session: string;
-  place: string;
-  commit: string;
+  change: string;
   path: string;
+  blob: string | null;
+  old: string | null;
   start_side: Side;
   start_line: number;
   side: Side;
@@ -65,9 +60,9 @@ function words(body: unknown): string {
   return text;
 }
 
-async function threadIn(q: Db, id: string, session?: string): Promise<Thread> {
+async function threadIn(q: Db, id: string): Promise<Thread> {
   const r = (await q.query<Record<string, unknown>>("select * from diff_threads where id = $1", [id])).rows[0];
-  if (!r || (session && r.session !== session)) throw new HttpError(404, `No thread ${id}${session ? ` on ${session}` : ""}: the review's message names each thread by its id, as t-1a2b3c.`);
+  if (!r) throw new HttpError(404, `No thread ${id}: the review's message names each thread by its id, as t-1a2b3c.`);
   return asThread(r);
 }
 
@@ -77,40 +72,82 @@ async function commentIn(q: Db, id: string): Promise<Comment> {
   return asComment(r);
 }
 
-// Each thread of the session, oldest first, with its comments, oldest first.
 export async function list(session: string): Promise<(Thread & { comments: Comment[] })[]> {
-  const threads = (await sql().query<Record<string, unknown>>("select * from diff_threads where session = $1 order by created", [session])).rows.map(asThread);
+  const ids = (await rowsOf((await ofSession(session)).id)).map((r) => r.id);
+  const threads = (await sql().query<Record<string, unknown>>("select * from diff_threads where change = any($1) order by created", [ids])).rows.map(asThread);
   const comments = (await sql().query<Record<string, unknown>>(
-    "select c.* from diff_comments c join diff_threads t on t.id = c.thread where t.session = $1 order by c.at", [session])).rows.map(asComment);
+    "select * from diff_comments where thread = any($1) order by at", [threads.map((t) => t.id)])).rows.map(asComment);
   return threads.map((t) => ({ ...t, comments: comments.filter((c) => c.thread === t.id) }));
 }
 
-// --- the messages the session reads ----------------------------------------------------------------------------------
+export const threadsOn = async (change: string): Promise<Thread[]> =>
+  (await sql().query<Record<string, unknown>>("select * from diff_threads where change = $1 order by created", [change])).rows.map(asThread);
 
-// Where a thread sits, as the steps rule tells a session to read a quote (prompts.ts): "Step 2.1, apps/x.ts:483-484".
+type Hunk = { at: number; gone: number; came: number };
+const moves = new Map<string, Promise<Hunk[] | null>>();
+
+function movesOf(cwd: string, from: string, to: string): Promise<Hunk[] | null> {
+  const key = `${from}\0${to}`, kept = moves.get(key);
+  if (kept) return kept;
+  if (moves.size > 1000) moves.delete(moves.keys().next().value!);
+  const got = git(cwd, "diff", "--no-color", "--no-ext-diff", "-U0", from, to).then((text) => {
+    if (text === null) moves.delete(key);
+    return text === null ? null : [...text.matchAll(/^@@ -(\d+)(?:,(\d+))? \+\d+(?:,(\d+))? @@/gm)].map((m) => ({ at: Number(m[1]), gone: Number(m[2] ?? 1), came: Number(m[3] ?? 1) }));
+  });
+  moves.set(key, got);
+  return got;
+}
+
+async function moved(cwd: string, from: string | null, to: string | null | undefined, start: number, end: number): Promise<[number, number] | null> {
+  if (!from || !to) return null;
+  if (from === to) return [start, end];
+  let by = 0;
+  for (const h of (await movesOf(cwd, from, to)) ?? [{ at: start, gone: 1, came: 0 }]) {
+    if (h.gone ? h.at > end : h.at >= end) break;
+    if (h.gone ? h.at + h.gone > start : h.at >= start) return null;
+    by += h.came - h.gone;
+  }
+  return [start + by, end + by];
+}
+
+async function placed(cwd: string, t: Thread, f: FileDiff): Promise<Placed> {
+  const to = (side: Side, start: number, end: number) => (side === "old" ? moved(cwd, t.old, f.old, start, end) : moved(cwd, t.blob, f.blob, start, end));
+  if (t.start_side === t.side) {
+    const at = await to(t.side, t.start_line, t.line);
+    return at ? { id: t.id, start_line: at[0], line: at[1] } : { id: t.id, outdated: true };
+  }
+  const start = await to(t.start_side, t.start_line, t.start_line), end = await to(t.side, t.line, t.line);
+  return start && end ? { id: t.id, start_line: start[0], line: end[0] } : { id: t.id, outdated: true };
+}
+
+export async function sit(cwd: string, threads: Thread[], files: FileDiff[], outdated: boolean): Promise<FileDiff[]> {
+  const paths = new Set(files.map((f) => f.path));
+  const on = async (f: FileDiff, whole: FileDiff) => {
+    const here = threads.filter((t) => t.path === whole.path || (t.path === whole.was && !paths.has(t.path)) || renamed(t, whole));
+    return (await Promise.all(here.map((t) => placed(cwd, t, f)))).filter((p) => outdated || !("outdated" in p));
+  };
+  const renamed = (t: Thread, f: FileDiff) => !paths.has(t.path) && t.blob !== null && t.blob === f.blob;
+  return Promise.all(files.map(async (f) => ({ ...f, threads: await on(f, f), ...(f.since ? { since: { ...f.since, threads: await on(f.since, f) } } : {}) })));
+}
+
 const lines = (t: Thread) =>
   t.start_side === t.side && t.start_line === t.line ? `${t.line}` : t.start_side === t.side ? `${t.start_line}-${t.line}` : `${t.start_line}-${t.line} (${t.start_side} to ${t.side})`;
-export const where = (t: Thread) => `${t.place ? `Step ${t.place}, ` : ""}${t.path}:${lines(t)}`;
+export const where = (t: Thread, repo?: string) => `${repo ? `${repo}/` : ""}${t.path}:${lines(t)}`;
+
+async function reposOf(o: Owner, changes: string[]): Promise<Map<string, string>> {
+  const rows = await rowsOf(o.id), many = new Set(listed(rows).map((r) => r.name)).size > 1;
+  return new Map(many ? rows.filter((r) => changes.includes(r.id)).map((r) => [r.id, r.name]) : []);
+}
 
 // One thread in a message: its id, where it sits, its lines in a diff block, then the words.
-const told = (t: Thread, body: string) => `Thread ${t.id}, ${where(t)}\n${t.quote ? `\`\`\`diff\n${t.quote}\n\`\`\`\n` : ""}${body}`;
+const told = (t: Thread, body: string, repo?: string) => `Thread ${t.id}, ${where(t, repo)}\n${t.quote ? `\`\`\`diff\n${t.quote}\n\`\`\`\n` : ""}${body}`;
 
 // The head line the chat knows a review by (Said.tsx draws it as one card), and the line that says how to answer.
-export const REVIEW_HEAD = /^Review of (step [\d.]+|the changes), (\d+) comments?$/;
-const HOW = (session: string) => `Answer each thread on its lines: curl -s "http://127.0.0.1:${PORT}/api/sessions/${session}/comments/<thread>" --json '{"body": "..."}', with "resolve": true and "fixed_in": "<step>" once a step fixed it.`;
+const HOW = (session: string) => `Answer each thread on its lines: curl -s "http://127.0.0.1:${PORT}/api/sessions/${session}/comments/<thread>" --json '{"body": "..."}', with "resolve": true and "fixed_in": "<commit>" once a commit fixed it.`;
 
 // --- the user's, from desk's page ------------------------------------------------------------------------------------
 
-export interface Pick {
-  place: string;
-  commit: string;
-  path: string;
-  start_side: Side;
-  start_line: number;
-  side: Side;
-  line: number;
-  quote: string;
-}
+type Pick = Omit<Thread, "id" | "created" | "resolved" | "resolved_by" | "fixed_in">;
 
 function picked(b: Record<string, unknown>): Pick {
   const side = (v: unknown): Side => {
@@ -121,25 +158,31 @@ function picked(b: Record<string, unknown>): Pick {
     if (!Number.isInteger(v) || (v as number) < 1) throw new HttpError(422, "A line is its number in the file, from 1.");
     return v as number;
   };
-  for (const k of ["commit", "path"]) if (typeof b[k] !== "string" || !b[k]) throw new HttpError(422, `Send the thread's ${k}.`);
-  return { place: String(b.place ?? ""), commit: b.commit as string, path: b.path as string, start_side: side(b.start_side),
+  const blob = (v: unknown) => (typeof v === "string" && /^[0-9a-f]{40,64}$/.test(v) ? v : null);
+  for (const k of ["change", "path"]) if (typeof b[k] !== "string" || !b[k]) throw new HttpError(422, `Send the thread's ${k}.`);
+  const pick = { change: b.change as string, path: b.path as string, blob: blob(b.blob), old: blob(b.old), start_side: side(b.start_side),
     start_line: n(b.start_line), side: side(b.side), line: n(b.line), quote: String(b.quote ?? "") };
+  for (const s of [pick.start_side, pick.side]) if (!(s === "old" ? pick.old : pick.blob)) throw new HttpError(422, `Send the blob of the file's ${s} side, as the diff gives it.`);
+  return pick;
 }
+
+type Sent = { message: string | null; to: string };
 
 // A comment on picked lines: a new thread, its comment pending in the user's review, or, sent at once (Ctrl Enter), sent
 // now, with the message that carries it to the session.
-export async function start(session: string, b: Record<string, unknown>): Promise<{ thread: Thread; comment: Comment; message: string | null }> {
-  const pick = picked(b), body = words(b.body), at = now(), send = b.send === true;
-  if (!transcript.pathOf(session)) throw new HttpError(404, `No session ${session}.`);
+export async function start(session: string, b: Record<string, unknown>): Promise<{ thread: Thread; comment: Comment } & Sent> {
+  const pick = picked(b), body = words(b.body), at = now(), send = b.send === true, o = await ofSession(session);
+  await rowIn(o, pick.change);
+  const repos = await reposOf(o, [pick.change]);
   return db.write(async (tx) => {
     const t = asThread((await tx.query<Record<string, unknown>>(
-      `insert into diff_threads (id, session, place, "commit", path, start_side, start_line, side, line, quote, created)
+      `insert into diff_threads (id, change, path, blob, old, start_side, start_line, side, line, quote, created)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning *`,
-      [newId("t"), session, pick.place, pick.commit, pick.path, pick.start_side, pick.start_line, pick.side, pick.line, pick.quote, at])).rows[0]);
+      [newId("t"), pick.change, pick.path, pick.blob, pick.old, pick.start_side, pick.start_line, pick.side, pick.line, pick.quote, at])).rows[0]);
     const c = asComment((await tx.query<Record<string, unknown>>(
       "insert into diff_comments (id, thread, author, body, at, sent) values ($1, $2, 'you', $3, $4, $5) returning *",
       [newId("c"), t.id, body, at, send ? at : null])).rows[0]);
-    return { thread: t, comment: c, message: send ? `${told(t, body)}\n\n${HOW(session)}` : null };
+    return { thread: t, comment: c, message: send ? `${told(t, body, repos.get(t.change))}\n\n${HOW(o.lead)}` : null, to: o.lead };
   });
 }
 
@@ -165,26 +208,31 @@ export async function drop(id: string): Promise<void> {
 }
 
 // Submit review: every pending comment of the session goes, in one message, with the user's words over them if any.
-export async function submit(session: string, overall: unknown): Promise<{ message: string; review: string; sent: number }> {
-  const top = String(overall ?? "").replace(/\r\n/g, "\n").trim(), at = now(), review = newId("r");
+export async function submit(session: string, overall: unknown): Promise<{ message: string; review: string; sent: number; to: string }> {
+  const top = String(overall ?? "").replace(/\r\n/g, "\n").trim(), at = now(), review = newId("r"), o = await ofSession(session);
+  const ids = listed(await rowsOf(o.id)).map((r) => r.id), repos = await reposOf(o, ids);
   return db.write(async (tx) => {
     const pending = (await tx.query<Record<string, unknown>>(
-      `select c.*, t.place, t."commit", t.path, t.start_side, t.start_line, t.side, t.line, t.quote, t.created, t.session
-       from diff_comments c join diff_threads t on t.id = c.thread where t.session = $1 and c.sent is null order by t.created, c.at`, [session])).rows;
+      `select c.*, t.change, t.path, t.start_side, t.start_line, t.side, t.line, t.quote, t.created
+       from diff_comments c join diff_threads t on t.id = c.thread where t.change = any($1) and c.sent is null order by t.created, c.at`, [ids])).rows;
     if (!pending.length) throw new HttpError(409, "No comment waits in your review.");
     await tx.query("update diff_comments set sent = $2, review = $3 where id = any($1)", [pending.map((p) => p.id), at, review]);
-    const places = new Set(pending.map((p) => String(p.place)));
-    const of = places.size === 1 && [...places][0] ? `step ${[...places][0]}` : "the changes";
-    const parts = pending.map((p) => told(asThread({ ...p, id: p.thread }), String(p.body)));
-    const message = [`Review of ${of}, ${pending.length} comment${pending.length === 1 ? "" : "s"}`, ...(top ? [top] : []), ...parts, HOW(session)].join("\n\n");
-    return { message, review, sent: pending.length };
+    const parts = pending.map((p) => told(asThread({ ...p, id: p.thread }), String(p.body), repos.get(String(p.change))));
+    const message = [`Review of the changes, ${pending.length} comment${pending.length === 1 ? "" : "s"}`, ...(top ? [top] : []), ...parts, HOW(o.lead)].join("\n\n");
+    return { message, review, sent: pending.length, to: o.lead };
   });
+}
+
+async function ownerOf(t: Thread): Promise<Owner> {
+  const owner = (await sql().query<{ owner: string }>("select owner from changes where id = $1", [t.change])).rows[0]?.owner;
+  if (!owner) throw new HttpError(404, `The change of ${t.id} is gone.`);
+  return ofOwner(owner);
 }
 
 // The user's reply on a thread: on a sent one it goes at once, opening the thread again; on one still pending it joins
 // the review.
-export async function yours(id: string, body: unknown): Promise<{ comment: Comment; message: string | null }> {
-  const text = words(body), at = now();
+export async function yours(id: string, body: unknown): Promise<{ comment: Comment } & Sent> {
+  const text = words(body), at = now(), on = await threadIn(sql(), id), o = await ownerOf(on), repos = await reposOf(o, [on.change]);
   return db.write(async (tx) => {
     const t = await threadIn(tx, id);
     const sent = (await tx.query("select 1 from diff_comments where thread = $1 and sent is not null", [id])).rows.length > 0;
@@ -192,7 +240,7 @@ export async function yours(id: string, body: unknown): Promise<{ comment: Comme
       "insert into diff_comments (id, thread, author, body, at, sent) values ($1, $2, 'you', $3, $4, $5) returning *",
       [newId("c"), id, text, at, sent ? at : null])).rows[0]);
     if (sent && t.resolved != null) await tx.query("update diff_threads set resolved = null, resolved_by = null, fixed_in = null where id = $1", [id]);
-    return { comment: c, message: sent ? `Reply on t${told({ ...t, quote: "" }, text).slice(1)}\n\n${HOW(t.session)}` : null };
+    return { comment: c, message: sent ? `Reply on t${told({ ...t, quote: "" }, text, repos.get(t.change)).slice(1)}\n\n${HOW(o.lead)}` : null, to: o.lead };
   });
 }
 
@@ -210,12 +258,12 @@ export async function resolve(id: string, on: boolean, by: Author = "you", fixed
 // --- the session's ---------------------------------------------------------------------------------------------------
 
 // The session's answer on a thread, which shows under the user's comment in Changes and in the chat where it made the
-// call; with resolve, the thread folds, naming the step that fixed it.
+// call.
 export async function answer(session: string, id: string, b: Record<string, unknown>): Promise<Thread & { comments: Comment[] }> {
   const resolving = b.resolve === true, fixedIn = typeof b.fixed_in === "string" && b.fixed_in ? b.fixed_in : null;
   const text = b.body == null && resolving ? null : words(b.body);
+  if ((await ownerOf(await threadIn(sql(), id))).id !== (await ofSession(session)).id) throw new HttpError(404, `No thread ${id} on ${session}.`);
   return db.write(async (tx) => {
-    await threadIn(tx, id, session);
     const at = now();
     if (text) await tx.query("insert into diff_comments (id, thread, author, body, at, sent) values ($1, $2, 'claude', $3, $4, $4)", [newId("c"), id, text, at]);
     if (resolving) await tx.query("update diff_threads set resolved = $2, resolved_by = 'claude', fixed_in = $3 where id = $1", [id, at, fixedIn]);

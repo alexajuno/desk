@@ -40,7 +40,7 @@ const HELD: Record<string, { key: string; hidden: string[]; live?: string }> = {
   issues: { key: "slug", hidden: ["body", "updated", "deleted_at", "team", "project", "milestone"], live: "deleted_at is null" },
   chats: { key: "id", hidden: ["folder", "cwd", "seen", "threads"] }, // threads: shown from 3 Nov until 2 Dec, for Claude's Slack draft on one
   inbox: { key: "id", hidden: [] },
-  diff_threads: { key: "id", hidden: [] }, // comments.ts: the threads on a step's diff lines, and what is said on them
+  diff_threads: { key: "id", hidden: [] },
   diff_comments: { key: "id", hidden: [] },
 };
 
@@ -276,14 +276,12 @@ create table if not exists wakes ( -- each time a thread's new messages woke the
   gate_ms double precision -- how long its check took, in milliseconds
 );
 create index if not exists wakes_session on wakes (session, at);
--- The threads on a step's diff lines, as GitHub's review threads (comments.ts): each held by the step's commit, which
--- never changes, so a thread stays on its lines for good. Its comments are the user's and the session's words on it.
 create table if not exists diff_threads (
   id text primary key, -- t-<random>, which the review's message names, for the session to answer on
-  session text not null,
-  place text not null, -- the step's place in the list when the thread was made: 2.1
-  "commit" text not null, -- the step's commit, whose diff it sits on
+  change text not null,
   path text not null,
+  blob text,
+  old text,
   start_side text not null, -- old or new: the side of the pick's first line, a deleted line's old, any other's new
   start_line integer not null, -- its number on that side
   side text not null, -- and its last line's, under which the thread shows
@@ -292,7 +290,7 @@ create table if not exists diff_threads (
   created double precision not null,
   resolved double precision, -- when it was resolved, null while open
   resolved_by text, -- you or claude
-  fixed_in text -- the step that fixed it, when the session resolved it
+  fixed_in text
 );
 create table if not exists diff_comments ( -- each comment on a thread, the user's or the session's
   id text primary key, -- c-<random>
@@ -383,8 +381,8 @@ const FILLED: Record<string, string> = {
     or (o.created = issues.created and o.slug <= issues.slug))`,
 };
 // Columns renamed, each once: an issue's tags became its labels on 17 Nov (labels.ts), the values kept.
-const RENAMED: [table: string, from: string, to: string][] = [["issues", "tags", "labels"], ["diff_threads", "issue", "session"]];
-const REMADE: [table: string, has: string][] = [["reviewed", "change"]];
+const RENAMED: [table: string, from: string, to: string][] = [["issues", "tags", "labels"]];
+const REMADE: [table: string, has: string][] = [["reviewed", "change"], ["diff_threads", "change"]];
 const has = (d: DatabaseSync, table: string, column?: string) =>
   d.prepare(`select 1 from pragma_table_info('${table}')${column ? " where name = ?" : ""}`).get(...(column ? [column] : []));
 function remade(d: DatabaseSync) {
@@ -412,8 +410,7 @@ export async function open(): Promise<Db> {
   opened.exec(SCHEMA);
   added(opened);
   opened.exec("create unique index if not exists issues_num on issues (num)");
-  // After the rename: a database from before it has no such column when SCHEMA runs.
-  opened.exec("drop index if exists diff_threads_issue; create index if not exists diff_threads_session on diff_threads (session);");
+  opened.exec("create index if not exists diff_threads_change on diff_threads (change)");
   opened.exec("update issues set state = 'running' where state = 'review'"); // In review left on 15 Nov (issues.ts, STATES)
   opened.exec("update issues set state = 'backlog' where state = 'triage'"); // and Triage on 16 Nov
   opened.exec(`update chats set cwd = (select folder from session_folders f where f.session = chats.session)

@@ -3,6 +3,7 @@ import { existsSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import * as branches from "./branches.ts";
 import type { Commit, Dirty, Repo, Span } from "./branches.ts";
+import * as comments from "./comments.ts";
 import * as db from "./db.ts";
 import { between, linesOf, type FileDiff } from "./diff.ts";
 import * as github from "./github.ts";
@@ -211,7 +212,7 @@ async function changeOf(h: Held): Promise<Change> {
   const { id, name, branch, base, pr, landed } = h.row;
   const files = await between(h.cwd, h.from, h.to), weighed = await reviews.weigh(h.cwd, await reviews.ticksOf(id), files);
   return { id, name, branch, base, landed: landed != null, pr: pr && { number: pr.number, url: pr.url, state: pr.state }, commits,
-    ...sum(files), ...weighed };
+    ...sum(files), reviewed: weighed.reviewed, files: await comments.sit(h.cwd, await comments.threadsOn(id), weighed.files, true) };
 }
 
 export async function read(o: Owner): Promise<Change[]> {
@@ -230,7 +231,7 @@ export async function range(o: Owner, id: string, from: string, to: string): Pro
   if (!held || a < 0 || b < a) throw new HttpError(404, "The change holds no such commits.");
   const picked = all.slice(a, b + 1), trees = await branches.treesOf(held.cwd, picked.filter((c) => c !== UNCOMMITTED), picked.includes(UNCOMMITTED) ? held.dirty : []);
   if (!trees) throw new HttpError(404, "Those commits could not be read.");
-  return sum(await between(held.cwd, trees.from, trees.to));
+  return sum(await comments.sit(held.cwd, await comments.threadsOn(id), await between(held.cwd, trees.from, trees.to), false));
 }
 
 export async function tick(session: string, id: string, t: reviews.Tick, on: boolean) {

@@ -4,7 +4,8 @@ import { run } from "./proc.ts";
 // One line of a hunk: what it is (" " kept, "+" added, "-" deleted), its numbers in the old and the new file, its text.
 export type Line = [kind: " " | "+" | "-", old: number | null, now: number | null, text: string];
 export type Hunk = { header: string; lines: Line[] };
-export type FileDiff = { path: string; was?: string; old?: string; blob?: string; gone?: true; added: number; deleted: number; binary?: true; cut?: true; length?: number; hunks: Hunk[]; since?: FileDiff };
+export type FileDiff = { path: string; was?: string; old?: string; blob?: string; gone?: true; added: number; deleted: number; binary?: true; cut?: true; length?: number; hunks: Hunk[]; since?: FileDiff; threads?: Placed[] };
+export type Placed = { id: string; start_line: number; line: number } | { id: string; outdated: true };
 
 // A file's hunks stop past this many lines, marked cut, so one generated file can't swamp the page.
 const MOST_LINES = 3000;
