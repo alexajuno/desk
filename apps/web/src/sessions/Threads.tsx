@@ -19,7 +19,7 @@ import { SmallField } from "../ui/SmallField";
 import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
 
 // When it was written, as the Inbox writes it: now, 5m, 13h, 3d, 2w.
-function ago(at: number): string {
+export function ago(at: number): string {
   const seconds = Date.now() / 1000 - at;
   for (const [size, unit] of [[604800, "w"], [86400, "d"], [3600, "h"], [60, "m"]] as const)
     if (seconds >= size) return `${Math.floor(seconds / size)}${unit}`;
@@ -49,13 +49,16 @@ export async function ask<T>(url: string, body: unknown, method = "POST"): Promi
 export function threadsOn(session: string, commit: string, path: string): Map<string, DiffThread[]> {
   const by = new Map<string, DiffThread[]>();
   for (const t of issues.diffThreads.values()) {
-    if (t.session !== session || t.commit !== commit || t.path !== path) continue;
+    if (t.session !== session || t.commit !== commit || t.path !== path || t.outdated) continue;
     const k = `${t.side}:${t.line}`;
     by.set(k, [...(by.get(k) ?? []), t]);
   }
   for (const list of by.values()) list.sort((a, b) => a.created - b.created);
   return by;
 }
+
+export const outdatedOn = (session: string, commit: string, path: string): DiffThread[] =>
+  [...issues.diffThreads.values()].filter((t) => t.outdated && t.session === session && t.commit === commit && t.path === path).sort((a, b) => a.created - b.created);
 
 const commentsOf = (thread: string): DiffComment[] =>
   [...issues.diffComments.values()].filter((c) => c.thread === thread).sort((a, b) => a.at - b.at);
@@ -72,35 +75,39 @@ export function reviewOf(session: string): { pending: DiffComment[]; open: numbe
 // Threads opened by a click while resolved, for this visit.
 const unfolded = observable.set<string>();
 
-// A thread under its last line: its comments, then, once any went, the reply box and Resolve; resolved, one line.
-export const ThreadRow = observer(function ThreadRow({ t }: { t: DiffThread }) {
+const ThreadBody = observer(function ThreadBody({ t }: { t: DiffThread }) {
   const comments = commentsOf(t.id);
-  const sent = comments.some((c) => c.sent != null);
-  if (t.resolved != null && !unfolded.has(t.id)) {
-    const first = comments[0]?.body ?? "";
+  if (t.resolved != null && !unfolded.has(t.id))
     return (
-      <tr data-thread={t.id}>
-        <td colSpan={2} {...stylex.props(s.cell)}>
-          <LineButton className="thread-resolved" onClick={() => runInAction(() => unfolded.add(t.id))} icon={GLYPH.check} quote={first}>
-            Resolved by {t.resolved_by === "claude" ? "Claude" : "you"}{t.fixed_in ? ` · fixed in step ${t.fixed_in}` : ""}
-          </LineButton>
-        </td>
-      </tr>
+      <LineButton className="thread-resolved" onClick={() => runInAction(() => unfolded.add(t.id))} icon={GLYPH.check} quote={comments[0]?.body ?? ""}>
+        Resolved by {t.resolved_by === "claude" ? "Claude" : "you"}{t.fixed_in && <>, fixed in <span {...stylex.props(s.sha)}>{t.fixed_in}</span></>}
+      </LineButton>
     );
-  }
   return (
-    <tr data-thread={t.id}>
-      <td colSpan={2} {...stylex.props(s.cell)}>
-        <div {...stylex.props(s.card)}>
-          {comments.map((c, n) => <CommentItem key={c.id} c={c} divided={n > 0} />)}
-          {sent && <ThreadFoot t={t} />}
-        </div>
-      </td>
-    </tr>
+    <div {...stylex.props(s.card)}>
+      {t.outdated && <Quote t={t} />}
+      {comments.map((c, n) => <CommentItem key={c.id} c={c} divided={n > 0} outdated={t.outdated && !n} />)}
+      {comments.some((c) => c.sent != null) && <ThreadFoot t={t} />}
+    </div>
   );
 });
 
-const CommentItem = observer(function CommentItem({ c, divided }: { c: DiffComment; divided: boolean }) {
+// A thread under its last line: its comments, then, once any went, the reply box and Resolve; resolved, one line.
+export const ThreadRow = ({ t }: { t: DiffThread }) => (
+  <tr data-thread={t.id}><td colSpan={2} {...stylex.props(s.cell)}><ThreadBody t={t} /></td></tr>
+);
+
+export const OutdatedThread = ({ t }: { t: DiffThread }) => <div data-thread={t.id} {...stylex.props(s.loose)}><ThreadBody t={t} /></div>;
+
+const Quote = ({ t }: { t: DiffThread }) => (
+  <div {...stylex.props(s.quote)}>
+    {t.quote.split("\n").map((line, n) => (
+      <div key={n} {...stylex.props(s.quoteLine)}><span {...stylex.props(s.quoteNo)}>{t.start_line + n}</span><span {...stylex.props(s.quoteText)}>{line.slice(1)}</span></div>
+    ))}
+  </div>
+);
+
+const CommentItem = observer(function CommentItem({ c, divided, outdated }: { c: DiffComment; divided: boolean; outdated?: boolean }) {
   const pending = c.sent == null;
   return (
     <div {...stylex.props(s.comment, divided && s.divided)}>
@@ -110,6 +117,7 @@ const CommentItem = observer(function CommentItem({ c, divided }: { c: DiffComme
           {c.author === "claude" ? "Claude" : "You"}
           <span {...stylex.props(s.when)}>{ago(c.at)}</span>
           {pending && <span {...stylex.props(s.pending)}>Pending</span>}
+          {outdated && <span title="Its lines have changed since" {...stylex.props(s.pending)}>Outdated</span>}
           {pending && (
             <IconButton size="xs" round type="button" xstyle={s.drop} label="Drop this comment"
               onClick={() => void ask(`/api/page/comments/${c.id}`, {}, "DELETE")} icon={GLYPH.close} />
@@ -199,6 +207,23 @@ const ReviewBox = observer(function ReviewBox({ session, pending, close }: { ses
 });
 
 const s = stylex.create({
+  sha: { fontFamily: type["--mono"], fontSize: 11.5, fontWeight: 400 },
+  loose: { fontFamily: type["--font"], fontSize: type["--font-size-sm"], fontWeight: type["--weight-regular"], lineHeight: "19px" },
+  quote: {
+    paddingBlock: space["--space-6"],
+    borderBottomWidth: "0.5px",
+    borderBottomStyle: "solid",
+    borderBottomColor: color["--border-1"],
+    fontFamily: type["--mono"],
+    fontSize: type["--font-size-xs"],
+    fontWeight: 400,
+    lineHeight: "19px",
+    fontVariantLigatures: "none",
+    color: color["--text-3"],
+  },
+  quoteLine: { display: "flex" },
+  quoteNo: { flex: "none", width: 36, paddingRight: space["--space-12"], textAlign: "right", color: color["--text-4"], userSelect: "none" },
+  quoteText: { flex: 1, minWidth: 0, paddingRight: space["--space-12"], whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
   cell: {
     paddingTop: space["--space-6"],
     paddingRight: space["--space-12"],
@@ -286,7 +311,7 @@ const s = stylex.create({
     borderTopStyle: "solid",
     borderTopColor: color["--border-1"],
   },
-  open: { whiteSpace: "nowrap" },
+  open: { display: { default: "inline", "@container changes (max-width: 560px)": "none" }, whiteSpace: "nowrap" },
   box: {
     position: "absolute",
     top: 40,

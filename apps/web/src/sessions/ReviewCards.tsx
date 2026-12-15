@@ -53,7 +53,7 @@ export function YourComments({ said, session }: { said: Said; session: string })
       <div {...stylex.props(s.head)}>{head.replace(/, \d+ comments?$/, "")}{said.head && <span {...stylex.props(s.n)}>{said.items.length} comment{said.items.length === 1 ? "" : "s"}</span>}</div>
       {said.overall && <CardRow>{said.overall}</CardRow>}
       {said.items.map((it, n) => (
-        <CardRow key={it.thread + it.body} divided={n > 0 || Boolean(said.overall)} onClick={() => showThread(session, it.place, it.thread)}>
+        <CardRow key={it.thread + it.body} divided={n > 0 || Boolean(said.overall)} onClick={() => showThread(session, it.thread)}>
           <span {...stylex.props(s.at)}>{shortWhere(it.where)}</span>
           {it.body}
         </CardRow>
@@ -82,7 +82,7 @@ export const ClaudeAnswers = observer(function ClaudeAnswers({ threads, at, sess
         const mine = [...issues.diffComments.values()].filter((c) => c.thread === id && c.author === "claude").sort((a, b) => a.at - b.at);
         const answer = (at ? mine.filter((c) => c.at * 1000 <= at + 60_000).at(-1) : null) ?? mine.at(-1);
         return (
-          <CardRow key={id} divided={n > 0} onClick={() => showThread(session, t.place, id)}>
+          <CardRow key={id} divided={n > 0} onClick={() => showThread(session, id)}>
             <span {...stylex.props(s.at)}>{t.path.slice(t.path.lastIndexOf("/") + 1)}:{t.start_line === t.line ? t.line : `${t.start_line}-${t.line}`}</span>
             {answer?.body ?? ""}
             {t.resolved != null && <span {...stylex.props(s.resolved)}>{cloneElement(GLYPH.check as ReactElement<{ className?: string }>, { className: join("glyph", cls(s.tick)) })}Resolved{t.fixed_in ? `, fixed in step ${t.fixed_in}` : ""}</span>}

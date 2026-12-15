@@ -80,6 +80,7 @@ export interface DiffThread {
   resolved: number | null;
   resolved_by: "you" | "claude" | null;
   fixed_in: string | null;
+  outdated?: boolean;
 }
 export interface DiffComment {
   id: string;
