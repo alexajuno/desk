@@ -245,6 +245,29 @@ export async function file(o: Owner, id: string, blob: string): Promise<{ lines:
   return { lines };
 }
 
+const brief = (c: Change) => ({ id: c.id, repo: c.name, branch: c.branch, base: c.base, pr: c.pr?.url ?? null, landed: c.landed,
+  commits: c.commits.map((m) => `${m.sha.slice(0, 8)} ${m.title}`), files: c.files.map((f) => `${f.path} +${f.added} -${f.deleted}`) });
+
+export const briefs = async (o: Owner) => (await read(o)).map(brief);
+
+export async function put(o: Owner, folder: string, named?: string) {
+  const repo = existsSync(folder) ? await branches.repoOf(folder) : null;
+  if (!repo) throw new HttpError(422, `${folder} is in no git repository.`);
+  const branch = named || (await branches.branchAt(repo.top)), cwd = cwdOf(repo.common);
+  if (!branch) throw new HttpError(422, `${folder} is on no branch: name one as branch.`);
+  const straight = (await trunkNames(repo.common)).has(branch);
+  if (!straight && !(await branches.tipOf(cwd, branch))) throw new HttpError(422, `${repo.name} has no branch ${branch}.`);
+  const r = await add(o.id, { repo: repo.common, name: repo.name, branch: straight ? null : branch, base: straight ? branch : "", by: "agent" });
+  if (r.removed || r.by !== "agent") await db.write((tx) => tx.query("update changes set removed = null, by = 'agent' where id = $1", [r.id]));
+  return briefs(o);
+}
+
+export async function take(o: Owner, id: string) {
+  const { row } = await rowIn(o, id);
+  await db.write((tx) => tx.query("update changes set removed = $2 where id = $1", [row.id, Date.now() / 1000]));
+  return briefs(o);
+}
+
 export function start() {
   turns.onChange((_sessions, ended) => {
     for (const session of ended) void ofSession(session).then(scan).catch((error) => console.error(`desk: finding the changes of ${session}: ${error.message}`));

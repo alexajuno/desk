@@ -85,6 +85,23 @@ Start an issue's own chat, as Start on its page does, on the issue's title, link
 curl -s "http://127.0.0.1:8790/api/issues/<slug>/start" --json '{}'
 ```
 
+## An issue's changes
+
+The Changes tab of the issue's chat shows the issue's code as the user reviews it: one change for each branch of each repo its chats and their teammates worked on, compared with its pull request's base, or the nearest of dev, main and the issue's other branches, and one for each repo they committed straight to main in. desk finds the branches by itself, from the pull requests the chat follows, the worktrees its chats edited in and the commits they made, so a pull request attached is enough. List what it found, with each change's `id`:
+
+```bash
+curl -s "http://127.0.0.1:8790/api/issues/<slug>/changes"
+```
+
+Add a branch it missed, such as one a script made, by the folder of its checkout or worktree, with `"branch"` when another is checked out there; and take out, by its id, one that is not the issue's work, which desk then leaves out for good:
+
+```bash
+curl -s "http://127.0.0.1:8790/api/issues/<slug>/changes" --json '{"folder": "~/projects/site/.claude/worktrees/login"}'
+curl -s "http://127.0.0.1:8790/api/issues/<slug>/changes/<id>" -X DELETE
+```
+
+The user's comments there reach the chat as one message, "Review of the changes", which says how to answer each thread. A thread's lines are quoted as they stood when the user wrote it.
+
 The user runs a code block of a reply in a kitty window on their laptop, in the chat's folder, with the Run button beside Copy (DESK-1457). When they say a command they ran failed, read what that window shows, its active tab's last lines as `{"text": ...}` (a 404 means no window is open): `curl -s "http://127.0.0.1:8790/api/sessions/$CLAUDE_CODE_SESSION_ID/window"`.
 
 The rest is in files beside this one: read the one you need before its first call.

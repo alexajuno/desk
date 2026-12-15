@@ -16,6 +16,9 @@
 //     GET    /api/sessions/<id>/comments        the threads on its diff lines, each with its comments (comments.ts)
 //     POST   /api/sessions/<id>/comments/<thread>   the session's answer on a thread: body, and resolve with fixed_in once
 //                                                  a commit fixed it
+//     GET    /api/issues/<slug>/changes         the branches its work is on, each with its commits and files (changes.ts)
+//     POST   /api/issues/<slug>/changes         add a branch desk missed: folder, and branch when it is not the one there
+//     DELETE /api/issues/<slug>/changes/<id>    take out one that is not the issue's work
 //     POST   /api/issues/<slug>/chat    hand work on to its chat: message, from, and model for a chat this call starts
 //     POST   /api/issues/<slug>/start   start its own session in the background
 //     POST   /api/issues/<slug>/test    a test desk for its branch, {"branch": ...}: its address, or its place in line
@@ -35,6 +38,7 @@ import { existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import * as agents from "./agents.ts";
+import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
 import * as comments from "./comments.ts";
 import * as hosted from "./hosted.ts";
@@ -43,6 +47,7 @@ import { HOME, PORT } from "./config.ts";
 import * as db from "./db.ts";
 import * as store from "./issues.ts";
 import { byRank, type Issue } from "./issues.ts";
+import { ofIssue } from "./owners.ts";
 import * as periods from "./periods.ts";
 import * as pool from "./pool.ts";
 import * as stacks from "./stacks.ts";
@@ -270,6 +275,15 @@ export function routes(app: FastifyInstance) {
     if (!text) throw new HttpError(404, `${req.params.slug} has no ## ${req.params.name} section.`);
     return reply.type("text/markdown; charset=utf-8").send(`${text}\n`);
   });
+
+  app.get("/api/issues/:slug/changes", async (req: Req) => ({ changes: await changes.briefs(await ofIssue((await loadIssue(req.params.slug)).slug)) }));
+  app.post("/api/issues/:slug/changes", async (req: Req) => {
+    const i = await loadIssue(req.params.slug), b = (req.body ?? {}) as { folder?: unknown; branch?: unknown };
+    if (typeof b.folder !== "string" || !b.folder) throw new HttpError(422, "Send the folder of the branch's checkout or worktree.");
+    return { changes: await changes.put(await ofIssue(i.slug), expand(b.folder), typeof b.branch === "string" ? b.branch : undefined) };
+  });
+  app.delete("/api/issues/:slug/changes/:id", async (req: FastifyRequest<{ Params: { slug: string; id: string } }>) =>
+    ({ changes: await changes.take(await ofIssue((await loadIssue(req.params.slug)).slug), req.params.id) }));
 
   // The threads on a session's diff lines, and its answer on one, which shows under the user's comment in Changes and in
   // the chat where the call was made (comments.ts).
