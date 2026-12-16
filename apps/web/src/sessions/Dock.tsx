@@ -526,11 +526,11 @@ function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, 
     const bash = item.t === "tool" && item.name === "Bash";
     const sent = bash ? sentBy(item, results.get(item.id!), slug) : [];
     // The session's answers on diff threads, one card for those in a row, as Changes shows them (ReviewCards.tsx).
-    const answered = bash ? answeredBy(item, results.get(item.id!), session) : null;
-    if (answered) {
+    const answered = bash ? answeredBy(item, results.get(item.id!), session) : [];
+    if (answered.length) {
       const last = rows[rows.length - 1];
-      if (last?.kind === "answers") { if (!last.threads.includes(answered)) last.threads.push(answered); }
-      else rows.push({ kind: "answers", key: `${item.key}:answers`, threads: [answered], at: item.at });
+      if (last?.kind === "answers") last.threads = [...new Set([...last.threads, ...answered])];
+      else rows.push({ kind: "answers", key: `${item.key}:answers`, threads: answered, at: item.at });
       continue;
     }
     if (sent.length) {

@@ -12,6 +12,7 @@ import { GLYPH } from "../ui/icons";
 import { cls, join } from "../ui/sx";
 import { color, radius, space, type } from "../ui/tokens.stylex";
 import { showThread } from "./Changes";
+import { answersIn, refused } from "../lib/answer";
 import type { Item } from "./live";
 import { Words } from "./Words";
 
@@ -62,12 +63,8 @@ export function YourComments({ said, session }: { said: Said; session: string })
 }
 
 // The session's answer calls (POST /api/sessions/<id>/comments/<thread>, api.ts), once desk took them.
-const ANSWER = /\/api\/sessions\/([^/\\"'\s]+)\/comments\/(t-[0-9a-f]{6})/;
-export function answeredBy(tool: Item, result: Item | undefined, session: string): string | null {
-  if (!result || result.error || result.text?.includes('"detail"')) return null;
-  const m = ANSWER.exec(tool.input ?? "");
-  return m && m[1] === session ? m[2] : null;
-}
+export const answeredBy = (tool: Item, result: Item | undefined, session: string): string[] =>
+  result && !refused(result) && tool.command?.includes(`/api/sessions/${session}/comments`) ? [...answersIn(tool.command).keys()] : [];
 
 // Claude's side: its answers, each under where it sits, as its Changes shows them; resolved ones say so.
 export const ClaudeAnswers = observer(function ClaudeAnswers({ threads, at, session }: { threads: string[]; at: number | undefined; session: string }) {
