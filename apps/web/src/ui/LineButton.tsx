@@ -31,7 +31,7 @@ const s = stylex.create({
     borderWidth: "0.5px",
     borderStyle: "solid",
     borderColor: color["--border-1"],
-    borderRadius: radius["--radius-control"],
+    borderRadius: radius["--radius-panel"],
     backgroundColor: { default: "transparent", ":hover": color["--bg-hover"] },
     backgroundPosition: { default: "0 0", ":hover": "initial" },
     fontFamily: type["--font"],

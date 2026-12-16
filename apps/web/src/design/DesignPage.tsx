@@ -68,7 +68,7 @@ import { FloatPill } from "../ui/FloatPill";
 import { FoldButton } from "../ui/FoldButton";
 import { LineButton } from "../ui/LineButton";
 import { RailMark } from "../ui/RailMark";
-import { SmallField } from "../ui/SmallField";
+import { ReplyField } from "../ui/ReplyField";
 import { StripPart } from "../ui/StripPart";
 import { WorkDot } from "../ui/WorkDot";
 
@@ -311,10 +311,10 @@ export const DesignPage = observer(function DesignPage() {
             </div>
             <div {...stylex.props(s.row)}>
               <CountPill count={2}>Submit review</CountPill>
-              <SmallField placeholder="Reply…" aria-label="Reply" />
+              <ReplyShown />
             </div>
             <div {...stylex.props(s.row)}>
-              <LineButton icon={GLYPH.check} quote="The words of the thread's first comment">Resolved by Claude · fixed in step 2</LineButton>
+              <LineButton icon={GLYPH.check} quote="The words of the thread's first comment">Resolved by Claude, fixed in 3f2a91c</LineButton>
             </div>
             <div {...stylex.props(s.row, s.cardBox)}>
               <CardRow>Overall words of a review</CardRow>
@@ -563,6 +563,11 @@ export const DesignPage = observer(function DesignPage() {
     </>
   );
 });
+
+function ReplyShown() {
+  const [text, setText] = useState("");
+  return <ReplyField value={text} onChange={setText} onSend={() => setText("")} />;
+}
 
 function ToggleDemo() {
   const [mode, setMode] = useState<"code" | "chat">("code");

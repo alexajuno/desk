@@ -15,7 +15,7 @@ import { Button } from "../ui/Button";
 import { CountPill } from "../ui/CountPill";
 import { IconButton } from "../ui/IconButton";
 import { LineButton } from "../ui/LineButton";
-import { SmallField } from "../ui/SmallField";
+import { ReplyField } from "../ui/ReplyField";
 import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
 
 // When it was written, as the Inbox writes it: now, 5m, 13h, 3d, 2w.
@@ -145,12 +145,8 @@ const ThreadFoot = observer(function ThreadFoot({ t }: { t: DiffThread }) {
   const resolved = t.resolved != null;
   return (
     <div {...stylex.props(s.foot)}>
-      <SmallField placeholder="Reply…" value={text} onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void reply(); }
-          else if (e.key === "Escape") { e.stopPropagation(); (e.target as HTMLElement).blur(); }
-        }} />
-      <Button type="button"
+      <ReplyField value={text} onChange={setText} onSend={() => void reply()} />
+      <Button type="button" size="lg"
         onClick={() => {
           runInAction(() => unfolded.delete(t.id));
           void ask(`/api/page/threads/${t.id}/resolve`, { on: !resolved });
@@ -243,7 +239,7 @@ const s = stylex.create({
     borderWidth: "0.5px",
     borderStyle: "solid",
     borderColor: color["--border-2"],
-    borderRadius: radius["--radius-field"],
+    borderRadius: radius["--radius-panel"],
     backgroundColor: color["--bg-raised"],
     overflow: "hidden",
   },
@@ -306,7 +302,7 @@ const s = stylex.create({
   },
   foot: {
     display: "flex",
-    alignItems: "center",
+    alignItems: "flex-end",
     gap: space["--space-8"],
     paddingBlock: space["--space-8"],
     paddingInline: space["--space-12"],
@@ -328,7 +324,7 @@ const s = stylex.create({
     borderWidth: "0.5px",
     borderStyle: "solid",
     borderColor: color["--border-pop"],
-    borderRadius: radius["--radius-card"],
+    borderRadius: radius["--radius-bubble"],
     backgroundColor: color["--bg-pop"],
     boxShadow: shadow["--shadow-pop"],
   },
@@ -347,7 +343,7 @@ const s = stylex.create({
     borderWidth: "0.5px",
     borderStyle: "solid",
     borderColor: color["--border-3"],
-    borderRadius: radius["--radius-control"],
+    borderRadius: radius["--radius-card"],
     resize: "none",
     backgroundColor: color["--bg-panel"],
     fontFamily: type["--font"],

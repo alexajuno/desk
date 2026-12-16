@@ -233,7 +233,7 @@
 /* The composer as the IDE's text area: 8px corners on the panel, its edge the accent, 2px, while focused */
 :root[data-palette=jetbrains] {
   --composer-radius: 8px; --composer-bg: var(--bg-panel); --composer-border: var(--border-3);
-  --composer-focus: var(--accent); --composer-ring: 0 0 0 1px var(--accent); --round-radius: 4px;
+  --composer-focus: var(--accent); --composer-ring: 0 0 0 1px var(--accent); --round-radius: 4px; --reply-radius: var(--radius-control);
   --panel-edge-phone: transparent;
 }
 

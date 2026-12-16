@@ -283,6 +283,7 @@ export const part = stylex.defineVars({
   "--you-radius": "var(--radius-bubble)",
   "--composer-radius": "var(--radius-bubble)",
   "--round-radius": "50%",
+  "--reply-radius": "calc(var(--control-lg) / 2)",
   "--ask-radius": "12px",
   "--land-radius-top": "var(--radius-bubble)",
   "--land-radius-bottom": "0px",
