@@ -69,8 +69,10 @@ import { FoldButton } from "../ui/FoldButton";
 import { LineButton } from "../ui/LineButton";
 import { RailMark } from "../ui/RailMark";
 import { ReplyField } from "../ui/ReplyField";
+import { Shimmer } from "../ui/Shimmer";
 import { StripPart } from "../ui/StripPart";
 import { WorkDot } from "../ui/WorkDot";
+import { WorkRing } from "../ui/WorkRing";
 
 const MENU: MenuItem[] = [
   { group: 0, heading: "Status", icon: <StateIcon state="backlog" />, label: "Backlog", hint: 1, current: true },
@@ -301,6 +303,8 @@ export const DesignPage = observer(function DesignPage() {
               </span>
               <Asset name="WorkDot"><WorkDot working /></Asset>
               <Asset name="idle"><WorkDot working={false} /></Asset>
+              <Asset name="WorkRing"><span {...stylex.props(s.ringed)}><WorkRing /></span></Asset>
+              <Shimmer>Reading tokens.stylex.ts</Shimmer>
             </div>
             <div {...stylex.props(s.row)}>
               <StripPart wide>3/5 tasks</StripPart>
@@ -638,6 +642,7 @@ function Asset({ name, children }: { name: string; children: ReactNode }) {
 }
 
 const s = stylex.create({
+  ringed: { position: "relative", display: "block", width: 20, height: 20, borderRadius: "50%", backgroundColor: color["--bg-active"] },
   page: { boxSizing: "border-box", maxWidth: size["--column"], marginInline: "auto", paddingBlock: `${space["--space-24"]} 120px`, paddingInline: space["--space-24"] },
   meta: { color: color["--text-3"], fontSize: type["--font-size-xs"] },
   section: { marginBottom: space["--space-24"] },

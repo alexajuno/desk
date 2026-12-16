@@ -117,6 +117,7 @@ function wrap(root: HTMLElement, list: Pieces, now: number) {
     at += node.length;
   }
   for (const [node, at] of texts) {
+    if (node.parentNode === root && !node.data.trim()) continue;
     // From the node's end back, so that what is left of it keeps its place in the text.
     for (let k = list.length - 1; k >= 1; k--) {
       const from = Math.max(list[k - 1][0], at), to = Math.min(list[k][0], at + node.length);

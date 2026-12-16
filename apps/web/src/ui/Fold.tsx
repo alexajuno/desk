@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { cloneElement, createContext, useContext, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { CHEVRON } from "./icons";
+import { shimmer } from "./Shimmer";
 import { color, motion, radius, type } from "./tokens.stylex";
 
 const StepMood = createContext({ busy: false, error: false });
@@ -32,7 +33,7 @@ export function StepBusy({ children }: { children: ReactNode }) {
 export function StepName({ peek, error, children }: { peek?: boolean; error?: boolean; children: ReactNode }) {
   const mood = useContext(StepMood);
   const tone = peek ? (error ? "failed" : "peek") : mood.error ? "failed" : "name";
-  return <span {...stylex.props(s.name, mood.busy ? busyTones[tone] : tones[tone], mood.busy && s.shimmer)}>{children}</span>;
+  return <span {...stylex.props(s.name, mood.busy ? busyTones[tone] : tones[tone], mood.busy && shimmer.sweep)}>{children}</span>;
 }
 
 export function StepWhat({ children }: { children: ReactNode }) {
@@ -40,8 +41,6 @@ export function StepWhat({ children }: { children: ReactNode }) {
 }
 
 const MOVING = "@media (prefers-reduced-motion: no-preference)";
-
-const shimmer = stylex.keyframes({ from: { backgroundPosition: "150% 0" }, to: { backgroundPosition: "-50% 0" } });
 
 const s = stylex.create({
   head: {
@@ -90,19 +89,6 @@ const s = stylex.create({
   },
   busy: { boxSizing: "border-box", borderWidth: "0.5px", borderStyle: "solid", borderColor: "transparent" },
   name: { flex: "none", fontWeight: type["--weight-medium"] },
-  shimmer: {
-    "--shimmer": { default: null, [MOVING]: color["--text-4"] },
-    "--shimmer-band": { default: null, [MOVING]: color["--text-1"] },
-    animationName: { default: null, [MOVING]: shimmer },
-    animationDuration: { default: null, [MOVING]: "2s" },
-    animationTimingFunction: { default: null, [MOVING]: "linear" },
-    animationIterationCount: { default: null, [MOVING]: "infinite" },
-    backgroundImage: { default: null, [MOVING]: "linear-gradient(90deg, var(--shimmer) 40%, var(--shimmer-band) 50%, var(--shimmer) 60%)" },
-    backgroundPosition: { default: null, [MOVING]: "0 0" },
-    backgroundSize: { default: null, [MOVING]: "200% 100%" },
-    backgroundClip: { default: null, [MOVING]: "text" },
-    WebkitBackgroundClip: { default: null, [MOVING]: "text" },
-  },
   what: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
 });
 

@@ -5,19 +5,24 @@
 import * as stylex from "@stylexjs/stylex";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
-import { useEffect, useRef, useState } from "react";
+import { cloneElement, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { postJson, reason } from "../api/http";
 import { issues, type DiffComment, type DiffThread } from "../store/issues";
 import { GLYPH } from "../ui/icons";
 import { toast } from "../ui/toast";
 import { live } from "./live";
+import { Answerer, answeringOf, type Answering } from "./answering";
 import { Words } from "./Words";
 import { Button } from "../ui/Button";
 import { CountPill } from "../ui/CountPill";
 import { IconButton } from "../ui/IconButton";
 import { LineButton } from "../ui/LineButton";
+import { media } from "../ui/media.stylex";
 import { ReplyField } from "../ui/ReplyField";
+import { Shimmer } from "../ui/Shimmer";
+import { cls, join } from "../ui/sx";
 import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
+import { WorkRing } from "../ui/WorkRing";
 
 // When it was written, as the Inbox writes it: now, 5m, 13h, 3d, 2w.
 export function ago(at: number): string {
@@ -78,10 +83,15 @@ export function reviewOf(changes: Set<string>): { pending: DiffComment[]; open: 
 
 // Threads opened by a click while resolved, for this visit.
 const unfolded = observable.set<string>();
+const watched = new Set<string>();
+const FRESH = 3;
 
 const ThreadBody = observer(function ThreadBody({ t, quoted, outdated }: { t: DiffThread; quoted?: boolean; outdated?: boolean }) {
-  const comments = commentsOf(t.id);
-  if (t.resolved != null && !unfolded.has(t.id))
+  const comments = commentsOf(t.id), last = comments.filter((c) => c.sent != null).at(-1);
+  const session = useContext(Answerer), answer = answeringOf(session, t, last);
+  useEffect(() => { if (answer) watched.add(t.id); });
+  const landed = !answer && last?.author === "claude" && watched.has(t.id);
+  if (t.resolved != null && !(landed && t.resolved_by === "claude") && !unfolded.has(t.id))
     return (
       <LineButton className="thread-resolved" onClick={() => runInAction(() => unfolded.add(t.id))} icon={GLYPH.check} quote={(comments[0]?.body ?? "").replace(/`/g, "")}>
         Resolved by {t.resolved_by === "claude" ? "Claude" : "you"}{t.fixed_in && <>, fixed in <span {...stylex.props(s.sha)}>{t.fixed_in}</span></>}
@@ -90,8 +100,12 @@ const ThreadBody = observer(function ThreadBody({ t, quoted, outdated }: { t: Di
   return (
     <div {...stylex.props(s.card)}>
       {quoted && <Quote t={t} />}
-      {comments.map((c, n) => <CommentItem key={c.id} c={c} divided={n > 0} outdated={outdated && !n} />)}
-      {comments.some((c) => c.sent != null) && <ThreadFoot t={t} />}
+      {comments.map((c, n) => (
+        <CommentItem key={c.id} c={c} divided={n > 0} outdated={outdated && !n} after={comments[n - 1]?.id} landed={landed && c === last && Date.now() / 1000 - c.at < FRESH}
+          resolved={t.resolved != null && t.resolved_by === "claude" && c === last ? t : undefined} />
+      ))}
+      {answer && <AnswerItem a={answer} after={last!.id} />}
+      {comments.some((c) => c.sent != null) && <ThreadFoot t={t} settle={() => watched.delete(t.id)} />}
     </div>
   );
 });
@@ -111,30 +125,55 @@ const Quote = ({ t }: { t: DiffThread }) => (
   </div>
 );
 
-const CommentItem = observer(function CommentItem({ c, divided, outdated }: { c: DiffComment; divided: boolean; outdated?: boolean }) {
+const Face = ({ by, children }: { by: "you" | "claude"; children?: ReactNode }) => (
+  <span {...stylex.props(s.av, by === "claude" && s.avClaude)}>{by === "claude" ? "C" : "Y"}{children}</span>
+);
+
+function AnswerItem({ a, after }: { a: Answering; after: string }) {
+  return (
+    <div data-answering={a.mood} {...stylex.props(s.comment, s.divided, s.rises)}>
+      <Face by="claude">{a.mood === "busy" && <WorkRing />}</Face>
+      <div {...stylex.props(s.body)}>
+        <div {...stylex.props(s.who)}>
+          Claude
+          <span role="status" {...stylex.props(s.doing)}>{a.mood === "busy" ? <Shimmer>{a.words}</Shimmer> : a.words}</span>
+        </div>
+        {a.body && <Words by="claude" text={a.body} msg={after} streaming xstyle={s.text} />}
+      </div>
+    </div>
+  );
+}
+
+const CommentItem = observer(function CommentItem({ c, divided, outdated, after, landed, resolved }: { c: DiffComment; divided: boolean; outdated?: boolean; after?: string; landed?: boolean; resolved?: DiffThread }) {
   const pending = c.sent == null;
   return (
     <div {...stylex.props(s.comment, divided && s.divided)}>
-      <span {...stylex.props(s.av, c.author === "claude" && s.avClaude)}>{c.author === "claude" ? "C" : "Y"}</span>
+      <Face by={c.author}>{landed && <WorkRing done />}</Face>
       <div {...stylex.props(s.body)}>
         <div {...stylex.props(s.who)}>
           {c.author === "claude" ? "Claude" : "You"}
           <span {...stylex.props(s.when)}>{ago(c.at)}</span>
           {pending && <span {...stylex.props(s.pending)}>Pending</span>}
+          {resolved && (
+            <span {...stylex.props(s.settled)}>
+              {cloneElement(GLYPH.check as ReactElement<{ className?: string }>, { className: join("glyph", cls(s.tick)) })}
+              {resolved.fixed_in ? <>Fixed in <span {...stylex.props(s.sha)}>{resolved.fixed_in}</span></> : "Resolved"}
+            </span>
+          )}
           {outdated && <span title="Its lines have changed since" {...stylex.props(s.pending)}>Outdated</span>}
           {pending && (
             <IconButton size="xs" round type="button" xstyle={s.drop} label="Drop this comment"
               onClick={() => void ask(`/api/page/comments/${c.id}`, {}, "DELETE")} icon={GLYPH.close} />
           )}
         </div>
-        <Words by={c.author} text={c.body} xstyle={s.text} />
+        <Words by={c.author} text={c.body} msg={c.author === "claude" ? after : undefined} xstyle={s.text} />
       </div>
     </div>
   );
 });
 
 // Under a thread that went: a reply of yours goes at once and opens the thread again; Resolve folds it, Reopen opens it.
-const ThreadFoot = observer(function ThreadFoot({ t }: { t: DiffThread }) {
+const ThreadFoot = observer(function ThreadFoot({ t, settle }: { t: DiffThread; settle: () => void }) {
   const [text, setText] = useState("");
   async function reply() {
     if (!text.trim()) return;
@@ -150,6 +189,7 @@ const ThreadFoot = observer(function ThreadFoot({ t }: { t: DiffThread }) {
       <Button type="button" size="lg"
         onClick={() => {
           runInAction(() => unfolded.delete(t.id));
+          settle();
           void ask(`/api/page/threads/${t.id}/resolve`, { on: !resolved });
         }}>{resolved ? "Reopen" : "Resolve"}</Button>
     </div>
@@ -206,7 +246,17 @@ const ReviewBox = observer(function ReviewBox({ session, pending, close }: { ses
   );
 });
 
+const rise = stylex.keyframes({ from: { opacity: 0, transform: "translateY(4px)" } });
+
 const s = stylex.create({
+  rises: {
+    animationName: { default: rise, [media.still]: "none" },
+    animationDuration: { default: "0.18s", [media.still]: "0s" },
+    animationTimingFunction: "ease",
+  },
+  doing: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: type["--weight-regular"], color: color["--text-4"] },
+  settled: { display: "inline-flex", alignItems: "center", whiteSpace: "nowrap", gap: space["--space-4"], fontWeight: type["--weight-regular"], color: color["--text-3"] },
+  tick: { width: 12, height: 12, color: color["--accent"] },
   sha: { fontFamily: type["--mono"], fontSize: 11.5, fontWeight: 400 },
   loose: { fontFamily: type["--font"], fontSize: type["--font-size-sm"], fontWeight: type["--weight-regular"], lineHeight: "19px" },
   quote: {
@@ -247,6 +297,7 @@ const s = stylex.create({
   comment: { display: "flex", gap: space["--space-10"], paddingBlock: space["--space-10"], paddingInline: space["--space-12"] },
   divided: { borderTopWidth: "0.5px", borderTopStyle: "solid", borderTopColor: color["--border-1"] },
   av: {
+    position: "relative",
     flex: "none",
     display: "flex",
     alignItems: "center",

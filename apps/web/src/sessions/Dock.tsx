@@ -26,6 +26,7 @@ import { issues } from "../store/issues";
 import { GLYPH, ISSUES_ICON, StateIcon } from "../ui/icons";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
+import { Answerer } from "./answering";
 import { CameCard } from "./Came";
 import { ChatRail, FROM, listed, marksOf, NavPill, reveal, yoursIn } from "./ChatNav";
 import { ComposerInput, type ComposerBox } from "./ComposerInput";
@@ -209,6 +210,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   const kept = tabbed ? dock.tabs[id] : undefined;
   const tab = kept && tabsOf(Boolean(here)).includes(kept) ? kept : undefined;
   const mates = useTeammates(s);
+  const lead = useLive(tab === "changes" && m?.lead ? m.lead : null, false);
   const teams = Boolean(mates?.list.length);
   const steps = teams ? mates!.steps : stepsOf(s.items, s.results);
   const planOn = steps.length > 0 && (teams || steps.some((step) => step.state !== "done"));
@@ -354,7 +356,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
         </div>
         {nav === "rail" && <ChatRail view={scroller} marks={marks} covered={Boolean(tab)} />}
       </div>
-      {tab && <Half tab={tab} session={id} taken={s.results.size} here={here} />}
+      {tab && <Answerer value={lead ?? s}><Half tab={tab} session={id} taken={s.results.size} here={here} /></Answerer>}
     </div>
   );
 });
