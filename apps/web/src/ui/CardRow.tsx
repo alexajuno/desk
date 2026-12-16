@@ -1,16 +1,23 @@
 import * as stylex from "@stylexjs/stylex";
-import type { MouseEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { color, motion, space, type } from "./tokens.stylex";
 
-export function CardRow({ divided, onClick, children }: { divided?: boolean; onClick?: (e: MouseEvent<HTMLButtonElement>) => void; children: ReactNode }) {
+export function CardRow({ divided, onClick, children }: { divided?: boolean; onClick?: () => void; children: ReactNode }) {
   if (!onClick) return <div {...stylex.props(s.row, divided && s.divided)}>{children}</div>;
-  return <button data-ui="card-row" type="button" onClick={onClick} {...stylex.props(s.row, s.button, divided && s.divided)}>{children}</button>;
+  return (
+    <div role="button" tabIndex={0} {...stylex.props(s.row, s.button, divided && s.divided)}
+      onClick={(e) => { if (!(e.target as Element).closest("a, button") && getSelection()?.isCollapsed !== false) onClick(); }}
+      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onClick(); } }}>
+      {children}
+    </div>
+  );
 }
 
 const s = stylex.create({
   row: {
     display: "block",
     width: "100%",
+    boxSizing: "border-box",
     height: "auto",
     paddingBlock: 7,
     paddingInline: space["--space-12"],
@@ -26,14 +33,15 @@ const s = stylex.create({
     fontWeight: type["--weight-regular"],
     lineHeight: "19px",
     color: color["--text-1"],
-    whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
   },
   button: {
-    alignItems: "center",
-    gap: space["--space-6"],
-    backgroundColor: { default: "transparent", ":hover:not(:disabled)": color["--bg-hover"] },
-    backgroundPosition: { default: "0 0", ":hover:not(:disabled)": "initial" },
+    backgroundColor: { default: "transparent", ":hover": color["--bg-hover"] },
+    backgroundPosition: { default: "0 0", ":hover": "initial" },
+    outlineStyle: { default: null, ":focus-visible": "solid" },
+    outlineWidth: { default: null, ":focus-visible": 1 },
+    outlineColor: { default: null, ":focus-visible": color["--accent"] },
+    outlineOffset: { default: null, ":focus-visible": -1 },
     cursor: "pointer",
     transitionProperty: "background-color, color",
     transitionDuration: `${motion["--duration-quick"]}, ${motion["--duration-quick"]}`,

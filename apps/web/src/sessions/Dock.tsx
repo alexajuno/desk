@@ -14,8 +14,7 @@ import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
 import { splashUp, useSplash } from "../app/splash";
 import { CLOSED, fold, KEY, type State } from "../lib/desk";
-import { drawnBy, linksIn, markdown } from "../lib/markdown";
-import { fenced } from "../lib/fences";
+import { drawnBy, markdown } from "../lib/markdown";
 import { enterSends } from "../lib/keys";
 import { prime, seenPage, usePage } from "../api/page";
 import { HeadStatus, Lands, Screens, StepButtons, Title, useStep, type IssuePageData } from "../issues/IssueView";
@@ -32,6 +31,7 @@ import { ChatRail, FROM, listed, marksOf, NavPill, reveal, yoursIn } from "./Cha
 import { ComposerInput, type ComposerBox } from "./ComposerInput";
 import { openContext } from "./ContextCard";
 import { halt, rising } from "./glide";
+import { inMessage } from "./inMessage";
 import { useEvenPace, useFadeIn } from "./pace";
 import { clock, sent, whole } from "./time";
 import { Half, tabsOf } from "./Half";
@@ -49,7 +49,6 @@ import { Countdown, Dictate } from "./Voice";
 import { canTalk, voice, type Ear } from "./voice";
 import { AskOption, AskOther } from "../ui/Ask";
 import { Button } from "../ui/Button";
-import { CodeBlock } from "../ui/CodeBlock";
 import { ChatPill } from "../ui/ChatPill";
 import { FootPill } from "../ui/FootPill";
 import { HeadTab } from "../ui/HeadTab";
@@ -122,26 +121,6 @@ const chatPage = observable.box<IssuePageData | null>(null, { deep: false });
 // after a third of a second's glide (25 Oct). A chat's views change in place, with no move.
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 let moving: Promise<void> | null = null; // the move on screen, which the issue's own slide in waits for
-function linked(text: string, key: number): ReactNode[] {
-  const parts: ReactNode[] = [];
-  let at = 0;
-  for (const l of linksIn(text)) {
-    parts.push(text.slice(at, l.start));
-    parts.push(<a key={`${key}-${l.start}`} href={l.href} {...(l.outside && { target: "_blank", rel: "noreferrer" })}>{text.slice(l.start, l.end)}</a>);
-    at = l.end;
-  }
-  parts.push(text.slice(at));
-  return parts;
-}
-
-function inLine(text: string) {
-  return text.split(/(`[^`\n]+`)/g).flatMap((p, i): ReactNode[] => (i % 2 ? [<code key={i}>{p.slice(1, -1)}</code>] : linked(p, i)));
-}
-
-function inMessage(text: string) {
-  return fenced(text).map((part, n) => ("code" in part ? <CodeBlock key={n} code={part.code} /> : <Fragment key={n}>{inLine(part.text)}</Fragment>));
-}
-
 function move(next: Layout, change: () => void) {
   if (next === dock.layout || !document.startViewTransition || still.matches || splashUp()) return change();
   const began = performance.now();

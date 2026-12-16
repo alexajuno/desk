@@ -11,6 +11,7 @@ import { issues, type DiffComment, type DiffThread } from "../store/issues";
 import { GLYPH } from "../ui/icons";
 import { toast } from "../ui/toast";
 import { live } from "./live";
+import { Words } from "./Words";
 import { Button } from "../ui/Button";
 import { CountPill } from "../ui/CountPill";
 import { IconButton } from "../ui/IconButton";
@@ -82,7 +83,7 @@ const ThreadBody = observer(function ThreadBody({ t, quoted, outdated }: { t: Di
   const comments = commentsOf(t.id);
   if (t.resolved != null && !unfolded.has(t.id))
     return (
-      <LineButton className="thread-resolved" onClick={() => runInAction(() => unfolded.add(t.id))} icon={GLYPH.check} quote={comments[0]?.body ?? ""}>
+      <LineButton className="thread-resolved" onClick={() => runInAction(() => unfolded.add(t.id))} icon={GLYPH.check} quote={(comments[0]?.body ?? "").replace(/`/g, "")}>
         Resolved by {t.resolved_by === "claude" ? "Claude" : "you"}{t.fixed_in && <>, fixed in <span {...stylex.props(s.sha)}>{t.fixed_in}</span></>}
       </LineButton>
     );
@@ -126,7 +127,7 @@ const CommentItem = observer(function CommentItem({ c, divided, outdated }: { c:
               onClick={() => void ask(`/api/page/comments/${c.id}`, {}, "DELETE")} icon={GLYPH.close} />
           )}
         </div>
-        <div {...stylex.props(s.text)}>{c.body}</div>
+        <Words by={c.author} text={c.body} xstyle={s.text} />
       </div>
     </div>
   );
@@ -192,7 +193,7 @@ const ReviewBox = observer(function ReviewBox({ session, pending, close }: { ses
       <div {...stylex.props(s.list)}>
         {pending.map((c) => {
           const t = issues.diffThreads.get(c.thread);
-          return <div key={c.id} {...stylex.props(s.line)}><span {...stylex.props(s.where)}>{t ? `${t.path.slice(t.path.lastIndexOf("/") + 1)}:${t.start_line === t.line ? t.line : `${t.start_line}-${t.line}`}` : ""}</span> {c.body}</div>;
+          return <div key={c.id} {...stylex.props(s.line)}><span {...stylex.props(s.where)}>{t ? `${t.path.slice(t.path.lastIndexOf("/") + 1)}:${t.start_line === t.line ? t.line : `${t.start_line}-${t.line}`}` : ""}</span> {c.body.replace(/`/g, "")}</div>;
         })}
       </div>
       <div {...stylex.props(s.boxFoot)}>
@@ -297,8 +298,6 @@ const s = stylex.create({
     fontWeight: type["--weight-regular"],
     lineHeight: "22px",
     color: color["--text-1"],
-    whiteSpace: "pre-wrap",
-    overflowWrap: "anywhere",
   },
   foot: {
     display: "flex",

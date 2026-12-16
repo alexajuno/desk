@@ -13,6 +13,7 @@ import { cls, join } from "../ui/sx";
 import { color, radius, space, type } from "../ui/tokens.stylex";
 import { showThread } from "./Changes";
 import type { Item } from "./live";
+import { Words } from "./Words";
 
 // The line on how to answer closes it.
 const HEAD = /^Review of (step [\d.]+|the changes), \d+ comments?$/;
@@ -49,11 +50,11 @@ export function YourComments({ said, session }: { said: Said; session: string })
   return (
     <div {...stylex.props(s.card)}>
       <div {...stylex.props(s.head)}>{head.replace(/, \d+ comments?$/, "")}{said.head && <span {...stylex.props(s.n)}>{said.items.length} comment{said.items.length === 1 ? "" : "s"}</span>}</div>
-      {said.overall && <CardRow>{said.overall}</CardRow>}
+      {said.overall && <CardRow><Words by="you" text={said.overall} xstyle={s.words} /></CardRow>}
       {said.items.map((it, n) => (
         <CardRow key={it.thread + it.body} divided={n > 0 || Boolean(said.overall)} onClick={() => showThread(session, it.thread)}>
           <span {...stylex.props(s.at)}>{shortWhere(it.where)}</span>
-          {it.body}
+          <Words by="you" text={it.body} xstyle={s.words} />
         </CardRow>
       ))}
     </div>
@@ -82,7 +83,7 @@ export const ClaudeAnswers = observer(function ClaudeAnswers({ threads, at, sess
         return (
           <CardRow key={id} divided={n > 0} onClick={() => showThread(session, id)}>
             <span {...stylex.props(s.at)}>{t.path.slice(t.path.lastIndexOf("/") + 1)}:{t.start_line === t.line ? t.line : `${t.start_line}-${t.line}`}</span>
-            {answer?.body ?? ""}
+            {answer && <Words by="claude" text={answer.body} xstyle={s.words} />}
             {t.resolved != null && <span {...stylex.props(s.resolved)}>{cloneElement(GLYPH.check as ReactElement<{ className?: string }>, { className: join("glyph", cls(s.tick)) })}Resolved{t.fixed_in ? `, fixed in ${t.fixed_in}` : ""}</span>}
           </CardRow>
         );
@@ -133,4 +134,5 @@ const s = stylex.create({
     color: color["--text-3"],
   },
   tick: { width: 12, height: 12, color: color["--accent"] },
+  words: { fontSize: type["--font-size-sm"], lineHeight: "20px", color: color["--text-1"] },
 });

@@ -149,6 +149,7 @@ export const color = stylex.defineVars({
   "--row-waiting": "var(--text-3)",
   "--group-bg": "var(--bg-raised)",
   "--code-bg": "var(--bg-active)", /* inline code's fill, the same in the chat and the composer */
+  "--block-bg": "var(--bg-raised)",
   "--you-bg": "var(--bg-raised)",
   "--you-border": "transparent",
   "--composer-bg": "var(--bg-raised)",
