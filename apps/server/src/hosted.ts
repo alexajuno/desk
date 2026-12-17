@@ -62,6 +62,7 @@ export interface StartOptions {
   message?: Content;
   uuid?: string;
   resumeAt?: string;
+  compact?: boolean;
 }
 
 // The version a host of the code checked out now would report (host.ts computes it the same way).
@@ -245,13 +246,13 @@ export async function start(o: StartOptions): Promise<HostRow> {
 // Now: Claude reads it at once, as Claude Code's send now (host.ts, /send). A session idle on a host of older code, not
 // working or running a task, moves to the newest instead: closed there, and the 404 tells the caller to start
 // it again with the message (agents.ts, tell), as one the host closed.
-export async function send(id: string, content: Content, uuid?: string, now = false): Promise<HostRow> {
+export async function send(id: string, content: Content, uuid?: string, now = false, compact = false): Promise<HostRow> {
   const socket = at(id), row = listed.get(socket)?.find((r) => r.id === id);
   if (socket !== socketOf(current()) && row && !row.working && !row.tasks) {
     await close(id);
     throw new HostError("It moves to the newest session host", 404);
   }
-  return call<HostRow>(socket, "POST", `/sessions/${id}/send`, { content, ...(uuid ? { uuid } : {}), ...(now ? { priority: "now" } : {}) });
+  return call<HostRow>(socket, "POST", `/sessions/${id}/send`, { content, ...(uuid ? { uuid } : {}), ...(now ? { priority: "now" } : {}), ...(compact ? { compact } : {}) });
 }
 
 export const withdraw = async (id: string, uuid: string) => (await call<{ withdrawn: boolean }>(at(id), "POST", `/sessions/${id}/withdraw`, { uuid })).withdrawn;

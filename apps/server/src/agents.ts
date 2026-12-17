@@ -156,13 +156,40 @@ export const landFailed = async (i: Issue, ran: string) => tell(await chatOf(i),
 // Give the issue's chat one message, as the user would.
 export const say = async (i: Issue, message: string) => tell(await chatOf(i), message);
 
+// A chat idle a while compacts before your next message, so that your message and every reply after it re-read a short
+// context rather than the whole conversation: "i still want auto compaction from desk. just that if the session is idle
+// after a while. that's the simplified rule" (the user, 15 Nov), the one rule desk keeps of its own since compacting at a
+// break went that day; a session may also ask for its own (api.ts).
+// After an hour away the prompt cache, which desk's sessions keep for an hour, has expired, and the whole context would be
+// written to it again anyway. Until 30 Oct any message to a chat over 300k compacted it too, which put a
+// compaction of about 76 s in front of a message just typed: "300k is kinda a hard cap without caring what's going on".
+export const AWAY = 3600; // seconds since the chat's last turn ended
+export const OVER = 100_000; // tokens a chat holds for compacting it to be worth it, coming back or when it asks
+
+export interface Quiet {
+  working: boolean;
+  ended: number | null;
+  tokens: number;
+}
+
+export function compactsFirst(content: hosted.Content, { working, ended, tokens }: Quiet, now = Date.now() / 1000): boolean {
+  const text = typeof content === "string" ? content : content.map((b) => b.text ?? "").join("\n");
+  return !working && ended !== null && now - ended > AWAY && tokens > OVER && !/^\/[\w:-]+(\s|$)/.test(text.trim());
+}
+
+async function quiet(session: string): Promise<Quiet> {
+  const [turns, models] = await Promise.all([import("./turns.ts"), import("./models.ts")]);
+  return { working: turns.working(session), ended: turns.ended(session), tokens: models.context(session)?.tokens ?? 0 };
+}
+
 // Give a session its next message, as the user would in its panel. The host holds it, or takes it in, from the folder
 // it runs in. A message to a session at work waits its turn, as Enter does in its terminal, or with now, goes in at
 // once, as Ctrl+Enter does.
 export async function tell(session: string, content: hosted.Content, uuid?: string, now = false) {
+  const compact = !now && compactsFirst(content, await quiet(session));
   if (await hosted.holds(session)) {
     try {
-      await hosted.send(session, content, uuid, now);
+      await hosted.send(session, content, uuid, now, compact);
       return;
     } catch (error) {
       // Closed, as we asked, or moving to the newest host (hosted.ts, send): start it again.
@@ -171,7 +198,7 @@ export async function tell(session: string, content: hosted.Content, uuid?: stri
   }
   const row = await liveRow(session, true);
   if (row.kind === "interactive" && row.pid) throw new Error("This session is open in a terminal. Close it there, then try again.");
-  await hosted.start({ ...(await resumeOptions(session)), message: content });
+  await hosted.start({ ...(await resumeOptions(session)), message: content, uuid, compact });
 }
 
 // Take a session back to the entry `at` of its transcript and give it the message from there, as an edit of an earlier

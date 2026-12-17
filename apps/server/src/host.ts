@@ -73,6 +73,7 @@ export interface StartOptions {
   message?: Content;
   uuid?: string; // the message's, by which the panel that sent it knows it in the transcript
   resumeAt?: string; // resume only up to this entry of the transcript, leaving what followed it (an edited message)
+  compact?: boolean;
 }
 
 interface Session extends Streamed {
@@ -80,7 +81,9 @@ interface Session extends Streamed {
   o: StartOptions; // as it started, for a move to start it again the same way in another folder
   q: Query;
   inbox: SDKUserMessage[]; // messages not yet read by Claude Code
-  after: string[]; // messages that wait for a turn to end, one for each end: a /compact the session asked for, and its note
+  compact: string | null;
+  compacting: boolean;
+  held: SDKUserMessage[];
   wake: (() => void) | null;
   working: boolean;
   since: number; // when it last started or finished a turn
@@ -150,14 +153,25 @@ function userMessage(content: Content, uuid?: string, priority?: SDKUserMessage[
     ...(uuid ? { uuid } : {}), ...(priority ? { priority } : {}) } as SDKUserMessage;
 }
 
-function start(o: StartOptions, waiting: SDKUserMessage[] = []): Session {
+function queue(s: Session, message: SDKUserMessage, compact = false) {
+  if (compact && !s.working) {
+    s.inbox.push(userMessage("/compact"));
+    s.compacting = true;
+  }
+  if (s.compacting && message.priority !== "now") s.held.push(message);
+  else s.inbox.push(message);
+}
+
+type Waiting = Pick<Session, "inbox" | "held" | "compacting">;
+
+function start(o: StartOptions, waiting: Waiting = { inbox: [], held: [], compacting: false }): Session {
   const id = o.id ?? randomUUID();
   // The message and where to resume at are for this start alone: a later one, as after a move, takes the session whole.
-  const s: Session = { id, o: { ...o, id, message: undefined, uuid: undefined, resumeAt: undefined }, q: null as unknown as Query, inbox: [...waiting], after: [], wake: null, working: false,
+  const s: Session = { id, o: { ...o, id, message: undefined, uuid: undefined, resumeAt: undefined, compact: undefined }, q: null as unknown as Query, ...waiting, compact: null, wake: null, working: false,
     since: Date.now(), heard: Date.now(), prompted: null, replied: null, finished: null, spent: null, windows: {}, watchers: new Set(), closing: false,
     moving: null, closed: false, opening: new Set(), ended: Promise.resolve(), ...streamed.nothing() };
   // The first message waits in the inbox before the SDK first reads it, which it does as query() starts.
-  if (o.message) s.inbox.push(userMessage(o.message, o.uuid));
+  if (o.message) queue(s, userMessage(o.message, o.uuid), o.compact);
   s.q = query({
     prompt: inbox(s),
     options: {
@@ -211,7 +225,12 @@ async function read(s: Session) {
     tell(s);
     send(s, { type: "closed", error });
     for (const ws of s.watchers) ws.close();
-    if (s.inbox.length && !stopping) start({ ...s.o, resume: true, cwd: s.moving ?? s.o.cwd }, s.inbox);
+    if (s.compacting && !s.inbox.length && (s.moving || !s.closing)) {
+      s.inbox = s.held;
+      s.held = [];
+      s.compacting = false;
+    }
+    if (s.inbox.length && !stopping) start({ ...s.o, resume: true, cwd: s.moving ?? s.o.cwd }, { inbox: s.inbox, held: s.compacting ? s.held : [], compacting: s.compacting });
   }
 }
 
@@ -232,11 +251,15 @@ function take(s: Session, m: SDKMessage) {
   s.spent = spentOf(m) ?? s.spent;
   for (const [model, u] of Object.entries(m.modelUsage ?? {})) if (u.contextWindow) s.windows[model] = u.contextWindow;
   tell(s);
-  const waited = s.after.shift();
-  if (waited) {
-    s.inbox.push(userMessage(waited));
-    s.wake?.();
+  if (s.compacting) {
+    s.compacting = false;
+    s.inbox.push(...s.held.splice(0));
+  } else if (s.compact) {
+    s.inbox.push(userMessage(s.compact));
+    s.compact = null;
+    s.compacting = true;
   }
+  if (s.inbox.length) s.wake?.();
   if (!s.inbox.length || s.closing || s.moving) setWorking(s, false);
   if (s.moving) close(s);
 }
@@ -363,9 +386,9 @@ app.post<{ Body: StartOptions }>("/sessions", async (req) => {
 
 // Priority "now" is Claude Code's send now (Ctrl+Enter in its terminal). The priority alone waits for a running command
 // or subagent to finish, so it goes to the background, as Ctrl+B does, and the turn reads the message on.
-app.post<{ Params: { id: string }; Body: { content: Content; uuid?: string; priority?: "now" | "next" | "later" } }>("/sessions/:id/send", async (req) => {
+app.post<{ Params: { id: string }; Body: { content: Content; uuid?: string; priority?: "now" | "next" | "later"; compact?: boolean } }>("/sessions/:id/send", async (req) => {
   const s = find(req.params.id), now = req.body.priority === "now" && s.working;
-  s.inbox.push(userMessage(req.body.content, req.body.uuid, req.body.priority));
+  queue(s, userMessage(req.body.content, req.body.uuid, req.body.priority), req.body.compact);
   s.wake?.();
   if (now) await s.q.backgroundTasks().catch(() => {}); // it throws when background tasks are turned off: then it waits
   return row(s);
@@ -375,9 +398,10 @@ app.post<{ Params: { id: string }; Body: { content: Content; uuid?: string; prio
 // Code's own queue, where it waits for the turn's next step. False once Claude has read it.
 app.post<{ Params: { id: string }; Body: { uuid: string } }>("/sessions/:id/withdraw", async (req) => {
   const s = find(req.params.id);
-  const at = s.inbox.findIndex((m) => m.uuid === req.body.uuid);
-  if (at >= 0) {
-    s.inbox.splice(at, 1);
+  for (const waiting of [s.inbox, s.held]) {
+    const at = waiting.findIndex((m) => m.uuid === req.body.uuid);
+    if (at < 0) continue;
+    waiting.splice(at, 1);
     return { withdrawn: true };
   }
   // The SDK's Query has it (the control request cancel_async_message, which sdk.d.ts documents) but types it not.
@@ -388,7 +412,9 @@ app.post<{ Params: { id: string }; Body: { uuid: string } }>("/sessions/:id/with
 app.post<{ Params: { id: string } }>("/sessions/:id/interrupt", async (req) => {
   const s = find(req.params.id);
   s.inbox.length = 0; // Esc in the terminal drops what waits too
-  s.after.length = 0;
+  s.held.length = 0;
+  s.compact = null;
+  s.compacting = false;
   await s.q.interrupt();
   return row(s);
 });
@@ -410,7 +436,8 @@ app.post<{ Params: { id: string }; Body: { cwd: string } }>("/sessions/:id/move"
 // waits for that end: read during the compaction, the host would say the turn ended with the note still to answer.
 app.post<{ Params: { id: string }; Body: { focus: string; note: string } }>("/sessions/:id/compact", async (req) => {
   const s = find(req.params.id);
-  s.after = [`/compact ${req.body.focus}`, req.body.note];
+  s.compact = `/compact ${req.body.focus}`;
+  s.held = [userMessage(req.body.note)];
   return row(s);
 });
 

@@ -40,7 +40,6 @@ import * as chats from "./chats.ts";
 import * as comments from "./comments.ts";
 import * as hosted from "./hosted.ts";
 import * as issuecomments from "./issuecomments.ts";
-import { OVER } from "./live.ts";
 import { HOME, PORT } from "./config.ts";
 import * as db from "./db.ts";
 import * as store from "./issues.ts";
@@ -336,7 +335,7 @@ export function routes(app: FastifyInstance) {
     if (!focus) throw new HttpError(422, "Say what the summary must keep: focus.");
     if (!(await hosted.holds(id))) throw new HttpError(404, "desk runs no such session.");
     const { tokens } = await hosted.context(id);
-    if (tokens <= OVER) return { says: `Not compacting: the context holds ${tokens} tokens, and under ${OVER} it is not worth it. Carry on.` };
+    if (tokens <= agents.OVER) return { says: `Not compacting: the context holds ${tokens} tokens, and under ${agents.OVER} it is not worth it. Carry on.` };
     await hosted.compact(id, focus, fill(HANDED, { who: "bin/compact", note: "The conversation was compacted." }));
     return { says: "desk compacts this chat once this turn ends, then resumes it. End the turn now." };
   });
