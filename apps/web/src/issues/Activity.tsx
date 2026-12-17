@@ -7,7 +7,8 @@ import { GLYPH } from "../ui/icons";
 import { LineButton } from "../ui/LineButton";
 import { Mention } from "../ui/Mention";
 import { sx } from "../ui/sx";
-import { Comment, CommentField, CommentWhen, CommentWho, commentText, Face, ThreadCard, ThreadFoot } from "../ui/Thread";
+import { Comment, CommentWhen, CommentWho, commentText, Face, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
+import { ReplyField } from "../ui/ReplyField";
 import { color, space, type } from "../ui/tokens.stylex";
 import { activityFor, type Entry, type Item } from "./activityFixture";
 
@@ -42,18 +43,18 @@ function Thread({ t, open, unfold, change }: { t: Extract<Item, { kind: "thread"
     setText("");
   };
   return (
-    <ThreadCard rises={t.comments[0].fresh}>
+    <ThreadCard white rises={t.comments[0].fresh}>
       {t.comments.map((c, n) => (
         <Comment key={n} by={c.by} divided={n > 0} rises={c.fresh && n > 0}>
           <CommentWho>
             {c.by === "claude" ? "Claude" : "You"}
             <CommentWhen><span title={whole(c.at)}>{sent(c.at)}</span></CommentWhen>
+            {n === 0 && <ResolveButton resolved={t.resolved} onClick={() => change({ resolved: !t.resolved })} />}
           </CommentWho>
           <Said e={c} />
         </Comment>
       ))}
-      <ThreadFoot value={text} onChange={setText} onSend={reply} resolved={t.resolved} placeholder="Reply…"
-        onResolve={() => change({ resolved: !t.resolved })} />
+      <ThreadFoot value={text} onChange={setText} onSend={reply} placeholder="Reply…" />
     </ThreadCard>
   );
 }
@@ -87,9 +88,7 @@ export function Activity({ slug, created }: { slug: string; created: string }) {
               }} />
           );
         })}
-        <ThreadCard>
-          <CommentField value={text} onChange={setText} onSend={send} placeholder="Leave a comment…" />
-        </ThreadCard>
+        <ReplyField value={text} onChange={setText} onSend={send} placeholder="Leave a comment…" />
       </div>
     </section>
   );

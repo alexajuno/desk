@@ -19,14 +19,14 @@ const MADE_UP: Record<string, Item[]> = {
       kind: "thread", id: "b", at: at("12:34"), resolved: false,
       comments: [
         { by: "you", at: at("12:34"), body: "@claude feel like don't rename the \"qa review\" to \"on staging\", just tag qa review (on staging) is better" },
-        { by: "claude", at: at("12:35"), body: "Agreed. The Jira column keeps its name, QA Review, and the board says (on staging) beside it." },
+        { by: "claude", at: at("12:35"), body: "The board now says QA Review (on staging), and the status keeps its name in Jira, so nobody has to learn a new one." },
       ],
     },
     {
       kind: "thread", id: "c", at: at("12:41"), resolved: true,
       comments: [
         { by: "you", at: at("12:41"), body: "hum, maybe there is a github rule on genai-api that it always requires my approval to merge a pr?" },
-        { by: "claude", at: at("12:42"), body: "Yes, genai-api's branch protection asks for one approval, yours, before any merge to dev." },
+        { by: "claude", at: at("12:42"), body: "You half remembered it. On genai-api anyone's approval counts, not only yours." },
       ],
     },
   ],

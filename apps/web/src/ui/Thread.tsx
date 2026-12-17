@@ -1,6 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ReactNode } from "react";
 import { Button } from "./Button";
+import { GLYPH } from "./icons";
+import { IconButton } from "./IconButton";
 import { media } from "./media.stylex";
 import { ReplyField } from "./ReplyField";
 import { color, radius, space, type } from "./tokens.stylex";
@@ -11,8 +13,12 @@ export function Face({ by, children }: { by: "you" | "claude"; children?: ReactN
   return <span {...stylex.props(s.av, by === "claude" && s.avClaude)}>{by === "claude" ? "C" : "Y"}{children}</span>;
 }
 
-export function ThreadCard({ rises, xstyle, children, ...rest }: { rises?: boolean; xstyle?: stylex.StyleXStyles; children: ReactNode } & Record<`data-${string}`, string | undefined>) {
-  return <div {...rest} {...stylex.props(s.card, rises && s.rises, xstyle)}>{children}</div>;
+export function ThreadCard({ rises, white, xstyle, children, ...rest }: { rises?: boolean; white?: boolean; xstyle?: stylex.StyleXStyles; children: ReactNode } & Record<`data-${string}`, string | undefined>) {
+  return <div {...rest} {...stylex.props(s.card, white && s.white, rises && s.rises, stylex.defaultMarker(), xstyle)}>{children}</div>;
+}
+
+export function ResolveButton({ resolved, onClick }: { resolved: boolean; onClick: () => void }) {
+  return <IconButton type="button" size="xs" round xstyle={s.resolve} label={resolved ? "Reopen" : "Resolve"} icon={GLYPH.check} onClick={onClick} />;
 }
 
 export function Comment({ by, face, divided, rises, children, ...rest }: { by: "you" | "claude"; face?: ReactNode; divided?: boolean; rises?: boolean; children: ReactNode } & Record<`data-${string}`, string | undefined>) {
@@ -33,21 +39,12 @@ export function CommentWhen({ children }: { children: ReactNode }) {
 }
 
 export function ThreadFoot({ value, onChange, onSend, resolved, onResolve, placeholder }: {
-  value: string; onChange: (text: string) => void; onSend: () => void; resolved: boolean; onResolve: () => void; placeholder?: string;
+  value: string; onChange: (text: string) => void; onSend: () => void; resolved?: boolean; onResolve?: () => void; placeholder?: string;
 }) {
   return (
     <div {...stylex.props(s.foot)}>
       <ReplyField value={value} onChange={onChange} onSend={onSend} placeholder={placeholder} />
-      <Button type="button" size="lg" onClick={onResolve}>{resolved ? "Reopen" : "Resolve"}</Button>
-    </div>
-  );
-}
-
-export function CommentField({ value, onChange, onSend, placeholder }: { value: string; onChange: (text: string) => void; onSend: () => void; placeholder: string }) {
-  return (
-    <div {...stylex.props(s.comment, s.fieldRow)}>
-      <Face by="you" />
-      <ReplyField value={value} onChange={onChange} onSend={onSend} placeholder={placeholder} />
+      {onResolve && <Button type="button" size="lg" onClick={onResolve}>{resolved ? "Reopen" : "Resolve"}</Button>}
     </div>
   );
 }
@@ -77,8 +74,18 @@ const s = stylex.create({
     backgroundColor: color["--bg-raised"],
     overflow: "hidden",
   },
+  white: { backgroundColor: color["--bg-card"] },
+  resolve: {
+    marginLeft: "auto",
+    opacity: {
+      default: 0,
+      [stylex.when.ancestor(":hover")]: 1,
+      [stylex.when.ancestor(":focus-within")]: 1,
+      ":focus-visible": 1,
+      "@media (hover: none)": 1,
+    },
+  },
   comment: { display: "flex", gap: space["--space-10"], paddingBlock: space["--space-10"], paddingInline: space["--space-12"] },
-  fieldRow: { alignItems: "center", paddingBlock: space["--space-8"] },
   divided: { borderTopWidth: "0.5px", borderTopStyle: "solid", borderTopColor: color["--border-1"] },
   av: {
     position: "relative",

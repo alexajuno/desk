@@ -80,7 +80,7 @@
 :root[data-palette=paper][data-theme=light] .d2 > .for-paper-light { display: block; }
 
 /* The description editor (src/editor/). */
-.description.ProseMirror { outline: none; min-height: 48px; margin-bottom: 12px; }
+.description.ProseMirror { outline: none; min-height: 24px; margin-bottom: 12px; }
 .description.ProseMirror > :last-child { margin-bottom: 0; }
 .description p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--text-3); pointer-events: none; }
 .description .ProseMirror-selectednode { outline: 2px solid var(--accent); border-radius: var(--radius-mark); }

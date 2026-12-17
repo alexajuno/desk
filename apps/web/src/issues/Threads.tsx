@@ -84,7 +84,7 @@ const s = stylex.create({
     marginTop: 32,
     marginInline: 0,
     marginBottom: space["--space-8"],
-    fontSize: type["--font-size-xl"],
+    fontSize: type["--font-size-lg"],
     fontWeight: type["--weight-semibold"],
     color: color["--text-1"],
   },

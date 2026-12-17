@@ -149,7 +149,7 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
   useLayoutEffect(() => showFolded());
 
   return (
-    <>
+    <div {...stylex.props(s.pane)}>
       <div {...sx("issue", s.issue)} data-slug={p.slug} data-state={p.state} data-priority={p.priority} data-parent={p.parent ?? ""}
         {...(p.session ? { "data-session": p.session.slice(0, 8) } : {})}>
         <div {...stylex.props(s.main)}>
@@ -194,7 +194,7 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
           <Properties data={data} p={p} />
         </div>
       </div>
-    </>
+    </div>
   );
 });
 
@@ -473,6 +473,7 @@ const s = stylex.create({
     paddingInline: space["--space-24"],
     paddingBottom: 0,
   },
+  pane: { containerType: "inline-size" },
   main: { minWidth: 0 },
   side: {
     display: { default: null, [small]: "contents", [narrow]: "contents" },
@@ -518,7 +519,7 @@ const s = stylex.create({
     marginTop: 32,
     marginInline: 0,
     marginBottom: space["--space-8"],
-    fontSize: type["--font-size-xl"],
+    fontSize: type["--font-size-lg"],
     fontWeight: type["--weight-semibold"],
     color: color["--text-1"],
   },
