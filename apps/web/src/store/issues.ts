@@ -108,7 +108,7 @@ export interface IssueComment {
   edited: number | null;
 }
 export interface IssueEvent {
-  id: string;
+  id: number;
   issue: number;
   at: number;
   who: "you" | "claude" | "desk" | null;

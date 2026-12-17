@@ -112,7 +112,7 @@ export const answeredBy = (tool: Item, result: Item | undefined, session: string
 export const ClaudeAnswers = observer(function ClaudeAnswers({ threads, at, session }: { threads: string[]; at: number | undefined; session: string }) {
   return (
     <div {...stylex.props(s.card, s.claude)}>
-      <div {...stylex.props(s.head)}>Answered on the lines<span {...stylex.props(s.n)}>{threads.length} thread{threads.length === 1 ? "" : "s"}</span></div>
+      <div {...stylex.props(s.head)}>{threads.every((id) => issues.issueThreads.has(id)) ? "Answered on the issue" : "Answered on the lines"}<span {...stylex.props(s.n)}>{threads.length} thread{threads.length === 1 ? "" : "s"}</span></div>
       {threads.filter((id) => issues.diffThreads.has(id) || issues.issueThreads.has(id)).map((id, n) => {
         const asked = issues.issueThreads.get(id);
         if (asked) return <IssueAnswer key={id} t={asked} at={at} divided={n > 0} session={session} />;

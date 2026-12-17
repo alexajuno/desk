@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
-import { Fragment, useContext, useEffect, useState, type ReactNode } from "react";
+import { observable, runInAction } from "mobx";
+import { Fragment, useContext, useState, type ReactNode } from "react";
 import { PRIORITY_NAMES, shortDate, STATE_NAMES, type Priority, type State } from "../lib/desk";
 import { issues, type IssueComment, type IssueEvent, type IssueThread } from "../store/issues";
 import { Answerer } from "../sessions/answering";
@@ -11,6 +12,7 @@ import { ask, AnswerItem, toSession } from "../sessions/Threads";
 import { answeringOf } from "../sessions/answering";
 import { Words } from "../sessions/Words";
 import { confirm } from "../ui/confirm";
+import { toast } from "../ui/toast";
 import { LabelDot } from "../ui/Chip";
 import { GLYPH, PrioIcon, StateIcon } from "../ui/icons";
 import { LineButton } from "../ui/LineButton";
@@ -26,8 +28,16 @@ import { hue } from "./labels";
 const MENTION = /(@claude\b)/i;
 const LONG = 600;
 const FRESH = 3;
+const unfolded = observable.set<string>();
 
 type Entry = { kind: "event"; at: number; event: IssueEvent } | { kind: "thread"; at: number; thread: IssueThread };
+
+type Sent = { message: string | null; to: string | null; failed?: string };
+
+async function handOn(r: Sent) {
+  if (r.failed) toast(`Saved, but Claude was not reached: ${r.failed}`);
+  else if (r.to) await toSession(r.to, r.message);
+}
 
 const commentsOf = (thread: string): IssueComment[] =>
   [...issues.issueComments.values()].filter((c) => c.thread === thread).sort((a, b) => a.at - b.at);
@@ -134,7 +144,10 @@ const Row = observer(function Row({ t, c, n, thread, edit, setEdit, fold }: {
   );
 });
 
-const Thread = observer(function Thread({ slug, t, open, unfold, fold }: { slug: string; t: IssueThread; open: boolean; unfold: () => void; fold: () => void }) {
+const Thread = observer(function Thread({ slug, t }: { slug: string; t: IssueThread }) {
+  const open = unfolded.has(t.id);
+  const unfold = () => runInAction(() => unfolded.add(t.id));
+  const fold = () => runInAction(() => unfolded.delete(t.id));
   const [text, setText] = useState("");
   const [edit, setEdit] = useState<string | null>(null);
   const context = useContext(Answerer);
@@ -151,10 +164,11 @@ const Thread = observer(function Thread({ slug, t, open, unfold, fold }: { slug:
     );
   const reply = async () => {
     if (!text.trim()) return;
-    const r = await ask<{ message: string | null; to: string | null }>(`/api/page/issue-threads/${t.id}/reply`, { body: text.trim() });
-    if (!r) return;
+    const words = text.trim();
     setText("");
-    if (r.to) await toSession(r.to, r.message);
+    const r = await ask<Sent>(`/api/page/issue-threads/${t.id}/reply`, { body: words });
+    if (!r) return setText((now) => now || words);
+    await handOn(r);
   };
   return (
     <ThreadCard white rises={fresh(first.at)} data-thread={t.id}>
@@ -167,28 +181,26 @@ const Thread = observer(function Thread({ slug, t, open, unfold, fold }: { slug:
 
 export const Activity = observer(function Activity({ slug, events }: { slug: string; events: IssueEvent[] }) {
   const num = issues.bySlug.get(slug)?.num ?? null;
-  const [opened, setOpened] = useState<Set<string>>(new Set());
   const [text, setText] = useState("");
   const send = async () => {
     if (!text.trim()) return;
-    const r = await ask<{ message: string | null; to: string | null }>(`/api/page/issues/${encodeURIComponent(slug)}/comments`, { body: text.trim() });
-    if (!r) return;
+    const words = text.trim();
     setText("");
-    if (r.to) await toSession(r.to, r.message);
+    const r = await ask<Sent>(`/api/page/issues/${encodeURIComponent(slug)}/comments`, { body: words });
+    if (!r) return setText((now) => now || words);
+    await handOn(r);
   };
-  useEffect(() => setOpened(new Set()), [slug]);
   const entries: Entry[] = [
     ...events.map((event): Entry => ({ kind: "event", at: event.at, event })),
     ...[...issues.issueThreads.values()].filter((t) => t.issue === num).map((thread): Entry => ({ kind: "thread", at: commentsOf(thread.id)[0]?.at ?? thread.created, thread })),
   ].sort((a, b) => a.at - b.at);
-  const leave = (id: string, on: boolean) => setOpened((o) => { const n = new Set(o); if (on) n.add(id); else n.delete(id); return n; });
   return (
     <section {...sx("activity", s.activity)}>
       <h2 {...stylex.props(s.head)}>Activity</h2>
       <div {...stylex.props(s.list)}>
         {entries.map((x) => x.kind === "event"
           ? <Event key={x.event.id} e={x.event} />
-          : <Thread key={x.thread.id} slug={slug} t={x.thread} open={opened.has(x.thread.id)} unfold={() => leave(x.thread.id, true)} fold={() => leave(x.thread.id, false)} />)}
+          : <Thread key={x.thread.id} slug={slug} t={x.thread} />)}
         <ReplyField value={text} onChange={setText} onSend={() => void send()} placeholder="Leave a comment…" />
       </div>
     </section>
