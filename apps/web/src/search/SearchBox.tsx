@@ -24,7 +24,8 @@ import { FilterChip } from "../ui/FilterChip";
 import { openSession } from "../sessions/Dock";
 import { pickSetting } from "../settings/choices";
 import { issues } from "../store/issues";
-import { todos } from "../store/todos";
+import { todos, type Todo } from "../store/todos";
+import { ui } from "../store/ui";
 import { momentText, readTodo } from "../todos/words";
 import { toast } from "../ui/toast";
 import { GLYPH, Ring, StateIcon } from "../ui/icons";
@@ -52,7 +53,8 @@ const CHATS_WAIT = 300, WAIT = 100; // ms the keys must stop for before the serv
 // HTML, the words found marked.
 interface Hit {
   found?: "browser"; // a chat's title found here, on the key
-  kind: "chat" | "issue" | "setting" | "action";
+  kind: "chat" | "issue" | "todo" | "setting" | "action";
+  todo?: Todo;
   act?: Action; // an action's
   key: string;
   title: string;
@@ -260,9 +262,19 @@ function openHit(h: Hit, rank: number) {
   if (visit) visit.picked = { picked_kind: h.kind, picked: h.key, picked_title: h.title.replace(/<\/?mark>/g, ""),
     picked_from: h.found ?? (h.kind === "setting" ? "browser" : "server"), rank, took_ms: performance.now() - visit.opened };
   closeSearch();
-  if (h.kind === "chat") openSession(h.session!, h.issue?.slug);
+  if (h.kind === "todo") openTodo(h.todo!);
+  else if (h.kind === "chat") openSession(h.session!, h.issue?.slug);
   else if (h.kind === "issue") go(`/issue/${h.issue!.slug}`);
   else pickSetting(h.key.slice("setting/".length), h.title.replace(/<\/?mark>/g, ""));
+}
+
+function openTodo(t: Todo) {
+  const key = `todo:${t.id}`;
+  go("/todos");
+  setTimeout(() => {
+    ui.focus(key);
+    document.querySelector(`[data-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "center" });
+  }, 200);
 }
 
 const stateOf = (i: Pick<IssueRow, "slug" | "state">) => issues.bySlug.get(i.slug)?.state ?? i.state;
@@ -271,6 +283,7 @@ function icon(h: Hit): ReactNode {
   switch (h.kind) {
     case "chat": return h.issue ? <StateIcon state={stateOf(h.issue)} /> : <Ring />;
     case "issue": return <StateIcon state={stateOf(h.issue!)} />;
+    case "todo": return GLYPH.todo;
     case "setting": return GLYPH.sliders;
     case "action": return h.act!.icon;
   }
@@ -281,6 +294,7 @@ function where(h: Hit): string {
   switch (h.kind) {
     case "chat": return [h.folder, h.age].filter(Boolean).join(" · ");
     case "issue": return [h.issue && "labels" in h.issue ? h.issue.labels?.project : null, h.date].filter(Boolean).join(" · ");
+    case "todo": return momentText(h.todo!.due, h.todo!.place);
     case "setting": return h.section!;
     case "action": return "";
   }
@@ -384,13 +398,18 @@ const SearchView = observer(function SearchView() {
   const acts = filtered ? [] : words ? matching([...subjectActions(subject), ...appActions()], words).slice(0, ACTIONS).map((m) => m.action)
     : subject ? subjectActions(subject) : appActions().slice(0, 2);
   const shown = subject && !words && !filtered ? [] : (groups ?? []).filter((g) => g.hits.length);
-  const found: Section[] = commands ? commandSections(words, subject) : [
-    { key: "actions", hits: acts.map((a) => actionRow(a)) },
-    ...shown.map((g) => ({
-      key: g.kind, heading: KINDS.find((k) => k.kind === g.kind)!.name,
-      count: g.count > g.hits.length ? `${many(g.hits.length)} of ${many(g.count)}` : many(g.count), hits: g.hits,
-    })),
-  ];
+  const todoHits: Hit[] = !commands && !filtered && words
+    ? todos.find(words.toLowerCase().split(/\s+/).filter(Boolean)).slice(0, BEST).map((t) => ({ kind: "todo" as const, key: `todo:${t.id}`, title: escape(t.title), snippet: "", todo: t }))
+    : [];
+  const kinds: Section[] = shown.map((g) => ({
+    key: g.kind, heading: KINDS.find((k) => k.kind === g.kind)!.name,
+    count: g.count > g.hits.length ? `${many(g.hits.length)} of ${many(g.count)}` : many(g.count), hits: g.hits,
+  }));
+  if (todoHits.length) {
+    const at = kinds.findIndex((k) => k.key === "settings");
+    kinds.splice(at < 0 ? kinds.length : at, 0, { key: "todos", heading: "Todos", count: many(todoHits.length), hits: todoHits });
+  }
+  const found: Section[] = commands ? commandSections(words, subject) : [{ key: "actions", hits: acts.map((a) => actionRow(a)) }, ...kinds];
   const top = words && !filtered ? remembered(words, commands, subject, found.flatMap((s) => s.hits)) : undefined;
   const sections: Section[] = (top ? [{ key: "top", hits: [top] }, ...found.map((s) => ({ ...s, hits: s.hits.filter((h) => h.key !== top.key) }))] : found)
     .filter((s) => s.hits.length);
@@ -458,10 +477,12 @@ const SearchView = observer(function SearchView() {
   const leave = () => { setAdding(false); input.current?.focus(); };
   const add = () => {
     if (!read?.title) return;
-    const id = todos.add({ title: read.title, due: read.due, place: read.place });
-    const said = read.place || read.due ? ` for ${momentText(read.due, read.place, true).toLowerCase()}` : "";
+    const { title, due, place } = read;
+    const said = place || due ? ` for ${momentText(due, place, true).toLowerCase()}` : "";
     closeSearch();
-    toast(`Todo added${said}`, { label: "Undo", run: () => todos.remove(id) });
+    void todos.add({ title, due, place }).then((id) => {
+      if (id !== null) toast(`Todo added${said}`, { label: "Undo", run: () => void todos.remove(id) });
+    });
   };
   const state = useRef({ rows, focused, query, chips, chipAt, unchip, menu, litAt, takeOffer, light, shutMenu: () => {}, composing: false, subject, dropSubject, adding, leave, add });
   Object.assign(state.current, { rows, focused, query, chips, chipAt, unchip, menu, litAt, takeOffer, light, shutMenu: () => setShut(word), subject, dropSubject, adding, leave, add });

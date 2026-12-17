@@ -1,6 +1,6 @@
 import { makeAutoObservable, observable } from "mobx";
-import { dayText } from "../lib/periods";
-import type { InboxRow } from "./issues";
+import { reason } from "../api/http";
+import { toast } from "../ui/toast";
 
 export interface Todo {
   id: number;
@@ -15,27 +15,15 @@ export interface Todo {
 }
 
 export type TodoPatch = Partial<Pick<Todo, "title" | "why" | "due" | "place">> & { done?: boolean };
+export type TodoInput = { title: string; why?: string | null; due?: string | null; place?: string | null; from?: string | null };
 
 const nowSeconds = () => Date.now() / 1000;
-
-function seed(): Todo[] {
-  const now = nowSeconds(), today = dayText(new Date());
-  const base = { why: null, due: null, place: null, came: null, done: null, by: null };
-  return [
-    { ...base, id: 1, title: "Open the TPBank account", why: "It needs your CCCD", place: "home", came: now - 1500, made: now - 172800, by: "keeper" },
-    { ...base, id: 2, title: "Turn on notifications for desk on the phone", why: "Reminders cannot reach your phone until you do", due: `${today}T20:00`, made: now - 7200 },
-    { ...base, id: 3, title: "Hand the adidas return to the courier", due: "2026-12-21", made: now - 86400 },
-    { ...base, id: 4, title: "Read both bank balances for the monthly check-in", due: "2026-12-31T18:00", made: now - 259200, by: "keeper" },
-    { ...base, id: 5, title: "Move 3M to savings", why: "Payday", due: "2027-01-01T11:00", made: now - 259200, by: "keeper" },
-    { ...base, id: 6, title: "Find a quieter keyboard for the office", made: now - 432000 },
-    { ...base, id: 7, title: "Cancel the Supersports order", made: now - 345600, done: now - 86400 },
-  ];
-}
+const pad = (n: number) => String(n).padStart(2, "0");
+const dayOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 export function momentOf(t: Pick<Todo, "due" | "place" | "came">): number | null {
-  if (t.place) return t.came;
-  if (!t.due) return null;
-  return new Date(t.due.includes("T") ? t.due : `${t.due}T09:00`).getTime() / 1000;
+  if (t.due) return new Date(t.due.includes("T") ? t.due : `${t.due}T09:00`).getTime() / 1000;
+  return t.place ? t.came : null;
 }
 
 export type Group = "now" | "overdue" | "today" | "upcoming" | "home" | "none";
@@ -51,33 +39,43 @@ export const GROUPS: { key: Group; label: string }[] = [
 export function groupOf(t: Todo): Group {
   if (t.place) return t.came !== null ? "now" : "home";
   if (!t.due) return "none";
-  const day = t.due.slice(0, 10), today = dayText(new Date());
+  const day = t.due.slice(0, 10), today = dayOf(new Date());
   if (day < today) return "overdue";
   if (day > today) return "upcoming";
   return momentOf(t)! <= nowSeconds() ? "now" : "today";
 }
 
 const byMoment = (a: Todo, b: Todo) => (momentOf(a) ?? Infinity) - (momentOf(b) ?? Infinity) || a.id - b.id;
+const SETTLE = 450;
 
 class Todos {
-  items: Todo[] = seed();
-  seen = observable.set<number>();
-  next = 8;
+  rows = observable.map<number, Todo>();
+  settling = observable.set<number>();
+  renaming: number | null = null;
 
   constructor() {
     makeAutoObservable(this);
   }
 
+  replace(rows: Todo[]) {
+    this.rows.replace(rows.map((t) => [t.id, t]));
+  }
+
+  change(key: string, row: Record<string, unknown> | null) {
+    if (row) this.rows.set(Number(key), row as unknown as Todo);
+    else this.rows.delete(Number(key));
+  }
+
   byId(id: number) {
-    return this.items.find((t) => t.id === id);
+    return this.rows.get(id);
   }
 
   open() {
-    return this.items.filter((t) => t.done === null).sort(byMoment);
+    return [...this.rows.values()].filter((t) => t.done === null).sort(byMoment);
   }
 
   doneList() {
-    return this.items.filter((t) => t.done !== null).sort((a, b) => b.done! - a.done!);
+    return [...this.rows.values()].filter((t) => t.done !== null).sort((a, b) => b.done! - a.done!);
   }
 
   groups() {
@@ -85,50 +83,76 @@ class Todos {
     return GROUPS.map((g) => ({ ...g, todos: open.filter((t) => groupOf(t) === g.key) })).filter((g) => g.todos.length);
   }
 
-  inbox(): InboxRow[] {
-    const now = nowSeconds();
-    return this.open().flatMap((t) => {
-      const at = momentOf(t);
-      if (at === null || at > now) return [];
-      const says = t.why ?? (t.due && !t.due.includes("T") ? "Due today" : "Due now");
-      return [{
-        id: `todo:${t.id}`, slug: `todo:${t.id}`, issue: false, session: null, title: t.title, agent: null, why: "todo", says,
-        kind: "needs" as const, waits: true, at, read: this.seen.has(t.id) ? now : null,
-      }];
-    });
+  find(words: string[]) {
+    return this.open().filter((t) => words.every((w) => t.title.toLowerCase().includes(w)));
   }
 
-  unread() {
-    return this.inbox().filter((r) => r.read === null).length;
+  startRename(id: number | null) {
+    this.renaming = id;
   }
 
-  read(id: number) {
-    this.seen.add(id);
-  }
-
-  add(input: { title: string; why?: string | null; due?: string | null; place?: string | null; by?: string | null }) {
-    const t: Todo = { id: this.next++, title: input.title, why: input.why ?? null, due: input.place ? null : input.due ?? null,
-      place: input.place ?? null, came: null, made: nowSeconds(), done: null, by: input.by ?? null };
-    this.items.push(t);
+  async add(input: TodoInput): Promise<number | null> {
+    const res = await fetch("/api/todos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
+    if (!res.ok) { toast(await reason(res)); return null; }
+    const t = (await res.json()) as Todo;
+    this.rows.set(t.id, t);
     return t.id;
   }
 
-  patch(id: number, fields: TodoPatch) {
-    const t = this.byId(id);
-    if (!t) return;
+  async patch(id: number, fields: TodoPatch): Promise<boolean> {
+    const t = this.rows.get(id);
+    if (!t) return false;
+    const was = { ...t };
     const { done, ...rest } = fields;
     Object.assign(t, rest);
-    if ("due" in fields && fields.due) { t.place = null; t.came = null; }
-    if ("place" in fields && fields.place) { t.due = null; t.came = null; }
+    if (fields.due) Object.assign(t, { place: null, came: null });
+    if (fields.place) Object.assign(t, { due: null, came: null });
+    if (fields.place === null && !fields.due) t.came = null;
     if (done !== undefined) t.done = done ? nowSeconds() : null;
+    const res = await fetch(`/api/todos/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fields) });
+    if (res.ok) return true;
+    this.rows.set(id, was);
+    toast(await reason(res));
+    return false;
   }
 
-  setDone(id: number, done: boolean) {
-    this.patch(id, { done });
+  async remove(id: number): Promise<boolean> {
+    const t = this.rows.get(id);
+    if (!t) return false;
+    this.rows.delete(id);
+    const res = await fetch(`/api/todos/${id}`, { method: "DELETE" });
+    if (res.ok) return true;
+    this.rows.set(id, t);
+    toast(await reason(res));
+    return false;
   }
 
-  remove(id: number) {
-    this.items = this.items.filter((t) => t.id !== id);
+  async erase(t: Todo) {
+    if (!(await this.remove(t.id))) return;
+    toast("Todo deleted", {
+      label: "Undo",
+      run: () => void this.add({ title: t.title, why: t.why, due: t.due, place: t.place, from: t.by }).then((id) => { if (id !== null && t.done !== null) void this.patch(id, { done: true }); }),
+    });
+  }
+
+  finish(t: Todo) {
+    void this.patch(t.id, { done: true });
+    toast("Todo done", { label: "Undo", run: () => void this.patch(t.id, { done: false }) });
+  }
+
+  tick(t: Todo) {
+    if (t.done !== null) { void this.patch(t.id, { done: false }); return; }
+    if (this.settling.has(t.id)) return;
+    this.settling.add(t.id);
+    setTimeout(() => {
+      this.settling.delete(t.id);
+      this.finish(t);
+    }, SETTLE);
+  }
+
+  moveBack(t: Todo, said: string) {
+    const was = t.place ? { place: t.place } : { due: t.due };
+    toast(said, { label: "Undo", run: () => void this.patch(t.id, was) });
   }
 }
 

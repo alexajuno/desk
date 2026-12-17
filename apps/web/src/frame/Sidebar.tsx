@@ -12,7 +12,6 @@ import { observer } from "mobx-react-lite";
 import { useLocation } from "react-router";
 import { deskPath } from "../app/nav";
 import { issues } from "../store/issues";
-import { todos } from "../store/todos";
 import { RailIcon } from "../ui/icons";
 import { NavCount, NavItem, Side, SideRail } from "../ui/Side";
 
@@ -24,7 +23,7 @@ export const Sidebar = observer(function Sidebar() {
     <Side rail>
       <SideRail at={lit.findIndex(Boolean)}>
         <NavItem rail here={lit[0]} to="/inbox" title="Inbox  G then I" aria-label="Inbox" icon={<RailIcon which="inbox" />}>
-          {issues.unread.length + todos.unread() > 0 && <NavCount>{issues.unread.length + todos.unread()}</NavCount>}
+          {issues.unread.length > 0 && <NavCount>{issues.unread.length}</NavCount>}
         </NavItem>
         <NavItem rail here={lit[1]} to="/todos" title="Todos  G then T" aria-label="Todos" icon={<RailIcon which="todos" />} />
         <NavItem rail here={lit[2]} to="/issues" title="Issues  G then E" aria-label="Issues" icon={<RailIcon which="issues" />} />

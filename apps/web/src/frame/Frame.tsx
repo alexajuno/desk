@@ -40,6 +40,7 @@ import { KeysPanel } from "./KeysPanel";
 import { noteVisit, openIssue } from "./open";
 import { openSessions } from "./sessionList";
 import { chatKey } from "../lists/ChatsPage";
+import { todoKey } from "../todos/TodosPage";
 import { Sidebar } from "./Sidebar";
 import { Tabs } from "./Tabs";
 import { dock } from "../store/dock";
@@ -154,7 +155,7 @@ function onKeyDown(e: KeyboardEvent) {
       .find((b) => b.checkVisibility());
     if (step) { step.click(); e.preventDefault(); }
     // Ctrl ⌫ on the chat in focus, on Chats, deletes it, not the issue open.
-    else if (chatKey(e)) e.preventDefault();
+    else if (chatKey(e) || todoKey(e)) e.preventDefault();
     else if (key === "z" && undoList().length) { undo(); e.preventDefault(); }
     // Linear's Ctrl A: the whole list on screen, filtered as it is.
     else if (key === "a" && document.querySelector(".tree .item[data-slug]")) { selectAll(); e.preventDefault(); }
@@ -191,7 +192,7 @@ function onKeyDown(e: KeyboardEvent) {
   }
   if (key === "o" && !e.shiftKey) { oPressed = Date.now(); return; }
   // P, R and Delete on the chat in focus, on Chats, pin, rename and delete it.
-  if (chatKey(e)) { e.preventDefault(); return; }
+  if (chatKey(e) || todoKey(e)) { e.preventDefault(); return; }
   // 1 to 3: the tabs of an issue's chat, as Linear's project page has them.
   if (/^[1-3]$/.test(e.key) && tabKey(Number(e.key))) { e.preventDefault(); return; }
   // } and {, vim's next and previous paragraph: the chat to your next or previous message (ChatNav.tsx).

@@ -3,7 +3,6 @@ import { observer } from "mobx-react-lite";
 import { AgentMark } from "../ui/AgentMark";
 import { Button } from "../ui/Button";
 import { GLYPH } from "../ui/icons";
-import { toast } from "../ui/toast";
 import { todos, type Todo } from "../store/todos";
 import { dayText } from "../lib/periods";
 import { color, space, type } from "../ui/tokens.stylex";
@@ -11,9 +10,8 @@ import { Moment, pickDate } from "./TodosPage";
 import { momentText, whenDone } from "./words";
 
 function moveWithUndo(t: Todo, fields: { due?: string | null; place?: string | null }, said: string) {
-  const was = { due: t.due, place: t.place };
-  todos.patch(t.id, fields);
-  toast(said, { label: "Undo", run: () => todos.patch(t.id, was.place ? { place: was.place } : { due: was.due }) });
+  todos.moveBack(t, said);
+  void todos.patch(t.id, fields);
 }
 
 export const TodoPane = observer(function TodoPane({ id }: { id: number }) {
@@ -33,11 +31,11 @@ export const TodoPane = observer(function TodoPane({ id }: { id: number }) {
         </div>
         <div {...stylex.props(s.actions)}>
           {closed ? (
-            <Button type="button" onClick={() => todos.setDone(t.id, false)}>Reopen</Button>
+            <Button type="button" onClick={() => void todos.patch(t.id, { done: false })}>Reopen</Button>
           ) : (
             <>
               <Button type="button" variant="primary" icon={GLYPH.check}
-                onClick={() => { todos.setDone(t.id, true); toast("Todo done", { label: "Undo", run: () => todos.setDone(t.id, false) }); }}>Done</Button>
+                onClick={() => todos.finish(t)}>Done</Button>
               {now.getHours() < 20 && (
                 <Button type="button" onClick={() => moveWithUndo(t, { due: `${dayText(now)}T20:00` }, "Moved to tonight")}>Tonight</Button>
               )}

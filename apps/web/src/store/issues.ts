@@ -1,5 +1,6 @@
 import { makeAutoObservable, observable } from "mobx";
 import { ID, KEY, type Priority, type State } from "../lib/desk";
+import { todos, type Todo } from "./todos";
 
 // The rows desk syncs (the server's sync.ts and db.ts): every issue, chat and Inbox row, each as its table
 // holds it, less what the app is not sent. The app works out what it shows from these, as a list and its count from the same rows, so the
@@ -121,7 +122,7 @@ export interface IssueEvent {
 interface Change { seq: number; kind: string; key: string; row: Record<string, unknown> | null }
 
 export type SyncMessage =
-  | { type: "snapshot"; log: string; seq: number; rows: { issues: Issue[]; chats?: Chat[]; inbox?: InboxRow[]; diff_threads?: DiffThread[]; diff_comments?: DiffComment[]; issue_threads?: IssueThread[]; issue_comments?: IssueComment[] } }
+  | { type: "snapshot"; log: string; seq: number; rows: { issues: Issue[]; chats?: Chat[]; inbox?: InboxRow[]; diff_threads?: DiffThread[]; diff_comments?: DiffComment[]; issue_threads?: IssueThread[]; issue_comments?: IssueComment[]; todos?: Todo[] } }
   | { type: "changes"; after: number; changes: Change[] }
   | { type: "files"; slugs: string[] };
 
@@ -159,6 +160,7 @@ export class IssueStore {
       this.diffComments.replace((message.rows.diff_comments ?? []).map((c) => [c.id, c]));
       this.issueThreads.replace((message.rows.issue_threads ?? []).map((x) => [x.id, x]));
       this.issueComments.replace((message.rows.issue_comments ?? []).map((x) => [x.id, x]));
+      todos.replace(message.rows.todos ?? []);
       this.log = message.log;
       this.seq = message.seq;
       return true;
@@ -167,6 +169,7 @@ export class IssueStore {
     const tables: Record<string, Map<string, unknown>> = { issues: this.bySlug, chats: this.chats, inbox: this.inbox,
       diff_threads: this.diffThreads, diff_comments: this.diffComments, issue_threads: this.issueThreads, issue_comments: this.issueComments };
     for (const c of message.changes) {
+      if (c.kind === "todos") { todos.change(c.key, c.row); this.seq = c.seq; continue; }
       const table = tables[c.kind]; // a table this app does not hold yet is a newer desk's
       if (table && c.row) table.set(c.key, c.row);
       else table?.delete(c.key);

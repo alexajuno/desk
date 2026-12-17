@@ -144,9 +144,8 @@ export const InboxPage = observer(function InboxPage() {
   // The list's rows are drawn only near the view, by react-virtuoso in the list's own scroller (18 Nov: an Inbox of 1400
   // rows drew them all, as a chat did, Dock.tsx). J, K and Backspace step from a row to its neighbour, which stays drawn.
   const [list, setList] = useState<HTMLDivElement | null>(null);
-  const todoId = i.startsWith("todo:") ? Number(i.slice(5)) : null;
-  useEffect(() => { if (todoId !== null) todos.read(todoId); }, [todoId]);
-  const shownRows = [...rows.filter((n) => !n.issue || issues.bySlug.has(n.slug)), ...todos.inbox()].sort((a, b) => b.at - a.at);
+  const todoId = /^todo:\d+$/.test(i) ? Number(i.slice(5)) : null;
+  const shownRows = rows.filter((n) => !n.issue || issues.bySlug.has(n.slug));
   useEffect(() => { document.title = "Inbox · desk"; }, []);
   // The open issue's pane starts at its top for each notification, and keeps its place while the same one redraws.
   useLayoutEffect(() => { pane.current?.scrollTo(0, 0); }, [open?.issue.slug]);

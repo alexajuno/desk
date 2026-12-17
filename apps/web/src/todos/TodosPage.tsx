@@ -1,30 +1,65 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { GLYPH } from "../ui/icons";
 import { AgentMark } from "../ui/AgentMark";
 import { FieldChip } from "../ui/Chip";
 import { datePicker } from "../ui/datepicker";
 import { media } from "../ui/media.stylex";
+import { sx } from "../ui/sx";
 import { Bar, BarTitle, Page, Scroll } from "../ui/Page";
 import { GroupHead, TreeList } from "../ui/Row";
 import { Tick } from "../ui/Tick";
-import { toast } from "../ui/toast";
 import { ViewButton } from "../ui/ViewButton";
 import { ListEmpty, useFolded } from "../lists/parts";
 import { openSearch } from "../search/SearchBox";
+import { ui } from "../store/ui";
+import { TextField } from "../ui/TextField";
+import { keyOf } from "../lib/keys";
 import { GROUPS, groupOf, todos, type Todo } from "../store/todos";
 import { color, motion, part, space, type } from "../ui/tokens.stylex";
 import { momentText, whenDone } from "./words";
 
-const SETTLE = 450;
-
 export function moveTo(t: Todo, text: string | null) {
-  todos.patch(t.id, { due: text && t.due?.includes("T") ? text + t.due.slice(10) : text });
+  void todos.patch(t.id, { due: text && t.due?.includes("T") ? text + t.due.slice(10) : text });
 }
 
 export function pickDate(t: Todo, anchor: Element) {
   datePicker({ anchor, title: "Due date", current: t.due?.slice(0, 10) ?? null, kinds: ["day"], set: (text) => moveTo(t, text) });
+}
+
+export function todoKey(e: KeyboardEvent): boolean {
+  if (location.pathname !== "/todos" || !ui.focused?.startsWith("todo:")) return false;
+  const t = todos.byId(Number(ui.focused.slice(5)));
+  if (!t) return false;
+  const key = e.key.toLowerCase(), plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+  const row = document.querySelector<HTMLElement>(`[data-key="${CSS.escape(ui.focused)}"]`);
+  if (plain && !e.shiftKey && key === "s") todos.tick(t);
+  else if (plain && e.shiftKey && key === "d" && row) pickDate(t, row.querySelector("[data-ui=tick]") ?? row);
+  else if (plain && !e.shiftKey && key === "r") todos.startRename(t.id);
+  else if ((e.key === "Delete" || e.key === "Backspace") && !e.shiftKey && !e.altKey) void todos.erase(t);
+  else return false;
+  return true;
+}
+
+function Rename({ t }: { t: Todo }) {
+  const [text, setText] = useState(t.title);
+  const done = useRef(false);
+  const finish = (save: boolean) => {
+    if (done.current) return;
+    done.current = true;
+    todos.startRename(null);
+    const title = text.trim();
+    if (save && title && title !== t.title) void todos.patch(t.id, { title });
+  };
+  return (
+    <TextField autoFocus value={text} aria-label="Todo title" onChange={(e) => setText(e.target.value)} onBlur={() => finish(true)}
+      onFocus={(e) => e.currentTarget.select()}
+      onKeyDown={(e) => {
+        const k = keyOf(e);
+        if (k === "Enter") { e.preventDefault(); finish(true); } else if (k === "Escape") { e.stopPropagation(); finish(false); }
+      }} />
+  );
 }
 
 export const Moment = observer(function Moment({ t, onClick }: { t: Todo; onClick?: (anchor: Element) => void }) {
@@ -37,13 +72,14 @@ export const Moment = observer(function Moment({ t, onClick }: { t: Todo; onClic
   );
 });
 
-const TodoRow = observer(function TodoRow({ t, settling, tick }: { t: Todo; settling: boolean; tick: (t: Todo) => void }) {
-  const done = t.done !== null, off = done || settling;
+const TodoRow = observer(function TodoRow({ t }: { t: Todo }) {
+  const settling = todos.settling.has(t.id), done = t.done !== null, off = done || settling, key = `todo:${t.id}`;
   return (
-    <li {...stylex.props(s.row, settling && s.settling)}>
-      <Tick on={off} label={done ? "Mark as not done" : "Mark as done"} onClick={() => tick(t)} />
+    <li {...sx("item", s.row, settling && s.settling, ui.focused === key && s.focus)} data-key={key}
+      onMouseMove={() => { if (ui.focused !== key) ui.focus(key, true); }}>
+      <Tick on={off} label={done ? "Mark as not done" : "Mark as done"} onClick={() => todos.tick(t)} />
       <span {...stylex.props(s.main)}>
-        <span {...stylex.props(s.title, off && s.titleOff)}>{t.title}</span>
+        {todos.renaming === t.id ? <Rename t={t} /> : <span {...stylex.props(s.title, off && s.titleOff)} onDoubleClick={() => todos.startRename(t.id)}>{t.title}</span>}
         {t.why && <span {...stylex.props(s.why)}>{t.why}</span>}
       </span>
       <span {...stylex.props(s.trail)}>
@@ -56,22 +92,15 @@ const TodoRow = observer(function TodoRow({ t, settling, tick }: { t: Todo; sett
 });
 
 export const TodosPage = observer(function TodosPage() {
-  const [settling, setSettling] = useState<number[]>([]);
+  const [, tick] = useState(0);
   const [doneOpen, setDoneOpen] = useState(false);
   const { shut, toggle } = useFolded("/todos", GROUPS.map((g) => g.key));
   useEffect(() => { document.title = "Todos · desk"; }, []);
+  useEffect(() => {
+    const timer = setInterval(() => tick((n) => n + 1), 30_000);
+    return () => clearInterval(timer);
+  }, []);
   const groups = todos.groups(), done = todos.doneList();
-
-  function tick(t: Todo) {
-    if (t.done !== null) { todos.setDone(t.id, false); return; }
-    if (settling.includes(t.id)) return;
-    setSettling((now) => [...now, t.id]);
-    setTimeout(() => {
-      todos.setDone(t.id, true);
-      setSettling((now) => now.filter((id) => id !== t.id));
-      toast("Todo done", { label: "Undo", run: () => todos.setDone(t.id, false) });
-    }, SETTLE);
-  }
 
   return (
     <>
@@ -85,7 +114,7 @@ export const TodosPage = observer(function TodosPage() {
               <Fragment key={g.key}>
                 <GroupHead value={g.key} folded={folded} toggle={(all, el) => toggle(g.key, all, el)}
                   icon={g.key === "home" ? <span {...stylex.props(s.headIcon)}>{GLYPH.home}</span> : null} label={g.label} count={g.todos.length} />
-                <TreeList folded={folded}>{g.todos.map((t) => <TodoRow key={t.id} t={t} settling={settling.includes(t.id)} tick={tick} />)}</TreeList>
+                <TreeList folded={folded}>{g.todos.map((t) => <TodoRow key={t.id} t={t} />)}</TreeList>
               </Fragment>
             );
           })}
@@ -93,7 +122,7 @@ export const TodosPage = observer(function TodosPage() {
           {done.length > 0 && (
             <>
               <GroupHead value="done" folded={!doneOpen} toggle={() => setDoneOpen(!doneOpen)} icon={<span {...stylex.props(s.headIcon)}>{GLYPH.check}</span>} label="Done" count={done.length} />
-              <TreeList folded={!doneOpen}>{done.map((t) => <TodoRow key={t.id} t={t} settling={false} tick={tick} />)}</TreeList>
+              <TreeList folded={!doneOpen}>{done.map((t) => <TodoRow key={t.id} t={t} />)}</TreeList>
             </>
           )}
         </Page>
@@ -120,6 +149,7 @@ const s = stylex.create({
     transitionDuration: motion["--duration-move"],
   },
   settling: { opacity: 0.45 },
+  focus: { backgroundColor: color["--row-hover"] },
   main: { flexGrow: 1, flexShrink: 1, flexBasis: { default: 0, [media.phone]: "calc(100% - 30px)" }, minWidth: 0, display: "flex", flexDirection: "column", gap: space["--space-2"] },
   title: {
     overflow: "hidden", textOverflow: "ellipsis",

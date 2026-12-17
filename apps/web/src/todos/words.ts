@@ -1,14 +1,14 @@
-import { dayText } from "../lib/periods";
 
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const two = (n: number) => String(n).padStart(2, "0");
+const dayText = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 
 const HOME = /\b(?:when i(?: get|'m| am)? home|at home)\b/i;
 const TIME = /\b(?:at\s+)?(?:(\d{1,2})(?::(\d{2}))?\s?(am|pm)|([01]?\d|2[0-3]):([0-5]\d))\b/i;
 const WORD = /\b(today|tonight|tomorrow|tmrw)\b/i;
-const WEEKDAY = /\b(?:next\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\b/i;
+const WEEKDAY = /\b(?:next\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b|\b(?:on|by|next|this)\s+(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\b/i;
 const IN = /\bin\s+(\d+)\s?(d|days?|w|weeks?)\b/i;
 const SLASH = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/;
 const MONTH_FIRST = new RegExp(`\\b(${MONTHS.join("|")})[a-z]*\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b`, "i");
@@ -48,7 +48,7 @@ function dayOf(text: string, now: Date): { date: Date; at: Span; time?: string }
   }
   if ((m = IN.exec(text))) return { date: plus(Number(m[1]) * (m[2][0].toLowerCase() === "w" ? 7 : 1)), at: span(m) };
   if ((m = WEEKDAY.exec(text))) {
-    const name = m[1].toLowerCase(), want = WEEKDAYS.findIndex((d) => d.startsWith(name.slice(0, 3)));
+    const name = (m[1] ?? m[2]).toLowerCase(), want = WEEKDAYS.findIndex((d) => d.startsWith(name.slice(0, 3)));
     return { date: plus(((want - today.getDay() + 6) % 7) + 1), at: span(m) };
   }
   const fixed = (month: number, day: number, year?: number) => {
