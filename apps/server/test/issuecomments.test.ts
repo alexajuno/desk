@@ -53,7 +53,7 @@ test("@claude in any case sends the message, and later comments before it are qu
   const i = await make();
   const a = await ic.start(i.slug, "first thought", chatted);
   const b = await ic.reply(a.thread.id, "ask @Claude to look", chatted);
-  assert.match(b.message!, new RegExp(`^Reply on DESK-${i.num}, thread ${a.thread.id}\n> You: first thought\n\nask @Claude to look\n\nAnswer it there: curl -s "http://127.0.0.1:\\d+/api/issues/DESK-${i.num}/comments/${a.thread.id}" --json '\\{"body": "\\.\\.\\."\\}', with "resolve": true when it settles the thread$`));
+  assert.match(b.message!, new RegExp(`^Reply on DESK-${i.num}, thread ${a.thread.id}\n> The user: first thought\n\nask @Claude to look\n\nAnswer it there: curl -s "http://127.0.0.1:\\d+/api/issues/DESK-${i.num}/comments/${a.thread.id}" --json '\\{"body": "\\.\\.\\."\\}', with "resolve": true when it settles the thread$`));
   assert.equal(b.to, "sess");
 });
 
@@ -86,6 +86,18 @@ test("an issue with no chat gets one, started with the message and the issue's t
   assert.equal(got.to, "new-session");
   assert.equal(stubbed.started.length, 1);
   assert.match(stubbed.started[0], /^Comment on DESK-\d+, thread t-/);
+});
+
+test("a chat that could not start keeps the comment, says why, and the next ask quotes it", async () => {
+  const i = await make();
+  const broken = { ...open, open: async () => { throw new Error("the host is down"); } };
+  const got = await ic.start(i.slug, "@claude go", broken);
+  assert.equal(got.failed, "the host is down");
+  assert.equal(got.to, null);
+  assert.equal(got.thread.asked, null);
+  assert.deepEqual((await ic.list(i.slug))[0].comments.map((c) => c.body), ["@claude go"]);
+  const again = await ic.reply(got.thread.id, "@claude once more", chatted);
+  assert.match(again.message!, /> The user: @claude go/);
 });
 
 test("an answer comes under the comment, and one that only resolves is allowed", async () => {

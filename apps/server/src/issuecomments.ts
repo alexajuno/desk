@@ -32,10 +32,10 @@ export interface Comment {
 
 export interface Route {
   find: (slug: string) => string | null;
-  open: (i: Issue, message: string) => Promise<string | null>;
+  open: (i: Issue, message: string) => Promise<string>;
 }
 
-type Sent = { message: string | null; to: string | null };
+type Sent = { message: string | null; to: string | null; failed?: string };
 
 const LONG = 20_000;
 const newId = (head: string) => `${head}-${randomUUID().slice(0, 6)}`;
@@ -49,7 +49,13 @@ const isDir = (path: string) => existsSync(path) && statSync(path).isDirectory()
 export const chatRoute: Route = {
   find: (slug) => chats.ofIssue(slug)?.session ?? null,
   open: async (i, message) => {
-    if (!i.folder || !isDir(agents.workdir(i))) return null;
+    if (!isDir(agents.workdir(i))) throw new Error(`the issue's folder, ${i.folder}, is gone`);
+    for (let going; (going = chats.startingOn(i.slug)); ) await going;
+    const session = chats.sessionOfIssue(i.slug);
+    if (session) {
+      await agents.tell(session, message);
+      return session;
+    }
     return (await chats.onIssue(i, `${message}\n\n${agents.issueText(i)}`)).session;
   },
 };
@@ -95,7 +101,7 @@ export async function list(slug: string): Promise<(Thread & { comments: Comment[
   return threads.map((t) => ({ ...t, comments: all.filter((c) => c.thread === t.id) }));
 }
 
-const quoted = (c: Comment) => `${c.author === "you" ? "You" : "Claude"}: ${c.body}`.split("\n").map((l) => `> ${l}`).join("\n");
+const quoted = (c: Comment) => `${c.author === "you" ? "The user" : "Claude"}: ${c.body}`.split("\n").map((l) => `> ${l}`).join("\n");
 
 const HOW = (id: string, thread: string) =>
   `Answer it there: curl -s "http://127.0.0.1:${PORT}/api/issues/${id}/comments/${thread}" --json '{"body": "..."}', with "resolve": true when it settles the thread`;
@@ -105,11 +111,16 @@ function message(head: string, id: string, t: Thread, earlier: Comment[], text: 
   return `${head} on ${id}, thread ${t.id}\n${before}${text}\n\n${HOW(id, t.id)}`;
 }
 
-async function deliver(slug: string, sent: string | null, route: Route): Promise<Sent> {
-  if (!sent) return { message: null, to: null };
+async function deliver(slug: string, t: Thread, at: number, sent: string | null, route: Route): Promise<Sent & { thread: Thread }> {
+  if (!sent) return { thread: t, message: null, to: null };
   const session = route.find(slug);
-  if (session) return { message: sent, to: session };
-  return { message: null, to: await route.open(await store.load(slug), sent) };
+  if (session) return { thread: t, message: sent, to: session };
+  try {
+    return { thread: t, message: null, to: await route.open(await store.load(slug), sent) };
+  } catch (error) {
+    if (t.asked === at) await db.write((tx) => tx.query("update issue_threads set asked = null where id = $1", [t.id]));
+    return { thread: t.asked === at ? { ...t, asked: null } : t, message: null, to: null, failed: (error as Error).message };
+  }
 }
 
 export async function start(slug: string, body: unknown, route: Route = chatRoute): Promise<{ thread: Thread; comment: Comment } & Sent> {
@@ -123,7 +134,7 @@ export async function start(slug: string, body: unknown, route: Route = chatRout
       "insert into issue_comments (id, thread, author, body, at) values ($1, $2, 'you', $3, $4) returning *", [newId("c"), t.id, text, at])).rows[0]);
     return { thread: t, comment: c, sent: asked ? message("Comment", `DESK-${issue}`, t, [], text) : null };
   });
-  return { thread: made.thread, comment: made.comment, ...(await deliver(slug, made.sent, route)) };
+  return { comment: made.comment, ...(await deliver(slug, made.thread, at, made.sent, route)) };
 }
 
 export async function reply(id: string, body: unknown, route: Route = chatRoute): Promise<{ thread: Thread; comment: Comment } & Sent> {
@@ -138,7 +149,7 @@ export async function reply(id: string, body: unknown, route: Route = chatRoute)
       "update issue_threads set resolved = null, resolved_by = null, asked = $2 where id = $1 returning *", [id, goes ? was.asked ?? at : was.asked])).rows[0]);
     return { thread: t, comment: c, slug: await slugFor(t.issue, tx), sent: goes ? message("Reply", `DESK-${t.issue}`, t, earlier, text) : null };
   });
-  return { thread: made.thread, comment: made.comment, ...(await deliver(made.slug, made.sent, route)) };
+  return { comment: made.comment, ...(await deliver(made.slug, made.thread, at, made.sent, route)) };
 }
 
 export async function resolve(id: string, on: boolean, by: Author = "you"): Promise<Thread> {

@@ -16,8 +16,6 @@
 //     GET    /api/sessions/<id>/comments        the threads on its diff lines, each with its comments (comments.ts)
 //     POST   /api/sessions/<id>/comments/<thread>   the session's answer on a thread: body, and resolve with fixed_in once
 //                                                  a commit fixed it
-//     GET    /api/issues/<slug>/comments   the issue's comment threads, each with its comments (issuecomments.ts)
-//     POST   /api/issues/<slug>/comments/<thread>   the answer on a thread: body, and resolve once it settles the thread
 //     POST   /api/issues/<slug>/chat    hand work on to its chat: message, from, and model for a chat this call starts
 //     POST   /api/issues/<slug>/start   start its own session in the background
 //     POST   /api/issues/<slug>/test    a test desk for its branch, {"branch": ...}: its address, or its place in line
@@ -436,10 +434,6 @@ export function routes(app: FastifyInstance) {
   // working it itself ("each guy handles one thing and communicate and tell the others to handle the rest", the user,
   // 29 Oct). The issue's chat takes the message at once, or after its turn; an issue with no chat gets one, in its
   // folder, In progress. from is the chat handing it on, whose conversation the message points to.
-  app.get("/api/issues/:slug/comments", async (req: Req) => ({ threads: await issuecomments.list(req.params.slug) }));
-  app.post("/api/issues/:slug/comments/:thread", async (req: FastifyRequest<{ Params: { slug: string; thread: string } }>) =>
-    issuecomments.answer(req.params.slug, req.params.thread, (req.body ?? {}) as Record<string, unknown>));
-
   app.post("/api/issues/:slug/chat", async (req: Req) => {
     const slug = req.params.slug, i = await loadIssue(slug);
     const body = (req.body ?? {}) as Record<string, unknown>, message = str(body.message).trim(), from = str(body.from);
@@ -465,6 +459,10 @@ export function routes(app: FastifyInstance) {
     }
     return { chat: handed.chat.id, session: handed.chat.session, started: handed.started, url: `/issue/${slug}` };
   });
+
+  app.get("/api/issues/:slug/comments", async (req: Req) => ({ threads: await issuecomments.list(req.params.slug) }));
+  app.post("/api/issues/:slug/comments/:thread", async (req: FastifyRequest<{ Params: { slug: string; thread: string } }>) =>
+    issuecomments.answer(req.params.slug, req.params.thread, (req.body ?? {}) as Record<string, unknown>));
 
   const moved = (slug: string) => {
     throw new HttpError(410, `A test desk is a session's since 12 Dec, from the folder it works in: curl -s -X POST http://127.0.0.1:${PORT}/api/sessions/$CLAUDE_CODE_SESSION_ID/test --json '{"folder": "<the folder you work in>"}', and DELETE the same address to give it back (${slug}).`);
