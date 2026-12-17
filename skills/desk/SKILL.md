@@ -6,13 +6,13 @@ description: Files, finds, updates and starts issues in desk, the user's own wor
 
 # desk
 
-desk is the user's workspace at http://127.0.0.1:8790, and it adds metadata around Claude Code's sessions ("so the idea of desk is adding metadata around claude's sessions", the user, 3 Dec): the chat holds the conversation, the plan and the report, and its issue holds what the work is and where it stands. desk keeps the issues in its database. Each issue has one document, its body, in Markdown, mostly empty. The issue's folder holds only its files, such as screenshots. Each issue has an ID, `DESK-<n>`, that never changes, and a slug that follows its title. The user sees it at `http://127.0.0.1:8790/issue/DESK-<n>`, and every call below takes the ID wherever it shows `<slug>`. `DESK-<n>` written in an issue's body or a chat message links that issue, so refer to another issue by its ID.
+desk is the user's workspace at http://127.0.0.1:8790, and it adds metadata around Claude Code's sessions ("so the idea of desk is adding metadata around claude's sessions", the user, 3 Dec): the chat holds the conversation, the plan and the report, and its issue holds what the work is and where it stands. desk keeps the issues in its database. Each issue has one document, its body, in Markdown: the few lines of description its page shows under the title. The issue's folder holds only its files, such as screenshots. Each issue has an ID, `DESK-<n>`, that never changes, and a slug that follows its title. The user sees it at `http://127.0.0.1:8790/issue/DESK-<n>`, and every call below takes the ID wherever it shows `<slug>`. `DESK-<n>` written in an issue's body or a chat message links that issue, so refer to another issue by its ID.
 
 ## A chat on an issue
 
 A chat works on an issue when it started on one, whose title and link open its first message, or when the user asks for one. Any other chat is plain Claude: file no issue for its work, and don't offer one ("starting a session means claude is just bare. desk issue will be triggered by mentioning desk. or i'll type desk skill directly", the user, 11 Dec).
 
-When the user types `/desk` alone, or asks for this chat's work to be an issue, file one for the chat: with its chat id, `"state": "running"`, a title naming the problem, its `folder` and its `project` label, and no body (the attach call below); a 409 means it has one already. Only a chat desk runs can take one (its `$CLAUDE_CODE_ENTRYPOINT` is `sdk-ts`); from a terminal, file the issue without the chat id.
+When the user types `/desk` alone, or asks for this chat's work to be an issue, file one for the chat: with its chat id, `"state": "running"`, a title naming the problem, its `folder` and its `project` label, and its description, the `body` below (the attach call below); a 409 means it has one already. Only a chat desk runs can take one (its `$CLAUDE_CODE_ENTRYPOINT` is `sdk-ts`); from a terminal, file the issue without the chat id.
 
 Then keep the issue's metadata true as the work goes: a new title when the problem turns out to be another, `waiting_on` with `"state": "waiting"` when it waits outside desk, `lands` with the last report, `landed` once it landed by other means. Work of more than about ten tool calls goes to teammates: read [teammates.md](teammates.md) before starting it.
 
@@ -25,7 +25,7 @@ Every call is one line, `curl -s "<url>"`, with the URL in double quotes. A body
 An issue's fields:
 
 - `title`: a new one gives the issue a new slug, made from it as a new issue's is, which the reply holds; the old slug stops working, while its ID stays
-- `body`: the issue's document, in Markdown. Leave it empty: the issue's chat is its record, its plan and its report included, and no one reads them twice ("we stop creating separate cards or info ... nobody reads that", the user, 3 Dec). The one exception is work parked from another chat, whose own chat will start later on the title and body alone: give it the user's ask in their words, quoted and dated, in a line or two, with no headings
+- `body`: the issue's description, in Markdown. Write it when you file the issue, in two or three lines with no headings: what the problem is, then `Done means:` and what will be true once it is solved. Take it from what the user said, in plain words for someone who has not read the chat, and ask nothing only to fill it in. The plan, the progress and the report stay in the issue's chat, since no one reads them twice ("we stop creating separate cards or info ... nobody reads that", the user, 3 Dec), so change the description only when the problem turns out to be another. From 3 to 17 Dec agents left it empty, until the user found that "the issue has no default description" (DESK-1490). Work parked from another chat, whose own chat will start later on the title and body alone, also gets the user's ask in their words, quoted and dated
 - `priority`: urgent, high, medium, low or none
 - `state`: backlog (parked work), running (shown as In progress), waiting (on someone or something outside desk, such as QA or CI; a chat's next turn moves it back to In progress), landing (only the user's Approve sets it), done or dropped
 - `waiting_on`: for a waiting issue, who or what it waits on, such as `QA on #570`, sent with `"state": "waiting"` or on its own after; desk notes since when, and drops both when the issue leaves waiting
@@ -58,7 +58,7 @@ curl -s "http://127.0.0.1:8790/api/issues" --json '{"title": "Fix the login redi
 Attach this chat to an issue by filing it with `"chat"`, the chat's id, `$CLAUDE_CODE_SESSION_ID`. With no `state`, the issue waits in the backlog and the chat stays where it runs. desk moves the chat into the issue's folder once its turn ends. A chat with an open issue of its own cannot file another with its id (409).
 
 ```bash
-curl -s "http://127.0.0.1:8790/api/issues" --json '{"title": "Fix the login redirect", "state": "running", "folder": "~/projects/site", "chat": "'"$CLAUDE_CODE_SESSION_ID"'"}'
+curl -s "http://127.0.0.1:8790/api/issues" --json '{"title": "Fix the login redirect", "state": "running", "folder": "~/projects/site", "body": "After signing in, people land on / instead of the page they came from.\n\nDone means: they land back on that page.", "chat": "'"$CLAUDE_CODE_SESSION_ID"'"}'
 ```
 
 Set fields, sending only the ones that change; null clears a parent or a folder:
@@ -84,6 +84,18 @@ Start an issue's own chat, as Start on its page does, on the issue's title, link
 ```bash
 curl -s "http://127.0.0.1:8790/api/issues/<slug>/start" --json '{}'
 ```
+
+## Comments on an issue
+
+The user writes comments on an issue's page, in threads under Activity, as on Linear. One that says `@claude`, and every reply after it in that thread, reaches the issue's chat as a message, "Comment on DESK-<n>, thread t-…". Answer in the thread, with the call the message gives, since that is where the user reads it, and say in the chat only what the thread does not. Add `"resolve": true` when the answer settles it.
+
+A comment with no `@claude` is a note, which no chat is told of. Read an issue's threads when you start work on it:
+
+```bash
+curl -s "http://127.0.0.1:8790/api/issues/<slug>/comments"
+```
+
+The page's activity is desk's own record of what changed on the issue and who changed it, so write no comment or line of your own to say so.
 
 ## An issue's changes
 
