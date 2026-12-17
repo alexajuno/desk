@@ -3,6 +3,7 @@
 // Dates come formatted as the old pages formatted them.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
+import * as activity from "./activity.ts";
 import * as agents from "./agents.ts";
 import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
@@ -472,13 +473,16 @@ export async function issuePageJson(all: Map<string, Issue>, slug: string) {
   const split = (text: string) => (splitResult(text) ?? [text, ""]).map((part) => toHtml(part, `/issue/${slug}/f/`));
   const card = result && splitResult(result) ? split(result) : null;
   const plan = store.section(i, "Plan");
+  const files = artifacts(slug);
+  await activity.noteFiles(i.num!, files.map((f) => ({ name: f.name, at: f.born / 1000 })));
+  const events = await activity.pageEvents(i);
   await drawAll(diagramsOf(i)); // first, with desk free meanwhile, so that drawing them below waits on none
   return {
     issue: issueJson(i), body: i.body.trim(), body_html: toHtml(i.body, `/issue/${slug}/f/`), result_html: result && toHtml(result, `/issue/${slug}/f/`),
     trail: trail.map((t) => ({ slug: t.slug, title: t.title })),
     kids: treeJson(kidsOf(slug), kidsOf),
     progress: [direct.filter((k) => k.state === "done").length, direct.filter((k) => k.state !== "dropped").length],
-    screens: store.screens(slug), artifacts: artifacts(slug),
+    screens: store.screens(slug), artifacts: files.map(({ born: _born, ...f }) => f), events,
     plan, plan_card: plan ? split(plan) : null, result, card, reviewing,
     context_html: toHtml(store.section(i, "Context"), `/issue/${slug}/f/`), // the chat's first message, folded
     session_kind: session.kind ?? null, live: talkOf(i),
@@ -491,7 +495,7 @@ function artifacts(slug: string) {
   return store.files(slug).flatMap((name) => {
     const editor = customeditors.editorFor(name);
     const stat = editor && statSync(join(store.folder(slug), name), { throwIfNoEntry: false });
-    return stat ? [{ name, editor: editor.viewType, mtime: Math.round(stat.mtimeMs) }] : [];
+    return stat ? [{ name, editor: editor.viewType, mtime: Math.round(stat.mtimeMs), born: Math.round(stat.birthtimeMs) }] : [];
   });
 }
 

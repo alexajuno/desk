@@ -9,6 +9,7 @@
 import { existsSync, mkdirSync, opendirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import * as activity from "./activity.ts";
 import { ISSUES_DIR, KEY, PROJECTS_DIR, TEAMS_DIR } from "./config.ts";
 import * as db from "./db.ts";
 import { sql, type Db } from "./db.ts";
@@ -267,7 +268,8 @@ async function upsert(tx: Db, i: Issue) {
   );
 }
 
-async function put(tx: Db, i: Issue) {
+async function put(tx: Db, i: Issue, before?: Issue | null) {
+  before ??= (await tx.query<Issue>("select * from issues where slug = $1", [i.slug])).rows[0] ?? null;
   // The wait's note belongs to the wait: one that ends drops it, so a later wait starts afresh. So do Landing's, and Done's word on where the work landed, which a parent waiting on its sub-issues keeps (landedState).
   if (i.state !== "waiting") i.waiting_on = i.waiting_since = null;
   else if (!i.waiting_since) i.waiting_since = now();
@@ -278,6 +280,7 @@ async function put(tx: Db, i: Issue) {
   i.body = i.body.trim();
   i.updated = String(Date.now() / 1000);
   await upsert(tx, i);
+  await activity.record(tx, before, i);
 }
 
 // Linear's two Workflow automations (linear.app/docs/parent-and-sub-issues#status-automation), each a toggle in
@@ -314,9 +317,9 @@ async function autoClose(tx: Db, i: Issue, was: string | undefined): Promise<str
 // Write the issue, then close what its new state closes by the automations; returns those slugs. Inside a write, for one
 // that saves more with it (chats.ts, bind).
 export async function saveIn(tx: Db, i: Issue): Promise<string[]> {
-  const had = (await tx.query<{ state: string; title: string }>("select state, title from issues where slug = $1", [i.slug])).rows[0];
+  const had = (await tx.query<Issue>("select * from issues where slug = $1", [i.slug])).rows[0];
   const moved = had && had.title !== i.title && (await follow(tx, i));
-  await put(tx, i);
+  await put(tx, i, had ?? null);
   const closed = await autoClose(tx, i, had?.state);
   if (had && !CLOSED.has(had.state) && CLOSED.has(i.state)) {
     for (const told of closing) told([i.slug, ...closed]);
@@ -459,8 +462,9 @@ export function renameAll(): Promise<number> {
     let moved = 0;
     for (const { slug } of (await tx.query<{ slug: string }>('select slug from issues order by created, slug')).rows) {
       const i = await load(slug, tx); // as it is now: an earlier rename may have changed its parent or its links
+      const was = { ...i };
       if (!(await follow(tx, i))) continue;
-      await put(tx, i);
+      await put(tx, i, was);
       moved++;
     }
     await tx.query("insert into meta values ('slugs cut', $1)", [new Date().toISOString()]);

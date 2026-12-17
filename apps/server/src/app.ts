@@ -26,7 +26,9 @@ import * as pins from "./pins.ts";
 import * as push from "./push.ts";
 import * as runner from "./runner.ts";
 import * as changes from "./changes.ts";
+import * as activity from "./activity.ts";
 import * as comments from "./comments.ts";
+import * as issuecomments from "./issuecomments.ts";
 import * as extensions from "./extensions.ts";
 import * as registry from "./registry.ts";
 import * as hosted from "./hosted.ts";
@@ -259,6 +261,8 @@ export async function create(): Promise<FastifyInstance> {
     const params = req.params as Record<string, string> | undefined;
     if (params?.slug && store.isId(params.slug)) params.slug = await store.slugOf(params.slug);
   });
+  app.addHook("onRequest", (req, _reply, done) =>
+    activity.within(req.url.startsWith("/api/host") ? "desk" : fromPage(req) || !req.url.startsWith("/api/") ? "you" : "claude", done));
   await app.register(websocket);
 
   // A JSON body may be empty, as curl -X POST with no data sends it.
@@ -339,6 +343,11 @@ export async function create(): Promise<FastifyInstance> {
   app.delete("/api/page/comments/:id", async (req: Req) => { page(req, "drops a comment"); await comments.drop(req.params.id); return { ok: true }; });
   app.post("/api/page/threads/:id/reply", async (req: Req) => { page(req, "replies on a thread"); return comments.yours(req.params.id, body(req).body); });
   app.post("/api/page/threads/:id/resolve", async (req: Req) => { page(req, "resolves a thread"); return comments.resolve(req.params.id, body(req).on !== false); });
+  app.post("/api/page/issues/:slug/comments", async (req: Req) => { page(req, "comments on an issue"); return issuecomments.start(req.params.slug, body(req).body); });
+  app.post("/api/page/issue-threads/:id/reply", async (req: Req) => { page(req, "replies on an issue's thread"); return issuecomments.reply(req.params.id, body(req).body); });
+  app.post("/api/page/issue-threads/:id/resolve", async (req: Req) => { page(req, "resolves an issue's thread"); return issuecomments.resolve(req.params.id, body(req).on !== false); });
+  app.patch("/api/page/issue-comments/:id", async (req: Req) => { page(req, "edits an issue's comment"); return issuecomments.edit(req.params.id, body(req).body); });
+  app.delete("/api/page/issue-comments/:id", async (req: Req) => { page(req, "deletes an issue's comment"); await issuecomments.drop(req.params.id); return { ok: true }; });
   app.get("/api/page/session/:id/changes/file", async (req: Req) => pages.changedFilePage(req.params.id, req.query.change ?? "", req.query.blob ?? ""));
   app.get("/api/page/issues", async (req) => pages.issuesPage(rawQuery(req)));
   app.get("/api/page/agent/:name", async (req: Req) => pages.agentPage(req.params.name));
