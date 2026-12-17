@@ -42,6 +42,8 @@ const HELD: Record<string, { key: string; hidden: string[]; live?: string }> = {
   inbox: { key: "id", hidden: [] },
   diff_threads: { key: "id", hidden: [] },
   diff_comments: { key: "id", hidden: [] },
+  issue_threads: { key: "id", hidden: [] },
+  issue_comments: { key: "id", hidden: [] },
 };
 
 // A column declared json holds JSON text, given back parsed; one declared boolean holds 1 or 0, given back as true or
@@ -302,6 +304,35 @@ create table if not exists diff_comments ( -- each comment on a thread, the user
   review text -- the review it went in, one id for all of a Submit review
 );
 create index if not exists diff_comments_thread on diff_comments (thread);
+create table if not exists issue_threads (
+  id text primary key,
+  issue integer not null,
+  created double precision not null,
+  asked double precision,
+  resolved double precision,
+  resolved_by text
+);
+create index if not exists issue_threads_issue on issue_threads (issue);
+create table if not exists issue_comments (
+  id text primary key,
+  thread text not null,
+  author text not null,
+  body text not null,
+  at double precision not null,
+  edited double precision
+);
+create index if not exists issue_comments_thread on issue_comments (thread);
+create table if not exists issue_events (
+  id integer primary key autoincrement,
+  issue integer not null,
+  at double precision not null,
+  who text,
+  kind text not null,
+  was text,
+  now text
+);
+create index if not exists issue_events_issue on issue_events (issue, kind, at);
+create unique index if not exists issue_events_file on issue_events (issue, now) where kind = 'file';
 create table if not exists inbox ( -- the Inbox's rows (inbox.ts): what each session last did for you, and each issue to settle
   id text primary key, -- the session's id, or a row's own key
   slug text not null, -- what the row opens: the issue's slug, or the id of a chat with no issue
