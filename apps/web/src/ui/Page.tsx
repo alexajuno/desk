@@ -1,6 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode, Ref } from "react";
 import { Go } from "../app/nav";
+import { openSearch } from "../search/SearchBox";
+import { IconButton } from "./IconButton";
+import { GLYPH } from "./icons";
+import { media } from "./media.stylex";
 import { join, sx } from "./sx";
 import { color, part, size, space, type } from "./tokens.stylex";
 
@@ -11,7 +15,10 @@ export function Bar({ crumb, tools, children, split }: { crumb?: ReactNode; tool
     <header {...sx("bar", s.bar, split && s.split)}>
       {crumb}
       {children}
-      <span {...stylex.props(s.right)}>{tools}</span>
+      <span {...stylex.props(s.right)}>
+        {tools}
+        <IconButton label="Search or run a command" icon={GLYPH.search} onMouseDown={(e) => e.preventDefault()} onClick={() => openSearch()} xstyle={s.find} />
+      </span>
     </header>
   );
 }
@@ -87,6 +94,7 @@ const s = stylex.create({
       backgroundColor: color["--border-1"],
     },
   },
+  find: { display: { default: "none", [media.phone]: "inline-grid" } },
   right: { marginLeft: "auto", display: "flex", gap: space["--space-8"], alignItems: "center" },
   title: {
     fontFamily: type["--font-title"],
