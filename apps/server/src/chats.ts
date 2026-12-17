@@ -264,6 +264,8 @@ export function onIssue(i: Issue, message: string, more: Partial<Chat> = {}, pic
   return start;
 }
 
+export const startingOn = (slug: string): Promise<unknown> | undefined => starting.get(slug)?.catch(() => null);
+
 async function startOnIssue(i: Issue, message: string, more: Partial<Chat>, pick: models.Pick): Promise<Chat> {
   const folder = resolve(agents.workdir(i));
   const chat: Chat = { id: newId(), kind: "panel", title: i.title, created: now(), session: randomUUID(), issue: i.slug, folder, cwd: folder, ...more };
