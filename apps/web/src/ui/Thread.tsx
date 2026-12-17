@@ -1,11 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
-import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { cloneElement, useEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { enterSends } from "../lib/keys";
 import { Button } from "./Button";
 import { GLYPH, MORE_ICON } from "./icons";
 import { IconButton } from "./IconButton";
 import { media } from "./media.stylex";
 import { ReplyField } from "./ReplyField";
+import { cls, join } from "./sx";
 import { color, radius, space, type } from "./tokens.stylex";
 
 const rise = stylex.keyframes({ from: { opacity: 0, transform: "translateY(4px)" } });
@@ -20,6 +21,15 @@ export function ThreadCard({ rises, white, xstyle, children, ...rest }: { rises?
 
 export function CommentTools({ kept, children }: { kept?: boolean; children: ReactNode }) {
   return <span {...stylex.props(s.tools, kept && s.kept)}>{children}</span>;
+}
+
+export function CommentSettled({ children }: { children: ReactNode }) {
+  return (
+    <span {...stylex.props(s.settled)}>
+      {cloneElement(GLYPH.check as ReactElement<{ className?: string }>, { className: join("glyph", cls(s.tick)) })}
+      {children}
+    </span>
+  );
 }
 
 export function ResolveButton({ resolved, onClick }: { resolved: boolean; onClick: () => void }) {
@@ -120,6 +130,8 @@ const s = stylex.create({
     },
   },
   kept: { opacity: 1 },
+  settled: { display: "inline-flex", alignItems: "center", whiteSpace: "nowrap", gap: space["--space-4"], fontWeight: type["--weight-regular"], color: color["--text-3"] },
+  tick: { width: 12, height: 12, color: color["--accent"] },
   edit: { display: "flex", flexDirection: "column", gap: space["--space-8"], marginTop: space["--space-4"] },
   editText: {
     display: "block",

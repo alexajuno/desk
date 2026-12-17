@@ -5,7 +5,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
-import { cloneElement, useContext, useEffect, useRef, useState, type ReactElement } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { postJson, reason } from "../api/http";
 import { issues, type DiffComment, type DiffThread } from "../store/issues";
 import { GLYPH } from "../ui/icons";
@@ -14,12 +14,11 @@ import { live } from "./live";
 import { Answerer, answeringOf, type Answering } from "./answering";
 import { Words } from "./Words";
 import { Button } from "../ui/Button";
-import { Comment, CommentWhen, CommentWho, commentText, ThreadCard, ThreadFoot as ThreadFootUi } from "../ui/Thread";
+import { Comment, CommentSettled, CommentWhen, CommentWho, commentText, ThreadCard, ThreadFoot as ThreadFootUi } from "../ui/Thread";
 import { CountPill } from "../ui/CountPill";
 import { IconButton } from "../ui/IconButton";
 import { LineButton } from "../ui/LineButton";
 import { Shimmer } from "../ui/Shimmer";
-import { cls, join } from "../ui/sx";
 import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
 import { WorkRing } from "../ui/WorkRing";
 
@@ -145,10 +144,7 @@ const CommentItem = observer(function CommentItem({ c, divided, outdated, after,
           <CommentWhen>{ago(c.at)}</CommentWhen>
           {pending && <span {...stylex.props(s.pending)}>Pending</span>}
           {resolved && (
-            <span {...stylex.props(s.settled)}>
-              {cloneElement(GLYPH.check as ReactElement<{ className?: string }>, { className: join("glyph", cls(s.tick)) })}
-              {resolved.fixed_in ? <>Fixed in <span {...stylex.props(s.sha)}>{resolved.fixed_in}</span></> : "Resolved"}
-            </span>
+            <CommentSettled>{resolved.fixed_in ? <>Fixed in <span {...stylex.props(s.sha)}>{resolved.fixed_in}</span></> : "Resolved"}</CommentSettled>
           )}
           {outdated && <span title="Its lines have changed since" {...stylex.props(s.pending)}>Outdated</span>}
           {pending && (
@@ -233,8 +229,6 @@ const ReviewBox = observer(function ReviewBox({ session, pending, close }: { ses
 
 const s = stylex.create({
   doing: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: type["--weight-regular"], color: color["--text-4"] },
-  settled: { display: "inline-flex", alignItems: "center", whiteSpace: "nowrap", gap: space["--space-4"], fontWeight: type["--weight-regular"], color: color["--text-3"] },
-  tick: { width: 12, height: 12, color: color["--accent"] },
   sha: { fontFamily: type["--mono"], fontSize: 11.5, fontWeight: 400 },
   loose: { fontFamily: type["--font"], fontSize: type["--font-size-sm"], fontWeight: type["--weight-regular"], lineHeight: "19px" },
   quote: {

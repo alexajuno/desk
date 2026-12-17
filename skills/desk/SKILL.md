@@ -87,7 +87,7 @@ curl -s "http://127.0.0.1:8790/api/issues/<slug>/start" --json '{}'
 
 ## Comments on an issue
 
-The user writes comments on an issue's page, in threads under Activity, as on Linear. One that says `@claude`, and every reply after it in that thread, reaches the issue's chat as a message, "Comment on DESK-<n>, thread t-…". Answer in the thread, with the call the message gives, since that is where the user reads it, and say in the chat only what the thread does not. Add `"resolve": true` when the answer settles it.
+The user writes comments on an issue's page, in threads under Activity, as on Linear. One that says `@claude`, and every reply after it in that thread, reaches the issue's chat as a message, "Comment on DESK-<n>, thread t-…". Answer in the thread, with the call the message gives, since that is where the user reads it, and say in the chat only what the thread does not. Add `"resolve": true` only once you did what the comment asks: resolving folds the thread away, so an answer the user has yet to read stays open, for them to resolve.
 
 A comment with no `@claude` is a note, which no chat is told of. Read an issue's threads when you start work on it:
 

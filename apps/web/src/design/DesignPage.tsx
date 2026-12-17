@@ -70,7 +70,7 @@ import { LineButton } from "../ui/LineButton";
 import { RailMark } from "../ui/RailMark";
 import { ReplyField } from "../ui/ReplyField";
 import { Mention } from "../ui/Mention";
-import { Comment, CommentEdit, CommentTools, CommentWhen, CommentWho, commentText, MoreButton, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
+import { Comment, CommentEdit, CommentSettled, CommentTools, CommentWhen, CommentWho, commentText, MoreButton, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
 import { Shimmer } from "../ui/Shimmer";
 import { StripPart } from "../ui/StripPart";
 import { WorkDot } from "../ui/WorkDot";
@@ -585,7 +585,7 @@ function ThreadShown() {
         <div {...stylex.props(commentText.text)}><Mention>@claude</Mention> keep the column's name</div>
       </Comment>
       <Comment by="claude" divided>
-        <CommentWho>Claude<CommentWhen>12:35</CommentWhen></CommentWho>
+        <CommentWho>Claude<CommentWhen>12:35</CommentWhen><CommentSettled>Resolved</CommentSettled></CommentWho>
         <div {...stylex.props(commentText.text)}>The Jira column keeps its name.</div>
       </Comment>
       <Comment by="you" divided>

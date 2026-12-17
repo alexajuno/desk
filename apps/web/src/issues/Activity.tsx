@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { observable, runInAction } from "mobx";
-import { Fragment, useContext, useState, type ReactNode } from "react";
+import { Fragment, useContext, useEffect, useState, type ReactNode } from "react";
 import { PRIORITY_NAMES, shortDate, STATE_NAMES, type Priority, type State } from "../lib/desk";
 import { issues, type IssueComment, type IssueEvent, type IssueThread } from "../store/issues";
 import { Answerer } from "../sessions/answering";
@@ -10,6 +10,7 @@ import { inMessage } from "../sessions/inMessage";
 import { sent, whole } from "../sessions/time";
 import { ask, AnswerItem, toSession } from "../sessions/Threads";
 import { answeringOf } from "../sessions/answering";
+import { showIssueThread } from "../sessions/ReviewCards";
 import { Words } from "../sessions/Words";
 import { confirm } from "../ui/confirm";
 import { toast } from "../ui/toast";
@@ -21,22 +22,25 @@ import { openMenu } from "../ui/menu";
 import { QuietButton } from "../ui/QuietButton";
 import { ReplyField } from "../ui/ReplyField";
 import { sx } from "../ui/sx";
-import { Comment, CommentEdit, CommentTools, CommentWhen, CommentWho, commentText, Face, MoreButton, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
+import { Comment, CommentEdit, CommentSettled, CommentTools, CommentWhen, CommentWho, commentText, Face, MoreButton, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
 import { color, space, type } from "../ui/tokens.stylex";
 import { hue } from "./labels";
 
 const MENTION = /(@claude\b)/i;
 const LONG = 600;
 const FRESH = 3;
+const STARTING = 60;
 const unfolded = observable.set<string>();
+const watched = new Set<string>();
 
 type Entry = { kind: "event"; at: number; event: IssueEvent } | { kind: "thread"; at: number; thread: IssueThread };
 
-type Sent = { message: string | null; to: string | null; failed?: string };
+type Sent = { thread: IssueThread; message: string | null; to: string | null; failed?: string };
 
 async function handOn(r: Sent) {
   if (r.failed) toast(`Saved, but Claude was not reached: ${r.failed}`);
-  else if (r.to) await toSession(r.to, r.message);
+  else if (r.to && r.message) await toSession(r.to, r.message);
+  else if (r.to) showIssueThread(r.to, r.thread.id);
 }
 
 const commentsOf = (thread: string): IssueComment[] =>
@@ -129,6 +133,7 @@ const Row = observer(function Row({ t, c, n, thread, edit, setEdit, fold }: {
       <CommentWho>
         {c.author === "claude" ? "Claude" : "You"}
         <CommentWhen><span title={whole(c.at * 1000)}>{sent(c.at * 1000)}</span>{c.edited != null && <span title={whole(c.edited * 1000)}> Edited</span>}</CommentWhen>
+        {t.resolved != null && t.resolved_by === "claude" && c === thread.at(-1) && <CommentSettled>Resolved</CommentSettled>}
         {n === 0 && (
           <CommentTools kept={menu}>
             {mine && edit !== c.id && <MoreButton onClick={more} />}
@@ -147,16 +152,19 @@ const Row = observer(function Row({ t, c, n, thread, edit, setEdit, fold }: {
 const Thread = observer(function Thread({ slug, t }: { slug: string; t: IssueThread }) {
   const open = unfolded.has(t.id);
   const unfold = () => runInAction(() => unfolded.add(t.id));
-  const fold = () => runInAction(() => unfolded.delete(t.id));
+  const fold = () => runInAction(() => { watched.delete(t.id); unfolded.delete(t.id); });
   const [text, setText] = useState("");
   const [edit, setEdit] = useState<string | null>(null);
   const context = useContext(Answerer);
   const own = useLive(context ? null : issues.sessionOf(slug), false);
   const comments = commentsOf(t.id);
-  const first = comments[0];
-  const answer = answeringOf(context ?? own, t, comments.at(-1));
+  const first = comments[0], last = comments.at(-1);
+  const starting = t.asked != null && t.resolved == null && last?.author === "you" && !issues.sessionOf(slug) && Date.now() / 1000 - last.at < STARTING;
+  const answer = answeringOf(context ?? own, t, last) ?? (starting ? { mood: "busy" as const, words: "Starting", body: "" } : null);
+  useEffect(() => { if (answer) watched.add(t.id); });
+  const landed = !answer && last?.author === "claude" && watched.has(t.id);
   if (!first) return null;
-  if (t.resolved != null && !open)
+  if (t.resolved != null && !open && !(landed && t.resolved_by === "claude"))
     return (
       <span data-thread={t.id}>
         <LineButton className="thread-resolved" onClick={unfold} icon={GLYPH.check} quote={first.body.replace(/`/g, "")}>Resolved by {t.resolved_by === "claude" ? "Claude" : "you"}</LineButton>
@@ -173,7 +181,7 @@ const Thread = observer(function Thread({ slug, t }: { slug: string; t: IssueThr
   return (
     <ThreadCard white rises={fresh(first.at)} data-thread={t.id}>
       {comments.map((c, n) => <Row key={c.id} t={t} c={c} n={n} thread={comments} edit={edit} setEdit={setEdit} fold={fold} />)}
-      {answer && <AnswerItem a={answer} after={comments.at(-1)!.id} />}
+      {answer && <AnswerItem a={answer} after={last!.id} />}
       <ThreadFoot value={text} onChange={setText} onSend={() => void reply()} placeholder="Reply…" />
     </ThreadCard>
   );

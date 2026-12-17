@@ -67,7 +67,7 @@ export function showIssueThread(session: string, thread: string) {
   dock.setTab(session, "issue");
   let tries = 0;
   const look = () => {
-    const row = document.querySelector<HTMLElement>(`.issue [data-thread="${thread}"]`);
+    const row = [...document.querySelectorAll<HTMLElement>(`.issue [data-thread="${thread}"]`)].find((e) => e.checkVisibility());
     if (row) { row.scrollIntoView({ block: "center" }); row.querySelector<HTMLElement>(".thread-resolved")?.click(); }
     else if (++tries < 40) setTimeout(look, 100);
   };

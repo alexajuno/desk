@@ -104,7 +104,7 @@ export async function list(slug: string): Promise<(Thread & { comments: Comment[
 const quoted = (c: Comment) => `${c.author === "you" ? "The user" : "Claude"}: ${c.body}`.split("\n").map((l) => `> ${l}`).join("\n");
 
 const HOW = (id: string, thread: string) =>
-  `Answer it there: curl -s "http://127.0.0.1:${PORT}/api/issues/${id}/comments/${thread}" --json '{"body": "..."}', with "resolve": true when it settles the thread`;
+  `Answer it there: curl -s "http://127.0.0.1:${PORT}/api/issues/${id}/comments/${thread}" --json '{"body": "..."}', with "resolve": true only once you did what it asks, never for an answer alone`;
 
 function message(head: string, id: string, t: Thread, earlier: Comment[], text: string): string {
   const before = earlier.length ? `${earlier.map(quoted).join("\n")}\n\n` : "";

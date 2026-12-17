@@ -53,7 +53,7 @@ test("@claude in any case sends the message, and later comments before it are qu
   const i = await make();
   const a = await ic.start(i.slug, "first thought", chatted);
   const b = await ic.reply(a.thread.id, "ask @Claude to look", chatted);
-  assert.match(b.message!, new RegExp(`^Reply on DESK-${i.num}, thread ${a.thread.id}\n> The user: first thought\n\nask @Claude to look\n\nAnswer it there: curl -s "http://127.0.0.1:\\d+/api/issues/DESK-${i.num}/comments/${a.thread.id}" --json '\\{"body": "\\.\\.\\."\\}', with "resolve": true when it settles the thread$`));
+  assert.match(b.message!, new RegExp(`^Reply on DESK-${i.num}, thread ${a.thread.id}\n> The user: first thought\n\nask @Claude to look\n\nAnswer it there: curl -s "http://127.0.0.1:\\d+/api/issues/DESK-${i.num}/comments/${a.thread.id}" --json '\\{"body": "\\.\\.\\."\\}', with "resolve": true only once you did what it asks, never for an answer alone$`));
   assert.equal(b.to, "sess");
 });
 
