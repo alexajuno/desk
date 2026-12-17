@@ -95,10 +95,11 @@ export function readTodo(text: string, now = new Date()): Read {
   return { title: title.replace(/\s+/g, " ").trim(), due, place: home ? "home" : null };
 }
 
-export function momentText(due: string | null, place: string | null, long = false, now = new Date()): string {
+export function momentText(due: string | null, place: string | null, long = false, now = new Date(), timeOnly = false): string {
   if (place) return long ? "When I get home" : "Home";
   if (!due) return "";
   const [day, time] = due.split("T");
+  if (timeOnly && time) return time;
   const d = new Date(`${day}T00:00`), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const diff = Math.round((d.getTime() - today.getTime()) / 86_400_000);
   const name = diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff > 1 && diff < 7 ? WEEKDAYS[d.getDay()].slice(0, 1).toUpperCase() + WEEKDAYS[d.getDay()].slice(1, 3)

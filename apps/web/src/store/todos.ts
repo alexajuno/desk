@@ -38,8 +38,9 @@ export function momentOf(t: Pick<Todo, "due" | "place" | "came">): number | null
   return new Date(t.due.includes("T") ? t.due : `${t.due}T09:00`).getTime() / 1000;
 }
 
-export type Group = "overdue" | "today" | "upcoming" | "home" | "none";
+export type Group = "now" | "overdue" | "today" | "upcoming" | "home" | "none";
 export const GROUPS: { key: Group; label: string }[] = [
+  { key: "now", label: "Now" },
   { key: "overdue", label: "Overdue" },
   { key: "today", label: "Today" },
   { key: "upcoming", label: "Upcoming" },
@@ -48,10 +49,12 @@ export const GROUPS: { key: Group; label: string }[] = [
 ];
 
 export function groupOf(t: Todo): Group {
-  if (t.place) return "home";
+  if (t.place) return t.came !== null ? "now" : "home";
   if (!t.due) return "none";
   const day = t.due.slice(0, 10), today = dayText(new Date());
-  return day < today ? "overdue" : day === today ? "today" : "upcoming";
+  if (day < today) return "overdue";
+  if (day > today) return "upcoming";
+  return momentOf(t)! <= nowSeconds() ? "now" : "today";
 }
 
 const byMoment = (a: Todo, b: Todo) => (momentOf(a) ?? Infinity) - (momentOf(b) ?? Infinity) || a.id - b.id;

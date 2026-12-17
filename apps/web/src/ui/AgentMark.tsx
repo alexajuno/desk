@@ -1,5 +1,4 @@
 import * as stylex from "@stylexjs/stylex";
-import { media } from "./media.stylex";
 import { color, radius, space, type } from "./tokens.stylex";
 
 export function AgentMark({ name, xstyle }: { name: string; xstyle?: stylex.StyleXStyles }) {
@@ -19,7 +18,6 @@ const s = stylex.create({
     fontFamily: type["--font"], fontSize: 10, fontWeight: type["--weight-medium"], lineHeight: "normal",
   },
   name: {
-    display: { default: null, [media.phone]: "none" },
     fontFamily: type["--font"], fontSize: type["--font-size-xs"], fontWeight: type["--weight-regular"], lineHeight: "normal", color: color["--text-3"],
   },
 });

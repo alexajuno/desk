@@ -28,11 +28,11 @@ export function pickDate(t: Todo, anchor: Element) {
 }
 
 export const Moment = observer(function Moment({ t, onClick }: { t: Todo; onClick?: (anchor: Element) => void }) {
-  const late = groupOf(t) === "overdue";
+  const group = groupOf(t), late = group === "overdue";
   return (
     <FieldChip title={t.place ? "When I get home" : "Due date"} onClick={(e) => onClick?.(e.currentTarget)}>
       <span {...stylex.props(s.glyph, late && s.late)}>{t.place ? GLYPH.home : GLYPH.calendar}</span>
-      <span {...stylex.props(late && s.late)}>{momentText(t.due, t.place)}</span>
+      <span {...stylex.props(late && s.late)}>{momentText(t.due, t.place, false, new Date(), group === "today" || group === "now")}</span>
     </FieldChip>
   );
 });
@@ -46,9 +46,11 @@ const TodoRow = observer(function TodoRow({ t, settling, tick }: { t: Todo; sett
         <span {...stylex.props(s.title, off && s.titleOff)}>{t.title}</span>
         {t.why && <span {...stylex.props(s.why)}>{t.why}</span>}
       </span>
-      {t.by && <AgentMark name={t.by} />}
-      {done ? <span {...stylex.props(s.when)}>{whenDone(t.done!)}</span>
-        : (t.due || t.place) && <Moment t={t} onClick={(anchor) => pickDate(t, anchor)} />}
+      <span {...stylex.props(s.trail)}>
+        {t.by && <AgentMark name={t.by} />}
+        {done ? <span {...stylex.props(s.when)}>{whenDone(t.done!)}</span>
+          : (t.due || t.place) && <Moment t={t} onClick={(anchor) => pickDate(t, anchor)} />}
+      </span>
     </li>
   );
 });
@@ -82,7 +84,7 @@ export const TodosPage = observer(function TodosPage() {
             return (
               <Fragment key={g.key}>
                 <GroupHead value={g.key} folded={folded} toggle={(all, el) => toggle(g.key, all, el)}
-                  icon={<span {...stylex.props(g.key === "overdue" && s.late)}>{g.key === "home" ? GLYPH.home : GLYPH.calendar}</span>} label={g.label} count={g.todos.length} />
+                  icon={g.key === "home" ? <span {...stylex.props(s.headIcon)}>{GLYPH.home}</span> : null} label={g.label} count={g.todos.length} />
                 <TreeList folded={folded}>{g.todos.map((t) => <TodoRow key={t.id} t={t} settling={settling.includes(t.id)} tick={tick} />)}</TreeList>
               </Fragment>
             );
@@ -90,7 +92,7 @@ export const TodosPage = observer(function TodosPage() {
           {!groups.length && <ListEmpty>Nothing to do.</ListEmpty>}
           {done.length > 0 && (
             <>
-              <GroupHead value="done" folded={!doneOpen} toggle={() => setDoneOpen(!doneOpen)} icon={GLYPH.check} label="Done" count={done.length} />
+              <GroupHead value="done" folded={!doneOpen} toggle={() => setDoneOpen(!doneOpen)} icon={<span {...stylex.props(s.headIcon)}>{GLYPH.check}</span>} label="Done" count={done.length} />
               <TreeList folded={!doneOpen}>{done.map((t) => <TodoRow key={t.id} t={t} settling={false} tick={tick} />)}</TreeList>
             </>
           )}
@@ -112,24 +114,33 @@ const s = stylex.create({
     paddingLeft: space["--space-24"],
     borderRadius: part["--row-radius"],
     backgroundColor: { default: null, ":hover": color["--row-hover"] },
+    flexWrap: { default: "nowrap", [media.phone]: "wrap" },
     opacity: 1,
     transitionProperty: "opacity",
     transitionDuration: motion["--duration-move"],
   },
   settling: { opacity: 0.45 },
-  main: { flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: space["--space-2"] },
+  main: { flexGrow: 1, flexShrink: 1, flexBasis: { default: 0, [media.phone]: "calc(100% - 30px)" }, minWidth: 0, display: "flex", flexDirection: "column", gap: space["--space-2"] },
   title: {
-    overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+    overflow: "hidden", textOverflow: "ellipsis",
+    whiteSpace: { default: "nowrap", [media.phone]: "normal" },
+    display: { default: null, [media.phone]: "-webkit-box" }, WebkitLineClamp: { default: null, [media.phone]: 2 }, WebkitBoxOrient: { default: null, [media.phone]: "vertical" },
     fontFamily: type["--font"], fontSize: type["--font-size-sm"], fontWeight: type["--weight-medium"], lineHeight: "normal", color: color["--text-1"],
   },
   titleOff: { color: color["--text-3"], textDecorationLine: "line-through" },
   why: {
-    overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+    overflow: "hidden", textOverflow: "ellipsis",
+    whiteSpace: { default: "nowrap", [media.phone]: "normal" },
+    display: { default: null, [media.phone]: "-webkit-box" }, WebkitLineClamp: { default: null, [media.phone]: 2 }, WebkitBoxOrient: { default: null, [media.phone]: "vertical" },
     fontFamily: type["--font"], fontSize: type["--font-size-xs"], fontWeight: type["--weight-regular"], lineHeight: "normal", color: color["--text-3"],
   },
+  trail: {
+    display: "flex", alignItems: "center", flex: "none", gap: space["--space-12"],
+    flexBasis: { default: "auto", [media.phone]: "100%" }, paddingLeft: { default: 0, [media.phone]: 30 }, boxSizing: "border-box",
+  },
+  headIcon: { display: "inline-flex", alignItems: "center" },
   when: {
     flex: "none", fontFamily: type["--font"], fontSize: type["--font-size-xs"], fontWeight: type["--weight-regular"], lineHeight: "normal", color: color["--text-3"],
-    display: { default: null, [media.phone]: "none" },
   },
   glyph: { display: "inline-flex", color: color["--text-3"] },
   late: { color: color["--danger"] },

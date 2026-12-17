@@ -14,6 +14,8 @@ import { CheckChip } from "../ui/CheckChip";
 import { FoldToggle, foldHead } from "../ui/FoldToggle";
 import { FilterField } from "../ui/FilterField";
 import { IconButton } from "../ui/IconButton";
+import { Tick as TodoTick } from "../ui/Tick";
+import { AgentMark } from "../ui/AgentMark";
 import { Toggle } from "../ui/Toggle";
 import { linkBar, LinkBarButton, LinkField } from "../ui/LinkBar";
 import { LiveDot, SessionDots } from "../ui/LiveDot";
@@ -182,6 +184,17 @@ export const DesignPage = observer(function DesignPage() {
                 <IconButton type="button" round={round} disabled label="Disabled" icon={GLYPH.trash} />
               </div>
             ))}
+          </Section>
+          <Section title="Tick">
+            <div {...stylex.props(s.row)}>
+              <Asset name="Tick"><TodoTick label="Mark as done" /></Asset>
+              <Asset name="Tick on"><TodoTick label="Mark as not done" on /></Asset>
+            </div>
+          </Section>
+          <Section title="AgentMark">
+            <div {...stylex.props(s.row)}>
+              <Asset name="AgentMark"><AgentMark name="keeper" /></Asset>
+            </div>
           </Section>
           <Section title="CodeBlock">
             <div {...stylex.props(s.row)}>
