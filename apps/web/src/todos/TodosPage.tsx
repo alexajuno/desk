@@ -144,6 +144,7 @@ const s = stylex.create({
     borderRadius: part["--row-radius"],
     backgroundColor: { default: null, ":hover": color["--row-hover"] },
     flexWrap: { default: "nowrap", [media.phone]: "wrap" },
+    rowGap: { default: 0, [media.phone]: space["--space-4"] },
     opacity: 1,
     transitionProperty: "opacity",
     transitionDuration: motion["--duration-move"],
