@@ -7,6 +7,7 @@ import { IssuePage } from "../issues/IssuePage";
 import { FilePage } from "../files/FilePage";
 import { InboxPage } from "../inbox/InboxPage";
 import { TodosPage } from "../todos/TodosPage";
+import { LifePage } from "../life/LifePage";
 import { ChatsPage } from "../lists/ChatsPage";
 import { ExtensionsPage } from "../extensions/ExtensionsPage";
 import { DesignPage } from "../design/DesignPage";
@@ -70,6 +71,8 @@ export const router = createBrowserRouter(
     { path: "/sessions", element: <Navigate to="/inbox" replace /> },
     { path: "/sessions/new", element: <NewSession /> },
     { path: "/sessions/:id", element: <SessionPage /> },
+    { path: "/life", element: <LifePage /> },
+    { path: "/life/:id", element: <LifePage /> },
     { path: "/extensions", element: <ExtensionsPage /> },
     { path: "/extensions/:id", element: <ExtensionsPage /> },
     { path: "/design", element: <DesignPage /> },

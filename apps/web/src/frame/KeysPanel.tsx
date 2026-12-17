@@ -6,6 +6,7 @@ import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState } from "react";
 import { fold } from "../lib/desk";
+import { life } from "../life/store";
 import { ui } from "../store/ui";
 import { IconButton } from "../ui/IconButton";
 import { PanelSearch } from "../ui/PanelSearch";
@@ -23,6 +24,7 @@ const GROUPS: [string, [string, string][]][] = [
   ["Chats", [["Move down or up", "J K or ↓ ↑"], ["Open the chat", "Enter"], ["Pin or unpin the chat", "P"], ["Rename the chat", "R"], ["Delete the chat", "Delete or Backspace"]]],
   ["Inbox", [["Mark as read or unread", "U"], ["Mark all as read", "Alt U"], ["Delete the notification", "Backspace"], ["Delete all read", "Shift Backspace"]]],
   ["Todos", [["Mark the todo in focus done, or open again", "S"], ["Change its moment", "Shift D"], ["Rename it", "R"], ["Delete it", "Delete"]]],
+  ["Life", [["Go to life", "G then L"], ["Can I buy this?", "B"], ["Log hours, on Life", "L"], ["Move down", "J or ↓"], ["Move up", "K or ↑"]]],
   ["Sessions", [["New session, from any page", "Ctrl ⇧ O"], ["Switch a new session between code and chat", "Shift Tab"], ["Open the sessions that need you", "G then S"], ["Move in them", "J K or ↓ ↑"], ["Open the chat", "Enter or 1-9"]]],
   ["New issue panel", [["From the title to the description", "Enter"], ["Create the issue", "Ctrl Enter"], ["Close, keeping a draft", "Esc"]]],
   ["Menus", [["Filter", "Type"], ["Move", "↑ or ↓"], ["Pick", "Enter or 1-9"], ["Close", "Esc"]]],
@@ -40,7 +42,7 @@ export const KeysPanel = observer(function KeysPanel() {
     if (open) { setText(""); box.current?.focus(); }
   }, [open]);
   const words = fold(text).split(/\s+/).filter(Boolean);
-  const shown = GROUPS.map(([group, rows]) => [group, rows.filter(([label, keys]) => words.every((w) => fold(`${group} ${label}${keys}`).includes(w)))] as const);
+  const shown = GROUPS.filter(([group]) => group !== "Life" || life.on).map(([group, rows]) => [group, rows.filter(([label, keys]) => words.every((w) => fold(`${group} ${label}${keys}`).includes(w)))] as const);
   return (
     <aside id="keys" aria-label="Keyboard shortcuts" hidden={!open} {...stylex.props(s.panel, !open && s.gone)}>
       <header {...stylex.props(s.head)}><h1 {...stylex.props(s.title)}>Keyboard Shortcuts</h1>

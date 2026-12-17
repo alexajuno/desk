@@ -45,6 +45,7 @@ import { Sidebar } from "./Sidebar";
 import { Tabs } from "./Tabs";
 import { dock } from "../store/dock";
 import { issues } from "../store/issues";
+import { life } from "../life/store";
 import { toast as say } from "../ui/toast";
 import { media } from "../ui/media.stylex";
 import { sx } from "../ui/sx";
@@ -179,8 +180,8 @@ function onKeyDown(e: KeyboardEvent) {
     if (key === "g") { const view = chatView(); if (view) jump(view, 0); return; }
     // Linear's G E for Issues, G I for the Inbox, and G C for Chats; G X for Extensions, VS Code's X there.
     if (key === "s") { openSessions(document.querySelector<HTMLElement>(".sessions-open")); e.preventDefault(); return; }
-    const to = { e: "/issues", i: "/inbox", t: "/todos", c: "/chats", x: "/extensions" }[key];
-    if (to) go(to);
+    const to = { e: "/issues", i: "/inbox", t: "/todos", c: "/chats", l: "/life", x: "/extensions" }[key];
+    if (to && (to !== "/life" || life.on)) go(to);
     return;
   }
   if (key === "g") { gPressed = Date.now(); return; }
@@ -220,7 +221,7 @@ function onKeyDown(e: KeyboardEvent) {
     else {
       moveFocus(down ? 1 : -1);
       const now = focusedRow();
-      if (now?.matches(".inbox-list .inbox-row")) go(now.getAttribute("href")!); // Linear's Inbox opens as you move
+      if (now?.matches(".inbox-list .inbox-row, .life-list .item")) go(now.getAttribute("href")!); // Linear's Inbox opens as you move
     }
     e.preventDefault();
   }
@@ -237,6 +238,8 @@ function onKeyDown(e: KeyboardEvent) {
   else if (e.key === "Enter" && !e.shiftKey && focusComposer()) e.preventDefault(); // so the Enter is not typed in
   // C on a line of a chat's Changes picks it and opens the box under it, to comment on it in the chat (Changes.tsx).
   else if (key === "c" && !e.shiftKey && commentKey()) e.preventDefault();
+  else if (key === "b" && !e.shiftKey && life.on) { openSearch(undefined, { life: "buy" }); e.preventDefault(); }
+  else if (key === "l" && !e.shiftKey && life.on && location.pathname.startsWith("/life")) { openSearch(undefined, { life: "hours" }); e.preventDefault(); }
   else if (key === "q" && !e.shiftKey) { openSearch(undefined, { todo: true }); e.preventDefault(); }
   // C files a new issue.
   else if (key === "c") {

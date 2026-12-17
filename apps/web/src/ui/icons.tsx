@@ -147,6 +147,8 @@ export const GLYPH = {
   keys: glyph(<><rect x="1.75" y="3.75" width="12.5" height="8.5" rx="1.5" /><path d="M4.5 6.5h.01M7 6.5h.01M9.5 6.5h.01M12 6.5h.01M5 9.5h6" /></>),
   close: glyph(<path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />),
   pin: glyph(<path d="M9.75 2.25l4 4-1.6.55-2.65 2.65.45 3.05-1.1 1.1L2.4 7.15l1.1-1.1 3.05.45L9.2 3.85zM5.35 10.65 2.25 13.75" />),
+  flag: glyph(<path d="M4 14.25V2.25h8L10 5.5l2 3.25H4" />),
+  tag: glyph(<><path d="M2.5 3.5a1 1 0 0 1 1-1h4.1c.27 0 .52.1.7.3l5 5a1 1 0 0 1 0 1.4l-4.1 4.1a1 1 0 0 1-1.4 0l-5-5a1 1 0 0 1-.3-.7z" /><path d="M5.5 5.5h.01" strokeWidth="1.8" /></>),
   clock: glyph(<><circle cx="8" cy="8" r="5.75" /><path d="M8 5v3.25l2 1.25" /></>),
   circle: glyph(<circle cx="8" cy="8" r="5.75" />), // an issue, before Open issue…'s box
   // A chat message's Copy, and the tick it shows once copied, drawn as claude.ai's (1 Nov).
@@ -229,11 +231,13 @@ export const RailIcon = observer(function RailIcon({ which, className }: { which
   return className ? cloneElement(icon, { className }) : icon;
 });
 const DESK_TODOS = <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="8" cy="8" r="6.25" /><path d="M5.5 8.25l2 2 3.25-3.75" /></svg>;
-const DESK_RAIL = { inbox: DESK_INBOX, todos: DESK_TODOS, issues: DESK_ISSUES, chats: DESK_CHATS, extensions: DESK_EXTENSIONS };
+const DESK_LIFE = <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3.75 1.75h8.5M3.75 14.25h8.5M4.9 1.75v2.1c0 .9.4 1.6 1.1 2.2L8 8l2-1.95c.7-.6 1.1-1.3 1.1-2.2v-2.1M4.9 14.25v-2.1c0-.9.4-1.6 1.1-2.2L8 8l2 1.95c.7.6 1.1 1.3 1.1 2.2v2.1" /></svg>;
+const DESK_RAIL = { inbox: DESK_INBOX, todos: DESK_TODOS, issues: DESK_ISSUES, chats: DESK_CHATS, life: DESK_LIFE, extensions: DESK_EXTENSIONS };
 export const INBOX_ICON = <RailIcon which="inbox" />;
 export const TODOS_ICON = <RailIcon which="todos" />;
 export const ISSUES_ICON = <RailIcon which="issues" />;
 export const CHATS_ICON = <RailIcon which="chats" />;
+export const LIFE_ICON = <RailIcon which="life" />;
 export const EXTENSIONS_ICON = <RailIcon which="extensions" />;
 
 export const BELL = <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path fillRule="evenodd" clipRule="evenodd" d="M8 1C10.347 1.00026 12.25 2.90296 12.25 5.25V5.92969C12.25 6.76016 12.5519 7.56241 13.0986 8.1875L13.499 8.64551C13.822 9.01469 14.001 9.48899 14.001 9.97949V11.6162C14.0009 12.2422 13.4922 12.7497 12.8662 12.75H10.7021C10.4668 14.0298 9.34788 15 8 15C6.65212 15 5.53316 14.0298 5.29785 12.75H3.13477C2.50865 12.7499 2.00014 12.2423 2 11.6162V9.97949C2 9.48895 2.17898 9.01472 2.50195 8.64551L2.90234 8.18848C3.44909 7.56333 3.75098 6.7602 3.75098 5.92969V5.25C3.75098 2.90295 5.65302 1.00026 8 1ZM6.85547 12.75C7.04848 13.1912 7.48763 13.5 8 13.5C8.51237 13.5 8.95152 13.1912 9.14453 12.75H6.85547ZM8 2.5C6.48144 2.50026 5.25098 3.73138 5.25098 5.25V5.92969C5.25098 7.12346 4.81717 8.27722 4.03125 9.17578L3.63086 9.63281C3.54706 9.72861 3.50098 9.85222 3.50098 9.97949V11.25H12.501V9.97949C12.501 9.85232 12.4538 9.72856 12.3701 9.63281L11.9697 9.17578C11.1836 8.27722 10.75 7.12362 10.75 5.92969V5.25C10.75 3.73138 9.51855 2.50026 8 2.5Z" /></svg>;

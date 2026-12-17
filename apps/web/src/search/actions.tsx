@@ -15,14 +15,15 @@ import { issues } from "../store/issues";
 import { ui } from "../store/ui";
 import { datePicker } from "../ui/datepicker";
 import { openSearch } from "./SearchBox";
-import { CHATS_ICON, TODOS_ICON, EXTENSIONS_ICON, fieldIcon, GLYPH, INBOX_ICON, ISSUES_ICON } from "../ui/icons";
+import { CHATS_ICON, LIFE_ICON, TODOS_ICON, EXTENSIONS_ICON, fieldIcon, GLYPH, INBOX_ICON, ISSUES_ICON } from "../ui/icons";
 import { openIssue } from "../frame/open";
 import { openSessions } from "../frame/sessionList";
 import { scoreWords } from "./fuzzy";
 import { picks } from "./picks";
+import { life } from "../life/store";
 
 // `also`: the other words it answers to, as Linear's and Raycast's do ("create" finds New issue).
-export interface Action { id: string; icon: ReactNode; label: string; also?: string; hint?: string; group?: string; short?: string; run: () => unknown }
+export interface Action { id: string; icon: ReactNode; label: string; also?: string; hint?: string; says?: string; group?: string; short?: string; run: () => unknown }
 export type Subject = { kind: "issue"; slug: string; title: string } | { kind: "chat"; session: string; title: string };
 
 // What the box acts on as it opens, as Linear's: the issue row in focus, else the open issue, else the chat open on
@@ -98,11 +99,21 @@ export function appActions(): Action[] {
     { id: "go-issues", icon: ISSUES_ICON, label: "Go to issues", hint: "G then E", ...goTo("Issues"), run: () => go("/issues") },
     { id: "go-chats", icon: CHATS_ICON, label: "Go to chats", hint: "G then C", ...goTo("Chats"), run: () => go("/chats") },
     { id: "go-sessions", icon: CHATS_ICON, label: "Open sessions", also: "working replied waiting attention", hint: "G then S", ...goTo("Sessions"), run: () => openSessions(document.querySelector<HTMLElement>(".sessions-open")) },
+    ...(life.on ? [{ id: "go-life", icon: LIFE_ICON, label: "Go to life", also: "money week food hours freedom", hint: "G then L", ...goTo("Life"), run: () => go("/life") }] : []),
     { id: "go-extensions", icon: EXTENSIONS_ICON, label: "Go to extensions", also: "pool seat", hint: "G then X", ...goTo("Extensions"), run: () => go("/extensions") },
     { id: "open-issue", icon: GLYPH.circle, label: "Open issue…", also: "find jump", hint: "O then I", ...goTo("Open issue…"), run: openIssue },
     { id: "settings", icon: GLYPH.sliders, label: "Open settings", also: "preferences config", hint: "Ctrl ,", ...goTo("Settings"), run: () => go("/settings") },
     { id: "go-design", icon: GLYPH.sliders, label: "Go to design", also: "tokens components icons colours design system", ...goTo("Design"), run: () => go("/design") },
     { id: "keys", icon: GLYPH.keys, label: "Keyboard shortcuts", also: "keys hotkeys keybindings help", hint: "Ctrl /", ...goTo("Keyboard shortcuts"), run: () => ui.setKeys(true) },
+    ...(life.on ? [
+    { id: "life-buy", icon: GLYPH.tag, label: "Can I buy…", also: "life purchase spend afford wish money", hint: "B", group: "Life", run: () => openSearch(undefined, { life: "buy" }) },
+    { id: "life-hours", icon: GLYPH.clock, label: "Log hours…", also: "life time job search interview prep", group: "Life", run: () => openSearch(undefined, { life: "hours" }) },
+    { id: "life-week", icon: LIFE_ICON, label: "Week", also: "life money left spend allowance", says: life.says("week"), group: "Life", run: () => go("/life/week") },
+    { id: "life-food", icon: LIFE_ICON, label: "Food", also: "life calories kcal eat meals", says: life.says("food"), group: "Life", run: () => go("/life/food") },
+    { id: "life-time", icon: LIFE_ICON, label: "Hours", also: "life time job", says: life.says("hours"), group: "Life", run: () => go("/life/hours") },
+    { id: "life-year", icon: LIFE_ICON, label: "This year", also: "life savings plan month salary", says: life.says("year"), group: "Life", run: () => go("/life/year") },
+    { id: "life-freedom", icon: LIFE_ICON, label: "Freedom", also: "life free moves job what if", says: life.says("freedom"), group: "Life", run: () => go("/life/freedom") },
+    ] : []),
     ...extensions.commands.map((c) => {
       const [, group, short] = /^(.*?): (.*)$/.exec(c.title) ?? [null, "Extensions", c.title];
       return { id: `command:${c.command}`, icon: EXTENSIONS_ICON, label: c.title, group, short, run: () => runCommand(c.command) };
