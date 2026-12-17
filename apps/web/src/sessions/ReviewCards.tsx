@@ -6,12 +6,14 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { cloneElement, type ReactElement } from "react";
-import { issues } from "../store/issues";
+import { dock } from "../store/dock";
+import { issues, type IssueComment } from "../store/issues";
 import { CardRow } from "../ui/CardRow";
 import { GLYPH } from "../ui/icons";
 import { cls, join } from "../ui/sx";
 import { color, radius, space, type } from "../ui/tokens.stylex";
 import { showThread } from "./Changes";
+import { openSession } from "./Dock";
 import { answersIn, refused } from "../lib/answer";
 import type { Item } from "./live";
 import { Words } from "./Words";
@@ -43,6 +45,46 @@ export function saidOf(text: string): Said | null {
   return items.length ? { head, overall, items } : null;
 }
 
+const ISSUE_HEAD = /^(Comment|Reply) on (DESK-\d+), thread (t-[0-9a-f]{6})$/;
+const ISSUE_HOW = "\n\nAnswer it there:";
+const ISSUE_CALL = /\/api\/issues\/[^\s"']+\/comments\/t-[0-9a-f]{6}/;
+
+export type Commented = { reply: boolean; issue: string; thread: string; body: string };
+
+export function commentedOf(text: string): Commented | null {
+  const cut = text.indexOf(ISSUE_HOW);
+  if (cut < 0) return null;
+  const [line, ...rest] = text.slice(0, cut).split("\n"), m = ISSUE_HEAD.exec(line);
+  if (!m) return null;
+  let at = 0;
+  while (rest[at]?.startsWith("> ")) at++;
+  if (at && rest[at] === "") at++;
+  return { reply: m[1] === "Reply", issue: m[2], thread: m[3], body: rest.slice(at).join("\n").trim() };
+}
+
+export function showIssueThread(session: string, thread: string) {
+  if (!document.querySelector(`.head-tabs[data-session="${session}"]`)) openSession(session);
+  dock.setTab(session, "issue");
+  let tries = 0;
+  const look = () => {
+    const row = document.querySelector<HTMLElement>(`.issue [data-thread="${thread}"]`);
+    if (row) { row.scrollIntoView({ block: "center" }); row.querySelector<HTMLElement>(".thread-resolved")?.click(); }
+    else if (++tries < 40) setTimeout(look, 100);
+  };
+  requestAnimationFrame(look);
+}
+
+export function YourComment({ said, session }: { said: Commented; session: string }) {
+  return (
+    <div {...stylex.props(s.card)}>
+      <div {...stylex.props(s.head)}>{said.reply ? "Reply on" : "Comment on"} {said.issue}</div>
+      <CardRow onClick={() => showIssueThread(session, said.thread)}>
+        <Words by="you" text={said.body} xstyle={s.words} />
+      </CardRow>
+    </div>
+  );
+}
+
 const shortWhere = (where: string) => where.slice(where.lastIndexOf("/") + 1);
 
 // Your side: the review card, in your message's place on the right.
@@ -64,14 +106,16 @@ export function YourComments({ said, session }: { said: Said; session: string })
 
 // The session's answer calls (POST /api/sessions/<id>/comments/<thread>, api.ts), once desk took them.
 export const answeredBy = (tool: Item, result: Item | undefined, session: string): string[] =>
-  result && !refused(result) && tool.command?.includes(`/api/sessions/${session}/comments`) ? [...answersIn(tool.command).keys()] : [];
+  result && !refused(result) && tool.command && (tool.command.includes(`/api/sessions/${session}/comments`) || ISSUE_CALL.test(tool.command)) ? [...answersIn(tool.command).keys()] : [];
 
 // Claude's side: its answers, each under where it sits, as its Changes shows them; resolved ones say so.
 export const ClaudeAnswers = observer(function ClaudeAnswers({ threads, at, session }: { threads: string[]; at: number | undefined; session: string }) {
   return (
     <div {...stylex.props(s.card, s.claude)}>
       <div {...stylex.props(s.head)}>Answered on the lines<span {...stylex.props(s.n)}>{threads.length} thread{threads.length === 1 ? "" : "s"}</span></div>
-      {threads.filter((id) => issues.diffThreads.has(id)).map((id, n) => {
+      {threads.filter((id) => issues.diffThreads.has(id) || issues.issueThreads.has(id)).map((id, n) => {
+        const asked = issues.issueThreads.get(id);
+        if (asked) return <IssueAnswer key={id} t={asked} at={at} divided={n > 0} session={session} />;
         const t = issues.diffThreads.get(id);
         if (!t) return null;
         // its answer: the newest of Claude's on the thread written by the time of the call, or its newest
@@ -86,6 +130,18 @@ export const ClaudeAnswers = observer(function ClaudeAnswers({ threads, at, sess
         );
       })}
     </div>
+  );
+});
+
+const IssueAnswer = observer(function IssueAnswer({ t, at, divided, session }: { t: { id: string; issue: number; resolved: number | null }; at: number | undefined; divided: boolean; session: string }) {
+  const mine: IssueComment[] = [...issues.issueComments.values()].filter((c) => c.thread === t.id && c.author === "claude").sort((a, b) => a.at - b.at);
+  const answer = (at ? mine.filter((c) => c.at * 1000 <= at + 60_000).at(-1) : null) ?? mine.at(-1);
+  return (
+    <CardRow divided={divided} onClick={() => showIssueThread(session, t.id)}>
+      <span {...stylex.props(s.at)}>{issues.idOf(issues.slugOfNum(t.issue) ?? "") ?? ""}</span>
+      {answer && <Words by="claude" text={answer.body} xstyle={s.words} />}
+      {t.resolved != null && <span {...stylex.props(s.resolved)}>{cloneElement(GLYPH.check as ReactElement<{ className?: string }>, { className: join("glyph", cls(s.tick)) })}Resolved</span>}
+    </CardRow>
   );
 });
 

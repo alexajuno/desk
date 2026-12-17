@@ -38,7 +38,7 @@ import { clock, sent, whole } from "./time";
 import { Half, tabsOf } from "./Half";
 import { EditDiff } from "./EditDiff";
 import { stepsOf, type PlanStep } from "../issues/Progress";
-import { answeredBy, ClaudeAnswers, saidOf, YourComments } from "./ReviewCards";
+import { answeredBy, ClaudeAnswers, commentedOf, saidOf, YourComment, YourComments } from "./ReviewCards";
 import * as opens from "./opening";
 import { held as heldChats, live, renameChat, useLive, type Ask, type Attachment, type Block, type Item, type LiveSession, type Status, type Task } from "./live";
 import { openModels, slidingTo } from "./ModelPanel";
@@ -634,6 +634,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     if ((r.kind === "you" || r.kind === "mate") && r.item.key === brief) return <MateNote key={r.item.key} s={s} label="Brief from the lead" text={r.item.text ?? ""} />;
     if (r.kind === "mate") return <MateNote key={r.item.key} s={s} label={mateLabel(r.item)} text={r.item.text ?? ""} open={r.item.kind === "finished"} />;
     // One typed mid-turn is in the transcript once Claude takes it in, at its next step: by then it's sent, not queued.
+    if (r.kind === "you" && commentedOf(r.item.text ?? "")) return <div key={r.item.key} {...sx("you", ms.you, stylex.defaultMarker())} data-at={r.item.key}><YourComment said={commentedOf(r.item.text ?? "")!} session={s.id} /></div>;
     if (r.kind === "you" && saidOf(r.item.text ?? "")) return <div key={r.item.key} {...sx("you", ms.you, stylex.defaultMarker())} data-at={r.item.key}><YourComments said={saidOf(r.item.text ?? "")!} session={s.id} /></div>;
     if (r.kind === "answers") return <ClaudeAnswers key={r.key} threads={r.threads} at={r.at} session={s.id} />;
     if (r.kind === "you") return <You key={r.item.key} at={r.item.key} text={r.item.text ?? ""} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at}

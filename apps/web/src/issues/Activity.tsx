@@ -1,98 +1,199 @@
 import * as stylex from "@stylexjs/stylex";
-import { Fragment, useState, type ReactNode } from "react";
+import { observer } from "mobx-react-lite";
+import { Fragment, useContext, useEffect, useState, type ReactNode } from "react";
+import { PRIORITY_NAMES, shortDate, STATE_NAMES, type Priority, type State } from "../lib/desk";
+import { issues, type IssueComment, type IssueEvent, type IssueThread } from "../store/issues";
+import { Answerer } from "../sessions/answering";
+import { useLive } from "../sessions/live";
 import { inMessage } from "../sessions/inMessage";
 import { sent, whole } from "../sessions/time";
+import { ask, AnswerItem, toSession } from "../sessions/Threads";
+import { answeringOf } from "../sessions/answering";
 import { Words } from "../sessions/Words";
-import { GLYPH } from "../ui/icons";
+import { confirm } from "../ui/confirm";
+import { LabelDot } from "../ui/Chip";
+import { GLYPH, PrioIcon, StateIcon } from "../ui/icons";
 import { LineButton } from "../ui/LineButton";
 import { Mention } from "../ui/Mention";
-import { sx } from "../ui/sx";
-import { Comment, CommentWhen, CommentWho, commentText, Face, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
+import { openMenu } from "../ui/menu";
+import { QuietButton } from "../ui/QuietButton";
 import { ReplyField } from "../ui/ReplyField";
+import { sx } from "../ui/sx";
+import { Comment, CommentEdit, CommentTools, CommentWhen, CommentWho, commentText, Face, MoreButton, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
 import { color, space, type } from "../ui/tokens.stylex";
-import { activityFor, type Entry, type Item } from "./activityFixture";
+import { hue } from "./labels";
 
-const MENTION = /(@claude\b)/;
+const MENTION = /(@claude\b)/i;
+const LONG = 600;
+const FRESH = 3;
 
-function Said({ e }: { e: Entry }) {
-  if (e.by === "claude") return <Words by="claude" text={e.body} xstyle={commentText.text} />;
+type Entry = { kind: "event"; at: number; event: IssueEvent } | { kind: "thread"; at: number; thread: IssueThread };
+
+const commentsOf = (thread: string): IssueComment[] =>
+  [...issues.issueComments.values()].filter((c) => c.thread === thread).sort((a, b) => a.at - b.at);
+
+const fresh = (at: number) => Date.now() / 1000 - at < FRESH;
+
+function Said({ c }: { c: IssueComment }) {
+  const [all, setAll] = useState(false);
+  if (c.author === "claude") return <Words by="claude" text={c.body} xstyle={commentText.text} />;
+  const long = c.body.length > LONG && !all;
+  const body = c.body.split(MENTION).map((part, n) => (MENTION.test(part) ? <Mention key={n}>{part}</Mention> : <Fragment key={n}>{inMessage(part)}</Fragment>));
   return (
-    <div {...sx("reply body", commentText.text, s.plain)}>
-      {e.body.split(MENTION).map((part, n) => (MENTION.test(part) ? <Mention key={n}>{part}</Mention> : <Fragment key={n}>{inMessage(part)}</Fragment>))}
-    </div>
+    <>
+      <div {...sx("reply body", commentText.text, s.plain, long && s.folded)}>{body}</div>
+      {long && <QuietButton kind="more" onClick={() => setAll(true)}>Show all</QuietButton>}
+    </>
   );
 }
 
-function Event({ at, mark, children }: { at: number; mark: ReactNode; children: ReactNode }) {
+const WHO = { you: "You", claude: "Claude", desk: "desk" } as const;
+
+function Event({ e }: { e: IssueEvent }) {
+  const at = e.at * 1000;
+  const who = e.who ? WHO[e.who] : null;
+  const lead = (verb: string): ReactNode[] => (who ? [<b key="who" {...stylex.props(s.who)}>{who}</b>, verb] : [verb[0].toUpperCase() + verb.slice(1)]);
+  const state = (v: string | null) => (v ? [<StateIcon key={`s${v}`} state={v as State} />, STATE_NAMES[v as State] ?? v] : []);
+  const priority = (v: string | null) => (v ? [<PrioIcon key={`p${v}`} level={v as Priority} />, PRIORITY_NAMES[v as Priority] ?? v] : []);
+  let mark: ReactNode = <span {...stylex.props(s.icon)}>{GLYPH.circle}</span>;
+  let words: ReactNode[] = [];
+  switch (e.kind) {
+    case "created": mark = <span {...stylex.props(s.icon)}>{GLYPH.plus}</span>; words = who ? [<b key="who" {...stylex.props(s.who)}>{who}</b>, "created the issue"] : ["Issue created"]; break;
+    case "state": words = [...lead(e.was ? "moved it from" : "moved it to"), ...state(e.was), ...(e.was ? ["to"] : []), ...state(e.now)]; break;
+    case "priority": words = [...lead("changed the priority to"), ...priority(e.now)]; break;
+    case "title": words = [...lead("renamed it to"), `“${e.now ?? ""}”`]; break;
+    case "due": mark = <span {...stylex.props(s.icon)}>{GLYPH.calendar}</span>; words = e.now ? [...lead("set the due date to"), shortDate(e.now)] : lead("removed the due date"); break;
+    case "parent":
+      mark = <span {...stylex.props(s.icon)}>{GLYPH.parent}</span>;
+      words = e.was && e.now ? lead(`moved it from ${e.was} to ${e.now}`) : e.now ? lead(`made it a sub-issue of ${e.now}`) : lead(`took it out of ${e.was}`);
+      break;
+    case "label":
+      mark = <span {...stylex.props(s.icon)}>{GLYPH.label}</span>;
+      words = e.now ? [...lead("added the label"), <LabelDot key="dot" hue={hue(e.now)} />, e.now] : [...lead("removed the label"), <LabelDot key="dot" hue={hue(e.was ?? "")} />, e.was ?? ""];
+      break;
+    case "file":
+      mark = <span {...stylex.props(s.icon)}>{GLYPH.file}</span>;
+      words = who ? [...lead("added"), e.now ?? ""] : [`${e.now ?? ""} added`];
+      break;
+  }
+  if (e.who === "you" || e.who === "claude") mark = <Face by={e.who} />;
+  else if (e.who === "desk") mark = <span {...stylex.props(s.icon)}>{GLYPH.system}</span>;
   return (
     <div {...stylex.props(s.event)}>
       <span {...stylex.props(s.mark)}>{mark}</span>
-      <span {...stylex.props(s.eventWords)}>{children}</span>
+      <span {...stylex.props(s.eventWords)}>{words.map((w, n) => (typeof w === "string" ? <span key={n} {...stylex.props(s.text)}>{w}</span> : <Fragment key={n}>{w}</Fragment>))}</span>
       <span {...stylex.props(s.eventWhen)} title={whole(at)}>{sent(at)}</span>
     </div>
   );
 }
 
-function Thread({ t, open, unfold, change }: { t: Extract<Item, { kind: "thread" }>; open: boolean; unfold: () => void; change: (next: Partial<typeof t>) => void }) {
-  const [text, setText] = useState("");
-  if (t.resolved && !open)
-    return <LineButton onClick={unfold} icon={GLYPH.check} quote={t.comments[0].body.replace(/`/g, "")}>Resolved by you</LineButton>;
-  const reply = () => {
-    if (!text.trim()) return;
-    change({ comments: [...t.comments, { by: "you", at: Date.now(), body: text.trim(), fresh: true }] });
-    setText("");
+const Row = observer(function Row({ t, c, n, thread, edit, setEdit, fold }: {
+  t: IssueThread; c: IssueComment; n: number; thread: IssueComment[]; edit: string | null; setEdit: (id: string | null) => void; fold: () => void;
+}) {
+  const [draft, setDraft] = useState(c.body);
+  const [busy, setBusy] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const mine = c.author === "you";
+  const save = async () => {
+    if (!draft.trim()) return;
+    setBusy(true);
+    const r = await ask<unknown>(`/api/page/issue-comments/${c.id}`, { body: draft.trim() }, "PATCH");
+    setBusy(false);
+    if (r) setEdit(null);
+  };
+  const drop = () => void ask<unknown>(`/api/page/issue-comments/${c.id}`, {}, "DELETE");
+  const more = (e: { currentTarget: Element }) => {
+    const anchor = e.currentTarget;
+    setMenu(true);
+    openMenu({
+      anchor, end: true, onClose: () => setMenu(false), items: () => [
+        { label: "Edit", icon: GLYPH.pencil, run: () => { setDraft(c.body); setEdit(c.id); } },
+        { label: "Delete", icon: GLYPH.trash, run: () => (n === 0 && thread.length > 1
+          ? confirm({ anchor, text: `Delete this comment and its ${thread.length - 1} ${thread.length === 2 ? "reply" : "replies"}?`, label: "Delete", run: drop })
+          : drop()) },
+      ],
+    });
   };
   return (
-    <ThreadCard white rises={t.comments[0].fresh}>
-      {t.comments.map((c, n) => (
-        <Comment key={n} by={c.by} divided={n > 0} rises={c.fresh && n > 0}>
-          <CommentWho>
-            {c.by === "claude" ? "Claude" : "You"}
-            <CommentWhen><span title={whole(c.at)}>{sent(c.at)}</span></CommentWhen>
-            {n === 0 && <ResolveButton resolved={t.resolved} onClick={() => change({ resolved: !t.resolved })} />}
-          </CommentWho>
-          <Said e={c} />
-        </Comment>
-      ))}
-      <ThreadFoot value={text} onChange={setText} onSend={reply} placeholder="Reply…" />
+    <Comment by={c.author} divided={n > 0} rises={fresh(c.at)} data-comment={c.id}>
+      <CommentWho>
+        {c.author === "claude" ? "Claude" : "You"}
+        <CommentWhen><span title={whole(c.at * 1000)}>{sent(c.at * 1000)}</span>{c.edited != null && <span title={whole(c.edited * 1000)}> Edited</span>}</CommentWhen>
+        {n === 0 && (
+          <CommentTools kept={menu}>
+            {mine && edit !== c.id && <MoreButton onClick={more} />}
+            <ResolveButton resolved={t.resolved != null} onClick={() => { fold(); void ask<unknown>(`/api/page/issue-threads/${t.id}/resolve`, { on: t.resolved == null }); }} />
+          </CommentTools>
+        )}
+        {n > 0 && mine && edit !== c.id && <CommentTools kept={menu}><MoreButton onClick={more} /></CommentTools>}
+      </CommentWho>
+      {edit === c.id
+        ? <CommentEdit value={draft} onChange={setDraft} onSave={() => void save()} onCancel={() => setEdit(null)} busy={busy} />
+        : <Said c={c} />}
+    </Comment>
+  );
+});
+
+const Thread = observer(function Thread({ slug, t, open, unfold, fold }: { slug: string; t: IssueThread; open: boolean; unfold: () => void; fold: () => void }) {
+  const [text, setText] = useState("");
+  const [edit, setEdit] = useState<string | null>(null);
+  const context = useContext(Answerer);
+  const own = useLive(context ? null : issues.sessionOf(slug), false);
+  const comments = commentsOf(t.id);
+  const first = comments[0];
+  const answer = answeringOf(context ?? own, t, comments.at(-1));
+  if (!first) return null;
+  if (t.resolved != null && !open)
+    return (
+      <span data-thread={t.id}>
+        <LineButton className="thread-resolved" onClick={unfold} icon={GLYPH.check} quote={first.body.replace(/`/g, "")}>Resolved by {t.resolved_by === "claude" ? "Claude" : "you"}</LineButton>
+      </span>
+    );
+  const reply = async () => {
+    if (!text.trim()) return;
+    const r = await ask<{ message: string | null; to: string | null }>(`/api/page/issue-threads/${t.id}/reply`, { body: text.trim() });
+    if (!r) return;
+    setText("");
+    if (r.to) await toSession(r.to, r.message);
+  };
+  return (
+    <ThreadCard white rises={fresh(first.at)} data-thread={t.id}>
+      {comments.map((c, n) => <Row key={c.id} t={t} c={c} n={n} thread={comments} edit={edit} setEdit={setEdit} fold={fold} />)}
+      {answer && <AnswerItem a={answer} after={comments.at(-1)!.id} />}
+      <ThreadFoot value={text} onChange={setText} onSend={() => void reply()} placeholder="Reply…" />
     </ThreadCard>
   );
-}
+});
 
-export function Activity({ slug, created }: { slug: string; created: string }) {
-  const [items, setItems] = useState(() => activityFor(slug, created));
+export const Activity = observer(function Activity({ slug, events }: { slug: string; events: IssueEvent[] }) {
+  const num = issues.bySlug.get(slug)?.num ?? null;
   const [opened, setOpened] = useState<Set<string>>(new Set());
   const [text, setText] = useState("");
-  const send = () => {
+  const send = async () => {
     if (!text.trim()) return;
-    const now = Date.now();
-    setItems((all) => [...all, { kind: "thread", id: `n${now}`, at: now, resolved: false, comments: [{ by: "you", at: now, body: text.trim(), fresh: true }] }]);
+    const r = await ask<{ message: string | null; to: string | null }>(`/api/page/issues/${encodeURIComponent(slug)}/comments`, { body: text.trim() });
+    if (!r) return;
     setText("");
+    if (r.to) await toSession(r.to, r.message);
   };
-  const ordered = [...items].sort((a, b) => a.at - b.at);
+  useEffect(() => setOpened(new Set()), [slug]);
+  const entries: Entry[] = [
+    ...events.map((event): Entry => ({ kind: "event", at: event.at, event })),
+    ...[...issues.issueThreads.values()].filter((t) => t.issue === num).map((thread): Entry => ({ kind: "thread", at: commentsOf(thread.id)[0]?.at ?? thread.created, thread })),
+  ].sort((a, b) => a.at - b.at);
+  const leave = (id: string, on: boolean) => setOpened((o) => { const n = new Set(o); if (on) n.add(id); else n.delete(id); return n; });
   return (
     <section {...sx("activity", s.activity)}>
       <h2 {...stylex.props(s.head)}>Activity</h2>
       <div {...stylex.props(s.list)}>
-        {ordered.map((item) => {
-          if (item.kind === "event")
-            return item.what === "created"
-              ? <Event key={item.id} at={item.at} mark={<Face by="you" />}><b {...stylex.props(s.who)}>You</b>created the issue</Event>
-              : <Event key={item.id} at={item.at} mark={<span {...stylex.props(s.icon)}>{GLYPH.file}</span>}><b {...stylex.props(s.who)}>You</b>added {item.name}</Event>;
-          return (
-            <Thread key={item.id} t={item} open={opened.has(item.id)}
-              unfold={() => setOpened((o) => new Set(o).add(item.id))}
-              change={(next) => {
-                if (next.resolved !== undefined) setOpened((o) => { const n = new Set(o); n.delete(item.id); return n; });
-                setItems((all) => all.map((x) => (x.id === item.id && x.kind === "thread" ? { ...x, ...next } : x)));
-              }} />
-          );
-        })}
-        <ReplyField value={text} onChange={setText} onSend={send} placeholder="Leave a comment…" />
+        {entries.map((x) => x.kind === "event"
+          ? <Event key={x.event.id} e={x.event} />
+          : <Thread key={x.thread.id} slug={slug} t={x.thread} open={opened.has(x.thread.id)} unfold={() => leave(x.thread.id, true)} fold={() => leave(x.thread.id, false)} />)}
+        <ReplyField value={text} onChange={setText} onSend={() => void send()} placeholder="Leave a comment…" />
       </div>
     </section>
   );
-}
+});
 
 const s = stylex.create({
   activity: { marginTop: 0, marginBottom: space["--space-24"] },
@@ -106,6 +207,13 @@ const s = stylex.create({
   },
   list: { display: "flex", flexDirection: "column", gap: space["--space-8"], marginInline: -8 },
   plain: { whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
+  folded: {
+    display: "block",
+    maxHeight: 110,
+    overflow: "hidden",
+    WebkitMaskImage: `linear-gradient(to bottom, ${color["--text-1"]} 60%, transparent)`,
+    maskImage: `linear-gradient(to bottom, ${color["--text-1"]} 60%, transparent)`,
+  },
   event: {
     display: "flex",
     alignItems: "center",
@@ -119,7 +227,8 @@ const s = stylex.create({
   },
   mark: { flex: "none", display: "flex", alignItems: "center", justifyContent: "center", width: 20 },
   icon: { display: "flex", color: color["--text-3"] },
-  eventWords: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-  who: { marginRight: space["--space-6"], fontWeight: type["--weight-medium"], color: color["--text-2"] },
+  eventWords: { flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: space["--space-4"], overflow: "hidden", whiteSpace: "nowrap" },
+  text: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" },
+  who: { marginRight: space["--space-2"], fontWeight: type["--weight-medium"], color: color["--text-2"] },
   eventWhen: { flex: "none", color: color["--text-4"] },
 });

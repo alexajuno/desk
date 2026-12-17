@@ -1,6 +1,5 @@
 import { createContext } from "react";
 import { answersIn, commandIn, refused } from "../lib/answer";
-import type { DiffComment, DiffThread } from "../store/issues";
 import type { LiveSession } from "./live";
 
 export const Answerer = createContext<LiveSession | null>(null);
@@ -48,7 +47,7 @@ function doing(s: LiveSession): string {
   return tool && !s.results.has(tool.id!) ? step(tool.name, tool.summary ?? "", tool.command) : "Thinking";
 }
 
-export function answeringOf(s: LiveSession | null, t: DiffThread, last: DiffComment | undefined): Answering | null {
+export function answeringOf(s: LiveSession | null, t: { id: string; resolved: number | null }, last: { author: string } | undefined): Answering | null {
   if (!s?.working || t.resolved != null || last?.author !== "you") return null;
   const names = (text: string | undefined) => Boolean(text?.includes(`hread ${t.id}`));
   if (s.pending.some((p) => p.mid && !p.lost && names(p.text))) return { mood: "still", words: "Queued", body: "" };

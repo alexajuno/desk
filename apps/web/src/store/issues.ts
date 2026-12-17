@@ -91,11 +91,37 @@ export interface DiffComment {
   review: string | null;
 }
 
+export interface IssueThread {
+  id: string;
+  issue: number;
+  created: number;
+  asked: number | null;
+  resolved: number | null;
+  resolved_by: "you" | "claude" | null;
+}
+export interface IssueComment {
+  id: string;
+  thread: string;
+  author: "you" | "claude";
+  body: string;
+  at: number;
+  edited: number | null;
+}
+export interface IssueEvent {
+  id: string;
+  issue: number;
+  at: number;
+  who: "you" | "claude" | "desk" | null;
+  kind: "created" | "state" | "priority" | "title" | "due" | "parent" | "label" | "file";
+  was: string | null;
+  now: string | null;
+}
+
 // One change from desk's log: the row as it is now, or null once deleted. kind is its table.
 interface Change { seq: number; kind: string; key: string; row: Record<string, unknown> | null }
 
 export type SyncMessage =
-  | { type: "snapshot"; log: string; seq: number; rows: { issues: Issue[]; chats?: Chat[]; inbox?: InboxRow[]; diff_threads?: DiffThread[]; diff_comments?: DiffComment[] } }
+  | { type: "snapshot"; log: string; seq: number; rows: { issues: Issue[]; chats?: Chat[]; inbox?: InboxRow[]; diff_threads?: DiffThread[]; diff_comments?: DiffComment[]; issue_threads?: IssueThread[]; issue_comments?: IssueComment[] } }
   | { type: "changes"; after: number; changes: Change[] }
   | { type: "files"; slugs: string[] };
 
@@ -107,6 +133,8 @@ export class IssueStore {
   inbox = observable.map<string, InboxRow>(); // by id
   diffThreads = observable.map<string, DiffThread>(); // by id
   diffComments = observable.map<string, DiffComment>(); // by id
+  issueThreads = observable.map<string, IssueThread>(); // by id
+  issueComments = observable.map<string, IssueComment>(); // by id
   files = observable.map<string, number>(); // slug: how many times its other files changed (a plan, a result)
   connected = false;
   log = ""; // the name of desk's log these rows follow
@@ -129,13 +157,15 @@ export class IssueStore {
       this.inbox.replace((message.rows.inbox ?? []).map((r) => [r.id, r]));
       this.diffThreads.replace((message.rows.diff_threads ?? []).map((t) => [t.id, t]));
       this.diffComments.replace((message.rows.diff_comments ?? []).map((c) => [c.id, c]));
+      this.issueThreads.replace((message.rows.issue_threads ?? []).map((x) => [x.id, x]));
+      this.issueComments.replace((message.rows.issue_comments ?? []).map((x) => [x.id, x]));
       this.log = message.log;
       this.seq = message.seq;
       return true;
     }
     if (message.after !== this.seq) return false;
     const tables: Record<string, Map<string, unknown>> = { issues: this.bySlug, chats: this.chats, inbox: this.inbox,
-      diff_threads: this.diffThreads, diff_comments: this.diffComments };
+      diff_threads: this.diffThreads, diff_comments: this.diffComments, issue_threads: this.issueThreads, issue_comments: this.issueComments };
     for (const c of message.changes) {
       const table = tables[c.kind]; // a table this app does not hold yet is a newer desk's
       if (table && c.row) table.set(c.key, c.row);
@@ -164,6 +194,11 @@ export class IssueStore {
   idOf(slug: string): string | null {
     const num = this.bySlug.get(slug)?.num;
     return num ? `${KEY}-${num}` : null;
+  }
+
+  slugOfNum(num: number): string | null {
+    for (const i of this.bySlug.values()) if (i.num === num) return i.slug;
+    return null;
   }
 
   slugOfId(id: string): string | null {

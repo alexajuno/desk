@@ -124,7 +124,7 @@ const Quote = ({ t }: { t: DiffThread }) => (
   </div>
 );
 
-function AnswerItem({ a, after }: { a: Answering; after: string }) {
+export function AnswerItem({ a, after }: { a: Answering; after: string }) {
   return (
     <Comment by="claude" data-answering={a.mood} divided rises face={a.mood === "busy" && <WorkRing />}>
       <CommentWho>

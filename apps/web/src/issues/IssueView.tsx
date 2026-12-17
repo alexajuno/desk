@@ -18,7 +18,7 @@ import { toggled } from "../ui/menu";
 import { showFolded } from "../ui/folds";
 import { toast } from "../ui/toast";
 import { reloadPages, ui } from "../store/ui";
-import { issues } from "../store/issues";
+import { issues, type IssueEvent } from "../store/issues";
 import { copyId, copyUrl, setField, setFolder } from "./actions";
 import { openSession } from "../sessions/Dock";
 import { fieldMenu, folderMenu, waitingMenu } from "./menus";
@@ -59,6 +59,7 @@ export interface IssuePageData {
   progress: [number, number];
   screens: Screen[]; // the screens a UI change touched, from the issue's screens/ folder
   artifacts: Artifact[];
+  events: IssueEvent[];
   plan: string; // the Plan, as Markdown, or ""
   plan_card: [string, string] | null; // the Plan drawn, above its "### Details" and under it, as its chat shows it
   context_html: string; // the Context drawn, which its chat opens on, folded
@@ -187,7 +188,7 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
           )}
           {inChat && <Threads slug={p.slug} />}
           <hr {...stylex.props(s.rule)} />
-          <Activity key={`activity ${p.slug}`} slug={p.slug} created={data.issue.created} />
+          <Activity key={`activity ${p.slug}`} slug={p.slug} events={data.events} />
         </div>
         <div {...stylex.props(s.side)}>
           <Actions p={p} step={step} trust={trust} act={act} inChat={inChat} />
@@ -452,7 +453,7 @@ function Properties({ data, p }: { data: IssuePageData; p: IssueRow }) {
 const chipIcon = stylex.create({
   chips: {
     display: { default: "none", "@container (max-width: 819px)": "flex" }, flexWrap: "wrap", gap: space["--space-6"],
-    marginTop: 0, marginInline: 0, marginBottom: space["--space-24"],
+    marginTop: -4, marginInline: 0, marginBottom: space["--space-24"],
   },
   icon: { display: "inline-flex" },
 });

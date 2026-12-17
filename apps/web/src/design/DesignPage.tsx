@@ -70,7 +70,7 @@ import { LineButton } from "../ui/LineButton";
 import { RailMark } from "../ui/RailMark";
 import { ReplyField } from "../ui/ReplyField";
 import { Mention } from "../ui/Mention";
-import { Comment, CommentWhen, CommentWho, commentText, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
+import { Comment, CommentEdit, CommentTools, CommentWhen, CommentWho, commentText, MoreButton, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
 import { Shimmer } from "../ui/Shimmer";
 import { StripPart } from "../ui/StripPart";
 import { WorkDot } from "../ui/WorkDot";
@@ -577,15 +577,20 @@ export const DesignPage = observer(function DesignPage() {
 
 function ThreadShown() {
   const [text, setText] = useState("");
+  const [edit, setEdit] = useState("Keep the column's name, please");
   return (
     <ThreadCard white>
       <Comment by="you">
-        <CommentWho>You<CommentWhen>12:34</CommentWhen><ResolveButton resolved={false} onClick={() => {}} /></CommentWho>
+        <CommentWho>You<CommentWhen>12:34 Edited</CommentWhen><CommentTools><MoreButton onClick={() => {}} /><ResolveButton resolved={false} onClick={() => {}} /></CommentTools></CommentWho>
         <div {...stylex.props(commentText.text)}><Mention>@claude</Mention> keep the column's name</div>
       </Comment>
       <Comment by="claude" divided>
         <CommentWho>Claude<CommentWhen>12:35</CommentWhen></CommentWho>
         <div {...stylex.props(commentText.text)}>The Jira column keeps its name.</div>
+      </Comment>
+      <Comment by="you" divided>
+        <CommentWho>You<CommentWhen>12:36</CommentWhen></CommentWho>
+        <CommentEdit value={edit} onChange={setEdit} onSave={() => {}} onCancel={() => {}} />
       </Comment>
       <ThreadFoot value={text} onChange={setText} onSend={() => setText("")} />
     </ThreadCard>
