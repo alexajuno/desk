@@ -3,12 +3,15 @@ import type { State } from "../lib/desk";
 
 const line = { fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
-export const NOEL_RAIL: Record<"inbox" | "issues" | "chats" | "extensions", ReactNode> = {
+export const NOEL_RAIL: Record<"inbox" | "todos" | "issues" | "chats" | "extensions", ReactNode> = {
   inbox: (
     <svg viewBox="0 0 16 16"><g {...line}>
       <rect x="2.5" y="7.25" width="11" height="6.75" rx="1.25" /><rect x="1.5" y="4.5" width="13" height="2.75" rx="1" /><path d="M8 4.5V14" />
       <path d="M8 4.4C7.1 1.7 4.2 1 4 2.9 3.9 4 5.6 4.4 8 4.4ZM8 4.4C8.9 1.7 11.8 1 12 2.9 12.1 4 10.4 4.4 8 4.4Z" />
     </g></svg>
+  ),
+  todos: (
+    <svg viewBox="0 0 16 16"><g {...line}><circle cx="8" cy="8" r="6.25" /><path d="M5.5 8.25l2 2 3.25-3.75" /></g></svg>
   ),
   issues: (
     <svg viewBox="0 0 16 16"><g {...line}><path d="M8 1.4 4.7 5.4H6L3.5 8.7H5L2.2 12.2H13.8L11 8.7H12.5L10 5.4H11.3Z" /><path d="M8 12.2V14.6" /></g></svg>

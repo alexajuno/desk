@@ -24,6 +24,9 @@ import { FilterChip } from "../ui/FilterChip";
 import { openSession } from "../sessions/Dock";
 import { pickSetting } from "../settings/choices";
 import { issues } from "../store/issues";
+import { todos } from "../store/todos";
+import { momentText, readTodo } from "../todos/words";
+import { toast } from "../ui/toast";
 import { GLYPH, Ring, StateIcon } from "../ui/icons";
 import { closeMenu, MenuBox, MenuEmpty, MenuFoot, MenuFootButton, MenuHeading, menuFootKbd, menuKbd, MenuList, menus, MenuRow, overCreator } from "../ui/menu";
 import { media } from "../ui/media.stylex";
@@ -209,19 +212,19 @@ function widthOf(text: string, box: HTMLInputElement) {
 
 // What the box opens on: Chats with nothing typed ("wanna search for sessions, usually the most", the user, 1 Nov), or
 // an old /search address's words in All (app/routes.tsx).
-interface Start { query: string; subject: Subject | null }
+interface Start { query: string; subject: Subject | null; todo: boolean }
 
 class Search {
   open = false;
-  start: Start = { query: "", subject: null };
+  start: Start = { query: "", subject: null, todo: false };
   constructor() {
     makeObservable(this, { open: observable, show: action, hide: action });
   }
-  show(query?: string) {
-    const subject = query === undefined ? subjectNow() : null; // before a menu closing moves the focus
+  show(query?: string, todo = false) {
+    const subject = query === undefined && !todo ? subjectNow() : null; // before a menu closing moves the focus
     closeMenu();
     catchKeys(); // what is typed before the box draws (catcher.tsx)
-    this.start = { query: query ?? "", subject };
+    this.start = { query: query ?? "", subject, todo };
     this.open = true;
     menus.raise(true);
   }
@@ -231,7 +234,7 @@ class Search {
   }
 }
 export const search = new Search();
-export const openSearch = (query?: string) => search.show(query);
+export const openSearch = (query?: string, o?: { todo?: boolean }) => search.show(query, o?.todo);
 export const closeSearch = () => search.hide();
 
 // This opening of the box, told to the server's search log as it closes (searchlog.ts).
@@ -301,6 +304,7 @@ const SearchView = observer(function SearchView() {
   const [chips, setChips] = useState<Filter[]>([]);
   const tab = "" as Kind | ""; // one list, every kind ("it has no tab to select", the user, 17 Nov)
   const [subject, setSubject] = useState(start.subject);
+  const [adding, setAdding] = useState(start.todo);
   const [fields, setFields] = useState(known);
   const [answer, setAnswer] = useState<{ q: string; tab: Kind | ""; kinds: Group[] } | null>(null); // the server's latest
   const [at, setAt] = useState<string | null>(null); // the row in focus, by its key
@@ -343,7 +347,7 @@ const SearchView = observer(function SearchView() {
   // behind the last, on one thread, so the last key's answer took 0.3 to 2.4 s in a real browser (5 Nov). Chats wait
   // longest, since their titles are already listed.
   useEffect(() => {
-    if (commands) return;
+    if (commands || adding) return;
     const off = new AbortController();
     const timer = setTimeout(() => {
       const asked = performance.now();
@@ -355,7 +359,7 @@ const SearchView = observer(function SearchView() {
         .catch((error) => { if (error.name !== "AbortError") throw error; });
     }, local ? CHATS_WAIT : /\S/.test(q) ? WAIT : 0);
     return () => { clearTimeout(timer); off.abort(); };
-  }, [q, tab, local, commands]);
+  }, [q, tab, local, commands, adding]);
 
   // Chats' titles found here, then what the server found that they lack, once it answers this search. All holds the best
   // 5 of a kind with words, as the server does.
@@ -450,8 +454,17 @@ const SearchView = observer(function SearchView() {
   }
 
   const dropSubject = () => setSubject(null);
-  const state = useRef({ rows, focused, query, chips, chipAt, unchip, menu, litAt, takeOffer, light, shutMenu: () => {}, composing: false, subject, dropSubject });
-  Object.assign(state.current, { rows, focused, query, chips, chipAt, unchip, menu, litAt, takeOffer, light, shutMenu: () => setShut(word), subject, dropSubject });
+  const read = useMemo(() => (adding ? readTodo(query) : null), [adding, query]);
+  const leave = () => { setAdding(false); input.current?.focus(); };
+  const add = () => {
+    if (!read?.title) return;
+    const id = todos.add({ title: read.title, due: read.due, place: read.place });
+    const said = read.place || read.due ? ` for ${momentText(read.due, read.place, true).toLowerCase()}` : "";
+    closeSearch();
+    toast(`Todo added${said}`, { label: "Undo", run: () => todos.remove(id) });
+  };
+  const state = useRef({ rows, focused, query, chips, chipAt, unchip, menu, litAt, takeOffer, light, shutMenu: () => {}, composing: false, subject, dropSubject, adding, leave, add });
+  Object.assign(state.current, { rows, focused, query, chips, chipAt, unchip, menu, litAt, takeOffer, light, shutMenu: () => setShut(word), subject, dropSubject, adding, leave, add });
 
 
   useEffect(() => {
@@ -468,6 +481,15 @@ const SearchView = observer(function SearchView() {
         if (s.rows[i]) setAt(s.rows[i].key);
       };
       const down = k === "ArrowDown" || (e.ctrlKey && k === "n"), up = k === "ArrowUp" || (e.ctrlKey && k === "p");
+      if (s.adding) {
+        if (k === "Escape" || (k === "Backspace" && inBox && box.selectionStart === 0 && box.selectionEnd === 0)) s.leave();
+        else if (k === "Enter") s.add();
+        else if (k === "k" && (e.ctrlKey || e.metaKey)) closeSearch();
+        else return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
       let handled = true;
       if (k === "Escape") { if (s.menu) s.shutMenu(); else closeSearch(); } // the menu first, then the box
       else if (k === " " && inBox && s.chipAt()) { /* a chip */ }
@@ -557,7 +579,7 @@ const SearchView = observer(function SearchView() {
   return (
     <MenuBox ref={el} command className="search" xstyle={[st.box, overCreator()]} role="dialog" aria-label="Search"
       onMouseDown={(e) => { if (e.target !== input.current) e.preventDefault(); }}>
-      {subject && (
+      {subject && !adding && (
         <div {...stylex.props(st.subject)} title="Backspace lets it go">
           {subject.kind === "issue" ? <StateIcon state={issues.bySlug.get(subject.slug)?.state ?? "backlog"} size={12} /> : <Ring size={12} />}
           <span {...stylex.props(st.subjectTitle)}>{subject.title}</span>
@@ -566,21 +588,32 @@ const SearchView = observer(function SearchView() {
       <div {...stylex.props(st.head)}>
         <span {...stylex.props(st.glass)}>{GLYPH.search}</span>
         <div {...sx("s-bar", st.bar)} onMouseDown={(e) => { if (e.target === e.currentTarget) input.current?.focus(); }}>
-          {chips.map(chip)}
-          <CommandInput ref={input} xstyle={st.input} placeholder={chips.length ? "" : "Type a command or search…"} autoComplete="off" spellCheck={false}
+          {adding && <span {...stylex.props(st.subject, st.todoChip)} title="Backspace goes back to searching">{GLYPH.todo}<span>Todo</span></span>}
+          {!adding && chips.map(chip)}
+          <CommandInput ref={input} xstyle={st.input} placeholder={adding ? "What needs doing?" : chips.length ? "" : "Type a command or search…"} autoComplete="off" spellCheck={false}
             value={query} onChange={(e) => { setQuery(e.target.value); setShut(""); track(); }} onSelect={track}
             onCompositionStart={() => { state.current.composing = true; }}
             onCompositionEnd={() => { state.current.composing = false; }} />
-          {rest && <span ref={ghost} {...stylex.props(st.ghost)} aria-hidden="true">{rest}</span>}
+          {!adding && rest && <span ref={ghost} {...stylex.props(st.ghost)} aria-hidden="true">{rest}</span>}
         </div>
+        {adding && (read?.due || read?.place) && (
+          <span {...stylex.props(st.moment)} title="Read from what you typed">
+            {read.place ? GLYPH.home : GLYPH.calendar}<span>{momentText(read.due, read.place, true)}</span>
+          </span>
+        )}
       </div>
-      <MenuList xstyle={st.list}>{list}</MenuList>
+      {adding ? (
+        <MenuFoot xstyle={st.foot}>
+          <MenuFootButton onClick={() => add()}><kbd {...menuFootKbd()}>↵</kbd>Add todo</MenuFootButton>
+          <MenuFootButton onClick={() => leave()}><kbd {...menuFootKbd()}>Esc</kbd>Back to search</MenuFootButton>
+        </MenuFoot>
+      ) : <><MenuList xstyle={st.list}>{list}</MenuList>
       <MenuFoot xstyle={st.foot}>
         <MenuFootButton onClick={() => { if (focused) openHit(focused, rows.indexOf(focused)); }}><kbd {...menuFootKbd()}>↵</kbd>Open</MenuFootButton>
         {!commands && !chips.length && (
           <MenuFootButton onClick={() => { retype(`>${query}`, query.length + 1); input.current?.focus(); }}><kbd {...menuFootKbd()}>&gt;</kbd>Commands</MenuFootButton>
         )}
-      </MenuFoot>
+      </MenuFoot></>}
       {menu && createPortal(
         <div ref={menuEl} {...stylex.props(st.offers)} role="listbox" aria-label={menu.heading} onMouseDown={(e) => e.preventDefault()}>
           <div {...stylex.props(st.offersHeading)}>{menu.heading}</div>
@@ -632,6 +665,12 @@ const st = stylex.create({
     fontWeight: type["--weight-medium"],
     lineHeight: "normal",
     color: color["--text-tip"],
+  },
+  todoChip: { marginTop: 0, marginInline: 0, height: 24, alignSelf: "center", flex: "none" },
+  moment: {
+    display: "inline-flex", alignItems: "center", flex: "none", gap: space["--space-6"], boxSizing: "border-box", height: 24, marginTop: space["--space-12"],
+    paddingBlock: 0, paddingInline: space["--space-8"], borderRadius: radius["--radius-pill"], backgroundColor: color["--bg-cmd-on"],
+    fontFamily: type["--font"], fontSize: type["--font-size-xs"], fontWeight: type["--weight-medium"], lineHeight: "normal", color: color["--text-tip"],
   },
   subjectTitle: { overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" },
   head: {

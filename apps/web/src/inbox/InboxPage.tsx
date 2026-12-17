@@ -31,7 +31,9 @@ import { listView, setView } from "../lists/current";
 import { DisplayPanel, filterMenu, FilterBar } from "../lists/parts";
 import { addressOf, hasView, lastView, remember } from "../lists/view";
 import { issues, type InboxRow, type Issue } from "../store/issues";
+import { todos } from "../store/todos";
 import { ui } from "../store/ui";
+import { TodoPane } from "../todos/TodoPane";
 import { shown } from "../sync/shown";
 import { GLYPH, StateIcon } from "../ui/icons";
 import { toggled } from "../ui/menu";
@@ -142,12 +144,14 @@ export const InboxPage = observer(function InboxPage() {
   // The list's rows are drawn only near the view, by react-virtuoso in the list's own scroller (18 Nov: an Inbox of 1400
   // rows drew them all, as a chat did, Dock.tsx). J, K and Backspace step from a row to its neighbour, which stays drawn.
   const [list, setList] = useState<HTMLDivElement | null>(null);
-  const shownRows = rows.filter((n) => !n.issue || issues.bySlug.has(n.slug));
+  const todoId = i.startsWith("todo:") ? Number(i.slice(5)) : null;
+  useEffect(() => { if (todoId !== null) todos.read(todoId); }, [todoId]);
+  const shownRows = [...rows.filter((n) => !n.issue || issues.bySlug.has(n.slug)), ...todos.inbox()].sort((a, b) => b.at - a.at);
   useEffect(() => { document.title = "Inbox · desk"; }, []);
   // The open issue's pane starts at its top for each notification, and keeps its place while the same one redraws.
   useLayoutEffect(() => { pane.current?.scrollTo(0, 0); }, [open?.issue.slug]);
   const p = open && painted(open.issue);
-  const showing = Boolean(talk || open);
+  const showing = Boolean(talk || open || todoId !== null);
   return (
     <>
       <Bar split
@@ -167,7 +171,7 @@ export const InboxPage = observer(function InboxPage() {
               {listView.displayOpen && <DisplayPanel view={view} />}
             </span>
           </span>
-          {(p || chat) && <><span {...stylex.props(ib.sep)}>›</span><span {...stylex.props(ib.crumb)}>{p ? p.title : chat!.agent ? `${chat!.agent}: ${chat!.title}` : chat!.title}</span></>}
+          {(p || chat || (todoId !== null && todos.byId(todoId))) && <><span {...stylex.props(ib.sep)}>›</span><span {...stylex.props(ib.crumb)}>{p ? p.title : chat ? (chat.agent ? `${chat.agent}: ${chat.title}` : chat.title) : todos.byId(todoId!)!.title}</span></>}
         </>}
         tools={p && (
           <>
@@ -188,13 +192,14 @@ export const InboxPage = observer(function InboxPage() {
               {list && shownRows.length > 0 && (
                 <Virtuoso customScrollParent={list} data={shownRows} computeItemKey={(_, n) => n.id} increaseViewportBy={400}
                   itemContent={(_, n) => {
+                    if (n.why === "todo") return <TodoNotice n={n} open={i === n.slug} query={query} />;
                     if (!n.issue) return <ChatRow n={n} open={i === n.slug} query={query} />;
                     return <IssueNotice n={n} issue={issues.bySlug.get(n.slug)!} open={i} query={query} />;
                   }} />
               )}
             </div>
             <div {...sx(join("inbox-open", talk && "chat-open"), ib.open, Boolean(talk) && ib.chat, !showing && ib.away)} data-keep-scroll="same" ref={pane}>
-              {talk ? <SessionView key={talk} id={talk} /> : open ? <IssueView data={open} inInbox /> : !waiting && (
+              {talk ? <SessionView key={talk} id={talk} /> : open ? <IssueView data={open} inInbox /> : todoId !== null ? <TodoPane id={todoId} /> : !waiting && (
                 <div {...stylex.props(ib.empty)}>
                   {/* Linear's empty Inbox drawing, its strokes in desk's own text colours */}
                   <svg width="98" height="100" viewBox="0 0 78 80" fill="none" aria-hidden="true">
@@ -232,6 +237,17 @@ const IssueNotice = observer(function IssueNotice({ n, issue, open, query }: { n
       </NoticeMark>
       <NoticeLines read={n.read !== null || n.slug === open} title={issue.title} says={DEADLINE.has(n.why) || n.source ? n.says : `Session ${n.says}`}
         age={ago(n.at)} ageTitle={dayAndTime(n.at)} />
+    </Notice>
+  );
+});
+
+const TodoNotice = observer(function TodoNotice({ n, open, query }: { n: InboxRow; open: boolean; query: string }) {
+  return (
+    <Notice read={n.read !== null || open} selected={open} focus={ui.focused === n.slug}
+      to={rowHref(query, n.slug)} title={n.title} data-key={n.slug} data-row-key={n.id} data-waits={n.waits}
+      onMouseMove={() => { if (ui.focused !== n.slug) ui.focus(n.slug, true); }}>
+      <NoticeMark label="Todo">{GLYPH.todo}</NoticeMark>
+      <NoticeLines read={n.read !== null || open} title={n.title} says={n.says} age={ago(n.at)} ageTitle={dayAndTime(n.at)} />
     </Notice>
   );
 });

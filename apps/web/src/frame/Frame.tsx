@@ -178,7 +178,7 @@ function onKeyDown(e: KeyboardEvent) {
     if (key === "g") { const view = chatView(); if (view) jump(view, 0); return; }
     // Linear's G E for Issues, G I for the Inbox, and G C for Chats; G X for Extensions, VS Code's X there.
     if (key === "s") { openSessions(document.querySelector<HTMLElement>(".sessions-open")); e.preventDefault(); return; }
-    const to = { e: "/issues", i: "/inbox", c: "/chats", x: "/extensions" }[key];
+    const to = { e: "/issues", i: "/inbox", t: "/todos", c: "/chats", x: "/extensions" }[key];
     if (to) go(to);
     return;
   }
@@ -236,6 +236,7 @@ function onKeyDown(e: KeyboardEvent) {
   else if (e.key === "Enter" && !e.shiftKey && focusComposer()) e.preventDefault(); // so the Enter is not typed in
   // C on a line of a chat's Changes picks it and opens the box under it, to comment on it in the chat (Changes.tsx).
   else if (key === "c" && !e.shiftKey && commentKey()) e.preventDefault();
+  else if (key === "q" && !e.shiftKey) { openSearch(undefined, { todo: true }); e.preventDefault(); }
   // C files a new issue.
   else if (key === "c") {
     ui.openCreator({});

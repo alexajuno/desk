@@ -13,9 +13,9 @@ import { sx } from "../ui/sx";
 import { color, shadow, space, type } from "../ui/tokens.stylex";
 
 const GROUPS: [string, [string, string][]][] = [
-  ["General", [["Search, or run a command", "/ or Ctrl K"], ["Create an issue", "C"], ["View keyboard shortcuts", "Ctrl /"], ["Close a panel or menu", "Esc"], ["Undo a delete", "Ctrl Z"]]],
+  ["General", [["Search, or run a command", "/ or Ctrl K"], ["Create an issue", "C"], ["Create a todo", "Q"], ["View keyboard shortcuts", "Ctrl /"], ["Close a panel or menu", "Esc"], ["Undo a delete", "Ctrl Z"]]],
   ["Search", [["Let the issue or chat go, for the app's commands", "Backspace"], ["Take the suggestion", "Tab"], ["Move in the suggestions", "↑ or ↓"], ["Turn key:value into a chip", "Space or Enter"], ["Edit the last chip", "Backspace"], ["Open the result", "Enter"], ["Close the suggestions, then the search", "Esc"]]],
-  ["Navigation", [["Go to inbox", "G then I"], ["Go to issues", "G then E"], ["Go to chats", "G then C"], ["Go to extensions", "G then X"], ["Open issue", "O then I"], ["Open parent issue", "Ctrl ⇧ ↑"], ["Open settings", "Ctrl ,"]]],
+  ["Navigation", [["Go to inbox", "G then I"], ["Go to todos", "G then T"], ["Go to issues", "G then E"], ["Go to chats", "G then C"], ["Go to extensions", "G then X"], ["Open issue", "O then I"], ["Open parent issue", "Ctrl ⇧ ↑"], ["Open settings", "Ctrl ,"]]],
   ["List", [["Move down", "J or ↓"], ["Move up", "K or ↑"], ["Open the issue", "Enter"], ["Collapse or expand the group", "T"], ["Collapse or expand all of them", "Alt Click"], ["Filter", "F"], ["Display options", "Shift V"], ["Switch between list and board", "Ctrl B"]]],
   ["Selection", [["Select the issue", "X or Shift Click"], ["Select up or down", "Shift ↑ or Shift ↓"], ["Select all", "Ctrl A"], ["Change their status", "S"], ["Change their priority", "P"], ["Delete them", "Ctrl Delete"], ["Actions on them", "Right-click"], ["Clear the selection", "Esc"]]],
   ["Issues", [["Next step: Plan, Approve", "Ctrl Enter"], ["Open chat", "I"], ["Open chat, in the Inbox", "Enter"], ["Change status", "S"], ["Change priority", "P"], ["Set due date", "Shift D"], ["Delete the issue", "Ctrl Delete"], ["Actions on a row", "Right-click"], ["Save the title", "Enter"], ["Save the description", "Ctrl Enter"]]],

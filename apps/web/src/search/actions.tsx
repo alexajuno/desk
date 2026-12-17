@@ -14,7 +14,8 @@ import { frame } from "../store/frame";
 import { issues } from "../store/issues";
 import { ui } from "../store/ui";
 import { datePicker } from "../ui/datepicker";
-import { CHATS_ICON, EXTENSIONS_ICON, fieldIcon, GLYPH, INBOX_ICON, ISSUES_ICON } from "../ui/icons";
+import { openSearch } from "./SearchBox";
+import { CHATS_ICON, TODOS_ICON, EXTENSIONS_ICON, fieldIcon, GLYPH, INBOX_ICON, ISSUES_ICON } from "../ui/icons";
 import { openIssue } from "../frame/open";
 import { openSessions } from "../frame/sessionList";
 import { scoreWords } from "./fuzzy";
@@ -91,6 +92,8 @@ export function appActions(): Action[] {
   return [
     { id: "new-chat", icon: GLYPH.chat, label: "New chat", also: "create add start session", hint: "Ctrl ⇧ O", group: "Create", run: () => newSession() },
     { id: "new-issue", icon: GLYPH.pencil, label: "New issue", also: "create add file task ticket", hint: "C", group: "Create", run: () => ui.openCreator() },
+    { id: "new-todo", icon: GLYPH.todo, label: "New todo", also: "create add remind reminder task", hint: "Q", group: "Create", run: () => openSearch(undefined, { todo: true }) },
+    { id: "go-todos", icon: TODOS_ICON, label: "Go to todos", hint: "G then T", ...goTo("Todos"), run: () => go("/todos") },
     { id: "go-inbox", icon: INBOX_ICON, label: "Go to inbox", hint: "G then I", ...goTo("Inbox"), run: () => go("/inbox") },
     { id: "go-issues", icon: ISSUES_ICON, label: "Go to issues", hint: "G then E", ...goTo("Issues"), run: () => go("/issues") },
     { id: "go-chats", icon: CHATS_ICON, label: "Go to chats", hint: "G then C", ...goTo("Chats"), run: () => go("/chats") },

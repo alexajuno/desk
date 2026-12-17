@@ -7,6 +7,7 @@ import { useLocation } from "react-router";
 import { Go } from "../app/nav";
 import { extras } from "./theme";
 import { issues } from "../store/issues";
+import { todos } from "../store/todos";
 import { RailIcon } from "../ui/icons";
 import { media } from "../ui/media.stylex";
 import { color, part, radius, space, type } from "../ui/tokens.stylex";
@@ -19,8 +20,9 @@ export const Tabs = observer(function Tabs() {
   return (
     <nav {...stylex.props(s.tabs)} style={FILL}>
       <Tab here={at("/inbox")} to="/inbox" icon="inbox">
-        Inbox{issues.unread.length > 0 && <span {...stylex.props(s.count)}>{issues.unread.length}</span>}
+        Inbox{issues.unread.length + todos.unread() > 0 && <span {...stylex.props(s.count)}>{issues.unread.length + todos.unread()}</span>}
       </Tab>
+      <Tab here={at("/todos")} to="/todos" icon="todos">Todos</Tab>
       <Tab here={at("/issues")} to="/issues" icon="issues">Issues</Tab>
       <Tab here={at("/chats", "/sessions")} to="/chats" icon="chats">Chats</Tab>
       <Tab here={at("/extensions")} to="/extensions" icon="extensions">Extensions</Tab>
@@ -28,7 +30,7 @@ export const Tabs = observer(function Tabs() {
   );
 });
 
-const Tab = observer(function Tab({ here, to, icon, children }: { here: boolean; to: string; icon: "inbox" | "issues" | "chats" | "extensions"; children: ReactNode }) {
+const Tab = observer(function Tab({ here, to, icon, children }: { here: boolean; to: string; icon: "inbox" | "todos" | "issues" | "chats" | "extensions"; children: ReactNode }) {
   return (
     <Go {...stylex.props(s.tab, here && s.here)} to={to}>
       <RailIcon which={icon} className={stylex.props(s.icon, extras.decor === "noel" && s.iconNoel).className} />{children}
