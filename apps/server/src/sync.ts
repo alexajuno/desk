@@ -138,11 +138,22 @@ const frame = serial("sync frame", frameNow);
 export const frameChanged = () => tellAgain();
 
 let wake: NodeJS.Timeout | null = null;
+const TICK = 30000;
 
 // The frame goes again at the moment time alone will move it, if any (ms).
 function wakeAt(at: number | null) {
   if (wake) clearTimeout(wake);
-  wake = at === null ? null : setTimeout(() => { wake = null; void frame(); }, Math.max(0, at - Date.now()));
+  if (at === null) {
+    wake = null;
+    return;
+  }
+  const tick = () => {
+    if (Date.now() >= at) {
+      wake = null;
+      void frame();
+    } else wake = setTimeout(tick, Math.min(TICK, at - Date.now()));
+  };
+  wake = setTimeout(tick, Math.min(TICK, Math.max(0, at - Date.now())));
 }
 
 // --- the issue each app shows --------------------------------------------------------------------------------------
