@@ -88,7 +88,7 @@ function landingStuck(i: Issue, asks: Set<string>): boolean {
 }
 
 // The next moment time alone moves what the frame and the Inbox show, in ms, or null for none: a landing turning
-// stuck. Anything else moves with a write, or with the session host's word (sync.ts).
+// stuck, or a todo coming due. Anything else moves with a write, or with the session host's word (sync.ts).
 export async function nextMove(all: Map<string, Issue>): Promise<number | null> {
   const at = [...all.values()].filter((i) => i.state === "landing" && i.landing).map(stuckFrom).filter((t) => t >= Date.now()).map((t) => t + 1);
   const todo = await todos.nextAt();

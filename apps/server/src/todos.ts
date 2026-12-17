@@ -3,6 +3,7 @@ import * as db from "./db.ts";
 import { sql } from "./db.ts";
 import { HttpError } from "./httperror.ts";
 import type { Want } from "./inbox.ts";
+import { shortDate } from "./when.ts";
 
 export interface Todo {
   id: number;
@@ -36,13 +37,19 @@ export function moment(t: Pick<Todo, "due" | "place" | "came">): number | null {
 
 const open = async () => (await sql().query<Todo>(`select ${COLUMNS} from todos where done is null`)).rows;
 
+function dueWords(due: string | null, now: number): string {
+  const today = new Date(now * 1000), day = due ? new Date(`${due.slice(0, 10)}T00:00`) : today;
+  if (day.toDateString() !== today.toDateString()) return `Due ${shortDate(`${due!.slice(0, 10)}T00:00`)}`;
+  return due && !due.includes("T") ? "Due today" : "Due now";
+}
+
 export async function wants(now = Date.now() / 1000): Promise<Want[]> {
   const found: Want[] = [];
   for (const t of await open()) {
     const at = moment(t);
     if (at === null || at > now) continue;
     found.push({ id: `todo:${t.id}`, slug: `todo:${t.id}`, issue: false, session: null, title: t.title, agent: null, why: "todo",
-      says: t.why ?? (t.due && !t.due.includes("T") ? "Due today" : "Due now"), kind: "needs", waits: true, at, looked: 0, seed: null,
+      says: t.why ?? dueWords(t.due, now), kind: "needs", waits: true, at, looked: 0, seed: null,
       source: null, who: null });
   }
   return found;

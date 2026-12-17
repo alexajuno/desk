@@ -7,7 +7,7 @@ import { TestRepo } from "./repo.ts";
 const r = new TestRepo(), home = r.root;
 Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test" });
 const db = await import("../src/db.ts"), todos = await import("../src/todos.ts"), inbox = await import("../src/inbox.ts");
-const { HttpError } = await import("../src/httperror.ts"), push = await import("../src/push.ts"), pages = await import("../src/pages.ts");
+const { shortDate } = await import("../src/when.ts"), { HttpError } = await import("../src/httperror.ts"), push = await import("../src/push.ts"), pages = await import("../src/pages.ts");
 await db.open();
 await inbox.load();
 await (await import("../src/chats.ts")).readIn();
@@ -136,6 +136,14 @@ test("a todo due in the future has no row, one due a minute ago has an unread ro
   assert.deepEqual([row.issue, row.session, row.agent, row.why, row.says, row.kind, row.waits, row.read],
     [false, null, null, "todo", "the card expires", "needs", true, null]);
   assert.equal(row.title, "Call the bank");
+});
+
+test("a row left from an earlier day names the day it was due", async () => {
+  const day = local(new Date(Date.now() - 3 * 86_400_000), false);
+  await call("POST", "/api/todos", { title: "day", due: day });
+  await call("POST", "/api/todos", { title: "timed", due: `${day}T20:00` });
+  const want = `Due ${shortDate(`${day}T00:00`)}`;
+  assert.deepEqual((await rows()).map((x) => x.says), [want, want]);
 });
 
 test("a row says Due now for a due with a time and Due today for a day, when there is no why", async () => {
