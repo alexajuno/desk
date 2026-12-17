@@ -8,7 +8,7 @@ export interface Subscription { endpoint: string; keys: { p256dh: string; auth: 
 const SUBJECT = "mailto:desk@localhost";
 const TTL = 86400;
 const TITLE = 200, BODY = 500;
-const DEADLINE = new Set(["due soon", "overdue"]);
+const BARE = new Set(["due soon", "overdue", "todo"]);
 
 const taken = new Set<string>();
 
@@ -39,9 +39,9 @@ export const wanted = async () => (await subscriptions()).length > 0;
 
 const cut = (text: string, n: number) => [...text].slice(0, n).join("");
 
-const message = (row: Row) => JSON.stringify({
+export const message = (row: Row) => JSON.stringify({
   title: cut(row.title, TITLE),
-  body: cut(row.source || DEADLINE.has(row.why) ? row.says : `${row.issue ? "Session" : row.agent ?? "Chat"} ${row.says}`, BODY),
+  body: cut(row.source || BARE.has(row.why) ? row.says : `${row.issue ? "Session" : row.agent ?? "Chat"} ${row.says}`, BODY),
   tag: row.slug,
   url: `/inbox?i=${encodeURIComponent(row.slug)}`,
 });

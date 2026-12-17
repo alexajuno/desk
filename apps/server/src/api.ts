@@ -58,6 +58,7 @@ import { EFFORTS, type Effort } from "./settings.ts";
 import * as settings from "./settings.ts";
 import * as labels from "./labels.ts";
 import * as teammates from "./teammates.ts";
+import * as todos from "./todos.ts";
 
 const OPEN = store.STATES.filter((s) => s !== "done" && s !== "dropped");
 
@@ -202,6 +203,8 @@ async function holds(chat: chats.Chat, other = ""): Promise<boolean> {
 }
 
 export function routes(app: FastifyInstance) {
+  todos.routes(app);
+
   // Open issues unless state says otherwise (state=all, or a list such as state=running,waiting), in the backlog's
   // order; with q, the ones desk's search finds, best match first; label=key:value keeps those with the label (tag=, its
   // name until 17 Nov, too), and team= and project=, as they were before labels, the labels project and epic.

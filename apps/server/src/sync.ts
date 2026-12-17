@@ -120,11 +120,11 @@ async function frameNow() {
   const all = await store.shown();
   if (!open) {
     await pages.notifications(all);
-    wakeAt(pages.nextMove(all));
+    wakeAt(await pages.nextMove(all));
     return;
   }
   const text = JSON.stringify(await pages.framePage(legacy.size > 0, all));
-  wakeAt(pages.nextMove(all));
+  wakeAt(await pages.nextMove(all));
   const to = text === frameText ? [...unframed] : [...listeners, ...legacy];
   unframed.clear();
   frameText = text;

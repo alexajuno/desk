@@ -119,7 +119,7 @@ export async function take(wanted: Want[]): Promise<void> {
       const at = w.at ?? (had && had.why === w.why && had.waits === w.waits ? had.at : now);
       const fresh = !had || at > had.at;
       const seenIt = (when: number) => (w.looked >= when ? w.looked : null);
-      const read = !filled ? w.seed : !had && at < now - DAY ? at : fresh ? seenIt(at) : had.read ?? (had.marked ? null : seenIt(had.at));
+      const read = !filled ? w.seed : !had && at < now - DAY && !w.waits ? at : fresh ? seenIt(at) : had.read ?? (had.marked ? null : seenIt(had.at));
       const { looked: _l, seed: _s, ...shown } = w;
       const row: Row = { ...shown, at: fresh ? at : had.at, read, gone: fresh ? null : had.gone, marked: fresh ? null : had.marked };
       if (row.read !== null && !row.waits && row.at < now - DAY && (!had || row.gone !== null)) continue;

@@ -28,6 +28,7 @@ import { findScored, markRanges } from "./search.ts";
 import * as sessions from "./sessions.ts";
 import * as threads from "./threads.ts";
 import * as turns from "./turns.ts";
+import * as todos from "./todos.ts";
 import * as views from "./views.ts";
 import * as wakes from "./wakes.ts";
 import { nearDay, parseLocal, shortDate, shortDateTime, waited } from "./when.ts";
@@ -88,9 +89,11 @@ function landingStuck(i: Issue, asks: Set<string>): boolean {
 
 // The next moment time alone moves what the frame and the Inbox show, in ms, or null for none: a landing turning
 // stuck. Anything else moves with a write, or with the session host's word (sync.ts).
-export function nextMove(all: Map<string, Issue>): number | null {
-  const at = [...all.values()].filter((i) => i.state === "landing" && i.landing).map(stuckFrom).filter((t) => t >= Date.now());
-  return at.length ? Math.min(...at) + 1 : null;
+export async function nextMove(all: Map<string, Issue>): Promise<number | null> {
+  const at = [...all.values()].filter((i) => i.state === "landing" && i.landing).map(stuckFrom).filter((t) => t >= Date.now()).map((t) => t + 1);
+  const todo = await todos.nextAt();
+  if (todo !== null) at.push(todo);
+  return at.length ? Math.min(...at) : null;
 }
 
 // desk moves an issue's state here, from its session's turns. In progress stays while the session works and while it
@@ -233,6 +236,7 @@ export async function notifications(given: Map<string, Issue>, keep = ""): Promi
       says: late ? `Overdue since ${periods.label(i.due)}` : today ? "Due today" : "Due tomorrow", kind: "needs", waits: false,
       at: late ? at(1) : at(-1), looked: 0, seed: null, source: null, who: null });
   }
+  wanted.push(...(await todos.wants(now)));
   await inbox.take(wanted);
   return inbox.listed(keep);
 }
