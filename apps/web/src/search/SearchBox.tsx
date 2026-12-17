@@ -668,7 +668,7 @@ const st = stylex.create({
   },
   todoChip: { marginTop: 0, marginInline: 0, height: 24, alignSelf: "center", flex: "none" },
   moment: {
-    display: "inline-flex", alignItems: "center", flex: "none", gap: space["--space-6"], boxSizing: "border-box", height: 24, marginTop: space["--space-12"],
+    display: "inline-flex", alignItems: "center", flex: "none", gap: space["--space-6"], boxSizing: "border-box", height: 24, marginTop: space["--space-8"],
     paddingBlock: 0, paddingInline: space["--space-8"], borderRadius: radius["--radius-pill"], backgroundColor: color["--bg-cmd-on"],
     fontFamily: type["--font"], fontSize: type["--font-size-xs"], fontWeight: type["--weight-medium"], lineHeight: "normal", color: color["--text-tip"],
   },
