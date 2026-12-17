@@ -1,18 +1,21 @@
-
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const two = (n: number) => String(n).padStart(2, "0");
+const monthOf = (word: string) => MONTHS.indexOf(word.slice(0, 3).toLowerCase());
 const dayText = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 
-const HOME = /\b(?:when i(?: get|'m| am)? home|at home)\b/i;
+const HOME = /\b(?:(?:when|once)\s+(?:i(?:['’]m|\s+(?:am|get|arrive|come))?\s+)?(?:back\s+)?home|at home)\b/i;
+const ASK = /^\s*remind me (?:to|about)\s+/i;
+const SOON = /\bin\s+(\d+)\s?(min|mins|minutes?|h|hrs?|hours?)\b/i;
+const MONTH = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
 const TIME = /\b(?:at\s+)?(?:(\d{1,2})(?::(\d{2}))?\s?(am|pm)|([01]?\d|2[0-3]):([0-5]\d))\b/i;
 const WORD = /\b(today|tonight|tomorrow|tmrw)\b/i;
 const WEEKDAY = /\b(?:next\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b|\b(?:on|by|next|this)\s+(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\b/i;
 const IN = /\bin\s+(\d+)\s?(d|days?|w|weeks?)\b/i;
-const SLASH = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/;
-const MONTH_FIRST = new RegExp(`\\b(${MONTHS.join("|")})[a-z]*\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b`, "i");
-const DAY_FIRST = new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(${MONTHS.join("|")})[a-z]*\\b`, "i");
+const SLASH = /\b(?!24\/7\b)(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/;
+const MONTH_FIRST = new RegExp(`\\b(${MONTH})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b`, "i");
+const DAY_FIRST = new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(${MONTH})\\b`, "i");
 
 export interface Read {
   title: string;
@@ -61,22 +64,27 @@ function dayOf(text: string, now: Date): { date: Date; at: Span; time?: string }
     return date && { date, at: span(m) };
   }
   if ((m = MONTH_FIRST.exec(text))) {
-    const date = fixed(MONTHS.indexOf(m[1].toLowerCase()), Number(m[2]));
+    const date = fixed(monthOf(m[1]), Number(m[2]));
     return date && { date, at: span(m) };
   }
   if ((m = DAY_FIRST.exec(text))) {
-    const date = fixed(MONTHS.indexOf(m[2].toLowerCase()), Number(m[1]));
+    const date = fixed(monthOf(m[2]), Number(m[1]));
     return date && { date, at: span(m) };
   }
   return null;
 }
 
-export function readTodo(text: string, now = new Date()): Read {
+export function readTodo(typed: string, now = new Date()): Read {
+  const text = typed.replace(ASK, "");
   const cut: Span[] = [];
-  const home = HOME.exec(text);
+  const home = HOME.exec(text), soon = home ? null : SOON.exec(text);
   let due: string | null = null;
   if (home) cut.push(span(home));
-  else {
+  else if (soon) {
+    const at = new Date(now.getTime() + Number(soon[1]) * (soon[2][0].toLowerCase() === "h" ? 3_600_000 : 60_000));
+    cut.push(span(soon));
+    due = `${dayText(at)}T${two(at.getHours())}:${two(at.getMinutes())}`;
+  } else {
     const day = dayOf(text, now);
     const rest = day ? text.slice(0, day.at[0]) + " ".repeat(day.at[1] - day.at[0]) + text.slice(day.at[1]) : text;
     const t = TIME.exec(rest);

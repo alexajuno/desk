@@ -86,3 +86,33 @@ test("moments are written for the row and the chip", () => {
   assert.equal(momentText(null, "home", true, now), "When I get home");
   assert.equal(momentText(null, "home", false, now), "Home");
 });
+
+test("a word that starts like a month is not one", () => {
+  const now = new Date(2026, 11, 17, 16, 30);
+  for (const text of ["mark 5 tickets done", "buy 2 marbles", "maybe 3 chairs", "decide 2 options", "write 4 decisions down", "separate 3 boxes"])
+    assert.deepEqual(readTodo(text, now), { title: text, due: null, place: null });
+  assert.equal(readTodo("pay rent march 5", now).due, "2027-03-05");
+  assert.equal(readTodo("pay rent 5 sept", now).due, "2027-09-05");
+});
+
+test("24/7 is not a day", () => {
+  const now = new Date(2026, 11, 17, 16, 30);
+  assert.deepEqual(readTodo("set up 24/7 monitoring", now), { title: "set up 24/7 monitoring", due: null, place: null });
+});
+
+test("in some minutes or hours is a time from now", () => {
+  const now = new Date(2026, 11, 17, 23, 30);
+  assert.deepEqual(readTodo("check the oven in 20 minutes", now), { title: "check the oven", due: "2026-12-17T23:50", place: null });
+  assert.deepEqual(readTodo("call Linh in 2 hours", now), { title: "call Linh", due: "2026-12-18T01:30", place: null });
+  assert.deepEqual(readTodo("stretch in 45min", now), { title: "stretch", due: "2026-12-18T00:15", place: null });
+});
+
+test("the ways to say when I get home", () => {
+  for (const text of ["open TPBank when I get home", "open TPBank when home", "open TPBank once I'm home", "open TPBank when I arrive home", "open TPBank when I'm back home"])
+    assert.deepEqual(readTodo(text), { title: "open TPBank", due: null, place: "home" });
+});
+
+test("remind me to is not part of the title", () => {
+  const now = new Date(2026, 11, 17, 16, 30);
+  assert.deepEqual(readTodo("remind me to call mom tomorrow 8pm", now), { title: "call mom", due: "2026-12-18T20:00", place: null });
+});

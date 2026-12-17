@@ -151,7 +151,8 @@ class Todos {
   }
 
   moveBack(t: Todo, said: string) {
-    const was = t.place ? { place: t.place } : { due: t.due };
+    const now = new Date(), reached = `${dayOf(now)}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    const was = !t.place ? { due: t.due } : t.came === null ? { place: t.place } : { due: reached };
     toast(said, { label: "Undo", run: () => void this.patch(t.id, was) });
   }
 }
