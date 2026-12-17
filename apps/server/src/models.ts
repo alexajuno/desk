@@ -349,5 +349,5 @@ async function listen() {
   const kept = (await sql().query<{ value: string }>("select value from meta where name = 'claude models'")).rows[0]?.value;
   if (kept) told = JSON.parse(kept) as Told;
   void all().catch(() => {}); // looks at Claude Code's version now
-  turns.onChange((_sessions, ended) => { for (const session of ended) recount(session); });
+  turns.onChange((_sessions, ended, compacted) => { for (const session of [...ended, ...compacted]) recount(session); });
 }

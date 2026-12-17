@@ -158,8 +158,7 @@ export const say = async (i: Issue, message: string) => tell(await chatOf(i), me
 
 // A chat idle a while compacts before your next message, so that your message and every reply after it re-read a short
 // context rather than the whole conversation: "i still want auto compaction from desk. just that if the session is idle
-// after a while. that's the simplified rule" (the user, 15 Nov), the one rule desk keeps of its own since compacting at a
-// break went that day; a session may also ask for its own (api.ts).
+// after a while. that's the simplified rule" (the user, 15 Nov); a session may also ask for its own (api.ts).
 // After an hour away the prompt cache, which desk's sessions keep for an hour, has expired, and the whole context would be
 // written to it again anyway. Until 30 Oct any message to a chat over 300k compacted it too, which put a
 // compaction of about 76 s in front of a message just typed: "300k is kinda a hard cap without caring what's going on".
@@ -177,7 +176,7 @@ export function compactsFirst(content: hosted.Content, { working, ended, tokens 
   return !working && ended !== null && now - ended > AWAY && tokens > OVER && !/^\/[\w:-]+(\s|$)/.test(text.trim());
 }
 
-async function quiet(session: string): Promise<Quiet> {
+export async function quiet(session: string): Promise<Quiet> {
   const [turns, models] = await Promise.all([import("./turns.ts"), import("./models.ts")]);
   return { working: turns.working(session), ended: turns.ended(session), tokens: models.context(session)?.tokens ?? 0 };
 }
@@ -199,6 +198,14 @@ export async function tell(session: string, content: hosted.Content, uuid?: stri
   const row = await liveRow(session, true);
   if (row.kind === "interactive" && row.pid) throw new Error("This session is open in a terminal. Close it there, then try again.");
   await hosted.start({ ...(await resumeOptions(session)), message: content, uuid, compact });
+}
+
+export async function compact(session: string): Promise<boolean> {
+  if (await hosted.holds(session)) return false;
+  const row = await liveRow(session, true);
+  if (row.kind === "interactive" && row.pid) return false;
+  await hosted.start({ ...(await resumeOptions(session)), compact: true });
+  return true;
 }
 
 // Take a session back to the entry `at` of its transcript and give it the message from there, as an edit of an earlier

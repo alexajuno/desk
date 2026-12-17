@@ -36,7 +36,7 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
 }).on("close", () => process.exit(0));
 `;
 
-type State = { id: string; working: boolean; replied: number | null };
+type State = { id: string; working: boolean; replied: number | null; ended: number | null; compacting?: boolean };
 const states: State[] = [];
 let host: ChildProcess, desk: WebSocketServer;
 
@@ -129,6 +129,28 @@ test("a session that asks compacts as its turn ends, then reads its note", async
   await until("the turn ends", () => of(id).at(-1) === false);
   assert.deepEqual(read(), ["one", "/compact the plan", "carry on"]);
   assert.deepEqual(turnsOf(id), [true, false]);
+});
+
+test("an idle compaction is told apart from a turn", async () => {
+  const id = fresh();
+  await post("/sessions", { id, cwd: home, compact: true });
+  await until("it compacts", () => read().length === 1);
+  await until("it ends", () => of(id).at(-1) === false);
+  assert.deepEqual(read(), ["/compact"]);
+  const mine = states.filter((s) => s.id === id);
+  assert.equal(mine.every((s) => !s.working || s.compacting), true);
+  assert.equal(mine.every((s) => s.replied === null && s.ended === null), true);
+});
+
+test("a message during an idle compaction makes it a turn", async () => {
+  const id = fresh();
+  await post("/sessions", { id, cwd: home, compact: true });
+  await until("it compacts", () => read().length === 1);
+  await post(`/sessions/${id}/send`, { content: "hello" });
+  await until("the message is told", () => states.some((s) => s.id === id && s.working && !s.compacting));
+  await until("both read", () => read().length === 2);
+  await until("the turn ends", () => states.filter((s) => s.id === id).at(-1)!.replied !== null);
+  assert.deepEqual(read(), ["/compact", "hello"]);
 });
 
 test("only a long session quiet for over an hour compacts, whoever writes to it", () => {

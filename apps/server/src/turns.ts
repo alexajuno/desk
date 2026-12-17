@@ -55,6 +55,7 @@ interface State {
   cost?: number | null;
   tokens?: number | null;
   agents?: number; // subagents and workflows running beside the turn, absent from a host before 4 Dec
+  compacting?: boolean;
 }
 
 // The table, as desk last wrote it: desk is its one writer, so the copy here is what the table holds.
@@ -80,13 +81,13 @@ const COLUMNS = "id, open, working, asks, prompted, replied, ended, cost, tokens
 
 // The sessions that changed, or null when every one may have, as when the host first says hello; and those of them
 // whose turn ended, so that what they wrote beside their issue is read again.
-type Listener = (sessions: string[] | null, ended: string[]) => void;
+type Listener = (sessions: string[] | null, ended: string[], compacted: string[]) => void;
 
 // Each change, as the host says it: sync.ts sends the frame and the open chats again, and the test desks' line looks (pool.ts).
 export const onChange = (fn: Listener) => { listeners.add(fn); };
 
-function changed(sessions: string[] | null, ended: string[] = []) {
-  for (const fn of listeners) fn(sessions, ended);
+function changed(sessions: string[] | null, ended: string[] = [], compacted: string[] = []) {
+  for (const fn of listeners) fn(sessions, ended, compacted);
 }
 
 // --- reading -----------------------------------------------------------------------------------------------------------
@@ -160,8 +161,19 @@ async function upsert(tx: db.Db, s: State): Promise<Row> {
     on conflict (id) do update set open = excluded.open, working = excluded.working, asks = excluded.asks,
       prompted = ${later("prompted")}, replied = ${later("replied")}, ended = ${later("ended")}, cost = coalesce(excluded.cost, sessions.cost),
       tokens = coalesce(excluded.tokens, sessions.tokens), updated = excluded.updated
-    returning ${COLUMNS}`, [s.id, s.open, s.open && s.working, s.open ? s.asks ?? 0 : 0, seconds(s.prompted), seconds(s.replied), seconds(s.ended),
+    returning ${COLUMNS}`, [s.id, s.open, s.open && s.working && !s.compacting, s.open ? s.asks ?? 0 : 0, seconds(s.prompted), seconds(s.replied), seconds(s.ended),
     s.cost ?? null, s.tokens ?? null, Date.now() / 1000])).rows[0];
+}
+
+const compacting = new Set<string>();
+
+function heardCompactions(states: State[]): string[] {
+  const over = states.filter((s) => compacting.has(s.id) && !s.compacting && !s.working).map((s) => s.id);
+  for (const s of states) {
+    if (s.compacting) compacting.add(s.id);
+    else compacting.delete(s.id);
+  }
+  return over;
 }
 
 // What the host said of the agents beside each turn, kept before the write that tells the listeners.
@@ -179,7 +191,7 @@ const closeAll = (tx: db.Db, except: string[] = []) => tx.query<Row>(`${CLOSE} n
 const closeOnly = (tx: db.Db, ids: string[]) => tx.query<Row>(`${CLOSE} id = any($1) returning ${COLUMNS}`, [ids, Date.now() / 1000]);
 
 // Keep what a write returned; a chat whose turn started or ended moved now (chats.ts), and the listeners are told.
-function kept(written: Row[]) {
+function kept(written: Row[], compacted: string[] = []) {
   const ended: string[] = [];
   for (const r of written) {
     const was = rows.get(r.id)?.working ?? false;
@@ -188,7 +200,7 @@ function kept(written: Row[]) {
     if (!r.open) agents.delete(r.id);
     rows.set(r.id, r);
   }
-  if (written.length) changed(written.map((r) => r.id), ended);
+  if (written.length) changed(written.map((r) => r.id), ended, compacted);
 }
 
 // The sessions desk keeps, issues' and chats', that ran where no host of this code told desk, such as an older host
@@ -229,7 +241,8 @@ async function hello(ws: WebSocket, version: string | undefined, states: State[]
   // says hello on its own, and the others' sessions would show closed for a moment, as a turn's end.
   const held = new Set([...[...links.values()].flatMap((l) => [...l.holds]), ...(await hosted.sessions(true)).map((r) => r.id)]);
   heardAgents(states);
-  kept(await db.write(async (tx) => [...(await closeAll(tx, [...held])).rows, ...(await upsertAll(tx, states))]));
+  const compacted = heardCompactions(states);
+  kept(await db.write(async (tx) => [...(await closeAll(tx, [...held])).rows, ...(await upsertAll(tx, states))]), compacted);
   if (!reporting) {
     await catchUp();
     reporting = true;
@@ -246,7 +259,8 @@ async function word(ws: WebSocket, s: State) {
   else link?.holds.delete(s.id);
   if (!s.open && elsewhere(ws, s.id)) return;
   heardAgents([s]);
-  kept([await db.write((tx) => upsert(tx, s))]);
+  const compacted = heardCompactions([s]);
+  kept([await db.write((tx) => upsert(tx, s))], compacted);
 }
 
 async function attach(session: string, links: unknown[]) {

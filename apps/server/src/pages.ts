@@ -13,6 +13,7 @@ import { sql } from "./db.ts";
 import * as fields from "./fields.ts";
 import * as github from "./github.ts";
 import * as hosted from "./hosted.ts";
+import * as idle from "./idle.ts";
 import * as store from "./issues.ts";
 import { byRank, CLOSED, type Issue } from "./issues.ts";
 import * as inbox from "./inbox.ts";
@@ -351,7 +352,7 @@ const DAY = 24 * 3600 * 1000;
 
 function chatsNow(all: Map<string, Issue>) {
   const table = sessions.refresh();
-  const moved = (h: Held) => Math.max(h.chat ? chats.movedAt(h.chat) : 0, (table.get(h.session)?.moved ?? 0) * 1000);
+  const moved = (h: Held) => idle.restedAt(h.session) ?? Math.max(h.chat ? chats.movedAt(h.chat) : 0, (table.get(h.session)?.moved ?? 0) * 1000);
   const created = (h: Held) => Date.parse(h.chat?.created ?? h.issue?.created ?? "") || 0;
   const shown = held(all).filter((h) => table.has(h.session));
   const row = (h: Held) => ({
@@ -600,7 +601,7 @@ export async function agentPage(name: string) {
   if (!agent) throw new HttpError(404, `No agent ${name} in ~/.claude/agents.`);
   const all = await store.shown();
   const table = sessions.refresh(), unread = inbox.unreadSessions();
-  const moved = (h: Held) => Math.max(h.chat ? chats.movedAt(h.chat) : 0, (table.get(h.session)?.moved ?? 0) * 1000);
+  const moved = (h: Held) => idle.restedAt(h.session) ?? Math.max(h.chat ? chats.movedAt(h.chat) : 0, (table.get(h.session)?.moved ?? 0) * 1000);
   const mine = held(all).filter((h) => !h.issue && h.chat?.agent === name)
     .sort((a, b) => Number(turns.working(b.session)) - Number(turns.working(a.session)) || moved(b) - moved(a));
   return {

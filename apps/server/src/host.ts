@@ -153,13 +153,13 @@ function userMessage(content: Content, uuid?: string, priority?: SDKUserMessage[
     ...(uuid ? { uuid } : {}), ...(priority ? { priority } : {}) } as SDKUserMessage;
 }
 
-function queue(s: Session, message: SDKUserMessage, compact = false) {
+function queue(s: Session, message: SDKUserMessage | null, compact = false) {
   if (compact && !s.working) {
     s.inbox.push(userMessage("/compact"));
     s.compacting = true;
   }
-  if (s.compacting && message.priority !== "now") s.held.push(message);
-  else s.inbox.push(message);
+  if (message) (s.compacting && message.priority !== "now" ? s.held : s.inbox).push(message);
+  tell(s);
 }
 
 type Waiting = Pick<Session, "inbox" | "held" | "compacting">;
@@ -171,7 +171,7 @@ function start(o: StartOptions, waiting: Waiting = { inbox: [], held: [], compac
     since: Date.now(), heard: Date.now(), prompted: null, replied: null, finished: null, spent: null, windows: {}, watchers: new Set(), closing: false,
     moving: null, closed: false, opening: new Set(), ended: Promise.resolve(), ...streamed.nothing() };
   // The first message waits in the inbox before the SDK first reads it, which it does as query() starts.
-  if (o.message) queue(s, userMessage(o.message, o.uuid), o.compact);
+  if (o.message || o.compact) queue(s, o.message ? userMessage(o.message, o.uuid) : null, o.compact);
   s.q = query({
     prompt: inbox(s),
     options: {
@@ -221,7 +221,7 @@ async function read(s: Session) {
     s.closed = true;
     s.wake?.();
     if (sessions.get(s.id) === s) sessions.delete(s.id);
-    if (s.working) s.finished = Date.now(); // cut short
+    if (s.working && !s.compacting) s.finished = Date.now(); // cut short
     tell(s);
     send(s, { type: "closed", error });
     for (const ws of s.watchers) ws.close();
@@ -246,8 +246,10 @@ function take(s: Session, m: SDKMessage) {
   // The model or effort can change at the start and end of any turn, which a typed /model or /effort is too.
   if (m.type === "result" || (m.type === "system" && m.subtype === "init")) send(s, { type: "runs" });
   if (m.type !== "result") return;
-  s.finished = Date.now();
-  if (m.subtype === "success" && !s.compacting) s.replied = s.finished;
+  if (!s.compacting) {
+    s.finished = Date.now();
+    if (m.subtype === "success") s.replied = s.finished;
+  }
   s.spent = spentOf(m) ?? s.spent;
   for (const [model, u] of Object.entries(m.modelUsage ?? {})) if (u.contextWindow) s.windows[model] = u.contextWindow;
   tell(s);
@@ -292,7 +294,8 @@ const changed = new Set<Session>();
 // writes into a column that takes no null (turns.ts).
 // agents: how many subagents and workflows run beside the turn (streamed.ts, agentsOf), absent from a host before 4 Dec.
 const stateOf = (s: Session) => ({ id: s.id, open: !s.closed, working: s.working && !s.closed, asks: 0, prompted: s.prompted, replied: s.replied,
-  ended: s.finished, cost: s.spent?.cost ?? null, tokens: s.spent?.tokens ?? null, agents: s.closed ? 0 : agentsOf(s) });
+  ended: s.finished, cost: s.spent?.cost ?? null, tokens: s.spent?.tokens ?? null, agents: s.closed ? 0 : agentsOf(s),
+  compacting: s.compacting && !s.held.length && !s.closed });
 
 // What the session has spent so far, as Claude Code counts it on each turn's result: its dollars, and the tokens its
 // model calls read, fresh or from the cache, subagents' and compactions' included. Both are running totals, which a
