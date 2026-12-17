@@ -247,7 +247,7 @@ function take(s: Session, m: SDKMessage) {
   if (m.type === "result" || (m.type === "system" && m.subtype === "init")) send(s, { type: "runs" });
   if (m.type !== "result") return;
   s.finished = Date.now();
-  if (m.subtype === "success") s.replied = s.finished;
+  if (m.subtype === "success" && !s.compacting) s.replied = s.finished;
   s.spent = spentOf(m) ?? s.spent;
   for (const [model, u] of Object.entries(m.modelUsage ?? {})) if (u.contextWindow) s.windows[model] = u.contextWindow;
   tell(s);

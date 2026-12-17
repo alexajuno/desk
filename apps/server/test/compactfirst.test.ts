@@ -36,7 +36,7 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
 }).on("close", () => process.exit(0));
 `;
 
-type State = { id: string; working: boolean };
+type State = { id: string; working: boolean; replied: number | null };
 const states: State[] = [];
 let host: ChildProcess, desk: WebSocketServer;
 
@@ -91,6 +91,7 @@ test("a session started cold compacts, then reads the message, as one turn", asy
   await until("the turn ends", () => of(id).at(-1) === false);
   assert.deepEqual(read(), ["/compact", "<desk-thread>moved</desk-thread>"]);
   assert.deepEqual(turnsOf(id), [true, false]);
+  assert.equal(states.some((s) => s.id === id && s.working && s.replied !== null), false);
 });
 
 test("a session held idle compacts first too, and what comes meanwhile stays in order", async () => {
