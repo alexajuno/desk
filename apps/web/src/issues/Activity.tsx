@@ -91,7 +91,7 @@ function Event({ e }: { e: IssueEvent }) {
   return (
     <div {...stylex.props(s.event)}>
       <span {...stylex.props(s.mark)}>{mark}</span>
-      <span {...stylex.props(s.eventWords)}>{words.map((w, n) => (typeof w === "string" ? <span key={n} {...stylex.props(s.text)}>{w}</span> : <Fragment key={n}>{w}</Fragment>))}</span>
+      <span {...stylex.props(s.eventWords)}>{words.map((w, n) => (typeof w === "string" ? <span key={n} {...stylex.props(n === words.length - 1 ? s.text : s.fixed)}>{w}</span> : <Fragment key={n}>{w}</Fragment>))}</span>
       <span {...stylex.props(s.eventWhen)} title={whole(at)}>{sent(at)}</span>
     </div>
   );
@@ -241,6 +241,7 @@ const s = stylex.create({
   icon: { display: "flex", color: color["--text-3"] },
   eventWords: { flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: space["--space-4"], overflow: "hidden", whiteSpace: "nowrap" },
   text: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" },
+  fixed: { flex: "none" },
   who: { marginRight: space["--space-2"], fontWeight: type["--weight-medium"], color: color["--text-2"] },
   eventWhen: { flex: "none", color: color["--text-4"] },
 });
