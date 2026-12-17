@@ -97,6 +97,19 @@ curl -s "http://127.0.0.1:8790/api/issues/<slug>/comments"
 
 The page's activity is desk's own record of what changed on the issue and who changed it, so write no comment or line of your own to say so.
 
+## Todos
+
+A todo is one action for the user to do, such as "call the bank". An issue is a problem to work through, so file a todo for what the user must do and an issue for what a chat works on. A todo with a moment reaches the user's Inbox and phone then, and stays until it is done or moved.
+
+```bash
+curl -s http://127.0.0.1:8790/api/todos                      # open ones, by moment; ?state=done or all
+curl -s http://127.0.0.1:8790/api/todos --json '{"title": "Call the bank", "why": "the card expires Friday", "due": "2026-12-18T20:00", "from": "<your name>"}'
+curl -s -X PATCH http://127.0.0.1:8790/api/todos/<id> --json '{"due": "2026-12-19"}'    # title, why, due, place, done; null clears
+curl -s -X DELETE http://127.0.0.1:8790/api/todos/<id>
+```
+
+`due` is local time, `2026-12-18` (09:00 that day) or `2026-12-18T20:00`. `place` is `home` for "when I get home", and a todo has a due or a place, never both. Say in `why` one line on why it matters now, and put your name in `from`. A todo with neither has no moment and never notifies. `POST /api/arrived` `{"place": "home"}` says the user got there; a script that knows calls it.
+
 ## An issue's changes
 
 The Changes tab of the issue's chat shows the issue's code as the user reviews it: one change for each branch of each repo its chats and their teammates worked on, compared with its pull request's base, or the nearest of dev, main and the issue's other branches, and one for each repo they committed straight to main in. desk finds the branches by itself, from the pull requests the chat follows, the worktrees its chats edited in and the commits they made, so a pull request attached is enough. List what it found, with each change's `id`:
