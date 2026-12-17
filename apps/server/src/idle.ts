@@ -1,5 +1,6 @@
 import * as agents from "./agents.ts";
 import * as chats from "./chats.ts";
+import * as store from "./issues.ts";
 import * as turns from "./turns.ts";
 
 const EVERY = 60_000;
@@ -12,14 +13,21 @@ const inWindow = (ended: number | null, now: number): ended is number => ended !
 
 export const due = ({ working, ended, tokens }: agents.Quiet, now = Date.now() / 1000) => !working && inWindow(ended, now) && tokens > agents.OVER;
 
+export function comesBack({ issue, lead, agent, deleted }: Pick<chats.Chat, "issue" | "lead" | "agent" | "deleted">, state: string | null): boolean {
+  if (deleted || lead) return false;
+  return issue && state ? !store.CLOSED.has(state) : !agent;
+}
+
 export function restedAt(session: string): number | null {
   const at = rested.get(session);
   return at !== undefined && at === turns.ended(session) ? at * 1000 : null;
 }
 
 export async function round() {
-  for (const { session, deleted } of chats.agentChats()) {
-    if (!session || deleted || restedAt(session) !== null || !inWindow(turns.ended(session), Date.now() / 1000)) continue;
+  for (const chat of chats.agentChats()) {
+    const { session, issue } = chat;
+    if (!session || restedAt(session) !== null || !inWindow(turns.ended(session), Date.now() / 1000)) continue;
+    if (!comesBack(chat, issue ? (await store.load(issue).catch(() => null))?.state ?? null : null)) continue;
     const quiet = await agents.quiet(session);
     if (!due(quiet)) continue;
     try {
