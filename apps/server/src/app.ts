@@ -291,7 +291,7 @@ export async function create(): Promise<FastifyInstance> {
 
   // desk's pages are the app's: each address answers with it, and the app asks /api/page/... for the data. A team's or
   // a project's old address, from a link in an issue, is the app's too, which lists the issues of its label (routes.tsx).
-  for (const path of ["/issues", "/agent/:name", "/teams", "/team/:slug", "/team/:slug/*", "/projects", "/project/:slug", "/project/:slug/*", "/inbox", "/chats", "/search", "/issue/:slug", "/sessions/:id", "/settings", "/settings/:section", "/extensions", "/extensions/:id", "/design", "/todos"])
+  for (const path of ["/issues", "/agent/:name", "/teams", "/team/:slug", "/team/:slug/*", "/projects", "/project/:slug", "/project/:slug/*", "/inbox", "/chats", "/search", "/issue/:slug", "/sessions/:id", "/settings", "/settings/:section", "/extensions", "/extensions/:id", "/design", "/todos", "/life", "/life/:id"])
     app.get(path, async (_req, reply) => web.index(reply));
   app.get("/", async (_req, reply) => reply.redirect("/inbox", 307)); // desk opens on the Inbox
   // The Backlog listed every open issue, and became All issues on 17 Oct; /park was its name before that. The Issues
@@ -821,6 +821,14 @@ export async function create(): Promise<FastifyInstance> {
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError(422, "Send the settings by name, as {\"pool.floor\": \"3G\"}; null puts one back to its default.");
     return extensions.configure(req.params.name, body as Record<string, unknown>);
   });
+  const askPage = async (req: Req, reply: FastifyReply) => {
+    if (req.method !== "GET") mustBeDesk(req);
+    const said = await extensions.askPage(req.params.id, { method: req.method, path: req.params["*"] ?? "", query: new URL(req.url, "http://desk").search.slice(1), body: req.body });
+    return reply.code(said.status).send(said.body);
+  };
+  app.get("/api/pages/:id", askPage);
+  app.get("/api/pages/:id/*", askPage);
+  app.post("/api/pages/:id/*", askPage);
   app.get("/api/registry", async (req: Req) => registry.search(req.query.q ?? ""));
   app.get("/api/registry/server", async (req: Req) => registry.one(req.query.name ?? ""));
   app.post("/api/registry/install", async (req: Req) => {

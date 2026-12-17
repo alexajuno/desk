@@ -1,0 +1,27 @@
+{
+  "name": "life",
+  "displayName": "Life",
+  "description": "Shows your money, hours and freedom from life-calc, and answers what you can buy",
+  "version": "1.0.0",
+  "type": "module",
+  "icon": "icon.svg",
+  "main": "./extension.ts",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [{ "id": "life", "title": "Life", "icon": "icon.svg" }]
+    },
+    "configuration": {
+      "title": "Life",
+      "properties": {
+        "life.url": {
+          "type": "string",
+          "default": "http://127.0.0.1:8768",
+          "pattern": "^http://(127\\.0\\.0\\.1|localhost):\\d+$",
+          "patternErrorMessage": "an address on this machine, such as http://127.0.0.1:8768",
+          "description": "Where life-calc answers, on this machine",
+          "order": 1
+        }
+      }
+    }
+  }
+}

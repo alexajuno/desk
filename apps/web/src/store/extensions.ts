@@ -4,6 +4,7 @@
 // back as an answer, which the command menu shows, and the pick goes back to run it on.
 import { action, makeObservable, observableRef } from "mobx";
 import { postJson, reason } from "../api/http";
+import { go } from "../app/nav";
 import { openMenu, type MenuItem } from "../ui/menu";
 import { toast } from "../ui/toast";
 
@@ -36,17 +37,21 @@ interface Step {
   error?: string;
 }
 
+export interface ExtensionPage { id: string; title: string }
+
 class Extensions {
   bar: BarItem[] = [];
   commands: Command[] = [];
+  pages: ExtensionPage[] | null = null;
 
   constructor() {
-    makeObservable(this, { bar: observableRef, commands: observableRef, take: action });
+    makeObservable(this, { bar: observableRef, commands: observableRef, pages: observableRef, take: action });
   }
 
-  take(message: { bar: BarItem[]; commands: Command[] }) {
+  take(message: { bar: BarItem[]; commands: Command[]; pages: ExtensionPage[] }) {
     this.bar = message.bar;
     this.commands = message.commands;
+    this.pages = message.pages;
   }
 }
 
@@ -55,8 +60,11 @@ export const extensions = new Extensions();
 // An item's statuses, which its text parts with two spaces, each drawn apart as the bar's chip spaces them.
 export const statuses = (text: string) => text.split(/\s{2,}/).filter(Boolean);
 
+const PAGE = "workbench.view.extension.";
+
 // Run a command as the server's extension has it, showing what it says and each quick pick it opens.
 export async function runCommand(command: string) {
+  if (command.startsWith(PAGE)) return go(`/${command.slice(PAGE.length)}`);
   let res = await postJson(`/api/commands/${encodeURIComponent(command)}`).catch(() => null);
   for (;;) {
     if (!res?.ok) return void toast(res ? await reason(res) : "desk did not answer");

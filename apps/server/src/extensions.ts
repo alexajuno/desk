@@ -58,6 +58,7 @@ interface Manifest {
     commands?: { command: string; title: string; category?: string }[];
     mcpServerDefinitionProviders?: { id: string; label: string }[];
     customEditors?: customeditors.CustomEditorContribution[];
+    viewsContainers?: { activitybar?: { id: string; title: string; icon?: string }[] };
   };
 }
 
@@ -169,6 +170,21 @@ export interface McpServerDefinitionProvider {
   provideMcpServerDefinitions(): Maybe<McpServerDefinition[]>;
   resolveMcpServerDefinition?(server: McpServerDefinition): Maybe<McpServerDefinition>;
 }
+
+export interface PageRequest {
+  method: string;
+  path: string;
+  query: string;
+  body: unknown;
+}
+export interface PageAnswer {
+  status: number;
+  body: unknown;
+}
+export interface PageProvider {
+  answer(request: PageRequest): Promise<PageAnswer>;
+}
+const pages = new Map<string, { owner: string; title: string; provider: PageProvider }>();
 
 export const StatusBarAlignment = { Left: 1, Right: 2 } as const;
 export type StatusBarAlignment = (typeof StatusBarAlignment)[keyof typeof StatusBarAlignment];
@@ -289,10 +305,11 @@ function barChanged() {
 
 // The items in VS Code's order, the higher priority first on each side, and the running extensions' commands, each
 // named as VS Code's palette names it, "Category: Title".
-function drawn() {
+export function drawn() {
   const items = [...shown].sort((a, b) => b.priority - a.priority || a.seq - b.seq);
   return {
     bar: items.map((i) => i.drawn()),
+    pages: [...pages].map(([id, p]) => ({ id, title: p.title })),
     commands: [...all.values()].filter((e) => e.running).flatMap((e) => (e.manifest.contributes?.commands ?? [])
       .filter((c) => commands.has(c.command))
       .map((c) => ({ command: c.command, title: `${c.category ?? e.manifest.displayName ?? e.name}: ${c.title}` }))),
@@ -339,6 +356,12 @@ export function run(id: string, args: unknown[]): Promise<Step> {
     r.next.resolve({ toasts: r.toasts.splice(0), ...(error ? { error } : {}) });
   });
   return r.next.promise;
+}
+
+export function askPage(id: string, request: PageRequest): Promise<PageAnswer> {
+  const page = pages.get(id);
+  if (!page) throw new HttpError(404, `No running extension has the page ${id}.`);
+  return page.provider.answer(request);
 }
 
 // The app's pick in the quick pick open, an index of its items or null when it was closed, and the step after it.
@@ -475,6 +498,17 @@ export function api(owner: string) {
         if (!contribution) throw new Error(`${owner} does not contribute the custom editor ${viewType} in its package.json`);
         return customeditors.register(owner, contribution, provider);
       },
+      registerPageProvider(id: string, provider: PageProvider) {
+        const container = all.get(owner)?.manifest.contributes?.viewsContainers?.activitybar?.find((c) => c.id === id);
+        if (!container) throw new Error(`${owner} does not contribute the page ${id} in its package.json`);
+        if (pages.has(id)) throw new Error(`page '${id}' already has a provider`);
+        pages.set(id, { owner, title: container.title, provider });
+        barChanged();
+        return new Disposable(() => {
+          if (pages.get(id)?.provider === provider) pages.delete(id);
+          barChanged();
+        });
+      },
     },
     commands: {
       registerCommand(id: string, run: (...args: unknown[]) => unknown) {
@@ -584,6 +618,7 @@ async function deactivate(e: Extension) {
   for (const item of shown) if (item.owner === e.name) shown.delete(item);
   for (const [id, c] of commands) if (c.owner === e.name) commands.delete(id);
   for (const l of configListeners) if (l.owner === e.name) configListeners.delete(l);
+  for (const [id, p] of pages) if (p.owner === e.name) pages.delete(id);
   customeditors.drop(e.name);
   for (const [id, p] of mcp) if (p.owner === e.name) {
     mcp.delete(id);
