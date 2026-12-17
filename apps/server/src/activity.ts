@@ -20,7 +20,7 @@ const asking = new AsyncLocalStorage<{ who: Who }>();
 export const clock = { now: () => Date.now() / 1000 };
 export const who = (): Who => asking.getStore()?.who ?? "desk";
 export const as = <T>(by: Who, run: () => T): T => asking.run({ who: by }, run);
-export const asFor = (by: Who) => asking.enterWith({ who: by });
+export const within = (by: Who, done: () => void) => asking.run({ who: by }, done);
 
 const asEvent = (r: Record<string, unknown>): Event => ({ ...(r as unknown as Event), id: Number(r.id), issue: Number(r.issue), at: Number(r.at) });
 
