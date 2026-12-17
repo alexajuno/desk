@@ -133,8 +133,8 @@ export class IssueStore {
   inbox = observable.map<string, InboxRow>(); // by id
   diffThreads = observable.map<string, DiffThread>(); // by id
   diffComments = observable.map<string, DiffComment>(); // by id
-  issueThreads = observable.map<string, IssueThread>(); // by id
-  issueComments = observable.map<string, IssueComment>(); // by id
+  issueThreads = observable.map<string, IssueThread>();
+  issueComments = observable.map<string, IssueComment>();
   files = observable.map<string, number>(); // slug: how many times its other files changed (a plan, a result)
   connected = false;
   log = ""; // the name of desk's log these rows follow
