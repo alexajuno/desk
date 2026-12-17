@@ -5,7 +5,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
-import { cloneElement, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { cloneElement, useContext, useEffect, useRef, useState, type ReactElement } from "react";
 import { postJson, reason } from "../api/http";
 import { issues, type DiffComment, type DiffThread } from "../store/issues";
 import { GLYPH } from "../ui/icons";
@@ -14,11 +14,10 @@ import { live } from "./live";
 import { Answerer, answeringOf, type Answering } from "./answering";
 import { Words } from "./Words";
 import { Button } from "../ui/Button";
+import { Comment, CommentWhen, CommentWho, commentText, ThreadCard, ThreadFoot as ThreadFootUi } from "../ui/Thread";
 import { CountPill } from "../ui/CountPill";
 import { IconButton } from "../ui/IconButton";
 import { LineButton } from "../ui/LineButton";
-import { media } from "../ui/media.stylex";
-import { ReplyField } from "../ui/ReplyField";
 import { Shimmer } from "../ui/Shimmer";
 import { cls, join } from "../ui/sx";
 import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
@@ -98,7 +97,7 @@ const ThreadBody = observer(function ThreadBody({ t, quoted, outdated }: { t: Di
       </LineButton>
     );
   return (
-    <div {...stylex.props(s.card)}>
+    <ThreadCard>
       {quoted && <Quote t={t} />}
       {comments.map((c, n) => (
         <CommentItem key={c.id} c={c} divided={n > 0} outdated={outdated && !n} after={comments[n - 1]?.id} landed={landed && c === last && Date.now() / 1000 - c.at < FRESH}
@@ -106,7 +105,7 @@ const ThreadBody = observer(function ThreadBody({ t, quoted, outdated }: { t: Di
       ))}
       {answer && <AnswerItem a={answer} after={last!.id} />}
       {comments.some((c) => c.sent != null) && <ThreadFoot t={t} settle={() => watched.delete(t.id)} />}
-    </div>
+    </ThreadCard>
   );
 });
 
@@ -125,34 +124,25 @@ const Quote = ({ t }: { t: DiffThread }) => (
   </div>
 );
 
-const Face = ({ by, children }: { by: "you" | "claude"; children?: ReactNode }) => (
-  <span {...stylex.props(s.av, by === "claude" && s.avClaude)}>{by === "claude" ? "C" : "Y"}{children}</span>
-);
-
 function AnswerItem({ a, after }: { a: Answering; after: string }) {
   return (
-    <div data-answering={a.mood} {...stylex.props(s.comment, s.divided, s.rises)}>
-      <Face by="claude">{a.mood === "busy" && <WorkRing />}</Face>
-      <div {...stylex.props(s.body)}>
-        <div {...stylex.props(s.who)}>
-          Claude
-          <span role="status" {...stylex.props(s.doing)}>{a.mood === "busy" ? <Shimmer>{a.words}</Shimmer> : a.words}</span>
-        </div>
-        {a.body && <Words by="claude" text={a.body} msg={after} streaming xstyle={s.text} />}
-      </div>
-    </div>
+    <Comment by="claude" data-answering={a.mood} divided rises face={a.mood === "busy" && <WorkRing />}>
+      <CommentWho>
+        Claude
+        <span role="status" {...stylex.props(s.doing)}>{a.mood === "busy" ? <Shimmer>{a.words}</Shimmer> : a.words}</span>
+      </CommentWho>
+      {a.body && <Words by="claude" text={a.body} msg={after} streaming xstyle={commentText.text} />}
+    </Comment>
   );
 }
 
 const CommentItem = observer(function CommentItem({ c, divided, outdated, after, landed, resolved }: { c: DiffComment; divided: boolean; outdated?: boolean; after?: string; landed?: boolean; resolved?: DiffThread }) {
   const pending = c.sent == null;
   return (
-    <div {...stylex.props(s.comment, divided && s.divided)}>
-      <Face by={c.author}>{landed && <WorkRing done />}</Face>
-      <div {...stylex.props(s.body)}>
-        <div {...stylex.props(s.who)}>
+    <Comment by={c.author} divided={divided} face={landed && <WorkRing done />}>
+        <CommentWho>
           {c.author === "claude" ? "Claude" : "You"}
-          <span {...stylex.props(s.when)}>{ago(c.at)}</span>
+          <CommentWhen>{ago(c.at)}</CommentWhen>
           {pending && <span {...stylex.props(s.pending)}>Pending</span>}
           {resolved && (
             <span {...stylex.props(s.settled)}>
@@ -165,10 +155,9 @@ const CommentItem = observer(function CommentItem({ c, divided, outdated, after,
             <IconButton size="xs" round type="button" xstyle={s.drop} label="Drop this comment"
               onClick={() => void ask(`/api/page/comments/${c.id}`, {}, "DELETE")} icon={GLYPH.close} />
           )}
-        </div>
-        <Words by={c.author} text={c.body} msg={c.author === "claude" ? after : undefined} xstyle={s.text} />
-      </div>
-    </div>
+        </CommentWho>
+        <Words by={c.author} text={c.body} msg={c.author === "claude" ? after : undefined} xstyle={commentText.text} />
+    </Comment>
   );
 });
 
@@ -182,17 +171,13 @@ const ThreadFoot = observer(function ThreadFoot({ t, settle }: { t: DiffThread; 
     setText("");
     await toSession(r.to, r.message);
   }
-  const resolved = t.resolved != null;
   return (
-    <div {...stylex.props(s.foot)}>
-      <ReplyField value={text} onChange={setText} onSend={() => void reply()} />
-      <Button type="button" size="lg"
-        onClick={() => {
-          runInAction(() => unfolded.delete(t.id));
-          settle();
-          void ask(`/api/page/threads/${t.id}/resolve`, { on: !resolved });
-        }}>{resolved ? "Reopen" : "Resolve"}</Button>
-    </div>
+    <ThreadFootUi value={text} onChange={setText} onSend={() => void reply()} resolved={t.resolved != null} placeholder="Reply…"
+      onResolve={() => {
+        runInAction(() => unfolded.delete(t.id));
+        settle();
+        void ask(`/api/page/threads/${t.id}/resolve`, { on: t.resolved == null });
+      }} />
   );
 });
 
@@ -246,14 +231,7 @@ const ReviewBox = observer(function ReviewBox({ session, pending, close }: { ses
   );
 });
 
-const rise = stylex.keyframes({ from: { opacity: 0, transform: "translateY(4px)" } });
-
 const s = stylex.create({
-  rises: {
-    animationName: { default: rise, [media.still]: "none" },
-    animationDuration: { default: "0.18s", [media.still]: "0s" },
-    animationTimingFunction: "ease",
-  },
   doing: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: type["--weight-regular"], color: color["--text-4"] },
   settled: { display: "inline-flex", alignItems: "center", whiteSpace: "nowrap", gap: space["--space-4"], fontWeight: type["--weight-regular"], color: color["--text-3"] },
   tick: { width: 12, height: 12, color: color["--accent"] },
@@ -286,47 +264,6 @@ const s = stylex.create({
     lineHeight: "19px",
     fontVariantLigatures: "normal",
   },
-  card: {
-    borderWidth: "0.5px",
-    borderStyle: "solid",
-    borderColor: color["--border-2"],
-    borderRadius: radius["--radius-panel"],
-    backgroundColor: color["--bg-raised"],
-    overflow: "hidden",
-  },
-  comment: { display: "flex", gap: space["--space-10"], paddingBlock: space["--space-10"], paddingInline: space["--space-12"] },
-  divided: { borderTopWidth: "0.5px", borderTopStyle: "solid", borderTopColor: color["--border-1"] },
-  av: {
-    position: "relative",
-    flex: "none",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    width: 20,
-    height: 20,
-    borderRadius: "50%",
-    fontFamily: type["--font"],
-    fontSize: 10,
-    fontWeight: type["--weight-semibold"],
-    lineHeight: "20px",
-    textAlign: "center",
-    backgroundColor: color["--accent"],
-    color: color["--on-accent"],
-  },
-  avClaude: { backgroundColor: color["--bg-active"], color: color["--text-1"] },
-  body: { flex: 1, minWidth: 0 },
-  who: {
-    display: "flex",
-    alignItems: "center",
-    gap: space["--space-6"],
-    height: 18,
-    fontFamily: type["--font"],
-    fontSize: type["--font-size-xs"],
-    fontWeight: type["--weight-medium"],
-    lineHeight: "normal",
-    color: color["--text-1"],
-  },
-  when: { fontWeight: type["--weight-regular"], color: color["--text-4"] },
   pending: {
     display: "inline-flex",
     alignItems: "center",
@@ -342,24 +279,6 @@ const s = stylex.create({
     boxShadow: `0 0 0 0.5px ${color["--border-3"]}`,
   },
   drop: { marginLeft: "auto" },
-  text: {
-    marginTop: 2,
-    fontFamily: type["--font"],
-    fontSize: type["--font-size-md"],
-    fontWeight: type["--weight-regular"],
-    lineHeight: "22px",
-    color: color["--text-1"],
-  },
-  foot: {
-    display: "flex",
-    alignItems: "flex-end",
-    gap: space["--space-8"],
-    paddingBlock: space["--space-8"],
-    paddingInline: space["--space-12"],
-    borderTopWidth: "0.5px",
-    borderTopStyle: "solid",
-    borderTopColor: color["--border-1"],
-  },
   open: { display: { default: "inline", "@container changes (max-width: 560px)": "none" }, whiteSpace: "nowrap" },
   box: {
     position: "absolute",

@@ -69,6 +69,8 @@ import { FoldButton } from "../ui/FoldButton";
 import { LineButton } from "../ui/LineButton";
 import { RailMark } from "../ui/RailMark";
 import { ReplyField } from "../ui/ReplyField";
+import { Mention } from "../ui/Mention";
+import { Comment, CommentField, CommentWhen, CommentWho, commentText, ThreadCard, ThreadFoot } from "../ui/Thread";
 import { Shimmer } from "../ui/Shimmer";
 import { StripPart } from "../ui/StripPart";
 import { WorkDot } from "../ui/WorkDot";
@@ -325,6 +327,14 @@ export const DesignPage = observer(function DesignPage() {
               <CardRow divided onClick={() => {}}>A comment on its lines, a row that opens its thread</CardRow>
             </div>
           </Section>
+          <Section title="Thread">
+            <div {...stylex.props(chat.column)}>
+              <ThreadShown />
+              <ThreadCard>
+                <CommentField value="" onChange={() => {}} onSend={() => {}} placeholder="Leave a comment…" />
+              </ThreadCard>
+            </div>
+          </Section>
           <Section title="Bar">
             <Bar crumb={<BarTitle>Issues</BarTitle>} tools={<IconButton type="button" round label="Display options" icon={GLYPH.pencil} />} />
             <Bar crumb={<BarTitle page>Settings</BarTitle>} />
@@ -567,6 +577,23 @@ export const DesignPage = observer(function DesignPage() {
     </>
   );
 });
+
+function ThreadShown() {
+  const [text, setText] = useState("");
+  return (
+    <ThreadCard>
+      <Comment by="you">
+        <CommentWho>You<CommentWhen>12:34</CommentWhen></CommentWho>
+        <div {...stylex.props(commentText.text)}><Mention>@claude</Mention> keep the column's name</div>
+      </Comment>
+      <Comment by="claude" divided>
+        <CommentWho>Claude<CommentWhen>12:35</CommentWhen></CommentWho>
+        <div {...stylex.props(commentText.text)}>The Jira column keeps its name.</div>
+      </Comment>
+      <ThreadFoot value={text} onChange={setText} onSend={() => setText("")} resolved={false} onResolve={() => {}} />
+    </ThreadCard>
+  );
+}
 
 function ReplyShown() {
   const [text, setText] = useState("");

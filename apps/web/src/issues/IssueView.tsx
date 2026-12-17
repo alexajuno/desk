@@ -10,6 +10,8 @@ import { Link } from "react-router";
 import { post, said } from "../api/http";
 import { go, Go } from "../app/nav";
 import { Threads } from "./Threads";
+import { Activity } from "./Activity";
+import { sent, whole } from "../sessions/time";
 import { PRIORITY_NAMES, STATE_NAMES, type Field, type IssueRow, type Priority, type State, type TreeRow } from "../lib/desk";
 import { fieldIcon, GLYPH, PrioIcon, StateIcon } from "../ui/icons";
 import { toggled } from "../ui/menu";
@@ -150,7 +152,7 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
     <>
       <div {...sx("issue", s.issue)} data-slug={p.slug} data-state={p.state} data-priority={p.priority} data-parent={p.parent ?? ""}
         {...(p.session ? { "data-session": p.session.slice(0, 8) } : {})}>
-        <div>
+        <div {...stylex.props(s.main)}>
           {parents && data.trail.length > 0 && <Parents trail={data.trail} />}
           <Title title={p.title} save={(t) => setField(p.slug, "title", t)} />
           <Chips p={p} />
@@ -163,24 +165,18 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
               <Screens slug={p.slug} screens={data.screens} />
             </div>
           )}
-          {/* The screens it changed, before beside after, which its review shows too; none when it changed none. */}
+          {/* The issue's one document: its Context, then its Plan, which its session writes through the API, and an
+              older issue's Result. Then the
+              sub-issues, which the agent files, so the section shows only once there is one (Add sub-issue is in the ⋯
+              menu). */}
+          <Description key={p.slug} body={data.body} html={data.body_html} save={(t, base) => setField(p.slug, "body", t, base)} />
+          {data.artifacts.length > 0 && <Files slug={p.slug} artifacts={data.artifacts} />}
           {!(data.reviewing && steps) && data.screens.length > 0 && (
             <section className="sec" data-sec="screens">
               <SecHead>Screens</SecHead>
               <div className="sec-body"><Screens slug={p.slug} screens={data.screens} /></div>
             </section>
           )}
-          {data.artifacts.length > 0 && (
-            <section className="sec" data-sec="artifacts">
-              <SecHead>Artifacts</SecHead>
-              <div className="sec-body"><Artifacts slug={p.slug} artifacts={data.artifacts} /></div>
-            </section>
-          )}
-          {/* The issue's one document: its Context, then its Plan, which its session writes through the API, and an
-              older issue's Result. Then the
-              sub-issues, which the agent files, so the section shows only once there is one (Add sub-issue is in the ⋯
-              menu). */}
-          <Description key={p.slug} body={data.body} html={data.body_html} save={(t, base) => setField(p.slug, "body", t, base)} />
           {data.kids.length > 0 && (
             <section className="sec" data-sec="sub-issues">
               <SecHead>Sub-issues
@@ -190,6 +186,8 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
             </section>
           )}
           {inChat && <Threads slug={p.slug} />}
+          <hr {...stylex.props(s.rule)} />
+          <Activity key={`activity ${p.slug}`} slug={p.slug} created={data.issue.created} />
         </div>
         <div {...stylex.props(s.side)}>
           <Actions p={p} step={step} trust={trust} act={act} inChat={inChat} />
@@ -200,15 +198,16 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
   );
 });
 
-function Artifacts({ slug, artifacts }: { slug: string; artifacts: Artifact[] }) {
+function Files({ slug, artifacts }: { slug: string; artifacts: Artifact[] }) {
   return (
-    <div {...stylex.props(s.screens)}>
+    <div {...stylex.props(s.files)}>
       {artifacts.map((a) => {
         const href = `/issue/${slug}/f/${encodeURIComponent(a.name)}`;
         return (
-          <Link {...stylex.props(s.shot)} to={href} key={a.name}>
-            <span {...stylex.props(s.shotLabel)}>{a.name}</span>
-            <img {...stylex.props(s.shotImg, s.artifactImg)} src={`${href}?raw&v=${a.mtime}`} alt={a.name} />
+          <Link {...stylex.props(s.file)} to={href} key={a.name}>
+            <img {...stylex.props(s.fileThumb)} src={`${href}?raw&v=${a.mtime}`} alt="" />
+            <span {...stylex.props(s.fileName)}>{a.name}</span>
+            <span {...stylex.props(s.fileWhen)} title={whole(a.mtime)}>{sent(a.mtime)}</span>
           </Link>
         );
       })}
@@ -474,6 +473,7 @@ const s = stylex.create({
     paddingInline: space["--space-24"],
     paddingBottom: 0,
   },
+  main: { minWidth: 0 },
   side: {
     display: { default: null, [small]: "contents", [narrow]: "contents" },
     position: "sticky",
@@ -576,7 +576,34 @@ const s = stylex.create({
     borderRadius: radius["--radius-control"],
   },
   shotImgCard: { height: 130, maxWidth: "none", maxHeight: "none" },
-  artifactImg: { boxSizing: "border-box", padding: space["--space-12"] },
+  files: { display: "flex", flexDirection: "column", gap: space["--space-2"], marginBottom: space["--space-12"], marginInline: -8 },
+  file: {
+    display: "flex",
+    alignItems: "center",
+    gap: space["--space-12"],
+    paddingBlock: space["--space-6"],
+    paddingInline: space["--space-8"],
+    borderRadius: radius["--radius-field"],
+    backgroundColor: { default: "transparent", ":hover": color["--bg-hover"] },
+    textDecorationLine: "none",
+    color: "inherit",
+  },
+  fileThumb: {
+    flex: "none",
+    width: 56,
+    height: 40,
+    boxSizing: "border-box",
+    objectFit: "cover",
+    objectPosition: "top left",
+    borderWidth: "0.5px",
+    borderStyle: "solid",
+    borderColor: color["--border-shot"],
+    borderRadius: radius["--radius-control"],
+    backgroundColor: color["--bg-panel"],
+  },
+  fileName: { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: type["--font-size-sm"], fontWeight: type["--weight-medium"], color: color["--text-1"] },
+  fileWhen: { flex: "none", fontSize: type["--font-size-xs"], color: color["--text-4"] },
+  rule: { height: 0, marginBlock: space["--space-24"], marginInline: 0, borderWidth: 0, borderTopWidth: "0.5px", borderTopStyle: "solid", borderTopColor: color["--border-2"] },
   props: { display: { default: null, [narrow]: "none" }, fontSize: type["--font-size-sm"] },
   label: { marginTop: 0, marginInline: 0, marginBottom: space["--space-8"], fontSize: type["--font-size-sm"], fontWeight: type["--weight-medium"], color: color["--text-3"] },
   labelNext: { marginTop: space["--space-24"] },
