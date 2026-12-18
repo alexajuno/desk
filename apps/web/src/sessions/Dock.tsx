@@ -1853,6 +1853,9 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox }: 
             } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyU") {
               e.preventDefault(); // Slack's key to upload a file, and not the browser's page source
               picker.current?.click();
+            } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyD" && root.current?.querySelector("[data-start-in]")) {
+              e.preventDefault(); // and not the browser's bookmark; the folder picker, while the chat has not started
+              root.current.querySelector<HTMLElement>("[data-start-in]")!.click();
             } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyS") {
               e.preventDefault(); // and not the browser's Save page
               swapStash();
@@ -1930,7 +1933,7 @@ const startsIn = (s: LiveSession) => (fresh(s) && !s.meta?.picked ? "~" : s.meta
 const StartIn = observer(function StartIn({ s }: { s: LiveSession }) {
   const now = startsIn(s);
   return (
-    <FootChip kind="shrinks" title="The folder this chat runs in"
+    <FootChip kind="shrinks" title="The folder this chat runs in  Ctrl D" data-start-in
       onClick={(e) => { if (!toggled(e.currentTarget)) folderMenu(now, e.currentTarget, (f) => {
         s.startIn(f);
         requestAnimationFrame(focusComposer); // back to typing the first message
