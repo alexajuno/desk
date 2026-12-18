@@ -110,6 +110,19 @@ curl -s -X DELETE http://127.0.0.1:8790/api/todos/<id>
 
 `due` is local time, `2026-12-18` (09:00 that day) or `2026-12-18T20:00`. `place` is `home` for "when I get home", and a todo has a due or a place, never both. Say in `why` one line on why it matters now, and put your name in `from`. A todo with neither has no moment and never notifies. `POST /api/arrived` `{"place": "home"}` says the user got there; a script that knows calls it.
 
+## Calendar
+
+desk reads the user's Google Calendar, so read the coming days before you plan their time, and add an event only once the user has agreed to it. Every calendar they show is read, merged and sorted by start, with local times.
+
+```bash
+curl -s "http://127.0.0.1:8790/api/calendar/events?from=2026-12-19&days=3"   # from defaults to today, days to 7 (1 to 62)
+curl -s http://127.0.0.1:8790/api/calendar/events --json '{"title": "Dinner with An", "start": "2026-12-20T19:00", "end": "2026-12-20T21:00", "location": "Home", "from": "<your name>"}'
+curl -s -X PATCH http://127.0.0.1:8790/api/calendar/events/<id> --json '{"start": "2026-12-20T20:00"}'    # title, start, end, location, description, remind; null clears
+curl -s -X DELETE http://127.0.0.1:8790/api/calendar/events/<id>
+```
+
+An all-day event has `start` and `end` as days, the last day inclusive. `start` alone on a PATCH moves the event and keeps its length. `remind` is minutes before, up to five, as popups. A POST for a title and start the calendar already has answers 409 with that event, so running it twice adds it once. Never put money in a title, place or description: an amount such as `146k`, `$5` or `1,200,000` gets a 422. desk removes or moves only what it added (`"added": true`); the user's own events answer 403. Put your name in `from`.
+
 ## An issue's changes
 
 The Changes tab of the issue's chat shows the issue's code as the user reviews it: one change for each branch of each repo its chats and their teammates worked on, compared with its pull request's base, or the nearest of dev, main and the issue's other branches, and one for each repo they committed straight to main in. desk finds the branches by itself, from the pull requests the chat follows, the worktrees its chats edited in and the commits they made, so a pull request attached is enough. List what it found, with each change's `id`:

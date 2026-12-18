@@ -57,6 +57,7 @@ import { EFFORTS, type Effort } from "./settings.ts";
 import * as settings from "./settings.ts";
 import * as labels from "./labels.ts";
 import * as teammates from "./teammates.ts";
+import * as calendar from "./calendar.ts";
 import * as todos from "./todos.ts";
 
 const OPEN = store.STATES.filter((s) => s !== "done" && s !== "dropped");
@@ -202,6 +203,7 @@ async function holds(chat: chats.Chat, other = ""): Promise<boolean> {
 }
 
 export function routes(app: FastifyInstance) {
+  calendar.routes(app);
   todos.routes(app);
 
   // Open issues unless state says otherwise (state=all, or a list such as state=running,waiting), in the backlog's
