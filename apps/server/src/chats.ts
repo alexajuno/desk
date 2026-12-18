@@ -39,6 +39,7 @@ export interface Chat {
   agent?: string; // the agent the chat is with, by name; none for desk's own
   bare?: boolean;
   named?: string; // the title the user gave it, or its automation's, over Claude Code's
+  autotitle?: string; // the first-line title desk filed its issue under before Claude Code named the chat (retitle)
   from?: string; // the script whose message started it (push)
   automation?: string; // the automation whose run it was, by slug, while desk ran automations (until 11 Nov)
   threads?: string[]; // the Jira tickets and pull requests it follows (follow): the one it started on, and any attached since
@@ -461,12 +462,39 @@ export async function follow(id: string, thread: string): Promise<{ chat: Chat; 
 
 export async function fileFor(chat: Chat, words = chat.title): Promise<Issue> {
   const { chatTitleOf } = await import("./sessions.ts");
-  const title = (chatTitleOf(chat.session) || chat.named || words).trim().split("\n")[0].trim().slice(0, 120) || "New chat";
+  const named = chatTitleOf(chat.session) || chat.named;
+  const title = (named || words).trim().split("\n")[0].trim().slice(0, 120) || "New chat";
+  if (!named) chat.autotitle = title;
   const folder = runsIn(chat), i = store.blank(await store.newSlug(title), title);
   const project = await projectIn(folder);
   Object.assign(i, { state: "running", folder: tilde(folder), labels: project ? { project } : null });
   await activity.as("desk", () => bind(chat, i));
   return i;
+}
+
+export async function retitle(session: string) {
+  const chat = chatOfSession(session);
+  if (!chat?.autotitle || !chat.issue) return;
+  const { aiTitleOf } = await import("./sessions.ts");
+  const title = aiTitleOf(session).trim().split("\n")[0].trim().slice(0, 120);
+  if (!title) return;
+  const i = await store.load(chat.issue);
+  const { autotitle } = chat;
+  delete chat.autotitle;
+  await save(chat);
+  if (i.title !== autotitle || title === i.title) return;
+  i.title = title;
+  await activity.as("desk", () => store.save(i));
+}
+
+export function watchTitles() {
+  const run = (session: string) => retitle(session).catch((error) => console.error(`desk: retitling ${session}: ${error.message}`));
+  turns.onChange((_sessions, ended) => {
+    for (const session of ended) {
+      void run(session);
+      setTimeout(() => void run(session), 5000).unref();
+    }
+  });
 }
 
 async function projectIn(folder: string): Promise<string | null> {

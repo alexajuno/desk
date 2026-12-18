@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { TestRepo } from "./repo.ts";
@@ -107,4 +107,37 @@ test("a Jira ticket's link reads as its thread, under /browse/ and /jira/browse/
   const threads = await import("../src/threads.ts");
   assert.equal(await threads.idOf("https://acme.atlassian.net/browse/IGH-463", false), "jira:IGH-463");
   assert.equal(await threads.idOf("https://acme.atlassian.net/jira/browse/IGH-463", false), "jira:IGH-463");
+});
+
+const later = () => new Promise((done) => setTimeout(done, 1100));
+
+function writeTitle(session: string, aiTitle: string) {
+  const dir = join(home, ".claude", "projects", "-x");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${session}.jsonl`), JSON.stringify({ type: "user", cwd: api, message: { content: "hi" } }) + "\n" + JSON.stringify({ type: "ai-title", aiTitle, sessionId: session }) + "\n");
+}
+
+test("Claude Code's title replaces the first line an issue was filed under, once", async () => {
+  const chat = await codeChat("", { named: undefined, title: "New chat" });
+  const i = await chats.fileFor(chat, "let's do this");
+  assert.equal(i.title, "let's do this");
+  writeTitle(chat.session, "Retitle filed issues");
+  await later();
+  await chats.retitle(chat.session);
+  const now = chats.chatOfSession(chat.session)!;
+  assert.equal((await store.load(now.issue!)).title, "Retitle filed issues");
+  assert.equal(now.autotitle, undefined);
+});
+
+test("a title the user changed stays", async () => {
+  const chat = await codeChat("", { named: undefined, title: "New chat" });
+  const i = await chats.fileFor(chat, "first words");
+  const mine = await store.load(i.slug);
+  mine.title = "My own title";
+  await store.save(mine);
+  writeTitle(chat.session, "Haiku's pick");
+  await later();
+  await chats.retitle(chat.session);
+  const now = chats.chatOfSession(chat.session)!;
+  assert.equal((await store.load(now.issue!)).title, "My own title");
 });

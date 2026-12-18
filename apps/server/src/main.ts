@@ -43,6 +43,7 @@ await inbox.load();
 const app = await create();
 await sync.start();
 teammates.start();
+chats.watchTitles();
 changes.start();
 await wakes.start(); // a followed thread's new messages wake its chat, each minute, on a test desk's made-up ones too
 if (!TEST) idle.start();

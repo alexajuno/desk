@@ -225,6 +225,10 @@ export function chatTitleOf(sid: string): string {
   return chats.namedOf(sid) || (row ? row.ai_title || row.first_prompt || "" : "");
 }
 
+export function aiTitleOf(sid: string): string {
+  return refresh().get(sid)?.ai_title ?? "";
+}
+
 // The folder, short: "desk" for ~/projects/desk, and for desk's data, where its own chats start; "~" for home.
 export function folder(cwd: string | undefined): string {
   if (!cwd) return "";
