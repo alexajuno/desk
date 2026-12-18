@@ -49,7 +49,7 @@ export const asText = (said: Said[]) => said.map((s) => `${s.who}, ${when(s.at)}
 // word, such as "minhnt opened another ticket about it, follow that too": one way, with no button ("maybe just need a
 // single way through the chat is enough. the model will handle call to api endpoint", the user, 3 Nov).
 
-const JIRA_LINK = /^https:\/\/[\w-]+\.atlassian\.net\/browse\/([A-Za-z][A-Za-z0-9]+-\d+)(?:[?#]\S*)?$/; // a ticket's page
+const JIRA_LINK = /^https:\/\/[\w-]+\.atlassian\.net\/(?:jira\/)?browse\/([A-Za-z][A-Za-z0-9]+-\d+)(?:[?#]\S*)?$/; // a ticket's page
 
 export class Refused extends Error {}
 

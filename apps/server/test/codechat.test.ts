@@ -81,3 +81,30 @@ test("a folder no issue has gives no project, and an untitled chat its first wor
   assert.equal(filed.labels, null);
   assert.equal(filed.folder, "~/projects/new");
 });
+
+test("a Code chat's first message files its issue, titled by its first line", async () => {
+  const chat = await codeChat("", { named: undefined, title: "New chat" });
+  const filed = await activity.as("you", () => chats.fileFor(chat, "let's do this IGH-463\nwith more lines"));
+  assert.equal(filed.title, "let's do this IGH-463");
+  assert.equal(filed.state, "running");
+  assert.equal(filed.folder, "~/projects/api");
+  assert.deepEqual(filed.labels, { project: "acme" });
+  assert.equal(chats.issueOfSession(chat.session), filed.slug);
+  assert.deepEqual([...new Set((await activity.eventsOf((await store.load(filed.slug)).num!)).map((e) => e.who))], ["desk"]);
+  assert.match(chats.filedNote(filed), new RegExp(`^desk filed DESK-\\d+, “let's do this IGH-463”, as this chat’s issue: http://127.0.0.1:\\d+/issue/DESK-\\d+$`));
+});
+
+test("a Code chat in the home folder takes no project, whatever the issues there carry", async () => {
+  await issueIn("At home", "~", "acme");
+  const chat = await codeChat("", { cwd: undefined, folder: undefined, named: undefined, title: "New chat" });
+  const filed = await chats.fileFor(chat, "how big is my disk");
+  assert.equal(filed.folder, "~");
+  assert.equal(filed.labels, null);
+  assert.equal(chats.issueOfSession(chat.session), filed.slug);
+});
+
+test("a Jira ticket's link reads as its thread, under /browse/ and /jira/browse/", async () => {
+  const threads = await import("../src/threads.ts");
+  assert.equal(await threads.idOf("https://acme.atlassian.net/browse/IGH-463", false), "jira:IGH-463");
+  assert.equal(await threads.idOf("https://acme.atlassian.net/jira/browse/IGH-463", false), "jira:IGH-463");
+});

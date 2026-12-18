@@ -354,7 +354,18 @@ export const becomeAgent = (chat: Chat, agent: Agent, message: hosted.Content, c
   startAs(chat, { agent: agent.name, title: agent.name, cwd }, { ...agentRuns(agent), ...models.pickOf(chat.session) }, message);
 
 // Any other first message of a new chat: the chat becomes bare, in the folder picked for it, or the home folder.
-export const becomeBare = (chat: Chat, message: hosted.Content) => startAs(chat, { bare: true, cwd: chat.cwd ?? HOME }, null, message);
+export async function becomeBare(chat: Chat, message: hosted.Content) {
+  await startAs(chat, { bare: true, cwd: chat.cwd ?? HOME }, null, message);
+  try {
+    const i = await fileFor(chat, wordsOf(message));
+    await agents.tell(chat.session, fill(HANDED, { who: "desk", note: filedNote(i) }));
+  } catch (error) {
+    console.error(`desk: filing ${chat.id}'s issue: ${(error as Error).message}`);
+  }
+}
+
+const wordsOf = (message: hosted.Content) =>
+  typeof message === "string" ? message : message.flatMap((b) => (b.type === "text" ? [String(b.text)] : [])).join("\n");
 
 // The composer's folder chip, before the first message: the chat runs there whatever its first message makes it, and
 // nothing starts until then. The home folder, where it runs anyway, is no pick. "allowing me to select the dir in the
@@ -443,23 +454,24 @@ export class NotFollowed extends Error {}
 export async function follow(id: string, thread: string): Promise<{ chat: Chat; from: Chat | null; filed: Issue | null }> {
   const chat = load(id), had = await follower(thread);
   if (!chat.threads?.includes(thread)) chat.threads = [...(chat.threads ?? []), thread];
-  const filed = chat.bare && !chat.agent && !chat.issue && !chat.lead && !chat.deleted ? await issueFor(chat) : null;
-  if (filed) await activity.as("desk", () => bind(chat, filed));
-  else await save(chat, (tx) => takeFrom(tx, chat));
+  const filed = chat.bare && !chat.agent && !chat.issue && !chat.lead && !chat.deleted ? await fileFor(chat) : null;
+  if (!filed) await save(chat, (tx) => takeFrom(tx, chat));
   return { chat, from: had && had.id !== chat.id ? had : null, filed };
 }
 
-async function issueFor(chat: Chat): Promise<Issue> {
+export async function fileFor(chat: Chat, words = chat.title): Promise<Issue> {
   const { chatTitleOf } = await import("./sessions.ts");
-  const title = (chatTitleOf(chat.session) || chat.named || chat.title).trim().split("\n")[0].trim().slice(0, 120) || "New chat";
+  const title = (chatTitleOf(chat.session) || chat.named || words).trim().split("\n")[0].trim().slice(0, 120) || "New chat";
   const folder = runsIn(chat), i = store.blank(await store.newSlug(title), title);
   const project = await projectIn(folder);
   Object.assign(i, { state: "running", folder: tilde(folder), labels: project ? { project } : null });
+  await activity.as("desk", () => bind(chat, i));
   return i;
 }
 
 async function projectIn(folder: string): Promise<string | null> {
   const counts = new Map<string, number>();
+  if (same(folder, HOME)) return null;
   for (const i of (await store.loadAll()).values()) {
     const project = i.labels?.project;
     if (project && i.folder && same(i.folder, folder)) counts.set(project, (counts.get(project) ?? 0) + 1);
@@ -467,8 +479,8 @@ async function projectIn(folder: string): Promise<string | null> {
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
-export const filedNote = (i: Issue, thread: string) =>
-  `desk filed ${store.idOf(i)}, “${i.title}”, as this chat’s issue when it followed ${thread}: http://127.0.0.1:${PORT}/issue/${store.idOf(i)}`;
+export const filedNote = (i: Issue, thread?: string) =>
+  `desk filed ${store.idOf(i)}, “${i.title}”, as this chat’s issue${thread ? ` when it followed ${thread}` : ""}: http://127.0.0.1:${PORT}/issue/${store.idOf(i)}`;
 
 // The thread let go of, by its model's call (DELETE /api/chats/<id>/threads), on the user's word: its next message goes
 // through the firewall to a row of its own again.
