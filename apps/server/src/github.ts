@@ -170,6 +170,8 @@ const DID: Record<string, (x: Record<string, any>) => string> = {
   review_request_removed: (x) => `no longer asks ${x.requested_reviewer?.login ?? x.requested_team?.name ?? "someone"} for a review`,
   review_dismissed: () => "dismissed a review",
   head_ref_force_pushed: () => "force-pushed its branch",
+  auto_merge_enabled: (x) => `turned on auto-merge${x.pull_request?.auto_merge?.merge_method ? ` (${x.pull_request.auto_merge.merge_method})` : ""}`,
+  auto_merge_disabled: (x) => `turned off auto-merge${x.reason ? `: ${x.reason}` : ""}`,
 };
 
 // The line the event gives with nothing read, for a test desk and for when GitHub cannot be read.
@@ -267,6 +269,8 @@ const ACTED: Record<string, string> = {
   converted_to_draft: "convert_to_draft",
   review_requested: "review_requested",
   review_request_removed: "review_request_removed",
+  auto_merge_enabled: "auto_merge_enabled",
+  auto_merge_disabled: "auto_merge_disabled",
 };
 
 const FAILED: Record<string, string> = { failure: "failed", timed_out: "timed out", startup_failure: "failed to start", action_required: "needs action" };
