@@ -44,10 +44,6 @@ export const nothing = (): Streamed => ({ partial: new Map(), streaming: "", tas
 
 export const tasksOf = (s: Streamed) => [...s.tasks.values()];
 
-// How many agents work beside the conversation: subagents and workflows, not a shell command or a monitor, which may
-// run for as long as the session lives, such as a dev server.
-export const agentsOf = (s: Streamed) => tasksOf(s).filter((t) => t.kind !== "local_bash" && t.kind !== "monitor").length;
-
 export function setStatus(s: Streamed, status: Status | null, tell: Tell) {
   if (!status && !s.status) return;
   s.status = status;
