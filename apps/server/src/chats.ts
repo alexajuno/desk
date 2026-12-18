@@ -5,16 +5,16 @@
 // and settings.
 //
 // A chat may instead be one of the user's own agents' (roster.ts): it runs as that agent, from the home folder, and files
-// no issue. Or it may be bare, a Chat in the composer's chip: Claude Code as `claude` runs from the home folder, and it
-// files no issue either.
+// no issue.
 //
 // A chat is a row of the chats table, which the app holds (db.ts): "you should find whatever represent state, should
 // be in db" (the user, 19 Oct). Until then it was a JSON file in DESK_DATA/chats/.
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { randomBytes, randomUUID } from "node:crypto";
+import * as activity from "./activity.ts";
 import * as agents from "./agents.ts";
-import { DATA_DIR, expand, HOME } from "./config.ts";
+import { DATA_DIR, expand, HOME, PORT, tilde } from "./config.ts";
 import * as db from "./db.ts";
 import type { Db } from "./db.ts";
 import * as hosted from "./hosted.ts";
@@ -37,7 +37,7 @@ export interface Chat {
   folder?: string;
   cwd?: string;
   agent?: string; // the agent the chat is with, by name; none for desk's own
-  bare?: boolean; // a Chat: no agent, and no issue to file
+  bare?: boolean;
   named?: string; // the title the user gave it, or its automation's, over Claude Code's
   from?: string; // the script whose message started it (push)
   automation?: string; // the automation whose run it was, by slug, while desk ran automations (until 11 Nov)
@@ -440,12 +440,35 @@ export class NotFollowed extends Error {}
 
 // The thread attached to the chat, by its model's call (POST /api/chats/<id>/threads), from any chat it was attached to:
 // gives the one that followed it, if any, for the model to tell the user.
-export async function follow(id: string, thread: string): Promise<{ chat: Chat; from: Chat | null }> {
+export async function follow(id: string, thread: string): Promise<{ chat: Chat; from: Chat | null; filed: Issue | null }> {
   const chat = load(id), had = await follower(thread);
   if (!chat.threads?.includes(thread)) chat.threads = [...(chat.threads ?? []), thread];
-  await save(chat, (tx) => takeFrom(tx, chat));
-  return { chat, from: had && had.id !== chat.id ? had : null };
+  const filed = chat.bare && !chat.agent && !chat.issue && !chat.lead && !chat.deleted ? await issueFor(chat) : null;
+  if (filed) await activity.as("desk", () => bind(chat, filed));
+  else await save(chat, (tx) => takeFrom(tx, chat));
+  return { chat, from: had && had.id !== chat.id ? had : null, filed };
 }
+
+async function issueFor(chat: Chat): Promise<Issue> {
+  const { chatTitleOf } = await import("./sessions.ts");
+  const title = (chatTitleOf(chat.session) || chat.named || chat.title).trim().split("\n")[0].trim().slice(0, 120) || "New chat";
+  const folder = runsIn(chat), i = store.blank(await store.newSlug(title), title);
+  const project = await projectIn(folder);
+  Object.assign(i, { state: "running", folder: tilde(folder), labels: project ? { project } : null });
+  return i;
+}
+
+async function projectIn(folder: string): Promise<string | null> {
+  const counts = new Map<string, number>();
+  for (const i of (await store.loadAll()).values()) {
+    const project = i.labels?.project;
+    if (project && i.folder && same(i.folder, folder)) counts.set(project, (counts.get(project) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+
+export const filedNote = (i: Issue, thread: string) =>
+  `desk filed ${store.idOf(i)}, “${i.title}”, as this chat’s issue when it followed ${thread}: http://127.0.0.1:${PORT}/issue/${store.idOf(i)}`;
 
 // The thread let go of, by its model's call (DELETE /api/chats/<id>/threads), on the user's word: its next message goes
 // through the firewall to a row of its own again.

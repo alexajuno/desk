@@ -25,7 +25,7 @@ import { join, relative, resolve } from "node:path";
 import type { WebSocket } from "ws";
 import * as agents from "./agents.ts";
 import * as chats from "./chats.ts";
-import { HOME } from "./config.ts";
+import { HOME, tilde } from "./config.ts";
 import * as hosted from "./hosted.ts";
 import * as inbox from "./inbox.ts";
 import * as store from "./issues.ts";
@@ -64,7 +64,7 @@ interface Meta {
   issue: { slug: string; title: string; state: string } | null;
   chat: boolean;
   agent: string | null; // the agent a chat is with
-  bare: boolean; // a Chat: no agent, and no issue to file (chats.ts)
+  bare: boolean;
   picked: boolean; // a new chat's folder, picked in its composer (chats.ts, startIn)
   lead: string | null;
   lead_issue: string | null;
@@ -72,8 +72,6 @@ interface Meta {
   runs: Runs; // the model and effort, for the composer's chip
   usage: ReturnType<typeof models.outright>; // the context, the 5 hours and the week, shown outright in the composer
 }
-
-const tilde = (path: string) => (path.startsWith(HOME) ? `~${path.slice(HOME.length)}` : path);
 
 type Runs = Awaited<ReturnType<typeof models.describe>>;
 type Applied = Awaited<ReturnType<typeof hosted.runs>>;

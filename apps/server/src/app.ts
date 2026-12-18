@@ -384,10 +384,11 @@ export async function create(): Promise<FastifyInstance> {
   };
   app.post("/api/chats/:id/threads", async (req: Req) => {
     const { id, thread } = await threadOf(req, true);
-    const { chat, from } = await chats.follow(id, thread);
+    const { chat, from, filed } = await chats.follow(id, thread);
     if (CONNECT && thread.startsWith("jira:")) await jira.follow(thread.slice("jira:".length));
     const moved = from ? ` It left the chat “${from.named || from.title}”, which followed it until now: a thread is one chat’s.` : "";
-    return { thread, follows: chat.threads, says: `This chat follows ${thread} now.${moved} The thread as it stands, oldest first, is under text.`,
+    const issue = filed ? ` ${chats.filedNote(filed, thread)}.` : "";
+    return { thread, follows: chat.threads, says: `This chat follows ${thread} now.${moved}${issue} The thread as it stands, oldest first, is under text.`,
       text: threads.asText(await threads.whole(thread)) };
   });
   app.delete("/api/chats/:id/threads", async (req: Req) => {

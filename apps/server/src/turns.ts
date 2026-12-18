@@ -24,9 +24,11 @@
 // few seconds, since nothing tells it (lookWhileOlder). On 19 Oct 8790's host had run since the night before.
 import { statSync } from "node:fs";
 import type { WebSocket } from "ws";
+import { tell } from "./agents.ts";
 import * as chats from "./chats.ts";
 import * as db from "./db.ts";
 import * as hosted from "./hosted.ts";
+import { fill, HANDED } from "./prompts.ts";
 import * as sessions from "./sessions.ts";
 import * as threads from "./threads.ts";
 import * as transcript from "./transcript.ts";
@@ -271,7 +273,10 @@ async function attach(session: string, links: unknown[]) {
     for (const link of links) {
       try {
         const thread = await threads.idOf(String(link), true);
-        if (!chat.threads?.includes(thread)) chat = (await chats.follow(chat.id, thread)).chat;
+        if (chat.threads?.includes(thread)) continue;
+        const followed = await chats.follow(chat.id, thread);
+        chat = followed.chat;
+        if (followed.filed) await tell(chat.session, fill(HANDED, { who: "desk", note: chats.filedNote(followed.filed, thread) }));
       } catch (error) {
         if (!(error instanceof threads.Refused)) throw error;
         console.error(`desk: not attaching ${link} to chat ${chat.id}: ${error.message}`);

@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 export const expand = (path: string) => (path.startsWith("~") ? join(homedir(), path.slice(1)) : path);
 
 export const HOME = homedir();
+export const tilde = (path: string) => (path.startsWith(HOME) ? `~${path.slice(HOME.length)}` : path);
 export const KEY = "DESK";
 export const DATA_DIR = resolve(expand(process.env.DESK_DATA ?? "~/.local/share/desk"));
 export const ISSUES_DIR = join(DATA_DIR, "issues");
