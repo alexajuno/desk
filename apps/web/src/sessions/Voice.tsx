@@ -3,14 +3,9 @@ import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
 import { IconButton } from "../ui/IconButton";
 import { GLYPH } from "../ui/icons";
-import { radius, type } from "../ui/tokens.stylex";
+import { radius } from "../ui/tokens.stylex";
 import type { LiveSession } from "./live";
 import { COUNTDOWN, voice, type Ear } from "./voice";
-
-const LANG_TITLE = {
-  en: "Listening in English. Switch to Vietnamese",
-  vi: "Listening in Vietnamese. Switch to English",
-} as const;
 
 export const Dictate = observer(function Dictate({ s, ear, focus }: { s: LiveSession; ear: Ear; focus: () => void }) {
   const free = voice.listening && !voice.session;
@@ -18,17 +13,13 @@ export const Dictate = observer(function Dictate({ s, ear, focus }: { s: LiveSes
   useEffect(() => () => voice.release(s), [s]);
   const on = voice.session === s;
   return (
-    <>
-      {on && <IconButton label={LANG_TITLE[voice.lang]} icon={<span {...stylex.props(styles.lang)}>{voice.lang}</span>} xstyle={styles.mic}
-        onClick={() => voice.switchLang()} />}
-      <IconButton className="voice-btn" label={on ? "Stop dictating" : "Dictate"} title={on ? "Stop dictating  Ctrl M" : "Dictate  Ctrl M"} icon={GLYPH.mic} on={on} aria-pressed={on}
-        xstyle={[styles.mic, on && styles.live]}
-        onClick={() => {
-          if (on) return voice.stop();
-          voice.start(s, ear);
-          focus();
-        }} />
-    </>
+    <IconButton className="voice-btn" label={on ? "Stop dictating" : "Dictate"} title={on ? "Stop dictating  Ctrl M" : "Dictate  Ctrl M"} icon={GLYPH.mic} on={on} aria-pressed={on}
+      xstyle={[styles.mic, on && styles.live]}
+      onClick={() => {
+        if (on) return voice.finish();
+        voice.start(s, ear);
+        focus();
+      }} />
   );
 });
 
@@ -56,11 +47,6 @@ const styles = stylex.create({
     animationName: fill,
     animationTimingFunction: "linear",
     animationFillMode: "forwards",
-  },
-  lang: {
-    fontFamily: type["--font"],
-    fontSize: type["--font-size-xs"],
-    fontWeight: type["--weight-medium"],
   },
   mic: {
     borderRadius: radius["--radius-button"],

@@ -1,31 +1,14 @@
 import { action, makeObservable, observable, observableRef, runInAction } from "mobx";
 import { toast } from "../ui/toast";
 import type { LiveSession } from "./live";
+import { listen } from "./mic";
 import { commandIn } from "./voiceMatch";
-
-type Result = { isFinal: boolean; 0: { transcript: string } };
-type Recognition = {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  start(): void;
-  abort(): void;
-  onresult: ((e: { resultIndex: number; results: ArrayLike<Result> }) => void) | null;
-  onerror: ((e: { error: string }) => void) | null;
-  onend: (() => void) | null;
-};
-
-const found = window as unknown as Record<string, (new () => Recognition) | undefined>;
-const Recognizer = found.SpeechRecognition ?? found.webkitSpeechRecognition;
-
-export const canTalk = Boolean(Recognizer);
 
 export const PAUSE = 1200;
 export const COUNTDOWN = 2500;
 const RETRY = 300;
 const GIVE_UP = 5;
-
-export type Lang = "en" | "vi";
+const HELD = 30_000;
 
 export type Ear = {
   append: (words: string) => void;
@@ -35,29 +18,25 @@ export type Ear = {
   auto: () => boolean;
 };
 
-const tagFor = (l: Lang) => (l === "vi" ? "vi-VN" : navigator.language?.startsWith("en") ? navigator.language : "en-US");
-const firstLang = (): Lang => (localStorage.voiceLang ?? navigator.language ?? "").startsWith("vi") ? "vi" : "en";
-
 class Voice {
   session: LiveSession | null = null;
   listening = false;
   ear: Ear | null = null;
   onCommand: (command: string, said: string) => void = () => {};
   heard = "";
-  lang: Lang = firstLang();
   counting = false;
   private auto = false;
   private left = "";
   private pause = 0;
   private due = 0;
   private carrying = false;
-  private rec: Recognition | null = null;
+  private mic: (() => void) | null = null;
   private failing = 0;
 
   constructor() {
     makeObservable<Voice, "hear" | "arm" | "fire">(this, {
-      session: observableRef, listening: observable, heard: observable, lang: observable, counting: observable,
-      start: action, stop: action, attach: action, release: action, switchLang: action, touch: action, cancel: action, changed: action, hear: action, arm: action, fire: action,
+      session: observableRef, listening: observable, heard: observable, counting: observable,
+      start: action, stop: action, finish: action, attach: action, release: action, touch: action, cancel: action, changed: action, hear: action, arm: action, fire: action,
     });
   }
 
@@ -79,6 +58,11 @@ class Voice {
     this.cancel();
     this.session = null;
     this.ear = null;
+  }
+
+  finish() {
+    this.keep();
+    this.stop();
   }
 
   attach(s: LiveSession, ear: Ear) {
@@ -107,14 +91,6 @@ class Voice {
     this.carrying = false;
   }
 
-  switchLang() {
-    this.lang = this.lang === "vi" ? "en" : "vi";
-    localStorage.voiceLang = this.lang;
-    if (!this.rec) return;
-    this.listen(false);
-    this.listen(true);
-  }
-
   touch() {
     this.auto = false;
     this.cancel();
@@ -131,49 +107,33 @@ class Voice {
   }
 
   private listen(on: boolean) {
-    if (on === Boolean(this.rec) || (on && !(Recognizer && this.listening))) return;
+    if (on === Boolean(this.mic) || (on && !this.listening)) return;
     if (!on) {
-      const r = this.rec;
-      this.rec = null;
-      r?.abort();
+      const close = this.mic;
+      this.mic = null;
+      close?.();
       this.hear([], "");
       this.cancel();
       return;
     }
-    const r = new Recognizer!();
-    this.rec = r;
-    r.continuous = true;
-    r.interimResults = true;
-    r.lang = tagFor(this.lang);
-    r.onresult = (e) => {
-      if (this.rec !== r) return;
-      const finals: string[] = [];
-      let interim = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        if (e.results[i].isFinal) finals.push(e.results[i][0].transcript.trim());
-        else interim += e.results[i][0].transcript;
-      }
+    const since = Date.now();
+    this.mic = listen(({ interim = "", final = "" }) => {
       this.failing = 0;
-      this.hear(finals.filter(Boolean), interim.trim());
-    };
-    r.onerror = (e) => {
-      if (e.error === "no-speech" || e.error === "aborted") return;
-      this.failing++;
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") this.give("desk can't use the microphone here. Allow it for this page, then press the mic again.");
-      else if (e.error === "audio-capture") this.give("No microphone was found.");
-    };
-    r.onend = () => {
-      if (this.rec !== r) return;
-      this.rec = null;
-      this.hear([], "");
-      if (this.failing >= GIVE_UP) return this.give("Speech recognition keeps failing, so the mic is off.");
+      this.hear([final.trim()].filter(Boolean), interim.trim());
+    }, (end, why) => {
+      this.mic = null;
+      this.keep();
+      if (end === "blocked") return this.give("desk can't use the microphone here. Allow it for this page, then press the mic again.");
+      if (end === "missing") return this.give("No microphone was found.");
+      if (end === "unset") return this.give(why);
+      this.failing = Date.now() - since > HELD ? 0 : this.failing + 1;
+      if (this.failing >= GIVE_UP) return this.give(`Dictation keeps failing, so the mic is off. ${why}`.trim());
       window.setTimeout(() => this.listen(true), RETRY * (this.failing + 1));
-    };
-    try {
-      r.start();
-    } catch {
-      this.rec = null;
-    }
+    });
+  }
+
+  private keep() {
+    this.hear([this.heard].filter(Boolean), "");
   }
 
   private hear(finals: string[], interim: string) {

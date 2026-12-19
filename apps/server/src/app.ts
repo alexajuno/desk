@@ -45,6 +45,7 @@ import * as labels from "./labels.ts";
 import * as transcript from "./transcript.ts";
 import * as turns from "./turns.ts";
 import * as wakes from "./wakes.ts";
+import * as voice from "./voice.ts";
 import * as web from "./web.ts";
 import * as window from "./window.ts";
 
@@ -940,6 +941,13 @@ export async function create(): Promise<FastifyInstance> {
       if (!fromDesk(req)) await reply.code(403).send();
     },
   }, (socket, req) => void sync.connect(socket, req.query as Record<string, string | undefined>));
+
+  app.get("/api/voice", {
+    websocket: true,
+    preValidation: async (req, reply) => {
+      if (!fromDesk(req)) await reply.code(403).send();
+    },
+  }, (socket) => voice.connect(socket));
 
   // --- the session host (host.ts), which tells desk here what each session does (turns.ts)
   app.get("/api/host", {
