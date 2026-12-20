@@ -111,18 +111,17 @@ curl -s "http://127.0.0.1:8790/api/issues/<slug>/comments"
 
 The page's activity is desk's own record of what changed on the issue and who changed it, so write no comment or line of your own to say so.
 
-## Todos
+## Something the user must do
 
-A todo is one action for the user to do, such as "call the bank". An issue is a problem to work through, so file a todo for what the user must do and an issue for what a chat works on. A todo with a moment reaches the user's Inbox and phone then, and stays until it is done or moved.
+One action for the user to do, such as "call the bank", is an issue too, labelled `kind:todo`, with a `due` that holds the time they can do it. desk had a todo list of its own until 20 Dec: "building the to-do app is kind of useless. i think we should reuse the issue tab" (the user).
 
 ```bash
-curl -s http://127.0.0.1:8790/api/todos                      # open ones, by moment; ?state=done or all
-curl -s http://127.0.0.1:8790/api/todos --json '{"title": "Call the bank", "why": "the card expires Friday", "due": "2026-12-18T20:00", "from": "<your name>"}'
-curl -s -X PATCH http://127.0.0.1:8790/api/todos/<id> --json '{"due": "2026-12-19"}'    # title, why, due, place, done; null clears
-curl -s -X DELETE http://127.0.0.1:8790/api/todos/<id>
+curl -s "http://127.0.0.1:8790/api/issues" --json '{"title": "Call the bank", "body": "The card expires Friday.\n\nFiled by <your name>.", "due": "2026-12-18T20:00", "labels": {"kind": "todo"}}'
+curl -s "http://127.0.0.1:8790/api/issues?label=kind:todo"                                        # the open ones
+curl -s "http://127.0.0.1:8790/api/issues/<slug>" -X PATCH --json '{"due": "2026-12-19T20:00"}'   # moves it; {"state": "done"} once it is done
 ```
 
-`due` is local time, `2026-12-18` (09:00 that day) or `2026-12-18T20:00`. `place` is `home` for "when I get home", and a todo has a due or a place, never both. Say in `why` one line on why it matters now, and put your name in `from`. A todo with neither has no moment and never notifies. `POST /api/arrived` `{"place": "home"}` says the user got there; a script that knows calls it.
+It reaches the Inbox and the phone at that time, and again at 09:00 the day after if it is still open, without the alarm the day before that other issues get. With a day and no time it alarms as any issue does, and with no `due` never. Say in the body, in one line, why it matters now.
 
 ## Calendar
 
