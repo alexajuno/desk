@@ -40,7 +40,7 @@ export interface IssueRow {
   state: State;
   priority: Priority;
   parent: string | null;
-  due: string | null; // a day, 2026-11-08
+  due: string | null; // a day, 2026-11-08, or with a time, 2026-11-08T20:00
   labels: Record<string, string>; // key: value, as project: desk (the server's labels.ts)
   folder: string | null;
   link: string | null;

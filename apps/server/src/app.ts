@@ -162,7 +162,7 @@ async function checked(i: store.Issue, name: string, given: string): Promise<str
     if (i.state !== "waiting") throw new HttpError(422, "Only a waiting issue says who it waits on.");
   } else if (name === "due") {
     value = value ? periods.parse(value) : null;
-    if (given && (!value || periods.period(value)!.kind !== "day")) throw new HttpError(422, `“${given}” is no day: try 20/05/2027 or Nov 8.`);
+    if (given && (!value || periods.period(value)!.kind !== "day")) throw new HttpError(422, `“${given}” is no day: try 20/05/2027, Nov 8 or Nov 8 20:00.`);
   } else if (name === "parent") {
     value = value || null;
     if (value === i.slug || (value && store.descendants(await store.loadAll(), i.slug).includes(value)))

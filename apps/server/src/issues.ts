@@ -41,7 +41,7 @@ export interface Issue {
   priority: string;
   state: string;
   parent: string | null;
-  due: string | null; // its due date, Linear's: a day, as 2026-11-08 (periods.ts)
+  due: string | null; // its due date, Linear's: a day, as 2026-11-08, or with a time, 2026-11-08T20:00 (periods.ts)
   labels: Labels | null; // labels.ts
   folder: string | null;
   link: string | null;

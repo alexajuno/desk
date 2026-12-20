@@ -123,10 +123,10 @@ async function apply(i: Issue, fields: Record<string, string | null>) {
     if (!all.has(parent)) throw new HttpError(422, `No issue ${parent} to be the parent.`);
     if (parent === i.slug || store.descendants(all, i.slug).includes(parent)) throw new HttpError(422, `${parent} is ${i.slug} or under it, so it cannot be its parent.`);
   }
-  // A due date is a day, as Linear's, in any form the date picker takes: 2026-11-08, Nov 8, 20/05/2027.
+  // A due date is a day, as Linear's, and may have a time, in any form the date picker takes: 2026-11-08, Nov 8 20:00, 20/05/2027.
   if (fields.due) {
     const day = periods.parse(fields.due);
-    if (!day || periods.period(day)!.kind !== "day") throw new HttpError(422, `due must be a day, such as 2026-11-08 or Nov 8; "${fields.due}" is none.`);
+    if (!day || periods.period(day)!.kind !== "day") throw new HttpError(422, `due must be a day, with a time or without, such as 2026-11-08, 2026-11-08T20:00 or Nov 8; "${fields.due}" is none.`);
     fields.due = day;
   }
   if (fields.folder && !isDir(expand(fields.folder))) throw new HttpError(422, `No folder ${fields.folder}. Find one with GET /api/folders?q=<name>.`);
