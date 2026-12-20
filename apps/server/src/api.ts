@@ -313,6 +313,12 @@ export function routes(app: FastifyInstance) {
     });
   });
 
+  app.get("/api/sessions/:slug/issue", async (req: Req) => {
+    const slug = chats.issueOfSession(req.params.slug);
+    if (!slug || !(await store.exists(slug))) throw new HttpError(404, "This chat has no issue.");
+    return asJson(await store.load(slug));
+  });
+
   // A session asks to move into another folder, so that Claude Code loads what it loads from there (bin/move, which prints
   // says). The note waits in the host while the turn ends, then starts the session in the folder, with no message of the
   // user's.

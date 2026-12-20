@@ -10,9 +10,23 @@ desk is the user's workspace at http://127.0.0.1:8790, and it adds metadata arou
 
 ## A chat on an issue
 
-A chat works on an issue when it started on one, whose title and link open its first message, when the user asks for one, or when desk filed one for it. desk files every Code chat's issue itself as the chat's first message starts it, so the links the chat follows show in the issue's details ("in code mode, i always wanna create a desk issue to show the binded links", then "i thought we agreed that whenever there is a session in code mode, it'll create a desk issue", the user, 18 Dec): In progress, in the chat's folder, titled by the first line of the user's message, with the `project` label the folder's other issues carry, outside the home folder. A `<desk-push from="desk">` note names it in the first turn. A Code chat from before then gets its issue as it follows its first pull request or Jira ticket, named in the same note or in the attach call's `says`. Give it then a title naming the problem and its description, the `body` below, and keep it true from there as below. Any other chat, one of the user's agents' or a `claude` in a terminal, is plain Claude: file no issue for its work, and don't offer one ("starting a session means claude is just bare. desk issue will be triggered by mentioning desk. or i'll type desk skill directly", the user, 11 Dec).
+A chat works on an issue when it started on one, whose title and link open its first message, when the user asks for one, or when desk filed one for it. desk files the issue of every new chat itself, unless it starts with one of the user's agents (`@chat` to only talk), as the chat's first message starts it, so the links the chat follows show in the issue's details ("in code mode, i always wanna create a desk issue to show the binded links", then "i thought we agreed that whenever there is a session in code mode, it'll create a desk issue", the user, 18 Dec): In progress, in the chat's folder, titled by the first line of the user's message, with the `project` label the folder's other issues carry, outside the home folder. desk says nothing of it to the chat, since a message of its own cost a turn ("that cost the agent another turn of response", the user, 20 Dec), so once you need it, ask which issue is this chat's:
 
-When the user types `/desk` alone, or asks for this chat's work to be an issue, file one for the chat: with its chat id, `"state": "running"`, a title naming the problem, its `folder` and its `project` label, and its description, the `body` below (the attach call below); a 409 means it has one already. Only a chat desk runs can take one (its `$CLAUDE_CODE_ENTRYPOINT` is `sdk-ts`); from a terminal, file the issue without the chat id.
+```bash
+curl -s "http://127.0.0.1:8790/api/sessions/$CLAUDE_CODE_SESSION_ID/issue"
+```
+
+Give it then a title naming the problem and its description, the `body` below, when it has none, and keep it true from there as below. A quick question needs neither. Any other chat, one of the user's agents' or a `claude` in a terminal, is plain Claude: file no issue for its work, and don't offer one ("starting a session means claude is just bare. desk issue will be triggered by mentioning desk. or i'll type desk skill directly", the user, 11 Dec).
+
+When the user types `/desk` alone, or asks for this chat's work to be an issue, file one for the chat: with its chat id, `"state": "running"`, a title naming the problem, its `folder` and its `project` label, and its description, the `body` below (the attach call below); a 409 means it has one already, the usual case: set that one's fields instead. Only a chat desk runs can take one (its `$CLAUDE_CODE_ENTRYPOINT` is `sdk-ts`); from a terminal, file the issue without the chat id.
+
+When the work is finished, look in the last report at what is left over, and only then touch the issue:
+
+- Nothing left: do nothing. desk marks the issue done once the user has read the reply and the chat has been quiet for a day, and reopens it when they write in it again, so never mark it done yourself unless the user asks.
+- This work is not finished and waits on someone or something outside the chat, such as a person, QA, CI or a deploy: send `waiting_on` with `"state": "waiting"`.
+- A separate problem turned up: file it as a new issue, with no `"chat"` so that it waits in the backlog, and name its ID in the report.
+
+The user, 20 Dec: "if there are any problems left in the session. We will mark it either in ... wait status. Or we will create a separate issue. It's more like a project management here".
 
 Then keep the issue's metadata true as the work goes: a new title when the problem turns out to be another, `waiting_on` with `"state": "waiting"` when it waits outside desk, `lands` with the last report, `landed` once it landed by other means. Work of more than about ten tool calls goes to teammates: read [teammates.md](teammates.md) before starting it.
 
@@ -29,7 +43,7 @@ An issue's fields:
 - `priority`: urgent, high, medium, low or none
 - `state`: backlog (parked work), running (shown as In progress), waiting (on someone or something outside desk, such as QA or CI; a chat's next turn moves it back to In progress), landing (only the user's Approve sets it), done or dropped
 - `waiting_on`: for a waiting issue, who or what it waits on, such as `QA on #570`, sent with `"state": "waiting"` or on its own after; desk notes since when, and drops both when the issue leaves waiting
-- desk moves an issue's state itself. Set one only when the user asks; the exceptions are `running` on the issue a chat files for itself, `waiting` above, and a bound Jira ticket's status (threads.md)
+- desk moves an issue's state itself: In progress as its chat starts, Done after a day of silence (never with a reply unread or ending on a question, a due date, an open pull request, ticket or sub-issue, or Approve to press), and In progress again when the user writes in a done one. Set one only when the user asks; the exceptions are `running` on the issue a chat files for itself, `waiting` above, and a bound Jira ticket's status (threads.md)
 - `landed`: for a done issue, where its work landed: the commit and its branch, or the pull request's link (which becomes the issue's `link`)
 - `lands`: bash commands the issue page's Approve button runs, for an issue in progress, as `{"steps": ["<a bash command>", ...], "landed": "<where the work will have landed>"}`. desk shows Approve once it came, runs the steps the user left ticked, in order, in the issue's folder, and marks the issue done; a step that fails messages the issue's chat with its output. `"steps": []` moves the issue to Done at once
 - `parent`: the ID or slug of the issue it belongs under, or null

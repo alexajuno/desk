@@ -358,8 +358,7 @@ export const becomeAgent = (chat: Chat, agent: Agent, message: hosted.Content, c
 export async function becomeBare(chat: Chat, message: hosted.Content) {
   await startAs(chat, { bare: true, cwd: chat.cwd ?? HOME }, null, message);
   try {
-    const i = await fileFor(chat, wordsOf(message));
-    await agents.tell(chat.session, fill(HANDED, { who: "desk", note: filedNote(i) }));
+    await fileFor(chat, wordsOf(message));
   } catch (error) {
     console.error(`desk: filing ${chat.id}'s issue: ${(error as Error).message}`);
   }
@@ -507,8 +506,8 @@ async function projectIn(folder: string): Promise<string | null> {
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
-export const filedNote = (i: Issue, thread?: string) =>
-  `desk filed ${store.idOf(i)}, “${i.title}”, as this chat’s issue${thread ? ` when it followed ${thread}` : ""}: http://127.0.0.1:${PORT}/issue/${store.idOf(i)}`;
+export const filedNote = (i: Issue, thread: string) =>
+  `desk filed ${store.idOf(i)}, “${i.title}”, as this chat’s issue when it followed ${thread}: http://127.0.0.1:${PORT}/issue/${store.idOf(i)}`;
 
 // The thread let go of, by its model's call (DELETE /api/chats/<id>/threads), on the user's word: its next message goes
 // through the firewall to a row of its own again.

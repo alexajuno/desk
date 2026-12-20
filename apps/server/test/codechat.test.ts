@@ -91,7 +91,6 @@ test("a Code chat's first message files its issue, titled by its first line", as
   assert.deepEqual(filed.labels, { project: "acme" });
   assert.equal(chats.issueOfSession(chat.session), filed.slug);
   assert.deepEqual([...new Set((await activity.eventsOf((await store.load(filed.slug)).num!)).map((e) => e.who))], ["desk"]);
-  assert.match(chats.filedNote(filed), new RegExp(`^desk filed DESK-\\d+, “let's do this IGH-463”, as this chat’s issue: http://127.0.0.1:\\d+/issue/DESK-\\d+$`));
 });
 
 test("a Code chat in the home folder takes no project, whatever the issues there carry", async () => {
