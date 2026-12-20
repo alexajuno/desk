@@ -1,0 +1,14 @@
+{
+  "name": "agy",
+  "displayName": "Antigravity",
+  "description": "Shows your Antigravity (agy) quota in the status bar",
+  "version": "1.0.0",
+  "type": "module",
+  "icon": "icon.svg",
+  "main": "./extension.ts",
+  "contributes": {
+    "commands": [
+      { "command": "agy.refreshQuota", "title": "Refresh quota", "category": "Antigravity" }
+    ]
+  }
+}

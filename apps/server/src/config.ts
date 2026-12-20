@@ -15,6 +15,7 @@ export const TRASH_DIR = join(DATA_DIR, "trash");
 export const TEAMS_DIR = join(DATA_DIR, "teams");
 export const PROJECTS_DIR = join(DATA_DIR, "projects");
 export const UPLOADS_DIR = join(DATA_DIR, "uploads"); // the files attached in a composer, by session (uploads.ts)
+export const AGY_PROJECTS = join(DATA_DIR, "agy", "projects"); // transcripts of agy sessions (agyhost.ts)
 // The database, beside the data it holds: SQLite's file, in DATA_DIR/.db.
 export const DB_FILE = resolve(expand(process.env.DESK_DB ?? join(DATA_DIR, ".db", "desk.sqlite")));
 // The code repo: apps/server/src is three levels under it.
