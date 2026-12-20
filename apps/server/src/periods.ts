@@ -32,7 +32,8 @@ const ord = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2
 
 export const clock = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
-// How a chip writes it, as Linear's do: Apr 21st (with its year when not this one, and its time when it has one), May 2027, Q4 2026, H2 2026, 2027.
+// How a chip writes it, as Linear's do: Apr 21st (with its year when not this one, and its time when it has one), May
+// 2027, Q4 2026, H2 2026, 2027.
 export function label(text: string | null | undefined, now = new Date()): string {
   const p = period(text);
   if (!p) return "";
@@ -62,7 +63,8 @@ export function clockOf(typed: string): string | null {
 }
 
 // What a person typed, as Linear's date box takes it ("Try: May 2027, Q4, 20/05/2027"), in desk's form; null when it
-// reads as no date. A day may end in a time, as Nov 8 20:00 or Nov 8 at 8pm. A quarter, half or month with no year is the next one not yet over.
+// reads as no date. A day may end in a time, as Nov 8 20:00 or Nov 8 at 8pm. A quarter, half or month with no year is
+// the next one not yet over.
 export function parse(typed: string, now = new Date()): string | null {
   const timed = TIMED.exec(typed.trim());
   if (timed) {

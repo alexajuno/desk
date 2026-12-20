@@ -1,8 +1,9 @@
 // Linear's date picker, as its project's Target date chip opens it, measured on linear.app on 2026-10-20 at 2x, dark: a
-// 304px popover with its name over a box that reads a typed date ("Try: May 2027, Q4, 20/05/2027"), then five pills, Day,
-// Month, Quarter, Half-year and Year, over what each picks from: a month's calendar, Mondays first, or each year's months,
-// quarters or halves, or the years. A project's dates take any of them; an issue's due date only a day (kinds), with desk's own box beside the first for a time (time). The
-// app reads what was typed as the server does (lib/periods.ts), so a pick and a typed date reach set in one form.
+// 304px popover with its name over a box that reads a typed date ("Try: May 2027, Q4, 20/05/2027"), then five pills,
+// Day, Month, Quarter, Half-year and Year, over what each picks from: a month's calendar, Mondays first, or each year's
+// months, quarters or halves, or the years. A project's dates take any of them; an issue's due date only a day (kinds),
+// with desk's own box beside the first for a time (time). The app reads what was typed as the server does
+// (lib/periods.ts), so a pick and a typed date reach set in one form.
 import * as stylex from "@stylexjs/stylex";
 import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import { clock, clockOf, dayText, monthText, MONTH_NAMES, parse, period } from "../lib/periods";

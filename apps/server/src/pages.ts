@@ -88,8 +88,9 @@ function landingStuck(i: Issue, asks: Set<string>): boolean {
   return (!working(i) || asks.has(sessionOf(i)!)) && Date.now() > stuckFrom(i);
 }
 
-// The next moment time alone moves what the frame and the Inbox show, in ms, or null for none: a landing turning
-// stuck, an issue's due date alarm, or a todo coming due. Anything else moves with a write, or with the session host's word (sync.ts).
+// The next moment time alone moves what the frame and the Inbox show, in ms, or null for none: a landing turning stuck,
+// an issue's due date alarm, or a todo coming due. Anything else moves with a write, or with the session host's word
+// (sync.ts).
 export async function nextMove(all: Map<string, Issue>): Promise<number | null> {
   const at = [...all.values()].filter((i) => i.state === "landing" && i.landing).map(stuckFrom).filter((t) => t >= Date.now()).map((t) => t + 1);
   for (const i of all.values()) {
