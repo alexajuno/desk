@@ -1,19 +1,10 @@
-// Antigravity (`agy`) quota in desk's status bar, matching seat's extension contract: runs `agy usage` every few
-// minutes and displays used quota with a ring icon, clicking refreshes immediately. Read-only on a test desk too.
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import * as desk from "desk";
+import { parseUsage, type Quota } from "./usage.ts";
 
-const EVERY = 5 * 60_000; // ms between readings
-
-interface Quota {
-  group: string;
-  label: string;
-  remaining: number;
-  used: number;
-  resets: string;
-}
+const EVERY = 5 * 60_000;
 
 function agyBin(): string | null {
   const dirs = (process.env.PATH ?? "").split(":").filter(Boolean);
@@ -22,43 +13,6 @@ function agyBin(): string | null {
     if (existsSync(candidate)) return candidate;
   }
   return null;
-}
-
-function clean(raw: string): string {
-  return raw
-    .replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "")
-    .split("\n")
-    .map((line) => {
-      const parts = line.split("\r");
-      return parts[parts.length - 1] ?? "";
-    })
-    .join("\n")
-    .trim();
-}
-
-function parseUsage(stdout: string): Quota[] {
-  const quotas: Quota[] = [];
-  for (const line of clean(stdout).split("\n")) {
-    const trimmed = line.trim();
-    if (!trimmed || /^quota:?$/i.test(trimmed)) continue;
-    const parts = trimmed.split(/\t+|\s{2,}/).map((p) => p.trim()).filter(Boolean);
-    if (parts.length < 3) continue;
-    const pctIndex = parts.findIndex((p) => /^\d{1,3}%$/.test(p));
-    if (pctIndex < 2) continue;
-    const pct = Math.max(0, Math.min(100, Number(parts[pctIndex].slice(0, -1))));
-    const rawLabel = parts[pctIndex - 1];
-    const isRemaining = /remaining/i.test(rawLabel);
-    const label = rawLabel.replace(/\s*remaining\s*$/i, "").trim() || rawLabel;
-    const remaining = isRemaining ? pct : 100 - pct;
-    quotas.push({
-      group: parts.slice(0, pctIndex - 1).join(" "),
-      label,
-      remaining,
-      used: 100 - remaining,
-      resets: parts.slice(pctIndex + 1).join(" "),
-    });
-  }
-  return quotas;
 }
 
 function readUsage(): Promise<Quota[]> {
@@ -78,6 +32,11 @@ function shortWord(label: string): string {
   return label;
 }
 
+function resets(said: string): string {
+  const at = new Date(said);
+  return Number.isNaN(at.getTime()) ? said : at.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
 export async function activate(context: desk.ExtensionContext) {
   const item = desk.window.createStatusBarItem(desk.StatusBarAlignment.Right, 40);
   item.command = "agy.refreshQuota";
@@ -95,7 +54,7 @@ export async function activate(context: desk.ExtensionContext) {
     item.name = "agy";
     item.text = last.map((q) => `${shortWord(q.label)} $(ring-${q.used}) ${q.used}%`).join("  ");
     item.tooltip = [
-      ...last.map((q) => `${q.group} · ${q.label}: ${q.used}% used (${q.remaining}% left)${q.resets ? ` · resets ${q.resets}` : ""}`),
+      ...last.map((q) => `${q.group} · ${q.label}: ${q.used}% used (${q.remaining}% left)${q.resets ? ` · resets ${resets(q.resets)}` : ""}`),
       "Refresh quota",
     ].join("\n");
     const worst = Math.max(...last.map((q) => q.used));

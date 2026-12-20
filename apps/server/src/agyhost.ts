@@ -1,23 +1,13 @@
-// desk's Antigravity (`agy`) session host: holds `agy --input-format stream-json --output-format stream-json`
-// subprocesses so desk's chats can run on agy's quota with full streaming, tool steps, resume, model switching, and
-// desk restarts leaving active turns running. Speaks the exact same unix-socket HTTP+WS protocol as host.ts and reports
-// state to desk's /api/host WebSocket (turns.ts).
-//
-// Transcripts are written in Claude Code's JSONL shape inside <dataDir>/agy/projects/<encoded-cwd>/<sessionId>.jsonl so
-// desk's transcript.ts, sessions.ts, sessiontext.ts, and live.ts read and search agy chats without polluting
-// ~/.claude/projects/.
-//
-// Run: node apps/server/src/agyhost.ts --socket <path> --data <dataDir> [--desk <desk's address>]
 import { createHash, randomUUID } from "node:crypto";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
-import { extname, join } from "node:path";
+import { dirname, extname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import Fastify from "fastify";
 import websocket from "@fastify/websocket";
 import { WebSocket } from "ws";
-import { encodeProjectDir, fetchModels, knownModels, mapToolCall, resolveCliModel, splitCliModel } from "./agy.ts";
+import { encodeProjectDir, fetchModels, fileChange, findAgyBinary, knownModels, mapToolCall, quotaReset, resolveCliModel, splitCliModel } from "./agy.ts";
 
 const option = (name: string) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] ?? "" : "");
 const SOCKET = option("--socket");
@@ -33,15 +23,7 @@ const UPLOADS_DIR = join(DATA_DIR, "uploads");
 const IDLE_CLOSE = 2 * 60_000;
 const CONTEXT_WINDOW = 1_000_000;
 
-function findAgy(): string {
-  const dirs = (process.env.PATH ?? "").split(":").filter(Boolean);
-  for (const dir of [...dirs, join(process.env.HOME ?? "", ".local", "bin")]) {
-    const candidate = join(dir, "agy");
-    if (existsSync(candidate)) return candidate;
-  }
-  return "agy";
-}
-const AGY = findAgy();
+const AGY = findAgyBinary() ?? "agy";
 
 type Content = string | Record<string, unknown>[];
 
@@ -87,10 +69,10 @@ interface ActiveStep {
 interface Session {
   id: string;
   cwd: string;
-  model: string; // desk model value (e.g. "agy:gemini-helium")
-  effort: string; // desk effort (e.g. "high")
-  cliModel: string; // resolved agy CLI model id (e.g. "gemini-helium-high")
-  conversationId: string | null; // agy's own conversation UUID
+  model: string;
+  effort: string;
+  cliModel: string;
+  conversationId: string | null;
   additionalDirectories: string[];
   env?: Record<string, string>;
   transcriptPath: string;
@@ -106,25 +88,24 @@ interface Session {
   contextTokens: number;
   hasTitled: boolean;
   activeMsg: ActiveStep | null;
-  toolIds: Map<number, string>; // step_index -> tool_use id
+  toolIds: Map<number, string>;
   toolDone: Set<number>;
+  spentBefore: number;
+  lastStderr: string;
   partial: Map<string, Block>;
   status: { kind: "retry"; error: string; attempt: number; of: number; until: number } | { kind: "limit"; window?: string; resets?: number } | null;
   watchers: Set<WebSocket>;
-  closing: boolean; // session asked to close completely
-  restarting: boolean; // subprocess closing to restart with new model/cwd
+  closing: boolean;
+  restarting: boolean;
   interrupted: boolean;
   moving: string | null;
   closed: boolean;
   ended: Promise<void>;
   endResolve: (() => void) | null;
-  procDone: Promise<void> | null;
 }
 
 const sessions = new Map<string, Session>();
 let stopping = false;
-
-// --- transcript helpers -------------------------------------------------------------------------------------------
 
 function findTranscript(id: string): string | null {
   if (!existsSync(AGY_PROJECTS)) return null;
@@ -154,7 +135,6 @@ function readAgyMeta(path: string | null): { conversationId: string | null; hasT
       else if (e.type === "cost-state" && typeof e.tokens === "number") tokens = Math.max(tokens, e.tokens);
       else if (e.type === "agy-context" && typeof e.tokens === "number") contextTokens = e.tokens;
     } catch {
-      // ignore truncated line
     }
   }
   return { conversationId, hasTitled, tokens, contextTokens };
@@ -168,14 +148,12 @@ function ensureTranscriptPath(cwd: string, id: string): string {
 
 function appendEntry(s: Session, entry: Record<string, unknown>) {
   try {
-    mkdirSync(join(AGY_PROJECTS, encodeProjectDir(s.cwd)), { recursive: true });
+    mkdirSync(dirname(s.transcriptPath), { recursive: true });
     appendFileSync(s.transcriptPath, `${JSON.stringify(entry)}\n`, "utf8");
   } catch (error) {
     console.error(`desk agyhost: ${s.id}: failed to write transcript: ${(error as Error).message}`);
   }
 }
-
-// --- broadcasting & telling desk ----------------------------------------------------------------------------------
 
 function send(s: Session, event: Record<string, unknown>) {
   const text = JSON.stringify(event);
@@ -239,8 +217,6 @@ function reach() {
   ws.on("error", () => {});
 }
 
-// --- content helpers ----------------------------------------------------------------------------------------------
-
 const IMAGE_EXT: Record<string, string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
@@ -262,7 +238,6 @@ function saveImage(sessionId: string, mediaType: string, data: string): string {
   }
 }
 
-// Turn desk's content (plain text or image+text blocks) into text for agy's stream-json input.
 function materializePrompt(s: Session, content: Content): { prompt: string; displayText: string; images: number } {
   if (typeof content === "string") return { prompt: content, displayText: content, images: 0 };
   const texts: string[] = [];
@@ -289,8 +264,6 @@ function said(text: string): boolean {
   return Boolean(trimmed) && !trimmed.startsWith("<") && !/^\/[\w:-]+(\s|$)/.test(trimmed);
 }
 
-// --- agy subprocess lifecycle -------------------------------------------------------------------------------------
-
 function resolveModel(model?: string, effort?: string): { model: string; effort: string; cliModel: string } {
   const known = knownModels();
   const fallback = known[0];
@@ -316,6 +289,8 @@ function ensureProcess(s: Session): ChildProcessWithoutNullStreams {
   s.heard = Date.now();
   s.toolIds.clear();
   s.toolDone.clear();
+  s.spentBefore = s.tokens;
+  s.lastStderr = "";
   s.activeMsg = null;
 
   const rl = createInterface({ input: proc.stdout });
@@ -334,23 +309,27 @@ function ensureProcess(s: Session): ChildProcessWithoutNullStreams {
 
   proc.stderr.on("data", (chunk: Buffer) => {
     const text = chunk.toString("utf8").trim();
-    if (text) console.error(`desk agyhost: ${s.id}: stderr: ${text.slice(0, 500)}`);
+    if (!text) return;
+    s.lastStderr = text.split("\n").at(-1)!.slice(0, 500);
+    console.error(`desk agyhost: ${s.id}: stderr: ${text.slice(0, 500)}`);
   });
 
-  s.procDone = new Promise<void>((resolve) => {
-    proc.on("close", (code, signal) => {
-      rl.close();
-      if (s.proc === proc) s.proc = null;
-      handleProcExit(s, code, signal);
-      resolve();
-    });
-    proc.on("error", (err) => {
-      console.error(`desk agyhost: ${s.id}: spawn error: ${err.message}`);
-      if (s.proc === proc) s.proc = null;
-      appendNote(s, `Failed to start agy: ${err.message}`);
-      handleProcExit(s, 1, null);
-      resolve();
-    });
+  let gone = false;
+  const exited = (why: string) => {
+    if (gone) return;
+    gone = true;
+    if (s.proc !== proc) return;
+    s.proc = null;
+    handleProcExit(s, why);
+  };
+  proc.stdin.on("error", (err) => console.error(`desk agyhost: ${s.id}: stdin: ${err.message}`));
+  proc.on("close", (code, signal) => {
+    rl.close();
+    exited(`agy stopped before it finished this turn (${signal ?? `exit code ${code}`}).${s.lastStderr ? ` ${s.lastStderr}` : ""}`);
+  });
+  proc.on("error", (err) => {
+    console.error(`desk agyhost: ${s.id}: spawn error: ${err.message}`);
+    if (proc.pid === undefined) exited(`agy could not start: ${err.message}`);
   });
 
   return proc;
@@ -446,11 +425,11 @@ function updateUsage(s: Session, usage: Record<string, any> | undefined, cumulat
   const cacheRead = Number(usage.cache_read_tokens ?? 0);
   const output = Number(usage.output_tokens ?? 0);
   const context = input + cacheRead;
-  if (context > 0) {
+  if (!cumulative && context > 0) {
     s.contextTokens = context;
     appendEntry(s, { type: "agy-context", tokens: context, timestamp: new Date().toISOString() });
   }
-  const total = input + cacheRead + output;
+  const total = s.spentBefore + input + cacheRead + output;
   if (cumulative && total > s.tokens) {
     s.tokens = total;
     appendEntry(s, { type: "cost-state", totalCostUSD: 0, tokens: s.tokens, timestamp: new Date().toISOString() });
@@ -549,9 +528,10 @@ function handleEvent(s: Session, event: Record<string, any>) {
       if (state === "DONE" && !s.toolDone.has(stepIndex)) {
         s.toolDone.add(stepIndex);
         const output = typeof info.output === "string" ? info.output : info.output !== undefined ? JSON.stringify(info.output, null, 2) : "";
-        const errText = typeof info.error === "string" ? info.error : "";
+        const errText = typeof info.error === "string" ? info.error : String(info.error?.message ?? info.error?.type ?? "");
         const isError = Boolean(errText || /Command exited with code [1-9]\d*/.test(output));
-        const text = errText && !output ? errText : output;
+        const text = [output, errText].filter(Boolean).join("\n\n");
+        const change = isError ? null : changeOf(s, rawName, rawParams);
         const resultEntry = {
           type: "user",
           uuid: randomUUID(),
@@ -561,6 +541,7 @@ function handleEvent(s: Session, event: Record<string, any>) {
             role: "user",
             content: [{ type: "tool_result", tool_use_id: toolId, content: text, is_error: isError }],
           },
+          ...(change ? { toolUseResult: change } : {}),
         };
         appendEntry(s, resultEntry);
         send(s, { type: "message", entry: resultEntry });
@@ -581,9 +562,11 @@ function handleEvent(s: Session, event: Record<string, any>) {
     if (status === "SUCCESS") {
       s.replied = s.finished;
       setStatus(s, null);
-    } else if (error) {
-      if (/quota|rate.?limit|exhaust/i.test(error)) setStatus(s, { kind: "limit" });
-      appendNote(s, `agy error: ${error}`);
+    } else {
+      s.restarting = true;
+      const resets = quotaReset(error);
+      const when = resets && new Date(resets).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+      if (!s.interrupted) appendNote(s, error ? `agy: ${error}${when ? ` (${when})` : ""}` : `agy ended this turn without an answer (${status || "no status"}).`);
     }
     updateUsage(s, r.usage, true);
     send(s, { type: "runs" });
@@ -609,9 +592,22 @@ function handleEvent(s: Session, event: Record<string, any>) {
   }
 }
 
-function handleProcExit(s: Session, _code: number | null, _signal: NodeJS.Signals | null) {
+function changeOf(s: Session, toolName: string, params: Record<string, unknown>) {
+  const { input } = mapToolCall(toolName, params);
+  let now: string | null = null;
+  try {
+    if (input.file_path) now = readFileSync(resolve(s.cwd, String(input.file_path)), "utf8");
+  } catch {
+    now = null;
+  }
+  return fileChange(toolName, params, now);
+}
+
+function handleProcExit(s: Session, why: string) {
+  if (s.closed) return;
   flushStep(s, false);
   s.partial.clear();
+  if (s.working && !s.interrupted && !s.restarting && !s.closing && !stopping) appendNote(s, why);
   if (s.interrupted) {
     s.interrupted = false;
     const stopEntry = {
@@ -625,11 +621,9 @@ function handleProcExit(s: Session, _code: number | null, _signal: NodeJS.Signal
     send(s, { type: "message", entry: stopEntry });
   }
 
-  // If closing due to a folder move or model change, switch and keep the session open (and drain any queued messages).
   if ((s.moving || s.restarting) && !s.closing && !stopping) {
     if (s.moving) {
       s.cwd = s.moving;
-      s.transcriptPath = ensureTranscriptPath(s.cwd, s.id);
       s.moving = null;
     }
     s.restarting = false;
@@ -641,7 +635,6 @@ function handleProcExit(s: Session, _code: number | null, _signal: NodeJS.Signal
     return;
   }
 
-  // If user queued messages while idle-closed or crashed, restart automatically.
   if (s.inbox.length && !s.closing && !stopping) {
     void sendNext(s);
     return;
@@ -664,7 +657,6 @@ function sendNext(s: Session) {
   const uuid = next.uuid ?? randomUUID();
   const timestamp = new Date().toISOString();
 
-  // Write the user message to the transcript BEFORE emitting working/stream events so live.ts orders it cleanly.
   const entry: Record<string, unknown> = {
     type: "user",
     uuid,
@@ -705,9 +697,9 @@ function sendNext(s: Session) {
 
 function start(o: StartOptions): Session {
   const id = o.id ?? randomUUID();
-  const existingPath = o.resume ? findTranscript(id) : null;
+  const existingPath = findTranscript(id);
   const meta = readAgyMeta(existingPath);
-  const transcriptPath = ensureTranscriptPath(o.cwd, id);
+  const transcriptPath = existingPath ?? ensureTranscriptPath(o.cwd, id);
   const resolved = resolveModel(o.model, o.effort);
 
   let endResolve: (() => void) | null = null;
@@ -737,6 +729,8 @@ function start(o: StartOptions): Session {
     activeMsg: null,
     toolIds: new Map(),
     toolDone: new Set(),
+    spentBefore: meta.tokens,
+    lastStderr: "",
     partial: new Map(),
     status: null,
     watchers: new Set(),
@@ -747,7 +741,6 @@ function start(o: StartOptions): Session {
     closed: false,
     ended,
     endResolve,
-    procDone: null,
   };
 
   sessions.set(id, s);
@@ -762,24 +755,24 @@ function start(o: StartOptions): Session {
 function close(s: Session) {
   s.closing = true;
   if (!s.proc || s.proc.exitCode !== null) {
-    handleProcExit(s, 0, null);
+    handleProcExit(s, "");
     return;
   }
   const p = s.proc;
   try {
     p.stdin.end();
   } catch {
-    // ignore
   }
   setTimeout(() => {
     if (p.exitCode === null) p.kill("SIGTERM");
   }, 1500).unref();
 }
 
-function interrupt(s: Session) {
-  s.inbox.length = 0;
+function interrupt(s: Session, next?: QueuedMessage) {
+  if (next) s.inbox.unshift(next);
+  else s.inbox.length = 0;
   s.interrupted = true;
-  s.restarting = false;
+  s.restarting = Boolean(next);
   if (!s.proc || s.proc.exitCode !== null) {
     s.interrupted = false;
     setWorking(s, false);
@@ -789,7 +782,6 @@ function interrupt(s: Session) {
   try {
     p.kill("SIGINT");
   } catch {
-    // ignore
   }
   setTimeout(() => {
     if (p.exitCode === null && s.interrupted) p.kill("SIGTERM");
@@ -801,8 +793,6 @@ setInterval(() => {
     if (!s.closing && !s.moving && !s.working && Date.now() - s.heard > IDLE_CLOSE) close(s);
   }
 }, 10_000);
-
-// --- the socket (same API as host.ts) -----------------------------------------------------------------------------
 
 const row = (s: Session) => ({
   id: s.id,
@@ -834,9 +824,14 @@ app.post<{ Body: StartOptions }>("/sessions", async (req) => {
   return row(start(o));
 });
 
-app.post<{ Params: { id: string }; Body: { content: Content; uuid?: string } }>("/sessions/:id/send", async (req) => {
+app.post<{ Params: { id: string }; Body: { content: Content; uuid?: string; priority?: string } }>("/sessions/:id/send", async (req) => {
   const s = find(req.params.id);
-  s.inbox.push({ content: req.body.content, uuid: req.body.uuid });
+  const message = { content: req.body.content, uuid: req.body.uuid };
+  if (req.body.priority === "now" && s.working && s.proc?.exitCode === null) {
+    interrupt(s, message);
+    return row(s);
+  }
+  s.inbox.push(message);
   if (!s.working && !s.restarting && !s.moving) sendNext(s);
   return row(s);
 });
@@ -864,7 +859,6 @@ app.post<{ Params: { id: string }; Body: { cwd: string } }>("/sessions/:id/move"
     s.proc.stdin.end();
   } else if (!s.working) {
     s.cwd = cwd;
-    s.transcriptPath = ensureTranscriptPath(cwd, s.id);
     s.moving = null;
   }
   return row(s);
@@ -947,7 +941,6 @@ function stop() {
 process.on("SIGTERM", stop);
 process.on("SIGINT", stop);
 
-// Warm the agy models list in the background so model resolution is accurate right away.
 void fetchModels();
 
 if (existsSync(SOCKET)) unlinkSync(SOCKET);

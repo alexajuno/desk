@@ -333,13 +333,12 @@ function nameOf(model: string): string {
   return found?.displayName ?? model;
 }
 
-// The menu's models: the newest of each Claude family, followed by agy's grouped model families.
 export async function menu(): Promise<Model[]> {
   const families = new Set<string>();
   const claude = (await all().catch(() => [] as ModelInfo[]))
     .filter((m) => m.value !== "default" && !families.has(m.displayName.split(" ")[0]) && families.add(m.displayName.split(" ")[0]))
     .map((m) => ({ value: m.value, name: m.displayName, efforts: m.supportedEffortLevels ?? [], effort: told?.efforts?.[m.value] ?? "" }));
-  const agyModels = (await agy.fetchModels().catch(() => [])).map((m) => ({ value: m.value, name: m.name, efforts: m.efforts, effort: m.effort }));
+  const agyModels = agy.knownModels().map((m) => ({ value: m.value, name: m.name, efforts: m.efforts, effort: m.effort }));
   return [...claude, ...agyModels];
 }
 
@@ -396,6 +395,6 @@ async function listen() {
   const kept = (await sql().query<{ value: string }>("select value from meta where name = 'claude models'")).rows[0]?.value;
   if (kept) told = JSON.parse(kept) as Told;
   void all().catch(() => {}); // looks at Claude Code's version now
-  void agy.fetchModels().catch(() => {}); // warm agy's model list too
+  void agy.fetchModels().catch(() => {});
   turns.onChange((_sessions, ended, compacted) => { for (const session of [...ended, ...compacted]) recount(session); });
 }

@@ -11,7 +11,6 @@ import { TestRepo } from "./repo.ts";
 const r = new TestRepo(), home = r.root, dataDir = join(home, "data"), fakeBin = join(home, "bin");
 mkdirSync(fakeBin, { recursive: true });
 
-// Fake `agy` binary emitting the exact stream-json NDJSON protocol observed from agy CLI.
 const fakeAgy = join(fakeBin, "agy");
 writeFileSync(fakeAgy, `#!/usr/bin/env node
 const { createInterface } = require("node:readline");
@@ -30,6 +29,13 @@ const cid = convIdx >= 0 ? args[convIdx + 1] : "11111111-2222-3333-4444-55555555
 const model = modelIdx >= 0 ? args[modelIdx + 1] : "gemini-helium-high";
 const emit = (o) => process.stdout.write(JSON.stringify(o) + "\\n");
 emit({ event: "init", conversation_id: cid, init: { model, cwd: process.cwd() } });
+const fs = require("node:fs"), path = require("node:path");
+let turns = 0;
+const step = (o) => emit({ event: "step_update", step_update: { conversation_id: cid, ...o } });
+const tool = (step_index, name, parameters, rest) => {
+  step({ step_index, state: "ACTIVE", step_type: "tool", tool_name: name, tool_info: { name, parameters } });
+  step({ step_index, state: "DONE", step_type: "tool", tool_name: name, tool_info: { name, parameters, ...rest } });
+};
 const rl = createInterface({ input: process.stdin });
 rl.on("line", (line) => {
   const msg = JSON.parse(line);
@@ -38,20 +44,38 @@ rl.on("line", (line) => {
     return;
   }
   const text = String(msg.message?.content ?? "");
-  emit({ event: "step_update", step_update: { conversation_id: cid, step_index: 0, state: "DONE", step_type: "user_input" } });
+  turns++;
+  step({ step_index: 0, state: "DONE", step_type: "user_input" });
+  if (text === "hang") return;
+  if (text === "die") {
+    process.stderr.write("out of memory\\n");
+    process.exit(7);
+  }
+  if (text === "quota") {
+    emit({ event: "result", result: { conversation_id: cid, status: "ERROR", error: "Individual quota reached. Resets in 1h30m0s." } });
+    setTimeout(() => process.exit(3), 100);
+    return;
+  }
+  if (text === "edit") {
+    const file = path.join(process.cwd(), "edited.txt");
+    fs.writeFileSync(file, "one\\ntwo\\nTHREE\\nfour\\n");
+    tool(10, "replace_file_content", { TargetFile: file, TargetContent: "two\\nthree\\n", ReplacementContent: "two\\nTHREE\\n" }, { output: "done" });
+    tool(11, "view_file", { AbsolutePath: "/missing" }, { error: { type: "not_found", message: "no such file" } });
+  }
   if (text.includes("use tool")) {
     emit({ event: "step_update", step_update: { conversation_id: cid, step_index: 1, state: "ACTIVE", step_type: "tool", tool_name: "run_command", tool_info: { name: "run_command", parameters: { CommandLine: "echo hi" } } } });
     emit({ event: "step_update", step_update: { conversation_id: cid, step_index: 1, state: "DONE", step_type: "tool", tool_name: "run_command", tool_info: { name: "run_command", parameters: { CommandLine: "echo hi" }, output: "Command exited with code 0.\\n\\nCommand output:\\nhi\\n" } } });
   }
   emit({ event: "step_update", step_update: { conversation_id: cid, step_index: 2, state: "ACTIVE", step_type: "agent_response", text_delta: "Echo(" + model + "): " } });
   emit({ event: "step_update", step_update: { conversation_id: cid, step_index: 2, state: "DONE", step_type: "agent_response", text_delta: text, usage: { input_tokens: 1000, output_tokens: 20, cache_read_tokens: 500 } } });
-  emit({ event: "result", result: { conversation_id: cid, status: "SUCCESS", response: "ok", usage: { input_tokens: 1000, output_tokens: 20, cache_read_tokens: 500 } } });
+  emit({ event: "result", result: { conversation_id: cid, status: "SUCCESS", response: "ok", usage: { input_tokens: 1000 * turns, output_tokens: 20 * turns, cache_read_tokens: 500 * turns } } });
 });
 `, "utf8");
 chmodSync(fakeAgy, 0o755);
 
 Object.assign(process.env, { HOME: home, DESK_DATA: dataDir, DESK_ENV: "test", XDG_RUNTIME_DIR: home, PATH: `${fakeBin}:${process.env.PATH}` });
 const agy = await import("../src/agy.ts");
+const usage = await import("../../../extensions/agy/usage.ts");
 const transcript = await import("../src/transcript.ts");
 
 after(() => r.drop());
@@ -78,19 +102,18 @@ test("parseAgyModels strips spinner escapes and groups families by effort", () =
   assert.equal(agy.resolveCliModel("agy:gemini-helium-low", undefined, models), "gemini-helium-low");
   assert.deepEqual(agy.splitCliModel("gemini-4-hydrogen-xhigh"), { model: "agy:gemini-4-hydrogen", effort: "xhigh" });
 
-  // Non-TTY (piped) output separates columns with a single tab.
   const piped = agy.parseAgyModels("gemini-helium-high\tGemini Helium (High)\ngemini-4-hydrogen-low\tGemini Hydrogen (Low)\n");
   assert.equal(piped.length, 2);
   assert.equal(piped[0].value, "agy:gemini-helium");
   assert.equal(piped[1].value, "agy:gemini-4-hydrogen");
 });
 
-test("parseAgyUsage converts remaining percent to used percent", () => {
-  const quotas = agy.parseAgyUsage("\r⠋ Fetching usage...\rQuota:\nGemini Models  Weekly Limit Remaining  94%  2026-12-27 19:35 +07\n");
+test("parseUsage converts remaining percent to used percent", () => {
+  const quotas = usage.parseUsage("\r⠋ Fetching usage...\rQuota:\nGemini Models  Weekly Limit Remaining  94%  2026-12-27 19:35 +07\n");
   assert.deepEqual(quotas, [
     { group: "Gemini Models", label: "Weekly Limit", remaining: 94, used: 6, resets: "2026-12-27 19:35 +07" },
   ]);
-  const piped = agy.parseAgyUsage("Gemini Models\tWeekly Limit Remaining\t94%\t2026-12-27T12:35:27Z\n");
+  const piped = usage.parseUsage("Gemini Models\tWeekly Limit Remaining\t94%\t2026-12-27T12:35:27Z\n");
   assert.deepEqual(piped, [
     { group: "Gemini Models", label: "Weekly Limit", remaining: 94, used: 6, resets: "2026-12-27T12:35:27Z" },
   ]);
@@ -185,7 +208,6 @@ test("agyhost streams turns, maps tools, records transcripts, and switches model
     const ctx = await callSocket<{ tokens: number }>(socket, "GET", `/sessions/${sessionId}/context`);
     assert.equal(ctx.tokens, 1500);
 
-    // Switch model + effort and send a second turn.
     await callSocket(socket, "POST", `/sessions/${sessionId}/settings`, { model: "agy:gemini-4-hydrogen", effort: "high" });
     const runs = await callSocket<{ runs: { model: string; effort: string } }>(socket, "GET", `/sessions/${sessionId}/runs`);
     assert.deepEqual(runs.runs, { model: "agy:gemini-4-hydrogen", effort: "high" });
@@ -206,6 +228,95 @@ test("agyhost streams turns, maps tools, records transcripts, and switches model
 
     assert.ok(events2.some((e) => e.type === "stream" && e.kind === "text" && e.text.includes("gemini-4-hydrogen-high")));
     await callSocket(socket, "POST", `/sessions/${sessionId}/close`, {});
+  } finally {
+    proc.kill("SIGTERM");
+  }
+});
+
+test("fileChange places each replacement by the file as it now stands", () => {
+  const now = "a\nB\nb2\nc\nd\nE\n";
+  assert.deepEqual(agy.fileChange("multi_replace_file_content", {
+    TargetFile: "/f",
+    ReplacementChunks: [
+      { TargetContent: "b\n", ReplacementContent: "B\nb2\n", StartLine: 2 },
+      { TargetContent: "e\n", ReplacementContent: "E\n", StartLine: 5 },
+    ],
+  }, now), {
+    filePath: "/f",
+    structuredPatch: [
+      { oldStart: 2, newStart: 2, lines: ["-b", "+B", "+b2"] },
+      { oldStart: 5, newStart: 6, lines: ["-e", "+E"] },
+    ],
+  });
+  assert.deepEqual(agy.fileChange("write_to_file", { TargetFile: "/f", CodeContent: "x\n" }, "x\n"), { filePath: "/f", type: "create", content: "x\n" });
+  assert.equal(agy.fileChange("run_command", { CommandLine: "ls" }, null), null);
+});
+
+test("quotaReset reads how long the quota takes to come back", () => {
+  assert.equal(agy.quotaReset("Resets in 1h2m3s.", 0), 3_723_000);
+  assert.equal(agy.quotaReset("Resets in 45m", 0), 2_700_000);
+  assert.equal(agy.quotaReset("Resets in a while", 0), null);
+  assert.equal(agy.quotaReset("bad request", 0), null);
+});
+
+async function until<T>(look: () => T | Promise<T>, what: string): Promise<NonNullable<T>> {
+  for (let i = 0; i < 200; i++) {
+    const found = await look();
+    if (found) return found;
+    await sleep(25);
+  }
+  throw new Error(`timed out waiting for ${what}`);
+}
+
+test("agyhost keeps a session whole through errors, deaths, moves and messages sent at once", async () => {
+  const socket = join(home, "agyhost-faults.sock");
+  const proc = spawn(process.execPath, [join(import.meta.dirname, "../src/agyhost.ts"), "--socket", socket, "--data", dataDir], { env: process.env, stdio: "ignore" });
+  const id = "bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee", other = "cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee";
+  const idle = async (session: string) => !(await callSocket<{ id: string; working: boolean }[]>(socket, "GET", "/sessions")).find((row) => row.id === session)?.working;
+  const texts = (session: string) => transcript.items(session)[0].filter((i) => i.t === "text").map((i) => i.text ?? "");
+  const says = (session: string, part: string) => until(() => texts(session).find((text) => text.includes(part)), part);
+  const say = (session: string, content: string, rest = {}) => callSocket(socket, "POST", `/sessions/${session}/send`, { content, ...rest });
+  try {
+    await until(() => callSocket(socket, "GET", "/version").catch(() => null), "the host");
+    await callSocket(socket, "POST", "/sessions", { id, cwd: home, model: "agy:gemini-helium", effort: "low", message: "edit" });
+    await says(id, ": edit");
+    const [items] = transcript.items(id);
+    const edited = items.find((i) => i.t === "result" && i.patch);
+    assert.deepEqual(edited?.patch?.hunks[0].lines, [[" ", 2, 2, "two"], ["-", 3, null, "three"], ["+", null, 3, "THREE"]]);
+    assert.ok(items.some((i) => i.t === "result" && i.error && i.text?.includes("no such file")));
+
+    await until(() => idle(id), "the first turn's end");
+    await say(id, "second");
+    await says(id, ": second");
+    assert.equal((await callSocket<{ tokens: number }>(socket, "GET", `/sessions/${id}/context`)).tokens, 1500);
+
+    await until(() => idle(id), "the second turn's end");
+    await say(id, "quota");
+    await says(id, "Individual quota reached");
+    await say(id, "after the quota");
+    await says(id, ": after the quota");
+
+    await until(() => idle(id), "the turn after the quota");
+    const moved = join(home, "moved");
+    mkdirSync(moved, { recursive: true });
+    await callSocket(socket, "POST", `/sessions/${id}/move`, { cwd: moved });
+    await say(id, "after the move");
+    await says(id, ": after the move");
+    assert.ok(texts(id).some((text) => text.includes(": second")));
+
+    await until(() => idle(id), "the turn after the move");
+    await say(id, "hang");
+    await say(id, "waits its turn");
+    await say(id, "goes first", { priority: "now" });
+    await says(id, ": waits its turn");
+    const said = texts(id);
+    assert.ok(said.findIndex((text) => text.includes(": goes first")) < said.findIndex((text) => text.includes(": waits its turn")));
+    assert.ok(said.some((text) => text.includes(": goes first")));
+
+    await callSocket(socket, "POST", "/sessions", { id: other, cwd: home, model: "agy:gemini-helium", effort: "low", message: "die" });
+    await says(other, "exit code 7");
+    assert.equal(texts(other).filter((text) => text.includes("out of memory")).length, 1);
+    await callSocket(socket, "GET", "/version");
   } finally {
     proc.kill("SIGTERM");
   }

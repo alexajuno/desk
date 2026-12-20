@@ -48,7 +48,7 @@ export interface HostRow {
   watchers: number;
 }
 
-// A host that answers: its socket, provider, and the version of the code it runs.
+// A host that answers: its socket, and the version of the code it runs.
 interface Host {
   socket: string;
   version: string;
@@ -76,7 +76,7 @@ export interface StartOptions {
   compact?: boolean;
 }
 
-// The version a host of the code checked out now would report (host.ts and agyhost.ts compute it the same way).
+// The version a host of the code checked out now would report (host.ts computes it the same way).
 const hashFiles = (files: string[]) => files.reduce((h, f) => h.update(readFileSync(f)), createHash("sha1")).digest("hex").slice(0, 12);
 const current = (provider: Provider = "claude") => hashFiles(provider === "agy" ? AGY_CODE : CODE);
 export const version = () => current("claude");
@@ -117,7 +117,7 @@ function call<T>(socket: string, method: string, path: string, body?: unknown, t
 
 const versionAt = async (socket: string) => (await call<{ version: string }>(socket, "GET", "/version", undefined, 2000)).version;
 
-// The sockets a host of this desk may listen on: one per version that ran, for both Claude and agy hosts.
+// The sockets a host of this desk may listen on: one per version that ran.
 function sockets(): string[] {
   let names: string[] = [];
   try {
@@ -151,7 +151,7 @@ async function look(): Promise<Host[]> {
 
 // Start a host of the code checked out now, on the socket of its version, in a systemd scope of its own, so that
 // desk.service's restart, which stops everything in its cgroup, leaves it and its sessions running (on 15 Oct one
-// restart of desk killed every session it had started); its output goes to LOG (or AGY_LOG).
+// restart of desk killed every session it had started); its output goes to LOG.
 async function launch(version: string, provider: Provider): Promise<Host> {
   const socket = socketOf(version, provider);
   const log = provider === "agy" ? AGY_LOG : LOG;
@@ -178,11 +178,11 @@ async function launch(version: string, provider: Provider): Promise<Host> {
   throw new Error(`The ${provider === "agy" ? "agy " : ""}session host did not start; see ${log}`);
 }
 
-// A start under way, one at a time per provider: a session's and desk's tick could otherwise start two hosts on the
-// same socket, and the second would leave the first running with no way in.
+// A start under way, one at a time: a session's and desk's tick could otherwise start two hosts on the same socket, and
+// the second would leave the first running with no way in.
 const launching: Record<Provider, Promise<Host> | null> = { claude: null, agy: null };
 
-// The host of the code checked out now for the provider, started if none answers.
+// The host of the code checked out now, started if none answers.
 function newest(provider: Provider = "claude"): Promise<Host> {
   return (launching[provider] ??= (async () => {
     try {
@@ -252,8 +252,8 @@ export async function holds(id: string | null | undefined): Promise<HostRow | nu
 // The socket of the host holding the session, as last listed; with none, the newest's, where each session starts.
 const at = (id: string) => where.get(id) ?? socketOf(current());
 
-// Each session starts on the host of the code checked out now, routed to agyhost for agy models or transcripts. One an
-// older host still holds stays there, as one host would refuse a second process of a session it holds.
+// Each session starts on the host of the code checked out now. One an older host still holds stays there, as one host
+// would refuse a second process of a session it holds.
 export async function start(o: StartOptions): Promise<HostRow> {
   if (o.resume && o.id && !pathOf(o.id)) o = { ...o, resume: false }; // never got a message: starts afresh, under the same id
   const provider: Provider = isAgyModel(o.model) || isAgy(o.id) ? "agy" : "claude";

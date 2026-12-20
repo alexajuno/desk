@@ -1,5 +1,3 @@
-// Pure helpers and cached discovery for Google Antigravity CLI (`agy`).
-// Every agy model value in desk carries the "agy:" prefix so it never collides with Claude Code's model IDs or aliases.
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -9,28 +7,18 @@ export const AGY_EFFORTS = ["low", "medium", "high", "xhigh"] as const;
 export type AgyEffort = (typeof AGY_EFFORTS)[number];
 
 export interface AgyModel {
-  value: string; // e.g. "agy:gemini-helium"
-  name: string; // e.g. "Gemini Helium"
-  efforts: string[]; // e.g. ["low", "medium", "high", "xhigh"]
-  effort: string; // default effort, e.g. "high"
-  variants: Record<string, string>; // effort -> exact agy CLI model id (e.g. high -> "gemini-helium-high")
-  cliId: string; // fallback CLI model id when there are no effort variants
-}
-
-export interface AgyQuota {
-  group: string; // e.g. "Gemini Models"
-  label: string; // e.g. "Weekly Limit"
-  remaining: number; // 0-100
-  used: number; // 0-100
-  resets: string; // e.g. "2026-12-27 19:35 +07"
+  value: string;
+  name: string;
+  efforts: string[];
+  effort: string;
+  variants: Record<string, string>;
+  cliId: string;
 }
 
 export const isAgyModel = (model?: string | null): boolean => Boolean(model && model.startsWith(AGY_PREFIX));
 
-// Same directory encoding convention as Claude Code transcripts.
 export const encodeProjectDir = (cwd: string): string => cwd.replace(/[^a-zA-Z0-9-]/g, "-");
 
-// Strip ANSI escape sequences and spinner carriage-return updates, keeping the final line content.
 export function cleanCliOutput(raw: string): string {
   return raw
     .replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "")
@@ -47,7 +35,6 @@ const EFFORT_SUFFIX = /-(low|medium|high|xhigh|max)$/;
 const LABEL_SUFFIX = /\s*\((Low|Medium|High|XHigh|Extra(?: High)?|Max)\)\s*$/i;
 const EFFORT_ORDER = new Map<string, number>([["low", 0], ["medium", 1], ["high", 2], ["xhigh", 3], ["max", 4]]);
 
-// Parse `agy models` stdout into grouped families with effort variants that fit desk's Model + Effort picker.
 export function parseAgyModels(stdout: string): AgyModel[] {
   const cleaned = cleanCliOutput(stdout);
   const families = new Map<string, AgyModel>();
@@ -79,7 +66,6 @@ export function parseAgyModels(stdout: string): AgyModel[] {
   return result;
 }
 
-// Resolve a desk model value + effort to the exact `agy --model <id>` argument.
 export function resolveCliModel(model: string | undefined, effort: string | undefined, known: AgyModel[] = []): string | undefined {
   if (!model) return undefined;
   const raw = model.startsWith(AGY_PREFIX) ? model.slice(AGY_PREFIX.length) : model;
@@ -90,13 +76,10 @@ export function resolveCliModel(model: string | undefined, effort: string | unde
     if (family.effort && family.variants[family.effort]) return family.variants[family.effort];
     return family.cliId;
   }
-  // Exact variant already provided (e.g. "agy:gemini-helium-high").
   if (EFFORT_SUFFIX.test(raw)) return raw;
-  // Fallback when known models haven't loaded yet.
   return effort ? `${raw}-${effort}` : raw;
 }
 
-// Given an exact agy CLI model id (e.g. "gemini-helium-high"), split back into desk's (value, effort).
 export function splitCliModel(cliId: string): { model: string; effort: string } {
   const raw = cliId.startsWith(AGY_PREFIX) ? cliId.slice(AGY_PREFIX.length) : cliId;
   const suffix = EFFORT_SUFFIX.exec(raw);
@@ -105,39 +88,26 @@ export function splitCliModel(cliId: string): { model: string; effort: string } 
   return { model: `${AGY_PREFIX}${raw.slice(0, -suffix[0].length)}`, effort };
 }
 
-// Parse `agy usage` stdout:
-//   Quota:
-//   Gemini Models  Weekly Limit Remaining  94%  2026-12-27 19:35 +07
-export function parseAgyUsage(stdout: string): AgyQuota[] {
-  const cleaned = cleanCliOutput(stdout);
-  const quotas: AgyQuota[] = [];
-  for (const line of cleaned.split("\n")) {
-    const trimmed = line.trim();
-    if (!trimmed || /^quota:?$/i.test(trimmed)) continue;
-    const parts = trimmed.split(/\t+|\s{2,}/).map((p) => p.trim()).filter(Boolean);
-    if (parts.length < 3) continue;
-    const pctIndex = parts.findIndex((p) => /^\d{1,3}%$/.test(p));
-    if (pctIndex < 2) continue;
-    const pct = Math.max(0, Math.min(100, Number(parts[pctIndex].slice(0, -1))));
-    const rawLabel = parts[pctIndex - 1];
-    const isRemaining = /remaining/i.test(rawLabel);
-    const label = rawLabel.replace(/\s*remaining\s*$/i, "").trim() || rawLabel;
-    const remaining = isRemaining ? pct : 100 - pct;
-    const used = 100 - remaining;
-    quotas.push({
-      group: parts.slice(0, pctIndex - 1).join(" "),
-      label,
-      remaining,
-      used,
-      resets: parts.slice(pctIndex + 1).join(" "),
-    });
-  }
-  return quotas;
+const picker = (params: Record<string, unknown>) => (...keys: string[]) => keys.map((k) => params[k]).find((v) => v !== undefined);
+
+interface Replacement {
+  from: string;
+  to: string;
+  line: number;
 }
 
-// Map an agy tool call to desk's Claude-compatible tool name and input shape so the chat panel renders steps cleanly.
+function replacementsOf(params: Record<string, unknown>): Replacement[] {
+  const several = picker(params)("ReplacementChunks", "Edits");
+  const all = Array.isArray(several) ? (several as Record<string, unknown>[]) : [params];
+  return all.map((one) => {
+    const pick = picker(one);
+    return { from: String(pick("TargetContent", "Target") ?? ""), to: String(pick("ReplacementContent", "Replacement") ?? ""), line: Number(pick("StartLine") ?? 1) };
+  }).filter((r) => r.from !== r.to);
+}
+
 export function mapToolCall(toolName: string, params: Record<string, unknown> = {}): { name: string; input: Record<string, unknown> } {
-  const pick = (...keys: string[]) => keys.map((k) => params[k]).find((v) => v !== undefined);
+  const pick = picker(params);
+  const file_path = String(pick("TargetFile", "AbsolutePath", "Path", "file_path") ?? "");
   switch (toolName) {
     case "run_command":
       return {
@@ -148,22 +118,19 @@ export function mapToolCall(toolName: string, params: Record<string, unknown> = 
         },
       };
     case "view_file":
-      return {
-        name: "Read",
-        input: { file_path: String(pick("Path", "AbsolutePath", "file_path") ?? "") },
-      };
+    case "read_file":
+      return { name: "Read", input: { file_path } };
     case "write_to_file":
-      return {
-        name: "Write",
-        input: { file_path: String(pick("Path", "TargetFile", "file_path") ?? "") },
-      };
+    case "write_file":
+      return { name: "Write", input: { file_path, content: String(pick("CodeContent", "Content") ?? "") } };
     case "replace_file_content":
     case "multi_replace_file_content":
+    case "edit_file": {
+      const edits = replacementsOf(params).map((r) => ({ old_string: r.from, new_string: r.to }));
+      return { name: "Edit", input: { file_path, ...(edits.length === 1 ? edits[0] : { edits }) } };
+    }
     case "sed_file":
-      return {
-        name: "Edit",
-        input: { file_path: String(pick("Path", "TargetFile", "file_path") ?? "") },
-      };
+      return { name: "Edit", input: { ...params, file_path } };
     case "grep_search":
       return {
         name: "Grep",
@@ -185,19 +152,68 @@ export function mapToolCall(toolName: string, params: Record<string, unknown> = 
         name: "LS",
         input: { path: String(pick("DirectoryPath", "path") ?? "") },
       };
+    case "search_web":
+      return { name: "WebSearch", input: { query: String(pick("query", "Query") ?? "") } };
+    case "read_url_content":
+      return { name: "WebFetch", input: { url: String(pick("Url", "url") ?? "") } };
     default:
       return { name: toolName, input: params };
   }
 }
 
-// --- cached `agy models` lookup ------------------------------------------------------------------------------------
+interface FileChange {
+  filePath: string;
+  type?: "create";
+  content?: string;
+  structuredPatch?: { oldStart: number; newStart: number; lines: string[] }[];
+}
+
+const linesOf = (text: string) => (text ? text.replace(/\n$/, "").split("\n") : []);
+
+export function fileChange(toolName: string, params: Record<string, unknown>, now: string | null): FileChange | null {
+  const { name, input } = mapToolCall(toolName, params);
+  const filePath = String(input.file_path ?? "");
+  if (!filePath) return null;
+  if (name === "Write") return { filePath, type: "create", content: String(input.content ?? "") };
+  if (name !== "Edit" || toolName === "sed_file") return null;
+  let shift = 0;
+  const placed = replacementsOf(params).map((r) => {
+    const at = r.to ? (now ?? "").indexOf(r.to) : -1;
+    return { ...r, newStart: at >= 0 ? (now ?? "").slice(0, at).split("\n").length : null };
+  }).sort((a, b) => (a.newStart ?? a.line) - (b.newStart ?? b.line));
+  const structuredPatch = placed.map((r) => {
+    const from = linesOf(r.from), to = linesOf(r.to), newStart = r.newStart ?? r.line + shift;
+    let head = 0, tail = 0;
+    while (head < Math.min(from.length, to.length) && from[head] === to[head]) head++;
+    while (tail < Math.min(from.length, to.length) - head && from[from.length - 1 - tail] === to[to.length - 1 - tail]) tail++;
+    const hunk = {
+      oldStart: newStart - shift,
+      newStart,
+      lines: [
+        ...from.slice(0, head).map((l) => ` ${l}`),
+        ...from.slice(head, from.length - tail).map((l) => `-${l}`),
+        ...to.slice(head, to.length - tail).map((l) => `+${l}`),
+        ...from.slice(from.length - tail).map((l) => ` ${l}`),
+      ],
+    };
+    shift += to.length - from.length;
+    return hunk;
+  });
+  return structuredPatch.length ? { filePath, structuredPatch } : null;
+}
+
+export function quotaReset(error: string, now = Date.now()): number | null {
+  const m = /resets in (?=\d)(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?/i.exec(error);
+  if (!m) return null;
+  return now + ((Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0)) * 60 + Number(m[3] ?? 0)) * 1000;
+}
 
 const MODEL_CACHE_MS = 10 * 60_000;
 let cachedModels: AgyModel[] = [];
 let cachedAt = 0;
 let inflight: Promise<AgyModel[]> | null = null;
 
-function findAgyBinary(): string | null {
+export function findAgyBinary(): string | null {
   const pathDirs = (process.env.PATH ?? "").split(":").filter(Boolean);
   for (const dir of [...pathDirs, join(process.env.HOME ?? "", ".local", "bin")]) {
     const candidate = join(dir, "agy");
@@ -228,7 +244,6 @@ export function fetchModels(force = false): Promise<AgyModel[]> {
   return inflight;
 }
 
-// Return last known agy models immediately, refreshing in the background when stale.
 export function knownModels(): AgyModel[] {
   if (!cachedModels.length || Date.now() - cachedAt > MODEL_CACHE_MS) void fetchModels();
   return cachedModels;
