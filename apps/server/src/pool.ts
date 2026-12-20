@@ -139,9 +139,9 @@ async function launch(port: number, code: string, lease: Lease): Promise<number>
   return pid;
 }
 
-// Stop the slot's desk and the session host it started, whose sessions end with it.
 async function stop(port: number) {
-  await run(["systemctl", "--user", "stop", unitOf(port), `desk-host-${port}-*`]);
+  await run(["systemctl", "--user", "stop", unitOf(port)]);
+  await run(["systemctl", "--user", "stop", `desk-host-${port}-*`, `desk-agyhost-${port}-*`]);
   await run(["systemctl", "--user", "reset-failed", unitOf(port)]);
 }
 
