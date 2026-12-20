@@ -8,7 +8,7 @@ export interface Subscription { endpoint: string; keys: { p256dh: string; auth: 
 const SUBJECT = "mailto:desk@localhost";
 const TTL = 86400;
 const TITLE = 200, BODY = 500;
-const BARE = new Set(["due soon", "due now", "overdue", "todo"]);
+const BARE = new Set(["due soon", "due now", "overdue"]);
 
 const taken = new Set<string>();
 

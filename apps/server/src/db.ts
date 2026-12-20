@@ -44,7 +44,6 @@ const HELD: Record<string, { key: string; hidden: string[]; live?: string }> = {
   diff_comments: { key: "id", hidden: [] },
   issue_threads: { key: "id", hidden: [] },
   issue_comments: { key: "id", hidden: [] },
-  todos: { key: "id", hidden: [] },
 };
 
 // A column declared json holds JSON text, given back parsed; one declared boolean holds 1 or 0, given back as true or
@@ -334,17 +333,7 @@ create table if not exists issue_events (
 );
 create index if not exists issue_events_issue on issue_events (issue, kind, at);
 create unique index if not exists issue_events_file on issue_events (issue, now) where kind = 'file';
-create table if not exists todos (
-  id integer primary key autoincrement,
-  title text not null,
-  why text,
-  due text,
-  place text,
-  came double precision,
-  made double precision not null,
-  done double precision,
-  by text
-);
+drop table if exists todos;
 create table if not exists inbox ( -- the Inbox's rows (inbox.ts): what each session last did for you, and each issue to settle
   id text primary key, -- the session's id, or a row's own key
   slug text not null, -- what the row opens: the issue's slug, or the id of a chat with no issue
@@ -472,6 +461,7 @@ export async function open(): Promise<Db> {
       where threads like '%"slack:%'`);
   opened.exec("delete from extensions_off where name = 'penpot'; delete from meta where name = 'mcp penpot'");
   opened.exec("drop table if exists changes_seen");
+  opened.exec("delete from inbox where id like 'todo:%'");
   opened.exec(triggers(opened));
   opened.exec("delete from changed;"); // what a write cut short by a crash noted
   db = opened;

@@ -60,6 +60,13 @@ test("a day with a time also tells you at that time", () => {
     [["due soon", seconds(2026, 11, 24, 9, 0)], ["due now", seconds(2026, 11, 25, 20, 0)], ["overdue", seconds(2026, 11, 26, 9, 0)]]);
 });
 
+test("a thing to do at a time tells you then, not the day before too", () => {
+  const todo = { kind: "todo" };
+  assert.deepEqual(alarms("2026-12-25T20:00", todo).map((a) => a.why), ["due now", "overdue"]);
+  assert.deepEqual(alarms("2026-12-25", todo).map((a) => a.why), ["due soon", "overdue"]);
+  assert.deepEqual(alarms("2026-12-25T20:00", { kind: "ui" }).map((a) => a.why), ["due soon", "due now", "overdue"]);
+});
+
 test("what each alarm says", () => {
   const says = (due: string, at: Date) => alarms(due).map((a) => a.says(at));
   assert.deepEqual(says("2026-12-25", new Date(2026, 11, 24, 10)), ["Due tomorrow", "Overdue since Dec 25th"]);

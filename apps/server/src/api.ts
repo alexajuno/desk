@@ -58,14 +58,13 @@ import * as settings from "./settings.ts";
 import * as labels from "./labels.ts";
 import * as teammates from "./teammates.ts";
 import * as calendar from "./calendar.ts";
-import * as todos from "./todos.ts";
 
 const OPEN = store.STATES.filter((s) => s !== "done" && s !== "dropped");
 
 export function asJson(i: Issue, full = false) {
   const data: Record<string, unknown> = {
     id: store.idOf(i), slug: i.slug, title: i.title, state: i.state, priority: i.priority, parent: i.parent, due: i.due, labels: i.labels ?? {}, folder: i.folder,
-    session: chats.sessionOfIssue(i.slug), created: i.created, url: `/issue/${i.slug}`, // its chat's session
+    session: chats.sessionOfIssue(i.slug), created: i.created, updated: i.updated ? Number(i.updated) : null, url: `/issue/${i.slug}`, // its chat's session
   };
   if (i.state === "waiting") Object.assign(data, { waiting_on: i.waiting_on, waiting_since: i.waiting_since });
   if (i.state === "done" && i.landed) data.landed = i.landed;
@@ -204,7 +203,6 @@ async function holds(chat: chats.Chat, other = ""): Promise<boolean> {
 
 export function routes(app: FastifyInstance) {
   calendar.routes(app);
-  todos.routes(app);
 
   // Open issues unless state says otherwise (state=all, or a list such as state=running,waiting), in the backlog's
   // order; with q, the ones desk's search finds, best match first; label=key:value keeps those with the label (tag=, its

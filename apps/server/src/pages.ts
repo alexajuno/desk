@@ -29,7 +29,6 @@ import { findScored, markRanges } from "./search.ts";
 import * as sessions from "./sessions.ts";
 import * as threads from "./threads.ts";
 import * as turns from "./turns.ts";
-import * as todos from "./todos.ts";
 import * as views from "./views.ts";
 import * as wakes from "./wakes.ts";
 import { nearDay, parseLocal, shortDate, shortDateTime, waited } from "./when.ts";
@@ -88,17 +87,15 @@ function landingStuck(i: Issue, asks: Set<string>): boolean {
   return (!working(i) || asks.has(sessionOf(i)!)) && Date.now() > stuckFrom(i);
 }
 
-// The next moment time alone moves what the frame and the Inbox show, in ms, or null for none: a landing turning stuck,
-// an issue's due date alarm, or a todo coming due. Anything else moves with a write, or with the session host's word
+// The next moment time alone moves what the frame and the Inbox show, in ms, or null for none: a landing turning stuck
+// or an issue's due date alarm. Anything else moves with a write, or with the session host's word
 // (sync.ts).
 export async function nextMove(all: Map<string, Issue>): Promise<number | null> {
   const at = [...all.values()].filter((i) => i.state === "landing" && i.landing).map(stuckFrom).filter((t) => t >= Date.now()).map((t) => t + 1);
   for (const i of all.values()) {
-    const alarm = CLOSED.has(i.state) ? undefined : alarms(i.due).find((a) => a.at * 1000 > Date.now());
+    const alarm = CLOSED.has(i.state) ? undefined : alarms(i.due, i.labels).find((a) => a.at * 1000 > Date.now());
     if (alarm) at.push(alarm.at * 1000 + 1);
   }
-  const todo = await todos.nextAt();
-  if (todo !== null) at.push(todo);
   return at.length ? Math.min(...at) : null;
 }
 
@@ -233,12 +230,11 @@ export async function notifications(given: Map<string, Issue>, keep = ""): Promi
   // from 09:00 (linear.app/docs/issue-property#due-date-notifications; the hour is desk's), and desk's own at the due
   // time, when it has one (due.ts).
   for (const i of all.values()) {
-    const alarm = CLOSED.has(i.state) ? undefined : alarms(i.due).findLast((a) => a.at <= now);
+    const alarm = CLOSED.has(i.state) ? undefined : alarms(i.due, i.labels).findLast((a) => a.at <= now);
     if (!alarm) continue;
     wanted.push({ id: `due:${i.slug}`, slug: i.slug, issue: true, session: null, title: i.title, agent: null, why: alarm.why,
       says: alarm.says(new Date(now * 1000)), kind: "needs", waits: false, at: alarm.at, looked: 0, seed: null, source: null, who: null });
   }
-  wanted.push(...(await todos.wants(now)));
   await inbox.take(wanted);
   return inbox.listed(keep);
 }
