@@ -83,6 +83,8 @@ export function unreadSessions(): Set<string> {
   return found;
 }
 
+export const readAt = (session: string): number | null => [...rows.values()].find((r) => r.session === session)?.read ?? null;
+
 export const unreadCount = () => [...rows.values()].filter((r) => r.read === null).length;
 
 // When the user last read each session, before the table (seen.json, 19 Oct), and when that file began: read as the

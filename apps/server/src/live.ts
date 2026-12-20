@@ -31,6 +31,7 @@ import * as inbox from "./inbox.ts";
 import * as store from "./issues.ts";
 import * as models from "./models.ts";
 import * as roster from "./roster.ts";
+import * as silence from "./silence.ts";
 import * as transcript from "./transcript.ts";
 import type { Item } from "./transcript.ts";
 import * as turns from "./turns.ts";
@@ -281,7 +282,6 @@ export interface Sent {
   files?: uploads.Upload[]; // attached files Claude takes by path (uploads.ts)
   uuid?: string; // the panel's, to take it back while it waits
   now?: boolean; // Ctrl+Enter: Claude reads it at once, as Claude Code's send now
-  agent?: string;
 }
 
 // The message as Claude Code reads it: plain text, or blocks when it carries screenshots.
@@ -303,15 +303,13 @@ export async function send(id: string, sent: Sent): Promise<void> {
   const chat = chats.agentChatOf(id);
   if (chat && chats.empty(chat)) {
     const tag = /^@([\w.-]+)(?:\s|$)/.exec(m.text.trim()), tagged = tag ? roster.find(tag[1]) : null;
-    const picked = m.agent ? roster.find(m.agent) : null;
-    if (m.agent && !picked) throw new Error(`There is no agent ${m.agent} in ~/.claude/agents.`);
     if (tagged) await chats.becomeAgent(chat, tagged, content(m));
-    else if (picked) await chats.becomeAgent(chat, picked, content(m), HOME);
     else await chats.becomeBare(chat, content(m));
     moved([id]);
     return;
   }
   await agents.tell(id, content(m), m.uuid, m.now);
+  await silence.reopen(id);
   moved([id]); // the host holds it now: its panels join its stream
 }
 
@@ -339,6 +337,7 @@ export async function edit(id: string, { key, text, uuid }: Edit): Promise<void>
     if (cut) for (const [ws] of open()) ws.close();
     throw error;
   }
+  await silence.reopen(id);
   moved([id]);
 }
 
