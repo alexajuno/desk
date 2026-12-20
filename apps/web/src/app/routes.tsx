@@ -6,7 +6,6 @@ import { Frame } from "../frame/Frame";
 import { IssuePage } from "../issues/IssuePage";
 import { FilePage } from "../files/FilePage";
 import { InboxPage } from "../inbox/InboxPage";
-import { TodosPage } from "../todos/TodosPage";
 import { LifePage } from "../life/LifePage";
 import { ChatsPage } from "../lists/ChatsPage";
 import { ExtensionsPage } from "../extensions/ExtensionsPage";
@@ -64,7 +63,7 @@ export const router = createBrowserRouter(
       loader: at(({ params }) => `/api/page/file/${params.slug}/${encodeURIComponent(params.name ?? "")}`) },
     // The Inbox fetches nothing: its rows and its open issue come over the sync socket.
     { path: "/inbox", element: <InboxPage /> },
-    { path: "/todos", element: <TodosPage /> },
+    { path: "/todos", element: <Navigate to="/issues?label.kind=todo" replace /> },
     { path: "/chats", element: <ChatsPage /> },
     { path: "/search", element: <OldSearch /> },
     // Sessions left the sidebar on 17 Oct: it lists what runs, and the search finds the rest.

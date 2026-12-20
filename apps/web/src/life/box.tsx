@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { go } from "../app/nav";
 import { newSession } from "../sessions/Dock";
-import { todos } from "../store/todos";
+import { postJson, reason } from "../api/http";
 import { ui } from "../store/ui";
 import { GLYPH } from "../ui/icons";
 import { toast } from "../ui/toast";
@@ -23,6 +23,13 @@ const NOTHING: Reading = { say: null, short: "", why: "", choices: [] };
 const subjects = () => life.byHand.map((s) => named(s.name));
 const subjectOf = (label: string) => life.byHand.find((s) => named(s.name) === label)!;
 
+async function remindOn(title: string, day: string) {
+  const res = await postJson("/api/issues", { title, due: `${day}T09:00`, labels: { kind: "todo" } });
+  if (!res.ok) return toast(await reason(res));
+  const made = (await res.json()) as { url: string };
+  toast("Issue created", { label: "View issue", run: () => go(made.url) });
+}
+
 function buying(text: string): Reading {
   const { what, price } = readBuy(text);
   if (!what && price === null) return NOTHING;
@@ -36,9 +43,7 @@ function buying(text: string): Reading {
     ui.focus(`wish-${id}`);
     toast(`${name} is on the wish list`, { label: "Undo", run: () => void life.drop({ id, name }) });
   }) };
-  const remind: Choice | null = v.say === "wait" && v.source === "week" ? { key: "remind", icon: GLYPH.calendar, label: `Remind me on ${soonText(v.until!, d.today)}`, run: () => void todos.add({ title: `Buy ${what}, ${money(price)}`, due: v.until }).then((id) => {
-    if (id !== null) toast("Todo added", { label: "Undo", run: () => void todos.remove(id) });
-  }) } : null;
+  const remind: Choice | null = v.say === "wait" && v.source === "week" ? { key: "remind", icon: GLYPH.calendar, label: `Remind me on ${soonText(v.until!, d.today)}`, run: () => void remindOn(`Buy ${what}, ${money(price)}`, v.until!) } : null;
   const buy: Choice = { key: "buy", icon: GLYPH.check, label: v.say === "yes" ? "Buy it" : "Buy it anyway", hint: v.say !== "yes" && v.over ? `the weeks after pay ${money(v.over)}` : "", run: () => void life.buy(name, price, v.say !== "yes") };
   const keeper: Choice = { key: "keeper", icon: GLYPH.chat, label: "Ask the keeper", run: () => void newSession(`@keeper can I buy ${what} for ${money(price)}?`) };
   return { say: v.say, short: life.short(v), why: v.why, choices: [...(v.say === "yes" ? [buy, wish] : remind ? [remind, wish, buy] : [wish, buy]), keeper] };

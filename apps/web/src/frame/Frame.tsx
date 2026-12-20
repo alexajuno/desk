@@ -40,7 +40,6 @@ import { KeysPanel } from "./KeysPanel";
 import { noteVisit, openIssue } from "./open";
 import { openSessions } from "./sessionList";
 import { chatKey } from "../lists/ChatsPage";
-import { todoKey } from "../todos/TodosPage";
 import { Sidebar } from "./Sidebar";
 import { Tabs } from "./Tabs";
 import { dock } from "../store/dock";
@@ -156,7 +155,7 @@ function onKeyDown(e: KeyboardEvent) {
       .find((b) => b.checkVisibility());
     if (step) { step.click(); e.preventDefault(); }
     // Ctrl ⌫ on the chat in focus, on Chats, deletes it, not the issue open.
-    else if (chatKey(e) || todoKey(e)) e.preventDefault();
+    else if (chatKey(e)) e.preventDefault();
     else if (key === "z" && undoList().length) { undo(); e.preventDefault(); }
     // Linear's Ctrl A: the whole list on screen, filtered as it is.
     else if (key === "a" && document.querySelector(".tree .item[data-slug]")) { selectAll(); e.preventDefault(); }
@@ -180,7 +179,7 @@ function onKeyDown(e: KeyboardEvent) {
     if (key === "g") { const view = chatView(); if (view) jump(view, 0); return; }
     // Linear's G E for Issues, G I for the Inbox, and G C for Chats; G X for Extensions, VS Code's X there.
     if (key === "s") { openSessions(document.querySelector<HTMLElement>(".sessions-open")); e.preventDefault(); return; }
-    const to = { e: "/issues", i: "/inbox", t: "/todos", c: "/chats", l: "/life", x: "/extensions" }[key];
+    const to = { e: "/issues", i: "/inbox", c: "/chats", l: "/life", x: "/extensions" }[key];
     if (to && (to !== "/life" || life.on)) go(to);
     return;
   }
@@ -193,7 +192,7 @@ function onKeyDown(e: KeyboardEvent) {
   }
   if (key === "o" && !e.shiftKey) { oPressed = Date.now(); return; }
   // P, R and Delete on the chat in focus, on Chats, pin, rename and delete it.
-  if (chatKey(e) || todoKey(e)) { e.preventDefault(); return; }
+  if (chatKey(e)) { e.preventDefault(); return; }
   // 1 to 3: the tabs of an issue's chat, as Linear's project page has them.
   if (/^[1-3]$/.test(e.key) && tabKey(Number(e.key))) { e.preventDefault(); return; }
   // } and {, vim's next and previous paragraph: the chat to your next or previous message (ChatNav.tsx).
@@ -240,7 +239,6 @@ function onKeyDown(e: KeyboardEvent) {
   else if (key === "c" && !e.shiftKey && commentKey()) e.preventDefault();
   else if (key === "b" && !e.shiftKey && life.on) { openSearch(undefined, { life: "buy" }); e.preventDefault(); }
   else if (key === "l" && !e.shiftKey && life.on && location.pathname.startsWith("/life")) { openSearch(undefined, { life: "hours" }); e.preventDefault(); }
-  else if (key === "q" && !e.shiftKey) { openSearch(undefined, { todo: true }); e.preventDefault(); }
   // C files a new issue.
   else if (key === "c") {
     ui.openCreator({});

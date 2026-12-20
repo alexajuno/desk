@@ -111,7 +111,6 @@ export const GLYPH = {
   target: filled(<path fillRule="evenodd" clipRule="evenodd" d="M15 5C15 2.79086 13.2091 1 11 1H5C2.79086 1 1 2.79086 1 5V11C1 13.2091 2.79086 15 5 15H6.25C6.66421 15 7 14.6642 7 14.25C7 13.8358 6.66421 13.5 6.25 13.5H5C3.61929 13.5 2.5 12.3807 2.5 11V6H13.5V6.25C13.5 6.66421 13.8358 7 14.25 7C14.6642 7 15 6.66421 15 6.25V5ZM11.5001 8C11.9143 8 12.2501 8.33579 12.2501 8.75V10.75L14.2501 10.75C14.6643 10.75 15.0001 11.0858 15.0001 11.5C15.0001 11.9142 14.6643 12.25 14.2501 12.25L12.2501 12.25V14.25C12.2501 14.6642 11.9143 15 11.5001 15C11.0859 15 10.7501 14.6642 10.7501 14.25V12.25H8.75C8.33579 12.25 8 11.9142 8 11.5C8 11.0858 8.33579 10.75 8.75 10.75L10.7501 10.75V8.75C10.7501 8.33579 11.0859 8 11.5001 8Z" />),
   parent: glyph(<path d="M4.5 2.5v6a2 2 0 0 0 2 2h6M10 8l2.5 2.5L10 13" />),
   home: glyph(<path d="M2.5 7.25 8 2.5l5.5 4.75V13a.75.75 0 0 1-.75.75H10V10H6v3.75H3.25A.75.75 0 0 1 2.5 13z" />),
-  todo: glyph(<><circle cx="8" cy="8" r="6" /><path d="M5.5 8.25l2 2 3.25-3.75" /></>),
   plus: glyph(<path d="M8 3.5v9M3.5 8h9" />),
   id: filled(<>
     <path d="M10.957 1.8643C11.4444 2.31542 11.0188 3 10.3547 3c-.2436 0-.47136-.10549-.67781-.23466C9.40812 2.59719 9.09041 2.5 8.75 2.5h-4.5c-.47683 0-.90911.1907-1.22475.5H3v.02525c-.3093.31564-.5.74792-.5 1.22475v4.5c0 .34041.09719.65812.26534.92689C2.8945 9.88334 3 10.1111 3 10.3547c0 .6641-.68458 1.0897-1.1357.6023C1.32786 10.3775 1 9.60202 1 8.75v-4.5C1 2.45507 2.45507 1 4.25 1h4.5c.85202 0 1.6275.32786 2.207.8643ZM11.8284 8.34533c.3757.7514.406 1.62906.0829 2.40447l-.0815.1957c-.2018.4842-.6749.7996-1.1994.7996h-.1255V7.75506h.3685c.4044 0 .7742.22851.955.59027Z" />
@@ -222,11 +221,9 @@ export const RailIcon = observer(function RailIcon({ which, className }: { which
   const icon = (extras.icons === "noel" ? NOEL_RAIL : DESK_RAIL)[which] as ReactElement<{ className?: string }>;
   return className ? cloneElement(icon, { className }) : icon;
 });
-const DESK_TODOS = <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="8" cy="8" r="6.25" /><path d="M5.5 8.25l2 2 3.25-3.75" /></svg>;
 const DESK_LIFE = <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3.75 1.75h8.5M3.75 14.25h8.5M4.9 1.75v2.1c0 .9.4 1.6 1.1 2.2L8 8l2-1.95c.7-.6 1.1-1.3 1.1-2.2v-2.1M4.9 14.25v-2.1c0-.9.4-1.6 1.1-2.2L8 8l2 1.95c.7.6 1.1 1.3 1.1 2.2v2.1" /></svg>;
-const DESK_RAIL = { inbox: DESK_INBOX, todos: DESK_TODOS, issues: DESK_ISSUES, chats: DESK_CHATS, life: DESK_LIFE, extensions: DESK_EXTENSIONS };
+const DESK_RAIL = { inbox: DESK_INBOX, issues: DESK_ISSUES, chats: DESK_CHATS, life: DESK_LIFE, extensions: DESK_EXTENSIONS };
 export const INBOX_ICON = <RailIcon which="inbox" />;
-export const TODOS_ICON = <RailIcon which="todos" />;
 export const ISSUES_ICON = <RailIcon which="issues" />;
 export const CHATS_ICON = <RailIcon which="chats" />;
 export const LIFE_ICON = <RailIcon which="life" />;
