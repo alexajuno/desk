@@ -59,7 +59,7 @@ function clicked(e: MouseEvent, session: string | null | undefined, slug?: strin
 }
 
 // A due date's notifications (the server's pages.ts), which no session sent.
-const DEADLINE = new Set(["due soon", "overdue"]);
+const DEADLINE = new Set(["due soon", "due now", "overdue"]);
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const two = (n: number) => String(n).padStart(2, "0");

@@ -1,11 +1,11 @@
 // Linear's date picker, as its project's Target date chip opens it, measured on linear.app on 2026-10-20 at 2x, dark: a
 // 304px popover with its name over a box that reads a typed date ("Try: May 2027, Q4, 20/05/2027"), then five pills, Day,
 // Month, Quarter, Half-year and Year, over what each picks from: a month's calendar, Mondays first, or each year's months,
-// quarters or halves, or the years. A project's dates take any of them; an issue's due date only a day (kinds). The
+// quarters or halves, or the years. A project's dates take any of them; an issue's due date only a day (kinds), with desk's own box beside the first for a time (time). The
 // app reads what was typed as the server does (lib/periods.ts), so a pick and a typed date reach set in one form.
 import * as stylex from "@stylexjs/stylex";
-import { type ReactNode, useRef, useState } from "react";
-import { dayText, monthText, MONTH_NAMES, parse, period } from "../lib/periods";
+import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
+import { clock, clockOf, dayText, monthText, MONTH_NAMES, parse, period } from "../lib/periods";
 import { keyOf } from "../lib/keys";
 import { closeMenu, openMenu } from "./menu";
 import { sx } from "./sx";
@@ -21,6 +21,7 @@ export interface DateOptions {
   title: string; // Target date, Start date, Due date
   current: string | null;
   kinds?: Kind[];
+  time?: boolean;
   set: (text: string | null) => unknown; // null takes the date out
   onClose?: () => void;
 }
@@ -36,8 +37,42 @@ export function DatePick({ o, focus = true }: { o: Omit<DateOptions, "anchor">; 
   const [month, setMonth] = useState(() => { const d = was?.start ?? today; return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [typed, setTyped] = useState("");
   const composing = useRef(false);
+  const [time, setTime] = useState(was?.at ? clock(was.at) : "");
   const pick = (text: string | null) => { closeMenu(); o.set(text); };
   const on = (text: string) => o.current === text;
+  const onDay = (text: string) => o.current?.slice(0, 10) === text;
+  const timeRead = () => {
+    const read = time.trim() ? clockOf(time) : "";
+    if (read === null) toast(`“${time.trim()}” is no time: try 20:00 or 8pm`);
+    return read;
+  };
+  const pickDay = (text: string) => {
+    const at = o.time ? timeRead() : "";
+    if (at !== null) pick(at ? `${text}T${at}` : text);
+  };
+  const enterDate = () => {
+    if (!typed.trim()) return;
+    const found = parse(typed), p = period(found);
+    if (!found || !p || !kinds.includes(p.kind) || (p.at && !o.time))
+      toast(`“${typed.trim()}” is no ${kinds.length > 1 ? "date" : "day"}: try ${kinds.length > 1 ? "May 2027, Q4 or 20/05/2027" : "20/05/2027 or Nov 8"}`);
+    else if (p.kind === "day" && !p.at) pickDay(found);
+    else pick(found);
+  };
+  const enterTime = () => {
+    if (typed.trim()) return enterDate();
+    const at = timeRead();
+    if (at === null) return;
+    if (was) return pickDay(dayText(was.start));
+    if (!at) return;
+    const now = new Date(), tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    pickDay(dayText(at > clock(now) ? now : tomorrow));
+  };
+  const entered = (run: () => void) => (e: KeyboardEvent) => {
+    if (keyOf(e) !== "Enter" || composing.current || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    run();
+  };
+  const typing = { onCompositionStart: () => { composing.current = true; }, onCompositionEnd: () => { composing.current = false; } };
   const years = [0, 1, 2].map((n) => today.getFullYear() + n);
 
   // The month's calendar: whole weeks, Monday first, the days outside it greyed.
@@ -55,17 +90,19 @@ export function DatePick({ o, focus = true }: { o: Omit<DateOptions, "anchor">; 
   return (
     <div className="date-pick-in">
       <div {...sx("date-pick-head", s.head)}>
-        <label {...stylex.props(s.label)}>{o.title}</label>
-        <input {...stylex.props(s.input)} autoFocus={focus} type="text" placeholder={kinds.length > 1 ? "Try: May 2027, Q4, 20/05/2027" : "Try: 20/05/2027, Nov 8"} value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-          onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }}
-          onKeyDown={(e) => {
-            if (keyOf(e) !== "Enter" || composing.current || e.nativeEvent.isComposing) return;
-            e.preventDefault();
-            const found = typed.trim() && parse(typed);
-            if (found && kinds.includes(period(found)!.kind)) pick(found);
-            else if (typed.trim()) toast(`“${typed.trim()}” is no ${kinds.length > 1 ? "date" : "day"}: try ${kinds.length > 1 ? "May 2027, Q4 or 20/05/2027" : "20/05/2027 or Nov 8"}`);
-          }} />
+        <div {...stylex.props(s.fields)}>
+          <label {...stylex.props(s.dateField)}>
+            <span {...stylex.props(s.label)}>{o.title}</span>
+            <input {...stylex.props(s.input)} autoFocus={focus} type="text" placeholder={kinds.length > 1 ? "Try: May 2027, Q4, 20/05/2027" : "Try: 20/05/2027, Nov 8"} value={typed}
+              onChange={(e) => setTyped(e.target.value)} {...typing} onKeyDown={entered(enterDate)} />
+          </label>
+          {o.time && (
+            <label {...stylex.props(s.timeField)}>
+              <span {...stylex.props(s.label)}>Time</span>
+              <input {...stylex.props(s.input)} type="text" placeholder="20:00" value={time} onChange={(e) => setTime(e.target.value)} {...typing} onKeyDown={entered(enterTime)} />
+            </label>
+          )}
+        </div>
         {kinds.length > 1 && (
           <div {...stylex.props(s.kinds)}>
             {KINDS.filter(([k]) => kinds.includes(k)).map(([k, label]) => (
@@ -89,10 +126,10 @@ export function DatePick({ o, focus = true }: { o: Omit<DateOptions, "anchor">; 
             <div {...stylex.props(s.cal)}>
               {WEEK.map((w, n) => <span key={w} {...stylex.props(s.week, n > 4 && s.weekendHead)}>{w}</span>)}
               {days.map((d, n) => {
-                const out = d.getMonth() !== month.getMonth(), now = same(d, today), picked = on(dayText(d));
+                const out = d.getMonth() !== month.getMonth(), now = same(d, today), picked = onDay(dayText(d));
                 return (
                   <button key={n} type="button" {...stylex.props(s.day, n % 7 > 4 ? s.weekend : s.weekday, out && s.dayOut, stylex.defaultMarker())}
-                    onClick={() => pick(dayText(d))}><span {...stylex.props(s.dayMark, out && s.markOut, now && s.markToday, picked && s.markOn)}>{d.getDate()}</span></button>
+                    onClick={() => pickDay(dayText(d))}><span {...stylex.props(s.dayMark, out && s.markOut, now && s.markToday, picked && s.markOn)}>{d.getDate()}</span></button>
                 );
               })}
             </div>
@@ -124,6 +161,9 @@ const s = stylex.create({
     paddingTop: space["--space-16"], paddingInline: space["--space-16"], paddingBottom: space["--space-16"],
     borderBottomWidth: "0.5px", borderBottomStyle: "solid", borderBottomColor: color["--border-tip"],
   },
+  fields: { display: "flex", gap: space["--space-8"] },
+  dateField: { flex: "1 1 0%", minWidth: 0 },
+  timeField: { flex: "none", width: 76 },
   label: { display: "block", marginBottom: space["--space-8"], ...small, fontWeight: type["--weight-medium"], color: color["--text-tip-key"] },
   input: {
     width: "100%", boxSizing: "border-box", height: 32, paddingBlock: 6, paddingInline: space["--space-12"],

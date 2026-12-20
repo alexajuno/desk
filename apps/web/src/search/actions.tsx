@@ -61,7 +61,7 @@ function issueActions(slug: string): Action[] {
     { id: "priority", icon: fieldIcon("priority", i.priority), label: "Change priority…", hint: "P", run: () => fieldMenu(slug, "priority", i.priority, inBox(fieldIcon("priority", i.priority))) },
     { id: "labels", icon: GLYPH.label, label: "Change labels…", also: "tags", run: () => labelMenu([slug], inBox(GLYPH.label)) },
     { id: "due", icon: GLYPH.calendar, label: "Set due date…", also: "deadline remind", hint: "⇧ D",
-      run: () => datePicker({ ...where(), title: "Due date", current: i.due, kinds: ["day"], set: (t) => setField(slug, "due", t ?? "") }) },
+      run: () => datePicker({ ...where(), title: "Due date", current: i.due, kinds: ["day"], time: true, set: (t) => setField(slug, "due", t ?? "") }) },
     { id: "parent", icon: GLYPH.parent, label: "Set parent…", run: () => parentPicker(i.parent, slug, inBox(GLYPH.parent), (to) => { if (to !== (i.parent || "")) setField(slug, "parent", to); }) },
     { id: "sub", icon: GLYPH.plus, label: "Add sub-issue", also: "create child", run: () => ui.openCreator({ parent: slug, parentTitle: i.title }) },
     ...(session ? [{ id: "chat", icon: GLYPH.chat, label: "Open chat", also: "session", hint: "I", run: () => openSession(session, slug) }] : []),

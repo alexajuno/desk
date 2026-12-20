@@ -76,7 +76,7 @@ function Event({ e }: { e: IssueEvent }) {
     case "state": words = [...lead(e.was ? "moved it from" : "moved it to"), ...state(e.was), ...(e.was ? ["to"] : []), ...state(e.now)]; break;
     case "priority": words = [...lead("changed the priority to"), ...priority(e.now)]; break;
     case "title": words = [...lead("renamed it to"), `“${e.now ?? ""}”`]; break;
-    case "due": mark = <span {...stylex.props(s.icon)}>{GLYPH.calendar}</span>; words = e.now ? [...lead("set the due date to"), shortDate(e.now)] : lead("removed the due date"); break;
+    case "due": mark = <span {...stylex.props(s.icon)}>{GLYPH.calendar}</span>; words = e.now ? [...lead("set the due date to"), [shortDate(e.now), e.now.split("T")[1]].filter(Boolean).join(", ")] : lead("removed the due date"); break;
     case "parent":
       mark = <span {...stylex.props(s.icon)}>{GLYPH.parent}</span>;
       words = e.was && e.now ? lead(`moved it from ${e.was} to ${e.now}`) : e.now ? lead(`made it a sub-issue of ${e.now}`) : lead(`took it out of ${e.was}`);

@@ -367,7 +367,7 @@ const Chips = observer(function Chips({ p }: { p: IssueRow }) {
       )}
       {p.due && (
         <FieldChip hook="due-pick" look="filled" data-slug={p.slug} title="Change due date  Shift D"
-          onClick={(e) => { if (!toggled(e.currentTarget)) datePicker({ anchor: e.currentTarget, title: "Due date", current: p.due, kinds: ["day"], set: (t) => setField(p.slug, "due", t ?? "") }); }}>
+          onClick={(e) => { if (!toggled(e.currentTarget)) datePicker({ anchor: e.currentTarget, title: "Due date", current: p.due, kinds: ["day"], time: true, set: (t) => setField(p.slug, "due", t ?? "") }); }}>
           <DueChip due={p.due} closed={["done", "dropped"].includes(p.state)} at="chips" />
         </FieldChip>
       )}
@@ -425,7 +425,7 @@ function Properties({ data, p }: { data: IssuePageData; p: IssueRow }) {
       </PropButton>
       <div {...stylex.props(s.label, s.labelNext)}>Due date</div>
       <PropButton hook="due-pick" data-slug={p.slug} title="Set due date  Shift D"
-        onClick={(e) => { if (!toggled(e.currentTarget)) datePicker({ anchor: e.currentTarget, title: "Due date", current: p.due, kinds: ["day"], set: (t) => setField(p.slug, "due", t ?? "") }); }}>
+        onClick={(e) => { if (!toggled(e.currentTarget)) datePicker({ anchor: e.currentTarget, title: "Due date", current: p.due, kinds: ["day"], time: true, set: (t) => setField(p.slug, "due", t ?? "") }); }}>
         {p.due ? <DueChip due={p.due} closed={["done", "dropped"].includes(p.state)} at="prop" /> : <><span {...stylex.props(s.mutedIcon)}>{GLYPH.calendar}</span><span {...stylex.props(s.muted)}>Set due date</span></>}
       </PropButton>
       <div {...stylex.props(s.label, s.labelNext)}>Works in</div>

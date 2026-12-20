@@ -245,6 +245,7 @@ export const DesignPage = observer(function DesignPage() {
             <div {...stylex.props(s.row)}>
               <Asset name="Pill"><Pill>3 open</Pill></Asset>
               {(["row", "chips", "prop"] as const).map((at) => <Asset key={at} name={`DueChip ${at}`}><DueChip due={dayAfter(30)} closed={false} at={at} /></Asset>)}
+              <Asset name="DueChip with a time"><DueChip due={`${dayAfter(30)}T20:00`} closed={false} at="row" /></Asset>
               <Asset name="DueChip soon"><DueChip due={dayAfter(3)} closed={false} at="row" /></Asset>
               <Asset name="DueChip late"><DueChip due={dayAfter(-1)} closed={false} at="row" /></Asset>
             </div>
@@ -433,7 +434,7 @@ export const DesignPage = observer(function DesignPage() {
           <Section title="Date picker">
             <div {...stylex.props(s.row, s.top)}>
               <MenuBox className="date-pick" xstyle={s.still}>
-                <DatePick focus={false} o={{ title: "Due date", current: dayText(new Date()), kinds: ["day"], set: () => {} }} />
+                <DatePick focus={false} o={{ title: "Due date", current: `${dayText(new Date())}T20:00`, kinds: ["day"], time: true, set: () => {} }} />
               </MenuBox>
               <MenuBox className="date-pick" xstyle={s.still}>
                 <DatePick focus={false} o={{ title: "Target date", current: `${new Date().getFullYear() + 1}-Q2`, set: () => {} }} />

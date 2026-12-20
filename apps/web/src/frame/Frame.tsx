@@ -273,7 +273,7 @@ function onKeyDown(e: KeyboardEvent) {
   else if (key === "d" && e.shiftKey && target()) {
     const slug = target()!, one = issues.bySlug.get(slug);
     const anchor = focused?.querySelector(".icon") ?? [...document.querySelectorAll(".due-pick")].find((el) => el.checkVisibility()) ?? document.querySelector(".issue-acts");
-    if (anchor) datePicker({ anchor, title: "Due date", current: one?.due ?? null, kinds: ["day"], set: (t) => setField(slug, "due", t ?? "") });
+    if (anchor) datePicker({ anchor, title: "Due date", current: one?.due ?? null, kinds: ["day"], time: true, set: (t) => setField(slug, "due", t ?? "") });
     e.preventDefault();
   }
   else if ((key === "s" || key === "p") && ui.selected.size) {

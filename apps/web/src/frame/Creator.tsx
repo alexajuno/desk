@@ -87,7 +87,7 @@ function Creator({ preset }: { preset: CreatorPreset }) {
     const waiting = () => waitingMenu(s.current.draft.waiting_on, where, (who) => set({ waiting_on: who }));
     if (what === "waiting") waiting();
     else if (what === "labels") draftLabelMenu(() => s.current.draft.labels ?? {}, (labels) => set({ labels }), where);
-    else if (what === "due") datePicker({ anchor, title: "Due date", current: draft.due || null, kinds: ["day"], set: (day) => set({ due: day ?? "" }), onClose: back });
+    else if (what === "due") datePicker({ anchor, title: "Due date", current: draft.due || null, kinds: ["day"], time: true, set: (day) => set({ due: day ?? "" }), onClose: back });
     else if (what === "folder") folderMenu(draft.folder, anchor, (folder) => set({ folder }), back);
     else if (what === "parent") parentPicker(draft.parent, "", where, (slug, name) => set({ parent: slug, parentTitle: name }));
     else valueMenu(what, draft[what], where, (value) => {

@@ -61,7 +61,7 @@ function typeOf(r: InboxRow): string {
   if (why === "todo") return "todo";
   if (why === "check it") return "result";
   if (why === "waiting for you") return "question";
-  if (why === "due soon" || why === "overdue") return "deadline";
+  if (why === "due soon" || why === "due now" || why === "overdue") return "deadline";
   return why === "landing stuck" ? "stuck" : "reply";
 }
 
