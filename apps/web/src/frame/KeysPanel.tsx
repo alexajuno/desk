@@ -25,7 +25,7 @@ const GROUPS: [string, [string, string][]][] = [
   ["Inbox", [["Mark as read or unread", "U"], ["Mark all as read", "Alt U"], ["Delete the notification", "Backspace"], ["Delete all read", "Shift Backspace"]]],
   ["Todos", [["Mark the todo in focus done, or open again", "S"], ["Change its moment", "Shift D"], ["Rename it", "R"], ["Delete it", "Delete"]]],
   ["Life", [["Go to life", "G then L"], ["Can I buy this?", "B"], ["Log hours, on Life", "L"], ["Move down", "J or ↓"], ["Move up", "K or ↑"]]],
-  ["Sessions", [["New session, from any page", "Ctrl ⇧ O"], ["Switch a new session between code and chat", "Shift Tab"], ["Open the sessions that need you", "G then S"], ["Move in them", "J K or ↓ ↑"], ["Open the chat", "Enter or 1-9"]]],
+  ["Sessions", [["New session, from any page", "Ctrl ⇧ O"], ["Open the sessions that need you", "G then S"], ["Move in them", "J K or ↓ ↑"], ["Open the chat", "Enter or 1-9"]]],
   ["New issue panel", [["From the title to the description", "Enter"], ["Create the issue", "Ctrl Enter"], ["Close, keeping a draft", "Esc"]]],
   ["Menus", [["Filter", "Type"], ["Move", "↑ or ↓"], ["Pick", "Enter or 1-9"], ["Close", "Esc"]]],
 ];

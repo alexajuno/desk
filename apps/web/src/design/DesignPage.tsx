@@ -16,7 +16,6 @@ import { FilterField } from "../ui/FilterField";
 import { IconButton } from "../ui/IconButton";
 import { Tick as TodoTick } from "../ui/Tick";
 import { AgentMark } from "../ui/AgentMark";
-import { Toggle } from "../ui/Toggle";
 import { linkBar, LinkBarButton, LinkField } from "../ui/LinkBar";
 import { LiveDot, SessionDots } from "../ui/LiveDot";
 import { Bar, BarCrumb, BarLink, BarMore, BarSep, BarTitle, Scroll } from "../ui/Page";
@@ -200,12 +199,6 @@ export const DesignPage = observer(function DesignPage() {
             <div {...stylex.props(s.row)}>
               <span {...stylex.props(s.label)}>a message's</span>
               <CodeBlock code={"pnpm --filter web check\ngit log --oneline -3"} />
-            </div>
-          </Section>
-          <Section title="Toggle">
-            <div {...stylex.props(s.row)}>
-              <span {...stylex.props(s.label)}>two icons</span>
-              <ToggleDemo />
             </div>
           </Section>
           <Section title="RingButton">
@@ -613,11 +606,6 @@ function ThreadShown() {
 function ReplyShown() {
   const [text, setText] = useState("");
   return <ReplyField value={text} onChange={setText} onSend={() => setText("")} />;
-}
-
-function ToggleDemo() {
-  const [mode, setMode] = useState<"code" | "chat">("code");
-  return <Toggle options={[{ value: "code", label: "Code", icon: GLYPH.code }, { value: "chat", label: "Chat", icon: GLYPH.chatLine }]} value={mode} onChange={setMode} />;
 }
 
 const HUES: Hue[] = [0, 1, 2, 3, 4, 5, 6, 7];

@@ -141,7 +141,6 @@ export class LiveSession {
   pending: Pending[] = []; // sent, and not yet in the transcript
   connected = false;
   loaded = false;
-  agent: string | null = null;
   private ws: WebSocket | null = null;
   private users = 0;
   private readers = 0; // of the users, the views that show its conversation; the dock's pill shows only whether it works
@@ -159,7 +158,7 @@ export class LiveSession {
       items: observableShallow, meta: observableRef, working: observable, since: observable, asks: observableRef, tasks: observableRef,
       status: observableRef, partial: observable,
       pending: observable, connected: observable, loaded: observable, apply: action, sending: action, sent: action, took: action, shows: action,
-      lose: action, agent: observable, talkTo: action,
+      lose: action,
     });
   }
 
@@ -344,7 +343,7 @@ export class LiveSession {
     const images = attached.filter((a) => a.url).map(({ media_type, data }) => ({ media_type, data }));
     const files = attached.filter((a) => !a.url).map(({ name, data }) => ({ name, data }));
     const res = await postJson(`${this.at}/send`, { text, images, ...(files.length ? { files } : {}), uuid: p.key,
-      ...(now ? { now: true } : {}), ...(this.agent ? { agent: this.agent } : {}) });
+      ...(now ? { now: true } : {}) });
     this.sent(p, res.ok);
     if (!res.ok) toast(await reason(res));
     return res.ok;
@@ -443,10 +442,6 @@ export class LiveSession {
       if (was) this.shows(was);
       toast(await reason(res));
     });
-  }
-
-  talkTo(agent: string | null) {
-    this.agent = agent;
   }
 
   shows(meta: Meta) {
