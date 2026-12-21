@@ -39,6 +39,7 @@ import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
 import * as comments from "./comments.ts";
 import * as hosted from "./hosted.ts";
+import * as issuelinks from "./issuelinks.ts";
 import * as issuecomments from "./issuecomments.ts";
 import { HOME, PORT } from "./config.ts";
 import * as db from "./db.ts";
@@ -48,6 +49,7 @@ import { ofIssue } from "./owners.ts";
 import * as periods from "./periods.ts";
 import * as pool from "./pool.ts";
 import * as stacks from "./stacks.ts";
+import { Refused } from "./threads.ts";
 import { HttpError } from "./pages.ts";
 import { fill, HANDED } from "./prompts.ts";
 import * as roster from "./roster.ts";
@@ -63,7 +65,7 @@ const OPEN = store.STATES.filter((s) => s !== "done" && s !== "dropped");
 
 export function asJson(i: Issue, full = false) {
   const data: Record<string, unknown> = {
-    id: store.idOf(i), slug: i.slug, title: i.title, state: i.state, priority: i.priority, parent: i.parent, due: i.due, labels: i.labels ?? {}, folder: i.folder,
+    id: store.idOf(i), slug: i.slug, title: i.title, state: i.state, priority: i.priority, parent: i.parent, due: i.due, labels: i.labels ?? {}, links: i.links ?? [], folder: i.folder,
     session: chats.sessionOfIssue(i.slug), created: i.created, updated: i.updated ? Number(i.updated) : null, url: `/issue/${i.slug}`, // its chat's session
   };
   if (i.state === "waiting") Object.assign(data, { waiting_on: i.waiting_on, waiting_since: i.waiting_since });
@@ -136,6 +138,22 @@ async function apply(i: Issue, fields: Record<string, string | null>) {
   if ("project" in fields) i.labels = labels.changed(i.labels, { epic: project });
   const target = i as unknown as Record<string, string | null>;
   for (const [name, value] of Object.entries(rest)) target[name] = ["parent", "due", "folder", "waiting_on", "landed"].includes(name) ? value || null : value;
+}
+
+async function refusing<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof Refused) throw new HttpError(422, error.message);
+    if (error instanceof issuelinks.NoLink) throw new HttpError(404, error.message);
+    throw error;
+  }
+}
+
+async function linksOf(body: unknown): Promise<string[]> {
+  const sent = (body as { links?: unknown } | null)?.links ?? [];
+  if (!Array.isArray(sent) || sent.some((link) => typeof link !== "string")) throw new HttpError(422, "links must be a list of strings");
+  return [...new Set(await refusing(() => Promise.all((sent as string[]).map(issuelinks.read))))];
 }
 
 // The labels the body sends, as labels.ts reads them, under labels or tags, their name until 17 Nov, which agents still send.
@@ -240,14 +258,17 @@ export function routes(app: FastifyInstance) {
     if (sent && fields.state === "running" && !fields.folder)
       throw new HttpError(422, "An issue filed running needs its folder, which its chat moves into (find it with /api/folders?q=<name>).");
     const chat = sent ? await filer(sent) : null;
+    const links = await linksOf(req.body);
     const i = store.blank(await store.newSlug(fields.title!), fields.title!);
     await apply(i, fields);
     applyLabels(i, req.body);
     if (chat && i.state === "running" && !isDir(agents.workdir(i)))
       throw new HttpError(422, `${i.folder} is no folder: find the issue's with /api/folders?q=<name>.`);
+    if (links.length) i.links = [...links];
     if (chat) {
       await chats.bind(chat, i); // the issue and its chat, as one write
     } else await store.save(i);
+    for (const link of links) await issuelinks.watch(link);
     return reply.code(201).send(asJson(i, true));
   });
 
@@ -267,6 +288,17 @@ export function routes(app: FastifyInstance) {
     const chat = accepted ? chats.found(chats.sessionOfIssue(i.slug) ?? "") : null; // by its new slug, after a rename
     if (chat) await chats.bind(chat, i);
     return { ...asJson(i, true), ...(closed.length ? { closed } : {}) };
+  });
+
+  app.post("/api/issues/:slug/links", async (req: Req) => {
+    const i = await loadIssue(req.params.slug);
+    const { link, from } = await refusing(() => issuelinks.add(i.slug, String((req.body as { link?: unknown } | null)?.link ?? "")));
+    return { link, moved_from: from ? from.named || from.title : null };
+  });
+  app.delete("/api/issues/:slug/links", async (req: Req) => {
+    const i = await loadIssue(req.params.slug);
+    await refusing(() => issuelinks.remove(i.slug, String((req.body as { link?: unknown } | null)?.link ?? "")));
+    return { ok: true };
   });
 
   // One section of the issue's document: Context or any other, as Markdown: curl -X PUT --data-binary @<file>.

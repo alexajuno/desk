@@ -46,8 +46,7 @@ const when = (at: number) => {
 export const asText = (said: Said[]) => said.map((s) => `${s.who}, ${when(s.at)}:\n${s.text.trim()}`).join("\n\n");
 
 // ---- A thread a chat attaches or lets go of (chats.ts, follow), by the chat's own call to desk's API on the user's
-// word, such as "minhnt opened another ticket about it, follow that too": one way, with no button ("maybe just need a
-// single way through the chat is enough. the model will handle call to api endpoint", the user, 3 Nov).
+// word, such as "minhnt opened another ticket about it, follow that too".
 
 const JIRA_LINK = /^https:\/\/[\w-]+\.atlassian\.net\/(?:jira\/)?browse\/([A-Za-z][A-Za-z0-9]+-\d+)(?:[?#]\S*)?$/; // a ticket's page
 

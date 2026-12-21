@@ -20,6 +20,7 @@ import type { Db } from "./db.ts";
 import * as hosted from "./hosted.ts";
 import * as store from "./issues.ts";
 import type { Issue } from "./issues.ts";
+import { isThread } from "./links.ts";
 import * as models from "./models.ts";
 import { fill, HANDED } from "./prompts.ts";
 import type { Agent } from "./roster.ts";
@@ -212,11 +213,24 @@ export async function bind(chat: Chat, i: Issue) {
   const before = earlier.flatMap((c) => c.threads ?? []), off = earlier.flatMap((c) => c.unsubscribed ?? []);
   if (before.length) chat.threads = [...new Set([...(chat.threads ?? []), ...before])];
   if (off.length) chat.unsubscribed = [...new Set([...(chat.unsubscribed ?? []), ...off])];
+  takeLinks(chat, i);
   await save(chat, async (tx) => {
     await store.saveIn(tx, i);
     await takeFrom(tx, chat);
   });
   if (!same(chat.cwd, was)) await move(chat.session, chat.cwd);
+}
+
+function takeLinks(chat: Chat, i: Issue): boolean {
+  const free = (i.links ?? []).filter((link) => {
+    const other = isThread(link) ? follower(link) : null;
+    return isThread(link) && (!other || other.id === chat.id || other.issue === i.slug);
+  });
+  if (!free.length) return false;
+  chat.threads = [...new Set([...(chat.threads ?? []), ...free])];
+  const rest = i.links!.filter((link) => !free.includes(link));
+  i.links = rest.length ? rest : null;
+  return true;
 }
 
 // --- the chats ---------------------------------------------------------------------------------------------------
@@ -272,7 +286,13 @@ async function startOnIssue(i: Issue, message: string, more: Partial<Chat>, pick
   const chat: Chat = { id: newId(), kind: "panel", title: i.title, created: now(), session: randomUUID(), issue: i.slug, folder, cwd: folder, ...more };
   if (pick.model || pick.effort) await models.keep(chat.session, pick);
   await hosted.start({ ...(hostOptions(chat)), message });
-  await save(chat);
+  const fresh = (await store.exists(i.slug)) ? await store.load(i.slug) : null;
+  const took = fresh ? takeLinks(chat, fresh) : false;
+  if (took) i.links = fresh!.links;
+  await save(chat, took ? async (tx) => {
+    await store.saveIn(tx, fresh!);
+    await takeFrom(tx, chat);
+  } : undefined);
   return chat;
 }
 
@@ -416,7 +436,7 @@ async function cameIn(message: string, more: Partial<Chat>): Promise<Chat> {
 // --- the threads a chat follows --------------------------------------------------------------------------------------
 // A chat follows the threads attached to it, with no end: "attach slack threads to a chat, and it'll follow that thread
 // forever" (the user, 3 Nov), the attachment living on the chat, not on desk's copy of the messages, which goes after 14
-// days (notices.ts). The chat's model attaches a thread and lets one go, on the user's word (follow, letGo). A thread is
+// days (notices.ts). A thread is
 // one chat's, since its messages go somewhere: attaching it moves it. A deleted chat follows none.
 
 // The threads the chat follows now, of those attached to it.

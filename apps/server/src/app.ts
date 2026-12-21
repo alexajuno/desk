@@ -370,8 +370,7 @@ export async function create(): Promise<FastifyInstance> {
     return reply.type("text/plain; charset=utf-8").send(threads.asText(await threads.whole(id)));
   });
   // A thread the chat follows, attached by its model on the user's word, by the thread's link or desk's id for it, and
-  // let go of (chats.ts, follow): one way, the chat's own call ("the model will handle call to api endpoint", the user,
-  // 3 Nov). The attach answers with the thread whole, for the model to read.
+  // let go of (chats.ts, follow). The attach answers with the thread whole, for the model to read.
   const threadOf = async (req: Req, attaching: boolean) => {
     const chat = chats.found(req.params.id);
     if (!chat) throw new HttpError(404, "No such chat");

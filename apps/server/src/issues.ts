@@ -43,6 +43,7 @@ export interface Issue {
   parent: string | null;
   due: string | null; // its due date, Linear's: a day, as 2026-11-08, or with a time, 2026-11-08T20:00 (periods.ts)
   labels: Labels | null; // labels.ts
+  links: string[] | null;
   folder: string | null;
   link: string | null;
   landing: string | null; // in landing, when Approve told the session to land its work
@@ -57,7 +58,7 @@ export interface Issue {
 }
 
 // The issues table's columns besides the slug and the body.
-const FIELDS = ["num", "title", "priority", "state", "parent", "due", "labels", "folder", "link", "landing", "landed",
+const FIELDS = ["num", "title", "priority", "state", "parent", "due", "labels", "links", "folder", "link", "landing", "landed",
   "lands", "waiting_on", "waiting_since", "updated", "created", "deleted_at"] as const;
 
 export const now = (d = new Date()) => {
@@ -66,7 +67,7 @@ export const now = (d = new Date()) => {
 };
 
 export function blank(slug: string, title: string): Issue {
-  return { slug, num: null, title, priority: "none", state: "backlog", parent: null, due: null, labels: null, folder: null, link: null,
+  return { slug, num: null, title, priority: "none", state: "backlog", parent: null, due: null, labels: null, links: null, folder: null, link: null,
     landing: null, landed: null, lands: null, waiting_on: null, waiting_since: null,
     updated: null, created: now(), deleted_at: null, body: "" };
 }

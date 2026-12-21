@@ -61,6 +61,7 @@ create table if not exists issues (
   milestone text,
   due text, -- a day, 2026-11-08, or with a local time, 2026-11-08T20:00: its due date, Linear's
   labels json, -- {key: value}, as {"project": "desk"} (labels.ts)
+  links json,
   folder text,
   link text,
   landing text,
@@ -400,6 +401,7 @@ const ADDED: [table: string, column: string, kind: string][] = [
   ["chats", "lead", "text"],
   ["chats", "teammate", "text"],
   ["issues", "labels", "json"],
+  ["issues", "links", "json"],
   ["issues", "num", "integer"],
   ["steps", "active", "text"],
   ["sessions", "context_parts", "json"],

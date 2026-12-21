@@ -11,6 +11,7 @@ import * as agy from "./agy.ts";
 import { HOME, PORT } from "./config.ts";
 import { idOf, type Issue } from "./issues.ts";
 import * as hosted from "./hosted.ts";
+import { urlOf } from "./links.ts";
 import { run } from "./proc.ts";
 import { fill, ON_ISSUE, STEPS_FAILED } from "./prompts.ts";
 
@@ -139,7 +140,7 @@ async function newSession(i: Issue, message: string): Promise<string> {
 }
 
 // The issue as its chat's first message gives it.
-export const issueText = (i: Issue) => fill(ON_ISSUE, { title: i.title, base: `http://127.0.0.1:${PORT}`, id: idOf(i), body: i.body.trim() });
+export const issueText = (i: Issue) => fill(ON_ISSUE, { title: i.title, base: `http://127.0.0.1:${PORT}`, id: idOf(i), body: [i.body.trim(), i.links?.map((l) => `- ${urlOf(l)}`).join("\n")].filter(Boolean).join("\n\n") });
 
 // Start: the issue's chat, on the issue; its session id.
 export const start = (i: Issue) => newSession(i, issueText(i));

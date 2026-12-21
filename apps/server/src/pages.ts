@@ -20,6 +20,7 @@ import { byRank, CLOSED, type Issue } from "./issues.ts";
 import * as inbox from "./inbox.ts";
 import * as jira from "./jira.ts";
 import * as land from "./land.ts";
+import { isThread, urlOf } from "./links.ts";
 import * as live_ from "./live.ts";
 import * as notices from "./notices.ts";
 import * as pins from "./pins.ts";
@@ -322,16 +323,23 @@ async function lookup(id: string, source: string, name: string): Promise<Summary
 
 const natural = new Intl.Collator("en", { numeric: true });
 
+const GROUP_ORDER = ["issue", "pr", "link"];
+
+async function threadRow(id: string, chat: chats.Chat | null) {
+  const source = id.slice(0, id.indexOf(":")) as notices.Notice["source"];
+  const name = source === "jira" ? id.slice(5) : github.nameOf(id);
+  const [said, info] = await Promise.all([notices.ofThread(id), lookup(id, source, name)]);
+  return { id, chat: chat?.id ?? null, source, name, group: source === "jira" ? "issue" : "pr", ...info, url: urlOf(id),
+    on: Boolean(chat && !chat.unsubscribed?.includes(id)), waiting: chat ? said.filter((n) => n.chat === chat.id && !n.wake && !n.verdict).length : 0 };
+}
+
+const linkRow = (url: string) => ({ id: url, chat: null, source: "web", name: url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, ""), group: "link", url, on: false, waiting: 0 });
+
 export async function issueThreads(slug: string) {
-  const threads = await Promise.all(chats.allOfIssue(slug).flatMap((chat) => chats.follows(chat).map(async (id) => {
-    const source = id.slice(0, id.indexOf(":")) as notices.Notice["source"];
-    const name = source === "jira" ? id.slice(5) : github.nameOf(id);
-    const [said, info] = await Promise.all([notices.ofThread(id), lookup(id, source, name)]);
-    return { id, chat: chat.id, source, name, group: source === "jira" ? "issue" : "pr", ...info,
-      url: source === "jira" ? jira.linkOf(name) : github.linkOf(id),
-      on: !chat.unsubscribed?.includes(id), waiting: said.filter((n) => n.chat === chat.id && !n.wake && !n.verdict).length };
-  })));
-  return { threads: threads.sort((a, b) => (a.group === b.group ? natural.compare(a.name, b.name) : a.group === "issue" ? -1 : 1)) };
+  const followed = chats.allOfIssue(slug).flatMap((chat) => chats.follows(chat).map((id) => ({ id, chat })));
+  const kept = ((await store.load(slug)).links ?? []).filter((id) => !followed.some((f) => f.id === id));
+  const threads = await Promise.all([...followed.map(({ id, chat }) => threadRow(id, chat)), ...kept.map((id) => (isThread(id) ? threadRow(id, null) : linkRow(id)))]);
+  return { threads: threads.sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) || natural.compare(a.name, b.name)) };
 }
 
 // The sidebar's Pinned and Chats, each session with its issue's state and whether it works now; the app adds whether it
