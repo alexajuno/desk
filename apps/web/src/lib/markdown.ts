@@ -106,7 +106,7 @@ export const CODE_COPY = `<button class="code-copy" type="button" title="Copy co
 
 const RUN = '<button class="code-run" type="button" title="Run in kitty"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5v9l7.5-4.5z"/></svg></button>';
 
-const ON_LAPTOP = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+export const ON_LAPTOP = location.hostname === "localhost" || location.hostname === "127.0.0.1";
 const NONE: ReadonlySet<string> = new Set();
 let programs: ReadonlySet<string> = NONE;
 

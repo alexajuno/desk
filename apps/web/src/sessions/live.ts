@@ -453,6 +453,13 @@ export class LiveSession {
     const res = await postJson(`${this.at}/answer`, { ask, result });
     if (!res.ok) toast(await reason(res));
   }
+
+  async sudo(ask: string, password?: string) {
+    const url = `${this.at}/sudo/${ask}`;
+    const res = await (password === undefined ? fetch(url, { method: "DELETE" }) : postJson(url, { password })).catch(() => null);
+    if (!res) return "desk does not answer. Try again once it does.";
+    return res.ok ? "" : reason(res);
+  }
 }
 
 const open = new Map<string, LiveSession>();

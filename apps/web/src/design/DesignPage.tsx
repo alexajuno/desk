@@ -286,6 +286,7 @@ export const DesignPage = observer(function DesignPage() {
             <div {...stylex.props(s.row)}>
               <Asset name="empty"><TextField placeholder="Search extensions and MCP servers" aria-label="Empty field" /></Asset>
               <Asset name="filled"><TextField defaultValue="drawio" aria-label="Filled field" /></Asset>
+              <Asset name="password"><TextField password defaultValue="made up" aria-label="Password field" /></Asset>
             </div>
           </Section>
           <Section title="ViewButton">

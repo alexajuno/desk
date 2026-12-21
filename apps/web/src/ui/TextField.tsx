@@ -2,10 +2,10 @@ import * as stylex from "@stylexjs/stylex";
 import { forwardRef, type InputHTMLAttributes } from "react";
 import { color, radius, space, type } from "./tokens.stylex";
 
-export type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "className" | "style"> & { xstyle?: stylex.StyleXStyles };
+export type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "className" | "style"> & { password?: boolean; xstyle?: stylex.StyleXStyles };
 
-export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField({ xstyle, ...rest }, ref) {
-  return <input ref={ref} type="text" {...rest} {...stylex.props(s.field, xstyle)} />;
+export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField({ password, xstyle, ...rest }, ref) {
+  return <input ref={ref} type={password ? "password" : "text"} autoComplete={password ? "one-time-code" : undefined} {...rest} {...stylex.props(s.field, xstyle)} />;
 });
 
 const s = stylex.create({
