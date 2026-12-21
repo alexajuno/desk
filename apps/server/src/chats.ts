@@ -20,7 +20,6 @@ import type { Db } from "./db.ts";
 import * as hosted from "./hosted.ts";
 import * as store from "./issues.ts";
 import type { Issue } from "./issues.ts";
-import { isThread } from "./links.ts";
 import * as models from "./models.ts";
 import { fill, HANDED } from "./prompts.ts";
 import type { Agent } from "./roster.ts";
@@ -223,8 +222,8 @@ export async function bind(chat: Chat, i: Issue) {
 
 function takeLinks(chat: Chat, i: Issue): boolean {
   const free = (i.links ?? []).filter((link) => {
-    const other = isThread(link) ? follower(link) : null;
-    return isThread(link) && (!other || other.id === chat.id || other.issue === i.slug);
+    const other = follower(link);
+    return !other || other.id === chat.id || other.issue === i.slug;
   });
   if (!free.length) return false;
   chat.threads = [...new Set([...(chat.threads ?? []), ...free])];

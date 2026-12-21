@@ -3,7 +3,6 @@ import * as chats from "./chats.ts";
 import * as github from "./github.ts";
 import * as inbox from "./inbox.ts";
 import * as store from "./issues.ts";
-import { isThread } from "./links.ts";
 import type { Issue } from "./issues.ts";
 import * as jira from "./jira.ts";
 import * as transcript from "./transcript.ts";
@@ -50,7 +49,7 @@ function standingOf(i: Issue, all: Map<string, Issue>, unread: Set<string>, busy
       asked: false,
       last: times.length ? Math.max(...times, Number(i.updated ?? 0)) : null,
     },
-    threads: [...new Set([...on.flatMap((c) => c.threads ?? []), ...(i.links ?? []).filter(isThread)])],
+    threads: [...new Set([...on.flatMap((c) => c.threads ?? []), ...(i.links ?? [])])],
   };
 }
 

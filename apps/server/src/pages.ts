@@ -20,7 +20,7 @@ import { byRank, CLOSED, type Issue } from "./issues.ts";
 import * as inbox from "./inbox.ts";
 import * as jira from "./jira.ts";
 import * as land from "./land.ts";
-import { isThread, urlOf } from "./links.ts";
+import { urlOf } from "./links.ts";
 import * as live_ from "./live.ts";
 import * as notices from "./notices.ts";
 import * as pins from "./pins.ts";
@@ -323,7 +323,7 @@ async function lookup(id: string, source: string, name: string): Promise<Summary
 
 const natural = new Intl.Collator("en", { numeric: true });
 
-const GROUP_ORDER = ["issue", "pr", "link"];
+const GROUP_ORDER = ["issue", "pr"];
 
 async function threadRow(id: string, chat: chats.Chat | null) {
   const source = id.slice(0, id.indexOf(":")) as notices.Notice["source"];
@@ -333,12 +333,10 @@ async function threadRow(id: string, chat: chats.Chat | null) {
     on: Boolean(chat && !chat.unsubscribed?.includes(id)), waiting: chat ? said.filter((n) => n.chat === chat.id && !n.wake && !n.verdict).length : 0 };
 }
 
-const linkRow = (url: string) => ({ id: url, chat: null, source: "web", name: url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, ""), group: "link", url, on: false, waiting: 0 });
-
 export async function issueThreads(slug: string) {
   const followed = chats.allOfIssue(slug).flatMap((chat) => chats.follows(chat).map((id) => ({ id, chat })));
   const kept = ((await store.load(slug)).links ?? []).filter((id) => !followed.some((f) => f.id === id));
-  const threads = await Promise.all([...followed.map(({ id, chat }) => threadRow(id, chat)), ...kept.map((id) => (isThread(id) ? threadRow(id, null) : linkRow(id)))]);
+  const threads = await Promise.all([...followed.map(({ id, chat }) => threadRow(id, chat)), ...kept.map((id) => threadRow(id, null))]);
   return { threads: threads.sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) || natural.compare(a.name, b.name)) };
 }
 

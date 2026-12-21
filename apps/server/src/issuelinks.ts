@@ -2,22 +2,11 @@ import * as chats from "./chats.ts";
 import { CONNECT } from "./config.ts";
 import * as store from "./issues.ts";
 import * as jira from "./jira.ts";
-import { isThread } from "./links.ts";
 import * as threads from "./threads.ts";
 
 export class NoLink extends Error {}
 
-export async function read(given: string): Promise<string> {
-  const text = given.trim();
-  const known = await threads.idOf(text, false).catch((error) => {
-    if (error instanceof threads.Refused) return null;
-    throw error;
-  });
-  if (known) return threads.idOf(text, true);
-  const url = /^https?:\/\/\S+$/i.test(text) && URL.canParse(text) ? new URL(text) : null;
-  if (!url) throw new threads.Refused("Give a link, such as a Jira ticket’s or a pull request’s, or a Jira ticket’s key.");
-  return url.href;
-}
+export const read = (given: string) => threads.idOf(given, true);
 
 export async function watch(link: string) {
   if (CONNECT && link.startsWith("jira:")) await jira.follow(link.slice("jira:".length));
@@ -26,7 +15,7 @@ export async function watch(link: string) {
 export async function add(slug: string, given: string): Promise<{ link: string; from: chats.Chat | null }> {
   const link = await read(given);
   await chats.startingOn(slug);
-  const i = await store.load(slug), chat = isThread(link) ? chats.ofIssue(slug) : null;
+  const i = await store.load(slug), chat = chats.ofIssue(slug);
   let from: chats.Chat | null = null;
   if (chat && !chat.deleted) {
     const had = chat.threads?.includes(link);

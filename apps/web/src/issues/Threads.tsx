@@ -14,10 +14,10 @@ import { color, radius, space, type } from "../ui/tokens.stylex";
 interface FollowedThread {
   id: string;
   chat: string | null;
-  source: "jira" | "github" | "web";
+  source: "jira" | "github";
   name: string;
   url: string;
-  group: "issue" | "pr" | "link";
+  group: "issue" | "pr";
   title?: string;
   state?: string;
   status?: string;
@@ -31,7 +31,6 @@ interface FollowedThread {
 const GROUPS = [
   { key: "issue", one: "Issue", many: "Issues" },
   { key: "pr", one: "Pull request", many: "Pull requests" },
-  { key: "link", one: "Web page", many: "Web pages" },
 ] as const;
 
 const refOf = (name: string) => name.replace(/^.*\//, "").replace("#", " #");
@@ -54,7 +53,7 @@ export const Threads = observer(function Threads({ slug }: { slug: string }) {
   };
   return (
     <section {...sx("sec", s.threads)}>
-      <div {...stylex.props(s.label)}>Threads<IconButton size="sm" type="button" label="Add thread" title="Add a Jira ticket, pull request or web page" onClick={add} icon={GLYPH.plus} /></div>
+      <div {...stylex.props(s.label)}>Threads<IconButton size="sm" type="button" label="Add thread" title="Add a Jira ticket or pull request" onClick={add} icon={GLYPH.plus} /></div>
       {groups.map((g, n) => (
         <div {...stylex.props(n > 0 && s.groupNext)} key={g.key}>
           <div {...stylex.props(s.groupHead)}><span>{g.rows.length === 1 ? g.one : g.many}</span><span {...stylex.props(s.groupCount)}>{g.rows.length}</span></div>
@@ -65,16 +64,16 @@ export const Threads = observer(function Threads({ slug }: { slug: string }) {
                 <span {...stylex.props(s.glyph)} title={t.source === "jira" ? t.type : t.status}>
                   {t.source === "jira"
                     ? t.typeIcon && <img src={t.typeIcon} width="16" height="16" alt="" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
-                    : t.source === "github" ? prGlyph(t.state) : GLYPH.link}
+                    : prGlyph(t.state)}
                 </span>
                 <a {...stylex.props(s.title)} href={t.url} target="_blank" rel="noreferrer">{t.title || t.name}</a>
                 {lozenge && <span {...stylex.props(s.lozenge, t.category === "indeterminate" && s.lozengeDoing, t.category === "done" && s.lozengeDone)} data-category={t.category}>{t.status}</span>}
-                {t.group !== "link" && <span {...stylex.props(s.ref, lozenge && s.refAfter)}>{refOf(t.name)}</span>}
+                <span {...stylex.props(s.ref, lozenge && s.refAfter)}>{refOf(t.name)}</span>
                 {t.chat && <IconButton xstyle={[s.bell, !t.on && s.muted]} type="button" aria-pressed={t.on} label={`Subscribed to ${t.name}`}
                   title={t.on ? "Subscribed: new messages wake this chat. Click to mute." : `Muted${t.waiting ? `: ${t.waiting} waiting` : ""}. Click to subscribe.`}
                   onClick={() => void change(t, t.chat!, !t.on)}
                   icon={<>{t.on ? BELL : BELL_OFF}{!t.on && t.waiting > 0 && <span {...stylex.props(s.count)}>{t.waiting}</span>}</>} />}
-                <IconButton xstyle={t.group === "link" && s.end} type="button" label={`Remove ${t.name}`} title="Remove thread" onClick={() => drop(t)} icon={GLYPH.close} />
+                <IconButton type="button" label={`Remove ${t.name}`} title="Remove thread" onClick={() => drop(t)} icon={GLYPH.close} />
               </div>
             );
           })}
@@ -126,7 +125,7 @@ const s = stylex.create({
     borderRadius: 7,
     backgroundColor: { default: null, ":hover": color["--bg-hover"] },
   },
-  glyph: { flex: "none", display: "grid", placeItems: "center", width: 16, height: 16, color: color["--text-3"] },
+  glyph: { flex: "none", display: "grid", placeItems: "center", width: 16, height: 16 },
   title: {
     flex: "0 1 auto",
     minWidth: 0,
@@ -158,7 +157,6 @@ const s = stylex.create({
   lozengeDone: { backgroundColor: color["--jira-done-bg"], color: color["--jira-done-text"] },
   ref: { flex: "none", marginLeft: "auto", width: 112, fontSize: type["--font-size-xs"], color: color["--text-3"], whiteSpace: "nowrap" },
   refAfter: { marginLeft: 0 },
-  end: { marginLeft: "auto" },
   bell: { position: "relative" },
   muted: { color: { default: color["--text-4"], ":hover:not(:disabled)": color["--text-1"] } },
   count: {
