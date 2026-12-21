@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -21,6 +22,8 @@ await app.listen({ port, host: "127.0.0.1" });
 after(async () => {
   await app.close();
   await db.close();
+  for (const dir of readdirSync(sudo.RUN).filter((name) => sudo.NAME.test(name)).map((name) => join(sudo.RUN, name)))
+    if (existsSync(join(dir, "ask")) && readFileSync(join(dir, "ask"), "utf8").includes(JSON.stringify(home))) rmSync(dir, { recursive: true });
   r.drop();
 });
 
