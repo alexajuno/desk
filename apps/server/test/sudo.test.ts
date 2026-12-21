@@ -78,7 +78,7 @@ test("refusing runs nothing", async () => {
 test("a wrong password leaves the card up for another try, and so do three", async () => {
   const run = desk(["--", "echo", "ran"]);
   const { id } = await asked();
-  for (const words of ["Wrong password. Try again.", "Wrong password. Try again.", "sudo: 3 incorrect password attempts"]) {
+  for (const words of ["Sorry, try again.", "Sorry, try again.", "sudo: 3 incorrect password attempts"]) {
     assert.equal((await type(id, "nope")).status, 200);
     assert.equal((await type(id, "nope")).status, 409);
     assert.equal((await settled()).input.said, words);

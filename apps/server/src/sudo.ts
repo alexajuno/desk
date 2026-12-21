@@ -31,7 +31,7 @@ export type Answer = "started" | "refused" | "again" | "gone";
 export interface Ask {
   id: string;
   tool: "sudo";
-  input: { command: string; why: string; folder: string; who: string; checking: boolean; said: string };
+  input: { command: string; why: string; folder: string; who: string; user: string; checking: boolean; said: string };
 }
 
 interface Waiting {
@@ -78,7 +78,7 @@ export function ask(session: string, name: string, argv: string[], cwd: string, 
   let settle!: (answer: Answer) => void;
   const answer = new Promise<Answer>((done) => { settle = done; });
   const w: Waiting = {
-    ask: { id: randomUUID(), tool: "sudo", input: { command: shown(argv), why: plain(why).slice(0, 500), folder: plain(tilde(cwd)), who, checking: false, said: "" } },
+    ask: { id: randomUUID(), tool: "sudo", input: { command: shown(argv), why: plain(why).slice(0, 500), folder: plain(tilde(cwd)), who, user: userInfo().username, checking: false, said: "" } },
     name, session, argv, cwd, sudo: null, settle,
   };
   waiting.set(w.ask.id, w);
@@ -153,7 +153,7 @@ function start(w: Waiting, password: string) {
     if (at < 0) return;
     const why = said(heard.slice(0, at).replaceAll(PROMPT, "\n"));
     heard = heard.slice(at + PROMPT.length);
-    if (first === null) return void rests(why || "Wrong password. Try again.");
+    if (first === null) return void rests(why || "Sorry, try again.");
     sudo.stdin.write(`${first}\n`);
     first = null;
   });

@@ -1,0 +1,165 @@
+import * as stylex from "@stylexjs/stylex";
+import { observer } from "mobx-react-lite";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { typing } from "../lib/keys";
+import { ON_LAPTOP } from "../lib/markdown";
+import { media } from "../ui/media.stylex";
+import { MenuFootButton, menuFootKbd } from "../ui/menu";
+import { TextField } from "../ui/TextField";
+import { color, motion, part, shadow, size, space, type } from "../ui/tokens.stylex";
+import type { Ask, LiveSession } from "./live";
+
+interface Sudo { command: string; why: string; folder: string; who: string; user: string; checking: boolean; said: string }
+
+export const SudoBlock = observer(function SudoBlock({ s, ask }: { s: LiveSession; ask: Ask }) {
+  const { command, why, folder, who } = ask.input as unknown as Sudo;
+  const note = [who, why].filter(Boolean).join(": ");
+  return (
+    <section aria-label="A command to run with sudo" {...stylex.props(t.block)}
+      onClick={(e) => { if (getSelection()?.isCollapsed) e.currentTarget.querySelector("input")?.focus({ preventScroll: true }); }}>
+      <Pager>
+        {note && <div># {note}</div>}
+        <div {...stylex.props(t.command)}><span {...stylex.props(t.dim)}>{folder} $ </span>sudo {command}</div>
+      </Pager>
+      <Password s={s} ask={ask} />
+    </section>
+  );
+});
+
+function Pager({ children }: { children: ReactNode }) {
+  const [below, setBelow] = useState<boolean | null>(null);
+  const view = useRef<HTMLDivElement>(null);
+  const look = useCallback(() => {
+    const el = view.current!;
+    setBelow(el.scrollHeight > el.clientHeight ? el.scrollHeight - el.scrollTop - el.clientHeight > 2 : null);
+  }, []);
+  useLayoutEffect(look);
+  useEffect(() => {
+    const resized = new ResizeObserver(look);
+    resized.observe(view.current!);
+    return () => resized.disconnect();
+  }, [look]);
+  return (
+    <>
+      <div ref={view} onScroll={look} {...stylex.props(t.pager)}>{children}</div>
+      {below !== null && <div aria-hidden {...stylex.props(t.dim, !below && t.unseen)}>--More--</div>}
+    </>
+  );
+}
+
+function catchTyping() {
+  const sink = document.createElement("input");
+  sink.type = "password";
+  sink.autocomplete = "one-time-code";
+  Object.assign(sink.style, { position: "fixed", opacity: "0", pointerEvents: "none" });
+  let quiet = 0;
+  const wait = () => {
+    clearTimeout(quiet);
+    quiet = window.setTimeout(() => sink.remove(), 2000);
+  };
+  sink.addEventListener("input", wait);
+  document.body.append(sink);
+  sink.focus({ preventScroll: true });
+  wait();
+}
+
+const Password = observer(function Password({ s, ask }: { s: LiveSession; ask: Ask }) {
+  const { user, checking, said } = ask.input as unknown as Sudo;
+  const line = useRef<HTMLFormElement>(null), field = useRef<HTMLInputElement>(null), answered = useRef(false);
+  const [failed, setFailed] = useState("");
+  const wrong = failed || said;
+  useLayoutEffect(() => {
+    const input = field.current;
+    if (!input) return;
+    const box = line.current!.closest(".dock-foot")?.querySelector<HTMLElement>(".composer-input");
+    const at = typing(document.activeElement);
+    if (at ? at === box && !box.textContent : input.closest(".dock, .harness")) input.focus({ preventScroll: true });
+    return () => {
+      if (document.activeElement !== input) return;
+      if (answered.current) box?.focus({ preventScroll: true });
+      else catchTyping();
+    };
+  }, []);
+  const answer = async (password?: string) => {
+    if (checking) return;
+    answered.current = true;
+    setFailed("");
+    setFailed(await s.sudo(ask.id, password));
+  };
+  const send = (e?: FormEvent) => {
+    e?.preventDefault();
+    const input = field.current, password = input?.value;
+    if (!input || !password || checking) return input?.focus();
+    input.value = "";
+    void answer(password);
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (!e.ctrlKey || e.shiftKey || e.altKey || e.metaKey || e.code !== "KeyC" || !getSelection()?.isCollapsed) return;
+    e.preventDefault();
+    void answer();
+  };
+  return (
+    <form ref={line} onSubmit={send}>
+      {wrong && <div role="alert" {...stylex.props(t.wrong)}>{wrong}</div>}
+      <div {...stylex.props(t.line)}>
+        {ON_LAPTOP ? (
+          <>
+            <span>[sudo] password for {user}:</span>
+            <TextField ref={field} password terminal readOnly={checking} placeholder={checking ? "checking" : "▯"} aria-label={`Password for ${user}`}
+              xstyle={t.typed} onKeyDown={onKeyDown} onInput={() => { answered.current = false; }} />
+          </>
+        ) : <span {...stylex.props(t.typed)}>Type the password in desk on the laptop.</span>}
+        <span onMouseDown={(e) => e.preventDefault()} {...stylex.props(t.keys, checking && t.unseen)}>
+          <MenuFootButton onClick={() => void answer()}>{ON_LAPTOP && <kbd {...menuFootKbd()}>Ctrl C</kbd>}Refuse</MenuFootButton>
+          {ON_LAPTOP && <MenuFootButton onClick={() => send()}><kbd {...menuFootKbd()}>↵</kbd>Run</MenuFootButton>}
+        </span>
+      </div>
+    </form>
+  );
+});
+
+const rise = stylex.keyframes({ from: { opacity: 0, transform: "translateY(4px)" }, to: { opacity: 1, transform: "none" } });
+
+const t = stylex.create({
+  block: {
+    flex: "none",
+    display: "flex",
+    flexDirection: "column",
+    boxSizing: "border-box",
+    width: { default: `min(${size["--column"]}, calc(100% - 48px))`, [media.phone]: "calc(100% - 16px)" },
+    maxHeight: "45vh",
+    marginInline: "auto",
+    marginBottom: space["--space-8"],
+    paddingTop: space["--space-10"],
+    paddingRight: space["--space-8"],
+    paddingBottom: space["--space-6"],
+    paddingLeft: space["--space-12"],
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: { default: color["--composer-border"], ":focus-within": color["--composer-focus"] },
+    borderRadius: part["--composer-radius"],
+    backgroundColor: color["--composer-bg"],
+    boxShadow: { default: null, ":focus-within": shadow["--composer-ring"] },
+    fontFamily: type["--mono"],
+    fontSize: "12.5px",
+    fontWeight: "normal",
+    lineHeight: "19px",
+    color: color["--text-3"],
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+    cursor: "text",
+    transitionProperty: "border-color",
+    transitionDuration: motion["--duration-state"],
+    animationName: { default: rise, [media.still]: "none" },
+    animationDuration: { default: "0.18s", [media.still]: "0s" },
+    animationTimingFunction: "ease",
+  },
+  pager: { minHeight: 0, overflowX: "hidden", overflowY: "auto" },
+  command: { color: color["--text-1"] },
+  dim: { color: color["--text-4"] },
+  unseen: { visibility: "hidden" },
+  wrong: { color: color["--danger"] },
+  line: { display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: "1ch" },
+  typed: { flexGrow: 1, flexShrink: 1, flexBasis: 96, minWidth: 0 },
+  keys: { flex: "none", display: "flex", marginLeft: "auto", fontFamily: type["--font"] },
+});

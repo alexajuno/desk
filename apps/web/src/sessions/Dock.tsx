@@ -7,14 +7,14 @@
 import * as stylex from "@stylexjs/stylex";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
-import { cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactElement, type ReactNode } from "react";
+import { cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
 import { splashUp, useSplash } from "../app/splash";
 import { CLOSED, fold, KEY, type State } from "../lib/desk";
-import { drawnBy, markdown, ON_LAPTOP } from "../lib/markdown";
+import { drawnBy, markdown } from "../lib/markdown";
 import { enterSends, typing } from "../lib/keys";
 import { prime, seenPage, usePage } from "../api/page";
 import { HeadStatus, Lands, Screens, StepButtons, Title, useStep, type IssuePageData } from "../issues/IssueView";
@@ -45,6 +45,7 @@ import { openModels, slidingTo } from "./ModelPanel";
 import { EFFORTS, effortName, loadModels, scale, tokens, type Runs as RunsShown } from "./models";
 import { stopMate, useTeammates, type Teammates } from "./mates";
 import { Strip, type Part } from "./Strip";
+import { SudoBlock } from "./Sudo";
 import { STOP_ICON } from "./Teammates";
 import { Countdown, Dictate } from "./Voice";
 import { canTalk } from "./mic";
@@ -59,7 +60,6 @@ import { FileButton } from "../ui/FileButton";
 import { FootChip } from "../ui/FootChip";
 import { PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle } from "../ui/Picks";
 import { RoundButton } from "../ui/RoundButton";
-import { TextField } from "../ui/TextField";
 import { Thumb } from "../ui/Thumb";
 import { FoldHead, StepBusy, StepLine, StepName, StepState, StepWhat } from "../ui/Fold";
 import { media } from "../ui/media.stylex";
@@ -349,8 +349,8 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
               </FootPill>
             )}
             {nav === "pill" && <NavPill view={scroller} marks={marks} />}
-            {here && <LandsCard data={here} inInbox={!docked} />}
             {s.asks.map((a) => <AskCard key={a.id} s={s} ask={a} />)}
+            {here && <LandsCard data={here} inInbox={!docked} />}
             <Composer s={s} mates={teams ? mates : null} steps={planOn ? steps : []} live={s.working || Boolean(mates?.working)} inInbox={!docked && !own} />
           </div>
         </div>
@@ -1279,7 +1279,7 @@ interface Question {
 
 const AskCard = observer(function AskCard({ s, ask }: { s: LiveSession; ask: Ask }) {
   if (ask.tool === "AskUserQuestion") return <Questions s={s} ask={ask} />;
-  if (ask.tool === "sudo") return <SudoCard s={s} ask={ask} />;
+  if (ask.tool === "sudo") return <SudoBlock s={s} ask={ask} />;
   const input = JSON.stringify(ask.input, null, 1);
   return (
     <div {...stylex.props(ak.card)}>
@@ -1290,69 +1290,6 @@ const AskCard = observer(function AskCard({ s, ask }: { s: LiveSession; ask: Ask
         <Button variant="primary" type="button" onClick={() => s.answer(ask.id, { behavior: "allow", updatedInput: ask.input })}>Allow</Button>
       </div>
     </div>
-  );
-});
-
-interface Sudo { command: string; why: string; folder: string; who: string; checking: boolean; said: string }
-
-function catchTyping() {
-  const sink = document.createElement("input");
-  sink.type = "password";
-  sink.autocomplete = "one-time-code";
-  Object.assign(sink.style, { position: "fixed", opacity: "0", pointerEvents: "none" });
-  let quiet = 0;
-  const wait = () => {
-    clearTimeout(quiet);
-    quiet = window.setTimeout(() => sink.remove(), 2000);
-  };
-  sink.addEventListener("input", wait);
-  document.body.append(sink);
-  sink.focus({ preventScroll: true });
-  wait();
-}
-
-const SudoCard = observer(function SudoCard({ s, ask }: { s: LiveSession; ask: Ask }) {
-  const { command, why, folder, who, checking, said } = ask.input as unknown as Sudo;
-  const card = useRef<HTMLFormElement>(null), field = useRef<HTMLInputElement>(null), answered = useRef(false);
-  const [failed, setFailed] = useState("");
-  const wrong = failed || said;
-  useLayoutEffect(() => {
-    const input = field.current;
-    if (!input) return;
-    const box = card.current!.closest(".dock-foot")?.querySelector<HTMLElement>(".composer-input");
-    const at = typing(document.activeElement);
-    if (at ? at === box && !box.textContent : input.closest(".dock, .harness")) input.focus({ preventScroll: true });
-    return () => {
-      if (document.activeElement !== input) return;
-      if (answered.current) box?.focus({ preventScroll: true });
-      else catchTyping();
-    };
-  }, []);
-  const answer = async (password?: string) => {
-    answered.current = true;
-    setFailed("");
-    setFailed(await s.sudo(ask.id, password));
-  };
-  const send = (e: FormEvent) => {
-    e.preventDefault();
-    const input = field.current, password = input?.value;
-    if (!input || !password || checking) return input?.focus();
-    input.value = "";
-    void answer(password);
-  };
-  return (
-    <form ref={card} aria-label="A command to run with sudo" onSubmit={send} {...stylex.props(ak.card)}>
-      <p {...stylex.props(ak.what)}>{who || "Claude"} wants to run this with sudo</p>
-      {why && <p {...stylex.props(ak.why)}>{why}</p>}
-      <pre {...stylex.props(ak.input, ak.command)}>{command}</pre>
-      <p {...stylex.props(ak.note)}>In {folder}{!ON_LAPTOP && ". Type the password in desk on the laptop."}</p>
-      {wrong && <p role="alert" {...stylex.props(ak.note, ak.wrong)}>{wrong}</p>}
-      <div {...stylex.props(ak.buttons)} onMouseDown={(e) => { if (e.target !== field.current) e.preventDefault(); }}>
-        {ON_LAPTOP && <TextField ref={field} password readOnly={checking} placeholder="Your password" aria-label="Your password" onInput={() => { answered.current = false; }} />}
-        <Button variant="ghost" size="lg" type="button" disabled={checking} onClick={() => void answer()}>Refuse</Button>
-        {ON_LAPTOP && <Button variant="primary" size="lg" type="submit" disabled={checking}>{checking ? "Checking…" : "Run"}</Button>}
-      </div>
-    </form>
   );
 });
 
@@ -2488,10 +2425,6 @@ const ak = stylex.create({
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
   },
-  why: { margin: 0, marginBottom: 8, fontSize: type["--font-size-sm"], lineHeight: 1.45, color: color["--text-2"], overflowWrap: "anywhere" },
-  command: { color: color["--text-1"] },
-  note: { margin: 0, marginTop: 6, fontSize: type["--font-size-xs"], lineHeight: 1.45, color: color["--text-3"], overflowWrap: "anywhere" },
-  wrong: { color: color["--danger"] },
   buttons: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 10 },
 });
 

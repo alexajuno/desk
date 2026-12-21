@@ -2,10 +2,10 @@ import * as stylex from "@stylexjs/stylex";
 import { forwardRef, type InputHTMLAttributes } from "react";
 import { color, radius, space, type } from "./tokens.stylex";
 
-export type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "className" | "style"> & { password?: boolean; xstyle?: stylex.StyleXStyles };
+export type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "className" | "style"> & { password?: boolean; terminal?: boolean; xstyle?: stylex.StyleXStyles };
 
-export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField({ password, xstyle, ...rest }, ref) {
-  return <input ref={ref} type={password ? "password" : "text"} autoComplete={password ? "one-time-code" : undefined} {...rest} {...stylex.props(s.field, xstyle)} />;
+export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField({ password, terminal, xstyle, ...rest }, ref) {
+  return <input ref={ref} type={password ? "password" : "text"} autoComplete={password ? "one-time-code" : undefined} {...rest} {...stylex.props(s.field, terminal && s.terminal, xstyle)} />;
 });
 
 const s = stylex.create({
@@ -29,5 +29,19 @@ const s = stylex.create({
     outlineWidth: { default: null, ":focus": "medium" },
     outlineColor: { default: null, ":focus": "currentcolor" },
     "::placeholder": { color: color["--text-3"] },
+  },
+  terminal: {
+    height: 24,
+    paddingInline: 0,
+    borderWidth: 0,
+    borderStyle: "none",
+    borderColor: "currentcolor",
+    borderRadius: 0,
+    backgroundColor: "transparent",
+    fontFamily: "inherit",
+    fontSize: "inherit",
+    fontWeight: "inherit",
+    caretShape: "block",
+    "::placeholder": { color: { default: color["--text-4"], ":focus:not(:read-only)": "transparent" } },
   },
 });

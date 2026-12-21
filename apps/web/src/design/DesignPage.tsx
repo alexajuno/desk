@@ -287,6 +287,7 @@ export const DesignPage = observer(function DesignPage() {
               <Asset name="empty"><TextField placeholder="Search extensions and MCP servers" aria-label="Empty field" /></Asset>
               <Asset name="filled"><TextField defaultValue="drawio" aria-label="Filled field" /></Asset>
               <Asset name="password"><TextField password defaultValue="made up" aria-label="Password field" /></Asset>
+              <Asset name="terminal"><TextField terminal placeholder="▯" aria-label="Terminal field" /></Asset>
             </div>
           </Section>
           <Section title="ViewButton">
