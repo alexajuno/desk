@@ -167,7 +167,7 @@ function Creator({ preset }: { preset: CreatorPreset }) {
           {labels.map(([k, v]) => chip("labels", "Change labels", <><LabelDot hue={hue(`${k}:${v}`)} /><span>{k}:{v}</span></>, false, k))}
           {!labels.length && chip("labels", "Add labels", <>{GLYPH.label}<span>Labels</span></>, true)}
           {(draft.links ?? []).map((link) => chip("links", link, <>{GLYPH.link}<span>{linkName(link)}</span></>, false, link, link))}
-          {chip("links", "Add a Jira ticket, pull request or web page", <>{GLYPH.link}<span>Link</span></>, true)}
+          {chip("links", "Add a Jira ticket, pull request or web page", <>{GLYPH.link}<span>Thread</span></>, true)}
           {chip("due", "Set due date", <>{GLYPH.calendar}<span>{draft.due ? dayLabel(draft.due) : "Due date"}</span></>, !draft.due)}
           {chip("folder", "Pick the folder the issue's session starts in; ~ until you pick one", <>{GLYPH.folder}<span>{draft.folder || "Folder"}</span></>, !draft.folder)}
           {chip("parent", "Set parent", <>{GLYPH.parent}<span>{unset.parent ? "Parent" : draft.parentTitle || draft.parent}</span></>, unset.parent)}

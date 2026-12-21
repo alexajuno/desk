@@ -79,7 +79,7 @@ export function actionsMenu(issue: ActionTarget, where: Where, here: string | nu
       if (to !== (issue.parent || "")) setField(issue.slug, "parent", to);
     }) },
     { group: 0, icon: GLYPH.plus, label: "Add sub-issue", run: () => ui.openCreator({ parent: issue.slug, parentTitle: issue.title }) },
-    { group: 0, icon: GLYPH.link, label: "Add link…", more: true, run: () => addLinkMenu(issue.slug, where) },
+    { group: 0, icon: GLYPH.link, label: "Add thread…", more: true, run: () => addLinkMenu(issue.slug, where) },
     // An issue's session: its chat, in the middle.
     ...(session ? [
       { group: 1, icon: GLYPH.chat, label: "Open chat", hint: "I", key: "i", run: () => openSession(session, issue.slug) },

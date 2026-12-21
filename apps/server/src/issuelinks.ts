@@ -43,7 +43,7 @@ export async function add(slug: string, given: string): Promise<{ link: string; 
 export async function remove(slug: string, link: string) {
   await chats.startingOn(slug);
   const i = await store.load(slug), followers = chats.allOfIssue(slug).filter((c) => c.threads?.includes(link));
-  if (!followers.length && !i.links?.includes(link)) throw new NoLink(`This issue has no link ${link}.`);
+  if (!followers.length && !i.links?.includes(link)) throw new NoLink(`This issue has no thread ${link}.`);
   for (const chat of followers) await chats.letGo(chat.id, link);
   if (i.links?.includes(link)) {
     const rest = i.links.filter((l) => l !== link);

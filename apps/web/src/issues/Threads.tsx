@@ -54,7 +54,7 @@ export const Threads = observer(function Threads({ slug }: { slug: string }) {
   };
   return (
     <section {...sx("sec", s.threads)}>
-      <div {...stylex.props(s.label)}>Links<IconButton size="sm" type="button" label="Add link" title="Add a Jira ticket, pull request or web page" onClick={add} icon={GLYPH.plus} /></div>
+      <div {...stylex.props(s.label)}>Threads<IconButton size="sm" type="button" label="Add thread" title="Add a Jira ticket, pull request or web page" onClick={add} icon={GLYPH.plus} /></div>
       {groups.map((g, n) => (
         <div {...stylex.props(n > 0 && s.groupNext)} key={g.key}>
           <div {...stylex.props(s.groupHead)}><span>{g.rows.length === 1 ? g.one : g.many}</span><span {...stylex.props(s.groupCount)}>{g.rows.length}</span></div>
@@ -74,7 +74,7 @@ export const Threads = observer(function Threads({ slug }: { slug: string }) {
                   title={t.on ? "Subscribed: new messages wake this chat. Click to mute." : `Muted${t.waiting ? `: ${t.waiting} waiting` : ""}. Click to subscribe.`}
                   onClick={() => void change(t, t.chat!, !t.on)}
                   icon={<>{t.on ? BELL : BELL_OFF}{!t.on && t.waiting > 0 && <span {...stylex.props(s.count)}>{t.waiting}</span>}</>} />}
-                <IconButton xstyle={t.group === "link" && s.end} type="button" label={`Remove ${t.name}`} title="Remove link" onClick={() => drop(t)} icon={GLYPH.close} />
+                <IconButton xstyle={t.group === "link" && s.end} type="button" label={`Remove ${t.name}`} title="Remove thread" onClick={() => drop(t)} icon={GLYPH.close} />
               </div>
             );
           })}

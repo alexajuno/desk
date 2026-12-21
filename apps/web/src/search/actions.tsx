@@ -64,7 +64,7 @@ function issueActions(slug: string): Action[] {
       run: () => datePicker({ ...where(), title: "Due date", current: i.due, kinds: ["day"], time: true, set: (t) => setField(slug, "due", t ?? "") }) },
     { id: "parent", icon: GLYPH.parent, label: "Set parent…", run: () => parentPicker(i.parent, slug, inBox(GLYPH.parent), (to) => { if (to !== (i.parent || "")) setField(slug, "parent", to); }) },
     { id: "sub", icon: GLYPH.plus, label: "Add sub-issue", also: "create child", run: () => ui.openCreator({ parent: slug, parentTitle: i.title }) },
-    { id: "addlink", icon: GLYPH.link, label: "Add link…", also: "jira github pull request ticket", run: () => addLinkMenu(slug, inBox(GLYPH.link)) },
+    { id: "addlink", icon: GLYPH.link, label: "Add thread…", also: "link jira github pull request ticket", run: () => addLinkMenu(slug, inBox(GLYPH.link)) },
     ...(session ? [{ id: "chat", icon: GLYPH.chat, label: "Open chat", also: "session", hint: "I", run: () => openSession(session, slug) }] : []),
     { id: "link", icon: GLYPH.link, label: "Copy issue URL", also: "link share", run: () => copyUrl(slug) },
     { id: "id", icon: GLYPH.id, label: "Copy issue ID", run: () => copyId(slug) },

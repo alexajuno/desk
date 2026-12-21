@@ -60,14 +60,14 @@ export async function addLink(slug: string, link: string): Promise<boolean> {
   const res = await postJson(`/api/issues/${slug}/links`, { link });
   if (!res.ok) { toast(await reason(res)); return false; }
   const { moved_from } = (await res.json()) as { moved_from: string | null };
-  toast(moved_from ? `Link added, moved from ${moved_from}` : "Link added");
+  toast(moved_from ? `Thread added, moved from ${moved_from}` : "Thread added");
   await reloadPages();
   return true;
 }
 
 export async function removeLink(slug: string, link: string, url: string) {
   const res = await fetch(`/api/issues/${slug}/links`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link }) });
-  if (res.ok) toast("Link removed", { label: "Undo", run: () => void addLink(slug, url) });
+  if (res.ok) toast("Thread removed", { label: "Undo", run: () => void addLink(slug, url) });
   else toast(await reason(res));
   await reloadPages();
 }
