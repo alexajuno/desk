@@ -7,33 +7,46 @@ import { media } from "../ui/media.stylex";
 import { MenuFootButton, menuFootKbd } from "../ui/menu";
 import { TextField } from "../ui/TextField";
 import { color, motion, part, shadow, size, space, type } from "../ui/tokens.stylex";
+import { elapsed, useTick } from "./Dock";
 import type { Ask, LiveSession } from "./live";
 
-interface Sudo { command: string; why: string; folder: string; who: string; user: string; checking: boolean; said: string }
+interface Ran { since: number; out: string; exit: number | null }
+interface Sudo { command: string; why: string; folder: string; who: string; user: string; checking: boolean; said: string; ran: Ran | null }
 
 export const SudoBlock = observer(function SudoBlock({ s, ask }: { s: LiveSession; ask: Ask }) {
-  const { command, why, folder, who } = ask.input as unknown as Sudo;
+  const { command, why, folder, who, ran } = ask.input as unknown as Sudo;
   const note = [who, why].filter(Boolean).join(": ");
   return (
     <section aria-label="A command to run with sudo" {...stylex.props(t.block)}
       onClick={(e) => { if (getSelection()?.isCollapsed) e.currentTarget.querySelector("input")?.focus({ preventScroll: true }); }}>
-      <Pager>
+      <Pager follow={ran !== null}>
         {note && <div># {note}</div>}
         <div {...stylex.props(t.command)}><span {...stylex.props(t.dim)}>{folder} $ </span>sudo {command}</div>
+        {ran?.out && <div>{ran.out}</div>}
       </Pager>
-      <Password s={s} ask={ask} />
+      {ran ? <Status {...ran} /> : <Password s={s} ask={ask} />}
     </section>
   );
 });
 
-function Pager({ children }: { children: ReactNode }) {
+function Status({ since, exit }: Ran) {
+  useTick(exit === null);
+  return <div {...stylex.props(exit ? t.failed : t.dim)}>{exit === null ? `running ${elapsed(since)}` : `Exit code ${exit}`}</div>;
+}
+
+function Pager({ follow, children }: { follow: boolean; children: ReactNode }) {
   const [below, setBelow] = useState<boolean | null>(null);
-  const view = useRef<HTMLDivElement>(null);
+  const view = useRef<HTMLDivElement>(null), atEnd = useRef(true);
   const look = useCallback(() => {
-    const el = view.current!;
-    setBelow(el.scrollHeight > el.clientHeight ? el.scrollHeight - el.scrollTop - el.clientHeight > 2 : null);
+    const el = view.current!, more = el.scrollHeight - el.scrollTop - el.clientHeight > 2;
+    atEnd.current = !more;
+    setBelow(el.scrollHeight > el.clientHeight ? more : null);
   }, []);
-  useLayoutEffect(look);
+  useLayoutEffect(() => { atEnd.current = true; }, [follow]);
+  useLayoutEffect(() => {
+    if (follow && atEnd.current) view.current!.scrollTop = view.current!.scrollHeight;
+    look();
+  });
   useEffect(() => {
     const resized = new ResizeObserver(look);
     resized.observe(view.current!);
@@ -41,8 +54,8 @@ function Pager({ children }: { children: ReactNode }) {
   }, [look]);
   return (
     <>
-      <div ref={view} onScroll={look} {...stylex.props(t.pager)}>{children}</div>
-      {below !== null && <div aria-hidden {...stylex.props(t.dim, !below && t.unseen)}>--More--</div>}
+      <div ref={view} onScroll={look} {...stylex.props(t.pager, follow && t.short)}>{children}</div>
+      {!follow && below !== null && <div aria-hidden {...stylex.props(t.dim, !below && t.unseen)}>--More--</div>}
     </>
   );
 }
@@ -155,10 +168,12 @@ const t = stylex.create({
     animationTimingFunction: "ease",
   },
   pager: { minHeight: 0, overflowX: "hidden", overflowY: "auto" },
+  short: { maxHeight: 228 },
   command: { color: color["--text-1"] },
   dim: { color: color["--text-4"] },
   unseen: { visibility: "hidden" },
   wrong: { color: color["--danger"] },
+  failed: { color: color["--state-waiting"] },
   line: { display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: "1ch" },
   typed: { flexGrow: 1, flexShrink: 1, flexBasis: 96, minWidth: 0 },
   keys: { flex: "none", display: "flex", marginLeft: "auto", fontFamily: type["--font"] },

@@ -161,7 +161,7 @@ export const DockPill = observer(function DockPill() {
 });
 
 const Dot = observer(function Dot({ s }: { s: LiveSession }) {
-  const state = s.asks.length ? "asks" : s.working ? "working" : s.connected ? "idle" : "off";
+  const state = s.asks.some((a) => !a.input.ran) ? "asks" : s.working ? "working" : s.connected ? "idle" : "off";
   return <LiveDot state={state} title={{ asks: "Waiting for you", working: "Working", idle: "Idle", off: "Connecting…" }[state]} />;
 });
 

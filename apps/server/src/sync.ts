@@ -209,8 +209,8 @@ export async function start() {
     live.moved(sessions);
     if (ended.length) void wroteIn(ended).then(filesChanged).catch((error) => console.error("sync files", error));
   });
-  sudo.onChange((session) => {
-    tellAgain();
+  sudo.onChange((session, change) => {
+    if (change === "ask") tellAgain();
     live.moved([session]);
   });
 }

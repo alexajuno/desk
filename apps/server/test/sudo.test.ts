@@ -44,8 +44,10 @@ function desk(words: string[], as = session) {
   child.stderr.on("data", (d) => { err += d; });
   return { child, ended: new Promise<{ code: number | null; out: string; err: string }>((done) => child.on("close", (code) => done({ code, out, err }))) };
 }
-const asked = (on = session) => until(() => sudo.asksOf(on)[0]);
-const settled = () => until(() => { const a = sudo.asksOf(session)[0]; return a && !a.input.checking && a.input.said ? a : undefined; });
+const waits = (on = session) => sudo.asksOf(on).filter((a) => !a.input.ran);
+const asked = (on = session) => until(() => waits(on)[0]);
+const settled = () => until(() => { const a = waits()[0]; return a && !a.input.checking && a.input.said ? a : undefined; });
+const ranOf = (id: string) => sudo.asksOf(session).find((a) => a.id === id)?.input.ran;
 const type = (id: string, password: string, origin = url) =>
   fetch(`${url}/api/live/${session}/sudo/${id}`, { method: "POST", headers: { "Content-Type": "application/json", Origin: origin }, body: JSON.stringify({ password }) });
 const refuse = (id: string) => fetch(`${url}/api/live/${session}/sudo/${id}`, { method: "DELETE", headers: { Origin: url } });
@@ -62,8 +64,34 @@ test("the right password runs the exact command shown, and its output and exit c
   assert.equal(code, 3);
   assert.equal(out, `<a b><-n><it's><two\nlines><>${home}\nerr\n`);
   assert.equal(err, "desk sudo: the user approved it, exit 3.\n");
-  assert.deepEqual(sudo.asksOf(session), []);
+  assert.deepEqual(waits(), []);
   assert.ok(!(await turns.asking()).has(session));
+});
+
+test("the card shows the output as it comes, then the exit code, and goes", async () => {
+  const run = desk(["--", "bash", "-c", 'printf "one\\n\\e[31m1%%\\r2%%\\e[0m\\n"; sleep 1; echo three; exit 4']);
+  const { id } = await asked();
+  await type(id, "nope");
+  await settled();
+  await type(id, "desk");
+  assert.equal((await until(() => { const ran = ranOf(id); return ran?.out ? ran : undefined; })).out, "one\n2%");
+  assert.equal(ranOf(id)!.exit, null);
+  assert.ok(!(await turns.asking()).has(session));
+  assert.equal((await refuse(id)).status, 404);
+  assert.equal((await type(id, "desk")).status, 404);
+  assert.equal((await run.ended).code, 4);
+  const { out, exit } = await until(() => { const ran = ranOf(id); return ran && ran.exit !== null ? ran : undefined; });
+  assert.deepEqual({ out, exit }, { out: "one\n2%\nthree", exit: 4 });
+  await until(() => !ranOf(id));
+});
+
+test("a long output shows its end", async () => {
+  const run = desk(["--", "seq", "30000"]);
+  const { id } = await asked();
+  await type(id, "desk");
+  await run.ended;
+  const { out } = await until(() => { const ran = ranOf(id); return ran && ran.exit !== null ? ran : undefined; });
+  assert.equal(out, Array.from({ length: 100 }, (_, i) => 29901 + i).join("\n"));
 });
 
 test("refusing runs nothing", async () => {
@@ -127,7 +155,7 @@ test("the ask goes with the agent's command, however it ended", async () => {
     await asked();
     run.child.kill(signal);
     await run.ended;
-    await until(() => !sudo.asksOf(session).length);
+    await until(() => !waits().length);
   }
 });
 
@@ -135,7 +163,7 @@ test("desk letting go, as it does to restart, has the ask come back as another",
   const run = desk(["--", "echo", "ran"]);
   const { id } = await asked();
   sudo.letGo();
-  const next = await until(() => sudo.asksOf(session).find((a) => a.id !== id));
+  const next = await until(() => waits().find((a) => a.id !== id));
   assert.equal((await type(id, "desk")).status, 404);
   await type(next.id, "desk");
   assert.equal((await run.ended).out, "ran\n");
@@ -146,7 +174,7 @@ test("only desk's page on this laptop gives the password", async () => {
   const { id } = await asked();
   assert.equal((await type(id, "desk", "http://evil.example")).status, 403);
   assert.equal((await type(id, "")).status, 422);
-  assert.equal(sudo.asksOf(session)[0].input.checking, false);
+  assert.equal(waits()[0].input.checking, false);
   await refuse(id);
   await run.ended;
 });

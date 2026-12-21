@@ -1,7 +1,8 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { userInfo } from "node:os";
+import { constants, userInfo } from "node:os";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { REPO, TEST, tilde } from "./config.ts";
@@ -24,14 +25,17 @@ const AS_USER = `dir=$1 mark=$2
 shift 2
 "$@" >"$dir/out"
 code=$?
-! /usr/bin/grep -qaxF -- "$mark" "$dir/out" || printf '%s\\n' "$code" >"$dir/exit"`;
+! /usr/bin/grep -qaxF -- "$mark" "$dir/out" || printf '%s\\n' "$code" >"$dir/exit"
+exit "$code"`;
 
 export type Answer = "started" | "refused" | "again" | "gone";
+
+export interface Ran { since: number; out: string; exit: number | null }
 
 export interface Ask {
   id: string;
   tool: "sudo";
-  input: { command: string; why: string; folder: string; who: string; user: string; checking: boolean; said: string };
+  input: { command: string; why: string; folder: string; who: string; user: string; checking: boolean; said: string; ran: Ran | null };
 }
 
 interface Waiting {
@@ -52,10 +56,13 @@ export class SudoError extends Error {
   }
 }
 
+type Change = "ask" | "output";
+
 const waiting = new Map<string, Waiting>();
-const listeners = new Set<(session: string) => void>();
-export const onChange = (fn: (session: string) => void) => { listeners.add(fn); };
-const tell = (w: Waiting) => { for (const fn of listeners) fn(w.session); };
+const running = new Map<string, Pick<Waiting, "ask" | "session">>();
+const listeners = new Set<(session: string, change: Change) => void>();
+export const onChange = (fn: (session: string, change: Change) => void) => { listeners.add(fn); };
+const tell = (w: Pick<Waiting, "session">, change: Change = "ask") => { for (const fn of listeners) fn(w.session, change); };
 
 const UNSEEN = "[\\p{C}\\p{Zl}\\p{Zp}\\p{DI}\\u2800]|(?! )\\p{Zs}";
 const escaped = (c: string) => {
@@ -70,7 +77,7 @@ export const shown = (words: string[]) => words.map((w) => {
 
 const plain = (text: string) => text.replace(/\s+/g, " ").replace(new RegExp(UNSEEN, "gu"), escaped).trim();
 
-export const asksOf = (session: string): Ask[] => [...waiting.values()].filter((w) => w.session === session).map((w) => w.ask);
+export const asksOf = (session: string): Ask[] => [...running.values(), ...waiting.values()].filter((w) => w.session === session).map((w) => w.ask);
 export const sessions = (): string[] => [...waiting.values()].map((w) => w.session);
 
 export function ask(session: string, name: string, argv: string[], cwd: string, why: string, who: string): { answer: Promise<Answer>; drop: () => void } {
@@ -78,7 +85,7 @@ export function ask(session: string, name: string, argv: string[], cwd: string, 
   let settle!: (answer: Answer) => void;
   const answer = new Promise<Answer>((done) => { settle = done; });
   const w: Waiting = {
-    ask: { id: randomUUID(), tool: "sudo", input: { command: shown(argv), why: plain(why).slice(0, 500), folder: plain(tilde(cwd)), who, user: userInfo().username, checking: false, said: "" } },
+    ask: { id: randomUUID(), tool: "sudo", input: { command: shown(argv), why: plain(why).slice(0, 500), folder: plain(tilde(cwd)), who, user: userInfo().username, checking: false, said: "", ran: null } },
     name, session, argv, cwd, sudo: null, settle,
   };
   waiting.set(w.ask.id, w);
@@ -146,6 +153,7 @@ function start(w: Waiting, password: string) {
     heard += text;
     if (heard.includes(STARTED)) {
       started = true;
+      follow(w, sudo);
       end(w, "started");
       return;
     }
@@ -166,6 +174,45 @@ function start(w: Waiting, password: string) {
   sudo.on("error", (error) => ended(error.message));
   sudo.on("close", () => ended(said(heard) || "sudo ended without running it."));
   sudo.unref();
+}
+
+const LOOK = 300, LINGER = 5000, TAIL = 65536, LINES = 100;
+
+function tail(file: number): string {
+  const { size } = fstatSync(file), from = Math.max(0, size - TAIL), bytes = Buffer.alloc(size - from);
+  let text = bytes.toString("utf8", 0, readSync(file, bytes, 0, bytes.length, from));
+  if (!from) text = text.replace(new RegExp(`^[^]*?^${STARTED}$\\n?`, "m"), "");
+  const lines = stripVTControlCharacters(text).trimEnd().split("\n").slice(-LINES);
+  return lines.map((l) => l.replace(/\r$/, "").replace(/.*\r/, "")).join("\n");
+}
+
+function follow({ ask: { id, input, tool }, session, name }: Waiting, sudo: ChildProcess) {
+  let file: number;
+  try {
+    file = openSync(join(RUN, name, "out"), "r");
+  } catch {
+    return;
+  }
+  let ran: Ran = { since: Date.now(), out: "", exit: null };
+  const put = () => running.set(id, { ask: { id, tool, input: { ...input, checking: false, said: "", ran } }, session });
+  put();
+  const show = (exit: number | null) => {
+    const out = tail(file);
+    if (out === ran.out && exit === ran.exit) return;
+    ran = { ...ran, out, exit };
+    put();
+    tell({ session }, "output");
+  };
+  const looking = setInterval(() => show(null), LOOK).unref();
+  sudo.on("close", (code, signal) => {
+    clearInterval(looking);
+    show(code ?? 128 + constants.signals[signal!]);
+    closeSync(file);
+    setTimeout(() => {
+      running.delete(id);
+      tell({ session }, "output");
+    }, LINGER).unref();
+  });
 }
 
 export function letGo() {
