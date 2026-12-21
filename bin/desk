@@ -15,6 +15,7 @@ desk, a workspace for working with Claude Code
   desk uninstall         undo desk install; your issues stay in ~/.local/share/desk
   desk move <folder>     move the Claude Code session this runs in to another folder
   desk compact "<keep>"  compact the Claude Code session this runs in
+  desk sudo -- <command> run a command as root once you type your password in its window
 EOF
 }
 
@@ -68,6 +69,7 @@ case ${1:-} in
   uninstall) uninstall ;;
   move) shift; exec "$root/bin/move" "$@" ;;
   compact) shift; exec "$root/bin/compact" "$@" ;;
+  sudo) shift; exec "$root/bin/sudo" "$@" ;;
   -h | --help | help) usage ;;
   *) usage >&2; exit 1 ;;
 esac
