@@ -169,7 +169,7 @@ const t = stylex.create({
   },
   pager: { minHeight: 0, overflowX: "hidden", overflowY: "auto" },
   short: { maxHeight: 228 },
-  command: { color: color["--text-1"] },
+  command: { color: color["--text-1"], wordBreak: "break-all" },
   dim: { color: color["--text-4"] },
   unseen: { visibility: "hidden" },
   wrong: { color: color["--danger"] },

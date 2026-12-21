@@ -350,7 +350,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
             )}
             {nav === "pill" && <NavPill view={scroller} marks={marks} />}
             {s.asks.map((a) => <AskCard key={a.id} s={s} ask={a} />)}
-            {here && <LandsCard data={here} inInbox={!docked} />}
+            {here && !s.asks.length && <LandsCard data={here} inInbox={!docked} />}
             <Composer s={s} mates={teams ? mates : null} steps={planOn ? steps : []} live={s.working || Boolean(mates?.working)} inInbox={!docked && !own} />
           </div>
         </div>
