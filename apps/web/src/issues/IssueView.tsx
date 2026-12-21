@@ -143,7 +143,7 @@ export function useStep(data: IssuePageData, inInbox = false) {
 }
 
 // parents: the line of its parents over its title, where no top bar names them, as the issue's page does (IssuePage).
-// inChat: as its chat's Issue tab, which leaves out Open chat, and adds the threads the chat follows.
+// inChat: as its chat's Issue tab, which leaves out Open chat.
 export const IssueView = observer(function IssueView({ data, inInbox = false, parents = true, inChat = false }: { data: IssuePageData; inInbox?: boolean; parents?: boolean; inChat?: boolean }) {
   const { p, step, steps, skip, setSkip, trust, act } = useStep(data, inInbox);
 
@@ -186,7 +186,7 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
               <div className="sec-body"><Tree items={data.kids} sub /></div>
             </section>
           )}
-          {inChat && <Threads slug={p.slug} />}
+          <Threads key={`links ${p.slug}`} slug={p.slug} />
           <hr {...stylex.props(s.rule)} />
           <Activity key={`activity ${p.slug}`} slug={p.slug} events={data.events} />
         </div>

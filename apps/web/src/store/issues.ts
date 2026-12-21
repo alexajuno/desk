@@ -15,6 +15,7 @@ export interface Issue {
   parent: string | null;
   due: string | null;
   labels: Record<string, string> | null; // the server's labels.ts
+  links: string[] | null;
   folder: string | null;
   link: string | null;
   landing: string | null;

@@ -5,7 +5,7 @@ import { GLYPH, StateIcon, fieldIcon } from "../ui/icons";
 import { issues } from "../store/issues";
 import { openMenu, type MenuItem, type MenuOptions } from "../ui/menu";
 import { ui } from "../store/ui";
-import { copyId, copyUrl, remove, setField } from "./actions";
+import { addLink, copyId, copyUrl, remove, setField } from "./actions";
 import { openSession } from "../sessions/Dock";
 
 type Where = Pick<MenuOptions, "anchor" | "x" | "y" | "onClose" | "center" | "icon">;
@@ -26,6 +26,20 @@ export function waitingMenu(current: string, where: Where, set: (who: string) =>
     ...where, filter: "input", className: "folders", query: current, placeholder: "Waiting on whom, for what…",
     items: () => [], empty: "Enter saves it, such as QA on #570",
     onEnter: (typed) => set(typed.trim()),
+  });
+}
+
+export function linkMenu(current: string, where: Where, set: (link: string) => unknown) {
+  openMenu({
+    ...where, filter: "input", className: "folders", query: current, placeholder: "Paste a link or a Jira key…",
+    items: () => [], empty: "Enter adds a ticket, pull request or web page",
+    onEnter: (typed) => set(typed.trim()),
+  });
+}
+
+export function addLinkMenu(slug: string, where: Where, current = "") {
+  linkMenu(current, where, async (link) => {
+    if (link && !(await addLink(slug, link))) addLinkMenu(slug, where, link);
   });
 }
 
@@ -65,6 +79,7 @@ export function actionsMenu(issue: ActionTarget, where: Where, here: string | nu
       if (to !== (issue.parent || "")) setField(issue.slug, "parent", to);
     }) },
     { group: 0, icon: GLYPH.plus, label: "Add sub-issue", run: () => ui.openCreator({ parent: issue.slug, parentTitle: issue.title }) },
+    { group: 0, icon: GLYPH.link, label: "Add link…", more: true, run: () => addLinkMenu(issue.slug, where) },
     // An issue's session: its chat, in the middle.
     ...(session ? [
       { group: 1, icon: GLYPH.chat, label: "Open chat", hint: "I", key: "i", run: () => openSession(session, issue.slug) },

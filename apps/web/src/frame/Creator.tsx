@@ -11,7 +11,7 @@ import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
 import { draftLabelMenu, hue } from "../issues/labels";
 import { FieldChip, LabelDot } from "../ui/Chip";
-import { folderMenu, parentPicker, valueMenu, waitingMenu } from "../issues/menus";
+import { folderMenu, linkMenu, parentPicker, valueMenu, waitingMenu } from "../issues/menus";
 import { nameOf, type Field } from "../lib/desk";
 import { keyOf } from "../lib/keys";
 import { label as dayLabel } from "../lib/periods";
@@ -28,9 +28,16 @@ import { Switch, SwitchLabel } from "../ui/Switch";
 import { color, shadow, space, type } from "../ui/tokens.stylex";
 
 const BLANK = { title: "", body: "", state: "backlog", priority: "none", waiting_on: "", due: "", folder: "", parent: "", parentTitle: "",
-  labels: {} as Record<string, string> };
+  labels: {} as Record<string, string>, links: [] as string[] };
 type Draft = typeof BLANK;
-type Chip = Field | "waiting" | "labels" | "due" | "folder" | "parent";
+
+const linkName = (link: string) => {
+  const pr = link.match(/github\.com\/[^/]+\/([^/]+)\/pull\/(\d+)/), ticket = link.match(/\/browse\/([A-Z][A-Z0-9]*-\d+)/i);
+  const name = pr ? `${pr[1]} #${pr[2]}` : ticket ? ticket[1].toUpperCase() : link.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+  return name.length > 40 ? `${name.slice(0, 39)}…` : name;
+};
+
+type Chip = Field | "waiting" | "labels" | "links" | "due" | "folder" | "parent";
 
 export const CreatorHost = observer(function CreatorHost() {
   const preset = ui.creator;
@@ -62,14 +69,14 @@ function Creator({ preset }: { preset: CreatorPreset }) {
     s.current.sending = true;
     const res = await postJson("/api/issues", {
       title: name, body: d.body, state: d.state, priority: d.priority, waiting_on: d.state === "waiting" ? d.waiting_on : null,
-      due: d.due || null, folder: d.folder || null, parent: d.parent || null, labels: d.labels,
+      due: d.due || null, folder: d.folder || null, parent: d.parent || null, labels: d.labels, links: d.links ?? [],
     });
     s.current.sending = false;
     if (!res.ok) { toast(await reason(res)); return; }
     const made = (await res.json()) as { parent: string | null; url: string };
     if (more) {
       localStorage.removeItem("newIssueDraft");
-      setDraft((now) => ({ ...now, title: "", body: "" }));
+      setDraft((now) => ({ ...now, title: "", body: "", links: [] }));
       title.current?.focus();
     } else close(false);
     toast(made.parent ? "Sub-issue created" : "Issue created", { label: "View issue", run: () => go(made.url) });
@@ -77,7 +84,7 @@ function Creator({ preset }: { preset: CreatorPreset }) {
   }
 
   // A chip's menu is desk's own; when it closes, the caret goes back to the box it left.
-  function choose(what: Chip, anchor: Element) {
+  function choose(what: Chip, anchor: Element, current = "") {
     // x and y keep a menu in place when its chip goes, as the unset Labels chip does at the first tick.
     const { left, bottom } = anchor.getBoundingClientRect();
     const back = () => { if (ui.creator) (s.current.box ?? title.current)?.focus(); };
@@ -87,6 +94,10 @@ function Creator({ preset }: { preset: CreatorPreset }) {
     const waiting = () => waitingMenu(s.current.draft.waiting_on, where, (who) => set({ waiting_on: who }));
     if (what === "waiting") waiting();
     else if (what === "labels") draftLabelMenu(() => s.current.draft.labels ?? {}, (labels) => set({ labels }), where);
+    else if (what === "links") linkMenu(current, where, (link) => {
+      const links = s.current.draft.links ?? [];
+      set({ links: [...new Set(current ? links.map((l) => (l === current ? link : l)) : [...links, link])].filter(Boolean) });
+    });
     else if (what === "due") datePicker({ anchor, title: "Due date", current: draft.due || null, kinds: ["day"], time: true, set: (day) => set({ due: day ?? "" }), onClose: back });
     else if (what === "folder") folderMenu(draft.folder, anchor, (folder) => set({ folder }), back);
     else if (what === "parent") parentPicker(draft.parent, "", where, (slug, name) => set({ parent: slug, parentTitle: name }));
@@ -133,9 +144,9 @@ function Creator({ preset }: { preset: CreatorPreset }) {
 
   const unset = { priority: draft.priority === "none", parent: !draft.parent };
   const labels = Object.entries(draft.labels ?? {});
-  const chip = (what: Chip, titleText: string, content: React.ReactNode, isUnset = false, key?: string) => (
+  const chip = (what: Chip, titleText: string, content: React.ReactNode, isUnset = false, key?: string, current?: string) => (
     <FieldChip key={key} unset={isUnset} data-field={what} title={titleText}
-      onClick={(e) => { if (!toggled(e.currentTarget)) choose(what, e.currentTarget); }}>{content}</FieldChip>
+      onClick={(e) => { if (!toggled(e.currentTarget)) choose(what, e.currentTarget, current); }}>{content}</FieldChip>
   );
   return (
     <div {...sx("creator", c.creator)} onMouseDown={(e) => { if (e.target === e.currentTarget && !menus.justClosed) close(); }}>
@@ -155,6 +166,8 @@ function Creator({ preset }: { preset: CreatorPreset }) {
           {draft.state === "waiting" && chip("waiting", "Who or what it waits on", <>{GLYPH.clock}<span>{draft.waiting_on || "Waiting on"}</span></>, !draft.waiting_on)}
           {labels.map(([k, v]) => chip("labels", "Change labels", <><LabelDot hue={hue(`${k}:${v}`)} /><span>{k}:{v}</span></>, false, k))}
           {!labels.length && chip("labels", "Add labels", <>{GLYPH.label}<span>Labels</span></>, true)}
+          {(draft.links ?? []).map((link) => chip("links", link, <>{GLYPH.link}<span>{linkName(link)}</span></>, false, link, link))}
+          {chip("links", "Add a Jira ticket, pull request or web page", <>{GLYPH.link}<span>Link</span></>, true)}
           {chip("due", "Set due date", <>{GLYPH.calendar}<span>{draft.due ? dayLabel(draft.due) : "Due date"}</span></>, !draft.due)}
           {chip("folder", "Pick the folder the issue's session starts in; ~ until you pick one", <>{GLYPH.folder}<span>{draft.folder || "Folder"}</span></>, !draft.folder)}
           {chip("parent", "Set parent", <>{GLYPH.parent}<span>{unset.parent ? "Parent" : draft.parentTitle || draft.parent}</span></>, unset.parent)}
