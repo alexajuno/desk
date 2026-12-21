@@ -14,6 +14,7 @@ Run it with the Bash tool's `run_in_background: true` and a `timeout` of 7200000
 - Write `desk sudo` in place of `sudo`, with the exact command after `--`. A pipe or `&&` goes in as `-- bash -c '...'`, and the user reads all of it before approving, so keep it short.
 - One approval is one command. Put what belongs together in it, such as two packages in one `pacman -S`.
 - The window is a real terminal, so a program's own question, such as pacman's `[Y/n]`, is the user's to answer there. Add no `--noconfirm`.
-- Exit 77 means the user refused and nothing ran. Say what is left undone and do not ask again, nor reach the same end another way, unless they say so.
+- Exit 77 means nothing ran: the user closed the window, or sudo got no right password, which the message tells apart. Say what is left undone and do not ask again, nor reach the same end another way, unless they say so. Three failed passwords lock the account for ten minutes, the screen lock included.
+- Never test it by opening a window and closing it at the password prompt, which sudo counts as a failed password.
 - The password is the user's to type into that window. Never ask for it in the chat, and never read or type into the window.
 - With no graphical session, as over SSH, it cannot ask. Give the user the command to run.

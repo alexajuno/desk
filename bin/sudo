@@ -36,7 +36,9 @@ line=$(printf ' %q' "$@")
 line=${line# }
 printf 'An agent asks to run this as root:\n\n  \033[1msudo %s\033[0m\n\n' "$line"
 [ -z "$why" ] || printf 'Why: %s\n' "$why"
-printf 'In:  %s\n\nType your password to run it. Ctrl C, or closing this window, refuses.\n\n' "$PWD"
+printf 'In:  %s\n\nPress Enter to type your password, or close this window to refuse.\n' "$PWD"
+read -rs _ || exit
+: >"$dir/asked"
 trap : INT
 /usr/bin/sudo -k -- /usr/bin/bash -c '
   kill -0 "$3" 2>/dev/null || exit 0
@@ -70,5 +72,9 @@ if [ -s "$dir/window" ]; then
   echo "desk sudo: not run, the window did not open: $(cat "$dir/window")" >&2
   exit 1
 fi
-echo "desk sudo: not run. The user refused, by closing the window, Ctrl C or a wrong password. Do not ask again unless they say so." >&2
+if [ -f "$dir/asked" ]; then
+  echo "desk sudo: not run, sudo got no right password: a wrong one, Ctrl C, or the account is locked, as it is for ten minutes after three failures. Ask the user before trying again." >&2
+  exit 77
+fi
+echo "desk sudo: not run, the user refused. Do not ask again unless they say so." >&2
 exit 77
