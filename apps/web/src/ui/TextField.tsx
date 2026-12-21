@@ -41,6 +41,7 @@ const s = stylex.create({
     fontFamily: "inherit",
     fontSize: "inherit",
     fontWeight: "inherit",
+    caretColor: { default: null, ":read-only": "transparent" },
     caretShape: "block",
     "::placeholder": { color: { default: color["--text-4"], ":focus:not(:read-only)": "transparent" } },
   },

@@ -112,7 +112,7 @@ const Password = observer(function Password({ s, ask }: { s: LiveSession; ask: A
     void answer();
   };
   return (
-    <form ref={line} onSubmit={send}>
+    <form ref={line} onSubmit={send} {...stylex.props(t.form)}>
       {wrong && <div role="alert" {...stylex.props(t.wrong)}>{wrong}</div>}
       <div {...stylex.props(t.line)}>
         {ON_LAPTOP ? (
@@ -145,7 +145,7 @@ const t = stylex.create({
     marginBottom: space["--space-8"],
     paddingTop: space["--space-10"],
     paddingRight: space["--space-8"],
-    paddingBottom: space["--space-6"],
+    paddingBottom: space["--space-8"],
     paddingLeft: space["--space-12"],
     borderWidth: 1,
     borderStyle: "solid",
@@ -174,6 +174,7 @@ const t = stylex.create({
   unseen: { visibility: "hidden" },
   wrong: { color: color["--danger"] },
   failed: { color: color["--state-waiting"] },
+  form: { margin: 0 },
   line: { display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: "1ch" },
   typed: { flexGrow: 1, flexShrink: 1, flexBasis: 96, minWidth: 0 },
   keys: { flex: "none", display: "flex", marginLeft: "auto", fontFamily: type["--font"] },
