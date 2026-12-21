@@ -15,66 +15,53 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ $# -gt 0 ] || usage
-why=$(printf %s "$why" | tr -d '\000-\037\177')
 
-command -v kitty >/dev/null || { echo "Not run: kitty is not installed, so there is nowhere to ask for the password." >&2; exit 1; }
-
-dir=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/desk-sudo.XXXXXX")
-unit=desk-sudo-${dir##*.}
-finish() {
-  systemctl --user stop --quiet "$unit" 2>/dev/null || true
-  rm -rf "${dir:?}"
-}
-trap finish EXIT
+desk=${DESK_URL:-http://127.0.0.1:8790}
+session=${CLAUDE_CODE_SESSION_ID:-none}
+dir=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/desk-sudo-XXXXXXXXXX")
+name=${dir##*/}
+trap 'rm -rf "${dir:?}"' EXIT
 trap 'exit 143' HUP INT TERM
-: >"$dir/log"
 
-window=$(cat <<'EOF'
-dir=$1 why=$2 asker=$3
-shift 3
-line=$(printf ' %q' "$@")
-line=${line# }
-printf 'An agent asks to run this as root:\n\n  \033[1msudo %s\033[0m\n\n' "$line"
-[ -z "$why" ] || printf 'Why: %s\n' "$why"
-printf 'In:  %s\n\nPress Enter to type your password, or close this window to refuse.\n' "$PWD"
-read -rs _ || exit
-: >"$dir/asked"
-trap : INT
-/usr/bin/sudo -k -- /usr/bin/bash -c '
-  kill -0 "$3" 2>/dev/null || exit 0
-  : >"$1/ran"
-  SHELL=/usr/bin/bash /usr/bin/script -qec "$2" "$1/log"
-  code=$?
-  echo "$code" >"$1/code"
-  printf "\nExit %s. The agent has the output.\n" "$code"
-  sleep 3
-' desk-sudo "$dir" "$line" "$asker"
-EOF
-)
+started() { grep -qaxF desk-sudo:started "$dir/out" 2>/dev/null; }
+running() { systemctl --user is-active --quiet "$name.scope"; }
+quiet() { sleep "$1" & wait $!; }
 
-systemd-run --user --wait --collect --quiet --expand-environment=no --unit="$unit" --working-directory="$PWD" \
-  kitty --class "${DESK_SUDO_CLASS:-desk-sudo}" --title "sudo: an agent asks" -o confirm_os_window_close=0 \
-  bash -c "$window" desk-sudo "$dir" "$why" $$ "$@" >/dev/null 2>"$dir/window" &
-wait $! || true
+jq -nc --arg name "$name" --arg folder "$PWD" --arg why "$why" '{name: $name, folder: $folder, why: $why, argv: $ARGS.positional}' --args -- "$@" >"$dir/ask"
 
-if [ -f "$dir/code" ]; then
-  code=$(cat "$dir/code")
-  sed -e '1{/^Script started on /d}' -e '${/^Script done on /d}' \
-    -e 's/\x1b\][^\x07]*\x07//g' -e 's/\x1b\[[0-9;?]*[a-zA-Z]//g' -e 's/\r$//' -e 's/.*\r//' "$dir/log" | tail -c 30000
-  echo "desk sudo: the user approved it, exit $code." >&2
-  exit "$code"
-fi
-if [ -f "$dir/ran" ]; then
-  echo "desk sudo: the user approved it, then the window closed while it ran, so it may be half done. Check before running it again." >&2
+tries=0
+until started; do
+  if running; then quiet 0.3; continue; fi
+  : >"$dir/answer"
+  setpriv --pdeathsig TERM curl -sS -o "$dir/answer" -w '%{http_code}' --json "@$dir/ask" "$desk/api/sessions/$session/sudo" >"$dir/code" 2>"$dir/trouble" &
+  wait $! || true
+  case $(cat "$dir/code") in
+    200)
+      [ "$(jq -r .answer "$dir/answer")" = started ] && break
+      echo "desk sudo: not run, the user refused. Do not ask again unless they say so." >&2
+      exit 77 ;;
+    404)
+      echo "desk sudo: not run, desk does not run this session, so it has nowhere to ask. Give the user the command to run themselves." >&2
+      exit 77 ;;
+    000|5*)
+      started && break
+      tries=$((tries + 1))
+      [ "$tries" -lt 120 ] || { echo "desk sudo: not run, desk at $desk does not answer. $(cat "$dir/trouble")" >&2; exit 77; }
+      quiet 1 ;;
+    *)
+      echo "desk sudo: not run. $(jq -r '.detail // empty' "$dir/answer" 2>/dev/null || cat "$dir/answer")" >&2
+      exit 2 ;;
+  esac
+done
+
+until [ -s "$dir/exit" ]; do
+  if running; then quiet 0.5; continue; fi
+  [ -s "$dir/exit" ] && break
+  echo "desk sudo: the user approved it, then it was cut off while it ran, so it may be half done. Check before running it again." >&2
   exit 1
-fi
-if [ -s "$dir/window" ]; then
-  echo "desk sudo: not run, the window did not open: $(cat "$dir/window")" >&2
-  exit 1
-fi
-if [ -f "$dir/asked" ]; then
-  echo "desk sudo: not run, sudo got no right password: a wrong one, Ctrl C, or the account is locked, as it is for ten minutes after three failures. Ask the user before trying again." >&2
-  exit 77
-fi
-echo "desk sudo: not run, the user refused. Do not ask again unless they say so." >&2
-exit 77
+done
+
+code=$(cat "$dir/exit")
+sed '0,/^desk-sudo:started$/d' "$dir/out" | sed -e 's/\x1b\][^\x07]*\x07//g' -e 's/\x1b\[[0-9;?]*[a-zA-Z]//g' -e 's/\r$//' -e 's/.*\r//' | tail -c 30000
+echo "desk sudo: the user approved it, exit $code." >&2
+exit "$code"

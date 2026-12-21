@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+prompt=
+while [ $# -gt 0 ]; do
+  case $1 in
+    -p) prompt=$2; shift 2 ;;
+    --) shift; break ;;
+    *) shift ;;
+  esac
+done
+for _ in 1 2 3; do
+  printf %s "$prompt" >&2
+  IFS= read -r typed || { printf '\nsudo: no password was provided\n' >&2; exit 1; }
+  sleep 0.2
+  [ "$typed" != desk ] || exec "$@"
+  printf 'Sorry, try again.\n' >&2
+  echo 'A word from PAM.'
+done
+echo 'sudo: 3 incorrect password attempts' >&2
+exit 1

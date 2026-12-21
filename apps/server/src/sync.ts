@@ -35,6 +35,7 @@ import * as chats from "./chats.ts";
 import * as db from "./db.ts";
 import type { Change } from "./db.ts";
 import * as store from "./issues.ts";
+import * as sudo from "./sudo.ts";
 import type { Issue } from "./issues.ts";
 import * as live from "./live.ts";
 import * as pages from "./pages.ts";
@@ -207,6 +208,10 @@ export async function start() {
     tellAgain();
     live.moved(sessions);
     if (ended.length) void wroteIn(ended).then(filesChanged).catch((error) => console.error("sync files", error));
+  });
+  sudo.onChange((session) => {
+    tellAgain();
+    live.moved([session]);
   });
 }
 

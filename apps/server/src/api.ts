@@ -58,6 +58,7 @@ import { find } from "./search.ts";
 import { EFFORTS, type Effort } from "./settings.ts";
 import * as settings from "./settings.ts";
 import * as labels from "./labels.ts";
+import * as sudo from "./sudo.ts";
 import * as teammates from "./teammates.ts";
 import * as calendar from "./calendar.ts";
 
@@ -376,6 +377,21 @@ export function routes(app: FastifyInstance) {
     if (tokens <= agents.OVER) return { says: `Not compacting: the context holds ${tokens} tokens, and under ${agents.OVER} it is not worth it. Carry on.` };
     await hosted.compact(id, focus, fill(HANDED, { who: "bin/compact", note: "The conversation was compacted." }));
     return { says: "desk compacts this chat once this turn ends, then resumes it. End the turn now." };
+  });
+
+  app.post("/api/sessions/:slug/sudo", async (req: Req, reply) => {
+    const body = (req.body ?? {}) as Record<string, unknown>, name = str(body.name), folder = str(body.folder), argv = body.argv;
+    const chat = chats.agentChatOf(req.params.slug);
+    if (!chat) throw new HttpError(404, "desk runs no such session.");
+    if (!Array.isArray(argv) || !argv.length || !argv.every((w) => typeof w === "string" && !w.includes("\0")) || !argv[0]) throw new HttpError(422, "argv is required: the command and its arguments, as a list.");
+    if (!sudo.NAME.test(name) || !isDir(join(sudo.RUN, name))) throw new HttpError(422, "name is a folder desk sudo made.");
+    if (!folder || !isDir(folder)) throw new HttpError(422, `No folder ${folder}.`);
+    const lead = chat.lead && chats.exists(chat.lead) ? chats.load(chat.lead) : null;
+    const { answer, drop } = sudo.ask((lead ?? chat).session, name, argv, folder, str(body.why), lead ? chat.teammate ?? "" : "");
+    reply.raw.on("close", drop);
+    const said = await answer;
+    if (said === "again" || said === "gone") throw new HttpError(503, "desk is restarting.");
+    return { answer: said };
   });
 
   app.post("/api/sessions/:slug/teammates", async (req: Req) => {

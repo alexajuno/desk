@@ -33,6 +33,7 @@ import * as store from "./issues.ts";
 import * as models from "./models.ts";
 import * as roster from "./roster.ts";
 import * as silence from "./silence.ts";
+import * as sudo from "./sudo.ts";
 import * as transcript from "./transcript.ts";
 import type { Item } from "./transcript.ts";
 import * as turns from "./turns.ts";
@@ -154,9 +155,9 @@ export async function connect(ws: WebSocket, id: string) {
   let path = at, readTo = to;
   const read = performance.now();
   models.context(id); // counted again when a turn ran since the last count, which comes as a meta
-  let lastMeta = JSON.stringify(await meta(id));
+  let lastMeta = JSON.stringify(await meta(id)), lastAsks = JSON.stringify(sudo.asksOf(id));
   // took: what the hello cost here, for a slow open's log (the app's opening.ts)
-  say({ type: "hello", meta: JSON.parse(lastMeta), items, working: turns.working(id), asks: [], partial: [],
+  say({ type: "hello", meta: JSON.parse(lastMeta), items, working: turns.working(id), asks: JSON.parse(lastAsks), partial: [],
     took: { read: Math.round(read - began), meta: Math.round(performance.now() - read) } });
 
   // What the transcript gained, whoever wrote it. While the host's stream is joined, Claude's own items wait for it,
@@ -202,7 +203,7 @@ export async function connect(ws: WebSocket, id: string) {
         gained();
         joined = true;
         heard();
-        return say({ type: "working", working: e.working, since: e.since, asks: [], partial: e.partial, tasks: e.tasks ?? [], status: e.status ?? null });
+        return say({ type: "working", working: e.working, since: e.since, partial: e.partial, tasks: e.tasks ?? [], status: e.status ?? null });
       }
       if (e.type !== "stream" || !e.text) gained(); // a piece of a block streaming adds nothing
       if (e.type === "message") give(transcript.itemsOf(e.entry));
@@ -221,7 +222,7 @@ export async function connect(ws: WebSocket, id: string) {
       applied = null;
       gained();
       release();
-      say({ type: "working", working: false, asks: [], partial: [], tasks: [], status: null });
+      say({ type: "working", working: false, partial: [], tasks: [], status: null });
       if (greeted) look();
     };
     h.on("close", left);
@@ -244,6 +245,11 @@ export async function connect(ws: WebSocket, id: string) {
         try {
           if (await turns.hosting(id)) join();
           gained();
+          const asks = JSON.stringify(sudo.asksOf(id));
+          if (asks !== lastAsks) {
+            lastAsks = asks;
+            say({ type: "asks", asks: JSON.parse(asks) });
+          }
           const next = JSON.stringify(await meta(id, applied));
           if (next !== lastMeta) {
             lastMeta = next;
