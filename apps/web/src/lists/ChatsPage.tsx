@@ -16,6 +16,7 @@ import { frame, type ChatRow } from "../store/frame";
 import { issues } from "../store/issues";
 import { DueChip } from "../ui/Chip";
 import { fieldMenu } from "../issues/menus";
+import { setField } from "../issues/actions";
 import { GLYPH, PrioIcon, Ring, StateIcon } from "../ui/icons";
 import { openMenu, toggled, type MenuOptions } from "../ui/menu";
 import { toast } from "../ui/toast";
@@ -32,7 +33,7 @@ import { addressOf, hasView, lastView, remember } from "./view";
 // The states of an issue being worked, whose chat has no Delete: the server's chats.ts, AT_WORK.
 const AT_WORK = new Set<State>(["running", "waiting", "landing"]);
 
-// A row's actions, which its right-click menu and its keys share: Pin or Unpin, and for a chat with no issue, Rename,
+// A row's actions, which its right-click menu and its keys share: Pin or Unpin, Rename,
 // typed over its title. An empty one gives it back Claude Code's. Then Delete, for a chat whose issue is not being
 // worked: it goes out of sight, and its files stay ("removing out of sight is better", the user, 25 Oct). A chat's
 // issue still in the backlog is dropped with it.
@@ -42,10 +43,15 @@ export function chatActions(c: ChatRow, pinned: boolean) {
   const working = c.issue && AT_WORK.has(issues.bySlug.get(c.issue.slug)?.state ?? c.issue.state);
   return {
     pin: () => void pinChat(c.session, !pinned),
-    rename: c.issue ? null : (at: At) => openMenu({
-      ...at, filter: "input", className: "folders", query: c.title, placeholder: "Rename chat…",
-      items: () => [], empty: "Enter saves it; empty gives back its own title",
-      onEnter: (typed) => void renameChat(c.session, typed.replace(/\s+/g, " ").trim()),
+    rename: (at: At) => openMenu({
+      ...at, filter: "input", className: "folders", query: c.issue ? issues.bySlug.get(c.issue.slug)?.title ?? c.title : c.title,
+      placeholder: c.issue ? "Rename issue…" : "Rename chat…", items: () => [],
+      empty: c.issue ? "Enter saves it" : "Enter saves it; empty gives back its own title",
+      onEnter: (typed) => {
+        const title = typed.replace(/\s+/g, " ").trim();
+        if (!c.issue) void renameChat(c.session, title);
+        else if (title) void setField(c.issue.slug, "title", title);
+      },
     }),
     remove: isChat && !working ? async () => {
       if ((await deleteChat(c.session)) && deskPath() === `/sessions/${c.session}`) go("/inbox", { replace: true });
@@ -58,7 +64,7 @@ function chatMenu(c: ChatRow, pinned: boolean, at: At) {
   const { pin, rename, remove } = chatActions(c, pinned);
   openMenu({ ...at, className: "actions", items: () => [
     { icon: GLYPH.pin, label: pinned ? "Unpin" : "Pin", hint: "P", key: "p", run: pin },
-    ...(rename ? [{ icon: GLYPH.pencil, label: "Rename…", hint: "R", key: "r", more: true, run: () => rename(at) }] : []),
+    { icon: GLYPH.pencil, label: "Rename…", hint: "R", key: "r", more: true, run: () => rename(at) },
     ...(remove ? [{ group: 2, icon: GLYPH.trash, label: "Delete", hint: "Del", run: remove }] : []),
   ] });
 }
@@ -73,10 +79,7 @@ export function chatKey(e: KeyboardEvent): boolean {
   const k = keyOf(e), ctrl = e.ctrlKey || e.metaKey;
   const { pin, rename, remove, why } = chatActions(c, d!.pinned.includes(c));
   if (!ctrl && k.toLowerCase() === "p") pin();
-  else if (!ctrl && k.toLowerCase() === "r") {
-    if (rename) rename({ anchor: row!.querySelector(".title") ?? row });
-    else toast("A chat with an issue goes by the issue's title.");
-  }
+  else if (!ctrl && k.toLowerCase() === "r") rename({ anchor: row!.querySelector(".title") ?? row });
   else if (k === "Delete" || k === "Backspace") {
     if (remove) void remove();
     else toast(why);

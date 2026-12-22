@@ -20,7 +20,7 @@ import { prime, seenPage, usePage } from "../api/page";
 import { HeadStatus, Lands, Screens, StepButtons, Title, useStep, type IssuePageData } from "../issues/IssueView";
 import { useLive as useIssueLive } from "../issues/useLive";
 import { folderMenu } from "../issues/menus";
-import { toClipboard } from "../issues/actions";
+import { setField, toClipboard } from "../issues/actions";
 import { dock, type Layout, type Tab } from "../store/dock";
 import { issues } from "../store/issues";
 import { GLYPH, ISSUES_ICON, StateIcon } from "../ui/icons";
@@ -363,7 +363,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
 
 // The chat's head: its issue's status and title, and at its right the issue's tabs (TabButton), then the issue's next
 // step, Go or Approve (1 Nov: "the approve button is not there, but i have to tab to issue"); the Inbox, which shows a
-// chat without its head, has its own. Where its work stands is in its task list, in the strip on its composer (Strip.tsx). A chat with no issue is renamed in its title, and shows its folder, which only an issue's Properties would
+// chat without its head, has its own. Where its work stands is in its task list, in the strip on its composer (Strip.tsx). A chat with no issue shows its folder, which only an issue's Properties would
 // show otherwise. Whether the chat works shows in the chat itself, its Working… line and its stop button (28 Oct: "the
 // header in chat interface looks kinda tight").
 const ChatHead = observer(function ChatHead({ s, docked, tabbed, inInbox }: { s: LiveSession; docked: boolean; tabbed: boolean; inInbox: boolean }) {
@@ -374,8 +374,12 @@ const ChatHead = observer(function ChatHead({ s, docked, tabbed, inInbox }: { s:
     <header {...sx("dock-head", fr.head, inInbox && fr.gone)}>
       {here && <HeadStatus issue={here.issue} />}
       <div {...sx("dock-title", fr.title)}>
-        {m?.chat && !m.issue ? <Title line title={m.title} save={(t) => renameChat(s.id, t)} xstyle={fr.titleInput} />
-          : <span {...stylex.props(fr.titleText)}>{m?.issue && issues.idOf(m.issue.slug) && <span {...stylex.props(fr.crumbId)}>{issues.idOf(m.issue.slug)}</span>}{m?.issue?.title ?? m?.title ?? ""}</span>}
+        {m?.issue ? <>
+          {issues.idOf(m.issue.slug) && <span {...stylex.props(fr.headId)}>{issues.idOf(m.issue.slug)}</span>}
+          <Title line title={m.issue.title} save={(t) => setField(m.issue!.slug, "title", t)} xstyle={[fr.titleInput, fr.afterId]} />
+        </>
+          : m?.chat ? <Title line title={m.title} save={(t) => renameChat(s.id, t)} xstyle={fr.titleInput} />
+          : <span {...stylex.props(fr.titleText)}>{m?.title ?? ""}</span>}
         {!m?.issue && startsIn(s) && <span title={startsIn(s)} {...stylex.props(fr.folder)}>{startsIn(s)}</span>}
       </div>
       {tabbed && (
@@ -2488,7 +2492,8 @@ const fr = stylex.create({
     lineHeight: "normal",
   },
   titleText: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: color["--text-1"], textDecoration: "none" },
-  crumbId: { marginRight: 6 },
+  headId: { flex: "none", whiteSpace: "nowrap", color: color["--text-1"] },
+  afterId: { marginLeft: -6 },
   titleInput: {
     minWidth: 0,
     maxWidth: "100%",
