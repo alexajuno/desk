@@ -1,7 +1,6 @@
 // An issue, as its page shows it (templates/issue_view.html); the Inbox's right pane and its chat's Issue tab show the
 // same. Its actions sit in a row over its Properties (Actions), and its status shows once, in Properties, where a click
-// changes it. Open chat opens the issue as its chat, in the middle, its issue in its head, and hides once the chat is
-// open. Ctrl+Enter presses the step and I opens the chat, as the buttons' tooltips say.
+// changes it. Ctrl+Enter presses the step and I opens the chat, as the buttons' tooltips say.
 import * as stylex from "@stylexjs/stylex";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
@@ -13,7 +12,7 @@ import { Threads } from "./Threads";
 import { Activity } from "./Activity";
 import { sent, whole } from "../sessions/time";
 import { PRIORITY_NAMES, STATE_NAMES, type Field, type IssueRow, type Priority, type State, type TreeRow } from "../lib/desk";
-import { fieldIcon, GLYPH, PrioIcon, StateIcon } from "../ui/icons";
+import { CHATS_ICON, fieldIcon, GLYPH, PrioIcon, StateIcon } from "../ui/icons";
 import { toggled } from "../ui/menu";
 import { showFolded } from "../ui/folds";
 import { toast } from "../ui/toast";
@@ -143,7 +142,7 @@ export function useStep(data: IssuePageData, inInbox = false) {
 }
 
 // parents: the line of its parents over its title, where no top bar names them, as the issue's page does (IssuePage).
-// inChat: as its chat's Issue tab, which leaves out Open chat.
+// inChat: as its chat's Issue tab.
 export const IssueView = observer(function IssueView({ data, inInbox = false, parents = true, inChat = false }: { data: IssuePageData; inInbox?: boolean; parents?: boolean; inChat?: boolean }) {
   const { p, step, steps, skip, setSkip, trust, act } = useStep(data, inInbox);
 
@@ -244,41 +243,43 @@ export function Screens({ slug, screens, card = false }: { slug: string; screens
   );
 }
 
-// The issue's actions, in a row over its Properties, as Linear's issue has Copy issue URL and its kin: Copy link, a quiet
-// Open chat whenever the chat is not the step, and last the step, the one primary button.
+// The issue's actions, in a row over its Properties, as Linear's issue has Copy issue URL and its kin.
 function Actions({ p, step, trust, act, inChat }: {
   p: IssueRow; step: IssuePageData["step"]; trust: boolean; act: (action: string) => void; inChat: boolean;
 }) {
-  const session = p.session, chat = session && !inChat ? () => openSession(session, p.slug) : null;
+  const session = p.session, b = step.button, starting = step === STARTING;
+  const open = session ? (inChat ? null : () => openSession(session, p.slug)) : b?.action === "start" || starting ? () => act("start") : null;
+  const agentStep = !trust && Boolean(b?.chat || b?.action === "start" || starting);
+  const tip = session ? "Open the issue's chat  I" : "Start the issue's chat";
   return (
     <div {...sx("issue-acts", s.acts)}>
       <RingButton xstyle={s.act} type="button" label="Copy issue URL" onClick={() => copyUrl(p.slug)} icon={GLYPH.link} />
       <RingButton xstyle={s.act} type="button" label="Copy issue ID" onClick={() => copyId(p.slug)} icon={GLYPH.id} />
-      {chat && !step.button?.chat && <RingButton xstyle={s.act} type="button" label="Open the issue's chat" title="Open the issue's chat  I" onClick={chat} icon={GLYPH.chat} />}
-      <StepButtons p={p} step={step} trust={trust} act={act} chat={chat} xstyle={s.act} />
+      {open && (
+        <RingButton className={agentStep ? "step issue-agent" : "issue-agent"} xstyle={s.act} type="button" text="Agent" label={tip.split("  ")[0]} disabled={starting}
+          title={agentStep ? stepTip(`${tip}  Ctrl Enter`, step.text, p.state) : tip} onClick={open} icon={CHATS_ICON} />
+      )}
+      <StepButtons p={p} step={agentStep ? { ...step, button: null } : step} trust={trust} act={act} xstyle={s.act} />
     </div>
   );
 }
 
 // The step, the one primary button, which Ctrl Enter presses (Frame.tsx): over the issue's Properties, and at the
-// right of its chat's head, which passes no chat, so that a step said in the chat shows none.
-export function StepButtons({ p, step, trust, act, chat, xstyle }: {
-  p: IssueRow; step: IssuePageData["step"]; trust: boolean; act: (action: string) => void; chat: (() => void) | null; xstyle?: stylex.StyleXStyles;
+// right of its chat's head.
+export function StepButtons({ p, step, trust, act, xstyle }: {
+  p: IssueRow; step: IssuePageData["step"]; trust: boolean; act: (action: string) => void; xstyle?: stylex.StyleXStyles;
 }) {
   const b = step.button;
+  if (trust) {
+    return (
+      <Button variant="primary" className="step" xstyle={xstyle} type="button" title="Tells Claude Code to trust this folder, as accepting its prompt does"
+        onClick={() => act("trust")}>Trust folder</Button>
+    );
+  }
+  if (!b || b.chat) return null;
   return (
-    <>
-      {trust ? (
-        <Button variant="primary" className="step" xstyle={xstyle} type="button" title="Tells Claude Code to trust this folder, as accepting its prompt does"
-          onClick={() => act("trust")}>Trust folder</Button>
-      ) : b?.chat ? chat && (
-        <Button variant="primary" className="step open-chat" xstyle={xstyle} type="button" title={stepTip("Open the issue's chat  Ctrl Enter or O", step.text, p.state)}
-          onClick={chat}>Open chat</Button>
-      ) : b && (
-        <Button variant="primary" className="step" xstyle={xstyle} type="button" disabled={b.disabled} title={b.disabled ? undefined : stepTip(`${b.label}  Ctrl Enter`, step.text, p.state)}
-          onClick={() => act(b.action!)}>{b.label}</Button>
-      )}
-    </>
+    <Button variant="primary" className="step" xstyle={xstyle} type="button" disabled={b.disabled} title={b.disabled ? undefined : stepTip(`${b.label}  Ctrl Enter`, step.text, p.state)}
+      onClick={() => act(b.action!)}>{b.label}</Button>
   );
 }
 
@@ -441,7 +442,7 @@ function Properties({ data, p }: { data: IssuePageData; p: IssueRow }) {
       )}
       {p.session && (
         <>
-          {/* What Open chat opens. Opening it in kitty instead is in the … menu. */}
+          {/* Opening it in kitty instead is in the … menu. */}
           <div {...stylex.props(s.label, s.labelNext)}>Session</div>
           <PropText><code>{p.session.slice(0, 8)}</code> <span {...stylex.props(s.live, live === "working" && s.working, live === "idle" && s.idle)}>{liveWord(data, p)}</span></PropText>
         </>

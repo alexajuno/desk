@@ -198,6 +198,7 @@ export const DesignPage = observer(function DesignPage() {
             <div {...stylex.props(s.row)}>
               <RingButton type="button" label="Copy issue URL" icon={GLYPH.link} />
               <RingButton type="button" label="Copy issue ID" icon={GLYPH.id} />
+              <RingButton type="button" text="Agent" label="Open the issue's chat" icon={CHATS_ICON} />
               <RingButton type="button" disabled label="Disabled" icon={GLYPH.chat} />
             </div>
           </Section>

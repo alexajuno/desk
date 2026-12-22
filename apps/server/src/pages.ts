@@ -426,7 +426,7 @@ export function splitResult(text: string): [string, string] | null {
 type Button = { label: string; action?: string; chat?: boolean; disabled?: boolean; title?: string } | null;
 
 // An issue's next step: its one button, in the row over its Properties, and what the step's tooltip says of where it
-// stands. Only Start and Approve are clicks; everything else is said in the issue's chat, which Open chat brings up.
+// stands. Only Start and Approve are clicks; everything else is said in the issue's chat.
 export function step(i: Issue, asks: Set<string>): { text: string; button: Button } {
   const chat = { label: "Open chat", chat: true };
   const start = { label: "Start", action: "start" };

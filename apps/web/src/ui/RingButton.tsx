@@ -6,15 +6,17 @@ import { color, motion, radius, shadow, size, space, type } from "./tokens.style
 export type RingButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "style" | "children"> & {
   label: string;
   icon: ReactElement<{ className?: string }>;
+  text?: string;
   xstyle?: stylex.StyleXStyles;
   ref?: Ref<HTMLButtonElement>;
 };
 
-export function RingButton({ label, icon, title, className, xstyle, ...rest }: RingButtonProps) {
-  const p = stylex.props(s.base, xstyle);
+export function RingButton({ label, icon, text, title, className, xstyle, ...rest }: RingButtonProps) {
+  const p = stylex.props(s.base, text !== undefined && s.pill, xstyle);
   return (
     <button data-ui="ring-button" aria-label={label} title={title ?? label} {...rest} className={join(p.className, className)} style={p.style}>
       {cloneElement(icon, sx(icon.props.className, s.icon))}
+      {text}
     </button>
   );
 }
@@ -49,5 +51,11 @@ const s = stylex.create({
     transitionTimingFunction: "ease, ease",
     transitionDelay: "0s, 0s",
   },
-  icon: { width: size["--icon-sm"], height: size["--icon-sm"] },
+  pill: {
+    width: "auto",
+    paddingInlineStart: space["--space-8"],
+    paddingInlineEnd: space["--space-10"],
+    color: { default: color["--text-3"], ":hover:not(:disabled)": color["--text-2"] },
+  },
+  icon: { width: size["--icon-sm"], height: size["--icon-sm"], flex: "none" },
 });

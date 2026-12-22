@@ -436,7 +436,7 @@ export const HeadStep = observer(function HeadStep({ data, inInbox = false }: { 
   if (landsShown(data)) return null; // Approve is on the card above the composer
   return (
     <div {...sx("chat-acts", fr.acts)}>
-      <StepButtons p={p} step={step} trust={trust} act={act} chat={null} xstyle={fr.headStep} />
+      <StepButtons p={p} step={step} trust={trust} act={act} xstyle={fr.headStep} />
     </div>
   );
 });
@@ -707,7 +707,7 @@ const LandsCard = observer(function LandsCard({ data, inInbox }: { data: IssuePa
   return (
     <div {...sx("land-card", fr.land)}>
       <Screens card slug={p.slug} screens={data.screens} />
-      <Lands card steps={steps} skip={skip} setSkip={setSkip} action={<StepButtons p={p} step={step} trust={trust} act={act} chat={null} xstyle={fr.landStep} />} />
+      <Lands card steps={steps} skip={skip} setSkip={setSkip} action={<StepButtons p={p} step={step} trust={trust} act={act} xstyle={fr.landStep} />} />
     </div>
   );
 });

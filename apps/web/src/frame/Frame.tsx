@@ -149,8 +149,8 @@ function onKeyDown(e: KeyboardEvent) {
   if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key === "ArrowUp" && page()?.parent) { go(`/issue/${page()!.parent}`); e.preventDefault(); return; }
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
     if (keyOf(e) === "Enter" && sendNowHere()) { e.preventDefault(); return; }
-    // The issue's next step, the primary button in the row over its Properties, or at the right of its chat's head: the
-    // one on screen, since an issue's page stays hidden under its chat, its own Approve with it.
+    // The issue's next step, in the row over its Properties, or at the right of its chat's head: the one on screen,
+    // since an issue's page stays hidden under its chat, its own Approve with it.
     const step = keyOf(e) === "Enter" && [...document.querySelectorAll<HTMLButtonElement>(".issue-acts .step:not(:disabled), .chat-acts .step:not(:disabled), .land-card .step:not(:disabled)")]
       .find((b) => b.checkVisibility());
     if (step) { step.click(); e.preventDefault(); }
@@ -261,8 +261,8 @@ function onKeyDown(e: KeyboardEvent) {
   }
   // V: the diagram or image on screen, full screen; ← and →, or h and l, walk the rest (viewer.ts).
   else if (key === "v" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && openNearest()) e.preventDefault();
-  // I, as vim's insert: back into the chat's composer, or, where no chat is open, the issue's chat, opened to read as its
-  // Open chat button opens it; an issue with no session says so. O is Linear's, the first key of O then I.
+  // I, as vim's insert: back into the chat's composer, or, where no chat is open, the issue's chat; an issue with no
+  // session says so. O is Linear's, the first key of O then I.
   else if (key === "i") {
     if (!focusComposer() && target()) openIssueSession(target()!);
     e.preventDefault(); // so the i is not typed into the composer it lands in
