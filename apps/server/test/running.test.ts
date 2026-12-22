@@ -26,7 +26,7 @@ const say = async (o: object) => {
 turns.connect(ws as unknown as WebSocket);
 await say({ type: "hello", version: "v", sessions: [] });
 
-const state = (id: string, more: object = {}) => ({ type: "session", id, open: true, working: false, prompted: Date.now(), replied: null, ended: null, tasks: 0, shells: 0, ...more });
+const state = (id: string, more: object = {}) => ({ type: "session", id, open: true, working: false, prompted: Date.now(), replied: null, ended: null, tasks: 0, ...more });
 const listed = async () => (await pages.framePage()).sessions.map((s) => s.session);
 
 async function chat(more: object = {}) {
@@ -36,25 +36,30 @@ async function chat(more: object = {}) {
   return c;
 }
 
-test("a chat runs while its turn does or a shell it left waits, and not for a subagent alone", async () => {
+test("a chat runs while its turn does or anything it left in the background does", async () => {
   const id = (await chat()).session!;
   await say(state(id, { working: true }));
   assert.equal(turns.running(id), true);
   assert.ok((await listed()).includes(id));
   await say(state(id, { tasks: 1 }));
-  assert.equal(turns.running(id), false);
-  assert.ok(!(await listed()).includes(id));
-  await say(state(id, { tasks: 2, shells: 1 }));
   assert.equal(turns.running(id), true);
   assert.ok((await listed()).includes(id));
+  await say(state(id));
+  assert.equal(turns.running(id), false);
+  assert.ok(!(await listed()).includes(id));
   await say(state(id, { open: false }));
   assert.equal(turns.running(id), false);
 });
 
-test("a teammate at work is not listed, and leaves its lead at rest", async () => {
+test("a teammate at work runs its lead, which the bar lists in its place, its own process closed or not", async () => {
   const lead = await chat(), mate = await chat({ lead: lead.id, teammate: "mate" });
   await say(state(lead.session!));
   await say(state(mate.session!, { working: true }));
+  assert.equal(turns.running(lead.session!), true);
+  assert.deepEqual((await listed()).filter((s) => s === lead.session || s === mate.session), [lead.session]);
+  await say(state(lead.session!, { open: false }));
+  assert.deepEqual((await listed()).filter((s) => s === lead.session || s === mate.session), [lead.session]);
+  await say(state(mate.session!));
   assert.equal(turns.running(lead.session!), false);
   assert.deepEqual((await listed()).filter((s) => s === lead.session || s === mate.session), []);
 });

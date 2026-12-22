@@ -380,11 +380,12 @@ function chatsNow(all: Map<string, Issue>) {
 // are not listed: "i find maybe this idle listing is redundant" (the user, 29 Nov).
 function workingNow(all: Map<string, Issue>) {
   const bySession = new Map(held(all).map((h) => [h.session, h]));
-  const mates = new Set(chats.agentChats().filter((c) => c.lead).map((c) => c.session));
-  return turns.open().filter((r) => turns.running(r.id) && !mates.has(r.id)).map((r) => {
-    const h = bySession.get(r.id);
-    return { session: r.id, title: h?.issue?.title ?? (h?.chat ? chatTitle(h.chat) : sessions.titleOf(r.id)), issue: h?.issue?.slug ?? null,
-      since: r.prompted };
+  const leadOf = (session: string) => { const lead = chats.agentChatOf(session)?.lead; return lead ? chats.found(lead)?.session ?? null : session; };
+  const shown = new Set(turns.open().map((r) => leadOf(r.id)).filter((s): s is string => s !== null && turns.running(s)));
+  return [...shown].map((session) => {
+    const h = bySession.get(session);
+    return { session, title: h?.issue?.title ?? (h?.chat ? chatTitle(h.chat) : sessions.titleOf(session)), issue: h?.issue?.slug ?? null,
+      since: turns.prompted(session) };
   });
 }
 
