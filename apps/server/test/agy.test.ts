@@ -19,10 +19,6 @@ if (args[0] === "models") {
   process.stdout.write("\\r\\x1b[2K⠋ Fetching...\\rgemini-helium-high        Gemini Helium (High)\\ngemini-helium-xhigh       Gemini Helium (XHigh)\\ngemini-helium-medium      Gemini Helium (Medium)\\ngemini-helium-low         Gemini Helium (Low)\\ngemini-4-hydrogen-high    Gemini Hydrogen (High)\\n");
   process.exit(0);
 }
-if (args[0] === "usage") {
-  process.stdout.write("Quota:\\nGemini Models  Weekly Limit Remaining  94%  2026-12-27 19:35 +07\\n");
-  process.exit(0);
-}
 const convIdx = args.indexOf("--conversation");
 const modelIdx = args.indexOf("--model");
 const cid = convIdx >= 0 ? args[convIdx + 1] : "11111111-2222-3333-4444-555555555555";
@@ -75,7 +71,6 @@ chmodSync(fakeAgy, 0o755);
 
 Object.assign(process.env, { HOME: home, DESK_DATA: dataDir, DESK_ENV: "test", XDG_RUNTIME_DIR: home, PATH: `${fakeBin}:${process.env.PATH}` });
 const agy = await import("../src/agy.ts");
-const usage = await import("../../../extensions/agy/usage.ts");
 const transcript = await import("../src/transcript.ts");
 
 after(() => r.drop());
@@ -106,17 +101,6 @@ test("parseAgyModels strips spinner escapes and groups families by effort", () =
   assert.equal(piped.length, 2);
   assert.equal(piped[0].value, "agy:gemini-helium");
   assert.equal(piped[1].value, "agy:gemini-4-hydrogen");
-});
-
-test("parseUsage converts remaining percent to used percent", () => {
-  const quotas = usage.parseUsage("\r⠋ Fetching usage...\rQuota:\nGemini Models  Weekly Limit Remaining  94%  2026-12-27 19:35 +07\n");
-  assert.deepEqual(quotas, [
-    { group: "Gemini Models", label: "Weekly Limit", remaining: 94, used: 6, resets: "2026-12-27 19:35 +07" },
-  ]);
-  const piped = usage.parseUsage("Gemini Models\tWeekly Limit Remaining\t94%\t2026-12-27T12:35:27Z\n");
-  assert.deepEqual(piped, [
-    { group: "Gemini Models", label: "Weekly Limit", remaining: 94, used: 6, resets: "2026-12-27T12:35:27Z" },
-  ]);
 });
 
 test("mapToolCall maps agy tools to desk-compatible tool names", () => {
