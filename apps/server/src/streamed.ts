@@ -44,6 +44,10 @@ export const nothing = (): Streamed => ({ partial: new Map(), streaming: "", tas
 
 export const tasksOf = (s: Streamed) => [...s.tasks.values()];
 
+const SHELLS = new Set(["local_bash", "monitor"]);
+
+export const shellsOf = (s: Streamed) => tasksOf(s).filter((t) => SHELLS.has(t.kind)).length;
+
 export function setStatus(s: Streamed, status: Status | null, tell: Tell) {
   if (!status && !s.status) return;
   s.status = status;

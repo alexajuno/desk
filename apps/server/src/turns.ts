@@ -56,12 +56,14 @@ interface State {
   cost?: number | null;
   tokens?: number | null;
   tasks?: number;
+  shells?: number;
   compacting?: boolean;
 }
 
 // The table, as desk last wrote it: desk is its one writer, so the copy here is what the table holds.
 const rows = new Map<string, Row>();
 const tasks = new Map<string, number | null>();
+const shells = new Map<string, number>();
 // A host of this code tells desk: the table is current. False while an older host runs, until a host says hello.
 let reporting = false;
 // Each host's socket, with what it said: the version of its code (null from a host before 2 Nov), and the sessions
@@ -108,6 +110,8 @@ export function working(session: string): boolean {
   const r = rows.get(session);
   return Boolean(r?.open && r.working);
 }
+
+export const running = (session: string): boolean => working(session) || Boolean(reporting && rows.get(session)?.open && shells.get(session));
 
 // When the user last wrote to the session, and when its last reply ended, in seconds.
 export const prompted = (session: string): number | null => (reporting ? rows.get(session)?.prompted ?? null : sessions.prompted(session));
@@ -173,7 +177,12 @@ function heardCompactions(states: State[]): string[] {
   return over;
 }
 
-const heardTasks = (states: State[]) => { for (const s of states) tasks.set(s.id, s.open ? s.tasks ?? null : 0); };
+const heardTasks = (states: State[]) => {
+  for (const s of states) {
+    tasks.set(s.id, s.open ? s.tasks ?? null : 0);
+    shells.set(s.id, s.open ? s.shells ?? 0 : 0);
+  }
+};
 
 async function upsertAll(tx: db.Db, states: State[]): Promise<Row[]> {
   const written: Row[] = [];
@@ -193,7 +202,10 @@ function kept(written: Row[], compacted: string[] = []) {
     const was = rows.get(r.id)?.working ?? false;
     if (was !== r.working) chats.moved(r.id);
     if (was && !r.working) ended.push(r.id);
-    if (!r.open) tasks.delete(r.id);
+    if (!r.open) {
+      tasks.delete(r.id);
+      shells.delete(r.id);
+    }
     rows.set(r.id, r);
   }
   if (written.length) changed(written.map((r) => r.id), ended, compacted);

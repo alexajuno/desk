@@ -13,7 +13,6 @@ import { ISSUES_DIR } from "./config.ts";
 import { sql } from "./db.ts";
 import * as fields from "./fields.ts";
 import * as github from "./github.ts";
-import * as hosted from "./hosted.ts";
 import * as idle from "./idle.ts";
 import * as store from "./issues.ts";
 import { byRank, CLOSED, type Issue } from "./issues.ts";
@@ -67,9 +66,7 @@ const readOr = (path: string) => (isFile(path) ? read(path) : "");
 const isFile = (path: string) => existsSync(path) && statSync(path).isFile();
 const iso = (t: string) => parseLocal(t).getTime() / 1000;
 
-// Whether a turn of the issue's session runs, as the session host told desk (turns.ts): a chat the host closed, or that
-// never started, is not working, and its next message resumes it.
-const working = (i: Issue) => { const session = sessionOf(i); return Boolean(session && turns.working(session)); };
+const working = (i: Issue) => { const session = sessionOf(i); return Boolean(session && turns.running(session)); };
 
 // The session of the issue's chat (chats.ts): an issue holds none of its own since 29 Oct.
 const sessionOf = (i: Issue) => chats.sessionOfIssue(i.slug);
@@ -360,7 +357,7 @@ function chatsNow(all: Map<string, Issue>) {
   const shown = held(all).filter((h) => table.has(h.session));
   const row = (h: Held) => ({
     session: h.session, title: h.issue?.title ?? chatTitle(h.chat!), issue: h.issue && { slug: h.issue.slug, state: h.issue.state },
-    working: turns.working(h.session),
+    working: turns.running(h.session),
     // when it last moved, in ms, for Chats' Ordering by Last active
     active: Math.max(moved(h), created(h)),
     // when it began, the order Chats lists them in, at the row's right end as an issue's date is
@@ -371,7 +368,7 @@ function chatsNow(all: Map<string, Issue>) {
   const bySession = new Map(shown.map((h) => [h.session, h]));
   const pinned = pins.all().filter((s) => bySession.has(s)), unread = inbox.unreadSessions();
   const inHand = (h: Held) => (h.issue && IN_HAND.has(h.issue.state))
-    || Date.now() - moved(h) < DAY || turns.working(h.session) || unread.has(h.session);
+    || Date.now() - moved(h) < DAY || turns.running(h.session) || unread.has(h.session);
   return {
     pinned: pinned.map((s) => row(bySession.get(s)!)),
     chats: shown.filter((h) => !pinned.includes(h.session) && inHand(h)).sort((a, b) => created(b) - created(a)).map(row),
@@ -379,15 +376,12 @@ function chatsNow(all: Map<string, Issue>) {
 }
 
 // The sessions working now, for the bar's Sessions item, each by the title the sidebar gives it, with when the user last
-// wrote to it, in seconds: a turn runs, or a subagent or workflow it left in the background does, since it still works
-// ("there are sessions, i think they are running subagents yet they ain't listed", the user, 4 Dec). The host closes an
-// idle one within a couple of minutes (host.ts, IDLE_CLOSE), so idle ones are not listed: "i find maybe this idle
-// listing is redundant" (the user, 29 Nov).
-async function workingNow(all: Map<string, Issue>) {
+// wrote to it, in seconds. The host closes an idle one within a couple of minutes (host.ts, IDLE_CLOSE), so idle ones
+// are not listed: "i find maybe this idle listing is redundant" (the user, 29 Nov).
+function workingNow(all: Map<string, Issue>) {
   const bySession = new Map(held(all).map((h) => [h.session, h]));
-  const open = turns.open(), unsaid = open.some((r) => !r.working && r.tasks === null);
-  const tasks = new Map(unsaid ? (await hosted.sessions()).map((h) => [h.id, h.tasks]) : []);
-  return open.filter((r) => r.working || (r.tasks ?? tasks.get(r.id))).map((r) => {
+  const mates = new Set(chats.agentChats().filter((c) => c.lead).map((c) => c.session));
+  return turns.open().filter((r) => turns.running(r.id) && !mates.has(r.id)).map((r) => {
     const h = bySession.get(r.id);
     return { session: r.id, title: h?.issue?.title ?? (h?.chat ? chatTitle(h.chat) : sessions.titleOf(r.id)), issue: h?.issue?.slug ?? null,
       since: r.prompted };
@@ -531,7 +525,7 @@ export async function framePage(old = false, all?: Map<string, Issue>) {
   await notifications(all); // and writes what the Inbox's rows say now
   return {
     ...chatsNow(all),
-    sessions: await workingNow(all),
+    sessions: workingNow(all),
     live: Object.fromEntries([...all.values()].filter((i) => sessionOf(i) && !CLOSED.has(i.state)).map((i) => [i.slug, talkOf(i)])),
     ...(old ? {
       inbox: inbox.unreadCount(),
@@ -604,10 +598,10 @@ export async function agentPage(name: string) {
   const table = sessions.refresh(), unread = inbox.unreadSessions();
   const moved = (h: Held) => idle.restedAt(h.session) ?? Math.max(h.chat ? chats.movedAt(h.chat) : 0, (table.get(h.session)?.moved ?? 0) * 1000);
   const mine = held(all).filter((h) => !h.issue && h.chat?.agent === name)
-    .sort((a, b) => Number(turns.working(b.session)) - Number(turns.working(a.session)) || moved(b) - moved(a));
+    .sort((a, b) => Number(turns.running(b.session)) - Number(turns.running(a.session)) || moved(b) - moved(a));
   return {
     name, description: agent.description, inbox: agent.inbox ?? "all",
-    chats: mine.map((h) => ({ session: h.session, title: chatTitle(h.chat!), working: turns.working(h.session),
+    chats: mine.map((h) => ({ session: h.session, title: chatTitle(h.chat!), working: turns.running(h.session),
       unread: unread.has(h.session), moved_short: moved(h) ? shortDate(new Date(moved(h)).toISOString()) : "" })),
   };
 }

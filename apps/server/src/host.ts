@@ -41,7 +41,7 @@ import Fastify from "fastify";
 import websocket from "@fastify/websocket";
 import { WebSocket } from "ws";
 import * as streamed from "./streamed.ts";
-import { IDLE_CLOSE, tasksOf, type Streamed } from "./streamed.ts";
+import { IDLE_CLOSE, shellsOf, tasksOf, type Streamed } from "./streamed.ts";
 
 const option = (name: string) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] ?? "" : "");
 const SOCKET = option("--socket");
@@ -238,9 +238,9 @@ function take(s: Session, m: SDKMessage) {
   s.heard = Date.now();
   // A turn Claude starts on its own, such as when a task it left running in the background finishes, works too.
   if ((m.type === "stream_event" || m.type === "assistant") && !m.parent_tool_use_id) setWorking(s, true);
-  const tasks = s.tasks.size;
+  const tasks = s.tasks.size, shells = shellsOf(s);
   streamed.take(s, m, (event) => send(s, event));
-  if (s.tasks.size !== tasks) tell(s);
+  if (s.tasks.size !== tasks || shellsOf(s) !== shells) tell(s);
   opened(s, m);
   if ((m.type === "assistant" || m.type === "user") && !m.parent_tool_use_id) send(s, { type: "message", entry: m });
   // The model or effort can change at the start and end of any turn, which a typed /model or /effort is too.
@@ -294,7 +294,7 @@ const changed = new Set<Session>();
 // writes into a column that takes no null (turns.ts).
 const stateOf = (s: Session) => ({ id: s.id, open: !s.closed, working: s.working && !s.closed, asks: 0, prompted: s.prompted, replied: s.replied,
   ended: s.finished, cost: s.spent?.cost ?? null, tokens: s.spent?.tokens ?? null, tasks: s.closed ? 0 : s.tasks.size,
-  compacting: s.compacting && !s.held.length && !s.closed });
+  shells: s.closed ? 0 : shellsOf(s), compacting: s.compacting && !s.held.length && !s.closed });
 
 // What the session has spent so far, as Claude Code counts it on each turn's result: its dollars, and the tokens its
 // model calls read, fresh or from the cache, subagents' and compactions' included. Both are running totals, which a
