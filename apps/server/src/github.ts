@@ -16,9 +16,11 @@
 // The login is gh's, the user's own. A test desk, which connects to nothing (config.ts, CONNECT), writes the line the
 // event alone gives, and drops a mailed CI run, whose pull request only GitHub knows.
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { promisify } from "node:util";
 import { CONNECT } from "./config.ts";
 import * as notices from "./notices.ts";
+import type { Opening } from "./touched.ts";
 
 const LONG = 3000; // characters of one message a chat gets, as jira.ts's
 const ID = /^github:([\w.-]+):([\w.-]+):(\d+)$/;
@@ -61,10 +63,12 @@ const clip = (s: string) => (s.length > LONG ? `${s.slice(0, LONG)}…` : s);
 const seconds = (iso: string) => Math.floor(Date.parse(iso) / 1000);
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-async function gh(...args: string[]): Promise<any> {
-  const { stdout } = await promisify(execFile)("gh", args, { timeout: 60_000, maxBuffer: 32 << 20 });
+async function ghIn(cwd: string | undefined, ...args: string[]): Promise<any> {
+  const { stdout } = await promisify(execFile)("gh", args, { cwd, timeout: 60_000, maxBuffer: 32 << 20 });
   return JSON.parse(stdout);
 }
+
+const gh = (...args: string[]) => ghIn(undefined, ...args);
 
 // ---- A pull request as a thread
 
@@ -95,6 +99,20 @@ export async function exists(id: string): Promise<boolean> {
   } catch (e) {
     if (/HTTP 404/.test((e as Error).message)) return false;
     throw e;
+  }
+}
+
+export async function openedBy(call: Opening): Promise<string[]> {
+  if (!existsSync(call.dir)) return [];
+  try {
+    if (call.stack) {
+      const stack = await ghIn(call.dir, "stack", "view", "--json");
+      return (stack.branches ?? []).flatMap((b: Record<string, any>) => (b.pr?.state === "OPEN" && typeof b.pr.url === "string" ? [b.pr.url] : []));
+    }
+    const pr = await ghIn(call.dir, "pr", "view", ...(call.head ? [call.head] : []), ...(call.repo ? ["-R", call.repo] : []), "--json", "url,state,createdAt");
+    return pr.state === "OPEN" && seconds(pr.createdAt) >= call.from - 60 ? [pr.url] : [];
+  } catch {
+    return [];
   }
 }
 

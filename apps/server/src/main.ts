@@ -15,6 +15,7 @@ import * as jira from "./jira.ts";
 import * as store from "./issues.ts";
 import * as models from "./models.ts";
 import * as notices from "./notices.ts";
+import * as opened from "./opened.ts";
 import * as pins from "./pins.ts";
 import * as pool from "./pool.ts";
 import * as stacks from "./stacks.ts";
@@ -47,6 +48,7 @@ await sync.start();
 teammates.start();
 chats.watchTitles();
 changes.start();
+opened.start();
 await wakes.start(); // a followed thread's new messages wake its chat, each minute, on a test desk's made-up ones too
 if (!TEST) idle.start();
 silence.start();
