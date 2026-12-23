@@ -122,7 +122,7 @@ let gPressed = 0, oPressed = 0;
 function onKeyDown(e: KeyboardEvent) {
   if (e.key === "Escape" && viewerOpen()) { closeViewer(); return; }
   // ← and →, or vim's h and l, walk the viewer's pictures.
-  const by = ({ ArrowLeft: -1, ArrowRight: 1, h: -1, l: 1 } as Record<string, number>)[e.key];
+  const by = ({ ArrowLeft: -1, ArrowRight: 1, h: -1, l: 1, k: -1, j: 1 } as Record<string, number>)[e.key];
   if (by && viewerOpen() && !e.ctrlKey && !e.metaKey && !e.altKey) { stepViewer(by); e.preventDefault(); return; }
   if (menus.current || search.open || viewerOpen() || ui.editing || ui.creator) return;
   // Ctrl+/ works from a text box too, and Esc closes the shortcuts from their own search box.

@@ -75,7 +75,9 @@ function open(pictures: Element[], picture: Element) {
   const close = viewer.querySelector(".viewer-close") as HTMLButtonElement;
   close.addEventListener("pointerdown", (e) => e.stopPropagation());
   close.addEventListener("click", () => closeViewer());
+  viewer.tabIndex = -1;
   document.body.append(viewer);
+  viewer.focus();
   history.pushState({ ...history.state, viewer: true }, "");
   let scale = 1, x = 0, y = 0, drag: { sx: number; sy: number } | null = null;
   let source: Element, copyOf: SVGSVGElement & HTMLImageElement;
@@ -156,7 +158,7 @@ export function closeViewer(byBack = false) {
 }
 
 const vs = stylex.create({
-  viewer: { position: "fixed", inset: 0, zIndex: 30, backgroundColor: color["--bg-app"], overflow: "hidden", cursor: "grab" },
+  viewer: { position: "fixed", inset: 0, zIndex: 30, backgroundColor: color["--bg-app"], overflow: "hidden", cursor: "grab", outline: "none" },
   dragging: { cursor: "grabbing" },
   stage: { position: "absolute", left: 0, top: 0, transformOrigin: "0 0" },
   drawing: { display: "block", maxHeight: "none" },
