@@ -1,6 +1,6 @@
 # desk's UI
 
-desk's look lives in its code. From 3 to 13 Dec 2026 it was designed in Penpot and the CSS copied it; on 13 Dec the user moved design back into the code: "let's abandon penpot and drawing mockups and screens in code instead". A UI change is mocked up in desk's own code on a test desk before it is built, as the `ui-mockup` skill says, which also holds the rules every app's UI obeys. `linear-ui` says how Linear looks, `desk-ui` what desk does with it, and `theme-design` measures a new colour. The Penpot boards drawn before then (project desk, file `Design system`) are history; where one differs from the code, the code wins.
+desk's look lives in its code. From 3 to 13 Dec 2026 it was designed in Penpot and the CSS copied it; on 13 Dec the user moved design back into the code: "let's abandon penpot and drawing mockups and screens in code instead". A UI change is mocked up in desk's own code on a test desk before it is built, as the `ui-mockup` skill says, which also holds the rules every app's UI obeys. desk copies Linear, "whatever linear does, clone exactly" (the user, 15 Oct), so read how a piece looks and behaves on linear.app itself, never from memory; what desk does otherwise on purpose is in its code and under Turned down below. `theme-design` measures a new colour. The Penpot boards drawn before then (project desk, file `Design system`) are history; where one differs from the code, the code wins.
 
 desk uses StyleX for both (13 Dec: "we need base token, assets and everything within the codebase", "about desk, uses stylex", the user): its tokens are StyleX vars and its components StyleX components, and the global stylesheets written before it only shrink.
 
@@ -67,8 +67,33 @@ desk uses StyleX for both (13 Dec: "we need base token, assets and everything wi
   When no role fits, add one: in `ui/tokens.stylex.ts` with Linear's dark value as its default, then in both of `tokens.css`'s blocks and in every theme's blocks in `desk.css`, `jetbrains.css` and `noel.css` that carry their own, with a row here, in the same change. A new component reads roles; it adds a component token only for a value Linear measured, with its default role. Slack's and Jira's brand colours stay fixed in every theme.
 - Two text sizes on purpose: app views and documents are compact, and the top bar's Read mode (`html.read-mode`) switches documents to the reading rules. The sizes are in `desk.css`.
 
+## Turned down
+
+What the user saw or was offered and did not want, which the code cannot show. Don't build or propose one of these again unless they ask. Add a line only when they turn something down: what never to do, and why. What a screen does now is read in its code.
+
+- No todo list or Todos page: a todo is an issue labelled `kind:todo`. "building the to-do app is kind of useless" (20 Dec).
+- No page, board or front door for the agents' running work: the Inbox, Sessions in the window's bar and a lead chat's strip show it. "why do we need a new page again" (13 Dec).
+- No teams, projects or Workspace section in the sidebar, whose place an issue's labels took, and no Automations tab.
+- No mode or other choice to make before a chat's first message: "the less knobs user has to toggle the better" (20 Dec, on a Code and Chat switch).
+- No panel or card over the composer for tasks, teammates or background work: they took "even half of the screen" (8 Dec). They are the strip's parts, each opening on a click.
+- No issue, plan or changes in a panel beside a chat or a sheet over it: each is a tab of the chat. "all could be on a single screen" (28 Oct).
+- Nothing added to a chat's head without taking something out: it "looks kinda tight" (28 Oct). What holds for the whole account goes in the window's bar.
+- No colour on a gauge or a number, save the warning and error tones of an item in the window's bar: "coloring is bad. usually we should use black and white" (1 Nov). No tick on the context ring and no list under the Context card's bar (14 Dec).
+- No second, plainer drawing for a chat with no issue: "bare" is about what the session runs on (25 Nov).
+- No voice screen: voice is dictation into the composer, which the user can edit before it goes (13 Dec).
+- No separate menus for the model and the effort, and no grid of the two: one panel, a list and a slider (11 Dec).
+- No Changes view that opens on one commit or step: "it breaks the whole picture view" (15 Dec). Its files are a tree, never a flat list.
+- No box, mark or one-line summary for a thought: it reads as a reply does. "box looks kinda ugly" (5 Dec).
+- No dialog, floating window or boxed form for sudo: a block of terminal over the composer (21 and 22 Dec).
+- No large blue Open chat or Start on an issue, "a bit more lowkey" (22 Dec), and no "7 / 187" walker (28 Oct).
+- No grid of cards on Extensions, and no program's status on its rows, which its item in the window's bar shows (29 Nov).
+
 ## Checking
 
 A change that moves desk's look from the stylesheets into StyleX draws the same, and `pnpm --filter web diff:style` shows it: it draws each scene in `scripts/style-diff-scenes.ts` with two builds on one desk's data, the base and the change, in every palette and mode at desk's and the phone's width, and lists each element whose computed style differs. Run it against a desk of your own (a test desk, or one by hand as CLAUDE.md says) with `--server`, and a build of main, `vite build --outDir`, as `--base`; add a scene for each state the change draws (a menu open, a row hovered). A difference it lists is a bug, or one the commit says it means.
 
 Screenshot a UI change on a test desk at 1436x862, light and dark, in Linear's theme and the user's (Paper, oneui), before calling it done. A token change is checked by building the CSS before and after and comparing every custom property's computed value in a browser, for each palette and mode: the colours drawn must match unless the change meant them to differ. That is how the move of oneui's colours into `tokens.css` was checked on 3 Dec (2,520 comparisons, none differing in the colour drawn), and the move of every token into `ui/tokens.stylex.ts` on 13 Dec (5,232, none differing): serve each build's CSS on a bare page and read `getComputedStyle(document.documentElement)` for every name the stylesheets set, with `data-palette` and `data-theme` set to each palette and mode.
+
+Check a phone change at 412x891, the user's Galaxy A56, with `isMobile` and `hasTouch` on, and again at 412x540, the room its keyboard leaves. Use `tap()` while the composer has the focus, since a mouse click does not show the layout moving under the finger, and look at the composer's foot on a working chat, where one more chip pushes Send off the edge.
+
+In the agents' Chrome, `localStorage.theme` and `localStorage.palette` beat an emulated colour scheme: set them, reload, and take them out after. It reports `hover: none`, so it shows what a phone always shows until that `@media` rule is deleted in the page.
