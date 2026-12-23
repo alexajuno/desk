@@ -107,11 +107,20 @@ export function pressMic(held: boolean) {
 // New session: an agent chat, in the middle. Its page is the harness's (harness/SessionPage.tsx).
 // A draft waits typed in its composer.
 export async function newSession(draft = "") {
+  const id = await makeSession(draft);
+  if (id) go(`/sessions/${id}`);
+}
+
+export async function makeSession(draft: string): Promise<string | null> {
   const res = await postJson("/sessions/new");
-  if (!res.ok) return toast(await reason(res));
+  if (!res.ok) {
+    toast(await reason(res));
+    return null;
+  }
   const { id } = await res.json();
   if (draft && !drafts()[id]) keepDraft(id, draft);
-  openSession(id);
+  runInAction(() => wantsFocus.set({ id, type: false }));
+  return id;
 }
 
 // The issue page of the chat in the middle, as its conversation last fetched it, which the bar on top of the composer

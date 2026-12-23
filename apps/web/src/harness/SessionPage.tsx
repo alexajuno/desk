@@ -3,13 +3,14 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
-import { Navigate, useParams } from "react-router";
-import { ChatView } from "../sessions/Dock";
+import { type LoaderFunctionArgs, replace, useParams } from "react-router";
+import { ChatView, makeSession } from "../sessions/Dock";
 import { useHarness } from "../sessions/live";
 import { sx } from "../ui/sx";
 
-export function NewSession() {
-  return <Navigate to={`/sessions/${crypto.randomUUID()}`} replace />;
+export async function toNewSession({ request }: LoaderFunctionArgs) {
+  const id = await makeSession(new URL(request.url).searchParams.get("say") ?? "");
+  return replace(id ? `/sessions/${id}` : "/inbox");
 }
 
 export function SessionPage() {
