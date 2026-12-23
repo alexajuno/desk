@@ -1,21 +1,12 @@
 {
   "name": "keeper",
   "displayName": "Keeper",
-  "description": "Shows where your hours and money went, and puts each decision in your Inbox with its answers",
-  "version": "2.0.0",
+  "description": "Shows what you can still spend this week, and puts each decision in your Inbox with its answers",
+  "version": "3.0.0",
   "type": "module",
   "icon": "icon.svg",
   "main": "./extension.ts",
   "contributes": {
-    "viewsContainers": {
-      "activitybar": [
-        {
-          "id": "keeper",
-          "title": "Keeper",
-          "icon": "icon.svg"
-        }
-      ]
-    },
     "configuration": {
       "title": "Keeper",
       "properties": {

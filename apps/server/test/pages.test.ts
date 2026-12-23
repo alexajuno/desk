@@ -27,7 +27,7 @@ const program = createServer((req, res) => {
       return void res.end(JSON.stringify({ id, said }));
     }
     res.end(JSON.stringify(path === "/api/keeper/week" ? { left: 800, allowance: 1000, until: "2026-12-27", food: 300, free: 500 }
-      : path === "/api/keeper/decision" ? { decision, next: "Tonight." } : { today: "2026-12-17" }));
+      : { decision, next: "Tonight." }));
   });
 });
 await new Promise<void>((done) => program.listen(0, "127.0.0.1", done));
@@ -66,22 +66,28 @@ const again = async () => {
   await extensions.turn("keeper", true);
 };
 
-test("the page comes once its program has answered, and goes with its extension", async () => {
+test("what the app asks an extension comes once its program has answered, and goes with the extension", async () => {
   await until(() => extensions.drawn().pages.length);
   assert.deepEqual(extensions.drawn().pages, [{ id: "keeper", title: "Keeper" }]);
   assert.equal(extensions.drawn().bar[0].text, "Week $(ring-50) 1k");
   await extensions.turn("keeper", false);
   assert.deepEqual(extensions.drawn().pages, []);
-  assert.throws(() => ask("GET", "now"), /No running extension has the page keeper/);
+  assert.throws(() => ask("GET", "decision"), /No running extension has the page keeper/);
   await extensions.turn("keeper", true);
   assert.deepEqual(extensions.drawn().pages, [{ id: "keeper", title: "Keeper" }]);
 });
 
 test("a request goes to the program as it was asked, and its refusal comes back as desk says one", async () => {
   asked.length = 0;
-  assert.deepEqual(await ask("GET", "now", undefined, "at=2026-12-22"), { status: 200, body: { today: "2026-12-17" } });
-  assert.ok(asked.includes("GET /api/keeper/now?at=2026-12-22"));
+  assert.deepEqual(await ask("GET", "decision", undefined, "at=2026-12-22"), { status: 200, body: { decision: null, next: "Tonight." } });
+  assert.ok(asked.includes("GET /api/keeper/decision?at=2026-12-22"));
   assert.deepEqual(await ask("POST", "answer", { id: 9, said: "accept" }), { status: 400, body: { detail: "no decision 9" } });
+});
+
+test("only a decision and its answer are asked through desk", async () => {
+  asked.length = 0;
+  for (const [method, path] of [["GET", "now"], ["GET", "money"], ["GET", "answer"], ["POST", "event"], ["POST", "decision"]]) assert.equal((await ask(method, path)).status, 404, `${method} ${path}`);
+  assert.deepEqual(asked.filter((line) => !/^GET \/api\/keeper\/(week|decision)$/.test(line)), []);
 });
 
 test("a decision waits unread in the Inbox with an answer on each button, and is read once answered", async () => {
@@ -136,5 +142,5 @@ test("a test desk changes nothing in the user's own program", async () => {
 
 test("a program that is down says so", async () => {
   await extensions.configure("keeper", { "keeper.url": "http://127.0.0.1:9" });
-  assert.deepEqual(await ask("GET", "now"), { status: 503, body: { detail: "keeper is not answering." } });
+  assert.deepEqual(await ask("GET", "decision"), { status: 503, body: { detail: "keeper is not answering." } });
 });

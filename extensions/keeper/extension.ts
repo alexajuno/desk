@@ -2,6 +2,7 @@ import * as desk from "desk";
 
 const EVERY = 60_000;
 const HERE = "http://127.0.0.1:8768";
+const ASKED = ["GET decision", "POST answer"];
 
 interface Week { left: number | null; allowance: number; until: string | null; food: number; free: number | null }
 type Said = "accept" | "refuse" | null;
@@ -33,6 +34,7 @@ export async function activate(context: desk.ExtensionContext) {
   };
 
   async function answer({ method, path, query, body }: desk.PageRequest): Promise<desk.PageAnswer> {
+    if (!ASKED.includes(`${method} ${path}`)) return { status: 404, body: { detail: "desk asks keeper only for its decision. The rest is in keeper's own app." } };
     if (method !== "GET" && readOnly()) return { status: 403, body: { detail: "A test desk reads your real numbers and changes none. Set keeper.url to a copy's address to try a change." } };
     let res: Response;
     try {

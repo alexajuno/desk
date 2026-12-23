@@ -826,10 +826,9 @@ export async function create(): Promise<FastifyInstance> {
   });
   const askPage = async (req: Req, reply: FastifyReply) => {
     if (req.method !== "GET") mustBeDesk(req);
-    const said = await extensions.askPage(req.params.id, { method: req.method, path: req.params["*"] ?? "", query: new URL(req.url, "http://desk").search.slice(1), body: req.body });
+    const said = await extensions.askPage(req.params.id, { method: req.method, path: req.params["*"], query: new URL(req.url, "http://desk").search.slice(1), body: req.body });
     return reply.code(said.status).send(said.body);
   };
-  app.get("/api/pages/:id", askPage);
   app.get("/api/pages/:id/*", askPage);
   app.post("/api/pages/:id/*", askPage);
   app.get("/api/registry", async (req: Req) => registry.search(req.query.q ?? ""));

@@ -60,7 +60,6 @@ interface Manifest {
     commands?: { command: string; title: string; category?: string }[];
     mcpServerDefinitionProviders?: { id: string; label: string }[];
     customEditors?: customeditors.CustomEditorContribution[];
-    viewsContainers?: { activitybar?: { id: string; title: string; icon?: string }[] };
   };
 }
 
@@ -501,10 +500,8 @@ export function api(owner: string) {
         return customeditors.register(owner, contribution, provider);
       },
       registerPageProvider(id: string, provider: PageProvider) {
-        const container = all.get(owner)?.manifest.contributes?.viewsContainers?.activitybar?.find((c) => c.id === id);
-        if (!container) throw new Error(`${owner} does not contribute the page ${id} in its package.json`);
         if (pages.has(id)) throw new Error(`page '${id}' already has a provider`);
-        pages.set(id, { owner, title: container.title, provider });
+        pages.set(id, { owner, title: all.get(owner)?.manifest.displayName ?? owner, provider });
         barChanged();
         return new Disposable(() => {
           if (pages.get(id)?.provider === provider) pages.delete(id);
