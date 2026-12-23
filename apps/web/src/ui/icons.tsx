@@ -130,6 +130,8 @@ export const GLYPH = {
   commit: glyph(<><circle cx="8" cy="8" r="2.5" /><path d="M1.5 8h4M10.5 8h4" /></>), // a commit, as Linear's Commit filter draws one: a step's
   up: glyph(<path d="M4 10l4-4 4 4" />),
   down: glyph(<path d="M4 6l4 4 4-4" />),
+  left: glyph(<path d="M10 4l-4 4 4 4" />),
+  right: glyph(<path d="M6 4l4 4-4 4" />),
   file: glyph(<><path d="M9 1.75H4.75a1.25 1.25 0 0 0-1.25 1.25v10c0 .69.56 1.25 1.25 1.25h6.5c.69 0 1.25-.56 1.25-1.25V5.25z" /><path d="M9 1.75v3.5h3.5" /></>),
   system: glyph(<><rect x="2" y="3" width="12" height="8.5" rx="1.5" /><path d="M6 14h4M8 11.5V14" /></>),
   light: glyph(<><circle cx="8" cy="8" r="2.75" /><path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M3.6 12.4l1.05-1.05M11.35 4.65l1.05-1.05" /></>),

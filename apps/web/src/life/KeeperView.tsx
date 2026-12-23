@@ -2,31 +2,30 @@ import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect, useState } from "react";
 import { Button } from "../ui/Button";
-import { media } from "../ui/media.stylex";
 import { TextField } from "../ui/TextField";
 import { color, motion, radius, space, type } from "../ui/tokens.stylex";
-import { now, type Block, type Day, type Kind, type Now } from "./now";
+import { DayCalendar } from "./DayCalendar";
+import { NAMES, now, USES, type Now, type Shown, type Use } from "./now";
 import { readBuy } from "./read";
 import { life } from "./store";
+import { arc, fill } from "./uses";
+import { WeekChart } from "./WeekChart";
 import { capital, money, time } from "./words";
-
-const DAY = 1440;
-const START = 6;
-const HOURS = [6, 9, 12, 15, 18, 21, 24, 27];
-const NAMES: Record<Kind, string> = { sleep: "Asleep", work: "Work", own: "Own projects", phone: "Phone" };
-const SHOWN: Kind[] = ["sleep", "work", "own", "phone"];
-const at = (minutes: number) => `${(minutes / DAY) * 100}%`;
-const clock = (minutes: number) => { const m = minutes + START * 60; return `${Math.floor(m / 60) % 24}:${String(m % 60).padStart(2, "0")}`; };
 
 export const KeeperView = observer(function KeeperView() {
   useEffect(() => { void now.load(); void life.load(); }, []);
-  const d = now.data;
-  if (!d) return null;
+  const d = now.data, shown = now.shown;
+  if (!d || !shown || !now.day) return null;
   return (
     <div {...stylex.props(s.view)}>
-      <Say d={d} />
-      <Week d={d} />
-      <AskToBuy wage={d.wage} />
+      <div {...stylex.props(s.main)}>{now.span === "day" ? <DayCalendar day={now.day} /> : <WeekChart days={d.days} />}</div>
+      <div {...stylex.props(s.side)}>
+        <Say d={d} />
+        <Shares shown={shown} />
+        <Budget shown={shown} />
+        <Apps shown={shown} />
+        <AskToBuy wage={d.wage} />
+      </div>
     </div>
   );
 });
@@ -36,63 +35,82 @@ const Say = observer(function Say({ d }: { d: Now }) {
   const title = !decision ? "Nothing to decide now" : said === "accept" ? decision.done : said === "refuse" ? "Staying up" : decision.title;
   const line = !decision ? d.next : said === "accept" ? decision.after : said === "refuse" ? "Noted. It counts in Sunday’s review." : decision.why;
   return (
-    <div {...stylex.props(s.say)} key={said ?? "ask"}>
-      <h1 {...stylex.props(s.title)}>{title}</h1>
-      <p {...stylex.props(s.why)}>{line}</p>
-      {decision && (
-        <div {...stylex.props(s.buttons)}>
-          {said ? <Button type="button" size="lg" onClick={() => now.answer(null)}>Undo</Button> : <>
-            <Button type="button" size="lg" variant="primary" onClick={() => now.answer("accept")}>{decision.accept}</Button>
-            <Button type="button" size="lg" variant="ghost" onClick={() => now.answer("refuse")}>{decision.refuse}</Button>
-          </>}
-        </div>
-      )}
-    </div>
+    <section {...stylex.props(s.card, s.first)}>
+      <div {...stylex.props(s.say)} key={said ?? "ask"}>
+        <h1 {...stylex.props(s.title)}>{title}</h1>
+        <p {...stylex.props(s.why)}>{line}</p>
+        {decision && (
+          <div {...stylex.props(s.buttons)}>
+            {said ? <Button type="button" onClick={() => now.answer(null)}>Undo</Button> : <>
+              <Button type="button" variant="primary" onClick={() => now.answer("accept")}>{decision.accept}</Button>
+              <Button type="button" onClick={() => now.answer("refuse")}>{decision.refuse}</Button>
+            </>}
+          </div>
+        )}
+      </div>
+    </section>
   );
 });
 
-function Week({ d }: { d: Now }) {
-  const late = d.week.reduce((n, day) => n + (day.bed ? Math.max(0, day.bed - d.line) : 0), 0);
+const R = 42;
+const AROUND = 2 * Math.PI * R;
+
+function Shares({ shown }: { shown: Shown }) {
+  const whole = shown.days * 1440;
+  const awake = USES.reduce((n, use) => n + (use === "sleep" ? 0 : shown.total[use]), 0);
+  let from = 0;
   return (
-    <section aria-label="Your last 7 days">
-      <div {...stylex.props(s.week)}>
-        {d.week.map((day) => <DayRow key={day.day} day={day} line={d.line} />)}
-        <span {...stylex.props(s.lineBox)}><span {...stylex.props(s.line)} style={{ left: at(d.line) }} /></span>
-        <span />
-        <div {...stylex.props(s.axis)}>
-          {HOURS.map((h) => <span key={h} {...stylex.props(s.hour)} style={{ left: at((h - START) * 60) }}>{h % 24}</span>)}
-          <span {...stylex.props(s.hour, s.bedtime)} style={{ left: at(d.line) }}>23</span>
-        </div>
-      </div>
+    <section {...stylex.props(s.card, s.shares)}>
+      <span {...stylex.props(s.ring)}>
+        <svg viewBox="0 0 100 100" aria-hidden="true" {...stylex.props(s.svg)}>
+          <circle cx="50" cy="50" r={R} {...stylex.props(s.track)} />
+          {USES.map((use) => {
+            const long = (shown.total[use] / whole) * AROUND, start = from;
+            from += long;
+            return long > 2 && <circle key={use} cx="50" cy="50" r={R} strokeDasharray={`${long - 1.5} ${AROUND}`} strokeDashoffset={-start} {...stylex.props(s.arc, arc[use])} />;
+          })}
+        </svg>
+        <span {...stylex.props(s.centre)}><span {...stylex.props(s.big)}>{time(shown.days > 1 ? Math.round(awake / 60) * 60 : awake)}</span><span {...stylex.props(s.dim)}>on screens</span></span>
+      </span>
       <div {...stylex.props(s.legend)}>
-        {SHOWN.map((k) => (
-          <span key={k} {...stylex.props(s.part)}><span {...stylex.props(s.mark, tone[k])} />{NAMES[k]} <span {...stylex.props(s.sum)}>{d.total[k]} h</span>{d.goal[k] && ` of ${d.goal[k]}`}</span>
+        {USES.map((use) => (
+          <span key={use} {...stylex.props(s.entry)}><span {...stylex.props(s.dot, fill[use])} />{NAMES[use]}<span {...stylex.props(s.amount)}>{time(shown.total[use])}</span></span>
         ))}
-        {late > 0 && <span {...stylex.props(s.part)}><span {...stylex.props(s.mark, tone.late)} />After 23:00 <span {...stylex.props(s.sum)}>{time(late)}</span></span>}
       </div>
     </section>
   );
 }
 
-function split(b: Block, line: number): (Block & { late?: boolean })[] {
-  if (b.kind === "sleep" || b.to <= line) return [b];
-  return b.from >= line ? [{ ...b, late: true }] : [{ ...b, to: line }, { ...b, from: line, late: true }];
-}
-
-function DayRow({ day, line }: { day: Day; line: number }) {
-  const name = new Date(`${day.day}T00:00`).toLocaleDateString("en-GB", { weekday: "short" });
+const Budget = observer(function Budget({ shown }: { shown: Shown }) {
+  const rows = (["labour", "investment", "sleep"] as Use[]).map((use) => ({ use, of: now.budget(use) }));
   return (
-    <>
-      <span {...stylex.props(s.name)}>{name}</span>
-      <div {...stylex.props(s.track)}>
-        {day.blocks.flatMap((b) => split(b, line)).map((b) => (
-          <span key={`${b.from} ${b.kind}`} {...stylex.props(s.block, tone[b.late && day.bed && b.to <= day.bed + 10 ? "late" : b.kind])} style={{ left: at(b.from), width: at(b.to - b.from) }}
-            title={`${NAMES[b.kind]}, ${clock(b.from)} to ${clock(b.to)}`}>
-            {b.kind === "sleep" && b.from > line - 120 && day.slept && <span {...stylex.props(s.slept)}>{time(day.slept)}</span>}
+    <section {...stylex.props(s.card, s.budget)}>
+      {rows.map(({ use, of }) => (
+        <div key={use} {...stylex.props(s.tile)}>
+          <span {...stylex.props(s.dim)}>{NAMES[use]}</span>
+          <span {...stylex.props(s.big)}>{of ? `${Math.round((shown.total[use] / of) * 100)}%` : "Off"}</span>
+          <span {...stylex.props(s.dim)}>{of ? `of ${time(of)}` : "weekend"}</span>
+        </div>
+      ))}
+    </section>
+  );
+});
+
+function Apps({ shown }: { shown: Shown }) {
+  const top = shown.apps.slice(0, 7), most = top[0]?.minutes ?? 1;
+  return (
+    <section {...stylex.props(s.card)}>
+      <h2 {...stylex.props(s.head)}>Apps and sites</h2>
+      <div {...stylex.props(s.apps)}>
+        {top.map((a) => (
+          <span key={`${a.name} ${a.kind} ${a.device}`} {...stylex.props(s.app)} title={`${NAMES[a.kind]}, on the ${a.device}`}>
+            <span {...stylex.props(s.appName)}>{a.name}</span>
+            <span {...stylex.props(s.bar)}><span {...stylex.props(s.barOn, fill[a.kind])} style={{ width: `${(a.minutes / most) * 100}%` }} /></span>
+            <span {...stylex.props(s.amount)}>{time(a.minutes)}</span>
           </span>
         ))}
       </div>
-    </>
+    </section>
   );
 }
 
@@ -105,8 +123,8 @@ const AskToBuy = observer(function AskToBuy({ wage }: { wage: number }) {
       <TextField aria-label="Can I buy it?" placeholder="Can I buy… a keyboard for 2.3M" value={typed} onChange={(e) => setTyped(e.target.value)} xstyle={s.field} />
       {v && price && life.data && (
         <div {...stylex.props(s.verdict)}>
-          <span {...stylex.props(s.short)}>{life.short(v)}</span>
-          <span>{capital(what || "it")} costs {Math.round(price / wage)} hours of work, at {money(wage)} an hour. {v.why}</span>
+          <span {...stylex.props(s.title)}>{life.short(v)}</span>
+          <span>{capital(what || "it")} costs {Math.round(price / wage)} hours of labour, at {money(wage)} an hour. {v.why}</span>
         </div>
       )}
     </div>
@@ -114,40 +132,42 @@ const AskToBuy = observer(function AskToBuy({ wage }: { wage: number }) {
 });
 
 const enter = stylex.keyframes({ from: { opacity: 0, transform: "translateY(4px)" }, to: { opacity: 1, transform: "none" } });
-
-const tone = stylex.create({
-  sleep: { backgroundColor: color["--bg-active"] },
-  work: { backgroundColor: color["--text-2"] },
-  own: { backgroundColor: color["--text-3"] },
-  phone: { backgroundColor: color["--text-5"] },
-  late: { backgroundColor: color["--accent"] },
-});
+const narrow = "@container (max-width: 899px)";
 
 const s = stylex.create({
   view: {
-    display: "flex", flexDirection: "column", gap: { default: 48, [media.phone]: 32 }, boxSizing: "border-box", width: 920, maxWidth: { default: "calc(100% - 64px)", [media.phone]: "calc(100% - 32px)" },
-    marginInline: "auto", paddingTop: { default: 72, [media.phone]: 24 }, paddingBottom: 64, fontFamily: type["--font"], fontVariantNumeric: "tabular-nums",
+    display: "grid", gridTemplateColumns: { default: "minmax(0, 1fr) 360px", [narrow]: "minmax(0, 1fr)" }, gap: space["--space-12"], boxSizing: "border-box", minHeight: "100%",
+    maxWidth: 1360, marginInline: "auto", padding: space["--space-12"], paddingBottom: { default: space["--space-12"], [narrow]: 96 }, fontFamily: type["--font"], fontVariantNumeric: "tabular-nums",
   },
+  main: { display: "grid", minWidth: 0, order: { default: 0, [narrow]: 1 } },
+  side: { display: { default: "flex", [narrow]: "contents" }, flexDirection: "column", gap: space["--space-12"], minWidth: 0 },
+  card: { boxSizing: "border-box", padding: space["--space-16"], borderWidth: 1, borderStyle: "solid", borderColor: color["--border-1"], borderRadius: radius["--radius-card"], backgroundColor: color["--bg-card"], order: { default: 0, [narrow]: 2 } },
+  first: { order: 0 },
   say: { animationName: enter, animationDuration: motion["--duration-move"], animationTimingFunction: motion["--ease-glide"] },
-  title: { margin: 0, fontFamily: type["--font-title"], fontSize: type["--font-size-2xl"], fontWeight: type["--weight-semibold"], lineHeight: 1.3, color: color["--text-1"] },
-  why: { maxWidth: 620, marginBlock: space["--space-8"], marginInline: 0, fontSize: type["--font-size-lg"], fontWeight: type["--weight-regular"], lineHeight: 1.55, color: color["--text-2"] },
-  buttons: { display: "flex", gap: space["--space-8"], marginTop: space["--space-16"] },
-  week: { position: "relative", display: "grid", gridTemplateColumns: "36px minmax(0, 1fr)", alignItems: "center", rowGap: space["--space-6"] },
-  name: { fontSize: type["--font-size-xs"], color: color["--text-3"] },
-  track: { position: "relative", height: { default: 28, [media.phone]: 24 }, borderRadius: radius["--radius-control"], overflow: "hidden", backgroundColor: color["--bg-raised"] },
-  block: { position: "absolute", top: 0, bottom: 0, display: "flex", alignItems: "center", overflow: "hidden" },
-  slept: { paddingLeft: space["--space-8"], fontSize: type["--font-size-xs"], color: color["--text-2"], whiteSpace: "nowrap" },
-  lineBox: { position: "absolute", top: 0, bottom: 20, left: 36, right: 0, pointerEvents: "none" },
-  line: { position: "absolute", top: -4, bottom: 0, width: 1, backgroundColor: color["--accent"] },
-  axis: { position: "relative", height: 14 },
-  hour: { position: "absolute", transform: "translateX(-50%)", fontSize: type["--font-size-xs"], lineHeight: "14px", color: color["--text-4"] },
-  bedtime: { color: color["--accent-text"] },
-  legend: { display: "flex", flexWrap: "wrap", columnGap: space["--space-24"], rowGap: space["--space-6"], marginTop: space["--space-16"], paddingLeft: { default: 36, [media.phone]: 0 }, fontSize: type["--font-size-sm"], color: color["--text-3"] },
-  part: { display: "inline-flex", alignItems: "center", gap: space["--space-6"], whiteSpace: "nowrap" },
-  mark: { width: 10, height: 10, borderRadius: radius["--radius-mark"] },
-  sum: { color: color["--text-1"] },
-  ask: { display: "flex", flexDirection: "column", gap: space["--space-12"], paddingLeft: { default: 36, [media.phone]: 0 } },
-  field: { height: 40, fontSize: type["--font-size-md"] },
-  verdict: { display: "flex", flexDirection: "column", gap: space["--space-4"], fontSize: type["--font-size-md"], lineHeight: 1.5, color: color["--text-2"] },
-  short: { fontSize: type["--font-size-lg"], fontWeight: type["--weight-semibold"], color: color["--text-1"] },
+  title: { margin: 0, fontFamily: type["--font-title"], fontSize: type["--font-size-xl"], fontWeight: type["--weight-semibold"], lineHeight: 1.35, color: color["--text-1"] },
+  why: { marginTop: space["--space-6"], marginBottom: 0, marginInline: 0, fontSize: type["--font-size-md"], fontWeight: type["--weight-regular"], lineHeight: 1.5, color: color["--text-2"] },
+  buttons: { display: "flex", gap: space["--space-8"], marginTop: space["--space-12"] },
+  shares: { display: "flex", alignItems: "center", gap: space["--space-24"] },
+  ring: { position: "relative", flex: "none", width: 124, height: 124 },
+  svg: { display: "block", width: "100%", height: "100%", transform: "rotate(-90deg)" },
+  track: { fill: "none", stroke: color["--bg-active"], strokeWidth: 12 },
+  arc: { fill: "none", strokeWidth: 12 },
+  centre: { position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" },
+  big: { fontSize: type["--font-size-xl"], fontWeight: type["--weight-semibold"], lineHeight: 1.3, color: color["--text-1"], whiteSpace: "nowrap" },
+  dim: { fontSize: type["--font-size-xs"], color: color["--text-3"], whiteSpace: "nowrap" },
+  legend: { flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: space["--space-8"] },
+  entry: { display: "flex", alignItems: "center", gap: space["--space-8"], fontSize: type["--font-size-sm"], lineHeight: "16px", color: color["--text-2"] },
+  dot: { flex: "none", width: 10, height: 10, borderRadius: radius["--radius-mark"] },
+  amount: { marginLeft: "auto", color: color["--text-1"], whiteSpace: "nowrap", textAlign: "right" },
+  budget: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: space["--space-12"] },
+  tile: { display: "flex", flexDirection: "column", gap: space["--space-2"], minWidth: 0 },
+  head: { marginTop: 0, marginInline: 0, marginBottom: space["--space-12"], fontSize: type["--font-size-sm"], fontWeight: type["--weight-medium"], lineHeight: "16px", color: color["--text-3"] },
+  apps: { display: "flex", flexDirection: "column", gap: space["--space-8"] },
+  app: { display: "grid", gridTemplateColumns: "104px minmax(0, 1fr) 56px", alignItems: "center", gap: space["--space-10"], fontSize: type["--font-size-sm"], lineHeight: "16px" },
+  appName: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: color["--text-2"] },
+  bar: { height: 6, borderRadius: radius["--radius-pill"], backgroundColor: color["--bg-active"], overflow: "hidden" },
+  barOn: { display: "block", height: "100%", borderRadius: radius["--radius-pill"] },
+  ask: { display: "flex", flexDirection: "column", gap: space["--space-10"], order: { default: 0, [narrow]: 3 } },
+  field: { width: "100%", height: 40, boxSizing: "border-box", fontSize: type["--font-size-md"] },
+  verdict: { display: "flex", flexDirection: "column", gap: space["--space-4"], paddingInline: space["--space-4"], fontSize: type["--font-size-md"], lineHeight: 1.5, color: color["--text-2"] },
 });
