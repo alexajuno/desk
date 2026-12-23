@@ -459,8 +459,7 @@ button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:h
 .field-chip .glyph { color: var(--text-3); }
 .field-chip span { overflow: hidden; text-overflow: ellipsis; }
 
-.chip-values svg { flex: none; width: 14px; height: 14px; }
-.chip-values svg + span { margin-left: 2px; }
+[data-ui=filter-chip]:nth-of-type(2) svg { flex: none; width: 14px; height: 14px; }
 
 .select-bar button svg { width: 14px; height: 14px; }
 

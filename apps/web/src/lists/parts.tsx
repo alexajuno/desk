@@ -5,7 +5,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { BarButton, Segment, SelectButton, Switch, ViewButton, ViewDot } from "luic";
+import { BarButton, FilterChip, Segment, SelectButton, Switch, ViewButton, ViewDot } from "luic";
 import { fold, type Priority, type State, type TreeRow } from "../lib/desk";
 import { Tree } from "../issues/Tree";
 import { GLYPH, PLUS, PrioIcon, StateIcon, SELECT_CARET } from "../ui/icons";
@@ -20,7 +20,6 @@ import { Page } from "../ui/Page";
 import { GroupHead } from "../ui/Row";
 import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
 import { sx } from "../ui/sx";
-import { FilterChip } from "../ui/FilterChip";
 
 const d = stylex.create({
   panel: {
@@ -136,6 +135,8 @@ export function iconOf(key: string | null | undefined, menu = false): ReactNode 
   return menu ? GLYPH[v as keyof typeof GLYPH] ?? null : <ListGlyph name={v} />;
 }
 
+export const hasGap = (key: string | null | undefined) => Boolean(key) && !/^(chat-|glyph-label$)/.test(key!);
+
 export const CROSS = <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M2.97 2.97a.75.75 0 0 1 1.06 0L8 6.94l3.97-3.97a.75.75 0 1 1 1.06 1.06L9.06 8l3.97 3.97a.75.75 0 1 1-1.06 1.06L8 9.06l-3.97 3.97a.75.75 0 0 1-1.06-1.06L6.94 8 2.97 4.03a.75.75 0 0 1 0-1.06z" /></svg>;
 
 type Where = Pick<MenuOptions, "anchor" | "x" | "y">;
@@ -204,7 +205,7 @@ export function FilterBar({ list, boxed = false }: { list: Pick<ListData, "chips
         const n = c.values.length, icons = [...new Set(c.values.map((x) => x[2]))].slice(0, 3);
         const plural = ({ status: "statuses", priority: "priorities", from: "senders" } as Record<string, string>)[c.name] ?? `${c.name}s`;
         return (
-          <FilterChip key={c.name} data-name={c.name} label={c.label}
+          <FilterChip key={c.name} data-name={c.name} label={c.label} iconGap={hasGap(icons.at(-1))}
             op={c.not ? "is not" : n > 1 ? "is either of" : "is"} opTitle={c.not ? "Change to is" : "Change to is not"}
             onOp={() => setFilter(c.name, { not: !c.not, values: c.values.map((x) => x[0]) })}
             icons={icons.map((icon) => <Fragment key={icon}>{iconOf(icon)}</Fragment>)}

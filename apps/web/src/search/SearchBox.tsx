@@ -15,12 +15,12 @@ import { action, makeObservable, observable } from "mobx";
 import { observer } from "mobx-react-lite";
 import { cloneElement, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { FilterChip } from "luic";
 import { go } from "../app/nav";
 import type { IssueRow } from "../lib/desk";
 import { keyOf } from "../lib/keys";
 import { iconOf } from "../lists/parts";
 import { CommandInput } from "../ui/CommandInput";
-import { FilterChip } from "../ui/FilterChip";
 import { openSession } from "../sessions/Dock";
 import { pickSetting } from "../settings/choices";
 import { issues } from "../store/issues";
@@ -146,6 +146,7 @@ function chipWords(f: Filter, named: Field[]) {
     op: !f.not ? said : op ? `not ${said}` : "is not",
     values: f.values.map((v) => value(v)?.label ?? v.slice(op.length)).join(" or "),
     icon: f.values.length < 3 ? iconOf(value(f.values[0])?.icon, true) : null,
+    gap: !value(f.values[0])?.icon?.startsWith("chat-"),
   };
 }
 
@@ -550,7 +551,7 @@ const SearchView = observer(function SearchView() {
       <FilterChip key={`${i}/${textOf(f)}`} search foreign={foreign} title={foreign ? `${kindName} have no ${f.key}: searched as words` : undefined}
         label={f.key} op={said.op} opTitle={f.not ? "Change to is" : "Change to is not"}
         onOp={() => setChips((now) => now.map((x, j) => (j === i ? { ...x, not: !x.not } : x)))}
-        icons={said.icon} values={said.values} valuesTitle="Edit as text" onValues={() => unchip(i)}
+        icons={said.icon} iconGap={said.gap} values={said.values} valuesTitle="Edit as text" onValues={() => unchip(i)}
         onRemove={() => setChips((now) => now.filter((_, j) => j !== i))} />
     );
   };
