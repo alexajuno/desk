@@ -130,8 +130,6 @@ export const GLYPH = {
   commit: glyph(<><circle cx="8" cy="8" r="2.5" /><path d="M1.5 8h4M10.5 8h4" /></>), // a commit, as Linear's Commit filter draws one: a step's
   up: glyph(<path d="M4 10l4-4 4 4" />),
   down: glyph(<path d="M4 6l4 4 4-4" />),
-  left: glyph(<path d="M10 4l-4 4 4 4" />),
-  right: glyph(<path d="M6 4l4 4-4 4" />),
   file: glyph(<><path d="M9 1.75H4.75a1.25 1.25 0 0 0-1.25 1.25v10c0 .69.56 1.25 1.25 1.25h6.5c.69 0 1.25-.56 1.25-1.25V5.25z" /><path d="M9 1.75v3.5h3.5" /></>),
   system: glyph(<><rect x="2" y="3" width="12" height="8.5" rx="1.5" /><path d="M6 14h4M8 11.5V14" /></>),
   light: glyph(<><circle cx="8" cy="8" r="2.75" /><path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M3.6 12.4l1.05-1.05M11.35 4.65l1.05-1.05" /></>),
@@ -223,12 +221,10 @@ export const RailIcon = observer(function RailIcon({ which, className }: { which
   const icon = (extras.icons === "noel" ? NOEL_RAIL : DESK_RAIL)[which] as ReactElement<{ className?: string }>;
   return className ? cloneElement(icon, { className }) : icon;
 });
-const DESK_KEEPER = <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3.75 1.75h8.5M3.75 14.25h8.5M4.9 1.75v2.1c0 .9.4 1.6 1.1 2.2L8 8l2-1.95c.7-.6 1.1-1.3 1.1-2.2v-2.1M4.9 14.25v-2.1c0-.9.4-1.6 1.1-2.2L8 8l2 1.95c.7.6 1.1 1.3 1.1 2.2v2.1" /></svg>;
-const DESK_RAIL = { inbox: DESK_INBOX, issues: DESK_ISSUES, chats: DESK_CHATS, keeper: DESK_KEEPER, extensions: DESK_EXTENSIONS };
+const DESK_RAIL = { inbox: DESK_INBOX, issues: DESK_ISSUES, chats: DESK_CHATS, extensions: DESK_EXTENSIONS };
 export const INBOX_ICON = <RailIcon which="inbox" />;
 export const ISSUES_ICON = <RailIcon which="issues" />;
 export const CHATS_ICON = <RailIcon which="chats" />;
-export const KEEPER_ICON = <RailIcon which="keeper" />;
 export const EXTENSIONS_ICON = <RailIcon which="extensions" />;
 
 export const BELL = <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path fillRule="evenodd" clipRule="evenodd" d="M8 1C10.347 1.00026 12.25 2.90296 12.25 5.25V5.92969C12.25 6.76016 12.5519 7.56241 13.0986 8.1875L13.499 8.64551C13.822 9.01469 14.001 9.48899 14.001 9.97949V11.6162C14.0009 12.2422 13.4922 12.7497 12.8662 12.75H10.7021C10.4668 14.0298 9.34788 15 8 15C6.65212 15 5.53316 14.0298 5.29785 12.75H3.13477C2.50865 12.7499 2.00014 12.2423 2 11.6162V9.97949C2 9.48895 2.17898 9.01472 2.50195 8.64551L2.90234 8.18848C3.44909 7.56333 3.75098 6.7602 3.75098 5.92969V5.25C3.75098 2.90295 5.65302 1.00026 8 1ZM6.85547 12.75C7.04848 13.1912 7.48763 13.5 8 13.5C8.51237 13.5 8.95152 13.1912 9.14453 12.75H6.85547ZM8 2.5C6.48144 2.50026 5.25098 3.73138 5.25098 5.25V5.92969C5.25098 7.12346 4.81717 8.27722 4.03125 9.17578L3.63086 9.63281C3.54706 9.72861 3.50098 9.85222 3.50098 9.97949V11.25H12.501V9.97949C12.501 9.85232 12.4538 9.72856 12.3701 9.63281L11.9697 9.17578C11.1836 8.27722 10.75 7.12362 10.75 5.92969V5.25C10.75 3.73138 9.51855 2.50026 8 2.5Z" /></svg>;

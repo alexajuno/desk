@@ -5,7 +5,6 @@ import { observer } from "mobx-react-lite";
 import type { CSSProperties, ReactNode } from "react";
 import { useLocation } from "react-router";
 import { Go } from "../app/nav";
-import { keeper } from "../keeper/store";
 import { extras } from "./theme";
 import { issues } from "../store/issues";
 import { RailIcon } from "../ui/icons";
@@ -24,12 +23,12 @@ export const Tabs = observer(function Tabs() {
       </Tab>
       <Tab here={at("/issues")} to="/issues" icon="issues">Issues</Tab>
       <Tab here={at("/chats", "/sessions")} to="/chats" icon="chats">Chats</Tab>
-      {keeper.on ? <Tab here={at("/keeper")} to="/keeper" icon="keeper">Keeper</Tab> : <Tab here={at("/extensions")} to="/extensions" icon="extensions">Extensions</Tab>}
+      <Tab here={at("/extensions")} to="/extensions" icon="extensions">Extensions</Tab>
     </nav>
   );
 });
 
-const Tab = observer(function Tab({ here, to, icon, children }: { here: boolean; to: string; icon: "inbox" | "issues" | "chats" | "keeper" | "extensions"; children: ReactNode }) {
+const Tab = observer(function Tab({ here, to, icon, children }: { here: boolean; to: string; icon: "inbox" | "issues" | "chats" | "extensions"; children: ReactNode }) {
   return (
     <Go {...stylex.props(s.tab, here && s.here)} to={to}>
       <RailIcon which={icon} className={stylex.props(s.icon, extras.decor === "noel" && s.iconNoel).className} />{children}

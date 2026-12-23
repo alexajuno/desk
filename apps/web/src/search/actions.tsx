@@ -15,7 +15,7 @@ import { issues } from "../store/issues";
 import { ui } from "../store/ui";
 import { datePicker } from "../ui/datepicker";
 import { openSearch } from "./SearchBox";
-import { CHATS_ICON, KEEPER_ICON, EXTENSIONS_ICON, fieldIcon, GLYPH, INBOX_ICON, ISSUES_ICON } from "../ui/icons";
+import { CHATS_ICON, EXTENSIONS_ICON, fieldIcon, GLYPH, INBOX_ICON, ISSUES_ICON } from "../ui/icons";
 import { openIssue } from "../frame/open";
 import { openSessions } from "../frame/sessionList";
 import { scoreWords } from "./fuzzy";
@@ -98,17 +98,12 @@ export function appActions(): Action[] {
     { id: "go-issues", icon: ISSUES_ICON, label: "Go to issues", hint: "G then E", ...goTo("Issues"), run: () => go("/issues") },
     { id: "go-chats", icon: CHATS_ICON, label: "Go to chats", hint: "G then C", ...goTo("Chats"), run: () => go("/chats") },
     { id: "go-sessions", icon: CHATS_ICON, label: "Open sessions", also: "working replied waiting attention", hint: "G then S", ...goTo("Sessions"), run: () => openSessions(document.querySelector<HTMLElement>(".sessions-open")) },
-    ...(keeper.on ? [{ id: "go-keeper", icon: KEEPER_ICON, label: "Go to keeper", also: "life time hours week", hint: "G then K", ...goTo("Keeper"), run: () => go("/keeper") }] : []),
     { id: "go-extensions", icon: EXTENSIONS_ICON, label: "Go to extensions", also: "pool seat", hint: "G then X", ...goTo("Extensions"), run: () => go("/extensions") },
     { id: "open-issue", icon: GLYPH.circle, label: "Open issue…", also: "find jump", hint: "O then I", ...goTo("Open issue…"), run: openIssue },
     { id: "settings", icon: GLYPH.sliders, label: "Open settings", also: "preferences config", hint: "Ctrl ,", ...goTo("Settings"), run: () => go("/settings") },
     { id: "go-design", icon: GLYPH.sliders, label: "Go to design", also: "tokens components icons colours design system", ...goTo("Design"), run: () => go("/design") },
     { id: "keys", icon: GLYPH.keys, label: "Keyboard shortcuts", also: "keys hotkeys keybindings help", hint: "Ctrl /", ...goTo("Keyboard shortcuts"), run: () => ui.setKeys(true) },
-    ...(keeper.on ? [
-      { id: "keeper-money", icon: KEEPER_ICON, label: "Money", also: "keeper life budget spent left month", group: "Keeper", run: () => go("/keeper/money") },
-      { id: "keeper-decision", icon: KEEPER_ICON, label: "Decision", also: "keeper park tonight stop allocation", group: "Keeper", run: () => go("/inbox?i=keeper") },
-      { id: "keeper-tell", icon: GLYPH.chat, label: "Tell keeper…", also: "life log hours cash paid buy spend wish", group: "Keeper", run: () => newSession("@keeper ") },
-    ] : []),
+    ...(keeper.on ? [{ id: "keeper-tell", icon: GLYPH.chat, label: "Tell keeper…", also: "life log hours cash paid buy spend wish", group: "Keeper", run: () => newSession("@keeper ") }] : []),
     ...extensions.commands.map((c) => {
       const [, group, short] = /^(.*?): (.*)$/.exec(c.title) ?? [null, "Extensions", c.title];
       return { id: `command:${c.command}`, icon: EXTENSIONS_ICON, label: c.title, group, short, run: () => runCommand(c.command) };

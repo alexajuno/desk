@@ -42,7 +42,7 @@ export interface ExtensionPage { id: string; title: string }
 class Extensions {
   bar: BarItem[] = [];
   commands: Command[] = [];
-  pages: ExtensionPage[] | null = null;
+  pages: ExtensionPage[] = [];
 
   constructor() {
     makeObservable(this, { bar: observableRef, commands: observableRef, pages: observableRef, take: action });

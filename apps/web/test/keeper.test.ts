@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { keeperAt, keeperPath } from "../src/keeper/address.ts";
 import { amount, asksToBuy, readBuy } from "../src/keeper/read.ts";
-import { money, named, time } from "../src/keeper/words.ts";
+import { money } from "../src/keeper/words.ts";
 
 test("a thing and its price, in either order and language", () => {
   assert.deepEqual(asksToBuy("headphones 450k"), { what: "headphones", price: 450_000 });
@@ -29,11 +29,9 @@ test("an amount typed into a field", () => {
   assert.equal(amount("seven"), null);
 });
 
-test("amounts and times as the page writes them", () => {
+test("an amount as the question writes it", () => {
   assert.deepEqual([950, 60_000, 999_600, 2_450_000, 31_400_000, 240_000_000, 6_100_000_000].map(money), ["1k", "60k", "1M", "2.5M", "31.4M", "240M", "6.1B"]);
   assert.equal(money(-820_000), "−820k");
-  assert.deepEqual([0, 45, 60, 95].map(time), ["0h", "45m", "1h", "1h 35m"]);
-  assert.equal(named("job_search"), "Job search");
 });
 
 test("keeper's app is on the host desk is opened on, at the port its scheme has", () => {

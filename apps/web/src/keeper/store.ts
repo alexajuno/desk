@@ -6,7 +6,7 @@ import { toast } from "../ui/toast";
 export type Said = "accept" | "refuse" | null;
 export interface Decision { id: number; kind: string; title: string; why: string; said: Said; accept: string; refuse: string; done: string; after: string }
 
-export const API = "/api/pages/keeper";
+const API = "/api/pages/keeper";
 
 class KeeperStore {
   decision: Decision | null = null;
@@ -14,8 +14,7 @@ class KeeperStore {
 
   constructor() { makeAutoObservable(this, { decision: observableRef }); }
 
-  get known() { return extensions.pages !== null; }
-  get on() { return extensions.pages?.some((p) => p.id === "keeper") ?? false; }
+  get on() { return extensions.pages.some((p) => p.id === "keeper"); }
 
   async load() {
     const res = await fetch(`${API}/decision${location.search}`).catch(() => null);

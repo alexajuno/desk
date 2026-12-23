@@ -185,7 +185,7 @@ export const DesignPage = observer(function DesignPage() {
           </Section>
           <Section title="AgentMark">
             <div {...stylex.props(s.row)}>
-              <Asset name="AgentMark"><AgentMark name="keeper" /></Asset>
+              <Asset name="AgentMark"><AgentMark name="scout" /></Asset>
             </div>
           </Section>
           <Section title="CodeBlock">

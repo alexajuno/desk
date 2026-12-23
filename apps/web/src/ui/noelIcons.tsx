@@ -3,7 +3,7 @@ import type { State } from "../lib/desk";
 
 const line = { fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
-export const NOEL_RAIL: Record<"inbox" | "issues" | "chats" | "keeper" | "extensions", ReactNode> = {
+export const NOEL_RAIL: Record<"inbox" | "issues" | "chats" | "extensions", ReactNode> = {
   inbox: (
     <svg viewBox="0 0 16 16"><g {...line}>
       <rect x="2.5" y="7.25" width="11" height="6.75" rx="1.25" /><rect x="1.5" y="4.5" width="13" height="2.75" rx="1" /><path d="M8 4.5V14" />
@@ -16,9 +16,6 @@ export const NOEL_RAIL: Record<"inbox" | "issues" | "chats" | "keeper" | "extens
   chats: (
     <svg viewBox="0 0 16 16"><g {...line}><circle cx="8" cy="10.8" r="3.7" /><circle cx="8" cy="5.2" r="2.1" /><path d="M5.3 3.2H10.7M6.5 3.2V1.2H9.5V3.2" /></g>
       <circle cx="8" cy="10" r=".75" fill="currentColor" /><circle cx="8" cy="12.2" r=".75" fill="currentColor" /></svg>
-  ),
-  keeper: (
-    <svg viewBox="0 0 16 16"><g {...line}><path d="M3.75 1.75h8.5M3.75 14.25h8.5M4.9 1.75v2.1c0 .9.4 1.6 1.1 2.2L8 8l2-1.95c.7-.6 1.1-1.3 1.1-2.2v-2.1M4.9 14.25v-2.1c0-.9.4-1.6 1.1-2.2L8 8l2 1.95c.7.6 1.1 1.3 1.1 2.2v2.1" /></g></svg>
   ),
   extensions: (
     <svg viewBox="0 0 16 16"><g {...line}>

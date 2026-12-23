@@ -6,7 +6,6 @@ import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState } from "react";
 import { fold } from "../lib/desk";
-import { keeper } from "../keeper/store";
 import { ui } from "../store/ui";
 import { IconButton } from "../ui/IconButton";
 import { PanelSearch } from "../ui/PanelSearch";
@@ -23,7 +22,6 @@ const GROUPS: [string, [string, string][]][] = [
   ["Chat", [["Type in the chat", "I or Enter"], ["Scroll the chat, before you type", "Space or Shift Space"], ["A few lines down or up, before you type", "J K or ↓ ↑"], ["Half a screen down or up, before you type", "D or U"], ["To the chat’s end, or its start", "Ctrl End or Ctrl Home"], ["The same, as in vim", "Shift G or G then G"], ["Your previous or next message, before you type", "{ }"], ["Open a link from the chat, before you type", "F"], ["Open the diagram or image on screen", "V"], ["The previous or next one, opened", "← → or H L or K J"], ["Switch a new chat: Code or Chat", "Shift Tab"], ["Switch a begun chat: Manual or Auto", "Shift Tab"],["Attach a file", "Ctrl U"], ["Start or stop dictating", "Ctrl M"], ["A chat’s tabs: the chat, its changes; an issue’s also the issue", "1 2, 3"], ["The changes’ tab, or back to the chat", "Ctrl ⇧ G"], ["Go to the chat: the one in the middle, the issue’s, or the one you left, on its own tab", "Ctrl ⇧ L"], ["Stash what is typed, or bring it back", "Ctrl S"], ["Leave the composer, for desk's keys", "Esc"], ["Send, or queue while Claude works", "Enter"], ["Send now while Claude works, in the composer or out", "Ctrl Enter"], ["Edit the queued messages", "↑"], ["New line", "Shift Enter"], ["Stop Claude", "Ctrl C"]]],
   ["Chats", [["Move down or up", "J K or ↓ ↑"], ["Open the chat", "Enter"], ["Pin or unpin the chat", "P"], ["Rename the chat", "R"], ["Delete the chat", "Delete or Backspace"]]],
   ["Inbox", [["Mark as read or unread", "U"], ["Mark all as read", "Alt U"], ["Delete the notification", "Backspace"], ["Delete all read", "Shift Backspace"]]],
-  ["Keeper", [["Go to keeper", "G then K"]]],
   ["Sessions", [["New session, from any page", "Ctrl ⇧ O"], ["Open the sessions that need you", "G then S"], ["Move in them", "J K or ↓ ↑"], ["Open the chat", "Enter or 1-9"]]],
   ["New issue panel", [["From the title to the description", "Enter"], ["Create the issue", "Ctrl Enter"], ["Close, keeping a draft", "Esc"]]],
   ["Menus", [["Filter", "Type"], ["Move", "↑ or ↓"], ["Pick", "Enter or 1-9"], ["Close", "Esc"]]],
@@ -41,7 +39,7 @@ export const KeysPanel = observer(function KeysPanel() {
     if (open) { setText(""); box.current?.focus(); }
   }, [open]);
   const words = fold(text).split(/\s+/).filter(Boolean);
-  const shown = GROUPS.filter(([group]) => group !== "Keeper" || keeper.on).map(([group, rows]) => [group, rows.filter(([label, keys]) => words.every((w) => fold(`${group} ${label}${keys}`).includes(w)))] as const);
+  const shown = GROUPS.map(([group, rows]) => [group, rows.filter(([label, keys]) => words.every((w) => fold(`${group} ${label}${keys}`).includes(w)))] as const);
   return (
     <aside id="keys" aria-label="Keyboard shortcuts" hidden={!open} {...stylex.props(s.panel, !open && s.gone)}>
       <header {...stylex.props(s.head)}><h1 {...stylex.props(s.title)}>Keyboard Shortcuts</h1>
