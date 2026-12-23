@@ -1,9 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { cloneElement, useEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from "react";
+import { Button, IconButton } from "luic";
 import { enterSends } from "../lib/keys";
-import { Button } from "./Button";
 import { GLYPH, MORE_ICON } from "./icons";
-import { IconButton } from "./IconButton";
 import { media } from "./media.stylex";
 import { ReplyField } from "./ReplyField";
 import { cls, join } from "./sx";

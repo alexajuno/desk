@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
-import { Button } from "../ui/Button";
+import { Button } from "luic";
 import { color, motion, space, type } from "../ui/tokens.stylex";
 import { keeperAt } from "./address";
 import { keeper, type Decision as Asked } from "./store";

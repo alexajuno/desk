@@ -1,10 +1,10 @@
 import { observer } from "mobx-react-lite";
 import { useEffect, useState, type MouseEvent } from "react";
+import { IconButton } from "luic";
 import { usePage } from "../api/page";
 import { BELL, BELL_OFF, GLYPH, prGlyph } from "../ui/icons";
 import { toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
-import { IconButton } from "../ui/IconButton";
 import { removeLink } from "./actions";
 import { addLinkMenu } from "./menus";
 import * as stylex from "@stylexjs/stylex";

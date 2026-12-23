@@ -5,13 +5,13 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, type ReactNode } from "react";
+import { WorkDot } from "luic";
 import { frontOf, Mark, TaskList, type PlanStep } from "../issues/Progress";
 import { keyOf } from "../lib/keys";
 import { media } from "../ui/media.stylex";
 import { StripPart } from "../ui/StripPart";
 import { sx } from "../ui/sx";
 import { color, shadow, type } from "../ui/tokens.stylex";
-import { WorkDot } from "../ui/WorkDot";
 import { counted, RunningList } from "./Dock";
 import type { LiveSession } from "./live";
 import type { Teammates } from "./mates";

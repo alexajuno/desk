@@ -5,9 +5,9 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState } from "react";
+import { IconButton } from "luic";
 import { fold } from "../lib/desk";
 import { ui } from "../store/ui";
-import { IconButton } from "../ui/IconButton";
 import { PanelSearch } from "../ui/PanelSearch";
 import { sx } from "../ui/sx";
 import { color, shadow, space, type } from "../ui/tokens.stylex";

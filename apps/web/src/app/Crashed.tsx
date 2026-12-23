@@ -5,8 +5,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { useEffect } from "react";
 import { useRouteError } from "react-router";
+import { Button } from "luic";
 import { firstDrawn } from "./splash";
-import { Button } from "../ui/Button";
 import { color, space, type } from "../ui/tokens.stylex";
 
 const AGAIN = 60_000; // ms within which a second crash stops the reloading

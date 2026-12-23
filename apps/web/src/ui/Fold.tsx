@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { cloneElement, createContext, useContext, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { shimmer } from "luic";
 import { CHEVRON } from "./icons";
-import { shimmer } from "./Shimmer";
 import { color, motion, radius, type } from "./tokens.stylex";
 
 const StepMood = createContext({ busy: false, error: false });

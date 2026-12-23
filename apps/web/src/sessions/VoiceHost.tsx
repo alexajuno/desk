@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
-import { IconButton } from "../ui/IconButton";
+import { IconButton } from "luic";
 import { GLYPH } from "../ui/icons";
 import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
 import { voice } from "./voice";

@@ -5,6 +5,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useState } from "react";
+import { IconButton } from "luic";
 import type { TreeRow } from "../lib/desk";
 import { setField, setFolder } from "../issues/actions";
 import { actionsMenu, fieldMenu, waitingMenu } from "../issues/menus";
@@ -14,7 +15,6 @@ import { ui, type CreatorPreset } from "../store/ui";
 import { PLUS, PrioIcon, StateIcon } from "../ui/icons";
 import { toggled } from "../ui/menu";
 import { iconOf, ListEmpty, type Group, type ListData } from "./parts";
-import { IconButton } from "../ui/IconButton";
 import { Row, RowDate, RowIcon, RowTitle, Spacer } from "../ui/Row";
 import { color, motion, radius, space, type } from "../ui/tokens.stylex";
 

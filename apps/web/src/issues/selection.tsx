@@ -3,14 +3,13 @@
 // clears it. S, P, Ctrl Delete, a selected row's right-click and the bar at the bottom then act on every selected issue.
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
+import { Button, IconButton } from "luic";
 import { setFields, removeMany } from "./actions";
 import { parentPicker, valueMenu } from "./menus";
 import { labelMenu } from "./labels";
 import { ui } from "../store/ui";
 import { fieldIcon, GLYPH } from "../ui/icons";
 import { openMenu, toggled, type MenuItem, type MenuOptions } from "../ui/menu";
-import { Button } from "../ui/Button";
-import { IconButton } from "../ui/IconButton";
 import { sx } from "../ui/sx";
 import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
 

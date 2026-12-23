@@ -2,8 +2,8 @@
 // bar: Linear's Help menu, cut to the keyboard shortcuts, plus Settings, which Linear opens from its workspace menu and
 // desk has none of. The theme is set in Settings › Preferences.
 import * as stylex from "@stylexjs/stylex";
+import { IconButton } from "luic";
 import { GLYPH } from "../ui/icons";
-import { IconButton } from "../ui/IconButton";
 import { openMenu, toggled } from "../ui/menu";
 import { go } from "../app/nav";
 import { ui } from "../store/ui";

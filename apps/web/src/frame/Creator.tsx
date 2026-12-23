@@ -7,6 +7,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Button, IconButton } from "luic";
 import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
 import { draftLabelMenu, hue } from "../issues/labels";
@@ -21,8 +22,6 @@ import { closeMenu, menus, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { reloadPages, ui, type CreatorPreset } from "../store/ui";
 import { showChat } from "../sessions/Half";
-import { Button } from "../ui/Button";
-import { IconButton } from "../ui/IconButton";
 import { sx } from "../ui/sx";
 import { Switch, SwitchLabel } from "../ui/Switch";
 import { color, shadow, space, type } from "../ui/tokens.stylex";

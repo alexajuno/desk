@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { cloneElement, type AnchorHTMLAttributes, type MouseEvent, type ReactNode } from "react";
+import { IconButton } from "luic";
 import { Go } from "../app/nav";
-import { IconButton } from "./IconButton";
 import { PLUS, TRIANGLE } from "./icons";
 import { join, sx } from "./sx";
 import { color, motion, part, radius, shadow, space, type } from "./tokens.stylex";

@@ -1,19 +1,17 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import {
+  BareButton, Button, Checkbox, CheckChip, IconButton, Mention, Segment, SettingCard, SettingInput, SettingPick, SettingRow, Shimmer, ViewDot, WorkDot, WorkRing,
+} from "luic";
 import { PRIORITIES, STATES } from "../lib/desk";
 import { dayText } from "../lib/periods";
 import { look } from "../settings/choices";
-import { BareButton } from "../ui/BareButton";
 import { BarPill } from "../ui/BarPill";
-import { Button } from "../ui/Button";
 import { CodeBlock } from "../ui/CodeBlock";
-import { Checkbox } from "../ui/Checkbox";
 import { DueChip, FieldChip, LabelChip, LabelDot, Pill, type Hue } from "../ui/Chip";
-import { CheckChip } from "../ui/CheckChip";
 import { FoldToggle, foldHead } from "../ui/FoldToggle";
 import { FilterField } from "../ui/FilterField";
-import { IconButton } from "../ui/IconButton";
 import { AgentMark } from "../ui/AgentMark";
 import { linkBar, LinkBarButton, LinkField } from "../ui/LinkBar";
 import { LiveDot, SessionDots } from "../ui/LiveDot";
@@ -27,9 +25,7 @@ import { CommandInput } from "../ui/CommandInput";
 import { FilterChip } from "../ui/FilterChip";
 import { PanelSearch } from "../ui/PanelSearch";
 import { QuietButton } from "../ui/QuietButton";
-import { Segment } from "../ui/Segment";
 import { SelectButton } from "../ui/SelectButton";
-import { SettingCard, SettingInput, SettingPick, SettingRow } from "../ui/Setting";
 import { NavCount, NavItem, NavLabel, NavTitle } from "../ui/Side";
 import { StatusItem, StatusName, StatusText, StatusWord } from "../ui/StatusItem";
 import { Switch, SwitchLabel } from "../ui/Switch";
@@ -61,7 +57,6 @@ import { ToggleButton } from "../ui/ToggleButton";
 import { toolbar, ToolbarButton } from "../ui/Toolbar";
 import { TreeRow } from "../ui/TreeRow";
 import { ViewButton } from "../ui/ViewButton";
-import { ViewDot } from "../ui/ViewDot";
 import { CardRow } from "../ui/CardRow";
 import { CountPill } from "../ui/CountPill";
 import { FloatPill } from "../ui/FloatPill";
@@ -69,12 +64,8 @@ import { FoldButton } from "../ui/FoldButton";
 import { LineButton } from "../ui/LineButton";
 import { RailMark } from "../ui/RailMark";
 import { ReplyField } from "../ui/ReplyField";
-import { Mention } from "../ui/Mention";
 import { Comment, CommentEdit, CommentSettled, CommentTools, CommentWhen, CommentWho, commentText, MoreButton, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
-import { Shimmer } from "../ui/Shimmer";
 import { StripPart } from "../ui/StripPart";
-import { WorkDot } from "../ui/WorkDot";
-import { WorkRing } from "../ui/WorkRing";
 
 const MENU: MenuItem[] = [
   { group: 0, heading: "Status", icon: <StateIcon state="backlog" />, label: "Backlog", hint: 1, current: true },

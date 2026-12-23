@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { Button } from "./Button";
+import { Button } from "luic";
 import { closeMenu, openMenu } from "./menu";
 import { color, space, type } from "./tokens.stylex";
 

@@ -1,8 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode, Ref } from "react";
+import { IconButton } from "luic";
 import { Go } from "../app/nav";
 import { openSearch } from "../search/SearchBox";
-import { IconButton } from "./IconButton";
 import { GLYPH } from "./icons";
 import { media } from "./media.stylex";
 import { join, sx } from "./sx";

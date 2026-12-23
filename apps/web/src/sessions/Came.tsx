@@ -11,6 +11,7 @@
 // starts a chat only from a Jira ticket or a pull request it follows, or an automation's run.
 import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, useState } from "react";
+import { Button } from "luic";
 import { FoldButton } from "../ui/FoldButton";
 import { QuietButton } from "../ui/QuietButton";
 import { githubMark, jiraMark, slackMark } from "../ui/icons";
@@ -18,7 +19,6 @@ import { sx } from "../ui/sx";
 import { color, radius, space, type } from "../ui/tokens.stylex";
 import type { Came } from "./live";
 import { sent, whole } from "./time";
-import { Button } from "../ui/Button";
 
 const ENVELOPE = <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><rect x="1.75" y="3.25" width="12.5" height="9.5" rx="1.5" /><path d="M2.25 4l5.75 4.5L13.75 4" /></svg>;
 const CLOCK = <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><circle cx="8" cy="8" r="5.75" /><path d="M8 5v3.25l2 1.25" /></svg>;

@@ -1,6 +1,6 @@
 // What you type after / until the search's box shows: a key typed before it draws would reach no box, or act as a
 // shortcut. / gives the focus at once to this box, out of sight, and the search takes what it caught (23 Oct).
-import { OffscreenInput } from "../ui/OffscreenInput";
+import { OffscreenInput } from "luic";
 
 const catcher = () => document.getElementById("search-catch") as HTMLInputElement | null;
 

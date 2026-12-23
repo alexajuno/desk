@@ -10,6 +10,7 @@ import { observer } from "mobx-react-lite";
 import { cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
+import { Button, IconButton, ViewDot } from "luic";
 import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
 import { splashUp, useSplash } from "../app/splash";
@@ -52,7 +53,6 @@ import { canTalk } from "./mic";
 import { voice, type Ear } from "./voice";
 import { hold } from "../sync/newer";
 import { AskOption, AskOther } from "../ui/Ask";
-import { Button } from "../ui/Button";
 import { ChatPill } from "../ui/ChatPill";
 import { FootPill } from "../ui/FootPill";
 import { HeadTab } from "../ui/HeadTab";
@@ -68,9 +68,7 @@ import { QuietButton } from "../ui/QuietButton";
 import { RunRow } from "../ui/RunRow";
 import { join, sx } from "../ui/sx";
 import { color, motion, part, radius, shadow, size, type } from "../ui/tokens.stylex";
-import { IconButton } from "../ui/IconButton";
 import { LiveDot } from "../ui/LiveDot";
-import { ViewDot } from "../ui/ViewDot";
 
 // The chat that takes the cursor: the one openSession opened. It takes it as it comes on screen, which a view transition
 // can make a frame or more after the address changes, or at once when it is there already (SessionView says where).
