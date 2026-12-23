@@ -18,8 +18,8 @@ import { keyOf } from "../lib/keys";
 import { label as dayLabel } from "../lib/periods";
 import { datePicker } from "../ui/datepicker";
 import { fieldIcon, GLYPH } from "../ui/icons";
-import { closeMenu, menus, toggled } from "../ui/menu";
-import { toast } from "../ui/toast";
+import { closedByPress, closeMenu, menuOpen, toggled } from "../ui/menu";
+import { toast } from "luic";
 import { reloadPages, ui, type CreatorPreset } from "../store/ui";
 import { showChat } from "../sessions/Half";
 import { sx } from "../ui/sx";
@@ -56,7 +56,7 @@ function Creator({ preset }: { preset: CreatorPreset }) {
     const d = s.current.draft;
     if (keep && (d.title.trim() || d.body.trim())) localStorage.newIssueDraft = JSON.stringify(d);
     else localStorage.removeItem("newIssueDraft");
-    if (menus.current) closeMenu();
+    if (menuOpen()) closeMenu();
     ui.closeCreator();
   }
 
@@ -110,12 +110,12 @@ function Creator({ preset }: { preset: CreatorPreset }) {
     function onKey(e: KeyboardEvent) {
       const k = keyOf(e), st = s.current;
       if (e.type === "keyup") {
-        if (k === "Escape" && !st.escDown && !menus.current) close();
+        if (k === "Escape" && !st.escDown && !menuOpen()) close();
         if (k === "Escape") st.escDown = false;
         return;
       }
       if (k === "Escape") st.escDown = true;
-      if (menus.current || e.isComposing || st.composing) return;
+      if (menuOpen() || e.isComposing || st.composing) return;
       if (k === "Escape") close();
       // Ctrl ⇧ L leaves the panel for the chat, keeping the draft as Esc does (Half.tsx, showChat).
       else if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyL") { close(); showChat(); e.preventDefault(); }
@@ -147,7 +147,7 @@ function Creator({ preset }: { preset: CreatorPreset }) {
       onClick={(e) => { if (!toggled(e.currentTarget)) choose(what, e.currentTarget, current); }}>{content}</FieldChip>
   );
   return (
-    <div {...sx("creator", c.creator)} onMouseDown={(e) => { if (e.target === e.currentTarget && !menus.justClosed) close(); }}>
+    <div {...sx("creator", c.creator)} onMouseDown={(e) => { if (e.target === e.currentTarget && !closedByPress()) close(); }}>
       <form ref={form} {...stylex.props(c.panel)} role="dialog" aria-modal="true" aria-label="New issue"
         onSubmit={(e) => { e.preventDefault(); submit(); }}
         onFocus={(e) => { if ((e.target as Element).matches("textarea")) s.current.box = e.target as unknown as HTMLTextAreaElement; }}

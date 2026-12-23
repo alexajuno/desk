@@ -10,7 +10,7 @@ import { Button, CountPill, IconButton, LineButton, Shimmer, WorkRing } from "lu
 import { postJson, reason } from "../api/http";
 import { issues, type DiffComment, type DiffThread } from "../store/issues";
 import { GLYPH } from "../ui/icons";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 import { live } from "./live";
 import { Answerer, answeringOf, type Answering } from "./answering";
 import { Words } from "./Words";

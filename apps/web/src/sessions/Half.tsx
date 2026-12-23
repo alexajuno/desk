@@ -10,7 +10,7 @@ import { dock, type Tab } from "../store/dock";
 import { issues } from "../store/issues";
 import { IssueView, type IssuePageData } from "../issues/IssueView";
 import { openSession } from "./Dock";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 import { Scroll } from "../ui/Page";
 import { ChangesHalf } from "./Changes";
 

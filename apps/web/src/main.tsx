@@ -12,7 +12,7 @@ import { startInbox } from "./store/inbox";
 import { issues } from "./store/issues";
 import { watchApp } from "./sync/newer";
 import { connect } from "./sync/socket";
-import { CHEVRON, CROSS, GLYPH, MORE_ICON, SELECT_CARET, TICK, TRIANGLE } from "./ui/icons";
+import { CHEVRON, CROSS, GLYPH, LEFT, MORE_ICON, RIGHT, SELECT_CARET, TICK, TRIANGLE } from "./ui/icons";
 import { installTooltips } from "./ui/tooltip";
 import "./ui/tokens.stylex";
 import "./styles/tokens.css";
@@ -24,7 +24,7 @@ import "./styles/jetbrains.css";
 import "./styles/noel.css";
 import "./index.css";
 
-setIcons({ ...GLYPH, chevron: CHEVRON, more: MORE_ICON, remove: CROSS, selectCaret: SELECT_CARET, tick: TICK, triangle: TRIANGLE });
+setIcons({ ...GLYPH, chevron: CHEVRON, left: LEFT, right: RIGHT, more: MORE_ICON, remove: CROSS, selectCaret: SELECT_CARET, tick: TICK, triangle: TRIANGLE });
 watchTheme();
 watchMesh();
 installTooltips();

@@ -3,7 +3,7 @@
 import MarkdownIt from "markdown-it";
 import { postJson, reason } from "../api/http";
 import { toClipboard } from "../issues/actions";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 import { KEY } from "./desk";
 import { shellCommand, shellOf } from "./shellblock";
 

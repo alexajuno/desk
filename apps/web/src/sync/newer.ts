@@ -1,5 +1,5 @@
 import type { DataRouter } from "react-router";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 
 const QUIET = 3000;
 const NEAR = 80;

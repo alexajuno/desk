@@ -191,7 +191,7 @@ export function ChatRail({ view, marks, covered }: { view: RefObject<HTMLDivElem
 // Your messages listed beside the rail, opened on the one being read.
 function NavList({ marks, at, go }: { marks: Mark[]; at: string | null; go: (key: string) => void }) {
   const list = useRef<HTMLUListElement>(null);
-  useLayoutEffect(() => { list.current?.querySelector(".on")?.scrollIntoView({ block: "center" }); }, []);
+  useLayoutEffect(() => { list.current?.querySelector("[aria-selected=true], .on")?.scrollIntoView({ block: "center" }); }, []);
   return (
     <MenuBox xstyle={s.box}>
       <div {...stylex.props(s.listHead)}>
@@ -212,7 +212,7 @@ function Row({ m, on, go, menu = false }: { m: Mark; on: boolean; go: (key: stri
       {m.at ? <time {...stylex.props(s.when, !menu && s.sheetWhen)} title={whole(m.at)}>{sent(m.at)}</time> : null}
     </>
   );
-  if (menu) return <MenuRow className={on ? "on" : undefined} on={on} xstyle={[s.row, !on && s.hover]} onClick={() => go(m.key)}>{line}</MenuRow>;
+  if (menu) return <MenuRow on={on} xstyle={[s.row, !on && s.hover]} onClick={() => go(m.key)}>{line}</MenuRow>;
   return <li {...sx(on && "on", s.sheetRow, on && s.sheetOn)} onClick={() => go(m.key)}>{line}</li>;
 }
 
@@ -235,7 +235,7 @@ function NavSheet({ marks, at, close, go }: { marks: Mark[]; at: string | null; 
   const [drag, setDrag] = useState(0);
   const from = useRef<number | null>(null);
   const list = useRef<HTMLUListElement>(null);
-  useLayoutEffect(() => { list.current?.querySelector(".on")?.scrollIntoView({ block: "center" }); }, []);
+  useLayoutEffect(() => { list.current?.querySelector("[aria-selected=true], .on")?.scrollIntoView({ block: "center" }); }, []);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
     addEventListener("keydown", esc, true);

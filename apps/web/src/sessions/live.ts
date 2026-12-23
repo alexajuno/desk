@@ -4,7 +4,7 @@
 import { action, makeObservable, observable, observableRef, observableShallow } from "mobx";
 import { useEffect } from "react";
 import { postJson, reason } from "../api/http";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 import type { Context } from "./models";
 import * as opening from "./opening";
 

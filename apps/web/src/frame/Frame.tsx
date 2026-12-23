@@ -19,9 +19,9 @@ import { type Field } from "../lib/desk";
 import { keyOf, typing } from "../lib/keys";
 import { ui } from "../store/ui";
 import { unfoldTo, toggleSection } from "../ui/folds";
-import { MenuHost, menus } from "../ui/menu";
+import { MenuHost, menuOpen } from "../ui/menu";
 import { datePicker } from "../ui/datepicker";
-import { ToastHost, toast } from "../ui/toast";
+import { ToastHost, toast } from "luic";
 import { VoiceHost } from "../sessions/VoiceHost";
 import { closeViewer, openNearest, openPicture, stepViewer, viewerOpen } from "../ui/viewer";
 import { commentKey, dropPick } from "../sessions/Changes";
@@ -45,7 +45,7 @@ import { Sidebar } from "./Sidebar";
 import { Tabs } from "./Tabs";
 import { dock } from "../store/dock";
 import { issues } from "../store/issues";
-import { toast as say } from "../ui/toast";
+import { toast as say } from "luic";
 import { media } from "../ui/media.stylex";
 import { sx } from "../ui/sx";
 import { color, motion, part, radius, shadow } from "../ui/tokens.stylex";
@@ -124,7 +124,7 @@ function onKeyDown(e: KeyboardEvent) {
   // ← and →, or vim's h and l, walk the viewer's pictures.
   const by = ({ ArrowLeft: -1, ArrowRight: 1, h: -1, l: 1, k: -1, j: 1 } as Record<string, number>)[e.key];
   if (by && viewerOpen() && !e.ctrlKey && !e.metaKey && !e.altKey) { stepViewer(by); e.preventDefault(); return; }
-  if (menus.current || search.open || viewerOpen() || ui.editing || ui.creator) return;
+  if (menuOpen() || search.open || viewerOpen() || ui.editing || ui.creator) return;
   // Ctrl+/ works from a text box too, and Esc closes the shortcuts from their own search box.
   if ((e.ctrlKey || e.metaKey) && e.key === "/") { ui.setKeys(!ui.keysOpen); e.preventDefault(); return; }
   // Linear's Cmd K, from a text box too: the search, with what you can do.
@@ -328,7 +328,7 @@ function onClick(e: MouseEvent) {
 
 // On an issue page a sub-issue keeps the focus only while the mouse is on it, so S and P off the list act on the issue.
 function onMouseMove(e: MouseEvent) {
-  if (menus.current) return;
+  if (menuOpen()) return;
   if (!(e.target as Element).closest?.(".item") && ui.byMouse && page()) ui.focus(null);
 }
 

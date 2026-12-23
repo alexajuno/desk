@@ -16,7 +16,7 @@ import { PRIORITY_NAMES, STATE_NAMES, type Field, type IssueRow, type Priority, 
 import { CHATS_ICON, fieldIcon, GLYPH, PrioIcon, StateIcon } from "../ui/icons";
 import { toggled } from "../ui/menu";
 import { showFolded } from "../ui/folds";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 import { reloadPages, ui } from "../store/ui";
 import { issues, type IssueEvent } from "../store/issues";
 import { copyId, copyUrl, setField, setFolder } from "./actions";

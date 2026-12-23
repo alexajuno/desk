@@ -5,7 +5,7 @@ import { applyTheme, previewTheme } from "../frame/theme";
 import { reloadPages } from "../store/ui";
 import { GLYPH } from "../ui/icons";
 import { openMenu, type MenuItem } from "../ui/menu";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 
 export const THEMES: [string, string][] = [["system", "System preference"], ["light", "Light"], ["dark", "Dark"]];
 export const PALETTES: [string, string][] = [["linear", "Linear"], ["paper", "Paper"], ["oneui", "oneui"], ["jetbrains", "JetBrains"], ["noel", "Noel"]];

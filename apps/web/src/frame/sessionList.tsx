@@ -11,9 +11,9 @@ import { postJson, reason } from "../api/http";
 import { openSession } from "../sessions/Dock";
 import { frame, type OpenSession } from "../store/frame";
 import { issues } from "../store/issues";
-import { closeMenu, MenuEmpty, MenuHeading, MenuList, MenuName, MenuRow, menus, openMenu, toggled } from "../ui/menu";
+import { closeMenu, MenuEmpty, MenuHeading, MenuList, MenuName, MenuRow, menuShows, openMenu, toggled } from "../ui/menu";
 import { LiveDot, type Live } from "../ui/LiveDot";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 import { color, space, type } from "../ui/tokens.stylex";
 
 const TICK = 5_000;
@@ -43,7 +43,7 @@ export function needing(): Entry[] {
 
 export const dotOf = (need: Need) => DOT[need];
 
-const isOpen = () => menus.current?.className === "session-list";
+const isOpen = () => menuShows("session-list");
 let hovered = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 

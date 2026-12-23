@@ -36,7 +36,7 @@ import { ui } from "../store/ui";
 import { shown } from "../sync/shown";
 import { GLYPH, StateIcon } from "../ui/icons";
 import { toggled } from "../ui/menu";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 import { DISPLAY_ICON, FILTER_ICON, inboxMenu, MORE_ICON, rowHref, UNREADS_ICON } from "./actions";
 import { listing } from "./listing";
 import { Decision } from "../keeper/Decision";

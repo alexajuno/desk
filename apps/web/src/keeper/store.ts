@@ -1,7 +1,7 @@
 import { makeAutoObservable, observableRef, runInAction } from "mobx";
 import { postJson, reason } from "../api/http";
 import { extensions } from "../store/extensions";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 
 export type Said = "accept" | "refuse" | null;
 export interface Decision { id: number; kind: string; title: string; why: string; said: Said; accept: string; refuse: string; done: string; after: string }

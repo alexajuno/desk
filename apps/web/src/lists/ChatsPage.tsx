@@ -20,7 +20,7 @@ import { fieldMenu } from "../issues/menus";
 import { setField } from "../issues/actions";
 import { GLYPH, PrioIcon, Ring, StateIcon } from "../ui/icons";
 import { openMenu, toggled, type MenuOptions } from "../ui/menu";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 import { ui } from "../store/ui";
 import { useLocation } from "react-router";
 import { chatListing } from "./chats";

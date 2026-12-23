@@ -26,7 +26,7 @@ import { pickSetting } from "../settings/choices";
 import { issues } from "../store/issues";
 import { ui } from "../store/ui";
 import { GLYPH, Ring, StateIcon } from "../ui/icons";
-import { closeMenu, MenuBox, MenuEmpty, MenuFoot, MenuFootButton, MenuHeading, menuFootKbd, menuKbd, MenuList, menus, MenuRow, overCreator } from "../ui/menu";
+import { closeMenu, MenuBox, MenuEmpty, MenuFoot, MenuFootButton, MenuHeading, MenuCap, MenuList, raiseMenus, MenuRow, overCreator } from "../ui/menu";
 import { media } from "../ui/media.stylex";
 import { sx } from "../ui/sx";
 import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
@@ -226,11 +226,11 @@ class Search {
     catchKeys(); // what is typed before the box draws (catcher.tsx)
     this.start = { query: query ?? "", subject };
     this.open = true;
-    menus.raise(true);
+    raiseMenus(true);
   }
   hide() {
     this.open = false;
-    menus.raise(false);
+    raiseMenus(false);
   }
 }
 export const search = new Search();
@@ -296,7 +296,7 @@ const iconAt16 = (icon: ReactNode) => {
 };
 
 // An action's keys, as Linear's command menu draws them: each in its box, and "then" between two pressed in turn.
-const keysOf = (hint: string) => hint.split(" ").map((k, i) => (k === "then" ? <span key={i} {...stylex.props(st.then)}>then</span> : <kbd key={i} {...menuKbd()}>{k}</kbd>));
+const keysOf = (hint: string) => hint.split(" ").map((k, i) => (k === "then" ? <span key={i} {...stylex.props(st.then)}>then</span> : <MenuCap key={i}>{k}</MenuCap>));
 
 const SearchView = observer(function SearchView() {
   const start = search.start;
@@ -578,9 +578,9 @@ const SearchView = observer(function SearchView() {
       </div>
       <MenuList xstyle={st.list}>{list}</MenuList>
       <MenuFoot xstyle={st.foot}>
-        <MenuFootButton onClick={() => { if (focused) pick(focused, rows.indexOf(focused)); }}><kbd {...menuFootKbd()}>↵</kbd>Open</MenuFootButton>
+        <MenuFootButton onClick={() => { if (focused) pick(focused, rows.indexOf(focused)); }}>Open</MenuFootButton>
         {!commands && !chips.length && (
-          <MenuFootButton onClick={() => { retype(`>${query}`, query.length + 1); input.current?.focus(); }}><kbd {...menuFootKbd()}>&gt;</kbd>Commands</MenuFootButton>
+          <MenuFootButton onClick={() => { retype(`>${query}`, query.length + 1); input.current?.focus(); }} keys=">">Commands</MenuFootButton>
         )}
       </MenuFoot>
       {menu && createPortal(

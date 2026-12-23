@@ -2,7 +2,7 @@
 import { post, postJson, reason } from "../api/http";
 import { deskPath, go } from "../app/nav";
 import type { Field } from "../lib/desk";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 import { reloadPages, ui } from "../store/ui";
 import { issues } from "../store/issues";
 

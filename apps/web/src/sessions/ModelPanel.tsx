@@ -3,10 +3,10 @@ import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { keyOf } from "../lib/keys";
-import { closeMenu, MenuList, MenuName, MenuRow, menuTick, openMenu, toggled } from "../ui/menu";
+import { closeMenu, MenuList, MenuName, MenuRow, MenuTick, openMenu, toggled } from "../ui/menu";
 import { media } from "../ui/media.stylex";
 import { color, shadow, space, type } from "../ui/tokens.stylex";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 import type { LiveSession } from "./live";
 import { EFFORTS, effortName, loadModels, modelList, refreshModels, savedEffort, type Model, type Runs } from "./models";
 
@@ -89,7 +89,7 @@ const Panel = observer(function Panel({ s }: { s: LiveSession }) {
           <MenuRow key={m.value} role="radio" aria-checked={i === now} on={i === lit} xstyle={styles.model}
             onMouseDown={(e) => { if (e.button === 0) pickModel(s, m); }}>
             <MenuName>{m.name}</MenuName>
-            {i === now && menuTick}
+            {i === now && <MenuTick />}
           </MenuRow>
         ))}
       </MenuList>

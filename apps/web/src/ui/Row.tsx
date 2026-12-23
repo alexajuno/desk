@@ -1,6 +1,7 @@
 import { GroupHead as PlainGroupHead, Row as PlainRow, RowIcon as PlainRowIcon, RowTitle as PlainRowTitle, TreeList as PlainTreeList, type RowProps as PlainRowProps } from "luic";
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
 import { join } from "./sx";
+import { groupTip } from "./tooltip";
 
 export { RowDate, Spacer } from "luic";
 
@@ -26,7 +27,7 @@ export function GroupHead({ value, folded, toggle, icon, label, count, add }: {
   value: string; folded: boolean; toggle: (all: boolean, el: Element) => void; icon: ReactNode; label: ReactNode; count: number; add?: () => void;
 }) {
   return (
-    <PlainGroupHead hook={join("group", folded && "collapsed")} toggleHook="group-toggle" data-group={value} folded={folded}
+    <PlainGroupHead hook={join("group", folded && "collapsed")} toggleHook="group-toggle" toggleTip={groupTip(folded)} data-group={value} folded={folded}
       toggle={(e) => toggle(e.altKey, e.currentTarget)} icon={icon} label={label} count={count} add={add} addLabel="New issue" />
   );
 }

@@ -4,7 +4,7 @@ import { issues } from "../store/issues";
 import type { Hue } from "../ui/Chip";
 import { GLYPH } from "../ui/icons";
 import { openMenu, type MenuItem, type MenuOptions } from "../ui/menu";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 import { setField, setFields } from "./actions";
 
 const text = ([k, v]: [string, string]) => `${k}:${v}`;

@@ -14,7 +14,7 @@ import { answeringOf } from "../sessions/answering";
 import { showIssueThread } from "../sessions/ReviewCards";
 import { Words } from "../sessions/Words";
 import { confirm } from "../ui/confirm";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 import { LabelDot } from "../ui/Chip";
 import { GLYPH, PrioIcon, StateIcon } from "../ui/icons";
 import { openMenu } from "../ui/menu";

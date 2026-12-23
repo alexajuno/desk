@@ -5,7 +5,7 @@ import { catalog, findChats, fold } from "../search/chats";
 import { closeSearch } from "../search/SearchBox";
 import { issues } from "../store/issues";
 import { closeMenu } from "../ui/menu";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 import { openSession } from "./Dock";
 import { voice } from "./voice";
 import { exactAction, fuzzyAction, parse } from "./voiceMatch";

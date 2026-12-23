@@ -6,7 +6,7 @@ import { action, makeObservable, observableRef } from "mobx";
 import { postJson, reason } from "../api/http";
 import { openKeeper } from "../keeper/address";
 import { openMenu, type MenuItem } from "../ui/menu";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 
 export interface BarItem {
   id: string;

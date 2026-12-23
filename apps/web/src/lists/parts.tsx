@@ -9,7 +9,7 @@ import { BarButton, FilterChip, Segment, SelectButton, Switch, ViewButton, ViewD
 import { fold, type Priority, type State, type TreeRow } from "../lib/desk";
 import { Tree } from "../issues/Tree";
 import { GLYPH, PLUS, PrioIcon, StateIcon, CROSS } from "../ui/icons";
-import { closeMenu, menus, openMenu, toggled, type MenuOptions } from "../ui/menu";
+import { closeMenu, menuOpen, openMenu, toggled, type MenuOptions } from "../ui/menu";
 import { showTip, tipShownFor } from "../ui/tooltip";
 import { ui, type CreatorPreset } from "../store/ui";
 import { Board } from "./Board";
@@ -365,4 +365,4 @@ export const DisplayPanel = observer(function DisplayPanel({ view }: { view: Vie
   );
 });
 
-export const closeListMenus = () => { if (menus.current) closeMenu(); listView.setDisplay(false); };
+export const closeListMenus = () => { if (menuOpen()) closeMenu(); listView.setDisplay(false); };

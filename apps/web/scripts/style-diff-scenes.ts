@@ -83,7 +83,7 @@ export const SCENES: Scene[] = [
   { name: "search-chip", path: "/inbox", steps: [["press", "Control+k"], ["type", ".search input", "state:working"], ["press", " "], ["wait", "900"]] },
   { name: "search-subject", path: "/issue/{issue}", steps: [["press", "Control+k"], ["wait", "300"]] },
   { name: "date-pick", path: "/issue/{plain}", steps: [["press", "Shift+D"]] },
-  { name: "toast", path: "/issue/{plain}", steps: [["press", "Shift+D"], ["type", ".date-pick-head input", "zzz"], ["press", "Enter"]] },
+  { name: "toast", path: "/issue/{plain}", steps: [["press", "Shift+D"], ["type", ".menu input", "zzz"], ["press", "Enter"]] },
   { name: "tip", path: "/issues", steps: [["hover", ".filter-open"], ["wait", "700"]] },
   { name: "tip-keys", path: "/issues", steps: [["hover", ".side .nav-item"], ["wait", "700"]], widths: ["desk"] },
   { name: "tip-group", path: "/issues", steps: [["hover", ".group-toggle"], ["wait", "700"]] },

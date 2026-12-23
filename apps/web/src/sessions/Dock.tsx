@@ -28,7 +28,7 @@ import { dock, type Layout, type Tab } from "../store/dock";
 import { issues } from "../store/issues";
 import { GLYPH, ISSUES_ICON, StateIcon } from "../ui/icons";
 import { openMenu, toggled } from "../ui/menu";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 import { Answerer } from "./answering";
 import { CameCard } from "./Came";
 import { ChatRail, FROM, listed, marksOf, NavPill, reveal, yoursIn } from "./ChatNav";

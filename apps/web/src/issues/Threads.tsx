@@ -4,7 +4,7 @@ import { IconButton } from "luic";
 import { usePage } from "../api/page";
 import { BELL, BELL_OFF, GLYPH, prGlyph } from "../ui/icons";
 import { toggled } from "../ui/menu";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 import { removeLink } from "./actions";
 import { addLinkMenu } from "./menus";
 import * as stylex from "@stylexjs/stylex";

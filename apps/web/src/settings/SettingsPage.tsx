@@ -18,7 +18,7 @@ import { useEditorKeys } from "../issues/IssueView";
 import { ui } from "../store/ui";
 import { GLYPH } from "../ui/icons";
 import { openMenu, toggled } from "../ui/menu";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 import { NavItem, NavLabel, NavTitle, Side } from "../ui/Side";
 import { color, part, space, type } from "../ui/tokens.stylex";
 

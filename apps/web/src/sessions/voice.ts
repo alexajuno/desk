@@ -1,5 +1,5 @@
 import { action, makeObservable, observable, observableRef, runInAction } from "mobx";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 import type { LiveSession } from "./live";
 import { listen } from "./mic";
 import { commandIn } from "./voiceMatch";

@@ -19,9 +19,9 @@ import { NavCount, NavItem, NavLabel, NavTitle } from "../ui/Side";
 import { TextField } from "luic";
 import { Title } from "../ui/Title";
 import { DatePick } from "../ui/datepicker";
-import { MenuBox, MenuFoot, MenuFootButton, type MenuItem, MenuItems, MenuList, menuFootKbd } from "../ui/menu";
-import { Toast } from "../ui/toast";
-import { tipSample } from "../ui/tooltip";
+import { MenuBox, MenuFoot, MenuFootButton, type MenuItem, MenuItems, MenuList } from "../ui/menu";
+import { Toast } from "luic";
+import { groupTip, tipSample } from "../ui/tooltip";
 import { BELL, BELL_OFF, CHATS_ICON, RailIcon, CHEVRON, EXTENSIONS_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring, StateIcon, TICK, TRIANGLE, githubMark, jiraMark, prGlyph, slackMark } from "../ui/icons";
 import { color, motion, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
 import { Comment, CommentEdit, CommentSettled, CommentTools, CommentWhen, CommentWho, commentText, MoreButton, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
@@ -360,7 +360,7 @@ export const DesignPage = observer(function DesignPage() {
             </div>
             <MenuBox command xstyle={[s.still, s.wide]}>
               <MenuList><MenuItems items={COMMANDS} at={0} /></MenuList>
-              <MenuFoot><MenuFootButton><kbd {...menuFootKbd()}>↵</kbd>Open</MenuFootButton></MenuFoot>
+              <MenuFoot><MenuFootButton>Open</MenuFootButton></MenuFoot>
             </MenuBox>
           </Section>
           <Section title="Tooltip">
@@ -605,7 +605,7 @@ function Token({ name, children }: { name: string; children?: ReactNode }) {
 
 function TipSample({ title, group, raised }: { title: string; group?: boolean; raised?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => { box.current?.replaceChildren(tipSample(title, { group, raised })); }, [title, group, raised]);
+  useLayoutEffect(() => { box.current?.replaceChildren(tipSample(group ? groupTip(false) : title, raised)); }, [title, group, raised]);
   return <div ref={box} />;
 }
 

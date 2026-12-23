@@ -16,7 +16,7 @@ import { dock } from "../store/dock";
 import { CHEVRON, GLYPH, prGlyph } from "../ui/icons";
 import { openMenu, toggled, type MenuItem } from "../ui/menu";
 import { cls, join, sx } from "../ui/sx";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 import { color, motion, part, radius, shadow, space, type } from "../ui/tokens.stylex";
 import { line as lineMarker } from "./diff.stylex";
 import { openSession } from "./Dock";

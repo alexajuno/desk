@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { reason } from "../api/http";
 import type { PlanStep } from "../issues/Progress";
 import { issues } from "../store/issues";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 import type { LiveSession } from "./live";
 
 export interface Mate {

@@ -7,7 +7,7 @@ import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
 import { reloadPages } from "../store/ui";
 import { openMenu } from "../ui/menu";
-import { toast } from "../ui/toast";
+import { toast } from "luic";
 
 const icon = (...paths: string[]) => h("svg", { width: 16, height: 16, viewBox: "0 0 16 16", fill: "currentColor" },
   ...paths.map((d, n) => h("path", { key: n, fillRule: "evenodd", clipRule: "evenodd", d })));

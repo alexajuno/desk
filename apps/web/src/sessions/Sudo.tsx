@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEve
 import { typing } from "../lib/keys";
 import { ON_LAPTOP } from "../lib/markdown";
 import { media } from "../ui/media.stylex";
-import { MenuFootButton, menuFootKbd } from "../ui/menu";
+import { MenuFootButton } from "../ui/menu";
 import { TextField } from "luic";
 import { color, motion, part, shadow, size, space, type } from "../ui/tokens.stylex";
 import { elapsed, useTick } from "./Dock";
@@ -123,8 +123,8 @@ const Password = observer(function Password({ s, ask }: { s: LiveSession; ask: A
           </>
         ) : <span {...stylex.props(t.typed)}>Type the password in desk on the laptop.</span>}
         <span onMouseDown={(e) => e.preventDefault()} {...stylex.props(t.keys, checking && t.unseen)}>
-          <MenuFootButton onClick={() => void answer()}>{ON_LAPTOP && <kbd {...menuFootKbd()}>Ctrl C</kbd>}Refuse</MenuFootButton>
-          {ON_LAPTOP && <MenuFootButton onClick={() => send()}><kbd {...menuFootKbd()}>↵</kbd>Run</MenuFootButton>}
+          <MenuFootButton keys={ON_LAPTOP ? "Ctrl C" : ""} onClick={() => void answer()}>Refuse</MenuFootButton>
+          {ON_LAPTOP && <MenuFootButton onClick={() => send()}>Run</MenuFootButton>}
         </span>
       </div>
     </form>
