@@ -1,9 +1,12 @@
+import { Server } from "node:net";
+import { setTimeout as sleep } from "node:timers/promises";
 import v8 from "node:v8";
 import { runInNewContext } from "node:vm";
+import type { FastifyListenOptions } from "fastify";
 import { create } from "./app.ts";
 import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
-import { CONNECT, PORT, TEST } from "./config.ts";
+import { CONNECT, LISTEN_FD, PORT, TEST } from "./config.ts";
 import * as db from "./db.ts";
 import * as extensions from "./extensions.ts";
 import * as githubstream from "./githubstream.ts";
@@ -77,10 +80,14 @@ if (CONNECT) {
   void jira.start();
 }
 
+const LAST_ANSWERS = 300;
 let stopping = false;
+app.server.prependListener("request", (_req, res) => { if (stopping) res.setHeader("connection", "close"); });
 async function stop() {
   if (stopping) return;
   stopping = true;
+  Server.prototype.close.call(app.server);
+  await sleep(LAST_ANSWERS);
   // Sockets stay open as long as a tab does: close them, and the pages reconnect to the desk that comes next.
   sync.closeAll();
   sudo.letGo();
@@ -89,7 +96,7 @@ async function stop() {
   wakes.stop();
   idle.stop();
   silence.stop();
-  const late = setTimeout(() => process.exit(0), 5000);
+  const late = setTimeout(() => process.exit(0), 2000);
   try {
     await app.close();
     await db.close();
@@ -101,7 +108,8 @@ async function stop() {
 process.on("SIGTERM", stop);
 process.on("SIGINT", stop);
 
-await app.listen({ port: PORT, host: process.env.HOST ?? "127.0.0.1" });
+const host = process.env.HOST ?? "127.0.0.1";
+await app.listen(LISTEN_FD === null ? { port: PORT, host } : ({ fd: LISTEN_FD, host } as FastifyListenOptions));
 console.log(`desk on http://127.0.0.1:${PORT}`);
 // V8 gives its garbage back only after a full collection, which it runs once its old space fills, and a quiet desk
 // rarely fills it: on 8 Nov desk sat at about 390 MB, 230 of them garbage and room V8 kept, and 160 after one

@@ -257,7 +257,7 @@ async function folders(q: string): Promise<string[]> {
 // --- the server ------------------------------------------------------------------------------------------------------
 
 export async function create(): Promise<FastifyInstance> {
-  const app = Fastify({ bodyLimit: 32 * 1024 * 1024, forceCloseConnections: true });
+  const app = Fastify({ bodyLimit: 32 * 1024 * 1024, forceCloseConnections: "idle", return503OnClosing: false });
   await app.register(formbody);
   app.addHook("preHandler", async (req) => {
     const params = req.params as Record<string, string> | undefined;

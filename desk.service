@@ -8,6 +8,9 @@
 #   systemctl --user daemon-reload && systemctl --user enable --now desk
 [Unit]
 Description=desk, the issue workspace on 127.0.0.1:8790
+Wants=desk.socket
+After=desk.socket
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -16,7 +19,7 @@ WorkingDirectory=%h/projects/desk
 Environment=PATH=%h/.local/bin:%h/.cargo/bin:%h/.volta/bin:/usr/local/bin:/usr/bin
 ExecStart=%h/.volta/bin/node apps/server/src/main.ts
 Restart=always
-RestartSec=1
+RestartSec=500ms
 
 [Install]
 WantedBy=default.target

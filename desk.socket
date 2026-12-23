@@ -1,0 +1,8 @@
+[Unit]
+Description=127.0.0.1:8790, kept open while desk restarts
+
+[Socket]
+ListenStream=127.0.0.1:8790
+
+[Install]
+WantedBy=sockets.target
