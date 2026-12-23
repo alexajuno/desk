@@ -1,24 +1,21 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect } from "react";
 import { LabelChip, type Hue } from "../ui/Chip";
 import { media } from "../ui/media.stylex";
-import { TextField } from "../ui/TextField";
 import { color, radius, space, type } from "../ui/tokens.stylex";
 import { cash, LINES, type Cash, type Line } from "./cash";
 import { frame } from "./frame";
-import { readBuy } from "./read";
 import { Ring } from "./Ring";
-import { life } from "./store";
 import { pay, spend } from "./uses";
-import { capital, money, named } from "./words";
+import { money, named } from "./words";
 
 const HUE: Record<Line, Hue> = { food: 4, shopping: 6, going_out: 1 };
 const PAY = { room: "Room", savings: "Savings", everyday: "Everyday", subscriptions: "Subscriptions", tax: "Tax, insurance" };
 const dayOf = (day: string, long?: boolean) => new Date(`${day.slice(0, 10)}T00:00`).toLocaleDateString("en-GB", long ? { weekday: "long" } : { weekday: "short", day: "numeric", month: "short" });
 
 export const MoneyView = observer(function MoneyView() {
-  useEffect(() => { void cash.load(); void life.load(); }, []);
+  useEffect(() => { void cash.load(); }, []);
   const d = cash.data;
   if (!d) return null;
   const spare = d.salary.whole - d.salary.parts.reduce((n, p) => n + p.amount, 0);
@@ -29,7 +26,7 @@ export const MoneyView = observer(function MoneyView() {
         <Payments d={d} />
       </div>
       <div {...stylex.props(frame.side)}>
-        <Buy d={d} />
+        <Left week={d.week} />
         <Lines d={d} />
         <section {...stylex.props(frame.card)}>
           <h2 {...stylex.props(frame.head)}>Where a month’s salary goes</h2>
@@ -49,23 +46,16 @@ export const MoneyView = observer(function MoneyView() {
   );
 });
 
-const Buy = observer(function Buy({ d }: { d: Cash }) {
-  const [typed, setTyped] = useState("");
-  const { what, price } = readBuy(typed);
-  const v = price ? life.verdict(price) : null, { left, free, until } = d.week;
+function Left({ week }: { week: Cash["week"] }) {
+  const { left, free, until } = week;
+  if (left === null) return null;
   return (
     <section {...stylex.props(frame.card, frame.first)}>
-      <TextField aria-label="Can I buy it?" placeholder="Can I buy… a keyboard for 2.3M" value={typed} onChange={(e) => setTyped(e.target.value)} xstyle={s.field} />
-      {v && price && life.data ? <>
-        <h1 {...stylex.props(frame.title, s.answer)}>{life.short(v)}</h1>
-        <p {...stylex.props(frame.why)}>{capital(what || "it")} costs {Math.round(price / d.wage)} hours of labour. {v.why}</p>
-      </> : left !== null && <>
-        <h1 {...stylex.props(frame.title, s.answer)}>{money(left)} left this week</h1>
-        <p {...stylex.props(frame.why)}>{free ? `${money(free)} of it is free to spend until ${dayOf(until!, true)}.` : `Food needs all of it until ${dayOf(until!, true)}, so nothing else fits.`}</p>
-      </>}
+      <h1 {...stylex.props(frame.title)}>{money(left)} left this week</h1>
+      <p {...stylex.props(frame.why)}>{free ? `${money(free)} of it is free to spend until ${dayOf(until!, true)}.` : `Food needs all of it until ${dayOf(until!, true)}, so nothing else fits.`}</p>
     </section>
   );
-});
+}
 
 function Month({ d }: { d: Cash }) {
   const budget = LINES.reduce((n, l) => n + d.budget[l], 0), spent = d.spent.at(-1) ?? 0, today = d.spent.length;
@@ -123,7 +113,7 @@ function Payments({ d }: { d: Cash }) {
           {d.rows.filter((r) => r.at.startsWith(day)).map((r) => (
             <div key={`${r.at} ${r.amount}`} {...stylex.props(s.row)}>
               <span {...stylex.props(s.name)}>{r.name}{r.what && <span {...stylex.props(s.what)}>{r.what}</span>}</span>
-              {r.line ? <LabelChip hue={HUE[r.line]}>{named(r.line)}</LabelChip> : <LabelChip hue={7}>What was it?</LabelChip>}
+              {r.line ? <LabelChip hue={HUE[r.line]}>{named(r.line)}</LabelChip> : <LabelChip hue={7}>Unnamed</LabelChip>}
               <span {...stylex.props(s.paid)}>{money(r.amount)}</span>
             </div>
           ))}
@@ -134,8 +124,6 @@ function Payments({ d }: { d: Cash }) {
 }
 
 const s = stylex.create({
-  field: { width: "100%", height: 40, boxSizing: "border-box", fontSize: type["--font-size-md"] },
-  answer: { marginTop: space["--space-12"] },
   top: { display: "flex", justifyContent: "space-between" },
   huge: { fontFamily: type["--font-title"], fontSize: type["--font-size-2xl"], fontWeight: type["--weight-semibold"], lineHeight: 1.25, color: color["--text-1"] },
   of: { marginTop: space["--space-2"], fontSize: type["--font-size-md"], color: color["--text-3"] },

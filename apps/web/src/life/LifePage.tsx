@@ -11,6 +11,7 @@ import { media } from "../ui/media.stylex";
 import { Bar, BarTitle, Scroll } from "../ui/Page";
 import { Segment } from "../ui/Segment";
 import { color, space, type } from "../ui/tokens.stylex";
+import { newSession } from "../sessions/Dock";
 import { KeeperView } from "./KeeperView";
 import { MoneyView } from "./MoneyView";
 import { now } from "./now";
@@ -25,7 +26,10 @@ export const LifePage = observer(function LifePage() {
   const period = !money && life.on && now.data;
   return (
     <>
-      <Bar crumb={<BarTitle xstyle={s.title}>Keeper</BarTitle>} tools={period && <span {...stylex.props(s.wide)}><Period /></span>}>
+      <Bar crumb={<BarTitle xstyle={s.title}>Keeper</BarTitle>} tools={life.on && <>
+        {period && <span {...stylex.props(s.wide)}><Period /></span>}
+        <IconButton label="Tell keeper" icon={GLYPH.chat} onClick={() => void newSession("@keeper ")} />
+      </>}>
         <span role="radiogroup" aria-label="Page" {...stylex.props(s.picks)}>
           <Segment on={!money} onClick={() => go(`/life${location.search}`)}>Time</Segment>
           <Segment on={money} onClick={() => go(`/life/money${location.search}`)}>Money</Segment>

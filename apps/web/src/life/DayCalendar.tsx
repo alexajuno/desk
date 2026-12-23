@@ -1,10 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { Fragment } from "react";
-import { color, motion, radius, space, type } from "../ui/tokens.stylex";
+import { color, radius, space, type } from "../ui/tokens.stylex";
 import { NAMES, now, type Block, type Day, type Use } from "./now";
 import { soft } from "./uses";
-import { time } from "./words";
+import { money, time } from "./words";
 
 const FIRST = 360;
 const LAST = 1500;
@@ -15,7 +15,7 @@ export const clock = (minute: number) => `${Math.floor(minute / 60) % 24}:${Stri
 const inView = (b: { from: number; to: number }) => b.to > FIRST && b.from < LAST;
 
 export const DayCalendar = observer(function DayCalendar({ day }: { day: Day }) {
-  const today = now.isToday, decision = today ? now.data!.decision : null;
+  const today = now.isToday;
   const minute = now.data!.now;
   return (
     <section aria-label="The day" {...stylex.props(s.card)}>
@@ -31,12 +31,7 @@ export const DayCalendar = observer(function DayCalendar({ day }: { day: Day }) 
         <div {...stylex.props(s.column, s.phone)}>{day.phone.filter(inView).map((b) => <Part key={b.from} b={b} />)}</div>
         <div {...stylex.props(s.column, s.both)}>
           {day.sleep.filter(inView).map((n) => <Part key={n.from} b={{ kind: "sleep", from: n.from, to: n.to, name: "Sleep", more: "" }} />)}
-          {decision && now.said !== "refuse" && (
-            <div {...stylex.props(s.block, soft.sleep, s.planned, now.said === "accept" && s.set)} style={{ top: at(decision.from), height: tall(decision.from, decision.to) }}>
-              <span {...stylex.props(s.name)}>{now.said === "accept" ? "Sleep" : "Sleep, if you stop at"} {now.said === "accept" ? "" : clock(decision.from)}</span>
-              <span {...stylex.props(s.length)}>{time(decision.to - decision.from)}</span>
-            </div>
-          )}
+          {(day.told ?? []).filter(inView).map((b) => <Part key={b.from} b={b} />)}
         </div>
         {today && minute < LAST && <span {...stylex.props(s.now)} style={{ top: at(minute) }}><span {...stylex.props(s.nowText)}>{clock(minute)}</span></span>}
       </div>
@@ -52,7 +47,7 @@ function Part({ b }: { b: Block }) {
       title={`${NAMES[b.kind]}: ${label}, ${clock(b.from)} to ${clock(b.to)}, ${time(b.to - b.from)}`}>
       {seen >= 25 && <>
         <span {...stylex.props(s.name)}>{label}</span>
-        <span {...stylex.props(s.length)}>{time(b.to - b.from)}</span>
+        <span {...stylex.props(s.length)}>{b.cost ? `${money(b.cost)}, ` : ""}{time(b.to - b.from)}</span>
         {seen >= 60 && <span {...stylex.props(s.when)}>{clock(b.from)} to {clock(b.to)}</span>}
         {seen >= 120 && b.more && <span {...stylex.props(s.when)}>{b.more}</span>}
       </>}
@@ -88,11 +83,6 @@ const s = stylex.create({
   name: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: type["--weight-medium"], color: color["--text-1"] },
   when: { gridColumn: "1 / -1", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: color["--text-3"] },
   length: { flex: "none", color: color["--text-2"] },
-  planned: {
-    borderWidth: 1, borderLeftWidth: 1, borderStyle: "dashed", backgroundColor: "transparent", paddingBlock: space["--space-4"],
-    transitionProperty: "background-color", transitionDuration: motion["--duration-move"], transitionTimingFunction: motion["--ease-glide"],
-  },
-  set: { borderWidth: 0, borderLeftWidth: 3, borderStyle: "solid", backgroundColor: color["--use-sleep-soft"] },
   now: { position: "absolute", left: GUTTER, right: 0, height: 2, marginTop: -1, borderRadius: radius["--radius-pill"], backgroundColor: color["--text-1"], pointerEvents: "none" },
   nowText: {
     position: "absolute", right: "100%", top: "50%", transform: "translateY(-50%)", marginRight: space["--space-4"], paddingInline: space["--space-4"], borderRadius: radius["--radius-mark"],

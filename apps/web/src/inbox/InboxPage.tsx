@@ -38,7 +38,7 @@ import { toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { DISPLAY_ICON, FILTER_ICON, inboxMenu, MORE_ICON, rowHref, UNREADS_ICON } from "./actions";
 import { listing } from "./listing";
-import { KeeperView } from "../life/KeeperView";
+import { Decision } from "../life/Decision";
 import { now } from "../life/now";
 import { life } from "../life/store";
 import { Button } from "../ui/Button";
@@ -201,7 +201,7 @@ export const InboxPage = observer(function InboxPage() {
               )}
             </div>
             <div {...sx(join("inbox-open", talk && "chat-open"), ib.open, Boolean(talk) && ib.chat, !showing && ib.away)} data-keep-scroll="same" ref={pane}>
-              {keeper ? <KeeperView /> : talk ? <SessionView key={talk} id={talk} /> : open ? <IssueView data={open} inInbox /> : !waiting && (
+              {keeper ? <Decision /> : talk ? <SessionView key={talk} id={talk} /> : open ? <IssueView data={open} inInbox /> : !waiting && (
                 <div {...stylex.props(ib.empty)}>
                   {/* Linear's empty Inbox drawing, its strokes in desk's own text colours */}
                   <svg width="98" height="100" viewBox="0 0 78 80" fill="none" aria-hidden="true">
