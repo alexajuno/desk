@@ -16,7 +16,7 @@ export async function activate(context: desk.ExtensionContext) {
   const item = desk.window.createStatusBarItem(desk.StatusBarAlignment.Right, 120);
   item.name = "Keeper";
   item.tooltip = "Free to spend until Sunday";
-  item.command = "workbench.view.extension.keeper";
+  item.command = "keeper.open";
   context.subscriptions.push(item);
 
   let shown = false, down = false;
