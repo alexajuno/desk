@@ -93,6 +93,9 @@ function changed(sessions: string[] | null, ended: string[] = [], compacted: str
 
 export const reports = () => reporting;
 
+let awaitingHello = false;
+export const knows = () => reporting || awaitingHello;
+
 // The socket of the host holding the session, else the newest's, where it starts on its next message.
 function linkOf(session: string): WebSocket | null {
   const open = [...links].filter(([ws]) => ws.readyState === ws.OPEN), version = hosted.version();
@@ -104,12 +107,12 @@ const elsewhere = (ws: WebSocket, session: string) => [...links].some(([w, l]) =
 
 // Whether a turn of the session runs now.
 export function working(session: string): boolean {
-  if (!reporting) return sessions.working(session);
+  if (!knows()) return sessions.working(session);
   const r = rows.get(session);
   return Boolean(r?.open && r.working);
 }
 
-const busy = (session: string) => working(session) || Boolean(reporting && rows.get(session)?.open && tasks.get(session));
+const busy = (session: string) => working(session) || Boolean(knows() && rows.get(session)?.open && tasks.get(session));
 
 export function running(session: string): boolean {
   if (busy(session)) return true;
@@ -118,8 +121,8 @@ export function running(session: string): boolean {
 }
 
 // When the user last wrote to the session, and when its last reply ended, in seconds.
-export const prompted = (session: string): number | null => (reporting ? rows.get(session)?.prompted ?? null : sessions.prompted(session));
-export const replied = (session: string): number | null => (reporting ? rows.get(session)?.replied ?? null : sessions.replied(session));
+export const prompted = (session: string): number | null => (knows() ? rows.get(session)?.prompted ?? null : sessions.prompted(session));
+export const replied = (session: string): number | null => (knows() ? rows.get(session)?.replied ?? null : sessions.replied(session));
 
 // Whether the session ever had a turn, by the table alone, which holds it after Claude Code has deleted the transcript.
 export const talked = (session: string) => Boolean(rows.get(session)?.prompted || rows.get(session)?.replied);
@@ -127,7 +130,7 @@ export const talked = (session: string) => Boolean(rows.get(session)?.prompted |
 // When the session's last turn ended, however it ended. A transcript tells only the user's prompts and the replies,
 // whose latest stands in for it.
 export function ended(session: string): number | null {
-  if (reporting) return rows.get(session)?.ended ?? null;
+  if (knows()) return rows.get(session)?.ended ?? null;
   const asked = sessions.prompted(session);
   return asked === null ? null : Math.max(asked, sessions.replied(session) ?? 0);
 }
@@ -141,7 +144,7 @@ export function spent(session: string): { cost: number; tokens: number } | null 
 
 // The sessions waiting on the user now.
 export async function asking(): Promise<Set<string>> {
-  return new Set([...sudo.sessions(), ...(reporting ? [...rows.values()].filter((r) => r.open && r.asks).map((r) => r.id) : [])]);
+  return new Set([...sudo.sessions(), ...(knows() ? [...rows.values()].filter((r) => r.open && r.asks).map((r) => r.id) : [])]);
 }
 
 // The sessions a host holds now; none until a host has said hello.
@@ -217,7 +220,7 @@ async function catchUp() {
   for (const id of ids) {
     const r = rows.get(id);
     if (r?.open) continue; // the host says it
-    const path = transcript.pathOf(id);
+    const path = transcript.pathAsListed(id);
     if (!path) continue;
     let moved: number;
     try {
@@ -237,7 +240,13 @@ async function catchUp() {
 // listeners read the transcripts then (sessions.ts). The first hello ends it.
 const OLDER_LOOK = 5000; // ms
 let older: NodeJS.Timeout | null = null;
-const lookWhileOlder = () => { older ??= setInterval(() => changed(null), OLDER_LOOK); };
+const lookWhileOlder = () => {
+  awaitingHello = true;
+  older ??= setInterval(() => {
+    awaitingHello = false;
+    changed(null);
+  }, OLDER_LOOK);
+};
 
 async function hello(ws: WebSocket, version: string | undefined, states: State[]) {
   links.set(ws, { version: version ?? null, holds: new Set(states.map((s) => s.id)) });
@@ -250,6 +259,7 @@ async function hello(ws: WebSocket, version: string | undefined, states: State[]
   if (!reporting) {
     await catchUp();
     reporting = true;
+    awaitingHello = false;
     if (older) clearInterval(older);
     older = null;
     changed(null);

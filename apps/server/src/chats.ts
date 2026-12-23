@@ -191,7 +191,7 @@ export async function readIn() {
   for (const row of (await db.sql().query<Record<string, unknown>>("select * from chats")).rows) {
     const chat = chatOf(row);
     keep(read, chat);
-    const file = transcripts.pathOf(chat.session);
+    const file = transcripts.pathAsListed(chat.session);
     lastMoved.set(chat.id, file ? statSync(file).mtimeMs : Date.parse(chat.created));
   }
   kept = read;

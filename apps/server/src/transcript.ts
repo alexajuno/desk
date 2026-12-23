@@ -151,8 +151,19 @@ export function pathOf(session: string): string | null {
   } catch {
     return null;
   }
-  if (!paths.length) return null;
-  return paths.length === 1 ? paths[0] : paths.reduce((a, b) => (statSync(a).mtimeMs >= statSync(b).mtimeMs ? a : b));
+  return newest(paths);
+}
+
+const newest = (paths: string[]): string | null =>
+  paths.length > 1 ? paths.reduce((a, b) => (statSync(a).mtimeMs >= statSync(b).mtimeMs ? a : b)) : paths[0] ?? null;
+
+export function pathAsListed(session: string): string | null {
+  try {
+    if (Date.now() - indexed > 1000) reindex();
+    return newest(listed(session));
+  } catch {
+    return null;
+  }
 }
 
 // The folder the session last ran in, as its transcript says.

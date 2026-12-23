@@ -117,7 +117,7 @@ async function frameNow() {
     frameText = ""; // an app that connects next is told afresh
     if (!(await push.wanted())) return;
   }
-  if (!turns.reports()) await agents.live(true); // the frame's own asks of the host reuse this answer
+  if (!turns.knows()) await agents.live(true); // the frame's own asks of the host reuse this answer
   const all = await store.shown();
   if (!open) {
     await pages.notifications(all);
