@@ -73,7 +73,7 @@ function open(pictures: Element[], picture: Element) {
   const stage = viewer.querySelector(".viewer-stage") as HTMLDivElement;
   const help = viewer.querySelector(".viewer-help") as HTMLDivElement;
   const close = viewer.querySelector(".viewer-close") as HTMLButtonElement;
-  close.addEventListener("mousedown", (e) => e.stopPropagation());
+  close.addEventListener("pointerdown", (e) => e.stopPropagation());
   close.addEventListener("click", () => closeViewer());
   document.body.append(viewer);
   history.pushState({ ...history.state, viewer: true }, "");
@@ -115,9 +115,15 @@ function open(pictures: Element[], picture: Element) {
     scale *= k;
     apply();
   }, { passive: false });
-  v.addEventListener("mousedown", (e) => { drag = { sx: e.clientX - x, sy: e.clientY - y }; v.className = `viewer ${cls(vs.viewer, vs.dragging)}`; });
-  v.addEventListener("mousemove", (e) => { if (drag) { x = e.clientX - drag.sx; y = e.clientY - drag.sy; apply(); } });
-  v.addEventListener("mouseup", () => { drag = null; v.className = `viewer ${cls(vs.viewer)}`; });
+  v.addEventListener("mousedown", (e) => e.preventDefault());
+  v.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || e.pointerType === "touch") return;
+    v.setPointerCapture(e.pointerId);
+    drag = { sx: e.clientX - x, sy: e.clientY - y };
+    v.className = `viewer ${cls(vs.viewer, vs.dragging)}`;
+  });
+  v.addEventListener("pointermove", (e) => { if (drag) { x = e.clientX - drag.sx; y = e.clientY - drag.sy; apply(); } });
+  v.addEventListener("lostpointercapture", () => { drag = null; v.className = `viewer ${cls(vs.viewer)}`; });
   v.addEventListener("dblclick", fit);
 }
 
