@@ -9,6 +9,8 @@ export const COUNTDOWN = 2500;
 const RETRY = 300;
 const GIVE_UP = 5;
 const HELD = 30_000;
+const FALL = 0.6;
+const SILENT: readonly number[] = [0, 0, 0];
 
 export type Ear = {
   append: (words: string) => void;
@@ -24,7 +26,8 @@ class Voice {
   ear: Ear | null = null;
   onCommand: (command: string, said: string) => void = () => {};
   heard = "";
-  level = 0;
+  hearing = false;
+  levels = SILENT;
   counting = false;
   private auto = false;
   private left = "";
@@ -35,9 +38,9 @@ class Voice {
   private failing = 0;
 
   constructor() {
-    makeObservable<Voice, "hear" | "arm" | "fire">(this, {
-      session: observableRef, listening: observable, heard: observable, level: observable, counting: observable,
-      start: action, stop: action, finish: action, attach: action, release: action, touch: action, cancel: action, changed: action, hear: action, arm: action, fire: action,
+    makeObservable<Voice, "hear" | "loud" | "arm" | "fire">(this, {
+      session: observableRef, listening: observable, heard: observable, hearing: observable, levels: observableRef, counting: observable,
+      start: action, stop: action, finish: action, attach: action, release: action, touch: action, cancel: action, changed: action, hear: action, loud: action, arm: action, fire: action,
     });
   }
 
@@ -55,6 +58,7 @@ class Voice {
 
   stop() {
     this.listening = false;
+    this.hearing = false;
     this.listen(false);
     this.cancel();
     this.session = null;
@@ -113,7 +117,7 @@ class Voice {
       const close = this.mic;
       this.mic = null;
       close?.();
-      this.level = 0;
+      this.levels = SILENT;
       this.hear([], "");
       this.cancel();
       return;
@@ -124,15 +128,22 @@ class Voice {
       this.hear([final.trim()].filter(Boolean), interim.trim());
     }, (end, why) => {
       this.mic = null;
-      runInAction(() => { this.level = 0; });
+      runInAction(() => { this.levels = SILENT; });
       this.keep();
       if (end === "blocked") return this.give("desk can't use the microphone here. Allow it for this page, then press the mic again.");
       if (end === "missing") return this.give("No microphone was found.");
       if (end === "unset") return this.give(why);
       this.failing = Date.now() - since > HELD ? 0 : this.failing + 1;
       if (this.failing >= GIVE_UP) return this.give(`Dictation keeps failing, so the mic is off. ${why}`.trim());
+      if (this.failing > 1) runInAction(() => { this.hearing = false; });
       window.setTimeout(() => this.listen(true), RETRY * (this.failing + 1));
-    }, (level) => runInAction(() => { this.level = level; }));
+    }, (level) => this.loud(level));
+  }
+
+  private loud(level: number) {
+    this.hearing = true;
+    const [now, before] = this.levels, next = Math.max(level, now < 0.05 ? 0 : now * FALL);
+    if (next || now || before) this.levels = [next, now, before];
   }
 
   private keep() {

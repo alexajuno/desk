@@ -1,21 +1,30 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { IconButton } from "../ui/IconButton";
 import { GLYPH } from "../ui/icons";
 import { media } from "../ui/media.stylex";
-import { color, radius, space, type } from "../ui/tokens.stylex";
+import { color, motion, radius, size, space, type } from "../ui/tokens.stylex";
 import type { LiveSession } from "./live";
 import { COUNTDOWN, voice, type Ear } from "./voice";
 
 export const Dictate = observer(function Dictate({ s, ear, focus }: { s: LiveSession; ear: Ear; focus: () => void }) {
   const free = voice.listening && !voice.session;
-  useEffect(() => { if (free) voice.attach(s, ear); }, [s, ear, free]);
-  useEffect(() => () => voice.release(s), [s]);
-  const on = voice.session === s;
+  useLayoutEffect(() => { if (free) voice.attach(s, ear); }, [s, ear, free]);
+  useLayoutEffect(() => () => voice.release(s), [s]);
+  const on = voice.session === s, live = on && voice.hearing;
   return (
-    <IconButton className="voice-btn" label={on ? "Stop dictating" : "Dictate"} title={on ? "Stop dictating  Ctrl M" : "Dictate  Ctrl M"} icon={on ? <Listening /> : GLYPH.mic} on={on} aria-pressed={on}
-      xstyle={[styles.mic, on && styles.live]}
+    <IconButton className="voice-btn" label={on ? "Stop dictating" : "Dictate"} title={on ? "Stop dictating  Ctrl M" : "Dictate  Ctrl M"} on={on} aria-pressed={on}
+      xstyle={[styles.mic, live && styles.live]}
+      icon={<>
+        <span {...stylex.props(styles.slot, live && styles.open)} aria-hidden="true">
+          <span {...stylex.props(styles.clip)}><span {...stylex.props(styles.word)}>Listening</span></span>
+        </span>
+        <span {...stylex.props(styles.mark)} aria-hidden="true">
+          <span {...stylex.props(styles.face, live && styles.gone)}>{GLYPH.mic}</span>
+          <span {...stylex.props(styles.face, !live && styles.gone)}><Bars /></span>
+        </span>
+      </>}
       onClick={() => {
         if (on) return voice.finish();
         voice.start(s, ear);
@@ -24,16 +33,14 @@ export const Dictate = observer(function Dictate({ s, ear, focus }: { s: LiveSes
   );
 });
 
-const BARS = [0.6, 1, 0.75];
+const REST = [0.4, 0.7, 0.4];
 
-const Listening = observer(function Listening() {
+const Bars = observer(function Bars() {
+  const [now, before, earlier] = voice.levels;
   return (
-    <>
-      <span {...stylex.props(styles.bars)} aria-hidden="true">
-        {BARS.map((share) => <span key={share} {...stylex.props(styles.bar)} style={{ transform: `scaleY(${0.3 + voice.level * share * 0.7})` }} />)}
-      </span>
-      <span {...stylex.props(styles.word)}>Listening</span>
-    </>
+    <span {...stylex.props(styles.bars)}>
+      {[before, now, earlier].map((level, i) => <span key={i} {...stylex.props(styles.bar)} style={{ transform: `scaleY(${REST[i] + level * (1 - REST[i])})` }} />)}
+    </span>
   );
 });
 
@@ -45,6 +52,9 @@ export function Countdown() {
     </svg>
   );
 }
+
+const GROW = "0.3s";
+const EASE = "cubic-bezier(0.4, 0, 0.2, 1)";
 
 const fill = stylex.keyframes({ from: { strokeDashoffset: 1 }, to: { strokeDashoffset: 0 } });
 
@@ -61,20 +71,51 @@ const styles = stylex.create({
     animationFillMode: "forwards",
   },
   mic: {
-    borderRadius: radius["--radius-button"],
-  },
-  live: {
     display: "inline-flex",
-    alignItems: "center",
-    gap: space["--space-6"],
     width: "auto",
-    paddingInline: space["--space-8"],
-    borderRadius: radius["--radius-pill"],
-    color: { default: color["--on-fill"], ":hover:not(:disabled)": color["--on-fill"] },
-    backgroundColor: { default: color["--danger"], ":hover:not(:disabled)": color["--danger"] },
+    borderRadius: radius["--radius-button"],
     fontFamily: type["--font"],
     fontSize: type["--font-size-sm"],
+    transitionDuration: motion["--duration-move"],
+    transitionTimingFunction: EASE,
   },
+  live: {
+    color: { default: color["--on-fill"], ":hover:not(:disabled)": color["--on-fill"] },
+    backgroundColor: { default: color["--danger"], ":hover:not(:disabled)": color["--danger"] },
+    transitionDuration: GROW,
+  },
+  slot: {
+    display: { default: "grid", [media.phone]: "none" },
+    gridTemplateColumns: "0fr",
+    opacity: 0,
+    transitionProperty: { default: "grid-template-columns, opacity", [media.still]: "none" },
+    transitionDuration: `${motion["--duration-move"]}, ${motion["--duration-quick"]}`,
+    transitionTimingFunction: EASE,
+  },
+  open: {
+    gridTemplateColumns: "1fr",
+    opacity: 1,
+    transitionDuration: `${GROW}, ${motion["--duration-state"]}`,
+    transitionDelay: `0s, ${motion["--duration-state"]}`,
+  },
+  clip: { display: "flex", justifyContent: "flex-end", minWidth: 0, overflow: "hidden" },
+  word: { flexShrink: 0, paddingInlineStart: space["--space-10"], whiteSpace: "nowrap" },
+  mark: {
+    display: "grid",
+    placeItems: "center",
+    flexShrink: 0,
+    width: size["--control-md"],
+    height: size["--control-md"],
+  },
+  face: {
+    display: "grid",
+    placeItems: "center",
+    gridArea: "1 / 1",
+    transitionProperty: "opacity",
+    transitionDuration: motion["--duration-move"],
+    transitionTimingFunction: EASE,
+  },
+  gone: { opacity: 0 },
   bars: { display: "flex", alignItems: "center", gap: 2 },
   bar: {
     width: 2,
@@ -82,8 +123,7 @@ const styles = stylex.create({
     borderRadius: 1,
     backgroundColor: "currentColor",
     transitionProperty: "transform",
-    transitionDuration: "100ms",
+    transitionDuration: motion["--duration-quick"],
     transitionTimingFunction: "linear",
   },
-  word: { display: { default: "inline", [media.phone]: "none" } },
 });

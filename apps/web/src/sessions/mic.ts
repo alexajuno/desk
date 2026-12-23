@@ -4,10 +4,13 @@ const RATE = 16000;
 
 export const canTalk = Boolean(navigator.mediaDevices?.getUserMedia);
 
+const QUIET = 0.006;
+const GAIN = 8;
+
 function level(sound: Int16Array) {
   let sum = 0;
   for (const sample of sound) sum += sample * sample;
-  return Math.min(1, Math.sqrt(sum / sound.length) / 32767 * 8);
+  return Math.min(1, Math.max(0, Math.sqrt(sum / sound.length) / 32767 - QUIET) * GAIN);
 }
 
 export type End = "blocked" | "missing" | "unset" | "failed" | "done";
