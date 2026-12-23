@@ -16,14 +16,17 @@ const CLAUDE = `#!/usr/bin/env node
 const { appendFileSync } = require("node:fs");
 const say = (o) => process.stdout.write(JSON.stringify(o) + "\\n");
 const queue = [];
-let busy = false;
+let busy = false, cut;
 async function next() {
   if (busy || !queue.length) return;
   busy = true;
   const text = queue.shift();
   appendFileSync(${JSON.stringify(log)}, text + "\\n");
-  await new Promise((r) => setTimeout(r, text === "/compact" ? 700 : 200));
-  say({ type: "result", subtype: "success", is_error: false, duration_ms: 1, duration_api_ms: 1, num_turns: 1, result: "", session_id: "s", total_cost_usd: 1, usage: {}, modelUsage: {}, permission_denials: [], uuid: "u" });
+  const how = await new Promise((r) => {
+    cut = () => r("aborted_streaming");
+    setTimeout(() => r("completed"), text === "/compact" ? 700 : 200);
+  });
+  say({ type: "result", subtype: how === "completed" ? "success" : "error_during_execution", terminal_reason: how, is_error: how !== "completed", ...(how !== "completed" && { errors: ["cut"] }), duration_ms: 1, duration_api_ms: 1, num_turns: 1, result: "", session_id: "s", total_cost_usd: 1, usage: {}, modelUsage: {}, permission_denials: [], uuid: "u" });
   busy = false;
   next();
 }
@@ -31,7 +34,12 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
   const m = JSON.parse(line);
   if (m.type === "control_request") return say({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response: { commands: [], models: [], account: {} } } });
   if (m.type !== "user") return;
-  queue.push(typeof m.message.content === "string" ? m.message.content : m.message.content.map((b) => b.text).join(""));
+  const text = typeof m.message.content === "string" ? m.message.content : m.message.content.map((b) => b.text).join("");
+  if (m.priority === "now" && busy) {
+    queue.unshift(text);
+    return cut();
+  }
+  queue.push(text);
   next();
 }).on("close", () => process.exit(0));
 `;
@@ -128,6 +136,19 @@ test("a session that asks compacts as its turn ends, then reads its note", async
   await until("all read", () => read().length === 3);
   await until("the turn ends", () => of(id).at(-1) === false);
   assert.deepEqual(read(), ["one", "/compact the plan", "carry on"]);
+  assert.deepEqual(turnsOf(id), [true, false]);
+});
+
+test("a message sent now and the turn it cuts short are one turn", async () => {
+  const id = fresh();
+  await post("/sessions", { id, cwd: home, message: "one" });
+  await until("the turn starts", () => read().length === 1);
+  await post(`/sessions/${id}/send`, { content: "two", priority: "now" });
+  await until("both read", () => read().length === 2);
+  await sleep(100);
+  assert.equal(of(id).at(-1), true);
+  await until("the turn ends", () => of(id).at(-1) === false);
+  assert.deepEqual(read(), ["one", "two"]);
   assert.deepEqual(turnsOf(id), [true, false]);
 });
 

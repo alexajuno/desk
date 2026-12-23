@@ -86,6 +86,7 @@ interface Session extends Streamed {
   held: SDKUserMessage[];
   wake: (() => void) | null;
   working: boolean;
+  cut: boolean;
   since: number; // when it last started or finished a turn
   heard: number; // when Claude Code last said anything
   prompted: number | null; // when the user last wrote to it, or desk for them, in ms
@@ -167,7 +168,7 @@ type Waiting = Pick<Session, "inbox" | "held" | "compacting">;
 function start(o: StartOptions, waiting: Waiting = { inbox: [], held: [], compacting: false }): Session {
   const id = o.id ?? randomUUID();
   // The message and where to resume at are for this start alone: a later one, as after a move, takes the session whole.
-  const s: Session = { id, o: { ...o, id, message: undefined, uuid: undefined, resumeAt: undefined, compact: undefined }, q: null as unknown as Query, ...waiting, compact: null, wake: null, working: false,
+  const s: Session = { id, o: { ...o, id, message: undefined, uuid: undefined, resumeAt: undefined, compact: undefined }, q: null as unknown as Query, ...waiting, compact: null, wake: null, working: false, cut: false,
     since: Date.now(), heard: Date.now(), prompted: null, replied: null, finished: null, spent: null, windows: {}, watchers: new Set(), closing: false,
     moving: null, closed: false, opening: new Set(), ended: Promise.resolve(), ...streamed.nothing() };
   // The first message waits in the inbox before the SDK first reads it, which it does as query() starts.
@@ -246,7 +247,9 @@ function take(s: Session, m: SDKMessage) {
   // The model or effort can change at the start and end of any turn, which a typed /model or /effort is too.
   if (m.type === "result" || (m.type === "system" && m.subtype === "init")) send(s, { type: "runs" });
   if (m.type !== "result") return;
-  if (!s.compacting) {
+  const cut = s.cut && Boolean(m.terminal_reason?.startsWith("aborted"));
+  s.cut = false;
+  if (!s.compacting && !cut) {
     s.finished = Date.now();
     if (m.subtype === "success") s.replied = s.finished;
   }
@@ -262,7 +265,7 @@ function take(s: Session, m: SDKMessage) {
     s.compacting = true;
   }
   if (s.inbox.length) s.wake?.();
-  if (!s.inbox.length || s.closing || s.moving) setWorking(s, false);
+  if ((!s.inbox.length && !cut) || s.closing || s.moving) setWorking(s, false);
   if (s.moving) close(s);
 }
 
@@ -390,6 +393,7 @@ app.post<{ Body: StartOptions }>("/sessions", async (req) => {
 // or subagent to finish, so it goes to the background, as Ctrl+B does, and the turn reads the message on.
 app.post<{ Params: { id: string }; Body: { content: Content; uuid?: string; priority?: "now" | "next" | "later"; compact?: boolean } }>("/sessions/:id/send", async (req) => {
   const s = find(req.params.id), now = req.body.priority === "now" && s.working;
+  if (now) s.cut = true;
   queue(s, userMessage(req.body.content, req.body.uuid, req.body.priority), req.body.compact);
   s.wake?.();
   if (now) await s.q.backgroundTasks().catch(() => {}); // it throws when background tasks are turned off: then it waits
@@ -417,6 +421,7 @@ app.post<{ Params: { id: string } }>("/sessions/:id/interrupt", async (req) => {
   s.held.length = 0;
   s.compact = null;
   s.compacting = false;
+  s.cut = false;
   await s.q.interrupt();
   return row(s);
 });
