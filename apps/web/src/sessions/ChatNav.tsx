@@ -9,11 +9,10 @@ import * as stylex from "@stylexjs/stylex";
 import { cloneElement, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { VirtuosoHandle } from "react-virtuoso";
-import { FloatPill } from "luic";
+import { FloatPill, RailMark } from "luic";
 import { GLYPH } from "../ui/icons";
 import { media } from "../ui/media.stylex";
 import { MenuBox, MenuList, MenuRow } from "../ui/menu";
-import { RailMark } from "../ui/RailMark";
 import { cls, join, sx } from "../ui/sx";
 import { TextField } from "../ui/TextField";
 import { color, motion, radius, shadow, space, type } from "../ui/tokens.stylex";
@@ -183,7 +182,7 @@ export function ChatRail({ view, marks, covered }: { view: RefObject<HTMLDivElem
       <div {...stylex.props(s.rail, cutTop && cutBottom ? s.cutBoth : cutTop ? s.cutTop : cutBottom && s.cutBottom)} style={{ "--pitch": `${pitch}px` } as CSSProperties}>
         {shown.map((m) => m.compact
           ? <span key={m.key} {...stylex.props(s.gap)} />
-          : <RailMark key={m.key} label={m.text} onClick={() => go(m.key)} state={m.key === at ? "on" : marks.indexOf(m) < now ? "read" : "ahead"} />)}
+          : <RailMark key={m.key} pitch={pitch} label={m.text} onClick={() => go(m.key)} state={m.key === at ? "on" : marks.indexOf(m) < now ? "read" : "ahead"} />)}
       </div>
     </div>
   );

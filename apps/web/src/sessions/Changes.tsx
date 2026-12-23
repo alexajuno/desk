@@ -8,10 +8,11 @@ import * as stylex from "@stylexjs/stylex";
 import { compareStructural, observable, reaction, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { cloneElement, Fragment, type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
-import { BareButton, BarPill, Button, CheckChip, IconButton, ShowLinesButton, TreeRow } from "luic";
+import {
+  BareButton, BarPill, Button, CheckChip, composerArea, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, FilterField, IconButton, ShowLinesButton, TreeRow,
+} from "luic";
 import { usePage } from "../api/page";
 import { dock } from "../store/dock";
-import { FilterField } from "../ui/FilterField";
 import { CHEVRON, GLYPH, prGlyph } from "../ui/icons";
 import { openMenu, toggled, type MenuItem } from "../ui/menu";
 import { cls, join, sx } from "../ui/sx";
@@ -20,7 +21,6 @@ import { color, motion, part, radius, shadow, space, type } from "../ui/tokens.s
 import { line as lineMarker } from "./diff.stylex";
 import { openSession } from "./Dock";
 import { ago, ask, LooseThread, ReviewBar, reviewOf, seatsOf, ThreadRow, threadsOf, toSession, type Placed } from "./Threads";
-import { composerArea, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText } from "../ui/Composer";
 import { enterSends } from "../lib/keys";
 
 type Line = [kind: " " | "+" | "-", old: number | null, now: number | null, text: string];

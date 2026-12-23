@@ -43,7 +43,7 @@ export const ToastHost = observer(function ToastHost() {
     const place = () => {
       el.style.bottom = "";
       const r = el.getBoundingClientRect();
-      for (const box of document.querySelectorAll(".composer")) {
+      for (const box of document.querySelectorAll("[data-ui=composer]")) {
         const b = box.getBoundingClientRect();
         if (b.left < r.right && r.left < b.right && b.top < r.bottom && r.top < b.bottom) el.style.bottom = `${innerHeight - b.top + 8}px`;
       }

@@ -5,7 +5,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { BarButton, Segment, ViewDot } from "luic";
+import { BarButton, Segment, Switch, ViewDot } from "luic";
 import { fold, type Priority, type State, type TreeRow } from "../lib/desk";
 import { Tree } from "../issues/Tree";
 import { GLYPH, PLUS, PrioIcon, StateIcon } from "../ui/icons";
@@ -18,7 +18,6 @@ import type { ViewData } from "./view";
 import { LiveDot, type Live } from "../ui/LiveDot";
 import { Page } from "../ui/Page";
 import { GroupHead } from "../ui/Row";
-import { Switch } from "../ui/Switch";
 import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
 import { sx } from "../ui/sx";
 import { FilterChip } from "../ui/FilterChip";

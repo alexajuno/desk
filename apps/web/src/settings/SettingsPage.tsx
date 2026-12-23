@@ -7,7 +7,7 @@ import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Navigate, useLocation, useParams } from "react-router";
-import { SettingCard, SettingInput, SettingPick, SettingRow } from "luic";
+import { SettingCard, SettingInput, SettingPick, SettingRow, Switch as Toggle } from "luic";
 import { usePage } from "../api/page";
 import { reason } from "../api/http";
 import { deskPath } from "../app/nav";
@@ -19,7 +19,6 @@ import { ui } from "../store/ui";
 import { GLYPH } from "../ui/icons";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
-import { Switch as Toggle } from "../ui/Switch";
 import { NavItem, NavLabel, NavTitle, Side } from "../ui/Side";
 import { color, part, space, type } from "../ui/tokens.stylex";
 

@@ -7,7 +7,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Button, IconButton } from "luic";
+import { Button, IconButton, Switch, SwitchLabel } from "luic";
 import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
 import { draftLabelMenu, hue } from "../issues/labels";
@@ -23,7 +23,6 @@ import { toast } from "../ui/toast";
 import { reloadPages, ui, type CreatorPreset } from "../store/ui";
 import { showChat } from "../sessions/Half";
 import { sx } from "../ui/sx";
-import { Switch, SwitchLabel } from "../ui/Switch";
 import { color, shadow, space, type } from "../ui/tokens.stylex";
 
 const BLANK = { title: "", body: "", state: "backlog", priority: "none", waiting_on: "", due: "", folder: "", parent: "", parentTitle: "",

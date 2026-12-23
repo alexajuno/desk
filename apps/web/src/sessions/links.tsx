@@ -42,7 +42,7 @@ function linksFrom(s: LiveSession): Found[] {
 
 function onScreen(view: HTMLElement): string[] {
   const top = view.getBoundingClientRect().top;
-  const composer = view.closest(".session-view")?.querySelector(".composer");
+  const composer = view.closest(".session-view")?.querySelector("[data-ui=composer]");
   const bottom = Math.min(view.getBoundingClientRect().bottom, composer?.getBoundingClientRect().top ?? Infinity);
   return [...view.querySelectorAll<HTMLAnchorElement>("a[href]")].filter((a) => {
     const r = a.getBoundingClientRect();

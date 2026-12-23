@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import {
-  BarButton, BareButton, BarPill, Button, CardRow, Checkbox, CheckChip, CountPill, FloatPill, FoldButton, IconButton, LineButton, Mention, PropButton, PropText, RingButton, Segment, SettingCard, SettingInput, SettingPick, SettingRow, Shimmer, ShowLinesButton, StripPart, ToggleButton, toolbar, ToolbarButton, TreeRow, ViewDot, WorkDot, WorkRing,
+  AgentMark, BarButton, BareButton, BarPill, Button, CardRow, Checkbox, CheckChip, composerArea, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, CountPill, FileButton, FilterField, FloatPill, FoldButton, IconButton, LineButton, linkBar, LinkBarButton, LinkField, Mention, PropButton, PropText, RailMark, RingButton, Segment, SettingCard, SettingInput, SettingPick, SettingRow, Shimmer, ShowLinesButton, StripPart, Switch, SwitchLabel, ToggleButton, toolbar, ToolbarButton, TreeRow, ViewDot, WorkDot, WorkRing,
 } from "luic";
 import { PRIORITIES, STATES } from "../lib/desk";
 import { dayText } from "../lib/periods";
@@ -10,9 +10,6 @@ import { look } from "../settings/choices";
 import { CodeBlock } from "../ui/CodeBlock";
 import { DueChip, FieldChip, LabelChip, LabelDot, Pill, type Hue } from "../ui/Chip";
 import { FoldToggle, foldHead } from "../ui/FoldToggle";
-import { FilterField } from "../ui/FilterField";
-import { AgentMark } from "../ui/AgentMark";
-import { linkBar, LinkBarButton, LinkField } from "../ui/LinkBar";
 import { LiveDot, SessionDots } from "../ui/LiveDot";
 import { Bar, BarCrumb, BarLink, BarMore, BarSep, BarTitle, Scroll } from "../ui/Page";
 import { Notice, NoticeLines, NoticeMark } from "../ui/Notice";
@@ -24,14 +21,11 @@ import { QuietButton } from "../ui/QuietButton";
 import { SelectButton } from "../ui/SelectButton";
 import { NavCount, NavItem, NavLabel, NavTitle } from "../ui/Side";
 import { StatusItem, StatusName, StatusText, StatusWord } from "../ui/StatusItem";
-import { Switch, SwitchLabel } from "../ui/Switch";
 import { TextField } from "../ui/TextField";
 import { Title } from "../ui/Title";
 import { DatePick } from "../ui/datepicker";
 import { AskOption, AskOther } from "../ui/Ask";
 import { ChatPill } from "../ui/ChatPill";
-import { ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, composerArea } from "../ui/Composer";
-import { FileButton } from "../ui/FileButton";
 import { FoldHead, StepBusy, StepLine, StepName, StepState, StepWhat } from "../ui/Fold";
 import { FootChip } from "../ui/FootChip";
 import { FootPill } from "../ui/FootPill";
@@ -49,7 +43,6 @@ import {
 } from "../ui/icons";
 import { color, motion, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
 import { ViewButton } from "../ui/ViewButton";
-import { RailMark } from "../ui/RailMark";
 import { ReplyField } from "../ui/ReplyField";
 import { Comment, CommentEdit, CommentSettled, CommentTools, CommentWhen, CommentWho, commentText, MoreButton, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
 
@@ -162,7 +155,7 @@ export const DesignPage = observer(function DesignPage() {
           </Section>
           <Section title="AgentMark">
             <div {...stylex.props(s.row)}>
-              <Asset name="AgentMark"><AgentMark name="scout" /></Asset>
+              <Asset name="AgentMark"><AgentMark name="scout" title="Added by scout" /></Asset>
             </div>
           </Section>
           <Section title="CodeBlock">
@@ -279,9 +272,9 @@ export const DesignPage = observer(function DesignPage() {
             <div {...stylex.props(s.row)}>
               <FloatPill aria-label="Your messages" icon={GLYPH.messages} />
               <span {...stylex.props(s.row, s.rail)}>
-                <RailMark label="Read" state="read" />
-                <RailMark label="Being read" state="on" />
-                <RailMark label="Ahead" state="ahead" />
+                <RailMark pitch={8} label="Read" state="read" />
+                <RailMark pitch={8} label="Being read" state="on" />
+                <RailMark pitch={8} label="Ahead" state="ahead" />
               </span>
               <Asset name="WorkDot"><WorkDot working /></Asset>
               <Asset name="idle"><WorkDot working={false} /></Asset>
@@ -680,7 +673,7 @@ const s = stylex.create({
   wide: { width: "100%", maxWidth: "100%" },
   props: { width: 272, paddingInline: space["--space-8"] },
   fold: { marginLeft: space["--space-24"], fontSize: type["--font-size-xl"], fontWeight: type["--weight-semibold"], color: color["--text-1"] },
-  rail: { flexDirection: "column", gap: 0, alignItems: "flex-end", "--pitch": "8px" },
+  rail: { flexDirection: "column", gap: 0, alignItems: "flex-end" },
   cardBox: {
     display: "block",
     width: 360,

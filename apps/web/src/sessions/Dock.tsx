@@ -10,7 +10,9 @@ import { observer } from "mobx-react-lite";
 import { cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
-import { Button, IconButton, ViewDot } from "luic";
+import {
+  Button, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, FileButton, IconButton, ViewDot,
+} from "luic";
 import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
 import { splashUp, useSplash } from "../app/splash";
@@ -56,8 +58,6 @@ import { AskOption, AskOther } from "../ui/Ask";
 import { ChatPill } from "../ui/ChatPill";
 import { FootPill } from "../ui/FootPill";
 import { HeadTab } from "../ui/HeadTab";
-import { ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText } from "../ui/Composer";
-import { FileButton } from "../ui/FileButton";
 import { FootChip } from "../ui/FootChip";
 import { PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle } from "../ui/Picks";
 import { RoundButton } from "../ui/RoundButton";
@@ -86,13 +86,13 @@ export function openSession(id: string, slug?: string | null, type = false) {
 // I, as vim's insert: the cursor back into the composer of the chat in the middle, or of the one the Inbox shows. False
 // when no chat is there.
 export function focusComposer() {
-  const box = document.querySelector<HTMLElement>(".dock .composer-input, .harness .composer-input, .chat-open .composer-input, .chat-open .composer textarea");
+  const box = document.querySelector<HTMLElement>(".dock .composer-input, .harness .composer-input, .chat-open .composer-input, .chat-open [data-ui=composer] textarea");
   box?.focus();
   return Boolean(box);
 }
 
 export function sendNowHere() {
-  const box = [...document.querySelectorAll<HTMLElement>(".dock .composer, .harness .composer, .chat-open .composer")].find((el) => el.checkVisibility());
+  const box = [...document.querySelectorAll<HTMLElement>(".dock [data-ui=composer], .harness [data-ui=composer], .chat-open [data-ui=composer]")].find((el) => el.checkVisibility());
   return box ? !box.dispatchEvent(new Event("send-now", { cancelable: true })) : false;
 }
 
@@ -1787,7 +1787,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox }: 
   }
 
   return (
-    <ComposerFrame ref={root} inInbox={inInbox} live={voice.session === s && voice.hearing} onPointerDownCapture={() => { if (voice.session === s) voice.cancel(); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void attach(e.dataTransfer.files); }}>
+    <ComposerFrame ref={root} xstyle={[fr.composer, inInbox && fr.composerInbox]} live={voice.session === s && voice.hearing} onPointerDownCapture={() => { if (voice.session === s) voice.cancel(); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void attach(e.dataTransfer.files); }}>
       <Strip s={s} steps={steps} live={live} mates={mates} open={part} setOpen={setPart} />
       {picks.length > 0 && (
         <PickList>
@@ -2446,6 +2446,8 @@ const FILL: CSSProperties = { background: "var(--panel-fill)" };
 const NARROW = "@media (min-width: 641px) and (max-width: 900px)";
 
 const fr = stylex.create({
+  composer: { zIndex: { default: 1, ":has(.strip-pop)": 3 } },
+  composerInbox: { marginBottom: 30 },
   dock: {
     position: "fixed",
     top: { default: part["--panel-top"], [media.phone]: 0 },
