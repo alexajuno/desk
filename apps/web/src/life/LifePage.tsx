@@ -1,26 +1,42 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
+import { useParams } from "react-router";
+import { go } from "../app/nav";
 import { useSplash } from "../app/splash";
 import { ListEmpty } from "../lists/parts";
 import { IconButton } from "../ui/IconButton";
 import { GLYPH } from "../ui/icons";
+import { media } from "../ui/media.stylex";
 import { Bar, BarTitle, Scroll } from "../ui/Page";
 import { Segment } from "../ui/Segment";
 import { color, space, type } from "../ui/tokens.stylex";
 import { KeeperView } from "./KeeperView";
+import { MoneyView } from "./MoneyView";
 import { now } from "./now";
 import { life } from "./store";
 
 const dated = (day: string, weekday: boolean) => new Date(`${day}T00:00`).toLocaleDateString("en-GB", { ...(weekday && { weekday: "short" }), day: "numeric", month: "short" });
 
 export const LifePage = observer(function LifePage() {
-  useEffect(() => { document.title = "Keeper · desk"; }, []);
+  const money = useParams().id === "money";
+  useEffect(() => { document.title = `${money ? "Money" : "Time"} · Keeper · desk`; }, [money]);
   useSplash(!life.known);
+  const period = !money && life.on && now.data;
   return (
     <>
-      <Bar crumb={<BarTitle>Keeper</BarTitle>} tools={life.on && now.data && <Period />} />
-      <Scroll xstyle={s.scroll}>{life.on ? <KeeperView /> : life.known && <ListEmpty>Keeper is off. Turn it on in Extensions.</ListEmpty>}</Scroll>
+      <Bar crumb={<BarTitle xstyle={s.title}>Keeper</BarTitle>} tools={period && <span {...stylex.props(s.wide)}><Period /></span>}>
+        <span role="radiogroup" aria-label="Page" {...stylex.props(s.picks)}>
+          <Segment on={!money} onClick={() => go(`/life${location.search}`)}>Time</Segment>
+          <Segment on={money} onClick={() => go(`/life/money${location.search}`)}>Money</Segment>
+        </span>
+      </Bar>
+      <Scroll xstyle={s.scroll}>
+        {life.on ? <>
+          {period && <div {...stylex.props(s.narrow)}><Period /></div>}
+          {money ? <MoneyView /> : <KeeperView />}
+        </> : life.known && <ListEmpty>Keeper is off. Turn it on in Extensions.</ListEmpty>}
+      </Scroll>
     </>
   );
 });
@@ -34,7 +50,7 @@ const Period = observer(function Period() {
         <IconButton label="The day before" icon={GLYPH.left} disabled={now.index === 0} onClick={() => now.pick(now.index - 1)} />
         <IconButton label="The day after" icon={GLYPH.right} disabled={now.isToday} onClick={() => now.pick(now.index + 1)} />
       </>}
-      <span role="radiogroup" aria-label="Show" {...stylex.props(s.spans)}>
+      <span role="radiogroup" aria-label="Show" {...stylex.props(s.picks, s.spans)}>
         <Segment on={!week} onClick={() => now.look("day")}>Day</Segment>
         <Segment on={week} onClick={() => now.look("week")}>Week</Segment>
       </span>
@@ -44,7 +60,11 @@ const Period = observer(function Period() {
 
 const s = stylex.create({
   scroll: { containerType: "inline-size" },
-  period: { display: "flex", alignItems: "center", gap: space["--space-4"], marginRight: space["--space-4"] },
+  title: { marginRight: space["--space-8"] },
+  wide: { display: { default: "contents", [media.phone]: "none" } },
+  narrow: { display: { default: "none", [media.phone]: "block" }, paddingTop: space["--space-12"], paddingInline: space["--space-16"] },
+  period: { display: "flex", alignItems: "center", gap: space["--space-4"], marginRight: { default: space["--space-4"], [media.phone]: 0 } },
   date: { marginRight: space["--space-4"], fontSize: type["--font-size-sm"], fontWeight: type["--weight-medium"], color: color["--text-1"], whiteSpace: "nowrap" },
-  spans: { display: "flex", gap: space["--space-4"], marginLeft: space["--space-8"] },
+  picks: { display: "flex", gap: space["--space-4"] },
+  spans: { marginLeft: { default: space["--space-8"], [media.phone]: "auto" } },
 });

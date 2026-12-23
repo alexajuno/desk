@@ -24,3 +24,17 @@ export const arc = stylex.create({
   sleep: { stroke: color["--use-sleep"] },
   other: { stroke: color["--use-other"] },
 });
+
+export const spend = stylex.create({
+  food: { backgroundColor: color["--label-4"] },
+  shopping: { backgroundColor: color["--label-6"] },
+  going_out: { backgroundColor: color["--label-1"] },
+});
+
+export const pay = stylex.create({
+  room: { stroke: color["--use-sleep"], backgroundColor: color["--use-sleep"] },
+  savings: { stroke: color["--use-investment"], backgroundColor: color["--use-investment"] },
+  everyday: { stroke: color["--use-leisure"], backgroundColor: color["--use-leisure"] },
+  subscriptions: { stroke: color["--label-6"], backgroundColor: color["--label-6"] },
+  tax: { stroke: color["--use-other"], backgroundColor: color["--use-other"] },
+});

@@ -79,7 +79,7 @@ What the user saw or was offered and did not want, which the code cannot show. D
 - No panel or card over the composer for tasks, teammates or background work: they took "even half of the screen" (8 Dec). They are the strip's parts, each opening on a click.
 - No issue, plan or changes in a panel beside a chat or a sheet over it: each is a tab of the chat. "all could be on a single screen" (28 Oct).
 - Nothing added to a chat's head without taking something out: it "looks kinda tight" (28 Oct). What holds for the whole account goes in the window's bar.
-- No colour on a gauge or a number, save the warning and error tones of an item in the window's bar and Keeper's page, which copies Rize's coloured day and week ("maybe you need to clone rize.io interface", 23 Dec, on a grey mockup that was "really hard to look"): "coloring is bad. usually we should use black and white" (1 Nov). No tick on the context ring and no list under the Context card's bar (14 Dec).
+- No colour on a gauge or a number, save the warning and error tones of an item in the window's bar and Keeper's page, which copies Rize's coloured day and week ("maybe you need to clone rize.io interface", 23 Dec, on a grey mockup that was "really hard to look") on its Time tab and Copilot Money's month on its Money tab: "coloring is bad. usually we should use black and white" (1 Nov). No tick on the context ring and no list under the Context card's bar (14 Dec).
 - No second, plainer drawing for a chat with no issue: "bare" is about what the session runs on (25 Nov).
 - No voice screen: voice is dictation into the composer, which the user can edit before it goes (13 Dec).
 - No separate menus for the model and the effort, and no grid of the two: one panel, a list and a slider (11 Dec).
