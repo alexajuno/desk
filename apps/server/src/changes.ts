@@ -227,7 +227,6 @@ export async function read(o: Owner): Promise<Change[]> {
   return all.filter((c): c is Change => Boolean(c && (c.files.length || c.commits.length)));
 }
 
-// Whether read would list anything, with no diff made: the chat's head asks this for its Changes tab.
 export async function any(o: Owner): Promise<boolean> {
   await scan(o);
   const rows = listed(await rowsOf(o.id));

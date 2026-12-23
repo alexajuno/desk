@@ -20,13 +20,10 @@ export const TABS = [null, "issue", "changes"] as const satisfies readonly (Tab 
 // The tabs a chat has: the issue's where it has one, Changes once it has changed code.
 export const tabsOf = (issue: boolean, code: boolean) => TABS.filter((tab) => tab === null || (tab === "issue" ? issue : code));
 
-// Whether each chat has changed code, as the server last said.
 const coded = observable.map<string, boolean>();
 
 export const hasCode = (session: string) => coded.get(session) ?? dock.tabs[session] === "changes";
 
-// Asked as the chat shows, and again as its tools answer and its turns start and end. Until the first answer, a chat left
-// on its Changes stays there.
 export function useCoded(session: string, shown: boolean, taken: number, working: boolean) {
   useEffect(() => {
     if (!shown) return;
