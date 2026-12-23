@@ -38,6 +38,7 @@ import * as agents from "./agents.ts";
 import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
 import * as comments from "./comments.ts";
+import * as held from "./held.ts";
 import * as hosted from "./hosted.ts";
 import * as issuelinks from "./issuelinks.ts";
 import * as issuecomments from "./issuecomments.ts";
@@ -577,6 +578,8 @@ export function routes(app: FastifyInstance) {
 
   // The issue leaves the line, or stops its checks that run.
   app.delete("/api/issues/:slug/check", async (req: Req) => ({ message: await stacks.release(req.params.slug) }));
+
+  app.post("/api/held/wake", async () => ({ woken: await held.wake() }));
 
   // The pool's line, and each repo's pods.
   app.get("/api/stacks", async () => stacks.lines());

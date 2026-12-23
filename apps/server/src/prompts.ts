@@ -8,6 +8,9 @@ export const ON_ISSUE = "{title}\n{base}/issue/{id}\n\n{body}";
 // (transcript.ts, PUSH). A chat it starts gets the issue after it.
 export const HANDED = "<desk-push from=\"{who}\">\n{note}\n</desk-push>";
 
+export const ACCOUNT_SWITCHED = "Claude Code runs on another account now, so the usage limit this chat waited on no longer holds it. desk ended the wait; the user stopped nothing. What the chat was doing is not finished, and goes on from where it stopped.";
+export const SUBAGENTS_HELD = "Its subagents that still wait, on the old account, and read no message while they do: {subagents}. TaskStop on one, then SendMessage to it, starts it again on the new account with its work so far.";
+
 // A thread's new messages, which wake the chat following it (wakes.ts), drawn as a card in the same way.
 export const WAKE = "<desk-thread id=\"{id}\" wake=\"{wake}\">\n{count} in {kind}, which this chat follows. Its link in {where}: {link}.\nThis wake's verdict, now, later or noted, goes to desk as: curl -s http://127.0.0.1:{port}/api/wakes/{wake} --json '{\"verdict\": \"…\"}'\n\nThe new messages, oldest first:\n\n{thread}\n</desk-thread>";
 

@@ -18,6 +18,7 @@ import { WebSocket } from "ws";
 import { isAgyModel } from "./agy.ts";
 import { DATA_DIR, EXT, HOME, PORT, REPO } from "./config.ts";
 import { sleep, which } from "./proc.ts";
+import type { Status, Task } from "./streamed.ts";
 import { isAgy, pathOf } from "./transcript.ts";
 
 type Provider = "claude" | "agy";
@@ -295,6 +296,20 @@ export const compact = (id: string, focus: string, note: string) => call<HostRow
 
 // The session's event stream from the host holding it (host.ts says what comes over it).
 export const events = (id: string) => new WebSocket(`ws+unix://${at(id)}:/sessions/${id}/events`);
+
+export const live = (id: string) => new Promise<{ status: Status | null; tasks: Task[] }>((resolve, reject) => {
+  const ws = events(id), late = setTimeout(() => ws.terminate(), 3000);
+  ws.once("message", (data) => {
+    const { status = null, tasks = [] } = JSON.parse(String(data)) as { status?: Status | null; tasks?: Task[] };
+    resolve({ status, tasks });
+    ws.close();
+  });
+  ws.once("error", reject);
+  ws.once("close", () => {
+    clearTimeout(late);
+    reject(new HostError("The session host did not answer", 504));
+  });
+});
 
 // Close the session's process; its transcript stays, and its next message starts it again. The host answers once the
 // process has ended (15 s at most), so that it can start again at once on any host.

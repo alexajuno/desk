@@ -17,7 +17,7 @@
 //     {"t": "came", "key": "<uuid>:came", "came": {…}, "at": …}                 what a chat desk started from something that
 //                                                                                came in opens on: the thread or the run (Came)
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
-import { extname, join } from "node:path";
+import { basename, extname, join } from "node:path";
 import { AGY_PROJECTS, HOME, UPLOADS_DIR } from "./config.ts";
 import * as uploads from "./uploads.ts";
 import type { Hunk } from "./diff.ts";
@@ -624,6 +624,22 @@ export function subagentItems(session: string, tool: string, limit = 300): Item[
     }
   }
   return [];
+}
+
+export function waitsOnClaude(session: string, agent: string): boolean {
+  const path = allOf(session).find((p) => basename(p) === `agent-${agent}.jsonl`);
+  if (!path) return false;
+  const running = new Set<string>();
+  let last = "";
+  for (const e of read(path, 0)[0]) {
+    if (e.type !== "user" && e.type !== "assistant") continue;
+    last = e.type;
+    for (const b of Array.isArray(e.message?.content) ? e.message.content : []) {
+      if (b.type === "tool_use") running.add(b.id);
+      else if (b.type === "tool_result") running.delete(b.tool_use_id);
+    }
+  }
+  return last === "user" && !running.size;
 }
 
 // The image files a chat may show: a local path its replies name, ending in one of these (svg left out, as a picture
