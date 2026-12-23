@@ -33,7 +33,8 @@ import { Description } from "../editor/Description";
 import { FoldToggle, foldHead } from "../ui/FoldToggle";
 import { Title } from "../ui/Title";
 
-export { Title, useEditorKeys } from "../ui/Title";
+export { useEditorKeys } from "luic";
+export { Title } from "../ui/Title";
 
 export interface Screen { key: string; before: string | null; after: string | null }
 interface Artifact { name: string; editor: string; mtime: number }

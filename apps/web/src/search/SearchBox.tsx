@@ -20,7 +20,7 @@ import { go } from "../app/nav";
 import type { IssueRow } from "../lib/desk";
 import { keyOf } from "../lib/keys";
 import { iconOf } from "../lists/parts";
-import { CommandInput } from "../ui/CommandInput";
+import { CommandInput } from "luic";
 import { openSession } from "../sessions/Dock";
 import { pickSetting } from "../settings/choices";
 import { issues } from "../store/issues";

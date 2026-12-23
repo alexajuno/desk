@@ -2501,6 +2501,9 @@ const fr = stylex.create({
   headId: { flex: "none", whiteSpace: "nowrap", color: color["--text-1"] },
   afterId: { marginLeft: -6 },
   titleInput: {
+    display: "inline-block",
+    boxSizing: "content-box",
+    width: "auto",
     minWidth: 0,
     maxWidth: "100%",
     height: part["--chat-title-height"],

@@ -14,7 +14,7 @@ import { GLYPH } from "../ui/icons";
 import { media } from "../ui/media.stylex";
 import { MenuBox, MenuList, MenuRow } from "../ui/menu";
 import { cls, join, sx } from "../ui/sx";
-import { TextField } from "../ui/TextField";
+import { TextField } from "luic";
 import { color, motion, radius, shadow, space, type } from "../ui/tokens.stylex";
 import type { Item, LiveSession } from "./live";
 import { sent, whole } from "./time";

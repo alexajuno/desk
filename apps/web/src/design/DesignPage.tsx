@@ -14,9 +14,9 @@ import { LiveDot, SessionDots } from "../ui/LiveDot";
 import { Bar, BarCrumb, BarLink, BarMore, BarSep, BarTitle, Scroll } from "../ui/Page";
 import { Notice, NoticeLines, NoticeMark } from "../ui/Notice";
 import { GroupHead, Row, RowDate, RowIcon, RowTitle, Spacer, TreeList } from "../ui/Row";
-import { CommandInput } from "../ui/CommandInput";
+import { CommandInput } from "luic";
 import { NavCount, NavItem, NavLabel, NavTitle } from "../ui/Side";
-import { TextField } from "../ui/TextField";
+import { TextField } from "luic";
 import { Title } from "../ui/Title";
 import { DatePick } from "../ui/datepicker";
 import { MenuBox, MenuFoot, MenuFootButton, type MenuItem, MenuItems, MenuList, menuFootKbd } from "../ui/menu";
@@ -288,7 +288,7 @@ export const DesignPage = observer(function DesignPage() {
           <Section title="Bar">
             <Bar crumb={<BarTitle>Issues</BarTitle>} tools={<IconButton type="button" round label="Display options" icon={GLYPH.pencil} />} />
             <Bar crumb={<BarTitle page>Settings</BarTitle>} />
-            <Bar crumb={<><BarLink crumb to="/design">Issues</BarLink><BarSep /><BarCrumb>An issue's title</BarCrumb></>} tools={<BarMore title="Actions">{MORE_ICON}</BarMore>} />
+            <Bar crumb={<><BarLink crumb to="/design">Issues</BarLink><BarSep /><BarCrumb>An issue's title</BarCrumb></>} tools={<BarMore title="Actions" />} />
           </Section>
           <Section title="Side">
             <div {...stylex.props(s.row, s.top)}>

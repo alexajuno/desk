@@ -21,7 +21,7 @@ import { GLYPH } from "../ui/icons";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { sx } from "../ui/sx";
-import { TextField as SearchField } from "../ui/TextField";
+import { TextField as SearchField } from "luic";
 import { color, part, radius, space, type } from "../ui/tokens.stylex";
 
 interface Setting {

@@ -5,7 +5,7 @@ import { typing } from "../lib/keys";
 import { ON_LAPTOP } from "../lib/markdown";
 import { media } from "../ui/media.stylex";
 import { MenuFootButton, menuFootKbd } from "../ui/menu";
-import { TextField } from "../ui/TextField";
+import { TextField } from "luic";
 import { color, motion, part, shadow, size, space, type } from "../ui/tokens.stylex";
 import { elapsed, useTick } from "./Dock";
 import type { Ask, LiveSession } from "./live";
