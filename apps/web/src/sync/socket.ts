@@ -5,6 +5,7 @@ import { frame, type FrameData } from "../store/frame";
 import type { IssueStore, SyncMessage } from "../store/issues";
 import { reloadPages } from "../store/ui";
 import { syncConnected } from "../sessions/opening";
+import { served } from "./newer";
 import { shown } from "./shown";
 
 // The one connection to desk (the server's sync.ts): every row and the frame on connect, then each change as it is
@@ -28,6 +29,7 @@ export function connect(store: IssueStore, again = false) {
     if (message.type === "frame") return frame.take(message.frame);
     if (message.type === "extensions") return extensions.take(message);
     if (message.type === "page") return shown.take(message.slug, message.page);
+    if ("app" in message && message.app !== undefined) served(message.app);
     if (message.type === "snapshot" && !message.rows) older = olderDesk();
     if (!older && !store.apply(message)) socket.close(); // a change missed: connect again, asking for it
   };

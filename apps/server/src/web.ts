@@ -1,11 +1,19 @@
 // desk's app (apps/web: React, MobX), the page behind every one of desk's addresses (ported from desk/web.py).
-import { createReadStream, existsSync, renameSync, rmSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import type { FastifyReply } from "fastify";
 import { REPO } from "./config.ts";
 import { HttpError } from "./pages.ts";
 
 const APP = join(REPO, "apps", "web"), DIST = join(APP, "dist");
+
+export function build(): string {
+  try {
+    return [...readFileSync(join(DIST, "index.html"), "utf8").matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]).sort().join(" ");
+  } catch {
+    return "";
+  }
+}
 
 export function takeBuild(app = APP) {
   const next = join(app, "dist-next"), dist = join(app, "dist"), last = join(app, "dist-last");

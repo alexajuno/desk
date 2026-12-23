@@ -50,6 +50,7 @@ import { STOP_ICON } from "./Teammates";
 import { Countdown, Dictate } from "./Voice";
 import { canTalk } from "./mic";
 import { voice, type Ear } from "./voice";
+import { hold } from "../sync/newer";
 import { AskOption, AskOther } from "../ui/Ask";
 import { Button } from "../ui/Button";
 import { ChatPill } from "../ui/ChatPill";
@@ -1572,6 +1573,8 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox }: 
   }), []);
   useEffect(() => { if (voice.session === s) voice.changed(box.current?.text() ?? ""); }, [text]);
   const touched = () => { if (voice.session === s) voice.touch(); };
+  const unkept = attached.length > 0 || Boolean(stash?.attached.length) || voice.listening || voice.session === s;
+  useEffect(() => (unkept ? hold() : undefined), [unkept]);
   const commands = useRef<Promise<Pick[]> | null>(null);
   const hints = useRef(new Map<string, string | undefined>());
   const [known, setKnown] = useState<Set<string> | null>(null); // the names / takes, once asked
