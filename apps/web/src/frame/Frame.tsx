@@ -135,8 +135,6 @@ function onKeyDown(e: KeyboardEvent) {
   if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyG" && toggleTab("changes")) { e.preventDefault(); return; }
   if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyL" && showChat()) { e.preventDefault(); return; }
   if (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyM" && pressMic(e.repeat)) { e.preventDefault(); return; }
-  const linked = e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyO" && chatView();
-  if (linked && openLinks(linked)) { e.preventDefault(); return; }
   // Ctrl End and Ctrl Home, as in Claude Code: the chat to its end or its start, from its composer too. A reply still
   // coming grows on below it, as it does under the message that asked for it (Dock).
   const view = e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && (e.key === "End" || e.key === "Home") && chatView();
@@ -252,6 +250,7 @@ function onKeyDown(e: KeyboardEvent) {
   else if ((e.key === "Backspace" || e.key === "Delete") && !e.shiftKey && deleteRow()) e.preventDefault();
   else if (key === "x" && selectable(ui.focused)) { ui.toggleSelect(ui.focused!); e.preventDefault(); }
   // Linear's F and Shift+V (linear.app/docs/filters, linear.app/docs/display-options).
+  else if (key === "f" && !e.shiftKey && openLinks(chatHere())) e.preventDefault();
   else if (key === "f" && !e.shiftKey && document.querySelector(".filter-open")) { filterMenu({ anchor: document.querySelector(".filter-open") }); e.preventDefault(); }
   else if (key === "v" && e.shiftKey && document.querySelector(".display-open")) { listView.setDisplay(!listView.displayOpen); e.preventDefault(); }
   // T folds the group under the mouse, or the focused row's.

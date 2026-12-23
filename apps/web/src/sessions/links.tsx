@@ -67,8 +67,8 @@ function rowOf(l: Found): MenuItem {
   };
 }
 
-export function openLinks(view: HTMLElement): boolean {
-  const s = listed.get(view)?.session;
+export function openLinks(view: HTMLElement | null): boolean {
+  const s = view && listed.get(view)?.session;
   if (!s) return false;
   const all = linksFrom(s), seen = onScreen(view);
   const near = [...new Set(seen)].flatMap((key) => all.find((l) => same(l.href) === key) ?? []);
