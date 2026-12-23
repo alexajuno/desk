@@ -122,8 +122,8 @@ export interface IssueEvent {
 interface Change { seq: number; kind: string; key: string; row: Record<string, unknown> | null }
 
 export type SyncMessage =
-  | { type: "snapshot"; app?: string; log: string; seq: number; rows: { issues: Issue[]; chats?: Chat[]; inbox?: InboxRow[]; diff_threads?: DiffThread[]; diff_comments?: DiffComment[]; issue_threads?: IssueThread[]; issue_comments?: IssueComment[] } }
-  | { type: "changes"; app?: string; after: number; changes: Change[] }
+  | { type: "snapshot"; app?: string; version?: string; log: string; seq: number; rows: { issues: Issue[]; chats?: Chat[]; inbox?: InboxRow[]; diff_threads?: DiffThread[]; diff_comments?: DiffComment[]; issue_threads?: IssueThread[]; issue_comments?: IssueComment[] } }
+  | { type: "changes"; app?: string; version?: string; after: number; changes: Change[] }
   | { type: "files"; slugs: string[] };
 
 

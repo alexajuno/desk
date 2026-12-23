@@ -1,4 +1,5 @@
 import type { DataRouter } from "react-router";
+import { toast } from "../ui/toast";
 
 const QUIET = 3000;
 const NEAR = 80;
@@ -31,9 +32,20 @@ function reload(to?: string) {
   else location.reload();
 }
 
-export function served(app: string) {
+const say = () => toast("desk updated");
+
+function current(app: string, version: string) {
+  const before = sessionStorage.version, updated = sessionStorage.reloadedFor === app || (before && version && before !== version);
+  sessionStorage.removeItem("reloadedFor");
+  if (version) sessionStorage.version = version;
+  if (!updated) return;
+  if (document.hasFocus()) say();
+  else addEventListener("focus", say, { once: true });
+}
+
+export function served(app: string, version = "") {
   newer = "";
-  if (app === running) return sessionStorage.removeItem("reloadedFor");
+  if (app === running) return current(app, version);
   if (!app || !running || sessionStorage.reloadedFor === app) return;
   newer = app;
   if (!looking) setInterval(() => { if (newer && free()) reload(); }, 1000);

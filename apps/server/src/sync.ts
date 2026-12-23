@@ -255,7 +255,7 @@ export async function connect(ws: WebSocket, query: Record<string, string | unde
         return;
       }
       const missed = query.since ? await db.since(query.log ?? "", Number(query.since)) : null;
-      ws.send(JSON.stringify({ app: web.build(), ...(missed ? { type: "changes", after: Number(query.since), changes: missed } : { type: "snapshot", ...(await db.snapshot()) }) }));
+      ws.send(JSON.stringify({ app: web.build(), version: web.VERSION, ...(missed ? { type: "changes", after: Number(query.since), changes: missed } : { type: "snapshot", ...(await db.snapshot()) }) }));
       if (extensionsText) ws.send(extensionsText);
       listeners.add(ws);
     });

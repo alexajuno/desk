@@ -29,7 +29,7 @@ export function connect(store: IssueStore, again = false) {
     if (message.type === "frame") return frame.take(message.frame);
     if (message.type === "extensions") return extensions.take(message);
     if (message.type === "page") return shown.take(message.slug, message.page);
-    if ("app" in message && message.app !== undefined) served(message.app);
+    if ("app" in message && message.app !== undefined) served(message.app, message.version);
     if (message.type === "snapshot" && !message.rows) older = olderDesk();
     if (!older && !store.apply(message)) socket.close(); // a change missed: connect again, asking for it
   };

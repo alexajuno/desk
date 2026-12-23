@@ -2,10 +2,13 @@
 import { createReadStream, existsSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import type { FastifyReply } from "fastify";
+import { git } from "./agents.ts";
 import { REPO } from "./config.ts";
 import { HttpError } from "./pages.ts";
 
 const APP = join(REPO, "apps", "web"), DIST = join(APP, "dist");
+
+export const VERSION = (await git(REPO, "log", "-1", "--format=%h", "--", "apps", "extensions")) ?? "";
 
 export function build(): string {
   try {
