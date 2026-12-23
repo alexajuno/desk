@@ -124,6 +124,10 @@ async function open(browser: Browser, width: keyof typeof WIDTHS, dist: string, 
   }, [palette, mode]);
   const page = await context.newPage();
   await page.clock.setFixedTime(new Date("2026-12-13T12:00:00+07:00"));
+  await page.routeWebSocket(/\/api\/sync/, (socket) => {
+    const real = socket.connectToServer();
+    real.onMessage((message) => socket.send(JSON.stringify({ ...JSON.parse(String(message)), app: "" })));
+  });
   await page.route(`${server}/**`, async (route) => {
     const req = route.request(), path = new URL(req.url()).pathname;
     if (req.resourceType() === "document") return route.fulfill({ path: join(dist, "index.html"), contentType: "text/html" });
@@ -304,7 +308,7 @@ function syncRows(): Promise<{ inbox?: InboxRow[]; chats?: ChatRow[]; issues?: I
       ws.close();
       done(d.rows ?? {});
     };
-    ws.onerror = () => { clearTimeout(stop); done({}); };
+    ws.onerror = () => { clearTimeout(stop); done([]); };
   });
 }
 
@@ -319,7 +323,7 @@ function liveItems(session: string): Promise<LiveItem[]> {
       ws.close();
       done(JSON.parse(String(m.data)).items ?? []);
     };
-    ws.onerror = () => { clearTimeout(stop); done({}); };
+    ws.onerror = () => { clearTimeout(stop); done([]); };
   });
 }
 
