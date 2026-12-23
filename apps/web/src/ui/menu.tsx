@@ -701,7 +701,7 @@ const s = stylex.create({
     lineHeight: "16px",
     color: color["--text-3"],
   },
-  tick: { width: 14, color: color["--text-1"] },
+  tick: { width: 16, color: color["--text-1"] },
   check: {
     flex: "none",
     display: "grid",

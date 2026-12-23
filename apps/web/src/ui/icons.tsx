@@ -159,8 +159,8 @@ export const GLYPH = {
 };
 
 export const TICK = (
-  <svg className="tick" viewBox="0 0 14 14" width="14" height="14">
-    <path d="M3 7.5l2.5 2.5L11 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  <svg className="tick" viewBox="0 0 16 16" width="16" height="16">
+    <path d="M3.75 7.75L7 11.25l5.25-6.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
 export const CHEVRON = (
