@@ -24,6 +24,7 @@ class Voice {
   ear: Ear | null = null;
   onCommand: (command: string, said: string) => void = () => {};
   heard = "";
+  level = 0;
   counting = false;
   private auto = false;
   private left = "";
@@ -35,7 +36,7 @@ class Voice {
 
   constructor() {
     makeObservable<Voice, "hear" | "arm" | "fire">(this, {
-      session: observableRef, listening: observable, heard: observable, counting: observable,
+      session: observableRef, listening: observable, heard: observable, level: observable, counting: observable,
       start: action, stop: action, finish: action, attach: action, release: action, touch: action, cancel: action, changed: action, hear: action, arm: action, fire: action,
     });
   }
@@ -112,6 +113,7 @@ class Voice {
       const close = this.mic;
       this.mic = null;
       close?.();
+      this.level = 0;
       this.hear([], "");
       this.cancel();
       return;
@@ -122,6 +124,7 @@ class Voice {
       this.hear([final.trim()].filter(Boolean), interim.trim());
     }, (end, why) => {
       this.mic = null;
+      runInAction(() => { this.level = 0; });
       this.keep();
       if (end === "blocked") return this.give("desk can't use the microphone here. Allow it for this page, then press the mic again.");
       if (end === "missing") return this.give("No microphone was found.");
@@ -129,7 +132,7 @@ class Voice {
       this.failing = Date.now() - since > HELD ? 0 : this.failing + 1;
       if (this.failing >= GIVE_UP) return this.give(`Dictation keeps failing, so the mic is off. ${why}`.trim());
       window.setTimeout(() => this.listen(true), RETRY * (this.failing + 1));
-    });
+    }, (level) => runInAction(() => { this.level = level; }));
   }
 
   private keep() {

@@ -4,9 +4,15 @@ const RATE = 16000;
 
 export const canTalk = Boolean(navigator.mediaDevices?.getUserMedia);
 
+function level(sound: Int16Array) {
+  let sum = 0;
+  for (const sample of sound) sum += sample * sample;
+  return Math.min(1, Math.sqrt(sum / sound.length) / 32767 * 8);
+}
+
 export type End = "blocked" | "missing" | "unset" | "failed" | "done";
 
-export function listen(heard: (words: { interim?: string; final?: string }) => void, ended: (end: End, why: string) => void): () => void {
+export function listen(heard: (words: { interim?: string; final?: string }) => void, ended: (end: End, why: string) => void, loud: (level: number) => void): () => void {
   let over = false, stream: MediaStream | undefined, context: AudioContext | undefined, ws: WebSocket | undefined;
   const close = () => {
     over = true;
@@ -33,6 +39,7 @@ export function listen(heard: (words: { interim?: string; final?: string }) => v
     socket.onclose = (e) => end(e.code === 4004 ? "unset" : e.code === 1000 ? "done" : "failed", e.reason);
     const mic = new AudioWorkletNode(context, "mic", { numberOfOutputs: 0 });
     mic.port.onmessage = (e: MessageEvent<ArrayBuffer>) => {
+      loud(level(new Int16Array(e.data)));
       if (socket.readyState === WebSocket.OPEN) socket.send(e.data);
       else if (socket.readyState === WebSocket.CONNECTING) waiting.push(e.data);
     };

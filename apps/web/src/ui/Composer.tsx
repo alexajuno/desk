@@ -6,8 +6,8 @@ import { color, motion, part, shadow, size, type } from "./tokens.stylex";
 
 type DivProps = Omit<HTMLAttributes<HTMLDivElement>, "className" | "style">;
 
-export function ComposerFrame({ hook, inInbox, inline, ref, ...rest }: DivProps & { hook?: string; inInbox?: boolean; inline?: boolean; ref?: Ref<HTMLDivElement> }) {
-  return <div ref={ref} {...rest} {...sx(join("composer", hook), s.box, inInbox && s.inbox, inline && s.inline)} />;
+export function ComposerFrame({ hook, inInbox, inline, live, ref, ...rest }: DivProps & { hook?: string; inInbox?: boolean; inline?: boolean; live?: boolean; ref?: Ref<HTMLDivElement> }) {
+  return <div ref={ref} {...rest} {...sx(join("composer", hook), s.box, inInbox && s.inbox, inline && s.inline, live && s.live)} />;
 }
 
 export function ComposerText({ children, ...rest }: Omit<DivProps, "className" | "style">) {
@@ -72,6 +72,10 @@ const s = stylex.create({
     boxShadow: { default: null, ":focus-within": shadow["--composer-ring"] },
     transitionProperty: "border-color",
     transitionDuration: motion["--duration-state"],
+  },
+  live: {
+    borderColor: { default: color["--danger"], ":focus-within": color["--danger"] },
+    boxShadow: { default: `0 0 0 3px color-mix(in srgb, ${color["--danger"]} 22%, transparent)`, ":focus-within": `0 0 0 3px color-mix(in srgb, ${color["--danger"]} 22%, transparent)` },
   },
   inbox: { marginBottom: 30 },
   inline: { width: "auto", marginTop: 0, marginInline: 0, marginBottom: 0 },

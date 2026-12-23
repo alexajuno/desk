@@ -1775,7 +1775,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox }: 
   }
 
   return (
-    <ComposerFrame ref={root} inInbox={inInbox} onPointerDownCapture={() => { if (voice.session === s) voice.cancel(); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void attach(e.dataTransfer.files); }}>
+    <ComposerFrame ref={root} inInbox={inInbox} live={voice.session === s} onPointerDownCapture={() => { if (voice.session === s) voice.cancel(); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void attach(e.dataTransfer.files); }}>
       <Strip s={s} steps={steps} live={live} mates={mates} open={part} setOpen={setPart} />
       {picks.length > 0 && (
         <PickList>

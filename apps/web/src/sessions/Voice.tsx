@@ -3,7 +3,8 @@ import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
 import { IconButton } from "../ui/IconButton";
 import { GLYPH } from "../ui/icons";
-import { radius } from "../ui/tokens.stylex";
+import { media } from "../ui/media.stylex";
+import { color, radius, space, type } from "../ui/tokens.stylex";
 import type { LiveSession } from "./live";
 import { COUNTDOWN, voice, type Ear } from "./voice";
 
@@ -13,13 +14,26 @@ export const Dictate = observer(function Dictate({ s, ear, focus }: { s: LiveSes
   useEffect(() => () => voice.release(s), [s]);
   const on = voice.session === s;
   return (
-    <IconButton className="voice-btn" label={on ? "Stop dictating" : "Dictate"} title={on ? "Stop dictating  Ctrl M" : "Dictate  Ctrl M"} icon={GLYPH.mic} on={on} aria-pressed={on}
+    <IconButton className="voice-btn" label={on ? "Stop dictating" : "Dictate"} title={on ? "Stop dictating  Ctrl M" : "Dictate  Ctrl M"} icon={on ? <Listening /> : GLYPH.mic} on={on} aria-pressed={on}
       xstyle={[styles.mic, on && styles.live]}
       onClick={() => {
         if (on) return voice.finish();
         voice.start(s, ear);
         focus();
       }} />
+  );
+});
+
+const BARS = [0.6, 1, 0.75];
+
+const Listening = observer(function Listening() {
+  return (
+    <>
+      <span {...stylex.props(styles.bars)} aria-hidden="true">
+        {BARS.map((share) => <span key={share} {...stylex.props(styles.bar)} style={{ transform: `scaleY(${0.3 + voice.level * share * 0.7})` }} />)}
+      </span>
+      <span {...stylex.props(styles.word)}>Listening</span>
+    </>
   );
 });
 
@@ -33,8 +47,6 @@ export function Countdown() {
 }
 
 const fill = stylex.keyframes({ from: { strokeDashoffset: 1 }, to: { strokeDashoffset: 0 } });
-
-const pulse = stylex.keyframes({ "50%": { opacity: 0.55 } });
 
 const styles = stylex.create({
   ring: {
@@ -52,9 +64,26 @@ const styles = stylex.create({
     borderRadius: radius["--radius-button"],
   },
   live: {
-    animationName: { default: pulse, "@media (prefers-reduced-motion: reduce)": "none" },
-    animationDuration: "2s",
-    animationTimingFunction: "ease-in-out",
-    animationIterationCount: "infinite",
+    display: "inline-flex",
+    alignItems: "center",
+    gap: space["--space-6"],
+    width: "auto",
+    paddingInline: space["--space-8"],
+    borderRadius: radius["--radius-pill"],
+    color: { default: color["--on-fill"], ":hover:not(:disabled)": color["--on-fill"] },
+    backgroundColor: { default: color["--danger"], ":hover:not(:disabled)": color["--danger"] },
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-sm"],
   },
+  bars: { display: "flex", alignItems: "center", gap: 2 },
+  bar: {
+    width: 2,
+    height: 12,
+    borderRadius: 1,
+    backgroundColor: "currentColor",
+    transitionProperty: "transform",
+    transitionDuration: "100ms",
+    transitionTimingFunction: "linear",
+  },
+  word: { display: { default: "inline", [media.phone]: "none" } },
 });
