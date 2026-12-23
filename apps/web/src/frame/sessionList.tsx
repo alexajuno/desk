@@ -150,7 +150,7 @@ function Line({ row, on, hover, open, close }: { row: Row; on: boolean; hover: (
   return (
     <MenuRow on={on} xstyle={stylex.defaultMarker()} onMouseMove={hover}
       onClick={() => { if (!phase) open(e); }} title={phase ? "Closed: its next message starts it again" : "Open its chat"}>
-      <LiveDot as="i" still state={phase ? "closed" : DOT[e.need]} />
+      <LiveDot still state={phase ? "closed" : DOT[e.need]} />
       <MenuName xstyle={[styles.name, e.need !== "working" && styles.unread, !!phase && styles.gone]}>{e.title || "Untitled"}</MenuName>
       <span {...stylex.props(styles.age)}>{phase === "closing" ? "Closing…" : phase === "closed" ? "Closed" : e.at === null ? "" : age(e.at)}</span>
       {!phase && e.need === "working" && (
