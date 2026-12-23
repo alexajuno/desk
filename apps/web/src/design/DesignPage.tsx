@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import {
-  AgentMark, BarButton, BareButton, BarPill, Button, CardRow, Checkbox, CheckChip, composerArea, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, CountPill, FileButton, FilterField, FloatPill, FoldButton, IconButton, LineButton, linkBar, LinkBarButton, LinkField, Mention, PropButton, PropText, RailMark, RingButton, Segment, SettingCard, SettingInput, SettingPick, SettingRow, Shimmer, ShowLinesButton, StripPart, Switch, SwitchLabel, ToggleButton, toolbar, ToolbarButton, TreeRow, ViewDot, WorkDot, WorkRing,
+  AgentMark, AskOption, AskOther, BarButton, BareButton, BarPill, Button, CardRow, ChatPill, Checkbox, CheckChip, composerArea, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, CountPill, FileButton, FilterField, FloatPill, FoldButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, LineButton, linkBar, LinkBarButton, LinkField, Mention, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, PropButton, PropText, QuietButton, RailMark, ReplyField, RingButton, RoundButton, RunRow, Segment, SettingCard, SettingInput, SettingPick, SettingRow, Shimmer, ShowLinesButton, StatusItem, StatusName, StatusText, StatusWord, StepBusy, StepLine, StepName, StepState, StepWhat, StripPart, Switch, SwitchLabel, Thumb, ToggleButton, toolbar, ToolbarButton, TreeRow, ViewButton, ViewDot, WorkDot, WorkRing,
 } from "luic";
 import { PRIORITIES, STATES } from "../lib/desk";
 import { dayText } from "../lib/periods";
@@ -17,23 +17,11 @@ import { GroupHead, Row, RowDate, RowIcon, RowTitle, Spacer, TreeList } from "..
 import { CommandInput } from "../ui/CommandInput";
 import { FilterChip } from "../ui/FilterChip";
 import { PanelSearch } from "../ui/PanelSearch";
-import { QuietButton } from "../ui/QuietButton";
 import { SelectButton } from "../ui/SelectButton";
 import { NavCount, NavItem, NavLabel, NavTitle } from "../ui/Side";
-import { StatusItem, StatusName, StatusText, StatusWord } from "../ui/StatusItem";
 import { TextField } from "../ui/TextField";
 import { Title } from "../ui/Title";
 import { DatePick } from "../ui/datepicker";
-import { AskOption, AskOther } from "../ui/Ask";
-import { ChatPill } from "../ui/ChatPill";
-import { FoldHead, StepBusy, StepLine, StepName, StepState, StepWhat } from "../ui/Fold";
-import { FootChip } from "../ui/FootChip";
-import { FootPill } from "../ui/FootPill";
-import { HeadTab } from "../ui/HeadTab";
-import { PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle } from "../ui/Picks";
-import { RoundButton } from "../ui/RoundButton";
-import { Thumb } from "../ui/Thumb";
-import { RunRow } from "../ui/RunRow";
 import { MenuBox, MenuFoot, MenuFootButton, type MenuItem, MenuItems, MenuList, menuFootKbd } from "../ui/menu";
 import { Toast } from "../ui/toast";
 import { tipSample } from "../ui/tooltip";
@@ -42,8 +30,6 @@ import {
   StateIcon, TICK, TRIANGLE, githubMark, jiraMark, prGlyph, slackMark,
 } from "../ui/icons";
 import { color, motion, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
-import { ViewButton } from "../ui/ViewButton";
-import { ReplyField } from "../ui/ReplyField";
 import { Comment, CommentEdit, CommentSettled, CommentTools, CommentWhen, CommentWho, commentText, MoreButton, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
 
 const MENU: MenuItem[] = [
@@ -472,9 +458,9 @@ export const DesignPage = observer(function DesignPage() {
           </Section>
           <Section title="Fold">
             <div {...stylex.props(chat.column)}>
-              <FoldHead open={false}>Ran 3 commands</FoldHead>
-              <FoldHead open>Ran 3 commands</FoldHead>
-              <FoldHead open={false} wide>Context</FoldHead>
+              <FoldHead chevron={CHEVRON} open={false}>Ran 3 commands</FoldHead>
+              <FoldHead chevron={CHEVRON} open>Ran 3 commands</FoldHead>
+              <FoldHead chevron={CHEVRON} open={false} wide>Context</FoldHead>
               <StepLine><StepName>Read</StepName><StepWhat>apps/web/src/ui/Fold.tsx</StepWhat></StepLine>
               <StepState error><StepLine><StepName>Bash</StepName><StepWhat>pnpm test</StepWhat></StepLine></StepState>
               <StepBusy><StepName>Edit</StepName><StepWhat>sessions/Dock.tsx</StepWhat></StepBusy>
@@ -515,8 +501,8 @@ export const DesignPage = observer(function DesignPage() {
             </div>
             <div {...stylex.props(s.row)}>
               <FootChip raised>en</FootChip>
-              <Thumb name="notes.txt" kind="TXT" reading={false} fileIcon={GLYPH.file} removeIcon={GLYPH.close} onRemove={() => {}} />
-              <Thumb name="reading.txt" kind="TXT" reading fileIcon={GLYPH.file} removeIcon={GLYPH.close} onRemove={() => {}} />
+              <Thumb name="notes.txt" kind="TXT" reading={false} fileIcon={GLYPH.file} onRemove={() => {}} />
+              <Thumb name="reading.txt" kind="TXT" reading fileIcon={GLYPH.file} onRemove={() => {}} />
             </div>
           </Section>
           <Section title="Ask">
@@ -530,7 +516,7 @@ export const DesignPage = observer(function DesignPage() {
             <div {...stylex.props(s.row)}>
               <HeadTab on icon={GLYPH.chat} title="Chat" />
               <HeadTab on={false} icon={GLYPH.changes} title="Changes" />
-              <ChatPill dot={<LiveDot state="working" title="Working" />} title="A chat you left" closeIcon={GLYPH.close} onOpen={() => {}} onDismiss={() => {}} />
+              <ChatPill dot={<LiveDot state="working" title="Working" />} title="A chat you left" onOpen={() => {}} onDismiss={() => {}} />
             </div>
             <div {...stylex.props(chat.foot)}>
               <FootPill>Jump to latest</FootPill>
@@ -572,7 +558,7 @@ function ThreadShown() {
 
 function ReplyShown() {
   const [text, setText] = useState("");
-  return <ReplyField value={text} onChange={setText} onSend={() => setText("")} />;
+  return <ReplyField sendIcon={GLYPH.send} value={text} onChange={setText} onSend={() => setText("")} />;
 }
 
 const HUES: Hue[] = [0, 1, 2, 3, 4, 5, 6, 7];

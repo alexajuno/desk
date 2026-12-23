@@ -5,7 +5,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { BarButton, Segment, Switch, ViewDot } from "luic";
+import { BarButton, Segment, Switch, ViewButton, ViewDot } from "luic";
 import { fold, type Priority, type State, type TreeRow } from "../lib/desk";
 import { Tree } from "../issues/Tree";
 import { GLYPH, PLUS, PrioIcon, StateIcon } from "../ui/icons";
@@ -22,7 +22,6 @@ import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
 import { sx } from "../ui/sx";
 import { FilterChip } from "../ui/FilterChip";
 import { SelectButton } from "../ui/SelectButton";
-import { ViewButton } from "../ui/ViewButton";
 
 const d = stylex.create({
   panel: {

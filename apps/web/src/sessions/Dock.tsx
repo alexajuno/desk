@@ -11,7 +11,7 @@ import { cloneElement, createContext, Fragment, isValidElement, useCallback, use
 import { createPortal, flushSync } from "react-dom";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import {
-  Button, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, FileButton, IconButton, ViewDot,
+  AskOption, AskOther, Button, ChatPill, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, FileButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, QuietButton, RoundButton, RunRow, StepBusy, StepLine, StepName, StepState, StepWhat, Thumb, ViewDot,
 } from "luic";
 import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
@@ -26,7 +26,7 @@ import { folderMenu } from "../issues/menus";
 import { setField, toClipboard } from "../issues/actions";
 import { dock, type Layout, type Tab } from "../store/dock";
 import { issues } from "../store/issues";
-import { GLYPH, ISSUES_ICON, StateIcon } from "../ui/icons";
+import { GLYPH, ISSUES_ICON, StateIcon, CHEVRON } from "../ui/icons";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { Answerer } from "./answering";
@@ -54,18 +54,7 @@ import { Countdown, Dictate } from "./Voice";
 import { canTalk } from "./mic";
 import { voice, type Ear } from "./voice";
 import { hold } from "../sync/newer";
-import { AskOption, AskOther } from "../ui/Ask";
-import { ChatPill } from "../ui/ChatPill";
-import { FootPill } from "../ui/FootPill";
-import { HeadTab } from "../ui/HeadTab";
-import { FootChip } from "../ui/FootChip";
-import { PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle } from "../ui/Picks";
-import { RoundButton } from "../ui/RoundButton";
-import { Thumb } from "../ui/Thumb";
-import { FoldHead, StepBusy, StepLine, StepName, StepState, StepWhat } from "../ui/Fold";
 import { media } from "../ui/media.stylex";
-import { QuietButton } from "../ui/QuietButton";
-import { RunRow } from "../ui/RunRow";
 import { join, sx } from "../ui/sx";
 import { color, motion, part, radius, shadow, size, type } from "../ui/tokens.stylex";
 import { LiveDot } from "../ui/LiveDot";
@@ -163,7 +152,7 @@ export const DockPill = observer(function DockPill() {
   const s = useLive(shown, false);
   if (!s) return null;
   return (
-    <ChatPill dot={<Dot s={s} />} title={s.meta?.title ?? "Session"} closeIcon={GLYPH.close}
+    <ChatPill dot={<Dot s={s} />} title={s.meta?.title ?? "Session"}
       onOpen={() => openSession(s.id, s.meta?.issue?.slug)} onDismiss={() => dock.dismiss()} />
   );
 });
@@ -596,7 +585,7 @@ const ContextFold = observer(function ContextFold({ page }: { page: IssuePageDat
   if (!html.trim()) return null;
   return (
     <div {...stylex.props(st.fold, st.rises)}>
-      <FoldHead open={open} wide onClick={() => setOpen(!open)}>
+      <FoldHead chevron={CHEVRON} open={open} wide onClick={() => setOpen(!open)}>
         <span {...stylex.props(st.contextName)}>Context</span>
         {!open && <span {...stylex.props(st.contextFirst)}>{first}</span>}
       </FoldHead>
@@ -952,7 +941,7 @@ const Steps = observer(function Steps({ s, items, running, live: isLive, details
   const pendingTool = isLive && lastTool && !s.results.has(lastTool.id!) ? lastTool : null;
   return (
     <div {...stylex.props(st.fold)}>
-      <FoldHead open={open} onClick={() => setOpen(!open)}>
+      <FoldHead chevron={CHEVRON} open={open} onClick={() => setOpen(!open)}>
         <span>{summed([...items, ...running]) || "Working"}</span>
         {failed && <span {...stylex.props(st.failed)}>a step failed</span>}
       </FoldHead>
@@ -1196,7 +1185,7 @@ function AgentNote({ s, note }: { s: LiveSession; note: Item }) {
   const [open, setOpen] = useState(false);
   return (
     <div {...stylex.props(st.fold)}>
-      <FoldHead open={open} onClick={() => setOpen(!open)}>
+      <FoldHead chevron={CHEVRON} open={open} onClick={() => setOpen(!open)}>
         <span>{note.text}</span>
       </FoldHead>
       {open && <AgentSteps s={s} tool={note.id!} />}
@@ -1210,7 +1199,7 @@ function MateNote({ s, label, text, open: shown = false }: { s: LiveSession; lab
   const [open, setOpen] = useState(shown);
   return (
     <div {...stylex.props(st.fold)}>
-      <FoldHead open={open} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <FoldHead chevron={CHEVRON} open={open} aria-expanded={open} onClick={() => setOpen(!open)}>
         <span>{label}</span>
       </FoldHead>
       {open && <AgentText text={text} session={s.id} />}
@@ -1815,7 +1804,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox }: 
       {attached.length > 0 && (
         <div {...stylex.props(cs.attached)}>
           {attached.map((a, n) => (
-            <Thumb key={n} url={a.url} name={a.name} kind={kindOf(a.name)} reading={Boolean(a.ready)} fileIcon={GLYPH.file} removeIcon={GLYPH.close}
+            <Thumb key={n} url={a.url} name={a.name} kind={kindOf(a.name)} reading={Boolean(a.ready)} fileIcon={GLYPH.file}
               onRemove={() => setAttached(attached.filter((_, k) => k !== n))} />
           ))}
         </div>

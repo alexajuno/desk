@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { observable, runInAction } from "mobx";
 import { Fragment, useContext, useEffect, useState, type ReactNode } from "react";
-import { LineButton, Mention } from "luic";
+import { LineButton, Mention, QuietButton, ReplyField } from "luic";
 import { PRIORITY_NAMES, shortDate, STATE_NAMES, type Priority, type State } from "../lib/desk";
 import { issues, type IssueComment, type IssueEvent, type IssueThread } from "../store/issues";
 import { Answerer } from "../sessions/answering";
@@ -18,8 +18,6 @@ import { toast } from "../ui/toast";
 import { LabelDot } from "../ui/Chip";
 import { GLYPH, PrioIcon, StateIcon } from "../ui/icons";
 import { openMenu } from "../ui/menu";
-import { QuietButton } from "../ui/QuietButton";
-import { ReplyField } from "../ui/ReplyField";
 import { sx } from "../ui/sx";
 import { Comment, CommentEdit, CommentSettled, CommentTools, CommentWhen, CommentWho, commentText, Face, MoreButton, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
 import { color, space, type } from "../ui/tokens.stylex";
@@ -208,7 +206,7 @@ export const Activity = observer(function Activity({ slug, events }: { slug: str
         {entries.map((x) => x.kind === "event"
           ? <Event key={x.event.id} e={x.event} />
           : <Thread key={x.thread.id} slug={slug} t={x.thread} />)}
-        <ReplyField value={text} onChange={setText} onSend={() => void send()} placeholder="Leave a comment…" />
+        <ReplyField sendIcon={GLYPH.send} value={text} onChange={setText} onSend={() => void send()} placeholder="Leave a comment…" />
       </div>
     </section>
   );

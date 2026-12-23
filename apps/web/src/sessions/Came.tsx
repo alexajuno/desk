@@ -11,8 +11,7 @@
 // starts a chat only from a Jira ticket or a pull request it follows, or an automation's run.
 import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, useState } from "react";
-import { Button, FoldButton } from "luic";
-import { QuietButton } from "../ui/QuietButton";
+import { Button, FoldButton, QuietButton } from "luic";
 import { githubMark, jiraMark, slackMark } from "../ui/icons";
 import { sx } from "../ui/sx";
 import { color, radius, space, type } from "../ui/tokens.stylex";

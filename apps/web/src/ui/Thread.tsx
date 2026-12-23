@@ -1,10 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
 import { cloneElement, useEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from "react";
-import { Button, IconButton } from "luic";
+import { Button, IconButton, ReplyField } from "luic";
 import { enterSends } from "../lib/keys";
 import { GLYPH, MORE_ICON } from "./icons";
 import { media } from "./media.stylex";
-import { ReplyField } from "./ReplyField";
 import { cls, join } from "./sx";
 import { color, radius, space, type } from "./tokens.stylex";
 
@@ -83,7 +82,7 @@ export function ThreadFoot({ value, onChange, onSend, resolved, onResolve, place
 }) {
   return (
     <div {...stylex.props(s.foot)}>
-      <ReplyField value={value} onChange={onChange} onSend={onSend} placeholder={placeholder} />
+      <ReplyField sendIcon={GLYPH.send} value={value} onChange={onChange} onSend={onSend} placeholder={placeholder} />
       {onResolve && <Button type="button" size="lg" onClick={onResolve}>{resolved ? "Reopen" : "Resolve"}</Button>}
     </div>
   );

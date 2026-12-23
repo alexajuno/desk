@@ -6,6 +6,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { Fragment, useEffect } from "react";
+import { ViewButton } from "luic";
 import { deskPath, go } from "../app/nav";
 import { Bar, BarTitle, Page, Scroll } from "../ui/Page";
 import { CLOSED, type State } from "../lib/desk";
@@ -25,7 +26,6 @@ import { useLocation } from "react-router";
 import { chatListing } from "./chats";
 import { listView } from "./current";
 import { FilteredOut, FilterBar, iconOf, ListEmpty, Tools, useFolded } from "./parts";
-import { ViewButton } from "../ui/ViewButton";
 import { GroupHead, Row, RowDate, RowIcon, RowTitle, Spacer, TreeList } from "../ui/Row";
 import { color, type } from "../ui/tokens.stylex";
 import { addressOf, hasView, lastView, remember } from "./view";

@@ -2,8 +2,7 @@
 // them. It needs no git and no issue: the lines are what Claude Code kept of the call.
 import * as stylex from "@stylexjs/stylex";
 import { Fragment, useState } from "react";
-import { StepName } from "../ui/Fold";
-import { QuietButton } from "../ui/QuietButton";
+import { QuietButton, StepName } from "luic";
 import { color, space, type } from "../ui/tokens.stylex";
 import { Counts, diff } from "./Changes";
 import type { Item, Patch } from "./live";

@@ -9,11 +9,11 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { Fragment } from "react";
+import { StatusItem, StatusName, StatusText, StatusWord } from "luic";
 import { Ring } from "../sessions/Dock";
 import { extensions, runCommand, statuses, type BarItem } from "../store/extensions";
 import { SessionDots } from "../ui/LiveDot";
 import { media } from "../ui/media.stylex";
-import { StatusItem, StatusName, StatusText, StatusWord } from "../ui/StatusItem";
 import { sx } from "../ui/sx";
 import { HelpButton } from "./help";
 import { dotOf, enterSessions, leaveSessions, needing, openSessions } from "./sessionList";
