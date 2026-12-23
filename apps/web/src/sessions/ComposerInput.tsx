@@ -350,7 +350,10 @@ export function ComposerInput({ value, onChange, known, heard, placeholder, onKe
     caret: () => (editor ? offsetOf(editor.state.doc, editor.state.selection.head) : 0),
     setCaret: (at) => void editor?.chain().focus().setTextSelection(posOf(editor.state.doc, at)).run(),
     focus: () => void editor?.commands.focus(),
-    blur: () => void editor?.commands.blur(),
+    blur: () => {
+      editor?.view.dom.blur();
+      getSelection()?.removeAllRanges();
+    },
     onFirstLine: () => {
       if (!editor) return true;
       const { $head } = editor.state.selection;
