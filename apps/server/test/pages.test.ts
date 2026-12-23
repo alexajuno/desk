@@ -113,6 +113,11 @@ test("parked, only an alarm set for that minute reaches the phone, until the ans
   assert.ok((await row())!.read);
 });
 
+test("a decision that comes back hours later waits in the Inbox and stays off the phone", async () => {
+  const rows = [{ why: "decision", at: NOW - 60 }, { why: "decision", at: NOW - 8 * 3600 }, { why: "chat replied", at: NOW - 8 * 3600 }] as Row[];
+  assert.deepEqual(await push.passing(rows), [rows[0], rows[2]]);
+});
+
 test("a restart keeps the decision that waits, so it is not new again", async () => {
   const kept = inboxItems.all();
   await inboxItems.load();

@@ -94,6 +94,6 @@ function inInbox(d: Decision): desk.InboxItem {
 function drawWeek(item: desk.StatusBarItem, w: Week) {
   if (w.free === null) return item.hide();
   const used = w.allowance ? Math.max(0, Math.min(100, Math.round((1 - w.free / w.allowance) * 100))) : 100;
-  item.text = `Week $(ring-${used}) ${w.free >= 1e6 ? `${Number((w.free / 1e6).toFixed(1))}M` : `${Math.round(w.free / 1e3)}k`}`;
+  item.text = `Week $(ring-${used}) ${!w.free ? "0" : w.free >= 1e6 ? `${Number((w.free / 1e6).toFixed(1))}M` : `${Math.round(w.free / 1e3)}k`}`;
   item.show();
 }

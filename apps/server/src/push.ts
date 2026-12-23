@@ -10,7 +10,8 @@ const SUBJECT = "mailto:desk@localhost";
 const TTL = 86400;
 const TITLE = 200, BODY = 500;
 const BARE = new Set(["due soon", "due now", "overdue", "decision"]);
-const ALARM = "due now";
+const ALARM = "due now", DECISION = "decision";
+const STALE = 3600;
 
 const taken = new Set<string>();
 
@@ -46,7 +47,8 @@ export async function quietUntil(until: number | null) {
 
 export async function passing(rows: Row[]) {
   const until = Number((await sql().query<{ value: string }>("select value from meta where name = 'push quiet'")).rows[0]?.value ?? 0);
-  return Date.now() / 1000 < until ? rows.filter((r) => r.why === ALARM) : rows;
+  const now = Date.now() / 1000;
+  return rows.filter((r) => (now >= until || r.why === ALARM) && !(r.why === DECISION && now - r.at > STALE));
 }
 
 const cut = (text: string, n: number) => [...text].slice(0, n).join("");

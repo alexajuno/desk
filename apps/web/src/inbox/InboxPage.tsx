@@ -170,7 +170,7 @@ export const InboxPage = observer(function InboxPage() {
               {listView.displayOpen && <DisplayPanel view={view} />}
             </span>
           </span>
-          {keeper && <span {...stylex.props(ib.crumb)}>Keeper</span>}
+          {keeper && <><span {...stylex.props(ib.sep)}>›</span><span {...stylex.props(ib.crumb)}>Keeper</span></>}
           {(p || chat) && <><span {...stylex.props(ib.sep)}>›</span><span {...stylex.props(ib.crumb)}>{p ? p.title : chat!.agent ? `${chat!.agent}: ${chat!.title}` : chat!.title}</span></>}
         </>}
         tools={p && (

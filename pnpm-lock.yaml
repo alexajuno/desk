@@ -149,6 +149,8 @@ importers:
 
   extensions/drawio: {}
 
+  extensions/keeper: {}
+
   extensions/life: {}
 
   extensions/pool: {}
