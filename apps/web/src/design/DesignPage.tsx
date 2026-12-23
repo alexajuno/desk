@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import {
-  AgentMark, AskOption, AskOther, BarButton, BareButton, BarPill, Button, CardRow, ChatPill, Checkbox, CheckChip, composerArea, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, CountPill, FileButton, FilterField, FloatPill, FoldButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, LineButton, linkBar, LinkBarButton, LinkField, Mention, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, PropButton, PropText, QuietButton, RailMark, ReplyField, RingButton, RoundButton, RunRow, Segment, SettingCard, SettingInput, SettingPick, SettingRow, Shimmer, ShowLinesButton, StatusItem, StatusName, StatusText, StatusWord, StepBusy, StepLine, StepName, StepState, StepWhat, StripPart, Switch, SwitchLabel, Thumb, ToggleButton, toolbar, ToolbarButton, TreeRow, ViewButton, ViewDot, WorkDot, WorkRing,
+  AgentMark, AskOption, AskOther, BarButton, BareButton, BarPill, Button, CardRow, ChatPill, Checkbox, CheckChip, composerArea, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, CountPill, FileButton, FilterField, FloatPill, FoldButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, LineButton, linkBar, LinkBarButton, LinkField, Mention, PanelSearch, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, PropButton, PropText, QuietButton, RailMark, ReplyField, RingButton, RoundButton, RunRow, Segment, SelectButton, SettingCard, SettingInput, SettingPick, SettingRow, Shimmer, ShowLinesButton, StatusItem, StatusName, StatusText, StatusWord, StepBusy, StepLine, StepName, StepState, StepWhat, StripPart, Switch, SwitchLabel, Thumb, ToggleButton, toolbar, ToolbarButton, TreeRow, ViewButton, ViewDot, WorkDot, WorkRing,
 } from "luic";
 import { PRIORITIES, STATES } from "../lib/desk";
 import { dayText } from "../lib/periods";
@@ -16,8 +16,6 @@ import { Notice, NoticeLines, NoticeMark } from "../ui/Notice";
 import { GroupHead, Row, RowDate, RowIcon, RowTitle, Spacer, TreeList } from "../ui/Row";
 import { CommandInput } from "../ui/CommandInput";
 import { FilterChip } from "../ui/FilterChip";
-import { PanelSearch } from "../ui/PanelSearch";
-import { SelectButton } from "../ui/SelectButton";
 import { NavCount, NavItem, NavLabel, NavTitle } from "../ui/Side";
 import { TextField } from "../ui/TextField";
 import { Title } from "../ui/Title";
@@ -25,10 +23,7 @@ import { DatePick } from "../ui/datepicker";
 import { MenuBox, MenuFoot, MenuFootButton, type MenuItem, MenuItems, MenuList, menuFootKbd } from "../ui/menu";
 import { Toast } from "../ui/toast";
 import { tipSample } from "../ui/tooltip";
-import {
-  BELL, BELL_OFF, CHATS_ICON, RailIcon, CHEVRON, EXTENSIONS_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring,
-  StateIcon, TICK, TRIANGLE, githubMark, jiraMark, prGlyph, slackMark,
-} from "../ui/icons";
+import { BELL, BELL_OFF, CHATS_ICON, RailIcon, CHEVRON, EXTENSIONS_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring, StateIcon, TICK, TRIANGLE, githubMark, jiraMark, prGlyph, slackMark, SELECT_CARET } from "../ui/icons";
 import { color, motion, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
 import { Comment, CommentEdit, CommentSettled, CommentTools, CommentWhen, CommentWho, commentText, MoreButton, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
 
@@ -348,14 +343,14 @@ export const DesignPage = observer(function DesignPage() {
           </Section>
           <Section title="SelectButton and Segment">
             <div {...stylex.props(s.row)}>
-              <Asset name="SelectButton"><SelectButton>Status</SelectButton></Asset>
+              <Asset name="SelectButton"><SelectButton chevron={SELECT_CARET}>Status</SelectButton></Asset>
               <Asset name="Segment"><Segment on={false}>List</Segment></Asset>
               <Asset name="Segment on"><Segment on>Board</Segment></Asset>
             </div>
           </Section>
           <Section title="Fields">
             <div {...stylex.props(s.row)}>
-              <Asset name="PanelSearch"><PanelSearch placeholder="Search shortcuts" aria-label="Panel search" /></Asset>
+              <Asset name="PanelSearch"><PanelSearch icon={null} placeholder="Search shortcuts" aria-label="Panel search" /></Asset>
               <Asset name="CommandInput"><CommandInput placeholder="Type a command or search…" aria-label="Command input" /></Asset>
             </div>
           </Section>

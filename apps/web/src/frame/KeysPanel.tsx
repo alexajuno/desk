@@ -5,10 +5,9 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState } from "react";
-import { IconButton } from "luic";
+import { IconButton, PanelSearch } from "luic";
 import { fold } from "../lib/desk";
 import { ui } from "../store/ui";
-import { PanelSearch } from "../ui/PanelSearch";
 import { sx } from "../ui/sx";
 import { color, shadow, space, type } from "../ui/tokens.stylex";
 
@@ -46,7 +45,7 @@ export const KeysPanel = observer(function KeysPanel() {
         <IconButton size="sm" round xstyle={s.close} type="button" label="Close" title="Close  Esc" onClick={() => ui.setKeys(false)} icon={CROSS(16)} /></header>
       <form {...sx("keys-search", s.search)} onSubmit={(e) => e.preventDefault()}>
         <svg {...stylex.props(s.glass)} width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path fillRule="evenodd" d="M7 2a5 5 0 0 1 4.03 7.96l2.75 2.76a.75.75 0 1 1-1.06 1.06l-2.76-2.75A5 5 0 1 1 7 2zm0 1.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" /></svg>
-        <PanelSearch ref={box} placeholder="Search shortcuts" aria-label="Search shortcuts" autoComplete="off" spellCheck={false} value={text}
+        <PanelSearch icon={null} ref={box} placeholder="Search shortcuts" aria-label="Search shortcuts" autoComplete="off" spellCheck={false} value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Escape") { ui.setKeys(false); e.currentTarget.blur(); } }} />
         <IconButton size="sm" round xstyle={[s.clear, !text && s.gone]} type="button" label="Clear" title="" hidden={!text} onClick={() => { setText(""); box.current?.focus(); }} icon={CROSS(12)} />

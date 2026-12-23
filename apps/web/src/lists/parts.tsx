@@ -5,10 +5,10 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { BarButton, Segment, Switch, ViewButton, ViewDot } from "luic";
+import { BarButton, Segment, SelectButton, Switch, ViewButton, ViewDot } from "luic";
 import { fold, type Priority, type State, type TreeRow } from "../lib/desk";
 import { Tree } from "../issues/Tree";
-import { GLYPH, PLUS, PrioIcon, StateIcon } from "../ui/icons";
+import { GLYPH, PLUS, PrioIcon, StateIcon, SELECT_CARET } from "../ui/icons";
 import { closeMenu, menus, openMenu, toggled, type MenuOptions } from "../ui/menu";
 import { showTip, tipShownFor } from "../ui/tooltip";
 import { ui, type CreatorPreset } from "../store/ui";
@@ -21,7 +21,6 @@ import { GroupHead } from "../ui/Row";
 import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
 import { sx } from "../ui/sx";
 import { FilterChip } from "../ui/FilterChip";
-import { SelectButton } from "../ui/SelectButton";
 
 const d = stylex.create({
   panel: {
@@ -334,7 +333,7 @@ export const DisplayPanel = observer(function DisplayPanel({ view }: { view: Vie
         <BarButton round tone="dim" title={view.reverse ? "Reversed" : "Reverse the order"}
           onClick={() => setView({ reverse: !view.reverse })}>{direction(view.reverse)}</BarButton>
       )}
-      <SelectButton data-key={o.key} onClick={(e) => {
+      <SelectButton chevron={SELECT_CARET} data-key={o.key} onClick={(e) => {
         if (toggled(e.currentTarget)) return; // a click on the open one closes it
         openMenu({ anchor: e.currentTarget, className: "options", items: () => Object.entries(o.options).map(([value, name]) => ({
           label: name, current: value === view[o.key], run: () => setView({ [o.key]: value }),
