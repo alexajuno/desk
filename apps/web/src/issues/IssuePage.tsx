@@ -45,7 +45,7 @@ export const IssuePage = observer(function IssuePage() {
         ) : null}
         tools={
           <BarMore title="Actions"
-            onClick={(e) => { if (shown && p && !toggled(e.currentTarget)) actionsMenu(p, { anchor: e.currentTarget }, p.slug); }}>{MORE_ICON}</BarMore>
+            onClick={(e) => { if (shown && p && !toggled(e.currentTarget)) actionsMenu(p, { anchor: e.currentTarget }, p.slug); }} />
         }
       />
       <Scroll ref={scroll}>
