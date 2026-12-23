@@ -1615,8 +1615,8 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox }: 
     if (t.kind === "value") {
       await commandList();
       const w = t.word.toLowerCase(), all = hints.current.has(t.command!) ? await valuePicks(t.command!, hints.current.get(t.command!)) : [];
-      list = all.some((p) => p.label.toLowerCase() === w) ? [] : all.filter((p) => p.label.toLowerCase().includes(w))
-        .sort((a, b) => Number(!a.label.toLowerCase().startsWith(w)) - Number(!b.label.toLowerCase().startsWith(w)));
+      const rank = (p: Pick) => { const label = p.label.toLowerCase(); return label === w ? 0 : label.startsWith(w) ? 1 : 2; };
+      list = all.filter((p) => p.label.toLowerCase().includes(w)).sort((a, b) => rank(a) - rank(b));
     } else if (t.kind === "/") {
       const w = t.word.toLowerCase();
       list = (await commandList()).filter((c) => c.label.slice(1).toLowerCase().includes(w))
@@ -1825,13 +1825,14 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox }: 
               return;
             }
             if (was && !mates!.selected) setPart(null);
+            const whole = token?.kind === "value" && picks[at]?.label.toLowerCase() === token.word.toLowerCase();
             if (picks.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
               e.preventDefault();
               setAt(e.key === "ArrowDown" ? (at + 1) % picks.length : (at <= 0 ? picks.length : at) - 1);
               requestAnimationFrame(() => root.current?.querySelector("[role=option][aria-selected=true]")?.scrollIntoView({ block: "nearest" }));
             } else if (picks.length && e.key === "Tab" && extend()) {
               e.preventDefault();
-            } else if (picks.length && (e.key === "Tab" || (e.key === "Enter" && at >= 0))) {
+            } else if (picks.length && (e.key === "Tab" || (e.key === "Enter" && at >= 0 && !whole))) {
               e.preventDefault();
               choose(picks[Math.max(at, 0)]);
             } else if (e.key === "Enter" && e.ctrlKey && s.working) {
