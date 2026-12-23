@@ -28,6 +28,7 @@ import { commentKey, dropPick } from "../sessions/Changes";
 import { arrange, Dock, focusComposer, newSession, openSession, pressMic, sendNowHere } from "../sessions/Dock";
 import { ease, glide, jump, letGo, LINE } from "../sessions/glide";
 import { stepMessage } from "../sessions/ChatNav";
+import { openLinks } from "../sessions/links";
 import { showChat, tabKey, toggleTab } from "../sessions/Half";
 import { Catcher } from "../search/catcher";
 import { openSearch, search, SearchHost } from "../search/SearchBox";
@@ -134,6 +135,8 @@ function onKeyDown(e: KeyboardEvent) {
   if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyG" && toggleTab("changes")) { e.preventDefault(); return; }
   if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyL" && showChat()) { e.preventDefault(); return; }
   if (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyM" && pressMic(e.repeat)) { e.preventDefault(); return; }
+  const linked = e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyO" && chatView();
+  if (linked && openLinks(linked)) { e.preventDefault(); return; }
   // Ctrl End and Ctrl Home, as in Claude Code: the chat to its end or its start, from its composer too. A reply still
   // coming grows on below it, as it does under the message that asked for it (Dock).
   const view = e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && (e.key === "End" || e.key === "Home") && chatView();

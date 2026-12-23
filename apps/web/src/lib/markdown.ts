@@ -165,6 +165,21 @@ document.addEventListener("click", (e) => {
 // A reply as HTML; given its chat, a local image path it names draws as a picture.
 export const markdown = (text: string, session?: string) => md.render(text, { session });
 
+export function linksOf(text: string, session: string): { href: string; text: string }[] {
+  const links: { href: string; text: string }[] = [];
+  for (const block of md.parse(text, { session })) {
+    let open: { href: string; text: string } | null = null;
+    for (const t of block.children ?? []) {
+      if (t.type === "link_open") open = { href: place(String(t.attrGet("href") ?? "")).href, text: "" };
+      else if (t.type === "link_close" && open) {
+        links.push({ ...open, text: open.text.trim() || open.href });
+        open = null;
+      } else if (open) open.text += t.type === "softbreak" ? " " : t.content;
+    }
+  }
+  return links;
+}
+
 export function drawnBy(text: string): Set<string> {
   const env = { session: "-", drawn: new Set<string>() };
   md.parse(text, env);

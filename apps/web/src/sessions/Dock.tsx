@@ -625,6 +625,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
   useLayoutEffect(() => {
     if (!view || !list.current) return;
     listed.set(view, {
+      session: s,
       list: list.current,
       index: new Map(rows.map((r, n) => [keyOf(r), n])),
       yours: rows.flatMap((r, n) => (r.kind === "you" ? [n] : [])),

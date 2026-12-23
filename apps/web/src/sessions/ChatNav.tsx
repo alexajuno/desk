@@ -17,7 +17,7 @@ import { RailMark } from "../ui/RailMark";
 import { cls, join, sx } from "../ui/sx";
 import { TextField } from "../ui/TextField";
 import { color, motion, radius, shadow, space, type } from "../ui/tokens.stylex";
-import type { Item } from "./live";
+import type { Item, LiveSession } from "./live";
 import { sent, whole } from "./time";
 
 // One of your messages, or a compaction between two of them.
@@ -51,7 +51,7 @@ function said(i: Item): string {
 // A chat's rows as react-virtuoso lists them, by the chat's scroller (Dock.tsx, Conversation): only the rows near the
 // view are on the page, so finding one goes by its index here, not by the page. index: each row's place by its key (a
 // message's item key, its data-at); yours: the places of your messages, in order.
-type Listed = { list: VirtuosoHandle; index: Map<string, number>; yours: number[] };
+type Listed = { session: LiveSession; list: VirtuosoHandle; index: Map<string, number>; yours: number[] };
 export const listed = new WeakMap<HTMLElement, Listed>();
 
 // The element find gives, once on the page: a row out of it is scrolled to first. The list lands there in two passes,
