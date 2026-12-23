@@ -38,6 +38,9 @@ import { toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { DISPLAY_ICON, FILTER_ICON, inboxMenu, MORE_ICON, rowHref, UNREADS_ICON } from "./actions";
 import { listing } from "./listing";
+import { KeeperView } from "../life/KeeperView";
+import { now } from "../life/now";
+import { life } from "../life/store";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { Bar, BarMore, Scroll } from "../ui/Page";
@@ -147,7 +150,9 @@ export const InboxPage = observer(function InboxPage() {
   // The open issue's pane starts at its top for each notification, and keeps its place while the same one redraws.
   useLayoutEffect(() => { pane.current?.scrollTo(0, 0); }, [open?.issue.slug]);
   const p = open && painted(open.issue);
-  const showing = Boolean(talk || open);
+  const keeper = i === "keeper";
+  const showing = Boolean(talk || open || keeper);
+  useEffect(() => { if (life.on) void now.load(); }, [life.on]);
   return (
     <>
       <Bar split
@@ -167,6 +172,7 @@ export const InboxPage = observer(function InboxPage() {
               {listView.displayOpen && <DisplayPanel view={view} />}
             </span>
           </span>
+          {keeper && <span {...stylex.props(ib.crumb)}>Keeper</span>}
           {(p || chat) && <><span {...stylex.props(ib.sep)}>›</span><span {...stylex.props(ib.crumb)}>{p ? p.title : chat!.agent ? `${chat!.agent}: ${chat!.title}` : chat!.title}</span></>}
         </>}
         tools={p && (
@@ -184,6 +190,7 @@ export const InboxPage = observer(function InboxPage() {
           <div {...stylex.props(ib.inbox)}>
             <div {...sx("inbox-list", ib.list, showing && ib.away)} ref={setList}>
               <NotifyAsk />
+              {life.on && now.data?.decision && <KeeperNotice open={keeper} query={query} />}
               {chips.length > 0 && <div {...stylex.props(ib.filters)}><FilterBar list={{ chips }} boxed /></div>}
               {list && shownRows.length > 0 && (
                 <Virtuoso customScrollParent={list} data={shownRows} computeItemKey={(_, n) => n.id} increaseViewportBy={400}
@@ -194,7 +201,7 @@ export const InboxPage = observer(function InboxPage() {
               )}
             </div>
             <div {...sx(join("inbox-open", talk && "chat-open"), ib.open, Boolean(talk) && ib.chat, !showing && ib.away)} data-keep-scroll="same" ref={pane}>
-              {talk ? <SessionView key={talk} id={talk} /> : open ? <IssueView data={open} inInbox /> : !waiting && (
+              {keeper ? <KeeperView /> : talk ? <SessionView key={talk} id={talk} /> : open ? <IssueView data={open} inInbox /> : !waiting && (
                 <div {...stylex.props(ib.empty)}>
                   {/* Linear's empty Inbox drawing, its strokes in desk's own text colours */}
                   <svg width="98" height="100" viewBox="0 0 78 80" fill="none" aria-hidden="true">
@@ -210,6 +217,16 @@ export const InboxPage = observer(function InboxPage() {
         )}
       </Scroll>
     </>
+  );
+});
+
+const KeeperNotice = observer(function KeeperNotice({ open, query }: { open: boolean; query: string }) {
+  const d = now.data!.decision!;
+  return (
+    <Notice read={open || now.said !== null} selected={open} focus={ui.focused === "keeper"} to={rowHref(query, "keeper")} title={d.title} data-key="keeper" onMouseMove={() => { if (ui.focused !== "keeper") ui.focus("keeper", true); }}>
+      <NoticeMark kind="agent" label="Keeper">K</NoticeMark>
+      <NoticeLines read={open || now.said !== null} title={now.said === "accept" ? d.done : d.title} says={now.said === "accept" ? d.after : d.why} age="now" />
+    </Notice>
   );
 });
 
