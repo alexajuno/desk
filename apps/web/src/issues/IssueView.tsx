@@ -6,7 +6,7 @@ import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { Fragment, useLayoutEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { Button, Checkbox } from "luic";
+import { Button, Checkbox, PropButton, PropText, RingButton } from "luic";
 import { post, said } from "../api/http";
 import { go, Go } from "../app/nav";
 import { Threads } from "./Threads";
@@ -31,8 +31,6 @@ import { painted } from "./painted";
 import { Tree } from "./Tree";
 import { Description } from "../editor/Description";
 import { FoldToggle, foldHead } from "../ui/FoldToggle";
-import { PropButton, PropText } from "../ui/Prop";
-import { RingButton } from "../ui/RingButton";
 import { Title } from "../ui/Title";
 
 export { Title, useEditorKeys } from "../ui/Title";

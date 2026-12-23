@@ -6,9 +6,9 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { cloneElement, type ReactElement } from "react";
+import { CardRow } from "luic";
 import { dock } from "../store/dock";
 import { issues, type IssueComment } from "../store/issues";
-import { CardRow } from "../ui/CardRow";
 import { GLYPH } from "../ui/icons";
 import { cls, join } from "../ui/sx";
 import { color, radius, space, type } from "../ui/tokens.stylex";

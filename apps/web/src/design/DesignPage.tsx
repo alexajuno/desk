@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import {
-  BarButton, BareButton, BarPill, Button, Checkbox, CheckChip, CountPill, FloatPill, IconButton, Mention, Segment, SettingCard, SettingInput, SettingPick, SettingRow, Shimmer, ToggleButton, toolbar, ToolbarButton, ViewDot, WorkDot, WorkRing,
+  BarButton, BareButton, BarPill, Button, CardRow, Checkbox, CheckChip, CountPill, FloatPill, FoldButton, IconButton, LineButton, Mention, PropButton, PropText, RingButton, Segment, SettingCard, SettingInput, SettingPick, SettingRow, Shimmer, ShowLinesButton, StripPart, ToggleButton, toolbar, ToolbarButton, TreeRow, ViewDot, WorkDot, WorkRing,
 } from "luic";
 import { PRIORITIES, STATES } from "../lib/desk";
 import { dayText } from "../lib/periods";
@@ -15,11 +15,8 @@ import { AgentMark } from "../ui/AgentMark";
 import { linkBar, LinkBarButton, LinkField } from "../ui/LinkBar";
 import { LiveDot, SessionDots } from "../ui/LiveDot";
 import { Bar, BarCrumb, BarLink, BarMore, BarSep, BarTitle, Scroll } from "../ui/Page";
-import { PropButton, PropText } from "../ui/Prop";
-import { RingButton } from "../ui/RingButton";
 import { Notice, NoticeLines, NoticeMark } from "../ui/Notice";
 import { GroupHead, Row, RowDate, RowIcon, RowTitle, Spacer, TreeList } from "../ui/Row";
-import { ShowLinesButton } from "../ui/ShowLinesButton";
 import { CommandInput } from "../ui/CommandInput";
 import { FilterChip } from "../ui/FilterChip";
 import { PanelSearch } from "../ui/PanelSearch";
@@ -51,15 +48,10 @@ import {
   StateIcon, TICK, TRIANGLE, githubMark, jiraMark, prGlyph, slackMark,
 } from "../ui/icons";
 import { color, motion, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
-import { TreeRow } from "../ui/TreeRow";
 import { ViewButton } from "../ui/ViewButton";
-import { CardRow } from "../ui/CardRow";
-import { FoldButton } from "../ui/FoldButton";
-import { LineButton } from "../ui/LineButton";
 import { RailMark } from "../ui/RailMark";
 import { ReplyField } from "../ui/ReplyField";
 import { Comment, CommentEdit, CommentSettled, CommentTools, CommentWhen, CommentWho, commentText, MoreButton, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
-import { StripPart } from "../ui/StripPart";
 
 const MENU: MenuItem[] = [
   { group: 0, heading: "Status", icon: <StateIcon state="backlog" />, label: "Backlog", hint: 1, current: true },
