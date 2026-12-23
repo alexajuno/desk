@@ -7,6 +7,7 @@ import {
 import { PRIORITIES, STATES } from "../lib/desk";
 import { dayText } from "../lib/periods";
 import { look } from "../settings/choices";
+import { CROSS } from "../lists/parts";
 import { CodeBlock } from "../ui/CodeBlock";
 import { DueChip, FieldChip, LabelChip, LabelDot, Pill, type Hue } from "../ui/Chip";
 import { FoldToggle, foldHead } from "../ui/FoldToggle";
@@ -326,9 +327,9 @@ export const DesignPage = observer(function DesignPage() {
           </Section>
           <Section title="FilterChip">
             <div {...stylex.props(s.row)}>
-              <Asset name="FilterChip"><FilterChip label="Status" op="is" opTitle="Change to is not" onOp={() => {}} icons={<StateIcon state="running" />} values="In Progress" valuesTitle="Change the values" onValues={() => {}} onRemove={() => {}} /></Asset>
-              <Asset name="search"><FilterChip search label="state" op="is" opTitle="Change to is not" onOp={() => {}} values="working" valuesTitle="Edit as text" onValues={() => {}} onRemove={() => {}} /></Asset>
-              <Asset name="search foreign"><FilterChip search foreign label="state" op="is" opTitle="Change to is not" onOp={() => {}} values="working" valuesTitle="Edit as text" onValues={() => {}} onRemove={() => {}} /></Asset>
+              <Asset name="FilterChip"><FilterChip removeIcon={CROSS} label="Status" op="is" opTitle="Change to is not" onOp={() => {}} icons={<StateIcon state="running" />} values="In Progress" valuesTitle="Change the values" onValues={() => {}} onRemove={() => {}} /></Asset>
+              <Asset name="search"><FilterChip removeIcon={CROSS} search label="state" op="is" opTitle="Change to is not" onOp={() => {}} values="working" valuesTitle="Edit as text" onValues={() => {}} onRemove={() => {}} /></Asset>
+              <Asset name="search foreign"><FilterChip removeIcon={CROSS} search foreign label="state" op="is" opTitle="Change to is not" onOp={() => {}} values="working" valuesTitle="Edit as text" onValues={() => {}} onRemove={() => {}} /></Asset>
             </div>
           </Section>
           <Section title="BarButton">

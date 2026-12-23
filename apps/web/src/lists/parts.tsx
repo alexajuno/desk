@@ -205,7 +205,7 @@ export function FilterBar({ list, boxed = false }: { list: Pick<ListData, "chips
         const n = c.values.length, icons = [...new Set(c.values.map((x) => x[2]))].slice(0, 3);
         const plural = ({ status: "statuses", priority: "priorities", from: "senders" } as Record<string, string>)[c.name] ?? `${c.name}s`;
         return (
-          <FilterChip key={c.name} data-name={c.name} label={c.label} iconGap={hasGap(icons.at(-1))}
+          <FilterChip key={c.name} data-name={c.name} label={c.label} iconGap={hasGap(icons.at(-1))} removeIcon={CROSS}
             op={c.not ? "is not" : n > 1 ? "is either of" : "is"} opTitle={c.not ? "Change to is" : "Change to is not"}
             onOp={() => setFilter(c.name, { not: !c.not, values: c.values.map((x) => x[0]) })}
             icons={icons.map((icon) => <Fragment key={icon}>{iconOf(icon)}</Fragment>)}

@@ -19,7 +19,7 @@ import { FilterChip } from "luic";
 import { go } from "../app/nav";
 import type { IssueRow } from "../lib/desk";
 import { keyOf } from "../lib/keys";
-import { iconOf } from "../lists/parts";
+import { CROSS, iconOf } from "../lists/parts";
 import { CommandInput } from "../ui/CommandInput";
 import { openSession } from "../sessions/Dock";
 import { pickSetting } from "../settings/choices";
@@ -551,7 +551,7 @@ const SearchView = observer(function SearchView() {
       <FilterChip key={`${i}/${textOf(f)}`} search foreign={foreign} title={foreign ? `${kindName} have no ${f.key}: searched as words` : undefined}
         label={f.key} op={said.op} opTitle={f.not ? "Change to is" : "Change to is not"}
         onOp={() => setChips((now) => now.map((x, j) => (j === i ? { ...x, not: !x.not } : x)))}
-        icons={said.icon} iconGap={said.gap} values={said.values} valuesTitle="Edit as text" onValues={() => unchip(i)}
+        icons={said.icon} iconGap={said.gap} removeIcon={CROSS} values={said.values} valuesTitle="Edit as text" onValues={() => unchip(i)}
         onRemove={() => setChips((now) => now.filter((_, j) => j !== i))} />
     );
   };
