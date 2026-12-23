@@ -227,6 +227,14 @@ export async function read(o: Owner): Promise<Change[]> {
   return all.filter((c): c is Change => Boolean(c && (c.files.length || c.commits.length)));
 }
 
+// Whether read would list anything, with no diff made: the chat's head asks this for its Changes tab.
+export async function any(o: Owner): Promise<boolean> {
+  await scan(o);
+  const rows = listed(await rowsOf(o.id));
+  for (const r of rows) if (existsSync(r.repo) && await hold(o, r, rows)) return true;
+  return false;
+}
+
 export async function range(o: Owner, id: string, from: string, to: string): Promise<Shown> {
   const { row, rows } = await rowIn(o, id), held = await hold(o, row, rows);
   const all = held ? [...held.commits, ...(held.dirty.length ? [UNCOMMITTED] : [])] : [], a = all.indexOf(from), b = all.indexOf(to);

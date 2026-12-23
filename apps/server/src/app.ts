@@ -350,6 +350,7 @@ export async function create(): Promise<FastifyInstance> {
   app.post("/api/page/issue-threads/:id/resolve", async (req: Req) => { page(req, "resolves an issue's thread"); return issuecomments.resolve(req.params.id, body(req).on !== false); });
   app.patch("/api/page/issue-comments/:id", async (req: Req) => { page(req, "edits an issue's comment"); return issuecomments.edit(req.params.id, body(req).body); });
   app.delete("/api/page/issue-comments/:id", async (req: Req) => { page(req, "deletes an issue's comment"); await issuecomments.drop(req.params.id); return { ok: true }; });
+  app.get("/api/page/session/:id/changes/any", async (req: Req) => pages.anyChangePage(req.params.id));
   app.get("/api/page/session/:id/changes/file", async (req: Req) => pages.changedFilePage(req.params.id, req.query.change ?? "", req.query.blob ?? ""));
   app.get("/api/page/issues", async (req) => pages.issuesPage(rawQuery(req)));
   app.get("/api/page/agent/:name", async (req: Req) => pages.agentPage(req.params.name));

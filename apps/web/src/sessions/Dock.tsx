@@ -1,8 +1,8 @@
 // A session's chat, in the middle of the screen, drawn as claude.ai draws a chat: replies stream in as Markdown, tool
 // steps fold under one line, questions come as buttons, and the composer queues a message while Claude works (Enter)
 // or stops it (Ctrl C). A chat opens to read, with desk's keys, unless nothing is said in it yet; I or Enter goes into
-// the composer and Esc leaves it, as vim's modes. An issue's chat has tabs in its head, its Changes and the
-// issue, each in the chat's place (Half.tsx); store/dock.ts says where each stands. Any chat shows its task list in the
+// the composer and Esc leaves it, as vim's modes. An issue's chat has tabs in its head, the issue and its
+// Changes, each in the chat's place (Half.tsx); store/dock.ts says where each stands. Any chat shows its task list in the
 // strip on its composer until every task is done (Strip.tsx).
 import * as stylex from "@stylexjs/stylex";
 import { observable, runInAction } from "mobx";
@@ -35,7 +35,7 @@ import { halt, rising } from "./glide";
 import { inMessage } from "./inMessage";
 import { useEvenPace, useFadeIn } from "./pace";
 import { clock, sent, whole } from "./time";
-import { Half, tabsOf } from "./Half";
+import { Half, hasCode, tabsOf, useCoded } from "./Half";
 import { EditDiff } from "./EditDiff";
 import { stepsOf, type PlanStep } from "../issues/Progress";
 import { answeredBy, ClaudeAnswers, commentedOf, saidOf, YourComment, YourComments } from "./ReviewCards";
@@ -209,7 +209,8 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   // place (Half.tsx). A chat nothing is said in has none.
   const tabbed = (docked || own) && Boolean(m?.chat || m?.lead || !quiet(s));
   const kept = tabbed ? dock.tabs[id] : undefined;
-  const tab = kept && tabsOf(Boolean(here)).includes(kept) ? kept : undefined;
+  useCoded(id, tabbed, s.results.size, s.working);
+  const tab = kept && tabsOf(Boolean(here), hasCode(id)).includes(kept) ? kept : undefined;
   const mates = useTeammates(s);
   const lead = useLive(tab === "changes" && m?.lead ? m.lead : null, false);
   const teams = Boolean(mates?.list.length);
@@ -385,7 +386,7 @@ const ChatHead = observer(function ChatHead({ s, docked, tabbed, inInbox }: { s:
       </div>
       {tabbed && (
         <span role="tablist" aria-label="Views" data-session={s.id} {...sx("head-tabs", fr.tabs)}>
-          {tabsOf(Boolean(here)).map((tab) => <TabButton key={tab ?? "chat"} id={s.id} tab={tab} />)}
+          {tabsOf(Boolean(here), hasCode(s.id)).map((tab, at) => <TabButton key={tab ?? "chat"} id={s.id} tab={tab} at={at + 1} />)}
         </span>
       )}
       {here && docked && <HeadStep data={here} />}
@@ -410,7 +411,7 @@ const MateHead = observer(function MateHead({ s, tabbed, inInbox }: { s: LiveSes
       </div>
       {tabbed && (
         <span role="tablist" aria-label="Views" data-session={s.id} {...sx("head-tabs", fr.tabs)}>
-          {tabsOf(false).map((tab) => <TabButton key={tab ?? "chat"} id={s.id} tab={tab} />)}
+          {tabsOf(false, hasCode(s.id)).map((tab, at) => <TabButton key={tab ?? "chat"} id={s.id} tab={tab} at={at + 1} />)}
         </span>
       )}
       <QuietButton kind="head" title="Stop teammate" onClick={() => void stopMate(m.lead!, m.teammate!).then((ok) => ok && back())}>{STOP_ICON}<span {...stylex.props(fr.mateStopText)}>Stop teammate</span></QuietButton>
@@ -1890,15 +1891,15 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox }: 
 // chat, the Changes', and the sidebar's Issues icon for the issue ("icons like curently only, and give it
 // shortcuts probably", "we don't clone linear for this one though", the user, 17 Nov, over Linear's pills under the head).
 const TAB_BUTTONS = {
-  chat: { icon: GLYPH.chat, label: "Chat", keys: "1 or Ctrl ⇧ L" },
-  changes: { icon: GLYPH.changes, label: "Changes", keys: "2 or Ctrl ⇧ G" },
-  issue: { icon: ISSUES_ICON, label: "Issue", keys: "3" },
+  chat: { icon: GLYPH.chat, label: "Chat", also: " or Ctrl ⇧ L" },
+  issue: { icon: ISSUES_ICON, label: "Issue", also: "" },
+  changes: { icon: GLYPH.changes, label: "Changes", also: " or Ctrl ⇧ G" },
 } as const;
 
-const TabButton = observer(function TabButton({ id, tab }: { id: string; tab: Tab | null }) {
-  const on = (dock.tabs[id] ?? null) === tab, { icon, label, keys } = TAB_BUTTONS[tab ?? "chat"];
+const TabButton = observer(function TabButton({ id, tab, at }: { id: string; tab: Tab | null; at: number }) {
+  const on = (dock.tabs[id] ?? null) === tab, { icon, label, also } = TAB_BUTTONS[tab ?? "chat"];
   return (
-    <HeadTab hook={`half-${tab ?? "chat"}`} on={on} icon={icon} title={`${label}  ${keys}`} onClick={() => dock.setTab(id, tab)} />
+    <HeadTab hook={`half-${tab ?? "chat"}`} on={on} icon={icon} title={`${label}  ${at}${also}`} onClick={() => dock.setTab(id, tab)} />
   );
 });
 

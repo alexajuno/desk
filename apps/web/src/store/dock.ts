@@ -8,8 +8,8 @@
 //
 // The chat you left is remembered in this browser.
 //
-// An issue's chat has tabs, icons at its head's right with a key each: the chat, its Changes, each
-// step's diff, and the issue itself, one at a time in the chat's place (sessions/Half.tsx). They took the place of a right
+// An issue's chat has tabs, icons at its head's right with a key each: the chat, the issue itself, and
+// its Changes once it has changed code, one at a time in the chat's place (sessions/Half.tsx). They took the place of a right
 // half beside the chat, and of the issue's details dropped open under its head: "tab switching between chat and steps
 // and changes and i also wanna move issue detail there to be a tab", "a single header bar is enough already" (the user,
 // 17 Nov). Which tab each chat shows is remembered in this browser.

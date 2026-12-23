@@ -548,6 +548,8 @@ export async function changesPage(session: string, pick: { change?: string; from
   return { changes: await changes.read(owner) };
 }
 
+export const anyChangePage = async (session: string) => ({ any: await changes.any(await ofSession(session)) });
+
 export const changedFilePage = async (session: string, change: string, blob: string) => changes.file(await ofSession(session), change, blob);
 
 // A list's groups, chips and view. A group's + opens the new issue panel with what the group says, where the panel can
