@@ -1,4 +1,5 @@
 import { makeAutoObservable, observableRef, runInAction } from "mobx";
+import { API } from "./store";
 
 export type Use = "sleep" | "labour" | "investment" | "leisure" | "other";
 export type Device = "laptop" | "phone";
@@ -6,8 +7,7 @@ export interface Block { kind: Use; from: number; to: number; name: string; more
 export interface App { name: string; kind: Use; device: Device; minutes: number }
 export interface Night { from: number; to: number }
 export interface Day { day: string; laptop: Block[]; phone: Block[]; sleep: Night[]; told?: Block[]; total: Record<Use, number>; apps: App[] }
-export interface Decision { at: string; title: string; why: string; from: number; to: number; accept: string; refuse: string; done: string; after: string }
-export interface Now { decision: Decision | null; next: string; now: number; days: Day[]; budget: Partial<Record<Use, number>>; wage: number }
+export interface Now { now: number; days: Day[]; budget: Partial<Record<Use, number>>; wage: number }
 export interface Shown { total: Record<Use, number>; apps: App[]; days: number }
 
 export const USES: Use[] = ["labour", "investment", "leisure", "sleep", "other"];
@@ -16,13 +16,11 @@ const WEEKDAYS = 5;
 
 class NowStore {
   data: Now | null = null;
-  said: "accept" | "refuse" | null = null;
   span: "day" | "week" = "day";
   picked: number | null = null;
 
   constructor() { makeAutoObservable(this, { data: observableRef }); }
 
-  get waiting() { return this.said ? null : this.data?.decision ?? null; }
   get last() { return (this.data?.days.length ?? 1) - 1; }
   get index() { return this.picked ?? this.last; }
   get day() { return this.data?.days[this.index] ?? null; }
@@ -52,12 +50,11 @@ class NowStore {
   }
 
   async load() {
-    const res = await fetch(`/api/pages/life/now${location.search}`).catch(() => null);
+    const res = await fetch(`${API}/now${location.search}`).catch(() => null);
     const data = res?.ok ? ((await res.json().catch(() => null)) as Now | null) : null;
     if (data) runInAction(() => { this.data = data; });
   }
 
-  answer(said: "accept" | "refuse" | null) { this.said = said; }
   look(span: "day" | "week") { this.span = span; }
   pick(index: number) { this.picked = Math.max(0, Math.min(this.last, index)); this.span = "day"; }
 }

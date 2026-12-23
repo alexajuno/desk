@@ -11,7 +11,7 @@
 import { observer } from "mobx-react-lite";
 import { useLocation } from "react-router";
 import { deskPath } from "../app/nav";
-import { life } from "../life/store";
+import { keeper } from "../keeper/store";
 import { issues } from "../store/issues";
 import { RailIcon } from "../ui/icons";
 import { NavCount, NavItem, Side, SideRail } from "../ui/Side";
@@ -19,7 +19,7 @@ import { NavCount, NavItem, Side, SideRail } from "../ui/Side";
 export const Sidebar = observer(function Sidebar() {
   const here = deskPath(useLocation().pathname);
   const under = (...paths: string[]) => paths.some((p) => here === p || here.startsWith(`${p}/`));
-  const lit = [under("/inbox"), under("/issues"), under("/chats", "/sessions"), life.on && under("/life"), under("/extensions")];
+  const lit = [under("/inbox"), under("/issues"), under("/chats", "/sessions"), keeper.on && under("/keeper"), under("/extensions")];
   return (
     <Side rail>
       <SideRail at={lit.findIndex(Boolean)}>
@@ -28,7 +28,7 @@ export const Sidebar = observer(function Sidebar() {
         </NavItem>
         <NavItem rail here={lit[1]} to="/issues" title="Issues  G then E" aria-label="Issues" icon={<RailIcon which="issues" />} />
         <NavItem rail here={lit[2]} to="/chats" title="Chats  G then C" aria-label="Chats" icon={<RailIcon which="chats" />} />
-        {life.on && <NavItem rail here={lit[3]} to="/life" title="Life  G then L" aria-label="Life" icon={<RailIcon which="life" />} />}
+        {keeper.on && <NavItem rail here={lit[3]} to="/keeper" title="Keeper  G then K" aria-label="Keeper" icon={<RailIcon which="keeper" />} />}
         <NavItem rail here={lit[4]} to="/extensions" title="Extensions  G then X" aria-label="Extensions" icon={<RailIcon which="extensions" />} />
       </SideRail>
     </Side>

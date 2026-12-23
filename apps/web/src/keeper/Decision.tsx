@@ -4,25 +4,25 @@ import { useEffect } from "react";
 import { Button } from "../ui/Button";
 import { motion, space } from "../ui/tokens.stylex";
 import { frame } from "./frame";
-import { now } from "./now";
+import { keeper, type Decision as Asked } from "./store";
 
-export const Decision = observer(function Decision() {
-  useEffect(() => { void now.load(); }, []);
-  const d = now.data, said = now.said;
-  if (!d) return null;
-  const { decision } = d;
-  const title = !decision ? "Nothing to decide now" : said === "accept" ? decision.done : said === "refuse" ? "Staying up" : decision.title;
-  const line = !decision ? d.next : said === "accept" ? decision.after : said === "refuse" ? "Noted. It counts in Sunday’s review." : decision.why;
+const words = (d: Asked) => d.said === "accept" ? [d.done, d.after] : d.said === "refuse" ? [d.refuse, "Noted. It counts in Sunday’s review."] : [d.title, d.why];
+
+export const Decision = observer(function Decision({ moved }: { moved?: string }) {
+  useEffect(() => { void keeper.load(); }, [moved]);
+  const { decision, next } = keeper;
+  if (next === null) return null;
+  const [title, line] = decision ? words(decision) : ["Nothing to decide now", next];
   return (
     <section {...stylex.props(s.pane)}>
-      <div {...stylex.props(s.say)} key={said ?? "ask"}>
+      <div {...stylex.props(s.say)} key={decision?.said ?? "ask"}>
         <h1 {...stylex.props(frame.title)}>{title}</h1>
         <p {...stylex.props(frame.why)}>{line}</p>
         {decision && (
           <div {...stylex.props(s.buttons)}>
-            {said ? <Button type="button" onClick={() => now.answer(null)}>Undo</Button> : <>
-              <Button type="button" variant="primary" onClick={() => now.answer("accept")}>{decision.accept}</Button>
-              <Button type="button" onClick={() => now.answer("refuse")}>{decision.refuse}</Button>
+            {decision.said ? <Button type="button" onClick={() => void keeper.answer(null)}>Undo</Button> : <>
+              <Button type="button" variant="primary" onClick={() => void keeper.answer("accept")}>{decision.accept}</Button>
+              <Button type="button" onClick={() => void keeper.answer("refuse")}>{decision.refuse}</Button>
             </>}
           </div>
         )}

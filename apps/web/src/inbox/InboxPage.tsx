@@ -38,9 +38,7 @@ import { toggled } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { DISPLAY_ICON, FILTER_ICON, inboxMenu, MORE_ICON, rowHref, UNREADS_ICON } from "./actions";
 import { listing } from "./listing";
-import { Decision } from "../life/Decision";
-import { now } from "../life/now";
-import { life } from "../life/store";
+import { Decision } from "../keeper/Decision";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { Bar, BarMore, Scroll } from "../ui/Page";
@@ -61,6 +59,7 @@ function clicked(e: MouseEvent, session: string | null | undefined, slug?: strin
 
 // A due date's notifications (the server's pages.ts), which no session sent.
 const DEADLINE = new Set(["due soon", "due now", "overdue"]);
+const KEEPER = "keeper";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const two = (n: number) => String(n).padStart(2, "0");
@@ -150,9 +149,8 @@ export const InboxPage = observer(function InboxPage() {
   // The open issue's pane starts at its top for each notification, and keeps its place while the same one redraws.
   useLayoutEffect(() => { pane.current?.scrollTo(0, 0); }, [open?.issue.slug]);
   const p = open && painted(open.issue);
-  const keeper = i === "keeper";
+  const keeper = i === KEEPER;
   const showing = Boolean(talk || open || keeper);
-  useEffect(() => { if (life.on) void now.load(); }, [life.on]);
   return (
     <>
       <Bar split
@@ -190,7 +188,6 @@ export const InboxPage = observer(function InboxPage() {
           <div {...stylex.props(ib.inbox)}>
             <div {...sx("inbox-list", ib.list, showing && ib.away)} ref={setList}>
               <NotifyAsk />
-              {life.on && now.data?.decision && <KeeperNotice open={keeper} query={query} />}
               {chips.length > 0 && <div {...stylex.props(ib.filters)}><FilterBar list={{ chips }} boxed /></div>}
               {list && shownRows.length > 0 && (
                 <Virtuoso customScrollParent={list} data={shownRows} computeItemKey={(_, n) => n.id} increaseViewportBy={400}
@@ -201,7 +198,7 @@ export const InboxPage = observer(function InboxPage() {
               )}
             </div>
             <div {...sx(join("inbox-open", talk && "chat-open"), ib.open, Boolean(talk) && ib.chat, !showing && ib.away)} data-keep-scroll="same" ref={pane}>
-              {keeper ? <Decision /> : talk ? <SessionView key={talk} id={talk} /> : open ? <IssueView data={open} inInbox /> : !waiting && (
+              {keeper ? <Decision moved={here?.title} /> : talk ? <SessionView key={talk} id={talk} /> : open ? <IssueView data={open} inInbox /> : !waiting && (
                 <div {...stylex.props(ib.empty)}>
                   {/* Linear's empty Inbox drawing, its strokes in desk's own text colours */}
                   <svg width="98" height="100" viewBox="0 0 78 80" fill="none" aria-hidden="true">
@@ -217,16 +214,6 @@ export const InboxPage = observer(function InboxPage() {
         )}
       </Scroll>
     </>
-  );
-});
-
-const KeeperNotice = observer(function KeeperNotice({ open, query }: { open: boolean; query: string }) {
-  const d = now.data!.decision!;
-  return (
-    <Notice read={open || now.said !== null} selected={open} focus={ui.focused === "keeper"} to={rowHref(query, "keeper")} title={d.title} data-key="keeper" onMouseMove={() => { if (ui.focused !== "keeper") ui.focus("keeper", true); }}>
-      <NoticeMark kind="agent" label="Keeper">K</NoticeMark>
-      <NoticeLines read={open || now.said !== null} title={now.said === "accept" ? d.done : d.title} says={now.said === "accept" ? d.after : d.why} age="now" />
-    </Notice>
   );
 });
 
@@ -265,7 +252,7 @@ const ChatRow = observer(function ChatRow({ n, open, query }: { n: InboxRow; ope
       {agent
         ? <NoticeMark kind="agent" label={agent}>{agent.slice(0, 1).toUpperCase()}</NoticeMark>
         : <NoticeMark label="Chat"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 2c3.6 0 6.5 2.4 6.5 5.4S11.6 12.8 8 12.8c-.6 0-1.2-.1-1.8-.2L3 14.1c-.4.2-.8-.2-.7-.6l.6-2.4C2 10.1 1.5 8.8 1.5 7.4 1.5 4.4 4.4 2 8 2z" /></svg></NoticeMark>}
-      <NoticeLines read={n.read !== null || open} title={n.title} says={n.source ? n.says : `${agent ?? "Chat"} ${n.says}`} age={ago(n.at)} ageTitle={dayAndTime(n.at)} />
+      <NoticeLines read={n.read !== null || open} title={n.title} says={n.source || n.why === "decision" ? n.says : `${agent ?? "Chat"} ${n.says}`} age={ago(n.at)} ageTitle={dayAndTime(n.at)} />
     </Notice>
   );
 });

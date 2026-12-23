@@ -59,7 +59,7 @@ function typeOf(r: InboxRow): string {
   const why = r.why;
   if (r.source && (why === "now" || why === "later")) return why; // a thread's message, on its own row or its chat's
   if (why === "check it") return "result";
-  if (why === "waiting for you") return "question";
+  if (why === "waiting for you" || why === "decision") return "question";
   if (why === "due soon" || why === "due now" || why === "overdue") return "deadline";
   return why === "landing stuck" ? "stuck" : "reply";
 }

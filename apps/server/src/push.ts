@@ -2,13 +2,15 @@ import { generateVAPIDKeys, sendNotification, WebPushError } from "web-push";
 import { TEST } from "./config.ts";
 import { sql } from "./db.ts";
 import type { Row } from "./inbox.ts";
+import * as inboxItems from "./inboxitems.ts";
 
 export interface Subscription { endpoint: string; keys: { p256dh: string; auth: string } }
 
 const SUBJECT = "mailto:desk@localhost";
 const TTL = 86400;
 const TITLE = 200, BODY = 500;
-const BARE = new Set(["due soon", "due now", "overdue"]);
+const BARE = new Set(["due soon", "due now", "overdue", "decision"]);
+const ALARM = "due now";
 
 const taken = new Set<string>();
 
@@ -37,6 +39,16 @@ async function subscriptions() {
 
 export const wanted = async () => (await subscriptions()).length > 0;
 
+export async function quietUntil(until: number | null) {
+  if (until === null) await sql().query("delete from meta where name = 'push quiet'");
+  else await sql().query("insert into meta values ('push quiet', $1) on conflict (name) do update set value = excluded.value", [String(until)]);
+}
+
+export async function passing(rows: Row[]) {
+  const until = Number((await sql().query<{ value: string }>("select value from meta where name = 'push quiet'")).rows[0]?.value ?? 0);
+  return Date.now() / 1000 < until ? rows.filter((r) => r.why === ALARM) : rows;
+}
+
 const cut = (text: string, n: number) => [...text].slice(0, n).join("");
 
 export const message = (row: Row) => JSON.stringify({
@@ -44,15 +56,21 @@ export const message = (row: Row) => JSON.stringify({
   body: cut(row.source || BARE.has(row.why) ? row.says : `${row.issue ? "Session" : row.agent ?? "Chat"} ${row.says}`, BODY),
   tag: row.slug,
   url: `/inbox?i=${encodeURIComponent(row.slug)}`,
+  actions: inboxItems.ofRow(row.id)?.actions.map(({ title, path, body, done }, n) => ({ action: String(n), title, url: `/api/pages/${row.slug}/${path}`, body, done })),
 });
+
+export const ttl = (row: Row, now = Date.now() / 1000) => {
+  const ends = inboxItems.ofRow(row.id)?.ends;
+  return ends ? Math.max(0, Math.min(TTL, Math.round(ends - now))) : TTL;
+};
 
 export async function send(rows: Row[]) {
   if (!rows.length) return;
   try {
     const to = await subscriptions();
     if (!to.length) return;
-    const options = { vapidDetails: { subject: SUBJECT, ...(await vapid()) }, TTL, urgency: "high" as const };
-    await Promise.all(rows.flatMap((row) => to.map((s) => sendNotification(s, message(row), options).catch(async (error) => {
+    const options = { vapidDetails: { subject: SUBJECT, ...(await vapid()) }, urgency: "high" as const };
+    await Promise.all((await passing(rows)).flatMap((row) => to.map((s) => sendNotification(s, message(row), { ...options, TTL: ttl(row) }).catch(async (error) => {
       if (error instanceof WebPushError && (error.statusCode === 404 || error.statusCode === 410)) await unsubscribe(s.endpoint);
       else console.error("sending a push notification", error);
     }))));

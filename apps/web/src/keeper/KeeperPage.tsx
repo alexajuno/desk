@@ -12,34 +12,34 @@ import { Bar, BarTitle, Scroll } from "../ui/Page";
 import { Segment } from "../ui/Segment";
 import { color, space, type } from "../ui/tokens.stylex";
 import { newSession } from "../sessions/Dock";
-import { KeeperView } from "./KeeperView";
 import { MoneyView } from "./MoneyView";
 import { now } from "./now";
-import { life } from "./store";
+import { keeper } from "./store";
+import { TimeView } from "./TimeView";
 
 const dated = (day: string, weekday: boolean) => new Date(`${day}T00:00`).toLocaleDateString("en-GB", { ...(weekday && { weekday: "short" }), day: "numeric", month: "short" });
 
-export const LifePage = observer(function LifePage() {
+export const KeeperPage = observer(function KeeperPage() {
   const money = useParams().id === "money";
   useEffect(() => { document.title = `${money ? "Money" : "Time"} · Keeper · desk`; }, [money]);
-  useSplash(!life.known);
-  const period = !money && life.on && now.data;
+  useSplash(!keeper.known);
+  const period = !money && keeper.on && now.data;
   return (
     <>
-      <Bar crumb={<BarTitle xstyle={s.title}>Keeper</BarTitle>} tools={life.on && <>
+      <Bar crumb={<BarTitle xstyle={s.title}>Keeper</BarTitle>} tools={keeper.on && <>
         {period && <span {...stylex.props(s.wide)}><Period /></span>}
         <IconButton label="Tell keeper" icon={GLYPH.chat} onClick={() => void newSession("@keeper ")} />
       </>}>
         <span role="radiogroup" aria-label="Page" {...stylex.props(s.picks)}>
-          <Segment on={!money} onClick={() => go(`/life${location.search}`)}>Time</Segment>
-          <Segment on={money} onClick={() => go(`/life/money${location.search}`)}>Money</Segment>
+          <Segment on={!money} onClick={() => go(`/keeper${location.search}`)}>Time</Segment>
+          <Segment on={money} onClick={() => go(`/keeper/money${location.search}`)}>Money</Segment>
         </span>
       </Bar>
       <Scroll xstyle={s.scroll}>
-        {life.on ? <>
+        {keeper.on ? <>
           {period && <div {...stylex.props(s.narrow)}><Period /></div>}
-          {money ? <MoneyView /> : <KeeperView />}
-        </> : life.known && <ListEmpty>Keeper is off. Turn it on in Extensions.</ListEmpty>}
+          {money ? <MoneyView /> : <TimeView />}
+        </> : keeper.known && <ListEmpty>Keeper is off. Turn it on in Extensions.</ListEmpty>}
       </Scroll>
     </>
   );

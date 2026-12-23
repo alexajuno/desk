@@ -21,10 +21,12 @@ import { join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as claudemcp from "./claudemcp.ts";
 import * as customeditors from "./customeditors.ts";
+import * as push from "./push.ts";
 import * as registry from "./registry.ts";
 import { EXT, HOME, REPO, TEST } from "./config.ts";
 import { sql } from "./db.ts";
 import { HttpError } from "./httperror.ts";
+import * as inboxItems from "./inboxitems.ts";
 import * as settings from "./settings.ts";
 import * as sync from "./sync.ts";
 
@@ -509,6 +511,12 @@ export function api(owner: string) {
           barChanged();
         });
       },
+      async setInboxItem(id: string, item: inboxItems.InboxItem | null) {
+        const page = pages.get(id);
+        if (page?.owner !== owner) throw new Error(`${owner} has no page ${id} for its Inbox item to open`);
+        if (await (item ? inboxItems.put({ ...item, owner, page: id, agent: page.title }) : inboxItems.take(id))) sync.frameChanged();
+      },
+      quietUntil: (until: number | null) => push.quietUntil(until),
     },
     commands: {
       registerCommand(id: string, run: (...args: unknown[]) => unknown) {
@@ -620,6 +628,7 @@ async function deactivate(e: Extension) {
   for (const l of configListeners) if (l.owner === e.name) configListeners.delete(l);
   for (const [id, p] of pages) if (p.owner === e.name) pages.delete(id);
   customeditors.drop(e.name);
+  await inboxItems.drop(e.name);
   for (const [id, p] of mcp) if (p.owner === e.name) {
     mcp.delete(id);
     await quietly(`MCP server ${id}`, () => claudemcp.drop(id, e.name));

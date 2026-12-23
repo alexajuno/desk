@@ -17,6 +17,7 @@ import * as idle from "./idle.ts";
 import * as store from "./issues.ts";
 import { byRank, CLOSED, type Issue } from "./issues.ts";
 import * as inbox from "./inbox.ts";
+import * as inboxItems from "./inboxitems.ts";
 import * as jira from "./jira.ts";
 import * as land from "./land.ts";
 import { urlOf } from "./links.ts";
@@ -233,6 +234,8 @@ export async function notifications(given: Map<string, Issue>, keep = ""): Promi
     wanted.push({ id: `due:${i.slug}`, slug: i.slug, issue: true, session: null, title: i.title, agent: null, why: alarm.why,
       says: alarm.says(new Date(now * 1000)), kind: "needs", waits: false, at: alarm.at, looked: 0, seed: null, source: null, who: null });
   }
+  for (const item of inboxItems.all()) wanted.push({ id: inboxItems.rowOf(item), slug: item.page, issue: false, session: null, title: item.title, agent: item.agent, why: "decision",
+    says: item.says, kind: "needs", waits: !item.settled, at: item.at, looked: item.settled ? now : 0, seed: null, source: null, who: null });
   await inbox.take(wanted);
   return inbox.listed(keep);
 }

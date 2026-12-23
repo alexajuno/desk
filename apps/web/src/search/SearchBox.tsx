@@ -32,8 +32,7 @@ import { sx } from "../ui/sx";
 import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
 import { catchKeys, takeCaught } from "./catcher";
 import { catalog, findChats } from "./chats";
-import { ASKING, guess, reading, SAY_ICON, type Asking, type Choice, type Guess } from "../life/box";
-import { life } from "../life/store";
+import { purchase } from "../keeper/ask";
 import { picks } from "./picks";
 import { escape, findSettings } from "./settings";
 import { appActions, matching, subjectActions, subjectNow, type Action, type Subject } from "./actions";
@@ -52,8 +51,7 @@ const CHATS_WAIT = 300, WAIT = 100; // ms the keys must stop for before the serv
 // HTML, the words found marked.
 interface Hit {
   found?: "browser"; // a chat's title found here, on the key
-  kind: "chat" | "issue" | "setting" | "action" | "life";
-  guess?: Guess;
+  kind: "chat" | "issue" | "setting" | "action";
   act?: Action; // an action's
   key: string;
   title: string;
@@ -213,20 +211,19 @@ function widthOf(text: string, box: HTMLInputElement) {
 
 // What the box opens on: Chats with nothing typed ("wanna search for sessions, usually the most", the user, 1 Nov), or
 // an old /search address's words in All (app/routes.tsx).
-interface Start { query: string; subject: Subject | null; asking: Asking | null }
+interface Start { query: string; subject: Subject | null }
 
 class Search {
   open = false;
-  start: Start = { query: "", subject: null, asking: null };
+  start: Start = { query: "", subject: null };
   constructor() {
     makeObservable(this, { open: observable, show: action, hide: action });
   }
-  show(query?: string, asking: Asking | null = null) {
-    const subject = query === undefined && !asking ? subjectNow() : null; // before a menu closing moves the focus
+  show(query?: string) {
+    const subject = query === undefined ? subjectNow() : null; // before a menu closing moves the focus
     closeMenu();
-    life.fresh();
     catchKeys(); // what is typed before the box draws (catcher.tsx)
-    this.start = { query: query ?? "", subject, asking };
+    this.start = { query: query ?? "", subject };
     this.open = true;
     menus.raise(true);
   }
@@ -236,7 +233,7 @@ class Search {
   }
 }
 export const search = new Search();
-export const openSearch = (query?: string, o?: { life?: Asking }) => search.show(query, o?.life);
+export const openSearch = (query?: string) => search.show(query);
 export const closeSearch = () => search.hide();
 
 // This opening of the box, told to the server's search log as it closes (searchlog.ts).
@@ -253,7 +250,6 @@ function tellVisit() {
 
 // Where a hit opens: a chat in its issue's place, or its own.
 function openHit(h: Hit, rank: number) {
-  if (h.guess) { closeSearch(); h.guess.run?.(); return; }
   if (h.act) {
     if (visit) visit.picked = { picked_kind: "action", picked: h.act.id, picked_title: h.act.label, picked_from: "browser", rank, took_ms: performance.now() - visit.opened };
     closeSearch();
@@ -276,7 +272,6 @@ function icon(h: Hit): ReactNode {
     case "issue": return <StateIcon state={stateOf(h.issue!)} />;
     case "setting": return GLYPH.sliders;
     case "action": return h.act!.icon;
-    case "life": return h.guess!.icon;
   }
 }
 
@@ -287,7 +282,6 @@ function where(h: Hit): string {
     case "issue": return [h.issue && "labels" in h.issue ? h.issue.labels?.project : null, h.date].filter(Boolean).join(" · ");
     case "setting": return h.section!;
     case "action": return h.act!.says ?? "";
-    case "life": return h.guess!.says;
   }
 }
 
@@ -309,8 +303,6 @@ const SearchView = observer(function SearchView() {
   const [chips, setChips] = useState<Filter[]>([]);
   const tab = "" as Kind | ""; // one list, every kind ("it has no tab to select", the user, 17 Nov)
   const [subject, setSubject] = useState(start.subject);
-  const [asking, setAsking] = useState(start.asking);
-  const [choiceAt, setChoiceAt] = useState(0);
   const [fields, setFields] = useState(known);
   const [answer, setAnswer] = useState<{ q: string; tab: Kind | ""; kinds: Group[] } | null>(null); // the server's latest
   const [at, setAt] = useState<string | null>(null); // the row in focus, by its key
@@ -353,7 +345,7 @@ const SearchView = observer(function SearchView() {
   // behind the last, on one thread, so the last key's answer took 0.3 to 2.4 s in a real browser (5 Nov). Chats wait
   // longest, since their titles are already listed.
   useEffect(() => {
-    if (commands || asking) return;
+    if (commands) return;
     const off = new AbortController();
     const timer = setTimeout(() => {
       const asked = performance.now();
@@ -365,7 +357,7 @@ const SearchView = observer(function SearchView() {
         .catch((error) => { if (error.name !== "AbortError") throw error; });
     }, local ? CHATS_WAIT : /\S/.test(q) ? WAIT : 0);
     return () => { clearTimeout(timer); off.abort(); };
-  }, [q, tab, local, commands, asking]);
+  }, [q, tab, local, commands]);
 
   // Chats' titles found here, then what the server found that they lack, once it answers this search. All holds the best
   // 5 of a kind with words, as the server does.
@@ -387,15 +379,14 @@ const SearchView = observer(function SearchView() {
 
   // Linear's command menu: the subject's actions alone until something is typed; with none, New chat and New issue over
   // the chats.
-  const acts = filtered ? [] : words ? matching([...subjectActions(subject), ...appActions()], words).slice(0, ACTIONS).map((m) => m.action)
+  const acts = filtered ? [] : words ? [...purchase(words), ...matching([...subjectActions(subject), ...appActions()], words).slice(0, ACTIONS).map((m) => m.action)]
     : subject ? subjectActions(subject) : appActions().slice(0, 2);
   const shown = subject && !words && !filtered ? [] : (groups ?? []).filter((g) => g.hits.length);
   const kinds: Section[] = shown.map((g) => ({
     key: g.kind, heading: KINDS.find((k) => k.kind === g.kind)!.name,
     count: g.count > g.hits.length ? `${many(g.hits.length)} of ${many(g.count)}` : many(g.count), hits: g.hits,
   }));
-  const guessed = words && !commands && !filtered ? guess(words) : null;
-  const found: Section[] = commands ? commandSections(words, subject) : [...(guessed ? [{ key: "life", hits: [{ kind: "life" as const, key: guessed.key, title: escape(guessed.title), snippet: "", guess: guessed }] }] : []), { key: "actions", hits: acts.map((a) => actionRow(a)) }, ...kinds];
+  const found: Section[] = commands ? commandSections(words, subject) : [{ key: "actions", hits: acts.map((a) => actionRow(a)) }, ...kinds];
   const top = words && !filtered ? remembered(words, commands, subject, found.flatMap((s) => s.hits)) : undefined;
   const sections: Section[] = (top ? [{ key: "top", hits: [top] }, ...found.map((s) => ({ ...s, hits: s.hits.filter((h) => h.key !== top.key) }))] : found)
     .filter((s) => s.hits.length);
@@ -459,15 +450,9 @@ const SearchView = observer(function SearchView() {
   }
 
   const dropSubject = () => setSubject(null);
-  const leave = () => { setAsking(null); input.current?.focus(); };
-  const said = asking ? reading(asking, query) : null;
-  const choice = said?.choices[Math.min(choiceAt, said.choices.length - 1)];
-  const choose = (c: Choice | undefined) => { if (c) { closeSearch(); c.run(); } };
-  const pick = (h: Hit, rank: number) => {
-    if (h.guess?.asking) { setAsking(h.guess.asking); setChoiceAt(0); input.current?.focus(); } else openHit(h, rank);
-  };
-  const state = useRef({ rows, focused, query, chips, chipAt, unchip, menu, litAt, takeOffer, light, shutMenu: () => {}, composing: false, subject, dropSubject, leave, asking, said, choice, choose, pick });
-  Object.assign(state.current, { rows, focused, query, chips, chipAt, unchip, menu, litAt, takeOffer, light, shutMenu: () => setShut(word), subject, dropSubject, leave, asking, said, choice, choose, pick });
+  const pick = openHit;
+  const state = useRef({ rows, focused, query, chips, chipAt, unchip, menu, litAt, takeOffer, light, shutMenu: () => {}, composing: false, subject, dropSubject, pick });
+  Object.assign(state.current, { rows, focused, query, chips, chipAt, unchip, menu, litAt, takeOffer, light, shutMenu: () => setShut(word), subject, dropSubject, pick });
 
 
   useEffect(() => {
@@ -484,17 +469,6 @@ const SearchView = observer(function SearchView() {
         if (s.rows[i]) setAt(s.rows[i].key);
       };
       const down = k === "ArrowDown" || (e.ctrlKey && k === "n"), up = k === "ArrowUp" || (e.ctrlKey && k === "p");
-      if (s.asking) {
-        const all = s.said?.choices ?? [], i = all.indexOf(s.choice!);
-        if (k === "Escape" || (k === "Backspace" && inBox && box.selectionStart === 0 && box.selectionEnd === 0)) s.leave();
-        else if (down || up) setChoiceAt(Math.max(0, Math.min(all.length - 1, i + (down ? 1 : -1))));
-        else if (k === "Enter") s.choose(s.choice);
-        else if (k === "k" && (e.ctrlKey || e.metaKey)) closeSearch();
-        else return;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        return;
-      }
       let handled = true;
       if (k === "Escape") { if (s.menu) s.shutMenu(); else closeSearch(); } // the menu first, then the box
       else if (k === " " && inBox && s.chipAt()) { /* a chip */ }
@@ -584,7 +558,7 @@ const SearchView = observer(function SearchView() {
   return (
     <MenuBox ref={el} command className="search" xstyle={[st.box, overCreator()]} role="dialog" aria-label="Search"
       onMouseDown={(e) => { if (e.target !== input.current) e.preventDefault(); }}>
-      {subject && !asking && (
+      {subject && (
         <div {...stylex.props(st.subject)} title="Backspace lets it go">
           {subject.kind === "issue" ? <StateIcon state={issues.bySlug.get(subject.slug)?.state ?? "backlog"} size={12} /> : <Ring size={12} />}
           <span {...stylex.props(st.subjectTitle)}>{subject.title}</span>
@@ -593,41 +567,22 @@ const SearchView = observer(function SearchView() {
       <div {...stylex.props(st.head)}>
         <span {...stylex.props(st.glass)}>{GLYPH.search}</span>
         <div {...sx("s-bar", st.bar)} onMouseDown={(e) => { if (e.target === e.currentTarget) input.current?.focus(); }}>
-          {asking && <span {...stylex.props(st.subject, st.askingChip)} title="Backspace goes back to searching">{ASKING[asking].icon}<span>{ASKING[asking].chip}</span></span>}
-          {!asking && chips.map(chip)}
-          <CommandInput ref={input} xstyle={st.input} placeholder={asking ? ASKING[asking].empty : chips.length ? "" : "Type a command or search…"} autoComplete="off" spellCheck={false}
-            value={query} onChange={(e) => { setQuery(e.target.value); setShut(""); setChoiceAt(0); track(); }} onSelect={track}
+          {chips.map(chip)}
+          <CommandInput ref={input} xstyle={st.input} placeholder={chips.length ? "" : "Type a command or search…"} autoComplete="off" spellCheck={false}
+            value={query} onChange={(e) => { setQuery(e.target.value); setShut(""); track(); }} onSelect={track}
             onCompositionStart={() => { state.current.composing = true; }}
             onCompositionEnd={() => { state.current.composing = false; }} />
-          {!asking && rest && <span ref={ghost} {...stylex.props(st.ghost)} aria-hidden="true">{rest}</span>}
+          {rest && <span ref={ghost} {...stylex.props(st.ghost)} aria-hidden="true">{rest}</span>}
         </div>
-        {said?.say && <span {...stylex.props(st.moment)}>{SAY_ICON[said.say]}<span>{said.short}</span></span>}
       </div>
-      {asking ? (
-        <>
-          {said?.why && <p {...stylex.props(st.why)}>{said.why}</p>}
-          {said && said.choices.length > 0 && (
-            <MenuList xstyle={st.list}>
-              {said.choices.map((c, i) => (
-                <MenuRow key={c.key} on={c === choice} onMouseMove={() => { if (c !== choice) setChoiceAt(i); }} onMouseDown={(e) => { if (e.button === 0) choose(c); }}>
-                  <span {...stylex.props(st.ic, c !== choice && st.actionIc)}>{c.icon}</span><span {...stylex.props(st.title)}>{c.label}</span>{c.hint && <span {...stylex.props(st.where)}>{c.hint}</span>}
-                </MenuRow>
-              ))}
-            </MenuList>
-          )}
-          <MenuFoot xstyle={st.foot}>
-            {choice && <MenuFootButton onClick={() => choose(choice)}><kbd {...menuFootKbd()}>↵</kbd>{choice.label}</MenuFootButton>}
-            <MenuFootButton onClick={() => leave()}><kbd {...menuFootKbd()}>Esc</kbd>Back to search</MenuFootButton>
-          </MenuFoot>
-        </>
-      ) : <><MenuList xstyle={st.list}>{list}</MenuList>
+      <MenuList xstyle={st.list}>{list}</MenuList>
       <MenuFoot xstyle={st.foot}>
-        <MenuFootButton onClick={() => { if (focused) pick(focused, rows.indexOf(focused)); }}><kbd {...menuFootKbd()}>↵</kbd>{focused?.guess && !focused.guess.asking ? "Log" : "Open"}</MenuFootButton>
+        <MenuFootButton onClick={() => { if (focused) pick(focused, rows.indexOf(focused)); }}><kbd {...menuFootKbd()}>↵</kbd>Open</MenuFootButton>
         {!commands && !chips.length && (
           <MenuFootButton onClick={() => { retype(`>${query}`, query.length + 1); input.current?.focus(); }}><kbd {...menuFootKbd()}>&gt;</kbd>Commands</MenuFootButton>
         )}
-      </MenuFoot></>}
-      {menu && !asking && createPortal(
+      </MenuFoot>
+      {menu && createPortal(
         <div ref={menuEl} {...stylex.props(st.offers)} role="listbox" aria-label={menu.heading} onMouseDown={(e) => e.preventDefault()}>
           <div {...stylex.props(st.offersHeading)}>{menu.heading}</div>
           {menu.offers.map((o, i) => (
@@ -678,16 +633,6 @@ const st = stylex.create({
     fontWeight: type["--weight-medium"],
     lineHeight: "normal",
     color: color["--text-tip"],
-  },
-  askingChip: { marginTop: 0, marginInline: 0, height: 24, alignSelf: "center", flex: "none" },
-  moment: {
-    display: "inline-flex", alignItems: "center", flex: "none", gap: space["--space-6"], boxSizing: "border-box", height: 24, marginTop: { default: space["--space-8"], [media.phone]: 0 }, marginLeft: { default: 0, [media.phone]: 32 }, marginBottom: { default: 0, [media.phone]: space["--space-8"] },
-    paddingBlock: 0, paddingInline: space["--space-8"], borderRadius: radius["--radius-pill"], backgroundColor: color["--bg-cmd-on"],
-    fontFamily: type["--font"], fontSize: type["--font-size-xs"], fontWeight: type["--weight-medium"], lineHeight: "normal", color: color["--text-tip"],
-  },
-  why: {
-    marginTop: space["--space-2"], marginBottom: space["--space-8"], marginInline: 42, fontFamily: type["--font"], fontSize: type["--font-size-sm"], fontWeight: type["--weight-regular"], lineHeight: "20px",
-    color: color["--text-tip-key"],
   },
   subjectTitle: { overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" },
   head: {

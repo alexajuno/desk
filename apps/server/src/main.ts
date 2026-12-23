@@ -11,6 +11,7 @@ import * as hosted from "./hosted.ts";
 import * as idle from "./idle.ts";
 import * as silence from "./silence.ts";
 import * as inbox from "./inbox.ts";
+import * as inboxItems from "./inboxitems.ts";
 import * as jira from "./jira.ts";
 import * as store from "./issues.ts";
 import * as models from "./models.ts";
@@ -43,6 +44,7 @@ await pins.open();
 await models.open();
 await turns.load(); // what each session does, as the session host last told desk
 await inbox.load();
+await inboxItems.load();
 const app = await create();
 await sync.start();
 teammates.start();

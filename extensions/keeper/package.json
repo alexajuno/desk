@@ -1,24 +1,30 @@
 {
-  "name": "life",
-  "displayName": "Life",
-  "description": "Shows your money, hours and freedom from life-calc, and answers what you can buy",
-  "version": "1.0.0",
+  "name": "keeper",
+  "displayName": "Keeper",
+  "description": "Shows where your hours and money went, and puts each decision in your Inbox with its answers",
+  "version": "2.0.0",
   "type": "module",
   "icon": "icon.svg",
   "main": "./extension.ts",
   "contributes": {
     "viewsContainers": {
-      "activitybar": [{ "id": "life", "title": "Life", "icon": "icon.svg" }]
+      "activitybar": [
+        {
+          "id": "keeper",
+          "title": "Keeper",
+          "icon": "icon.svg"
+        }
+      ]
     },
     "configuration": {
-      "title": "Life",
+      "title": "Keeper",
       "properties": {
-        "life.url": {
+        "keeper.url": {
           "type": "string",
           "default": "http://127.0.0.1:8768",
           "pattern": "^http://(127\\.0\\.0\\.1|localhost):\\d+$",
           "patternErrorMessage": "an address on this machine, such as http://127.0.0.1:8768",
-          "description": "Where life-calc answers, on this machine",
+          "description": "Where keeper answers, on this machine",
           "order": 1
         }
       }

@@ -6,13 +6,12 @@ import { DayCalendar } from "./DayCalendar";
 import { frame } from "./frame";
 import { NAMES, now, USES, type Shown, type Use } from "./now";
 import { Ring } from "./Ring";
-import { life } from "./store";
 import { arc, fill } from "./uses";
 import { WeekChart } from "./WeekChart";
 import { time } from "./words";
 
-export const KeeperView = observer(function KeeperView() {
-  useEffect(() => { void now.load(); void life.load(); }, []);
+export const TimeView = observer(function TimeView() {
+  useEffect(() => { void now.load(); }, []);
   const d = now.data, shown = now.shown;
   if (!d || !shown || !now.day) return null;
   const awake = USES.reduce((n, use) => n + (use === "sleep" ? 0 : shown.total[use]), 0);
