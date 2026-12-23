@@ -7,7 +7,6 @@ import {
 import { PRIORITIES, STATES } from "../lib/desk";
 import { dayText } from "../lib/periods";
 import { look } from "../settings/choices";
-import { CROSS } from "../lists/parts";
 import { CodeBlock } from "../ui/CodeBlock";
 import { DueChip, FieldChip, LabelChip, LabelDot, Pill, type Hue } from "../ui/Chip";
 import { FoldToggle, foldHead } from "../ui/FoldToggle";
@@ -23,7 +22,7 @@ import { DatePick } from "../ui/datepicker";
 import { MenuBox, MenuFoot, MenuFootButton, type MenuItem, MenuItems, MenuList, menuFootKbd } from "../ui/menu";
 import { Toast } from "../ui/toast";
 import { tipSample } from "../ui/tooltip";
-import { BELL, BELL_OFF, CHATS_ICON, RailIcon, CHEVRON, EXTENSIONS_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring, StateIcon, TICK, TRIANGLE, githubMark, jiraMark, prGlyph, slackMark, SELECT_CARET } from "../ui/icons";
+import { BELL, BELL_OFF, CHATS_ICON, RailIcon, CHEVRON, EXTENSIONS_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring, StateIcon, TICK, TRIANGLE, githubMark, jiraMark, prGlyph, slackMark } from "../ui/icons";
 import { color, motion, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
 import { Comment, CommentEdit, CommentSettled, CommentTools, CommentWhen, CommentWho, commentText, MoreButton, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
 
@@ -327,9 +326,9 @@ export const DesignPage = observer(function DesignPage() {
           </Section>
           <Section title="FilterChip">
             <div {...stylex.props(s.row)}>
-              <Asset name="FilterChip"><FilterChip removeIcon={CROSS} label="Status" op="is" opTitle="Change to is not" onOp={() => {}} icons={<StateIcon state="running" />} values="In Progress" valuesTitle="Change the values" onValues={() => {}} onRemove={() => {}} /></Asset>
-              <Asset name="search"><FilterChip removeIcon={CROSS} search label="state" op="is" opTitle="Change to is not" onOp={() => {}} values="working" valuesTitle="Edit as text" onValues={() => {}} onRemove={() => {}} /></Asset>
-              <Asset name="search foreign"><FilterChip removeIcon={CROSS} search foreign label="state" op="is" opTitle="Change to is not" onOp={() => {}} values="working" valuesTitle="Edit as text" onValues={() => {}} onRemove={() => {}} /></Asset>
+              <Asset name="FilterChip"><FilterChip label="Status" op="is" opTitle="Change to is not" onOp={() => {}} icons={<StateIcon state="running" />} values="In Progress" valuesTitle="Change the values" onValues={() => {}} onRemove={() => {}} /></Asset>
+              <Asset name="search"><FilterChip search label="state" op="is" opTitle="Change to is not" onOp={() => {}} values="working" valuesTitle="Edit as text" onValues={() => {}} onRemove={() => {}} /></Asset>
+              <Asset name="search foreign"><FilterChip search foreign label="state" op="is" opTitle="Change to is not" onOp={() => {}} values="working" valuesTitle="Edit as text" onValues={() => {}} onRemove={() => {}} /></Asset>
             </div>
           </Section>
           <Section title="BarButton">
@@ -343,7 +342,7 @@ export const DesignPage = observer(function DesignPage() {
           </Section>
           <Section title="SelectButton and Segment">
             <div {...stylex.props(s.row)}>
-              <Asset name="SelectButton"><SelectButton chevron={SELECT_CARET}>Status</SelectButton></Asset>
+              <Asset name="SelectButton"><SelectButton>Status</SelectButton></Asset>
               <Asset name="Segment"><Segment on={false}>List</Segment></Asset>
               <Asset name="Segment on"><Segment on>Board</Segment></Asset>
             </div>
@@ -453,9 +452,9 @@ export const DesignPage = observer(function DesignPage() {
           </Section>
           <Section title="Fold">
             <div {...stylex.props(chat.column)}>
-              <FoldHead chevron={CHEVRON} open={false}>Ran 3 commands</FoldHead>
-              <FoldHead chevron={CHEVRON} open>Ran 3 commands</FoldHead>
-              <FoldHead chevron={CHEVRON} open={false} wide>Context</FoldHead>
+              <FoldHead open={false}>Ran 3 commands</FoldHead>
+              <FoldHead open>Ran 3 commands</FoldHead>
+              <FoldHead open={false} wide>Context</FoldHead>
               <StepLine><StepName>Read</StepName><StepWhat>apps/web/src/ui/Fold.tsx</StepWhat></StepLine>
               <StepState error><StepLine><StepName>Bash</StepName><StepWhat>pnpm test</StepWhat></StepLine></StepState>
               <StepBusy><StepName>Edit</StepName><StepWhat>sessions/Dock.tsx</StepWhat></StepBusy>
@@ -553,7 +552,7 @@ function ThreadShown() {
 
 function ReplyShown() {
   const [text, setText] = useState("");
-  return <ReplyField sendIcon={GLYPH.send} value={text} onChange={setText} onSend={() => setText("")} />;
+  return <ReplyField value={text} onChange={setText} onSend={() => setText("")} />;
 }
 
 const HUES: Hue[] = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -582,7 +581,7 @@ function Flip({ on: start = false, label }: { on?: boolean; label: string }) {
 
 function Tick({ on: start = false, label }: { on?: boolean; label: string }) {
   const [on, set] = useState(start);
-  return <CheckChip tick={GLYPH.check} on={on} change={set}>{label}</CheckChip>;
+  return <CheckChip on={on} change={set}>{label}</CheckChip>;
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {

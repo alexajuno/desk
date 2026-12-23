@@ -8,7 +8,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode 
 import { BarButton, FilterChip, Segment, SelectButton, Switch, ViewButton, ViewDot } from "luic";
 import { fold, type Priority, type State, type TreeRow } from "../lib/desk";
 import { Tree } from "../issues/Tree";
-import { GLYPH, PLUS, PrioIcon, StateIcon, SELECT_CARET } from "../ui/icons";
+import { GLYPH, PLUS, PrioIcon, StateIcon, CROSS } from "../ui/icons";
 import { closeMenu, menus, openMenu, toggled, type MenuOptions } from "../ui/menu";
 import { showTip, tipShownFor } from "../ui/tooltip";
 import { ui, type CreatorPreset } from "../store/ui";
@@ -137,7 +137,6 @@ export function iconOf(key: string | null | undefined, menu = false): ReactNode 
 
 export const hasGap = (key: string | null | undefined) => Boolean(key) && !/^(chat-|glyph-label$)/.test(key!);
 
-export const CROSS = <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M2.97 2.97a.75.75 0 0 1 1.06 0L8 6.94l3.97-3.97a.75.75 0 1 1 1.06 1.06L9.06 8l3.97 3.97a.75.75 0 1 1-1.06 1.06L8 9.06l-3.97 3.97a.75.75 0 0 1-1.06-1.06L6.94 8 2.97 4.03a.75.75 0 0 1 0-1.06z" /></svg>;
 
 type Where = Pick<MenuOptions, "anchor" | "x" | "y">;
 
@@ -205,7 +204,7 @@ export function FilterBar({ list, boxed = false }: { list: Pick<ListData, "chips
         const n = c.values.length, icons = [...new Set(c.values.map((x) => x[2]))].slice(0, 3);
         const plural = ({ status: "statuses", priority: "priorities", from: "senders" } as Record<string, string>)[c.name] ?? `${c.name}s`;
         return (
-          <FilterChip key={c.name} data-name={c.name} label={c.label} iconGap={hasGap(icons.at(-1))} removeIcon={CROSS}
+          <FilterChip key={c.name} data-name={c.name} label={c.label} iconGap={hasGap(icons.at(-1))}
             op={c.not ? "is not" : n > 1 ? "is either of" : "is"} opTitle={c.not ? "Change to is" : "Change to is not"}
             onOp={() => setFilter(c.name, { not: !c.not, values: c.values.map((x) => x[0]) })}
             icons={icons.map((icon) => <Fragment key={icon}>{iconOf(icon)}</Fragment>)}
@@ -334,7 +333,7 @@ export const DisplayPanel = observer(function DisplayPanel({ view }: { view: Vie
         <BarButton round tone="dim" title={view.reverse ? "Reversed" : "Reverse the order"}
           onClick={() => setView({ reverse: !view.reverse })}>{direction(view.reverse)}</BarButton>
       )}
-      <SelectButton chevron={SELECT_CARET} data-key={o.key} onClick={(e) => {
+      <SelectButton data-key={o.key} onClick={(e) => {
         if (toggled(e.currentTarget)) return; // a click on the open one closes it
         openMenu({ anchor: e.currentTarget, className: "options", items: () => Object.entries(o.options).map(([value, name]) => ({
           label: name, current: value === view[o.key], run: () => setView({ [o.key]: value }),

@@ -206,7 +206,7 @@ export const Activity = observer(function Activity({ slug, events }: { slug: str
         {entries.map((x) => x.kind === "event"
           ? <Event key={x.event.id} e={x.event} />
           : <Thread key={x.thread.id} slug={slug} t={x.thread} />)}
-        <ReplyField sendIcon={GLYPH.send} value={text} onChange={setText} onSend={() => void send()} placeholder="Leave a comment…" />
+        <ReplyField value={text} onChange={setText} onSend={() => void send()} placeholder="Leave a comment…" />
       </div>
     </section>
   );

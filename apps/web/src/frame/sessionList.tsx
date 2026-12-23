@@ -2,12 +2,12 @@
 // greyed, saying Closing… then Closed, until the list closes: dropped at once, the list shrank from its top, as it hangs
 // from the bar, and slid the next row's × under the mouse (desk issue "Closing a session looks weird with pool
 // integration", 16 Nov).
+import { CROSS } from "../ui/icons";
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { IconButton } from "luic";
 import { postJson, reason } from "../api/http";
-import { CROSS } from "../lists/parts";
 import { openSession } from "../sessions/Dock";
 import { frame, type OpenSession } from "../store/frame";
 import { issues } from "../store/issues";

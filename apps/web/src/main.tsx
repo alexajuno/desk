@@ -1,4 +1,4 @@
-import { LinkAs } from "luic";
+import { LinkAs, setIcons } from "luic";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router/dom";
@@ -12,6 +12,7 @@ import { startInbox } from "./store/inbox";
 import { issues } from "./store/issues";
 import { watchApp } from "./sync/newer";
 import { connect } from "./sync/socket";
+import { CHEVRON, CROSS, GLYPH, MORE_ICON, SELECT_CARET, TICK, TRIANGLE } from "./ui/icons";
 import { installTooltips } from "./ui/tooltip";
 import "./ui/tokens.stylex";
 import "./styles/tokens.css";
@@ -23,6 +24,7 @@ import "./styles/jetbrains.css";
 import "./styles/noel.css";
 import "./index.css";
 
+setIcons({ ...GLYPH, chevron: CHEVRON, more: MORE_ICON, remove: CROSS, selectCaret: SELECT_CARET, tick: TICK, triangle: TRIANGLE });
 watchTheme();
 watchMesh();
 installTooltips();

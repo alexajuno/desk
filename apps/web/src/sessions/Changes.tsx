@@ -464,7 +464,7 @@ const FileCard = observer(function FileCard({ f: whole0, place, session, change,
         </BareButton>
         {stale && <span {...stylex.props(s.stale)}><StaleDot />Modified after review<Button size="sm" variant="ghost" type="button" xstyle={s.staleSwitch} title={full ? "Show only what changed since you reviewed it" : "Show everything the branch changed in it"}
           onClick={() => { setOpen(true); setFull(!full); dropPick(); }}>{full ? "Since review" : "Full diff"}</Button></span>}
-        <CheckChip tick={GLYPH.check} on={reviewed} change={(on) => { void tick(session, change, whole0, on, reload); setFull(false); setOpen(!on); }}
+        <CheckChip on={reviewed} change={(on) => { void tick(session, change, whole0, on, reload); setFull(false); setOpen(!on); }}
           title={reviewed ? "Reviewed: untick when it needs reading again" : "Tick once you have read it"}>Reviewed</CheckChip>
         {canWhole && (
           <IconButton size="sm" on={whole} type="button" xstyle={s.wholeFile} aria-pressed={whole}

@@ -82,7 +82,7 @@ export function ThreadFoot({ value, onChange, onSend, resolved, onResolve, place
 }) {
   return (
     <div {...stylex.props(s.foot)}>
-      <ReplyField sendIcon={GLYPH.send} value={value} onChange={onChange} onSend={onSend} placeholder={placeholder} />
+      <ReplyField value={value} onChange={onChange} onSend={onSend} placeholder={placeholder} />
       {onResolve && <Button type="button" size="lg" onClick={onResolve}>{resolved ? "Reopen" : "Resolve"}</Button>}
     </div>
   );
