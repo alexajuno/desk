@@ -27,6 +27,7 @@
     "@tiptap/pm": "3.32.0",
     "@tiptap/react": "3.32.0",
     "@tiptap/starter-kit": "3.32.0",
+    "luic": "github:alexajuno/luic",
     "markdown-it": "^15.0.3",
     "marked": "17.0.6",
     "mobx": "^7.0.6",

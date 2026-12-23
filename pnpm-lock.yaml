@@ -95,6 +95,9 @@ importers:
       '@tiptap/starter-kit':
         specifier: 3.32.0
         version: 3.32.0
+      luic:
+        specifier: github:alexajuno/luic
+        version: https://codeload.github.com/alexajuno/luic/tar.gz/9ecfcb3884ecc2eaca397f2e35bfaff5cf042341(@stylexjs/stylex@0.19.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       markdown-it:
         specifier: ^15.0.3
         version: 15.0.3
@@ -1308,6 +1311,14 @@ packages:
 
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
+
+  luic@https://codeload.github.com/alexajuno/luic/tar.gz/9ecfcb3884ecc2eaca397f2e35bfaff5cf042341:
+    resolution: {tarball: https://codeload.github.com/alexajuno/luic/tar.gz/9ecfcb3884ecc2eaca397f2e35bfaff5cf042341}
+    version: 0.1.0
+    peerDependencies:
+      '@stylexjs/stylex': '>=0.19.1 <1'
+      react: ^19.3.1
+      react-dom: ^19.3.1
 
   markdown-it@15.0.3:
     resolution: {integrity: sha512-+Az7Ojz3iRGu8KYMvJ6xVhvrxP3eE+vEtJX75Ow88XBpcQNV/0lGX5ZynIIBftREo4DC2jsveAMDaeltmm8QvQ==}
@@ -2912,6 +2923,12 @@ snapshots:
   lru-cache@5.1.1:
     dependencies:
       yallist: 3.1.1
+
+  luic@https://codeload.github.com/alexajuno/luic/tar.gz/9ecfcb3884ecc2eaca397f2e35bfaff5cf042341(@stylexjs/stylex@0.19.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    dependencies:
+      '@stylexjs/stylex': 0.19.1
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   markdown-it@15.0.3:
     dependencies:
