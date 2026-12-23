@@ -73,9 +73,26 @@ for (const file of files(src)) {
 for (const f of found) console.log(f);
 console.log(found.length ? `${found.length} colours outside desk's tokens: use a role (.claude/rules/ui.md)` : "every colour is a token");
 
+const SETTLED = "styles/desk.css";
+const declared = (path: string) => new Map(
+  [...readFileSync(path, "utf8").matchAll(/^\s*"(--[\w-]+)":\s*("(?:[^"\\]|\\.)*"|[^,\n]+),/gm)].map((m) => [m[1], m[2].replace(/^"|"$/g, "")]));
+const settled = new Map(
+  [...readFileSync(join(src, SETTLED), "utf8").matchAll(/^:root\[data-palette\]\s*\{([^}]*)\}/gm)]
+    .flatMap((block) => [...block[1].matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()] as const)));
+const desks = declared(join(src, TOKENS));
+const drifted: string[] = [];
+for (const [token, theirs] of declared(new URL(import.meta.resolve("luic/tokens.stylex")).pathname)) {
+  const ours = desks.get(token);
+  if (ours !== undefined && ours !== theirs && settled.get(token) !== ours) {
+    drifted.push(`${token}: ${TOKENS} says ${ours} and luic says ${theirs}: settle it in ${SETTLED} under :root[data-palette] with desk's value`);
+  }
+}
+for (const d of drifted) console.log(d);
+console.log(drifted.length ? `${drifted.length} tokens with two defaults` : "desk's tokens win over luic's");
+
 const kinds = Object.keys(SAYS) as Kind[];
 const save = () => writeFileSync(COUNTS, JSON.stringify(counts, Object.keys(counts).sort().concat(kinds), 2) + "\n");
-if (!existsSync(COUNTS)) { save(); console.log(`counted desk's hand-made UI into ${relative(process.cwd(), COUNTS)}`); process.exit(found.length ? 1 : 0); }
+if (!existsSync(COUNTS)) { save(); console.log(`counted desk's hand-made UI into ${relative(process.cwd(), COUNTS)}`); process.exit(found.length || drifted.length ? 1 : 0); }
 const recorded: typeof counts = JSON.parse(readFileSync(COUNTS, "utf8"));
 const grew: string[] = [], shrank: string[] = [];
 for (const name of [...new Set([...Object.keys(recorded), ...Object.keys(counts)])].sort()) for (const kind of kinds) {
@@ -89,4 +106,4 @@ else {
   for (const s of shrank) console.log(`${s}: lower its count with \`pnpm --filter web check:ui --update\``);
 }
 console.log(grew.length || shrank.length ? "desk's hand-made UI may only shrink (.claude/rules/ui.md)" : "no more hand-made UI than before");
-process.exit(found.length || grew.length || (shrank.length && !process.argv.includes("--update")) ? 1 : 0);
+process.exit(found.length || drifted.length || grew.length || (shrank.length && !process.argv.includes("--update")) ? 1 : 0);

@@ -418,6 +418,8 @@ p, ul, ol, table, blockquote, form { margin: 0 0 12px; }
 svg { flex: none; }
 kbd { font: var(--weight-medium) 11px var(--font); color: var(--text-3); border: 1px solid var(--border-3); border-radius: var(--radius-mark); padding: 0 4px; }
 
+:root[data-palette] { --floor: max(var(--tabs-h), env(keyboard-inset-height, 0px)); }
+
 /* sidebar */
 :root { --side-w: 52px; }
 :root:has(.settings-side) { --side-w: 244px; }  /* Settings keeps Linear's sidebar of names */
