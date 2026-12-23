@@ -581,7 +581,7 @@ function Flip({ on: start = false, label }: { on?: boolean; label: string }) {
 
 function Tick({ on: start = false, label }: { on?: boolean; label: string }) {
   const [on, set] = useState(start);
-  return <CheckChip on={on} change={set}>{label}</CheckChip>;
+  return <CheckChip tick={GLYPH.check} on={on} change={set}>{label}</CheckChip>;
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
