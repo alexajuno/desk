@@ -9,6 +9,6 @@
                    border-top: 1px solid var(--border-1); background: var(--panel-fill); }
 
   /* No window bar (frame/StatusBar.tsx). */
-  :root { --status-bar-h: 0px; }
+  :root[data-palette] { --status-bar-h: 0px; }
 
 }

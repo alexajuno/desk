@@ -80,8 +80,15 @@ const settled = new Map(
   [...readFileSync(join(src, SETTLED), "utf8").matchAll(/^:root\[data-palette\]\s*\{([^}]*)\}/gm)]
     .flatMap((block) => [...block[1].matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()] as const)));
 const desks = declared(join(src, TOKENS));
+const tied = new Map(files(src).filter((file) => file.endsWith(".css"))
+  .flatMap((file) => [...readFileSync(file, "utf8").matchAll(/:root\s*\{([^}]*)\}/g)]
+    .flatMap((block) => [...block[1].matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], `${relative(src, file)} says ${m[2].trim()}`] as const))));
 const drifted: string[] = [];
 for (const [token, theirs] of declared(new URL(import.meta.resolve("luic/tokens.stylex")).pathname)) {
+  const loose = tied.get(token);
+  if (loose !== undefined && !loose.endsWith(` says ${theirs}`)) {
+    drifted.push(`${token}: ${loose} under a plain :root, which ties with luic's ${theirs}: put it under :root[data-palette]`);
+  }
   const ours = desks.get(token);
   if (ours !== undefined && ours !== theirs && settled.get(token) !== ours) {
     drifted.push(`${token}: ${TOKENS} says ${ours} and luic says ${theirs}: settle it in ${SETTLED} under :root[data-palette] with desk's value`);
