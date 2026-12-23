@@ -447,7 +447,7 @@ input[type=text]:focus { outline: none; border-color: var(--accent); }
 
 /* Buttons, Linear's, measured on linear.app on 2026-10-15 (getComputedStyle at rest and under the mouse, dark and
    light, on an issue page and the New issue panel): a pill, 12px at weight 500, a 0.5px border that stays
-   transparent, 28px high, 0 10px. ui/Button.tsx and ui/IconButton.tsx draw them, with their kinds and sizes. Like Linear,
+   transparent, 28px high, 0 10px. Like Linear,
    a button names its key in its tooltip (title), not on its face. Disabled is not measured: half opacity. */
 button:where(:not([data-ui])) { font: var(--weight-medium) var(--font-size-xs) var(--font); height: 28px; padding: 0 10px; border-radius: var(--radius-pill); border: 0.5px solid transparent;
          background: var(--btn); color: var(--text-2); cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
