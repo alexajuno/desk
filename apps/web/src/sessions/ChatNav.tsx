@@ -9,7 +9,7 @@ import * as stylex from "@stylexjs/stylex";
 import { cloneElement, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { VirtuosoHandle } from "react-virtuoso";
-import { FloatPill } from "../ui/FloatPill";
+import { FloatPill } from "luic";
 import { GLYPH } from "../ui/icons";
 import { media } from "../ui/media.stylex";
 import { MenuBox, MenuList, MenuRow } from "../ui/menu";

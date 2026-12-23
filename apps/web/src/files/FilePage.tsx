@@ -5,12 +5,12 @@ import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
+import { ToggleButton } from "luic";
 import { usePage } from "../api/page";
 import { Bar, BarLink, BarSep, Scroll } from "../ui/Page";
 import { issues } from "../store/issues";
 import { showFolded, unfoldTo } from "../ui/folds";
 import { sx } from "../ui/sx";
-import { ToggleButton } from "../ui/ToggleButton";
 import { color, type } from "../ui/tokens.stylex";
 
 type FileData = {

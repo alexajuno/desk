@@ -6,7 +6,7 @@ import * as stylex from "@stylexjs/stylex";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { useContext, useEffect, useRef, useState } from "react";
-import { Button, IconButton, Shimmer, WorkRing } from "luic";
+import { Button, CountPill, IconButton, Shimmer, WorkRing } from "luic";
 import { postJson, reason } from "../api/http";
 import { issues, type DiffComment, type DiffThread } from "../store/issues";
 import { GLYPH } from "../ui/icons";
@@ -15,7 +15,6 @@ import { live } from "./live";
 import { Answerer, answeringOf, type Answering } from "./answering";
 import { Words } from "./Words";
 import { Comment, CommentSettled, CommentWhen, CommentWho, commentText, ThreadCard, ThreadFoot as ThreadFootUi } from "../ui/Thread";
-import { CountPill } from "../ui/CountPill";
 import { LineButton } from "../ui/LineButton";
 import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
 

@@ -2,12 +2,11 @@ import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import {
-  BareButton, Button, Checkbox, CheckChip, IconButton, Mention, Segment, SettingCard, SettingInput, SettingPick, SettingRow, Shimmer, ViewDot, WorkDot, WorkRing,
+  BarButton, BareButton, BarPill, Button, Checkbox, CheckChip, CountPill, FloatPill, IconButton, Mention, Segment, SettingCard, SettingInput, SettingPick, SettingRow, Shimmer, ToggleButton, toolbar, ToolbarButton, ViewDot, WorkDot, WorkRing,
 } from "luic";
 import { PRIORITIES, STATES } from "../lib/desk";
 import { dayText } from "../lib/periods";
 import { look } from "../settings/choices";
-import { BarPill } from "../ui/BarPill";
 import { CodeBlock } from "../ui/CodeBlock";
 import { DueChip, FieldChip, LabelChip, LabelDot, Pill, type Hue } from "../ui/Chip";
 import { FoldToggle, foldHead } from "../ui/FoldToggle";
@@ -43,7 +42,6 @@ import { HeadTab } from "../ui/HeadTab";
 import { PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle } from "../ui/Picks";
 import { RoundButton } from "../ui/RoundButton";
 import { Thumb } from "../ui/Thumb";
-import { BarButton } from "../ui/BarButton";
 import { RunRow } from "../ui/RunRow";
 import { MenuBox, MenuFoot, MenuFootButton, type MenuItem, MenuItems, MenuList, menuFootKbd } from "../ui/menu";
 import { Toast } from "../ui/toast";
@@ -53,13 +51,9 @@ import {
   StateIcon, TICK, TRIANGLE, githubMark, jiraMark, prGlyph, slackMark,
 } from "../ui/icons";
 import { color, motion, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
-import { ToggleButton } from "../ui/ToggleButton";
-import { toolbar, ToolbarButton } from "../ui/Toolbar";
 import { TreeRow } from "../ui/TreeRow";
 import { ViewButton } from "../ui/ViewButton";
 import { CardRow } from "../ui/CardRow";
-import { CountPill } from "../ui/CountPill";
-import { FloatPill } from "../ui/FloatPill";
 import { FoldButton } from "../ui/FoldButton";
 import { LineButton } from "../ui/LineButton";
 import { RailMark } from "../ui/RailMark";
