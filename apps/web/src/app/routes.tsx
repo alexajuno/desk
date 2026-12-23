@@ -72,6 +72,7 @@ export const router = createBrowserRouter(
     { path: "/sessions/:id", element: <SessionPage /> },
     { path: "/keeper", element: <KeeperPage /> },
     { path: "/keeper/:id", element: <KeeperPage /> },
+    ...["/life", "/life/:id"].map((path) => ({ path, element: <Navigate to="/keeper" replace /> })),
     { path: "/extensions", element: <ExtensionsPage /> },
     { path: "/extensions/:id", element: <ExtensionsPage /> },
     { path: "/design", element: <DesignPage /> },
