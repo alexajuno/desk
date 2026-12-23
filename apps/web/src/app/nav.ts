@@ -16,6 +16,8 @@ export function Go({ to, children, ...rest }: { to: string; children?: ReactNode
   return ported(to) ? createElement(Link, { to, ...rest }, children) : createElement("a", { href: to, ...rest }, children);
 }
 
+export const AppLink = ({ href, ...rest }: { href: string } & AnchorHTMLAttributes<HTMLAnchorElement>) => createElement(Go, { to: href, ...rest });
+
 // Moves to one of desk's pages: inside the app when it lives here, else by loading the old page. main.tsx gives it
 // the router's navigate.
 let navigate: (to: string, opts?: { replace?: boolean }) => unknown = (to) => { location.href = to; };

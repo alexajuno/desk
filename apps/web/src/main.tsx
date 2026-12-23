@@ -1,7 +1,8 @@
+import { LinkAs } from "luic";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router/dom";
-import { setNavigate } from "./app/nav";
+import { AppLink, setNavigate } from "./app/nav";
 import { router } from "./app/routes";
 import { watchMesh } from "./frame/mesh";
 import { watchTheme } from "./frame/theme";
@@ -34,6 +35,8 @@ setNavigate((to, opts) => router.navigate(to, opts));
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <RouterProvider router={router} />
+    <LinkAs value={AppLink}>
+      <RouterProvider router={router} />
+    </LinkAs>
   </StrictMode>,
 );
