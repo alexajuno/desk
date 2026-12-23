@@ -108,6 +108,7 @@ async function stop() {
 process.on("SIGTERM", stop);
 process.on("SIGINT", stop);
 
+web.takeBuild();
 const host = process.env.HOST ?? "127.0.0.1";
 await app.listen(LISTEN_FD === null ? { port: PORT, host } : ({ fd: LISTEN_FD, host } as FastifyListenOptions));
 console.log(`desk on http://127.0.0.1:${PORT}`);

@@ -1,11 +1,20 @@
 // desk's app (apps/web: React, MobX), the page behind every one of desk's addresses (ported from desk/web.py).
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, existsSync, renameSync, rmSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import type { FastifyReply } from "fastify";
 import { REPO } from "./config.ts";
 import { HttpError } from "./pages.ts";
 
-const DIST = join(REPO, "apps", "web", "dist");
+const APP = join(REPO, "apps", "web"), DIST = join(APP, "dist");
+
+export function takeBuild(app = APP) {
+  const next = join(app, "dist-next"), dist = join(app, "dist"), last = join(app, "dist-last");
+  if (!existsSync(next)) return;
+  rmSync(last, { recursive: true, force: true });
+  if (existsSync(dist)) renameSync(dist, last);
+  renameSync(next, dist);
+  rmSync(last, { recursive: true, force: true });
+}
 
 // What Python's mimetypes, which Starlette's FileResponse asks, names each kind of file desk serves.
 const TYPES: Record<string, string> = {

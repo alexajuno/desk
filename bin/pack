@@ -7,7 +7,7 @@ out=out/package
 (cd apps/server && pnpm exec tsc --noEmit false --outDir ../../$out --rootDir ../.. --rewriteRelativeImportExtensions --allowImportingTsExtensions false --removeComments)
 rm -rf $out/extensions
 mkdir -p $out/apps/web $out/bin
-cp -r apps/web/dist $out/apps/web/dist
+cp -r apps/web/dist-next $out/apps/web/dist
 cp -r skills $out/skills
 cp bin/desk bin/move bin/compact bin/sudo bin/stack-composer $out/bin/
 cp README.md $out/
