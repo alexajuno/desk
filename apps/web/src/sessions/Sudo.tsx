@@ -4,8 +4,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEve
 import { typing } from "../lib/keys";
 import { ON_LAPTOP } from "../lib/markdown";
 import { media } from "../ui/media.stylex";
+import { GLYPH } from "../ui/icons";
 import { MenuFootButton } from "../ui/menu";
-import { TextField } from "luic";
+import { IconButton, TextField } from "luic";
 import { color, motion, part, shadow, size, space, type } from "../ui/tokens.stylex";
 import { elapsed, useTick } from "./Dock";
 import type { Ask, LiveSession } from "./live";
@@ -16,22 +17,38 @@ interface Sudo { command: string; why: string; folder: string; who: string; user
 export const SudoBlock = observer(function SudoBlock({ s, ask }: { s: LiveSession; ask: Ask }) {
   const { command, why, folder, who, ran } = ask.input as unknown as Sudo;
   const note = [who, why].filter(Boolean).join(": ");
+  const [folds, setFolds] = useState(localStorage.sudoFolded === "1");
+  const folded = folds && ran !== null;
+  const fold = () => {
+    if (folds) delete localStorage.sudoFolded;
+    else localStorage.sudoFolded = "1";
+    setFolds(!folds);
+  };
   return (
     <section aria-label="A command to run with sudo" {...stylex.props(t.block)}
       onClick={(e) => { if (getSelection()?.isCollapsed) e.currentTarget.querySelector("input")?.focus({ preventScroll: true }); }}>
-      <Pager follow={ran !== null}>
-        {note && <div># {note}</div>}
-        <div {...stylex.props(t.command)}><span {...stylex.props(t.dim)}>{folder} $ </span>sudo {command}</div>
-        {ran?.out && <div>{ran.out}</div>}
-      </Pager>
-      {ran ? <Status {...ran} /> : <Password s={s} ask={ask} />}
+      {!folded && (
+        <Pager follow={ran !== null}>
+          {note && <div># {note}</div>}
+          <div {...stylex.props(t.command)}><span {...stylex.props(t.dim)}>{folder} $ </span>sudo {command}</div>
+          {ran?.out && <div>{ran.out}</div>}
+        </Pager>
+      )}
+      {ran ? (
+        <div {...stylex.props(t.foot)}>
+          {folded && <span {...stylex.props(t.command, t.cut)}><span {...stylex.props(t.dim)}>$ </span>sudo {command}</span>}
+          <Status {...ran} />
+          <IconButton size="sm" type="button" label={folded ? "Expand" : "Collapse"} aria-expanded={!folded} icon={folded ? GLYPH.up : GLYPH.down}
+            xstyle={t.fold} onMouseDown={(e) => e.preventDefault()} onClick={fold} />
+        </div>
+      ) : <Password s={s} ask={ask} />}
     </section>
   );
 });
 
 function Status({ since, exit }: Ran) {
   useTick(exit === null);
-  return <div {...stylex.props(exit ? t.failed : t.dim)}>{exit === null ? `running ${elapsed(since)}` : `Exit code ${exit}`}</div>;
+  return <div {...stylex.props(t.status, exit ? t.failed : t.dim)}>{exit === null ? `running ${elapsed(since)}` : `Exit code ${exit}`}</div>;
 }
 
 function Pager({ follow, children }: { follow: boolean; children: ReactNode }) {
@@ -174,6 +191,10 @@ const t = stylex.create({
   unseen: { visibility: "hidden" },
   wrong: { color: color["--danger"] },
   failed: { color: color["--state-waiting"] },
+  status: { flex: "none" },
+  foot: { flex: "none", display: "flex", alignItems: "center", columnGap: "1ch" },
+  cut: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  fold: { marginLeft: "auto", marginBlock: -2 },
   form: { margin: 0 },
   line: { display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: "1ch" },
   typed: { flexGrow: 1, flexShrink: 1, flexBasis: 96, minWidth: 0 },
