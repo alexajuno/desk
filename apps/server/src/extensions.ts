@@ -19,6 +19,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import * as chatclients from "./chatclients.ts";
 import * as claudemcp from "./claudemcp.ts";
 import * as customeditors from "./customeditors.ts";
 import * as push from "./push.ts";
@@ -514,6 +515,9 @@ export function api(owner: string) {
         if (await (item ? inboxItems.put({ ...item, owner, page: id, agent: page.title }) : inboxItems.take(id))) sync.frameChanged();
       },
       quietUntil: (until: number | null) => push.quietUntil(until),
+    },
+    chats: {
+      registerChatClient: (agent: string, url: string) => new Disposable(chatclients.register(agent, url)),
     },
     commands: {
       registerCommand(id: string, run: (...args: unknown[]) => unknown) {

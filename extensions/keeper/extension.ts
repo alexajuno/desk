@@ -70,12 +70,22 @@ export async function activate(context: desk.ExtensionContext) {
     }
   }
 
+  let door: desk.Disposable | null = null;
+  const letIn = () => {
+    door?.dispose();
+    door = readOnly() ? null : desk.chats.registerChatClient("keeper", url());
+  };
+  letIn();
+  context.subscriptions.push({ dispose: () => door?.dispose() });
+
   if (context.globalState.get("seen")) show();
   void look();
   const timer = setInterval(look, EVERY);
   context.subscriptions.push({ dispose: () => clearInterval(timer) });
   context.subscriptions.push(desk.workspace.onDidChangeConfiguration((e) => {
-    if (e.affectsConfiguration("keeper")) void look();
+    if (!e.affectsConfiguration("keeper")) return;
+    letIn();
+    void look();
   }));
 }
 

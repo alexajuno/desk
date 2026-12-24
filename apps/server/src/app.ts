@@ -8,6 +8,7 @@ import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import * as agents from "./agents.ts";
 import * as api from "./api.ts";
+import * as chatclients from "./chatclients.ts";
 import * as chats from "./chats.ts";
 import * as customeditors from "./customeditors.ts";
 import { CONNECT, HOME, PORT, TEST } from "./config.ts";
@@ -31,6 +32,7 @@ import * as comments from "./comments.ts";
 import * as issuecomments from "./issuecomments.ts";
 import * as extensions from "./extensions.ts";
 import * as registry from "./registry.ts";
+import * as roster from "./roster.ts";
 import * as hosted from "./hosted.ts";
 import { HttpError } from "./pages.ts";
 import * as searchlog from "./searchlog.ts";
@@ -103,6 +105,11 @@ function fromPage(req: FastifyRequest): boolean {
 function fromDesk(req: FastifyRequest): boolean {
   const peer = (req.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
   return fromPage(req) && LOOPBACK.has(peer);
+}
+
+function fromClient(req: FastifyRequest, agent: string | null | undefined): boolean {
+  const peer = (req.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
+  return LOOPBACK.has(peer) && LOOPBACK.has(hostname(req.headers.host ?? "")) && chatclients.from(agent, req.headers.origin);
 }
 
 function fromThisLaptop(req: FastifyRequest): boolean {
@@ -686,7 +693,7 @@ export async function create(): Promise<FastifyInstance> {
   // New session: a new chat, opened in the panel, whose session starts with its first message.
   app.post("/sessions/new", async () => ({ id: (await chats.newChat()).session }));
 
-  // --- the session panel (live.ts): its socket, and what it sends. Only desk's own page may write into a session.
+  // --- the session panel (live.ts): its socket, and what it sends.
   const sessionOf = (req: Req) => {
     if (!live.SESSION_ID.test(req.params.id)) throw new HttpError(404, "No such session.");
     return req.params.id;
@@ -697,7 +704,8 @@ export async function create(): Promise<FastifyInstance> {
   app.get("/api/live/:id", {
     websocket: true,
     preValidation: async (req, reply) => {
-      if (!fromDesk(req) || !live.SESSION_ID.test((req.params as { id: string }).id)) await reply.code(403).send();
+      const { id } = req.params as { id: string };
+      if (!live.SESSION_ID.test(id) || !(fromDesk(req) || fromClient(req, chats.agentChatOf(id)?.agent))) await reply.code(403).send();
     },
   }, (socket, req) => void live.connect(socket, (req.params as { id: string }).id));
   app.post("/api/live/:id/send", async (req: Req) => {
@@ -733,13 +741,27 @@ export async function create(): Promise<FastifyInstance> {
     }
   });
   app.post("/api/live/:id/interrupt", async (req: Req) => {
-    mustBePage(req);
+    if (!fromClient(req, chats.agentChatOf(req.params.id)?.agent)) mustBePage(req);
     try {
       await live.interrupt(sessionOf(req));
     } catch (error) {
       throw new HttpError(409, (error as Error).message);
     }
     return { ok: true };
+  });
+  app.post("/api/agents/:id/chat", async (req: Req) => {
+    const agent = roster.find(req.params.id);
+    if (!agent || !fromClient(req, agent.name)) throw new HttpError(403, "Only the program that keeps this agent's chats writes in one.");
+    const { text, session } = (req.body ?? {}) as { text?: unknown; session?: unknown };
+    if (typeof text !== "string" || !text.trim()) throw new HttpError(422, "Nothing to send.");
+    const chat = typeof session === "string" ? chats.agentChatOf(session) : null;
+    try {
+      if (chat?.agent !== agent.name || chat.deleted) return { session: (await chats.agentChat(agent, text)).session };
+      await live.send(chat.session, { text });
+      return { session: chat.session };
+    } catch (error) {
+      throw new HttpError(409, (error as Error).message);
+    }
   });
   // A new chat's folder, picked in its composer before its first message: its session starts there. Gives the chat's
   // head and chips what they show now.
