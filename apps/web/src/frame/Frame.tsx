@@ -21,6 +21,7 @@ import { ui } from "../store/ui";
 import { unfoldTo, toggleSection } from "../ui/folds";
 import { MenuHost, menuOpen } from "../ui/menu";
 import { datePicker } from "../ui/datepicker";
+import { GLYPH } from "../ui/icons";
 import { ToastHost, toast } from "luic";
 import { VoiceHost } from "../sessions/VoiceHost";
 import { closeViewer, openNearest, openPicture, stepViewer, viewerOpen } from "../ui/viewer";
@@ -33,13 +34,13 @@ import { showChat, tabKey, toggleTab } from "../sessions/Half";
 import { Catcher } from "../search/catcher";
 import { openSearch, search, SearchHost } from "../search/SearchBox";
 import { deleteReadKey, deleteRow, markAllKey, toggleRead } from "../inbox/actions";
+import { ChordHost, chordNow, endChord, startChord } from "./Chord";
 import { Corner } from "./Corner";
 import { Decor } from "./Decor";
 import { StatusBar } from "./StatusBar";
 import { CreatorHost } from "./Creator";
 import { KeysPanel } from "./KeysPanel";
-import { noteVisit, openIssue } from "./open";
-import { openSessions } from "./sessionList";
+import { noteVisit } from "./open";
 import { chatKey } from "../lists/ChatsPage";
 import { Sidebar } from "./Sidebar";
 import { Tabs } from "./Tabs";
@@ -117,9 +118,15 @@ function moveFocus(step: number) {
   next.scrollIntoView({ block: "nearest" });
 }
 
-let gPressed = 0, oPressed = 0;
+const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta"]);
 
 function onKeyDown(e: KeyboardEvent) {
+  const chord = chordNow();
+  if (chord) {
+    if (e.repeat || MODIFIERS.has(e.key)) return;
+    endChord();
+    if (e.key === "Escape") return;
+  }
   if (e.key === "Escape" && viewerOpen()) { closeViewer(); return; }
   // ← and →, or vim's h and l, walk the viewer's pictures.
   const by = ({ ArrowLeft: -1, ArrowRight: 1, h: -1, l: 1, k: -1, j: 1 } as Record<string, number>)[e.key];
@@ -172,25 +179,18 @@ function onKeyDown(e: KeyboardEvent) {
 
   // Vim's Shift G: the chat to its end, as Ctrl End; G alone starts G then a key.
   const end = key === "g" && e.shiftKey && chatView();
-  if (end) { gPressed = 0; jump(end, end.scrollHeight); return; }
-  if (gPressed && Date.now() - gPressed < 1500) {
-    gPressed = 0;
-    // Vim's G G: the chat to its start.
-    if (key === "g") { const view = chatView(); if (view) jump(view, 0); return; }
-    // Linear's G E for Issues, G I for the Inbox, and G C for Chats; G X for Extensions, VS Code's X there.
-    if (key === "s") { openSessions(document.querySelector<HTMLElement>(".sessions-open")); e.preventDefault(); return; }
-    const to = { e: "/issues", i: "/inbox", c: "/chats", x: "/extensions" }[key];
-    if (to) go(to);
+  if (end) { jump(end, end.scrollHeight); return; }
+  if (chord) {
+    const step = chord.steps.find((s) => s.key === key.toUpperCase());
+    if (step) { step.run(); e.preventDefault(); }
     return;
   }
-  if (key === "g") { gPressed = Date.now(); return; }
-  // Linear's O then I: an issue, from its command menu.
-  if (oPressed && Date.now() - oPressed < 1500) {
-    oPressed = 0;
-    if (key === "i") { openIssue(); e.preventDefault(); }
+  if (key === "g") {
+    const chat = chatView();
+    startChord("G", chat ? [{ key: "G", label: "Start of the chat", icon: GLYPH.up, run: () => jump(chat, 0) }] : []);
     return;
   }
-  if (key === "o" && !e.shiftKey) { oPressed = Date.now(); return; }
+  if (key === "o" && !e.shiftKey) { startChord("O"); return; }
   if (chatKey(e)) { e.preventDefault(); return; }
   // 1 to 3: the tabs of an issue's chat, as Linear's project page has them.
   if (/^[1-3]$/.test(e.key) && tabKey(Number(e.key))) { e.preventDefault(); return; }
@@ -303,7 +303,7 @@ function onKeyDown(e: KeyboardEvent) {
 
 // A held J, K, ↑ or ↓ glides the chat until let go, or until the window loses the keys, whose keyup it would not hear.
 const onKeyUp = (e: KeyboardEvent) => letGo(e.key.toLowerCase());
-const onBlur = () => letGo();
+const onBlur = () => { letGo(); endChord(); };
 
 function onClick(e: MouseEvent) {
   const t = e.target as Element;
@@ -367,6 +367,7 @@ export const Frame = observer(function Frame() {
       <StatusBar />
       <Tabs />
       <KeysPanel />
+      <ChordHost />
       <SelectionBar />
       <CreatorHost />
       <SearchHost />
