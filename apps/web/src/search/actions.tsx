@@ -78,7 +78,7 @@ function chatSubjectActions(session: string): Action[] {
   if (!c) return [];
   const { pin, rename, remove: drop } = chatActions(c, pinned);
   return [
-    { id: "pin", icon: GLYPH.pin, label: pinned ? "Unpin chat" : "Pin chat", hint: "P", run: pin },
+    { id: "pin", icon: GLYPH.pin, label: pinned ? "Unpin chat" : "Pin chat", hint: "⇧ P", run: pin },
     { id: "rename", icon: GLYPH.pencil, label: c.issue ? "Rename issue…" : "Rename chat…", hint: "R", run: () => rename(inBox(GLYPH.pencil)) },
     ...(drop ? [{ id: "delete", icon: GLYPH.trash, label: "Delete chat", also: "remove trash", hint: "Del", run: drop }] : []),
   ];

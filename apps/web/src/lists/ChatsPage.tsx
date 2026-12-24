@@ -11,14 +11,15 @@ import { deskPath, go } from "../app/nav";
 import { Bar, BarTitle, Page, Scroll } from "../ui/Page";
 import { CLOSED, type State } from "../lib/desk";
 import { keyOf } from "../lib/keys";
-import { newSession } from "../sessions/Dock";
+import { newSession, openSession } from "../sessions/Dock";
 import { deleteChat, pinChat, renameChat } from "../sessions/live";
 import { frame, type ChatRow } from "../store/frame";
 import { issues } from "../store/issues";
 import { DueChip } from "../ui/Chip";
 import { fieldMenu } from "../issues/menus";
 import { setField } from "../issues/actions";
-import { GLYPH, PrioIcon, Ring, StateIcon } from "../ui/icons";
+import { datePicker } from "../ui/datepicker";
+import { fieldIcon, GLYPH, PrioIcon, Ring, StateIcon } from "../ui/icons";
 import { openMenu, toggled, type MenuOptions } from "../ui/menu";
 import { toast } from "luic";
 import { ui } from "../store/ui";
@@ -41,7 +42,14 @@ type At = Pick<MenuOptions, "anchor" | "x" | "y" | "center" | "icon">;
 export function chatActions(c: ChatRow, pinned: boolean) {
   const isChat = [...issues.chats.values()].some((chat) => !chat.lead && chat.session === c.session);
   const working = c.issue && AT_WORK.has(issues.bySlug.get(c.issue.slug)?.state ?? c.issue.state);
+  const slug = c.issue?.slug, issue = slug ? issues.bySlug.get(slug) : undefined;
+  const values = { state: issue?.state ?? c.issue?.state ?? "backlog", priority: issue?.priority ?? "none" };
   return {
+    values,
+    change: slug ? (field: "state" | "priority", at: At) => fieldMenu(slug, field, values[field], at) : null,
+    due: slug ? (anchor: Element) => datePicker({
+      anchor, title: "Due date", current: issue?.due ?? null, kinds: ["day"], time: true, set: (t) => setField(slug, "due", t ?? ""),
+    }) : null,
     pin: () => void pinChat(c.session, !pinned),
     rename: (at: At) => openMenu({
       ...at, filter: "input", className: "folders", query: c.issue ? issues.bySlug.get(c.issue.slug)?.title ?? c.title : c.title,
@@ -61,26 +69,38 @@ export function chatActions(c: ChatRow, pinned: boolean) {
 }
 
 function chatMenu(c: ChatRow, pinned: boolean, at: At) {
-  const { pin, rename, remove } = chatActions(c, pinned);
+  const { values, change, pin, rename, remove } = chatActions(c, pinned);
   openMenu({ ...at, className: "actions", items: () => [
-    { icon: GLYPH.pin, label: pinned ? "Unpin" : "Pin", hint: "P", key: "p", run: pin },
-    { icon: GLYPH.pencil, label: "Rename…", hint: "R", key: "r", more: true, run: () => rename(at) },
+    ...(change ? [
+      { group: 0, icon: fieldIcon("state", values.state), label: "Status", hint: "S", key: "s", more: true, run: () => change("state", at) },
+      { group: 0, icon: fieldIcon("priority", values.priority), label: "Priority", hint: "P", key: "p", more: true, run: () => change("priority", at) },
+    ] : []),
+    { group: 1, icon: GLYPH.chat, label: "Open chat", hint: "I", key: "i", run: () => openSession(c.session, c.issue?.slug) },
+    { group: 1, icon: GLYPH.pin, label: pinned ? "Unpin" : "Pin", run: pin },
+    { group: 1, icon: GLYPH.pencil, label: "Rename…", hint: "R", key: "r", more: true, run: () => rename(at) },
     ...(remove ? [{ group: 2, icon: GLYPH.trash, label: "Delete", hint: "Del", run: remove }] : []),
   ] });
 }
 
-// The keys of the chat in focus, from J and K or the mouse, as Linear's keys act on the row in focus: P pins or unpins
-// it, R renames it, Delete deletes it ("del key", the user, 25 Oct), as do Backspace, as on an Inbox row, and Linear's
+// The keys of the chat in focus, from J and K or the mouse, as Linear's keys act on the row in focus:
+// R renames it, Delete deletes it ("del key", the user, 25 Oct), as do Backspace, as on an Inbox row, and Linear's
 // Ctrl Delete. A key the chat has no action for says why, rather than falling through to the page.
 export function chatKey(e: KeyboardEvent): boolean {
   const row = document.querySelector<HTMLElement>(".item.focus[data-chat]"), d = frame.data;
   const c = row && d && (d.pinned.find((p) => p.session === row.dataset.chat) ?? d.chats.find((p) => p.session === row.dataset.chat));
-  if (!c || e.altKey || e.shiftKey) return false;
-  const k = keyOf(e), ctrl = e.ctrlKey || e.metaKey;
-  const { pin, rename, remove, why } = chatActions(c, d!.pinned.includes(c));
-  if (!ctrl && k.toLowerCase() === "p") pin();
-  else if (!ctrl && k.toLowerCase() === "r") rename({ anchor: row!.querySelector(".title") ?? row });
-  else if (k === "Delete" || k === "Backspace") {
+  if (!c || e.altKey) return false;
+  const key = `${e.ctrlKey || e.metaKey ? "ctrl " : ""}${e.shiftKey ? "shift " : ""}${keyOf(e).toLowerCase()}`;
+  const { change, due, pin, rename, remove, why } = chatActions(c, d!.pinned.includes(c));
+  if (key === "s" || key === "p" || key === "shift d") {
+    const field = key === "s" ? "state" : "priority";
+    if (!change || !due) toast("Only a chat with an issue has a status, priority and due date.");
+    else if (key === "shift d") due(row!.querySelector(".icon") ?? row!);
+    else change(field, { anchor: row!.querySelector(`.icon[data-field=${field}]`) ?? row });
+  }
+  else if (key === "i") openSession(c.session, c.issue?.slug);
+  else if (key === "shift p") pin();
+  else if (key === "r") rename({ anchor: row!.querySelector(".title") ?? row });
+  else if (/^(ctrl )?(delete|backspace)$/.test(key)) {
     if (remove) void remove();
     else toast(why);
   }
@@ -107,10 +127,10 @@ const ChatItem = observer(function ChatItem({ c, pinned }: { c: ChatRow; pinned:
         data-chat={c.session} data-key={c.session} onMouseMove={() => { if (ui.focused !== c.session) ui.focus(c.session, true); }}
         onContextMenu={(e) => { e.preventDefault(); ui.focus(c.session); chatMenu(c, pinned, { x: e.clientX, y: e.clientY }); }}>
         {c.issue
-          ? <RowIcon title="Change priority" onClick={icon("priority", i?.priority ?? "none")}><PrioIcon level={i?.priority ?? "none"} /></RowIcon>
+          ? <RowIcon field="priority" title="Change priority  P" onClick={icon("priority", i?.priority ?? "none")}><PrioIcon level={i?.priority ?? "none"} /></RowIcon>
           : <RowIcon blank />}
         {state
-          ? <RowIcon title="Change status" onClick={icon("state", state)}><StateIcon state={state} /></RowIcon>
+          ? <RowIcon field="state" title="Change status  S" onClick={icon("state", state)}><StateIcon state={state} /></RowIcon>
           : <RowIcon blank><Ring /></RowIcon>}
         <RowTitle xstyle={c2.title}>{c.title}</RowTitle>
         {c.agent && <span {...stylex.props(c2.agent)}>{c.agent}</span>}

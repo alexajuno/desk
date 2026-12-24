@@ -191,7 +191,6 @@ function onKeyDown(e: KeyboardEvent) {
     return;
   }
   if (key === "o" && !e.shiftKey) { oPressed = Date.now(); return; }
-  // P, R and Delete on the chat in focus, on Chats, pin, rename and delete it.
   if (chatKey(e)) { e.preventDefault(); return; }
   // 1 to 3: the tabs of an issue's chat, as Linear's project page has them.
   if (/^[1-3]$/.test(e.key) && tabKey(Number(e.key))) { e.preventDefault(); return; }
