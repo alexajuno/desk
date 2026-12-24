@@ -60,7 +60,7 @@ function track(s: Streamed, e: Record<string, any>, tell: Tell) {
   const before = JSON.stringify(tasksOf(s));
   if (e.subtype === "task_started" && !e.ambient && !e.parent_task_id && !e.owned_by_subagent && (e.is_backgrounded || e.task_type !== "local_bash")) {
     s.tasks.set(e.task_id, { id: e.task_id, tool: e.tool_use_id, kind: e.task_type ?? "", description: e.description, agent: e.subagent_type,
-      background: Boolean(e.is_backgrounded), since: Date.now() });
+      background: e.is_backgrounded ?? s.tasks.get(e.task_id)?.background ?? false, since: Date.now() });
   } else if (e.subtype === "task_progress") {
     const t = s.tasks.get(e.task_id);
     if (t) Object.assign(t, { doing: e.description, steps: e.usage?.tool_uses });
