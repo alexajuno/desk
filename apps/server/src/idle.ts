@@ -7,7 +7,7 @@ import * as turns from "./turns.ts";
 const EVERY = 60_000;
 export const WARM = 55 * 60;
 export const COOLING = 58 * 60;
-export const KEPT_OVER = 40_000;
+export const KEPT_OVER = 60_000;
 
 const rested = new Map<string, number>();
 
