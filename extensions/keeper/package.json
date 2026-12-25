@@ -1,7 +1,7 @@
 {
   "name": "keeper",
   "displayName": "Keeper",
-  "description": "Your hours and money: where the week went, what is left to spend, and one pick when a decision is due",
+  "description": "Where your week and your money went, and one pick when a decision is due",
   "version": "3.0.0",
   "type": "module",
   "icon": "icon.svg",

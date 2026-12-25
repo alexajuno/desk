@@ -38,8 +38,6 @@ RestartSec=1
 [Install]
 WantedBy=default.target
 EOF
-  systemctl --user daemon-reload
-  systemctl --user enable --now desk
   for skill in "$root"/skills/*/; do
     name=$(basename "$skill")
     if [ -e "$skills/$name" ] && [ "$(realpath "$skills/$name")" != "$(realpath "$skill")" ]; then
@@ -56,6 +54,8 @@ EOF
       ln -sfn "$agent" "$agents/$name"
     fi
   done
+  systemctl --user daemon-reload
+  systemctl --user enable --now desk
   if grep -qi microsoft /proc/sys/kernel/osrelease; then windows; fi
   echo "desk runs on http://127.0.0.1:8790"
 }

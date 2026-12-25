@@ -28,6 +28,10 @@ interface Settings {
   stash_back_on_send: boolean;
   command_details: boolean;
   voice_auto_send: boolean;
+  harness_move: boolean;
+  harness_compact_steps: boolean;
+  harness_compact_quiet: boolean;
+  harness_sudo: boolean;
 }
 
 const PAGES: { group: string; pages: { slug: string; title: string; icon: ReactElement<{ className?: string }> }[] }[] = [
@@ -141,7 +145,7 @@ export function TextField({ id, value, save, clean = (typed) => typed, placehold
 }
 
 // The settings, as the server has them, and a change that shows at once and goes back if the server refuses it.
-function useSettings(): [Settings | null, (changes: Partial<Settings>) => Promise<void>] {
+export function useSettings(): [Settings | null, (changes: Partial<Settings>) => Promise<void>] {
   const { data } = usePage<Settings>("/api/settings");
   const [shown, setShown] = useState<Settings | null>(null);
   useEffect(() => { if (data) setShown(data); }, [data]);

@@ -1,7 +1,7 @@
 {
   "name": "drawio",
   "displayName": "draw.io",
-  "description": "Draws diagrams live in draw.io, through its MCP",
+  "description": "Claude draws with you, live in draw.io",
   "version": "1.0.0",
   "type": "module",
   "icon": "icon.svg",

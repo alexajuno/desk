@@ -36,7 +36,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { query, type Query, type SDKMessage, type SDKResultMessage, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import { query, type HookInput, type HookJSONOutput, type Query, type SDKMessage, type SDKResultMessage, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import Fastify from "fastify";
 import websocket from "@fastify/websocket";
 import { WebSocket } from "ws";
@@ -164,6 +164,17 @@ function queue(s: Session, message: SDKUserMessage | null, compact = false) {
   tell(s);
 }
 
+async function stepDone(id: string, input: HookInput): Promise<HookJSONOutput> {
+  if (!DESK || input.hook_event_name !== "PostToolUse" || input.agent_id || (input.tool_input as { status?: string }).status !== "completed") return {};
+  try {
+    const res = await fetch(`${DESK}/api/sessions/${id}/step`, { signal: AbortSignal.timeout(5_000) });
+    const { note } = (res.ok ? await res.json() : {}) as { note?: string | null };
+    return note ? { hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: note } } : {};
+  } catch {
+    return {};
+  }
+}
+
 type Waiting = Pick<Session, "inbox" | "held" | "compacting" | "working" | "since">;
 
 function start(o: StartOptions, waiting: Waiting = { inbox: [], held: [], compacting: false, working: false, since: Date.now() }): Session {
@@ -189,6 +200,7 @@ function start(o: StartOptions, waiting: Waiting = { inbox: [], held: [], compac
       ...(o.settings ? { settings: o.settings } : {}),
       ...(startingMode() ? { permissionMode: startingMode() } : {}),
       ...(o.env ? { env: { ...process.env, ...o.env } } : {}),
+      hooks: { PostToolUse: [{ matcher: "TaskUpdate", hooks: [(input) => stepDone(id, input)] }] },
       includePartialMessages: true,
       pathToClaudeCodeExecutable: CLAUDE,
     },

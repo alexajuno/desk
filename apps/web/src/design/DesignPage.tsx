@@ -247,7 +247,7 @@ export const DesignPage = observer(function DesignPage() {
           </Section>
           <Section title="TextField">
             <div {...stylex.props(s.row)}>
-              <Asset name="empty"><TextField placeholder="Search extensions and MCP servers" aria-label="Empty field" /></Asset>
+              <Asset name="empty"><TextField placeholder="Search issues" aria-label="Empty field" /></Asset>
               <Asset name="filled"><TextField defaultValue="drawio" aria-label="Filled field" /></Asset>
               <Asset name="password"><TextField password defaultValue="made up" aria-label="Password field" /></Asset>
               <Asset name="terminal"><TextField terminal placeholder="▯" aria-label="Terminal field" /></Asset>

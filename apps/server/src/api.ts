@@ -38,6 +38,7 @@ import * as agents from "./agents.ts";
 import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
 import * as comments from "./comments.ts";
+import * as harness from "./harness.ts";
 import * as held from "./held.ts";
 import * as hosted from "./hosted.ts";
 import * as issuelinks from "./issuelinks.ts";
@@ -357,6 +358,7 @@ export function routes(app: FastifyInstance) {
   // says). The note waits in the host while the turn ends, then starts the session in the folder, with no message of the
   // user's.
   app.post("/api/sessions/:slug/move", async (req: Req) => {
+    harness.mustBeOn("harness_move");
     const id = req.params.slug, typed = str(((req.body ?? {}) as Record<string, unknown>).folder).trim();
     const folder = resolve(expand(typed));
     if (!typed || !isDir(folder)) throw new HttpError(422, `No folder ${typed}. Find one with GET /api/folders?q=<name>.`);
@@ -382,7 +384,10 @@ export function routes(app: FastifyInstance) {
     return { says: "desk compacts this chat once this turn ends, then resumes it. End the turn now." };
   });
 
+  app.get("/api/sessions/:slug/step", async (req: Req) => ({ note: await harness.afterStep(req.params.slug) }));
+
   app.post("/api/sessions/:slug/sudo", async (req: Req, reply) => {
+    harness.mustBeOn("harness_sudo");
     const body = (req.body ?? {}) as Record<string, unknown>, name = str(body.name), folder = str(body.folder), argv = body.argv;
     const chat = chats.agentChatOf(req.params.slug);
     if (!chat) throw new HttpError(404, "desk runs no such session.");

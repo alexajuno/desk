@@ -33,6 +33,10 @@ export interface Settings {
   stash_back_on_send: boolean;
   command_details: boolean;
   voice_auto_send: boolean;
+  harness_move: boolean;
+  harness_compact_steps: boolean;
+  harness_compact_quiet: boolean;
+  harness_sudo: boolean;
 }
 
 // Sub-issue auto-close is on from the start, as the user asked for it (17 Oct); Parent auto-close is off, Linear's default.
@@ -44,6 +48,7 @@ export interface Settings {
 export const DEFAULTS: Settings = {
   sub_issue_auto_close: true, parent_auto_close: false,
   stash_back_on_send: true, command_details: true, voice_auto_send: true,
+  harness_move: true, harness_compact_steps: true, harness_compact_quiet: true, harness_sudo: true,
 };
 
 // Why the value is no good for the setting, or "" when it is.
@@ -58,6 +63,8 @@ const FILE_NAMES: Record<keyof Settings, string> = {
   command_details: "chat.commandDetails",
   stash_back_on_send: "composer.stashBackOnSend", sub_issue_auto_close: "issues.subIssueAutoClose",
   parent_auto_close: "issues.parentAutoClose", voice_auto_send: "voice.autoSend",
+  harness_move: "harness.move", harness_compact_steps: "harness.compactBetweenSteps",
+  harness_compact_quiet: "harness.compactWhenQuiet", harness_sudo: "harness.rootCommands",
 };
 
 // The user's file, as VS Code's sits in ~/.config/Code/User; a test desk keeps its own in its copy of the data, which

@@ -140,6 +140,8 @@ export const GLYPH = {
   pin: glyph(<path d="M9.75 2.25l4 4-1.6.55-2.65 2.65.45 3.05-1.1 1.1L2.4 7.15l1.1-1.1 3.05.45L9.2 3.85zM5.35 10.65 2.25 13.75" />),
   flag: glyph(<path d="M4 14.25V2.25h8L10 5.5l2 3.25H4" />),
   tag: glyph(<><path d="M2.5 3.5a1 1 0 0 1 1-1h4.1c.27 0 .52.1.7.3l5 5a1 1 0 0 1 0 1.4l-4.1 4.1a1 1 0 0 1-1.4 0l-5-5a1 1 0 0 1-.3-.7z" /><path d="M5.5 5.5h.01" strokeWidth="1.8" /></>),
+  compact: glyph(<path d="M2.5 8h11M8 1.75v3.5M6 3.5l2 2 2-2M8 14.25v-3.5M6 12.5l2-2 2 2" />),
+  shell: glyph(<path d="M3 4.5 6.5 8 3 11.5M8.5 11.5H13" />),
   clock: glyph(<><circle cx="8" cy="8" r="5.75" /><path d="M8 5v3.25l2 1.25" /></>),
   circle: glyph(<circle cx="8" cy="8" r="5.75" />), // an issue, before Open issue…'s box
   // A chat message's Copy, and the tick it shows once copied, drawn as claude.ai's (1 Nov).
