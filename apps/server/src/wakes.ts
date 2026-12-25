@@ -5,7 +5,7 @@
 // context, then we file the issue", step 1.5.
 //
 //   1. The door writes a message of a followed thread for its chat, unjudged (notices.ts, add).
-//   2. Each minute, desk gives each chat the new messages of one of its threads, as one message in a <desk-thread wake>
+//   2. desk gives each chat the new messages of one of its threads, as one message in a <desk-thread wake>
 //      block, which the chat draws as the card of what came (transcript.ts). A chat at work, or asking the user
 //      something, is left until its turn ends; what comes meanwhile joins the wake.
 //   3. The chat may end that turn on POST /api/wakes/<id> with its verdict, as the desk skill's threads.md says; a turn
@@ -61,7 +61,8 @@ export interface Wake {
   gateMs: number | null;
 }
 
-const EVERY = 60_000; // the firewall's own beat: what came in a minute is one wake
+const EVERY = 60_000;
+const GATHER = 5_000;
 const LAST = 30; // messages a wake carries at most, as after a weekend's read-back; the chat reads the rest itself
 const STALL = 15 * 60; // seconds an open wake waits for a turn that never came, as when its host went, before it counts as later
 
@@ -209,7 +210,7 @@ async function round() {
     if (gone.length) await sort(gone);
     // An unsubscribed thread's wait, unwoken, until the user subscribes again (chats.ts, setSubscribed)
     const kept = mine.filter((n) => follows.has(n.thread) && !chat?.unsubscribed?.includes(n.thread));
-    if (!chat || !kept.length || turns.working(chat.session) || asks.has(chat.session)) continue;
+    if (!chat || !kept.length || turns.working(chat.session) || asks.has(chat.session) || agents.rewinding.has(chat.session)) continue;
     const open = latest.get(chat.session);
     if (open && !open.verdict && !open.error) continue; // its turn has yet to start
     const due = [...by(kept, (n) => n.thread).values()].find((list) => ready(list));
@@ -282,33 +283,43 @@ export async function report(days: number) {
 }
 
 let timer: ReturnType<typeof setInterval> | null = null;
-let busy = false;
+let gathering: ReturnType<typeof setTimeout> | null = null;
+let busy = false, again = false;
 
-export async function start() {
+async function look() {
+  again = true;
+  if (busy) return;
+  busy = true;
+  while (again) {
+    again = false;
+    await round().catch((e) => console.error(`wakes: ${(e as Error).message}`));
+  }
+  busy = false;
+}
+
+export async function start(gather = GATHER) {
   const r = await sql().query<Record<string, unknown>>(
     "select * from (select *, row_number() over (partition by session order by at desc) as n from wakes) t where n = 1 order by session");
   for (const row of r.rows) latest.set(String(row.session), asWake(row));
   notices.routeWith(async (thread) => chats.follower(thread)?.id ?? null);
   gate.keepSpare(chats.attached().size > 0); // warm by the first round's wake
-  const tick = async () => {
-    if (busy) return;
-    busy = true;
-    try {
-      await round();
-    } catch (e) {
-      console.error(`wakes: ${(e as Error).message}`);
-    } finally {
-      busy = false;
-    }
+  const soon = () => {
+    gathering ??= setTimeout(() => {
+      gathering = null;
+      void look();
+    }, gather);
   };
-  timer = setInterval(tick, EVERY);
+  notices.onWaiting(soon);
+  soon();
+  timer = setInterval(() => void look(), EVERY);
   // A turn that ended on a wake with no call counts as later at once, not a minute on
   turns.onChange((_sessions, ended) => {
-    if (ended.some((s) => latest.has(s))) void close().catch((e) => console.error(`wakes: ${e.message}`));
+    if (ended.length) void look();
   });
 }
 
 export function stop() {
   if (timer) clearInterval(timer);
+  if (gathering) clearTimeout(gathering);
   gate.stop();
 }

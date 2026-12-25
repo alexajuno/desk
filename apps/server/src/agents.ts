@@ -215,6 +215,8 @@ export async function compact(session: string): Promise<boolean> {
   return true;
 }
 
+export const rewinding = new Set<string>();
+
 // Take a session back to the entry `at` of its transcript and give it the message from there, as an edit of an earlier
 // message does: its process ends, whatever turn it runs, and starts again. cut is called between the two, once the old
 // process has written all it will.
@@ -223,18 +225,23 @@ export async function resumeFrom(session: string, at: string, message: hosted.Co
   if (agy.isAgyModel(models.pickOf(session).model) || transcript.isAgy(session)) {
     throw new Error("Editing an earlier message is not supported in agy sessions.");
   }
-  const held = await hosted.holds(session);
-  if (held) {
-    if (held.working) await hosted.interrupt(session);
-    if ((await hosted.holds(session))?.tasks) throw new Error("It still runs something in the background, which an edit would end.");
-    await hosted.close(session);
-  } else {
-    const row = await liveRow(session, true);
-    if (row.kind === "interactive" && row.pid) throw new Error("This session is open in a terminal. Close it there, then try again.");
+  rewinding.add(session);
+  try {
+    const held = await hosted.holds(session);
+    if (held) {
+      if (held.working) await hosted.interrupt(session);
+      if ((await hosted.holds(session))?.tasks) throw new Error("It still runs something in the background, which an edit would end.");
+      await hosted.close(session);
+    } else {
+      const row = await liveRow(session, true);
+      if (row.kind === "interactive" && row.pid) throw new Error("This session is open in a terminal. Close it there, then try again.");
+    }
+    const options = await resumeOptions(session);
+    cut();
+    await hosted.start({ ...options, resumeAt: at, message, uuid });
+  } finally {
+    rewinding.delete(session);
   }
-  const options = await resumeOptions(session);
-  cut();
-  await hosted.start({ ...options, resumeAt: at, message, uuid });
 }
 
 // How the host brings a session back: in the folder it runs in, and a desk agent chat with its own prompt and flags.

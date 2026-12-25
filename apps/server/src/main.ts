@@ -27,6 +27,7 @@ import * as pages from "./pages.ts";
 import * as sessions from "./sessions.ts";
 import * as settings from "./settings.ts";
 import * as sync from "./sync.ts";
+import * as journal from "./journal.ts";
 import * as sudo from "./sudo.ts";
 import * as teammates from "./teammates.ts";
 import * as turns from "./turns.ts";
@@ -53,8 +54,9 @@ teammates.start();
 chats.watchTitles();
 changes.start();
 opened.start();
-await wakes.start(); // a followed thread's new messages wake its chat, each minute, on a test desk's made-up ones too
+await wakes.start(); // a followed thread's new messages wake its chat, on a test desk's made-up ones too
 if (!TEST) idle.start();
+if (!TEST) void journal.start().catch((error) => console.error("desk: following sudo in the journal", error));
 silence.start();
 await githubstream.start();
 // Once a host's code lands, a host of it starts beside the older one, at once, so that no new chat waits for its start
@@ -89,6 +91,7 @@ async function stop() {
   // Sockets stay open as long as a tab does: close them, and the pages reconnect to the desk that comes next.
   sync.closeAll();
   sudo.letGo();
+  journal.stop();
   turns.stop();
   githubstream.stop();
   wakes.stop();

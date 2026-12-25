@@ -10,6 +10,7 @@ import * as agents from "./agents.ts";
 import * as api from "./api.ts";
 import * as apps from "./apps.ts";
 import * as chats from "./chats.ts";
+import * as conversation from "./conversation.ts";
 import * as customeditors from "./customeditors.ts";
 import { CONNECT, HOME, PORT, TEST } from "./config.ts";
 import * as fields from "./fields.ts";
@@ -266,7 +267,11 @@ export async function create(): Promise<FastifyInstance> {
   });
   app.addHook("onRequest", (req, _reply, done) =>
     activity.within(req.url.startsWith("/api/host") ? "desk" : fromPage(req) || !req.url.startsWith("/api/") ? "you" : "claude", done));
-  await app.register(websocket);
+  app.addHook("onRequest", (req, _reply, done) => {
+    if (LOOPBACK.has(hostname(req.headers.host ?? ""))) delete req.raw.headers["sec-websocket-extensions"];
+    done();
+  });
+  await app.register(websocket, { options: { perMessageDeflate: { threshold: 8192, serverNoContextTakeover: true, clientNoContextTakeover: true, zlibDeflateOptions: { level: 3 } } } });
 
   // A JSON body may be empty, as curl -X POST with no data sends it.
   app.removeContentTypeParser("application/json");
@@ -319,7 +324,7 @@ export async function create(): Promise<FastifyInstance> {
   }
   // Vite names each asset by its content hash, so a browser may keep it for good.
   app.get("/assets/*", async (req: Req, reply) => web.asset(reply, `assets/${req.params["*"]}`, "public, max-age=31536000, immutable"));
-  app.get("/fonts/*", async (req: Req, reply) => web.asset(reply, `fonts/${req.params["*"]}`, "no-cache"));
+  app.get("/fonts/*", async (req: Req, reply) => web.asset(reply, `fonts/${req.params["*"]}`, "public, max-age=31536000, immutable"));
   app.get("/favicon.svg", async (_req, reply) => web.asset(reply, "favicon.svg", "no-cache"));
   // What Chrome on the phone needs to install desk as an app: its manifest and its icons.
   app.get("/manifest.webmanifest", async (_req, reply) => web.asset(reply, "manifest.webmanifest", "no-cache"));
@@ -915,7 +920,8 @@ export async function create(): Promise<FastifyInstance> {
   app.post("/api/live/:id/sudo/:ask", async (req: FastifyRequest<{ Params: { id: string; ask: string } }>) => {
     if (!fromThisLaptop(req)) throw new HttpError(403, "Only desk's page on this laptop takes the password.");
     const { password } = (req.body ?? {}) as { password?: unknown };
-    return answering(() => sudo.enter(req.params.id, req.params.ask, typeof password === "string" ? password : ""));
+    if (typeof password !== "string") throw new HttpError(422, "Type the password.");
+    return answering(() => sudo.enter(req.params.id, req.params.ask, password));
   });
   app.delete("/api/live/:id/sudo/:ask", async (req: FastifyRequest<{ Params: { id: string; ask: string } }>) => {
     if (!fromPage(req)) throw new HttpError(403, "Only desk's page refuses a command.");
@@ -934,21 +940,27 @@ export async function create(): Promise<FastifyInstance> {
   app.get("/api/live/:id/files", async (req: Req) => live.files(sessionOf(req), req.query.q ?? ""));
   app.get("/api/live/:id/entries", async (req: Req) => live.entries(sessionOf(req), req.query.q ?? ""));
   app.get("/api/live/:id/commands", async (req: Req) => live.commands(sessionOf(req)));
+  app.get("/api/live/:id/end", async (req: Req, reply) => web.packed(reply, await live.glance(sessionOf(req))));
+  app.get("/api/live/:id/older/:n/:name", async (req: Req, reply) => {
+    const page = await conversation.pageOf(sessionOf(req), Number(req.params.n), String(req.params.name ?? ""));
+    if (!page) throw new HttpError(404, "The conversation went another way since.");
+    return web.packed(reply.header("cache-control", "private, max-age=31536000, immutable"), page);
+  });
   // What one of the session's subagents did, by the Agent call that started it: its steps, for that step's fold.
   app.get("/api/live/:id/agent/:tool", async (req: Req) => transcript.subagentItems(sessionOf(req), String(req.params.tool ?? "")));
   // A command's output whole, which the chat holds only the end of (transcript.ts, ending), for its "… 412 more lines".
   app.get("/api/live/:id/result/:tool", async (req: Req) => {
-    const text = transcript.resultOf(sessionOf(req), String(req.params.tool ?? ""));
+    const text = await transcript.resultOf(sessionOf(req), String(req.params.tool ?? ""));
     if (text === null) throw new HttpError(404, "No such result in the chat's transcript.");
     return { text };
   });
   app.get("/api/live/:id/image/:uuid/:n", async (req: Req, reply) => {
-    const img = transcript.imageOf(sessionOf(req), String(req.params.uuid ?? ""), Number(req.params.n));
+    const img = await transcript.imageOf(sessionOf(req), String(req.params.uuid ?? ""), Number(req.params.n));
     if (!img) throw new HttpError(404, "No such image in the chat's transcript.");
     return reply.header("cache-control", "private, max-age=86400").type(img.media_type).send(Buffer.from(img.data, "base64"));
   });
   app.get("/api/live/:id/shot/:tool/:n", async (req: Req, reply) => {
-    const img = transcript.shotOf(sessionOf(req), String(req.params.tool ?? ""), Number(req.params.n));
+    const img = await transcript.shotOf(sessionOf(req), String(req.params.tool ?? ""), Number(req.params.n));
     if (!img) throw new HttpError(404, "No such image in the chat's transcript.");
     return reply.header("cache-control", "private, max-age=86400").type(img.media_type).send(Buffer.from(img.data, "base64"));
   });
@@ -958,7 +970,7 @@ export async function create(): Promise<FastifyInstance> {
     const named = String((req.query as { path?: string }).path ?? "");
     const type = transcript.IMAGE_TYPES[extname(named).slice(1).toLowerCase()];
     if (!type || !/^(?:\/|~\/)/.test(named)) throw new HttpError(404, "Not a local image path.");
-    if (!transcript.names(sessionOf(req), named)) throw new HttpError(404, "No reply of this chat names that path.");
+    if (!(await transcript.names(sessionOf(req), named))) throw new HttpError(404, "No reply of this chat names that path.");
     const file = named.startsWith("~/") ? join(HOME, named.slice(2)) : named;
     if (!existsSync(file) || !statSync(file).isFile()) throw new HttpError(404, "No such file.");
     return reply.header("cache-control", "no-cache").type(type).send(readFileSync(file));

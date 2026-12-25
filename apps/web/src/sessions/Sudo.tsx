@@ -12,7 +12,7 @@ import { elapsed, useTick } from "./Dock";
 import type { Ask, LiveSession } from "./live";
 
 interface Ran { since: number; out: string; exit: number | null }
-interface Sudo { command: string; why: string; folder: string; who: string; user: string; checking: boolean; said: string; ran: Ran | null }
+interface Sudo { command: string; why: string; folder: string; who: string; user: string; looking: boolean; checking: boolean; said: string; ran: Ran | null }
 
 export const SudoBlock = observer(function SudoBlock({ s, ask }: { s: LiveSession; ask: Ask }) {
   const { command, why, folder, who, ran } = ask.input as unknown as Sudo;
@@ -77,7 +77,7 @@ function Pager({ follow, children }: { follow: boolean; children: ReactNode }) {
   );
 }
 
-function catchTyping() {
+function catchTyping(then?: HTMLElement | null) {
   const sink = document.createElement("input");
   sink.type = "password";
   sink.autocomplete = "one-time-code";
@@ -85,7 +85,11 @@ function catchTyping() {
   let quiet = 0;
   const wait = () => {
     clearTimeout(quiet);
-    quiet = window.setTimeout(() => sink.remove(), 2000);
+    quiet = window.setTimeout(() => {
+      const held = document.activeElement === sink;
+      sink.remove();
+      if (held) then?.focus({ preventScroll: true });
+    }, 2000);
   };
   sink.addEventListener("input", wait);
   document.body.append(sink);
@@ -94,7 +98,7 @@ function catchTyping() {
 }
 
 const Password = observer(function Password({ s, ask }: { s: LiveSession; ask: Ask }) {
-  const { user, checking, said } = ask.input as unknown as Sudo;
+  const { user, looking, checking, said } = ask.input as unknown as Sudo;
   const line = useRef<HTMLFormElement>(null), field = useRef<HTMLInputElement>(null), answered = useRef(false);
   const [failed, setFailed] = useState("");
   const wrong = failed || said;
@@ -107,11 +111,11 @@ const Password = observer(function Password({ s, ask }: { s: LiveSession; ask: A
     return () => {
       if (document.activeElement !== input) return;
       if (answered.current) box?.focus({ preventScroll: true });
-      else catchTyping();
+      else catchTyping(box);
     };
   }, []);
   const answer = async (password?: string) => {
-    if (checking) return;
+    if (checking && password !== undefined) return;
     answered.current = true;
     setFailed("");
     setFailed(await s.sudo(ask.id, password));
@@ -119,7 +123,7 @@ const Password = observer(function Password({ s, ask }: { s: LiveSession; ask: A
   const send = (e?: FormEvent) => {
     e?.preventDefault();
     const input = field.current, password = input?.value;
-    if (!input || !password || checking) return input?.focus();
+    if (!input || password === undefined || checking) return input?.focus();
     input.value = "";
     void answer(password);
   };
@@ -131,17 +135,18 @@ const Password = observer(function Password({ s, ask }: { s: LiveSession; ask: A
   return (
     <form ref={line} onSubmit={send} {...stylex.props(t.form)}>
       {wrong && <div role="alert" {...stylex.props(t.wrong)}>{wrong}</div>}
+      {looking && <div role="status" {...stylex.props(t.dim)}>Looking for your face...</div>}
       <div {...stylex.props(t.line)}>
         {ON_LAPTOP ? (
           <>
             <span>[sudo] password for {user}:</span>
-            <TextField ref={field} password terminal readOnly={checking} placeholder={checking ? "checking" : "▯"} aria-label={`Password for ${user}`}
+            <TextField ref={field} password terminal readOnly={checking} placeholder={checking ? (looking ? "entered" : "checking") : "▯"} aria-label={`Password for ${user}`}
               xstyle={t.typed} onKeyDown={onKeyDown} onInput={() => { answered.current = false; }} />
           </>
         ) : <span {...stylex.props(t.typed)}>Type the password in desk on the laptop.</span>}
-        <span onMouseDown={(e) => e.preventDefault()} {...stylex.props(t.keys, checking && t.unseen)}>
+        <span onMouseDown={(e) => e.preventDefault()} {...stylex.props(t.keys)}>
           <MenuFootButton keys={ON_LAPTOP ? "Ctrl C" : ""} onClick={() => void answer()}>Refuse</MenuFootButton>
-          {ON_LAPTOP && <MenuFootButton onClick={() => send()}>Run</MenuFootButton>}
+          {ON_LAPTOP && <span {...stylex.props(checking && t.unseen)}><MenuFootButton onClick={() => send()}>Run</MenuFootButton></span>}
         </span>
       </div>
     </form>

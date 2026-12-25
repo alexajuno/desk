@@ -41,6 +41,9 @@ export const onJudged = (fn: () => void) => { judged = fn; };
 let followerOf: (thread: string) => Promise<string | null> = async () => null;
 export const routeWith = (fn: typeof followerOf) => { followerOf = fn; };
 
+let waiting = () => {};
+export const onWaiting = (fn: () => void) => { waiting = fn; };
+
 // A notice as it comes; one already written, as a socket's reconnect may send again, is left as it was. One in a thread
 // a chat follows goes to the chat unjudged, whatever verdict a rule at the door gave it. True when new.
 export async function add(n: Omit<Notice, "verdict" | "why"> & Partial<Pick<Notice, "verdict" | "why">>): Promise<boolean> {
@@ -52,6 +55,7 @@ export async function add(n: Omit<Notice, "verdict" | "why"> & Partial<Pick<Noti
     [n.id, n.source, n.thread, n.place, n.who, n.text, n.link, n.at, verdict, why, chat, Boolean(n.mine)]);
   const added = (r.affectedRows ?? 0) > 0;
   if (added && verdict) judged();
+  if (added && chat) waiting();
   return added;
 }
 

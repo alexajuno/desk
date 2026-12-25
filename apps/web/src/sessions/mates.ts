@@ -53,6 +53,16 @@ export async function stopMate(lead: string, name: string): Promise<boolean> {
   return true;
 }
 
+export function planOf(tasks: MateTask[]): PlanStep[] {
+  const owners = new Map(tasks.map((t) => [String(t.id), t.owner]));
+  return tasks.map((t) => ({
+    title: t.subject,
+    state: t.status === "completed" ? "done" : t.status === "in_progress" ? "running" : "todo",
+    owner: t.owner,
+    blockedBy: [...new Set(t.blockedBy.map((id) => owners.get(String(id)) || `#${id}`))],
+  }));
+}
+
 export class Teammates {
   list: Mate[] = [];
   tasks: MateTask[] = [];
@@ -92,13 +102,7 @@ export class Teammates {
   }
 
   get steps(): PlanStep[] {
-    const owners = new Map(this.tasks.map((t) => [String(t.id), t.owner]));
-    return this.tasks.map((t) => ({
-      title: t.subject,
-      state: t.status === "completed" ? "done" : t.status === "in_progress" ? "running" : "todo",
-      owner: t.owner,
-      blockedBy: [...new Set(t.blockedBy.map((id) => owners.get(String(id)) || `#${id}`))],
-    }));
+    return planOf(this.tasks);
   }
 
   owns(name: string): "done" | "open" | null {

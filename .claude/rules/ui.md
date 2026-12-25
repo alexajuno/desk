@@ -55,7 +55,7 @@ desk uses StyleX for both (13 Dec: "we need base token, assets and everything wi
 | Terminal's 16 colours | `--term-0` to `--term-15` |
 | Elevation: panel, menu, modal | `--shadow-panel`, `--shadow-pop`, `--shadow-modal` |
 | Corners: inline code, a key cap, a lozenge; an icon button, a row in a list or menu; a text field, a chip, a menu; a card, a board's column; the inset panels; your message, a review card; a pill, a switch's track | `--radius-mark` 4, `--radius-control` 6, `--radius-field` 8, `--radius-card` 10, `--radius-panel` 12, `--radius-bubble` 14, `--radius-pill`; a button's `--radius-button`, the pill, JetBrains' 4 |
-| The window's and the inset panels' backgrounds, as `background` values, so a theme can lay its roles over a picture (oneui's glass over `frame/mesh.ts`); the sidebar's bridge, which must match the panel | `--app-fill`, `--panel-fill`, `--bridge-fill`, defaulting to `--bg-app` and `--bg-panel` |
+| The window's and the inset panels' backgrounds, as `background` values, so a theme can lay its roles over a picture (oneui's glass over `frame/mesh.ts`) | `--app-fill`, `--panel-fill`, defaulting to `--bg-app` and `--bg-panel` |
 | Behind a modal | `--overlay` |
 | UI font, code font | `--font`, `--mono` |
 | Text sizes: 12, 13, 14, 15, 18 and 24px; a theme may map them to its own (JetBrains' 12, 13 and 16) | `--font-size-xs`, `-sm`, `-md`, `-lg`, `-xl`, `-2xl` |
@@ -64,7 +64,7 @@ desk uses StyleX for both (13 Dec: "we need base token, assets and everything wi
 | A control's height: 20, 24, 28 and 32px; an icon, 14 and 16px | `--control-xs`, `-sm`, `-md`, `-lg`; `--icon-sm`, `--icon-md` |
 | A list's row and a page's head, 44px; the chat's column, 760px: the conversation, the composer, the cards in it | `--row`; `--column` |
 | Gaps and padding, named by size as Primer's base sizes are | `--space-2`, `-4`, `-6`, `-8`, `-10`, `-12`, `-16`, `-24` |
-| Motion: oneui's glide, a fast start and a long stop, and slide, for what comes in from an edge; a hover's colour, a state change, a move | `--ease-glide`, `--ease-slide`; `--duration-quick` 0.1s, `--duration-state` 0.15s, `--duration-move` 0.2s |
+| Motion: oneui's glide, a fast start and a long stop, slide, for what comes in from an edge, and resize, for the rail and the page beside it; a hover's colour, a state change, a move, a resize | `--ease-glide`, `--ease-slide`, `--ease-resize`; `--duration-quick` 0.1s, `--duration-state` 0.15s, `--duration-move` 0.2s, `--duration-resize` 0.25s |
 
   When no role fits, add one: in `ui/tokens.stylex.ts` with Linear's dark value as its default, then in both of `tokens.css`'s blocks and in every theme's blocks in `desk.css`, `jetbrains.css` and `noel.css` that carry their own, with a row here, in the same change. A new component reads roles; it adds a component token only for a value Linear measured, with its default role. Slack's and Jira's brand colours stay fixed in every theme.
 - Two text sizes on purpose: app views and documents are compact, and the top bar's Read mode (`html.read-mode`) switches documents to the reading rules. The sizes are in `desk.css`.
@@ -77,6 +77,7 @@ What the user saw or was offered and did not want, which the code cannot show. D
 - No todo list or Todos page: a todo is an issue labelled `kind:todo`. "building the to-do app is kind of useless" (20 Dec).
 - No page, board or front door for the agents' running work: the Inbox, Sessions in the window's bar and a lead chat's strip show it. "why do we need a new page again" (13 Dec).
 - No teams, projects or Workspace section in the sidebar, whose place an issue's labels took, and no Automations tab.
+- No bridge or other shape joining the rail's current icon to the page: "just get the normal linear effect on selected sidebar item is enough" (25 Dec).
 - No mode or other choice to make before a chat's first message: "the less knobs user has to toggle the better" (20 Dec, on a Code and Chat switch).
 - No panel or card over the composer for tasks, teammates or background work: they took "even half of the screen" (8 Dec). They are the strip's parts, each opening on a click.
 - No issue, plan or changes in a panel beside a chat or a sheet over it: each is a tab of the chat. "all could be on a single screen" (28 Oct).

@@ -108,6 +108,7 @@ export const SCENES: Scene[] = [
   { name: "strip-mates", path: "/issue/{mates}", steps: [["click", "button[title=Teammates]"], ["click", "[role=option]:not([data-mate])"], ["hover", "[data-mate]"], ["wait", "300"]] },
   { name: "strip-mates-fold", path: "/issue/{mates}", steps: [["click", "button[title=Teammates]"], ["wait", "300"]] },
   { name: "chat-nav-list", path: "/issue/{mates}", steps: [["hover", "div[style*='--pitch']"], ["hover", "div[style*='--pitch'] button"], ["wait", "300"]], widths: ["desk"] },
+  { name: "chat-nav-list-find", path: "/issue/{mates}", steps: [["hover", "div[style*='--pitch']"], ["hover", "div[style*='--pitch'] button"], ["type", "input[placeholder='Find a message']", "zzzz"], ["wait", "300"]], widths: ["desk"] },
   { name: "chat-nav-sheet", path: "/sessions/{lead}", steps: [["click", "button[aria-label='Your messages']"], ["wait", "400"]], widths: ["phone"] },
   { name: "chat-nav-sheet-find", path: "/sessions/{lead}", steps: [["click", "button[aria-label='Your messages']"], ["type", "input[placeholder='Find a message']", "zzzz"], ["wait", "300"]], widths: ["phone"] },
   { name: "came", path: "/sessions/{came}", steps: [["eval", "for (const el of document.querySelectorAll('*')) if (el.scrollTop) el.scrollTop = 0"], ["wait", "600"]] },

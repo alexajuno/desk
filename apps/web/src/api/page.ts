@@ -13,6 +13,7 @@ import { useNavigation } from "react-router";
 import { useSplash } from "../app/splash";
 import { issues } from "../store/issues";
 import { onReload } from "../store/ui";
+import { keep as keepOnDevice, kept, type Kept } from "../sync/kept";
 
 interface Seen { data: unknown; at: number; seq: number }
 
@@ -22,10 +23,26 @@ const FRESH = 2000; // ms a primed answer counts as the page's own first fetch, 
 const WAIT = 3000; // ms a loader waits for a slow desk before the page draws without its data
 const GONE = 600; // ms the page stays on an address that answered 404 before it takes the copy on screen down
 
-function keep(url: string, data: unknown) {
+interface KeptPage extends Kept { data: unknown }
+const KEEPS = /^\/api\/(?:settings|page\/issue\/[^/?]+)$/;
+
+export const keepPage = (url: string, data: unknown) => keepOnDevice<KeptPage>("pages", { key: url, at: Date.now(), data });
+
+function hold(url: string, data: unknown, at: number) {
   seen.delete(url);
-  seen.set(url, { data, at: performance.now(), seq: issues.seq });
+  seen.set(url, { data, at, seq: issues.seq });
   while (seen.size > KEEP) seen.delete(seen.keys().next().value!);
+}
+
+function keep(url: string, data: unknown) {
+  hold(url, data, performance.now());
+  if (KEEPS.test(url)) void keepPage(url, data);
+}
+
+export async function holdKept(url: string): Promise<boolean> {
+  const had = KEEPS.test(url) ? await kept<KeptPage>("pages", url) : undefined;
+  if (had && !seen.has(url)) hold(url, had.data, -Infinity);
+  return Boolean(had);
 }
 
 // A page's JSON as last fetched, by its address, or null when it was never seen.
@@ -43,6 +60,7 @@ async function fetchPage(url: string): Promise<Response | null> {
 // draws at once. It never holds a move longer than WAIT.
 export async function prime(url: string): Promise<null> {
   if (seen.has(url)) return null;
+  if (await holdKept(url)) return null;
   const load = (async () => {
     const res = await fetchPage(url);
     if (res?.ok) keep(url, await res.json());

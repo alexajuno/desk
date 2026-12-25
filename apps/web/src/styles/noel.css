@@ -180,8 +180,8 @@
   :where(:root[data-palette=noel]) .splash-panel { top: 12px; }
 }
 
-/* The rail: 18px icons, the open page's on an accent tile, with no bridge */
-:root[data-palette=noel] { --rail-bridge: none; --rail-here: var(--accent); --rail-here-hover: var(--accent-hover); --rail-here-icon: var(--on-accent); }
+/* The rail: 18px icons, the open page's on an accent tile */
+:root[data-palette=noel] { --rail-here-radius: var(--radius-card); --rail-here: var(--accent); --rail-here-hover: var(--accent-hover); --rail-here-icon: var(--on-accent); }
 
 /* Rows: 34px, lit with the hover colour and 10px corners; a group's header a band of it */
 :root[data-palette=noel] {

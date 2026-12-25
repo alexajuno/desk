@@ -53,10 +53,10 @@ async function repoAt(dir: string, known: Map<string, Repo | null>): Promise<Rep
   return known.get(top)!;
 }
 
-type Found = { repos: Map<string, Repo>; edits: Map<string, string[]>; calls: ReturnType<typeof touchedBy>["calls"]; known: Map<string, Repo | null> };
+type Found = { repos: Map<string, Repo>; edits: Map<string, string[]>; calls: Awaited<ReturnType<typeof touchedBy>>["calls"]; known: Map<string, Repo | null> };
 
 async function lookAt(o: Owner): Promise<Found> {
-  const facts = o.sessions.map(touchedBy), known = new Map<string, Repo | null>(), edits = new Map<string, string[]>();
+  const facts = await Promise.all(o.sessions.map(touchedBy)), known = new Map<string, Repo | null>(), edits = new Map<string, string[]>();
   const repos = new Map<string, Repo>();
   for (const dir of new Set([...facts.flatMap((f) => f.dirs), ...o.folders])) {
     const repo = await repoAt(dir, known);
@@ -176,7 +176,7 @@ async function loose(top: string, edited: string[], rows: Map<string, Row> | Row
 const tails = new Map<string, Promise<void>>();
 
 function scan(o: Owner): Promise<void> {
-  const tail = (tails.get(o.id) ?? Promise.resolve()).catch(() => {}).then(() => look(o));
+  const tail = (tails.get(o.id) ?? Promise.resolve()).catch(() => {}).then(() => branches.atOnce(() => look(o)));
   tails.set(o.id, tail);
   void tail.catch(() => {}).then(() => { if (tails.get(o.id) === tail) tails.delete(o.id); });
   return tail;
@@ -185,7 +185,7 @@ function scan(o: Owner): Promise<void> {
 type Held = { row: Row; cwd: string; commits: string[]; dirty: Dirty[]; from: string; to: string };
 
 async function dirtyOf(o: Owner, r: Row, rows: Row[]): Promise<Dirty[]> {
-  const cwd = cwdOf(r.repo), edited = (top: string) => o.sessions.flatMap((s) => touchedBy(s).edited).filter((f) => f.startsWith(`${top}/`)).map((f) => relative(top, f));
+  const cwd = cwdOf(r.repo), facts = await Promise.all(o.sessions.map(touchedBy)), edited = (top: string) => facts.flatMap((f) => f.edited).filter((f) => f.startsWith(`${top}/`)).map((f) => relative(top, f));
   if (!r.branch) return loose(cwd, edited(cwd), rows);
   const top = (await branches.worktreesOf(cwd)).get(r.branch), repo = top && (await branches.repoOf(top));
   return repo ? branches.dirtyIn(repo, repo.linked ? [] : edited(top)) : [];
@@ -230,8 +230,10 @@ export async function read(o: Owner): Promise<Change[]> {
 export async function any(o: Owner): Promise<boolean> {
   await scan(o);
   const rows = listed(await rowsOf(o.id));
-  for (const r of rows) if (existsSync(r.repo) && await hold(o, r, rows)) return true;
-  return false;
+  return branches.atOnce(async () => {
+    for (const r of rows) if (existsSync(r.repo) && await hold(o, r, rows)) return true;
+    return false;
+  });
 }
 
 export async function range(o: Owner, id: string, from: string, to: string): Promise<Shown> {

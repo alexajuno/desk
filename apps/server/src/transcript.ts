@@ -17,6 +17,7 @@
 //     {"t": "came", "key": "<uuid>:came", "came": {…}, "at": …}                 what a chat desk started from something that
 //                                                                                came in opens on: the thread or the run (Came)
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
+import { open } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import { AGY_PROJECTS, HOME, UPLOADS_DIR } from "./config.ts";
 import * as uploads from "./uploads.ts";
@@ -171,6 +172,15 @@ export function pathAsListed(session: string): string | null {
 export function cwdOf(session: string): string | null {
   const path = pathOf(session);
   if (!path) return null;
+  for (const line of (tail(session)?.[0] ?? "").split("\n").reverse()) {
+    if (!line.includes('"cwd"')) continue;
+    try {
+      const e = JSON.parse(line) as Entry;
+      if (typeof e.cwd === "string") return e.cwd;
+    } catch {
+      continue;
+    }
+  }
   let cwd: string | null = null;
   for (const e of read(path, 0)[0]) if (typeof e.cwd === "string") cwd = e.cwd;
   return cwd;
@@ -274,12 +284,53 @@ export function eachLine(path: string, from: number, to: number, fn: (line: Buff
   }
 }
 
+const ASIDE = Buffer.from('{"type":"api-request');
+export const isAside = (line: Buffer): boolean => line.compare(ASIDE, 0, ASIDE.length, 0, ASIDE.length) === 0;
+
+const REACH = 4 << 20;
+
+async function* naming(path: string, needle: string): AsyncGenerator<string> {
+  const word = Buffer.from(needle), file = await open(path);
+  try {
+    let end = (await file.stat()).size, rest: Buffer = Buffer.alloc(0);
+    while (end > 0) {
+      const from = Math.max(0, end - REACH), chunk = Buffer.allocUnsafe(end - from);
+      await file.read(chunk, 0, chunk.length, from);
+      const lines = rest.length ? Buffer.concat([chunk, rest]) : chunk, start = from ? lines.indexOf(10) + 1 : 0;
+      end = from;
+      if (from && !start) {
+        rest = lines;
+        continue;
+      }
+      for (let at = lines.lastIndexOf(word); at >= start; ) {
+        const first = lines.lastIndexOf(10, at) + 1, next = lines.indexOf(10, at), line = lines.subarray(first, next < 0 ? lines.length : next);
+        if (!isAside(line)) yield line.toString("utf8");
+        at = first ? lines.lastIndexOf(word, first - 1) : -1;
+      }
+      rest = lines.subarray(0, start);
+    }
+  } finally {
+    await file.close();
+  }
+}
+
+export async function eachLineInTurns(path: string, from: number, to: number, fn: (line: Buffer) => void): Promise<number> {
+  for (let at = from, step = CHUNK; ; ) {
+    const next = eachLine(path, at, Math.min(to, at + step), fn);
+    if (at + step >= to) return next;
+    step = next === at ? step * 2 : CHUNK;
+    at = next;
+    await new Promise((r) => setImmediate(r));
+  }
+}
+
 // The whole lines from byte `from` on, and where the next read starts; a line Claude Code is still writing waits.
 export function read(path: string, from: number): [Entry[], number] {
   const size = statSync(path).size;
   if (size <= from) return [[], size < from ? 0 : from];
   const entries: Entry[] = [];
   const end = eachLine(path, from, size, (line) => {
+    if (isAside(line)) return;
     try {
       entries.push(JSON.parse(line.toString("utf8")));
     } catch {
@@ -668,9 +719,13 @@ export function waitsOnClaude(session: string, agent: string): boolean {
 // that runs script). Its MIME type, by the ending.
 export const IMAGE_TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
 
+const named = new Set<string>();
+
 // Whether one of the chat's replies, or a subagent's words, names this path as written: the chat draws a picture for a
 // local image path in a reply (markdown.ts), and desk serves only a file so named, so that the route browses no disk.
-export function names(session: string, path: string): boolean {
+export async function names(session: string, path: string): Promise<boolean> {
+  const known = `${session} ${path}`;
+  if (named.has(known)) return true;
   const needle = JSON.stringify(path).slice(1, -1); // as the path sits in a transcript's JSON
   const mains = [...new Set([pathOf(session), ...listed(session)].filter((p): p is string => Boolean(p)))];
   const files = mains.flatMap((main) => {
@@ -682,12 +737,12 @@ export function names(session: string, path: string): boolean {
     }
   });
   for (const file of files) {
-    for (const line of readFileSync(file, "utf8").split("\n")) {
-      if (!line.includes(needle) || !line.includes('"assistant"')) continue;
+    for await (const line of naming(file, needle)) {
+      if (!line.includes('"assistant"')) continue;
       try {
         const e: Entry = JSON.parse(line);
         if (e.type !== "assistant" || !Array.isArray(e.message?.content)) continue;
-        if (e.message.content.some((b: Entry) => b.type === "text" && typeof b.text === "string" && b.text.includes(path))) return true;
+        if (e.message.content.some((b: Entry) => b.type === "text" && typeof b.text === "string" && b.text.includes(path))) return Boolean(named.add(known));
       } catch {
         // a line cut short
       }
@@ -697,20 +752,20 @@ export function names(session: string, path: string): boolean {
 }
 
 // A tool's result whole, as the chat opens a command's long output, from the session's transcript or a subagent's.
-export function imageOf(session: string, uuid: string, n: number): Picture | null {
+export function imageOf(session: string, uuid: string, n: number): Promise<Picture | null> {
   return picture(session, uuid, n, (e) => (e.uuid === uuid ? e.message?.content : null));
 }
 
-export function shotOf(session: string, tool: string, n: number): Picture | null {
+export function shotOf(session: string, tool: string, n: number): Promise<Picture | null> {
   return picture(session, tool, n, (e) => (Array.isArray(e.message?.content) ? e.message.content.find((b: Entry) => b.type === "tool_result" && b.tool_use_id === tool)?.content : null));
 }
 
 type Picture = { media_type: string; data: string };
 
-function picture(session: string, needle: string, n: number, blocksOf: (e: Entry) => unknown): Picture | null {
+async function picture(session: string, needle: string, n: number, blocksOf: (e: Entry) => unknown): Promise<Picture | null> {
   for (const path of listed(session)) {
-    for (const line of readFileSync(path, "utf8").split("\n")) {
-      if (!line.includes(needle) || !line.includes('"image"')) continue;
+    for await (const line of naming(path, needle)) {
+      if (!line.includes('"image"')) continue;
       try {
         const blocks = blocksOf(JSON.parse(line));
         if (!Array.isArray(blocks)) continue;
@@ -724,7 +779,7 @@ function picture(session: string, needle: string, n: number, blocksOf: (e: Entry
   return null;
 }
 
-export function resultOf(session: string, tool: string): string | null {
+export async function resultOf(session: string, tool: string): Promise<string | null> {
   const paths = listed(session).flatMap((path) => {
     const dir = join(path.slice(0, -".jsonl".length), "subagents");
     let names: string[] = [];
@@ -737,8 +792,8 @@ export function resultOf(session: string, tool: string): string | null {
   });
   for (const path of paths) {
     // Only the lines naming the call are parsed: a long chat's transcript runs to megabytes.
-    for (const line of readFileSync(path, "utf8").split("\n")) {
-      if (!line.includes(tool) || !line.includes('"tool_result"')) continue;
+    for await (const line of naming(path, tool)) {
+      if (!line.includes('"tool_result"')) continue;
       try {
         const e: Entry = JSON.parse(line);
         const b = (Array.isArray(e.message?.content) ? e.message.content : []).find((b: Entry) => b.type === "tool_result" && b.tool_use_id === tool);
@@ -800,21 +855,34 @@ export function turnOf(session: string): Turn | null {
 // The entries of the conversation as it stands. A session resumed at an earlier entry, as for an edited message
 // (host.ts, resumeAt) or Esc Esc in a terminal, goes on in the same transcript: its next prompt names as its parent an
 // entry from before the prompts it replaces. Those, and all that followed them, stay in the file and are left out here.
-function current(entries: Entry[]): Entry[] {
-  const kept: Entry[] = [], at = new Map<string, number>(), prompts: number[] = [];
-  for (const e of entries) {
+export class Standing<T> {
+  readonly held: T[] = [];
+  lost = false;
+  private at = new Map<string, number>();
+  private uuids: string[] = [];
+  private prompts: number[] = [];
+
+  add(e: Entry, as: T) {
     if (prompt(e)) {
-      const parent = at.get(e.parentUuid);
-      if (parent !== undefined && (prompts.at(-1) ?? -1) > parent) {
-        for (const gone of kept.splice(parent + 1)) if (at.get(gone.uuid)! > parent) at.delete(gone.uuid);
-        while ((prompts.at(-1) ?? -1) > parent) prompts.pop();
+      const parent = this.at.get(e.parentUuid);
+      if (parent === undefined && e.parentUuid && this.held.length) this.lost = true;
+      if (parent !== undefined && (this.prompts.at(-1) ?? -1) > parent) {
+        this.held.length = parent + 1;
+        for (const gone of this.uuids.splice(parent + 1)) if (this.at.get(gone)! > parent) this.at.delete(gone);
+        while ((this.prompts.at(-1) ?? -1) > parent) this.prompts.pop();
       }
-      prompts.push(kept.length);
+      this.prompts.push(this.held.length);
     }
-    if (e.uuid && !at.has(e.uuid)) at.set(e.uuid, kept.length);
-    kept.push(e);
+    if (e.uuid && !this.at.has(e.uuid)) this.at.set(e.uuid, this.held.length);
+    this.uuids.push(e.uuid ?? "");
+    this.held.push(as);
   }
-  return kept;
+}
+
+function current(entries: Entry[]): Entry[] {
+  const standing = new Standing<Entry>();
+  for (const e of entries) standing.add(e, e);
+  return standing.held;
 }
 
 // Where an edit of the message with this uuid takes the session back to, the entry before it, and the message as it was
@@ -838,18 +906,4 @@ export function reworded(content: unknown, text: string): string | Entry[] {
   const images = blocks.filter((b) => b.type === "image");
   if (!next && !images.length) throw new Error("Nothing to send.");
   return images.length ? [...images, ...(next ? [{ type: "text", text: next }] : [])] : next;
-}
-
-// The session's whole conversation, and where its transcript was read to. Whole, so that every message you typed is
-// there to jump back to: until 15 Nov it was the last 400 items, tool calls and results included, which showed only 5
-// to 20 of the 28 to 120 messages typed in the 8 biggest chats ("i think just send all", the user, 15 Nov). The biggest
-// came to 4,659 items, 5.7 MB as JSON; the transcript was read whole either way.
-export function items(session: string): [Item[], string | null, number] {
-  const path = pathOf(session);
-  if (!path) return [[], null, 0];
-  const [entries, to] = read(path, 0);
-  // Each once: Claude Code writes some entries again after a compaction, under the same uuid (seen 19 Oct: a queued
-  // watch event and a compact boundary), as the live panel already takes them (live.ts, fresh).
-  const keys = new Set<string>();
-  return [current(entries).flatMap(itemsOf).filter((i) => !keys.has(i.key) && keys.add(i.key)), path, to];
 }

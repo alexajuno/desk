@@ -10,8 +10,8 @@
 // The center of desk's data ("what to be the center of data. which should be api and db", the user, 19 Oct): every
 // write to a table the app holds goes through write() here, one at a time and in one transaction, and a trigger notes
 // each row it changes in changed, in that same transaction, whoever writes: the API or desk itself. The write takes
-// those rows as they stand before it commits, and sync.ts sends them to every open app once it has; an app back from
-// a drop takes every row again. Reads go through sql().
+// those rows as they stand before it commits, and sync.ts sends them to every open app once it has. Reads go through
+// sql().
 //
 // The tables are the record of desk's state ("you should find whatever represent state, should be in db", the user, 19
 // Oct): issues, the Inbox, the trash, pins, each session's model, settings and the test desks. An issue lives in its row
@@ -193,6 +193,16 @@ create table if not exists pool_checks (
   worktree text not null,
   asked double precision not null -- seconds
 );
+create table if not exists root_runs (
+  id text primary key,
+  session text not null,
+  at double precision not null,
+  "user" text not null,
+  command text not null,
+  folder text,
+  exit integer
+);
+create index if not exists root_runs_session on root_runs (session, at);
 create table if not exists sessions ( -- what each session does, as the session host tells desk (turns.ts)
   id text primary key,
   open boolean not null default false, -- the host holds its process
@@ -565,6 +575,7 @@ export interface Change {
 
 let queue: Promise<unknown> = Promise.resolve();
 let pushed = 0; // the newest change told to the apps in this run
+const latest = new Map<string, { kind: string; key: string; seq: number }>();
 let tell: (changes: Change[], after: number) => void = () => {};
 let wrote: () => void = () => {};
 
@@ -598,8 +609,13 @@ function transaction<T>(fn: (tx: Db) => Promise<T>, told: boolean): Promise<T> {
       d.exec("commit");
       for (const kind of new Set(rows.map((r) => r.kind))) written.set(kind, writesTo(kind) + 1);
       if (rows.length) {
-        const after = pushed;
-        tell(rows.map((c) => ({ ...c, seq: ++pushed })), after);
+        const after = pushed, told = rows.map((c) => ({ ...c, seq: ++pushed }));
+        for (const { kind, key, seq } of told) {
+          const name = `${kind} ${key}`;
+          latest.delete(name);
+          latest.set(name, { kind, key, seq });
+        }
+        tell(told, after);
       }
       if (changed) wrote();
       return done;
@@ -635,8 +651,9 @@ const shown = (table: string) =>
 
 // The rows a write noted (changed, above), as they stand at its end, in its transaction: each table's own, or null for
 // a row it deleted. Taken out, so that the table is empty again once the write commits.
-function taken(): Omit<Change, "seq">[] {
-  const noted = run<{ kind: string; key: string }>("delete from changed returning kind, key").rows;
+const taken = () => standing(run<{ kind: string; key: string }>("delete from changed returning kind, key").rows);
+
+function standing(noted: { kind: string; key: string }[]): Omit<Change, "seq">[] {
   const rows: Omit<Change, "seq">[] = [];
   for (const [table, { key, live }] of Object.entries(HELD)) {
     const keys = noted.filter((n) => n.kind === table).map((n) => n.key);
@@ -664,11 +681,15 @@ export async function snapshot(): Promise<{ log: string; seq: number; rows: Reco
   return { log: LOG, seq: pushed, rows };
 }
 
-// What an app back from a drop missed: nothing, when it holds every change told in this run; null otherwise, and it
-// takes every row afresh, since desk keeps no copy of what it told (3.3 MB for every row, on 8 Nov). Under locked, as
-// snapshot.
+const MISSED = 2000;
+
 export async function since(log: string, seq: number): Promise<Change[] | null> {
-  return log === LOG && seq === pushed ? [] : null;
+  if (log !== LOG || !(seq >= 0 && seq <= pushed)) return null;
+  const missed = [...latest.values()].filter((c) => c.seq > seq);
+  if (missed.length > MISSED) return null;
+  await waited();
+  const rows = new Map(standing(missed).map((r) => [`${r.kind} ${r.key}`, r]));
+  return missed.map((c) => ({ ...rows.get(`${c.kind} ${c.key}`)!, seq: c.seq }));
 }
 
 export async function close() {

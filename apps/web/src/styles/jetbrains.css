@@ -195,9 +195,9 @@
 :root[data-palette=jetbrains] { --bar-edge: transparent; --panel-edge: transparent; }
 
 /* The rail: the open page's icon on the accent, as the IDE marks its open tool window (ToolWindow.Button
-   .selectedBackground), in place of the bridge reaching out to it */
+   .selectedBackground) */
 :root[data-palette=jetbrains] {
-  --rail-bridge: none; --rail-here: var(--accent); --rail-here-hover: var(--accent); --rail-here-icon: var(--on-accent); --rail-here-radius: 6px;
+  --rail-here: var(--accent); --rail-here-hover: var(--accent); --rail-here-icon: var(--on-accent); --rail-here-radius: 6px; --rail-wide-radius: var(--rail-here-radius);
 }
 
 /* The window's bar: its items as the IDE's status bar widgets, words with no box until hovered */

@@ -7,6 +7,7 @@
 // what it has.
 import { when } from "mobx";
 import { useLayoutEffect } from "react";
+import { prime } from "../api/page";
 import { frame } from "../store/frame";
 import { issues } from "../store/issues";
 
@@ -21,7 +22,7 @@ let lifted = false;
 export const splashUp = () => !lifted;
 
 // The root route's loader: desk's rows, which the sidebar lists, and its frame, which adds the chats.
-export const rowsIn = () => when(() => issues.seq >= 0 && frame.data !== null, { timeout: left() }).catch(() => {}).then(() => null);
+export const rowsIn = () => Promise.all([when(() => issues.seq >= 0 && frame.data !== null, { timeout: left() }).catch(() => {}), prime("/api/settings")]).then(() => null);
 
 // A part drawn that is not whole yet keeps the splash up while waits holds, such as a chat until its conversation comes.
 export function useSplash(waits: boolean) {

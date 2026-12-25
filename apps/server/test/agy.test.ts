@@ -72,6 +72,7 @@ chmodSync(fakeAgy, 0o755);
 Object.assign(process.env, { HOME: home, DESK_DATA: dataDir, DESK_ENV: "test", XDG_RUNTIME_DIR: home, PATH: `${fakeBin}:${process.env.PATH}` });
 const agy = await import("../src/agy.ts");
 const transcript = await import("../src/transcript.ts");
+const { endOf } = await import("../src/conversation.ts");
 
 after(() => r.drop());
 
@@ -181,7 +182,7 @@ test("agyhost streams turns, maps tools, records transcripts, and switches model
     ws.close();
 
     assert.ok(events.some((e) => e.type === "stream" && e.kind === "text" && e.text.includes("gemini-helium-low")));
-    const [items] = transcript.items(sessionId);
+    const { items } = endOf(sessionId);
     assert.ok(items.some((i) => i.t === "you" && i.text === "please use tool"));
     assert.ok(items.some((i) => i.t === "tool" && i.name === "Bash" && i.command === "echo hi"));
     assert.ok(items.some((i) => i.t === "result" && !i.error && i.text?.includes("hi")));
@@ -257,14 +258,14 @@ test("agyhost keeps a session whole through errors, deaths, moves and messages s
   const proc = spawn(process.execPath, [join(import.meta.dirname, "../src/agyhost.ts"), "--socket", socket, "--data", dataDir], { env: process.env, stdio: "ignore" });
   const id = "bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee", other = "cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee";
   const idle = async (session: string) => !(await callSocket<{ id: string; working: boolean }[]>(socket, "GET", "/sessions")).find((row) => row.id === session)?.working;
-  const texts = (session: string) => transcript.items(session)[0].filter((i) => i.t === "text").map((i) => i.text ?? "");
+  const texts = (session: string) => endOf(session).items.filter((i) => i.t === "text").map((i) => i.text ?? "");
   const says = (session: string, part: string) => until(() => texts(session).find((text) => text.includes(part)), part);
   const say = (session: string, content: string, rest = {}) => callSocket(socket, "POST", `/sessions/${session}/send`, { content, ...rest });
   try {
     await until(() => callSocket(socket, "GET", "/version").catch(() => null), "the host");
     await callSocket(socket, "POST", "/sessions", { id, cwd: home, model: "agy:gemini-helium", effort: "low", message: "edit" });
     await says(id, ": edit");
-    const [items] = transcript.items(id);
+    const { items } = endOf(id);
     const edited = items.find((i) => i.t === "result" && i.patch);
     assert.deepEqual(edited?.patch?.hunks[0].lines, [[" ", 2, 2, "two"], ["-", 3, null, "three"], ["+", null, 3, "THREE"]]);
     assert.ok(items.some((i) => i.t === "result" && i.error && i.text?.includes("no such file")));
