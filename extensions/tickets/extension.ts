@@ -20,7 +20,7 @@ export function activate(context: desk.ExtensionContext) {
     state: context.globalState,
     warn: (warning) => {
       if (!warning) return item.hide();
-      item.text = `Tickets: ${warning.short}`;
+      item.text = warning.short;
       item.tooltip = warning.fix;
       item.show();
     },
