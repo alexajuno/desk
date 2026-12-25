@@ -5,7 +5,7 @@ import { observer } from "mobx-react-lite";
 import { cloneElement, isValidElement, type ReactNode } from "react";
 import { ui } from "../store/ui";
 import { join } from "./sx";
-import { color, radius, shadow, space } from "./tokens.stylex";
+import { color, radius, shadow } from "./tokens.stylex";
 
 export { closedByPress, closeMenu, MenuCap, MenuEmpty, MenuFoot, MenuFootButton, MenuHeading, MenuItems, MenuList, MenuName, menuOpen, MenuRow, MenuTick, toggled, type MenuItem } from "luic";
 
@@ -86,7 +86,6 @@ const looks = stylex.create({
 
 const listLooks = stylex.create({
   folders: { maxHeight: 300, overflow: "auto" },
-  actions: { paddingTop: space["--space-4"] },
   wide: { maxHeight: 300, overflow: "auto" },
 });
 
@@ -97,5 +96,5 @@ const LOOKS: [string, keyof typeof looks][] = [
 const words = (name?: string) => name?.split(" ") ?? [];
 const looksOf = (name?: string): stylex.StyleXStyles => LOOKS.filter(([word]) => words(name).includes(word)).map(([, key]) => looks[key]) as unknown as stylex.StyleXStyles;
 const listLooksOf = (name?: string): stylex.StyleXStyles =>
-  (["folders", "actions", "wide"] as const).filter((word) => words(name).includes(word)).map((key) => listLooks[key]) as unknown as stylex.StyleXStyles;
+  (["folders", "wide"] as const).filter((word) => words(name).includes(word)).map((key) => listLooks[key]) as unknown as stylex.StyleXStyles;
 

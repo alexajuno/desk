@@ -133,7 +133,7 @@ const GLIDE = "cubic-bezier(0.23, 1, 0.32, 1)";
 
 const styles = stylex.create({
   model: { backgroundColor: { default: null, ":hover": color["--bg-pop-on"] } },
-  panel: { paddingTop: space["--space-4"], paddingInline: 0, paddingBottom: space["--space-12"] },
+  panel: { paddingInline: 0, paddingBottom: space["--space-12"] },
   head: {
     display: "flex",
     alignItems: "center",

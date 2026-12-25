@@ -14,7 +14,7 @@ import { issues } from "../store/issues";
 import { closeMenu, MenuEmpty, MenuHeading, MenuList, MenuName, MenuRow, menuShows, openMenu, toggled } from "../ui/menu";
 import { LiveDot, type Live } from "../ui/LiveDot";
 import { toast } from "luic";
-import { color, space, type } from "../ui/tokens.stylex";
+import { color, type } from "../ui/tokens.stylex";
 
 const TICK = 5_000;
 const HOVER_OPEN = 150;
@@ -168,7 +168,7 @@ export function age(at: number): string {
 }
 
 const styles = stylex.create({
-  list: { maxHeight: "min(480px, 60vh)", overflow: "auto", paddingTop: space["--space-4"] },
+  list: { maxHeight: "min(480px, 60vh)", overflow: "auto" },
   name: { minWidth: 0 },
   unread: { fontWeight: type["--weight-semibold"] },
   gone: { color: color["--text-4"] },
