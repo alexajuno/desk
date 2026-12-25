@@ -6,13 +6,16 @@
 // compaction is a gap on the rail and a line in the list: Claude knows what came before it only from its summary. The
 // picks, with their mockups, are on the issue "Jump back to my earlier messages in a long chat".
 import * as stylex from "@stylexjs/stylex";
-import { cloneElement, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type RefObject } from "react";
+import { cloneElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as Pressed, type ReactElement, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { VirtuosoHandle } from "react-virtuoso";
-import { FloatPill, RailMark } from "luic";
+import { FilterField, FloatPill, RailMark } from "luic";
+import { keyOf } from "../lib/keys";
+import { fold } from "../search/chats";
+import { escapeRe } from "../search/settings";
 import { GLYPH } from "../ui/icons";
 import { media } from "../ui/media.stylex";
-import { MenuBox, MenuList, MenuRow } from "../ui/menu";
+import { MenuBox, MenuEmpty, MenuList, MenuName, MenuRow } from "../ui/menu";
 import { cls, join, sx } from "../ui/sx";
 import { TextField } from "luic";
 import { color, motion, radius, shadow, space, type } from "../ui/tokens.stylex";
@@ -45,6 +48,36 @@ function said(i: Item): string {
   if (text) return text;
   if (i.images) return i.images === 1 ? "An image" : `${i.images} images`;
   return i.files?.join(", ") ?? "";
+}
+
+const wordsOf = (find: string) => fold(find).split(/\s+/).filter(Boolean);
+
+function holding(marks: Mark[], words: string[]): Mark[] {
+  if (!words.length) return marks;
+  return marks.filter((m) => {
+    if (m.compact) return false;
+    const text = fold(m.text);
+    return words.every((w) => text.includes(w));
+  });
+}
+
+const EXCERPT = 400;
+
+function excerpt(text: string, words: string[], room: number): ReactNode {
+  if (!words.length) return text;
+  const folded = fold(text), phrase = words.join(" ");
+  const hits = folded.includes(phrase) ? [phrase] : [...words].sort((a, b) => b.length - a.length);
+  const [first, end] = hits.map((w) => [folded.indexOf(w), folded.indexOf(w) + w.length]).sort((a, b) => a[0] - b[0])[0];
+  const from = end > room ? Math.max(folded.lastIndexOf(" ", first - room / 2) + 1, first - room) : 0;
+  const out: ReactNode[] = from ? ["…"] : [];
+  let at = from;
+  for (const m of folded.slice(from, from + EXCERPT).matchAll(new RegExp(hits.map(escapeRe).join("|"), "g"))) {
+    const start = from + m.index, stop = start + m[0].length;
+    out.push(text.slice(at, start), <mark key={start} {...stylex.props(s.mark)}>{text.slice(start, stop)}</mark>);
+    at = stop;
+  }
+  out.push(text.slice(at, from + EXCERPT));
+  return out;
 }
 
 // A chat's rows as react-virtuoso lists them, by the chat's scroller (Dock.tsx, Conversation): only the rows near the
@@ -151,11 +184,18 @@ export function ChatRail({ view, marks, covered }: { view: RefObject<HTMLDivElem
   const at = useReading(view, marks);
   const [open, setOpen] = useState(false);
   const shut = useRef(0);
+  const held = useRef({ mouse: false, find: false });
   // The list stays while the mouse crosses from the rail to it.
-  const hold = (on: boolean) => {
+  const hold = (by: "mouse" | "find", on: boolean) => {
+    held.current[by] = on;
     clearTimeout(shut.current);
     if (on) setOpen(true);
-    else shut.current = window.setTimeout(() => setOpen(false), 150);
+    else if (!held.current.mouse && !held.current.find) shut.current = window.setTimeout(() => setOpen(false), 150);
+  };
+  const close = () => {
+    held.current.find = false;
+    setOpen(false);
+    view.current!.focus({ preventScroll: true });
   };
   useEffect(() => () => clearTimeout(shut.current), []);
   // Its height, and its place left of the scrollbar's room, which the chat keeps (dock.css, .dock-scroll): 15 to 16px
@@ -175,10 +215,10 @@ export function ChatRail({ view, marks, covered }: { view: RefObject<HTMLDivElem
   const shown = marks.slice(from, from + fit);
   const pitch = Math.max(TIGHT, Math.min(PITCH, room / marks.length));
   const cutTop = from > 0, cutBottom = from + fit < marks.length;
-  const go = (key: string) => { setOpen(false); jumpTo(view.current!, key); };
+  const go = (key: string) => { close(); jumpTo(view.current!, key); };
   return (
-    <div {...stylex.props(s.nav, covered && s.covered)} style={{ right: gutter }} onMouseEnter={() => hold(true)} onMouseLeave={() => hold(false)}>
-      {open && <NavList marks={marks} at={at} go={go} />}
+    <div {...stylex.props(s.nav, covered && s.covered)} style={{ right: gutter }} onMouseEnter={() => hold("mouse", true)} onMouseLeave={() => hold("mouse", false)}>
+      {open && <NavList marks={marks} at={at} go={go} close={close} finding={(on) => hold("find", on)} />}
       <div {...stylex.props(s.rail, cutTop && cutBottom ? s.cutBoth : cutTop ? s.cutTop : cutBottom && s.cutBottom)} style={{ "--pitch": `${pitch}px` } as CSSProperties}>
         {shown.map((m) => m.compact
           ? <span key={m.key} {...stylex.props(s.gap)} />
@@ -189,26 +229,50 @@ export function ChatRail({ view, marks, covered }: { view: RefObject<HTMLDivElem
 }
 
 // Your messages listed beside the rail, opened on the one being read.
-function NavList({ marks, at, go }: { marks: Mark[]; at: string | null; go: (key: string) => void }) {
+function NavList({ marks, at, go, close, finding }: { marks: Mark[]; at: string | null; go: (key: string) => void; close: () => void; finding: (on: boolean) => void }) {
+  const [find, setFind] = useState("");
+  const [pick, setPick] = useState<string | null>(null);
+  const [tall, setTall] = useState(0);
   const list = useRef<HTMLUListElement>(null);
-  useLayoutEffect(() => { list.current?.querySelector("[aria-selected=true], .on")?.scrollIntoView({ block: "center" }); }, []);
+  const words = useMemo(() => wordsOf(find), [find]);
+  const shown = useMemo(() => holding(marks, words), [marks, words]);
+  const yours = shown.filter(isYours), asked = words.join(" ");
+  const on = pick ?? (asked ? yours[0]?.key : at);
+  useLayoutEffect(() => setTall(list.current!.offsetHeight), []);
+  useLayoutEffect(() => { list.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: asked || pick ? "nearest" : "center" }); }, [asked, pick]);
+  const onKeyDown = (e: Pressed) => {
+    if (e.nativeEvent.isComposing) return;
+    const key = keyOf(e), by = key === "ArrowDown" ? 1 : key === "ArrowUp" ? -1 : 0;
+    if (key === "Escape") close();
+    else if (key === "Enter") { if (on && yours.some((m) => m.key === on)) go(on); }
+    else if (by) setPick(yours[Math.max(0, Math.min(yours.length - 1, yours.findIndex((m) => m.key === on) + by))]?.key ?? null);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
   return (
     <MenuBox xstyle={s.box}>
       <div {...stylex.props(s.listHead)}>
         Your messages
         <span {...stylex.props(s.keys)}><kbd>{"{"}</kbd> <kbd>{"}"}</kbd> previous, next</span>
       </div>
-      <MenuList ref={list} xstyle={s.list}>{marks.map((m) => <Row key={m.key} m={m} on={m.key === at} go={go} menu />)}</MenuList>
+      <FilterField icon={GLYPH.search} xstyle={s.listFind} placeholder="Find a message" aria-label="Find a message" autoComplete="off" spellCheck={false} value={find}
+        onChange={(e) => { setFind(e.target.value); setPick(null); }} onKeyDown={onKeyDown}
+        onFocus={() => finding(true)} onBlur={(e) => { if (document.activeElement !== e.currentTarget) finding(false); }} />
+      <MenuList ref={list} xstyle={[s.list, asked !== "" && dyn.atLeast(tall)]} onMouseDown={(e) => e.preventDefault()}>
+        {shown.map((m) => <Row key={m.key} m={m} on={m.key === on} go={go} words={words} menu />)}
+        {!shown.length && <MenuEmpty><MenuName>No message of yours has “{find.trim()}”</MenuName></MenuEmpty>}
+      </MenuList>
     </MenuBox>
   );
 }
 
-function Row({ m, on, go, menu = false }: { m: Mark; on: boolean; go: (key: string) => void; menu?: boolean }) {
+function Row({ m, on, go, words, menu = false }: { m: Mark; on: boolean; go: (key: string) => void; words: string[]; menu?: boolean }) {
   const compacted = <>Compacted{m.at ? ` · ${sent(m.at)}` : ""}</>;
   if (m.compact) return menu ? <MenuRow xstyle={[s.compact, s.ruled]}>{compacted}</MenuRow> : <li {...stylex.props(s.sheetRow, s.compact, s.sheetCompact, s.ruled)}>{compacted}</li>;
   const line = (
     <>
-      <span {...stylex.props(s.text, on && s.textOn, !menu && s.sheetText)}>{m.text}</span>
+      <span {...stylex.props(s.text, on && s.textOn, !menu && s.sheetText)}>{excerpt(m.text, words, menu ? 48 : 80)}</span>
       {m.at ? <time {...stylex.props(s.when, !menu && s.sheetWhen)} title={whole(m.at)}>{sent(m.at)}</time> : null}
     </>
   );
@@ -241,8 +305,8 @@ function NavSheet({ marks, at, close, go }: { marks: Mark[]; at: string | null; 
     addEventListener("keydown", esc, true);
     return () => removeEventListener("keydown", esc, true);
   }, [close]);
-  const words = find.trim().toLowerCase();
-  const shown = words ? marks.filter((m) => !m.compact && m.text.toLowerCase().includes(words)) : marks;
+  const words = useMemo(() => wordsOf(find), [find]);
+  const shown = useMemo(() => holding(marks, words), [marks, words]);
   return (
     <>
       <div {...stylex.props(s.overlay)} onClick={close} />
@@ -260,7 +324,7 @@ function NavSheet({ marks, at, close, go }: { marks: Mark[]; at: string | null; 
           <TextField xstyle={s.findField} placeholder="Find a message" value={find} onChange={(e) => { setFind(e.target.value); list.current?.scrollTo(0, 0); }} />
         </label>
         <ul ref={list} {...stylex.props(s.sheetList)}>
-          {shown.map((m) => <Row key={m.key} m={m} on={m.key === at} go={go} />)}
+          {shown.map((m) => <Row key={m.key} m={m} on={m.key === at} go={go} words={words} />)}
           {!shown.length && <li {...stylex.props(s.sheetRow, s.none)}>No message of yours has “{find.trim()}”</li>}
         </ul>
       </div>
@@ -306,12 +370,14 @@ const s = stylex.create({
     lineHeight: "normal",
     color: color["--text-2"],
   },
+  listFind: { marginInline: space["--space-8"], marginBottom: space["--space-6"], marginTop: space["--space-8"] },
   keys: { marginLeft: "auto", color: color["--text-4"], fontWeight: type["--weight-regular"] },
   list: { maxHeight: "min(60vh, 520px)", overflowY: "auto", scrollbarWidth: "thin", scrollbarColor: "var(--scrollbar) transparent" },
   row: { gap: space["--space-8"], height: { default: 30, [media.phone]: 40 } },
   hover: { backgroundColor: { default: null, ":hover": color["--btn-ghost-hover"] } },
   text: { flex: 1, minWidth: 0, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", color: color["--text-2"] },
   textOn: { color: color["--text-1"] },
+  mark: { color: color["--text-1"], backgroundColor: "transparent", fontWeight: type["--weight-semibold"] },
   when: { flex: "none", fontFamily: type["--font"], fontSize: type["--font-size-xs"], fontWeight: type["--weight-regular"], lineHeight: "normal", color: color["--text-4"] },
   compact: {
     display: "flex",
@@ -406,4 +472,8 @@ const s = stylex.create({
   },
   sheetWhen: { lineHeight: "18px" },
   none: { display: "block", color: color["--text-3"], fontSize: type["--font-size-sm"] },
+});
+
+const dyn = stylex.create({
+  atLeast: (height: number) => ({ minHeight: height }),
 });
