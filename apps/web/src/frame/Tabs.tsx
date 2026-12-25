@@ -34,7 +34,7 @@ export const Tabs = observer(function Tabs() {
 const Tab = observer(function Tab({ page, here }: { page: PageDef; here: boolean }) {
   const count = page.count?.() ?? 0;
   return (
-    <Go {...stylex.props(s.tab, here && s.here)} to={page.to!}>
+    <Go {...stylex.props(s.tab, here && s.here)} to={page.to}>
       {cloneElement(page.icon, { className: stylex.props(s.icon, extras.decor === "noel" && s.iconNoel).className })}
       {page.name}{count > 0 && <span {...stylex.props(s.count)}>{count}</span>}
     </Go>

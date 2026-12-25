@@ -9,7 +9,7 @@ export interface PageDef {
   name: string;
   keys: string;
   icon: ReactElement<{ className?: string }>;
-  to?: string;
+  to: string;
   under?: string[];
   rail?: boolean;
   count?: () => number;
@@ -66,9 +66,9 @@ const inside = (path: string, at: string) => path === at || path.startsWith(`${a
 
 export const appAt = (path = location.pathname): AppDef => defined.find((app) => app.home !== "/" && inside(path, app.home)) ?? defined[0];
 
-export const railed = (app: AppDef) => app.pages.filter((p) => p.rail !== false && p.to);
+export const railed = (app: AppDef) => app.pages.filter((p) => p.rail !== false);
 
-export const isHere = (page: PageDef, path: string) => [page.to!, ...(page.under ?? [])].some((at) => inside(path, at));
+export const isHere = (page: PageDef, path: string) => [page.to, ...(page.under ?? [])].some((at) => inside(path, at));
 
 export const everywhere = () => defined.flatMap((app) => app.everywhere?.() ?? []);
 export const suggested = (text: string) => defined.flatMap((app) => app.suggest?.(text) ?? []);

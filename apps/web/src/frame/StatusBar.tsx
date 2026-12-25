@@ -42,7 +42,7 @@ export const StatusBar = observer(function StatusBar() {
 
 const Agents = observer(function Agents() {
   return (
-    <StatusItem title="Agents  G then A" onClick={() => openSearch()}>
+    <StatusItem onClick={() => openSearch()}>
       <StatusName>Agents</StatusName>
       {(["review", "running"] as const).filter(countOf).map((status) => (
         <span key={status} title={STATUS_NAMES[status]} {...stylex.props(s.count)}><StateIcon state={status} size={12} />{countOf(status)}</span>

@@ -26,7 +26,7 @@ export const Sidebar = observer(function Sidebar() {
       <SideRail>
         {pages.map((p) => {
           const count = p.count?.() ?? 0;
-          return <NavItem key={p.id} rail wide={rail.wide} here={isHere(p, pathname)} to={p.to!} title={rail.wide ? "" : `${p.name}  ${p.keys}`} name={p.name} icon={p.icon}>{count > 0 ? <NavCount>{count}</NavCount> : p.waits?.() && !isHere(p, pathname) && <span role="img" aria-label="Waits for you" {...stylex.props(s.dot)} />}</NavItem>;
+          return <NavItem key={p.id} rail wide={rail.wide} here={isHere(p, pathname)} to={p.to} title={rail.wide ? "" : `${p.name}  ${p.keys}`} name={p.name} icon={p.icon}>{count > 0 ? <NavCount>{count}</NavCount> : p.waits?.() && !isHere(p, pathname) && <span role="img" aria-label="Waits for you" {...stylex.props(s.dot)} />}</NavItem>;
         })}
       </SideRail>
       <SideEdge wide={rail.wide} onWide={setWide} />

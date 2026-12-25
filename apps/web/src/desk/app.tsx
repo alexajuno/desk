@@ -1,9 +1,8 @@
 import type { Action, AppDef } from "../app/define";
 import { openIssue } from "../frame/open";
-import { openSearch } from "../search/SearchBox";
 import { newSession } from "../sessions/Dock";
 import { ui } from "../store/ui";
-import { CHATS_ICON, EXTENSIONS_ICON, GLYPH } from "../ui/icons";
+import { EXTENSIONS_ICON, GLYPH } from "../ui/icons";
 import { onKey } from "./keys";
 
 const create = (): Action[] => [
@@ -20,7 +19,6 @@ export const desk: AppDef = {
   name: "desk",
   home: "/",
   pages: [
-    { id: "chats", name: "Agents", keys: "G then A", icon: CHATS_ICON, rail: false, run: () => openSearch() },
     { id: "extensions", name: "Extensions", keys: "G then X", icon: EXTENSIONS_ICON, rail: false, to: "/extensions", also: "pool seat" },
   ],
   create,
