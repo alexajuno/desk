@@ -9,7 +9,7 @@ import { action, makeObservable, observable } from "mobx";
 import { observer } from "mobx-react-lite";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { CommandInput, FieldChip } from "luic";
+import { CommandInput, FieldChip, IconButton } from "luic";
 import { finish, finishWord } from "../agents/acts";
 import { agentRows, dueText, grouped, LISTED, rowOf, STATUSES, statusOf, type AgentRow } from "../agents/listing";
 import { prime, usePage } from "../api/page";
@@ -17,14 +17,15 @@ import { suggested } from "../app/define";
 import { deskPath, go } from "../app/nav";
 import { STATUS_NAMES, type IssueRow } from "../lib/desk";
 import { keyOf, touch, vimKeys } from "../lib/keys";
-import { openSession } from "../sessions/Dock";
+import { newSession, openSession } from "../sessions/Dock";
 import { pickSetting } from "../settings/choices";
 import { issues } from "../store/issues";
-import { GLYPH, StateIcon } from "../ui/icons";
+import { coverPage, uncover } from "../ui/back";
+import { GLYPH, LEFT, StateIcon } from "../ui/icons";
 import { closeMenu, MenuBox, MenuEmpty, MenuFoot, MenuFootButton, MenuHeading, MenuCap, MenuList, raiseMenus, MenuRow, overCreator } from "../ui/menu";
 import { media } from "../ui/media.stylex";
 import { sx } from "../ui/sx";
-import { color, radius, space, type } from "../ui/tokens.stylex";
+import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
 import { appActions, matching, subjectActions, subjectNow, type Action, type Subject } from "./actions";
 import { catchKeys, takeCaught } from "./catcher";
 import { catalog, findChats, matcher } from "./chats";
@@ -121,24 +122,29 @@ class Search {
   open = false;
   start: Start = { query: "", subject: null };
   constructor() {
-    makeObservable(this, { open: observable, show: action, hide: action });
+    makeObservable<Search, "shut">(this, { open: observable, show: action, shut: action });
   }
   show(query?: string) {
     const subject = query === undefined ? subjectNow() : null; // before a menu closing moves the focus
     closeMenu();
-    catchKeys(); // what is typed before the box draws (catcher.tsx)
+    if (!touch) catchKeys(); // what is typed before the box draws (catcher.tsx)
     this.start = { query: query ?? "", subject };
+    if (!this.open) coverPage(() => this.shut());
     this.open = true;
     raiseMenus(true);
   }
-  hide() {
+  hide(then?: () => void) {
+    this.shut();
+    uncover(0, then);
+  }
+  private shut() {
     this.open = false;
     raiseMenus(false);
   }
 }
 export const search = new Search();
 export const openSearch = (query?: string) => search.show(query);
-export const closeSearch = () => search.hide();
+export const closeSearch = (then?: () => void) => search.hide(then);
 
 // This opening of the box, told to the server's search log as it closes (searchlog.ts).
 interface Visit { opened: number; keys: number; serverMs: number | null; query: string; tab: string; picked: Record<string, unknown> }
@@ -156,17 +162,18 @@ function tellVisit() {
 function openHit(h: Hit, rank: number) {
   if (h.act) {
     if (visit) visit.picked = { picked_kind: "action", picked: h.act.id, picked_title: h.act.label, picked_from: "browser", rank, took_ms: performance.now() - visit.opened };
-    closeSearch();
-    void h.act.run();
+    const run = h.act.run;
+    closeSearch(() => void run());
     return;
   }
   if (visit) visit.picked = { picked_kind: h.kind, picked: h.key, picked_title: h.title.replace(/<\/?mark>/g, ""),
     picked_from: h.found ?? (h.kind === "setting" ? "browser" : "server"), rank, took_ms: performance.now() - visit.opened };
-  closeSearch();
-  if (h.kind === "chat") openSession(h.session!, h.issue?.slug);
-  else if (h.kind === "issue") go(`/issue/${h.issue!.slug}`);
-  else if (h.kind === "ask") go(`/inbox?i=${encodeURIComponent(h.key)}`);
-  else pickSetting(h.key.slice("setting/".length), h.title.replace(/<\/?mark>/g, ""));
+  closeSearch(() => {
+    if (h.kind === "chat") openSession(h.session!, h.issue?.slug);
+    else if (h.kind === "issue") go(`/issue/${h.issue!.slug}`);
+    else if (h.kind === "ask") go(`/inbox?i=${encodeURIComponent(h.key)}`);
+    else pickSetting(h.key.slice("setting/".length), h.title.replace(/<\/?mark>/g, ""));
+  });
 }
 
 const stateOf = (i: Pick<IssueRow, "slug" | "state">) => statusOf(i.slug) ?? i.state;
@@ -210,6 +217,7 @@ const keysOf = (hint: string) => hint.split(" ").map((k, i) => (k === "then" ? <
 const SearchView = observer(function SearchView() {
   const start = search.start;
   const vim = vimKeys(usePage<{ vim_keys: boolean }>("/api/settings", "", false).data);
+  const listFirst = vim || touch;
   const [query, setQuery] = useState(start.query);
   const [scopes, setScopes] = useState<Scope[]>([]);
   const [target, setTarget] = useState<Subject | null>(null);
@@ -314,7 +322,7 @@ const SearchView = observer(function SearchView() {
   const ends = target ? null : finishWord(rowOfHit(focused)), about = target ? null : subjectOf(focused);
 
   // Text a chip or an offer leaves or puts back, with the caret where it belongs.
-  const retype = (text: string, focus = !vim || typing) => {
+  const retype = (text: string, focus = !listFirst || typing) => {
     setQuery(text);
     setAt(null);
     caretTo.current = text.length;
@@ -339,14 +347,16 @@ const SearchView = observer(function SearchView() {
     const of = subjectOf(h);
     if (target || !of || !subjectActions(of).length) return;
     left.current = { query, at: h!.key };
+    coverPage(() => state.current.restore());
     setTarget(of);
     retype("");
   }
-  function back() {
+  function restore() {
     setTarget(null);
     retype(left.current.query);
     setAt(left.current.at);
   }
+  const back = () => uncover(1, () => state.current.restore());
   function end() {
     if (target) {
       const r = target.kind === "issue" ? rowOf(target.slug) : undefined;
@@ -413,11 +423,11 @@ const SearchView = observer(function SearchView() {
     else return false;
     return true;
   }
-  const state = useRef({ press, composing: false });
-  state.current.press = press;
+  const state = useRef({ press, restore, composing: false });
+  Object.assign(state.current, { press, restore });
 
   useEffect(() => {
-    if (vim) return el.current?.focus();
+    if (vim || (touch && !start.query)) return el.current?.focus();
     input.current?.focus();
     const caught = takeCaught();
     if (caught) retype(caught);
@@ -450,12 +460,12 @@ const SearchView = observer(function SearchView() {
   }, [focused?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const row = (h: Hit) => (
-    <MenuRow key={h.key} on={h === focused} data-on={h === focused || undefined}
+    <MenuRow key={h.key} on={h === focused && (!touch || typing)} data-on={h === focused || undefined}
       onMouseMove={() => { if (h !== focused) setAt(h.key); }} onClick={() => pick(h)} onContextMenu={(e) => { e.preventDefault(); enter(h); }}>
       <span {...stylex.props(st.ic, (h.kind === "action" || (h.kind === "chat" && !h.issue && !h.row)) && h !== focused && st.actionIc)}>{icon(h)}</span>
       {h.act ? <span {...stylex.props(st.title)}>{h.title}</span> : <span {...stylex.props(st.title, h.row?.unread && st.unread)} dangerouslySetInnerHTML={{ __html: h.title }} />}
       {h.snippet && <span {...stylex.props(st.match)} dangerouslySetInnerHTML={{ __html: h.snippet }} />}
-      {h.act && !h.act.says ? h.act.hint && !touch && worksHere(h.act.hint) && <span {...stylex.props(st.keys)}>{keysOf(h.act.hint)}</span> : <span {...stylex.props(st.where)}>{where(h)}</span>}
+      {h.act && !h.act.says ? h.act.hint && !touch && worksHere(h.act.hint) && <span {...stylex.props(st.keys)}>{keysOf(h.act.hint)}</span> : where(h) && <span {...stylex.props(st.where)}>{where(h)}</span>}
     </MenuRow>
   );
   const list: ReactNode[] = sections.flatMap((s) => [
@@ -469,6 +479,7 @@ const SearchView = observer(function SearchView() {
       onMouseDown={(e) => { if (e.target !== input.current) e.preventDefault(); }}>
       {(target || (commands && subject)) && <About of={target ?? subject!} />}
       <div {...stylex.props(st.head)}>
+        <IconButton label={target ? "Back" : "Close"} icon={LEFT} onClick={() => (target ? back() : closeSearch())} xstyle={[st.onPhone, st.leave]} />
         <span {...stylex.props(st.glass)}>{GLYPH.search}</span>
         <div {...sx("s-bar", st.bar)} onMouseDown={(e) => { if (e.target === e.currentTarget) input.current?.focus(); }}>
           {!target && scopes.map((s, i) => (
@@ -486,6 +497,7 @@ const SearchView = observer(function SearchView() {
             </MenuFootButton>
           )}
         </div>
+        {!target && <IconButton label="New chat" icon={GLYPH.plus} onClick={() => closeSearch(() => void newSession())} xstyle={[st.onPhone, st.start]} />}
       </div>
       <MenuList xstyle={[st.list, !words && !commands && st.resting]}>{list}</MenuList>
       <MenuFoot xstyle={st.foot}>
@@ -521,9 +533,14 @@ const st = stylex.create({
     display: "flex",
     flexDirection: "column",
     outlineStyle: "none",
-    top: { default: "13vh", [media.phone]: 8 },
-    width: { default: 720, [media.phone]: "calc(100vw - 16px)" },
+    top: { default: "13vh", [media.phone]: 0 },
+    bottom: { default: null, [media.phone]: 0 },
+    width: { default: 720, [media.phone]: "100%" },
     maxWidth: { default: "calc(100vw - 32px)", [media.phone]: "none" },
+    paddingBottom: { default: 0, [media.phone]: "max(env(safe-area-inset-bottom, 0px), env(keyboard-inset-height, 0px))" },
+    borderWidth: { default: "0.5px", [media.phone]: 0 },
+    borderRadius: { default: radius["--radius-panel"], [media.phone]: 0 },
+    boxShadow: { default: shadow["--shadow-modal"], [media.phone]: "none" },
   },
   subject: {
     display: "inline-flex",
@@ -554,14 +571,16 @@ const st = stylex.create({
     paddingTop: space["--space-6"],
     paddingInline: 18,
     paddingBottom: 0,
-    flexWrap: { default: "nowrap", [media.phone]: "wrap" },
   },
-  glass: { flex: "none", display: "flex", marginTop: space["--space-12"], color: color["--text-tip"] },
+  onPhone: { display: { default: "none", [media.phone]: "inline-grid" }, marginTop: space["--space-6"] },
+  leave: { marginLeft: -6 },
+  start: { marginRight: -6 },
+  glass: { flex: "none", display: { default: "flex", [media.phone]: "none" }, marginTop: space["--space-12"], color: color["--text-tip"] },
   bar: {
     position: "relative",
     flexGrow: 1,
     flexShrink: 1,
-    flexBasis: { default: "0%", [media.phone]: "calc(100% - 40px)" },
+    flexBasis: "0%",
     minWidth: 0,
     display: "flex",
     flexWrap: "wrap",
@@ -578,10 +597,12 @@ const st = stylex.create({
   offer: { display: "inline-flex", alignItems: "center", gap: space["--space-6"] },
   scopeIc: { display: "inline-flex", color: color["--text-3"] },
   list: {
-    maxHeight: { default: "min(560px, calc(87vh - 140px))", [media.phone]: "calc(100dvh - var(--floor) - 140px)" },
+    flexGrow: { default: null, [media.phone]: 1 },
+    minHeight: { default: null, [media.phone]: 0 },
+    maxHeight: { default: "min(560px, calc(87vh - 140px))", [media.phone]: "none" },
     margin: 0,
   },
-  resting: { maxHeight: { default: "min(456px, calc(87vh - 140px))", [media.phone]: "calc(100dvh - var(--floor) - 140px)" } },
+  resting: { maxHeight: { default: "min(456px, calc(87vh - 140px))", [media.phone]: "none" } },
   unread: { fontWeight: type["--weight-semibold"] },
   heading: { display: "flex", justifyContent: "space-between" },
   all: { fontWeight: type["--weight-regular"], color: color["--text-cmd-hint"] },

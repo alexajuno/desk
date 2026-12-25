@@ -19,6 +19,7 @@ import { splashUp, useSplash } from "../app/splash";
 import { CLOSED, fold, KEY, type State } from "../lib/desk";
 import { drawnBy, markdown } from "../lib/markdown";
 import { enterSends, typing } from "../lib/keys";
+import { phone } from "../lib/phone";
 import { prime, seenPage, usePage } from "../api/page";
 import { HeadStatus, Lands, Screens, StepButtons, Title, useStep, type IssuePageData } from "../issues/IssueView";
 import { useLive as useIssueLive } from "../issues/useLive";
@@ -187,8 +188,6 @@ const SAID_MARGIN = 16; // where a jump leaves your message, under the view's to
 const quiet = (s: LiveSession) => !s.items.length && !s.pending.length && !s.working;
 
 // A chat as the middle shows it; the Inbox draws one in its right pane too.
-const phone = matchMedia("(max-width: 640px)");
-
 export function SessionView({ id }: { id: string }) {
   return <ChatView s={useLive(id)!} />;
 }

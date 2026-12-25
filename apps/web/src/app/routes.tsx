@@ -8,9 +8,10 @@ import { FilePage } from "../files/FilePage";
 import { NotifiedPage } from "../inbox/NotifiedPage";
 import { ExtensionsPage } from "../extensions/ExtensionsPage";
 import { DesignPage } from "../design/DesignPage";
+import { phone } from "../lib/phone";
 import { openSearch } from "../search/SearchBox";
 import { SettingsPage } from "../settings/SettingsPage";
-import { NoSession, SessionPage, toNewSession } from "../harness/SessionPage";
+import { NoSession, SessionPage, toFirst, toLatest, toNewSession } from "../harness/SessionPage";
 import { AppPage, moduleIn } from "./AppPage";
 import { Crashed } from "./Crashed";
 import { rowsIn } from "./splash";
@@ -20,6 +21,9 @@ import { rowsIn } from "./splash";
 const at = (url: (args: LoaderFunctionArgs) => string) => (args: LoaderFunctionArgs) => prime(url(args));
 // Under the splash nothing draws until the first page can (react-router's own fallback warns when a route has none).
 const Booting = () => null;
+
+const unlessAsked = (...names: string[]) => (args: LoaderFunctionArgs) =>
+  !phone.matches || names.some((name) => args.params[name] ?? new URL(args.request.url).searchParams.get(name)) ? null : toLatest(args);
 
 function Listed({ words = "" }: { words?: string }) {
   const { slug = "" } = useParams(), typed = new URLSearchParams(useLocation().search).get("q") ?? (slug || words);
@@ -31,15 +35,15 @@ function Listed({ words = "" }: { words?: string }) {
 // has them, kept current over the sync socket.
 export const router = createBrowserRouter(
   [{ element: <Frame />, errorElement: <Crashed />, HydrateFallback: Booting, loader: rowsIn, shouldRevalidate: () => false, children: [
-    { path: "/", element: <NoSession />, loader: toNewSession },
+    { path: "/", element: <NoSession />, loader: toFirst },
     ...["/issues", "/backlog", "/issues/active", "/issues/backlog", "/projects", "/project/:slug", "/project/:slug/*", "/teams", "/team/:slug", "/team/:slug/*", "/chats", "/search", "/sessions"]
-      .map((path) => ({ path, element: <Listed /> })),
+      .map((path) => ({ path, element: <Listed />, loader: unlessAsked("q", "slug") })),
     { path: "/todos", element: <Listed words="todo" /> },
     { path: "/agent/:name", element: <AgentPage />, loader: at(({ params }) => `/api/page/agent/${params.name}`) },
     { path: "/issue/:slug", element: <IssuePage />, loader: at(({ params }) => `/api/page/issue/${params.slug}`) },
     { path: "/issue/:slug/f/:name", element: <FilePage />,
       loader: at(({ params }) => `/api/page/file/${params.slug}/${encodeURIComponent(params.name ?? "")}`) },
-    { path: "/inbox", element: <NotifiedPage /> },
+    { path: "/inbox", element: <NotifiedPage />, loader: unlessAsked("i") },
     { path: "/sessions/new", element: <NoSession />, loader: toNewSession },
     { path: "/sessions/:id", element: <SessionPage /> },
     { path: "/extensions", element: <ExtensionsPage /> },

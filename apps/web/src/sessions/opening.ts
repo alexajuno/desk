@@ -3,6 +3,7 @@
 // back to a chat took about 10 s on the laptop and the phone alike, which no test desk showed ("it happens on returning
 // a session", the user, 19 Nov).
 import { postJson } from "../api/http";
+import { phone } from "../lib/phone";
 
 const SLOW = 2000; // ms from the input to the conversation drawn
 const FRESH_INPUT = 30_000; // ms an input stays the cause of a chat that comes on screen after it
@@ -103,7 +104,7 @@ export function drawn(id: string, held: { chats: number; items: number }) {
       sync_up: o.sync, since_sync: o.sinceSync === null ? null : Math.round(o.sinceSync),
       since_visible: o.sinceVisible === null ? null : Math.round(o.sinceVisible),
       since_load: Math.round(from),
-      phone: matchMedia("(max-width: 640px)").matches,
+      phone: phone.matches,
       held_chats: held.chats, held_items: held.items,
       heap_mb: memory ? Math.round(memory.usedJSHeapSize / 1048576) : null,
     }).catch(() => {});

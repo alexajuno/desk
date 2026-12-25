@@ -682,6 +682,8 @@ export function agentChats(): Chat[] {
   return chats().filter((c) => KINDS.has(c.kind ?? "")).sort((a, b) => (lastMoved.get(b.id) ?? 0) - (lastMoved.get(a.id) ?? 0));
 }
 
+export const latest = (): Chat | undefined => agentChats().find((c) => !c.deleted && !c.lead && transcripts.pathAsListed(c.session));
+
 // --- moving a chat -------------------------------------------------------------------------------------------------
 // A chat's session loads the folder it runs in, and only that one, so once it binds to an issue in another folder, or
 // asks to move (moveTo), it runs there from its next start, and the host ends a process running now once its turn ends.

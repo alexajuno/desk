@@ -4,6 +4,8 @@ import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
 import { type LoaderFunctionArgs, replace, useParams } from "react-router";
+import { splashUp } from "../app/splash";
+import { phone } from "../lib/phone";
 import { ChatView, makeSession } from "../sessions/Dock";
 import { useHarness } from "../sessions/live";
 import { BarApps } from "../frame/Apps";
@@ -14,6 +16,22 @@ export async function toNewSession({ request }: LoaderFunctionArgs) {
   const id = await makeSession(new URL(request.url).searchParams.get("say") ?? "");
   return id ? replace(`/sessions/${id}`) : null;
 }
+
+async function latestChat(): Promise<string | null> {
+  try {
+    const res = await fetch("/api/page/latest", { cache: "no-store" });
+    return res.ok ? ((await res.json()) as { path: string | null }).path : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function toLatest(args: LoaderFunctionArgs) {
+  const path = phone.matches && !new URL(args.request.url).searchParams.has("say") ? await latestChat() : null;
+  return path ? replace(path) : toNewSession(args);
+}
+
+export const toFirst = (args: LoaderFunctionArgs) => (splashUp() ? toLatest(args) : toNewSession(args));
 
 export const NoSession = () => <Bar crumb={<BarApps />} />;
 
