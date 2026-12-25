@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { keeperAt, keeperPath } from "../src/keeper/address.ts";
 import { amount, asksToBuy, readBuy } from "../src/keeper/read.ts";
 import { money } from "../src/keeper/words.ts";
 
@@ -32,15 +31,4 @@ test("an amount typed into a field", () => {
 test("an amount as the question writes it", () => {
   assert.deepEqual([950, 60_000, 999_600, 2_450_000, 31_400_000, 240_000_000, 6_100_000_000].map(money), ["1k", "60k", "1M", "2.5M", "31.4M", "240M", "6.1B"]);
   assert.equal(money(-820_000), "−820k");
-});
-
-test("keeper's app is on the host desk is opened on, at the port its scheme has", () => {
-  assert.equal(keeperAt("/", { protocol: "https:", hostname: "laptop.example.ts.net" }), "https://laptop.example.ts.net:8444/");
-  assert.equal(keeperAt("/money", { protocol: "http:", hostname: "127.0.0.1" }), "http://127.0.0.1:8768/money");
-  assert.equal(keeperAt("/", { protocol: "http:", hostname: "localhost" }), "http://localhost:8768/");
-});
-
-test("desk's old address for money leads to keeper's money, and any other to its front page", () => {
-  for (const old of ["/keeper/money", "/keeper/money/", "/life/money"]) assert.equal(keeperPath(old), "/money", old);
-  for (const old of ["/keeper", "/keeper/", "/keeper/time", "/keeper/moneybox", "/life", "/life/hours"]) assert.equal(keeperPath(old), "/", old);
 });

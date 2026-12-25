@@ -3,7 +3,6 @@ import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
 import { Button } from "luic";
 import { color, motion, space, type } from "../ui/tokens.stylex";
-import { keeperAt } from "./address";
 import { keeper, type Decision as Asked } from "./store";
 
 const words = (d: Asked) => d.said === "accept" ? [d.done, d.after] : d.said === "refuse" ? [d.title, "You said no. It is kept beside what you really do."] : [d.title, d.why];
@@ -27,7 +26,7 @@ export const Decision = observer(function Decision({ moved }: { moved?: string }
           </div>
         )}
       </div>
-      <a {...stylex.props(s.link)} href={keeperAt()} target="_blank" rel="noreferrer">Open Keeper</a>
+      <a {...stylex.props(s.link)} href="/keeper/">Open Keeper</a>
     </section>
   );
 });

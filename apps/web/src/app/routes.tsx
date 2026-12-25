@@ -6,7 +6,6 @@ import { Frame } from "../frame/Frame";
 import { IssuePage } from "../issues/IssuePage";
 import { FilePage } from "../files/FilePage";
 import { InboxPage } from "../inbox/InboxPage";
-import { keeperAt, keeperPath } from "../keeper/address";
 import { ChatsPage } from "../lists/ChatsPage";
 import { ExtensionsPage } from "../extensions/ExtensionsPage";
 import { DesignPage } from "../design/DesignPage";
@@ -15,6 +14,7 @@ import { listUrl } from "../lists/useList";
 import { openSearch } from "../search/SearchBox";
 import { SettingsPage } from "../settings/SettingsPage";
 import { SessionPage, toNewSession } from "../harness/SessionPage";
+import { AwayPage } from "./AwayPage";
 import { Crashed } from "./Crashed";
 import { rowsIn } from "./splash";
 
@@ -46,11 +46,6 @@ function ToLabelled({ label }: { label: string }) {
   return <Navigate to={slug ? `/issues?label.${label}=${encodeURIComponent(slug)}` : "/issues"} replace />;
 }
 
-function toKeeper({ request }: LoaderFunctionArgs) {
-  location.replace(keeperAt(keeperPath(new URL(request.url).pathname)));
-  return new Promise<never>(() => {});
-}
-
 // desk's pages, at the addresses they always had. The frame waits for desk's rows once, as desk opens; after that it
 // has them, kept current over the sync socket.
 export const router = createBrowserRouter(
@@ -80,6 +75,6 @@ export const router = createBrowserRouter(
     { path: "/design", element: <DesignPage /> },
     { path: "/settings", element: <Navigate to="/settings/preferences" replace /> },
     { path: "/settings/:section", element: <SettingsPage />, loader: at(() => "/api/settings") },
-  ] },
-  ...["/keeper/*", "/life/*"].map((path) => ({ path, HydrateFallback: Booting, loader: toKeeper }))],
+    { path: "/:app/*", element: <AwayPage /> },
+  ] }],
 );

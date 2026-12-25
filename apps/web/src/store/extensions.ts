@@ -4,10 +4,9 @@
 // back as an answer, which the command menu shows, and the pick goes back to run it on.
 import { action, makeObservable, observableRef } from "mobx";
 import { postJson, reason } from "../api/http";
-import { openKeeper } from "../keeper/address";
 import { openMenu, type MenuItem } from "../ui/menu";
 import { toast, type SwitchApp } from "luic";
-import { apps } from "./apps";
+import { appOf, apps } from "./apps";
 
 export interface BarItem {
   id: string;
@@ -64,7 +63,8 @@ export const statuses = (text: string) => text.split(/\s{2,}/).filter(Boolean);
 
 // Run a command as the server's extension has it, showing what it says and each quick pick it opens.
 export async function runCommand(command: string) {
-  if (command === "keeper.open") return void openKeeper();
+  const app = command.endsWith(".open") && appOf(command.slice(0, -".open".length));
+  if (app) return apps.go(app);
   let res = await postJson(`/api/commands/${encodeURIComponent(command)}`).catch(() => null);
   for (;;) {
     if (!res?.ok) return void toast(res ? await reason(res) : "desk did not answer");
