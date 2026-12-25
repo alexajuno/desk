@@ -36,6 +36,7 @@ curl -fsSL -o ~/.local/bin/jq "https://github.com/jqlang/jq/releases/download/jq
 export PATH="$HOME/.local/share/desk-node/bin:$HOME/.local/bin:$PATH"
 npm install -g @alexajuno/desk
 desk install
+ln -sf "$(command -v desk)" ~/.local/bin/desk
 ```
 
 Leave the first folder out of `PATH` when Node was there already. When npm may not write to its folder, add `--prefix ~/.local` to the install.
@@ -52,3 +53,12 @@ curl -fsS http://127.0.0.1:8790/api/agents/setup/say --json '{"message": "This d
 When `/version` does not answer, read `journalctl --user -u desk -n 30` and fix what it says.
 
 Then tell them it is ready: open http://127.0.0.1:8790, or the desk shortcut on the desktop, where the setup agent's hello waits in the Inbox.
+
+## Updating or removing it later
+
+```bash
+export PATH="$HOME/.local/share/desk-node/bin:$HOME/.local/bin:$PATH"
+npm install -g @alexajuno/desk && systemctl --user restart desk
+```
+
+`desk uninstall` takes desk off again and leaves their issues in `~/.local/share/desk`.
