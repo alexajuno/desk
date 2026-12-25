@@ -167,7 +167,7 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
               older issue's Result. Then the
               sub-issues, which the agent files, so the section shows only once there is one (Add sub-issue is in the ⋯
               menu). */}
-          <Description key={p.slug} body={data.body} html={data.body_html} save={(t, base) => setField(p.slug, "body", t, base)} />
+          <Description key={p.slug} body={data.body} save={(t, base) => setField(p.slug, "body", t, base)} />
           {data.artifacts.length > 0 && <Files slug={p.slug} artifacts={data.artifacts} />}
           {!(data.reviewing && steps) && data.screens.length > 0 && (
             <section className="sec" data-sec="screens">

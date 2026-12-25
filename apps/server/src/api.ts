@@ -54,7 +54,6 @@ import { Refused } from "./threads.ts";
 import { HttpError } from "./pages.ts";
 import { fill, HANDED } from "./prompts.ts";
 import * as roster from "./roster.ts";
-import { tableOfBoxes } from "./boxes.ts";
 import { find } from "./search.ts";
 import { EFFORTS, type Effort } from "./settings.ts";
 import * as settings from "./settings.ts";
@@ -338,8 +337,6 @@ export function routes(app: FastifyInstance) {
       const i = await loadIssue(req.params.slug), name = req.params.name;
       const sent = typeof req.body === "string" ? req.body : str(((req.body ?? {}) as Record<string, unknown>).text);
       if (!/^[\p{L}\p{N}][\p{L}\p{N} ’'-]*$/u.test(name)) throw new HttpError(422, `${name} is no section name: use words, such as Plan.`);
-      const boxes = tableOfBoxes(sent);
-      if (boxes) throw new HttpError(422, boxes);
       try {
         store.setSection(i, name, store.sectionText(name, sent));
       } catch (error) {

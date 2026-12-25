@@ -8,9 +8,9 @@ desk keeps your work as issues. Each issue is one Markdown document, holding wha
 
 ## One document per issue
 
-What you asked goes in the Context, in your own words, and the agent writes the plan under it. D2 diagrams draw right in the page, so a flow or an architecture reads at a glance.
+What you asked goes in the Context, in your own words, and the agent writes the plan under it.
 
-![An issue's document, with its context, plan and diagram](https://raw.githubusercontent.com/alexajuno/desk/main/docs/images/issue.png)
+![An issue's document, with its context and plan](https://raw.githubusercontent.com/alexajuno/desk/main/docs/images/issue.png)
 
 ## A chat for every issue
 

@@ -1,4 +1,4 @@
-// An issue's own Markdown or D2 file, drawn as a document (templates/file.html), with its contents beside it when it
+// An issue's own Markdown file, drawn as a document (templates/file.html), with its contents beside it when it
 // has headings. The top bar's Read mode switches documents to the reading rules (big text, about 66 characters a line),
 // remembered in this browser; a link to a heading unfolds the sections it sits in.
 import * as stylex from "@stylexjs/stylex";

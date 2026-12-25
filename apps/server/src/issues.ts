@@ -105,7 +105,7 @@ function* lines(text: string): Generator<[string, boolean]> {
   }
 }
 
-// The document's parts, split at its ## headings outside code fences: a d2 sketch's "## " is no heading.
+// The document's parts, split at its ## headings outside code fences.
 export function parts(body: string): Part[] {
   const out: Part[] = [{ name: "", raw: "" }];
   for (const [line, outside] of lines(body)) {

@@ -25,7 +25,7 @@ import * as threadkinds from "./threadkinds.ts";
 import * as live_ from "./live.ts";
 import * as notices from "./notices.ts";
 import * as pins from "./pins.ts";
-import { drawAll, toHtml, toHtmlWithToc } from "./render.ts";
+import { toHtml, toHtmlWithToc } from "./render.ts";
 import * as roster from "./roster.ts";
 import { findScored, markRanges } from "./search.ts";
 import * as sessions from "./sessions.ts";
@@ -490,7 +490,6 @@ export async function issuePageJson(all: Map<string, Issue>, slug: string) {
   const files = artifacts(slug);
   await activity.noteFiles(i.num!, files.map((f) => ({ name: f.name, at: f.born / 1000 })));
   const events = await activity.pageEvents(i);
-  await drawAll(diagramsOf(i)); // first, with desk free meanwhile, so that drawing them below waits on none
   return {
     issue: issueJson(i), body: i.body.trim(), body_html: toHtml(i.body, `/issue/${slug}/f/`), result_html: result && toHtml(result, `/issue/${slug}/f/`),
     trail: trail.map((t) => ({ slug: t.slug, title: t.title })),
@@ -511,18 +510,6 @@ function artifacts(slug: string) {
     const stat = editor && statSync(join(store.folder(slug), name), { throwIfNoEntry: false });
     return stat ? [{ name, editor: editor.viewType, mtime: Math.round(stat.mtimeMs), born: Math.round(stat.birthtimeMs) }] : [];
   });
-}
-
-// The texts of an issue that hold its diagrams, as its page draws them: its document, and an older issue's card.
-const diagramsOf = (i: Issue): string[] => [i.body, store.result(i) ?? ""];
-
-// The open issues' diagrams drawn as desk starts, one at a time behind whatever a page asks for, so that the first open
-// of each finds them drawn, also after a change to how desk draws them.
-export async function drawOpenIssues() {
-  for (const i of (await store.shown()).values()) {
-    if (CLOSED.has(i.state)) continue;
-    for (const text of diagramsOf(i)) await drawAll([text]);
-  }
 }
 
 // Whether an agent's chat keeps out of the Inbox the turns nobody asked for (roster.ts, inbox).
@@ -687,9 +674,9 @@ export async function filePage(slug: string, name: string) {
     const i = await store.load(slug);
     return { issue: { slug: i.slug, title: i.title }, name, editor };
   }
-  if (!path || ![".md", ".d2"].includes(extname(path))) throw new HttpError(404, "No such file.");
+  if (!path || extname(path) !== ".md") throw new HttpError(404, "No such file.");
   const text = read(path);
-  const [body, toc] = toHtmlWithToc(extname(path) === ".d2" ? `\`\`\`d2\n${text}\n\`\`\`` : text, `/issue/${slug}/f/`);
+  const [body, toc] = toHtmlWithToc(text, `/issue/${slug}/f/`);
   const i = await store.load(slug);
   return { issue: { slug: i.slug, title: i.title }, name, body, toc };
 }

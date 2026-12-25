@@ -1,4 +1,4 @@
-// The diagram and screenshot viewer, as desk.js's: click to open full screen, wheel to zoom, drag to move,
+// The screenshot viewer, as desk.js's: click to open full screen, wheel to zoom, drag to move,
 // double-click to fit, Esc to close (the shortcuts close it). V opens the picture on screen, and ← and →, or vim's h and
 // l, walk every one in the chat or page it sits in, as Telegram's viewer walks a chat's media, round from the last to
 // the first; Esc leaves the chat at the last one seen (27 Oct: "i like the v and arrows"; "vim motion h/l for moving
@@ -14,30 +14,23 @@ let walk: Element[] = [], at = 0, show: (() => void) | null = null;
 
 export const viewerOpen = () => viewer !== null;
 
-const PICTURES = ".body img, .d2, .reply-shots img";
+const PICTURES = ".body img, .reply-shots img";
 const isPicture = (el: Element) => !(el.tagName === "IMG" && el.closest("a"));
 
 // GLYPH.close (icons.tsx), as markup, since the viewer is built outside React.
 const CROSS = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>';
 
-// What a picture shows full screen: a screenshot itself, or a diagram's drawing in the theme on screen.
-function drawingOf(picture: Element): Element | null {
-  if (!picture.classList.contains("d2")) return picture;
-  const { palette, theme } = document.documentElement.dataset;
-  return picture.querySelector(`.for-${palette === "paper" ? "paper-" : ""}${theme} svg`) ?? picture.querySelector("svg");
-}
-
 // The pictures a picture walks with: those of its chat, or of the page it is on, that show now (not under a folded
 // Details).
 function picturesBy(picture: Element): Element[] {
   const home = picture.closest(".convo, .scroll") ?? document.body;
-  return [...home.querySelectorAll(PICTURES)].filter((el) => isPicture(el) && drawingOf(el) && el.checkVisibility());
+  return [...home.querySelectorAll(PICTURES)].filter((el) => isPicture(el) && el.checkVisibility());
 }
 
 // The picture clicked: open it, to walk its chat's or page's from there.
 export function openPicture(target: Element): boolean {
   const picture = target.closest(PICTURES);
-  if (!picture || !isPicture(picture) || !drawingOf(picture)) return false;
+  if (!picture || !isPicture(picture)) return false;
   open(picturesBy(picture), picture);
   return true;
 }
@@ -47,7 +40,7 @@ export function openNearest(): boolean {
   // The chat in the middle, on whichever view, else the page.
   const view = document.querySelector(".chat-center .dock .dock-scroll, .harness .dock-scroll") ?? document.querySelector(".panel .scroll");
   if (!view) return false;
-  const pictures = [...view.querySelectorAll(PICTURES)].filter((el) => isPicture(el) && drawingOf(el) && el.checkVisibility());
+  const pictures = [...view.querySelectorAll(PICTURES)].filter((el) => isPicture(el) && el.checkVisibility());
   if (!pictures.length) return false;
   const box = view.getBoundingClientRect(), middle = (box.top + box.bottom) / 2;
   const off = (el: Element) => { const r = el.getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - middle); };
@@ -95,7 +88,7 @@ function open(pictures: Element[], picture: Element) {
     apply();
   };
   show = () => {
-    source = drawingOf(walk[at])!;
+    source = walk[at]!;
     copyOf = source.cloneNode(true) as SVGSVGElement & HTMLImageElement;
     copyOf.removeAttribute("style");
     if (copyOf instanceof SVGElement) copyOf.classList.add(...cls(vs.drawing).split(" "));

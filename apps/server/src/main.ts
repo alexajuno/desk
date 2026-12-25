@@ -24,7 +24,6 @@ import * as pins from "./pins.ts";
 import * as pool from "./pool.ts";
 import * as stacks from "./stacks.ts";
 import * as pages from "./pages.ts";
-import * as render from "./render.ts";
 import * as sessions from "./sessions.ts";
 import * as settings from "./settings.ts";
 import * as sync from "./sync.ts";
@@ -68,7 +67,6 @@ notices.onJudged(sync.frameChanged); // a notice judged now or later moves its c
 // After the sync, which takes what the extensions show (extensions.ts).
 await extensions.start();
 setInterval(() => void notices.prune().catch((error) => console.error("pruning the notices", error)), 3600_000);
-setInterval(render.pruneDrawn, 86_400_000).unref();
 await stacks.start(); // a check desk's restart cut short runs again; a test desk's line starts empty
 pool.start(); // the test desks' line moves on its own
 if (CONNECT) {
@@ -128,4 +126,3 @@ setInterval(() => {
 }, TICK).unref();
 // The Sessions menu's search reads the prompts written while desk was down, or all of them into a new database.
 void sessions.index();
-if (!TEST) void pages.drawOpenIssues().catch((error) => console.error("desk: drawing the open issues' diagrams", error));

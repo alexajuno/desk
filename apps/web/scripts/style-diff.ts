@@ -277,10 +277,8 @@ async function filesOf(slugs: string[]): Promise<Record<string, string>> {
   const look = async (slug: string) => {
     const i: { files?: string[]; body?: string } = await fetch(`${server}/api/issues/${slug}`).then((r) => r.json()).catch(() => ({}));
     const found: Record<string, string> = {};
-    if (/^```d2/m.test(i.body ?? "")) found.d2issue = slug;
     if (/\]\(https?:/.test(i.body ?? "")) found.linkissue = slug;
     for (const name of i.files ?? []) {
-      if (name.endsWith(".d2")) found.d2file ??= `${slug}/f/${encodeURIComponent(name)}`;
       if (found.file || !name.endsWith(".md")) continue;
       const page: { toc?: string; body?: string } = await fetch(`${server}/api/page/file/${slug}/${encodeURIComponent(name)}`).then((r) => r.json()).catch(() => ({}));
       if (page.toc?.includes("<li>") && page.body?.includes("<pre")) found.file = `${slug}/f/${encodeURIComponent(name)}`;

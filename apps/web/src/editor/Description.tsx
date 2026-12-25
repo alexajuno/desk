@@ -13,11 +13,10 @@ import { ui } from "../store/ui";
 import { type } from "../ui/tokens.stylex";
 import { Commands, linkMenu } from "./commands";
 import { extensions, parse, toMarkdown, type Parsed } from "./content";
-import { Diagrams, setDrawings } from "./diagrams";
 import { Folds } from "./folds";
 import { linkBar, Links, openLink } from "./links";
 
-const editorExtensions = [...extensions, Placeholder.configure({ placeholder: "Add description…" }), Folds, Diagrams, Commands, Links];
+const editorExtensions = [...extensions, Placeholder.configure({ placeholder: "Add description…" }), Folds, Commands, Links];
 const SAVE_AFTER = 1000; // ms after the last change
 
 // The document needs a block to put the caret in.
@@ -25,9 +24,9 @@ const editable = (parsed: Parsed) => (parsed.doc.content?.length ? parsed.doc : 
 
 // save stores the Markdown, with the Markdown it was edited from; the page keys this by what it describes, so save is
 // the same function all along.
-// A body or html that never came, as from a page JSON that lacks them, is empty (content.ts, parse).
-export function Description({ body: given, html: givenHtml, save: store }: { body: string | null | undefined; html: string | null | undefined; save: (text: string, base: string) => Promise<unknown> }) {
-  const body = given ?? "", html = givenHtml ?? "";
+// A body that never came, as from a page JSON that lacks it, is empty (content.ts, parse).
+export function Description({ body: given, save: store }: { body: string | null | undefined; save: (text: string, base: string) => Promise<unknown> }) {
+  const body = given ?? "";
   const parsed = useRef<Parsed | null>(null);
   parsed.current ??= parse(body);
   const saved = useRef(body); // what the file holds, as far as this page knows
@@ -62,12 +61,11 @@ export function Description({ body: given, html: givenHtml, save: store }: { bod
   });
 
   useEffect(() => {
-    setDrawings(body, html);
     if (editor.isFocused || saving.current || body === saved.current) return;
     parsed.current = parse(body);
     saved.current = body;
     editor.commands.setContent(editable(parsed.current), { emitUpdate: false });
-  }, [editor, body, html]);
+  }, [editor, body]);
 
   // Leaving the page with a save still waiting.
   useEffect(() => () => {

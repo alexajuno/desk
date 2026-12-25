@@ -1,245 +1,10 @@
-// Markdown to HTML (ported from desk/render.py), with ```d2 blocks drawn as SVG diagrams by the d2 command, and each ## and ###
+// Markdown to HTML (ported from desk/render.py), with each ## and ###
 // section wrapped so the page can fold it. render.py used Python-Markdown with its tables, fenced_code, sane_lists and
 // toc extensions; this follows that dialect where it differs from CommonMark, as the documents desk holds use it.
 import MarkdownIt, { type Token } from "markdown-it";
-import { spawn, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
-import { availableParallelism } from "node:os";
-import { join } from "node:path";
-import { EXT, HOME, KEY } from "./config.ts";
-import { turnDown, wrapLabels } from "./narrow.ts";
-
-// A ```d2 block, and its caption: what follows "d2" on its fence line, such as ```d2 Today.
-export const D2_BLOCK = /^```d2(?:[ \t]+([^\n]*?))?[ \t]*\n([\s\S]*?)^```/gm;
-// D2's theme for each of desk's, Linear's and Paper's, dark and light: 200 is "Dark Mauve", 0 its default light one.
-// Every render goes on the page and desk.css shows the one for the palette and the mode in use.
-const D2_THEMES: [string, number][] = [["dark", 200], ["light", 0], ["paper-dark", 200], ["paper-light", 0]];
-
-// Linear's look, as its Mermaid diagrams have it (its changelog, 20 Nov 2025): grey boxes a step above the ground, thin
-// grey lines and arrows, small corners, a mono font, upright labels, no colour. The greys are desk.css's tokens in hex,
-// which d2 needs: the ground is --bg-raised, the text --text-2, the dim text --text-3.
-const PALETTES: Record<string, { ground: string; fills: [string, string, string]; line: string; text: string; dim: string; faint: string }> = {
-  dark: { ground: "#1a1a1b", fills: ["#1d1d1f", "#202122", "#232425"], line: "#414244", text: "#e3e4e6", dim: "#959597", faint: "#6a6a6c" },
-  light: { ground: "#efeff0", fills: ["#f3f3f4", "#f8f8f9", "#fdfefe"], line: "#c6c6c7", text: "#2f2f31", dim: "#5c5c5e", faint: "#9c9d9f" },
-  // Paper's ramps (muse's setup/theme, gone with muse since 19 Nov): the ground paper-900 in dark and paper-100 in light, a step off the
-  // panel as Linear's is, the fills stepping toward paper-800 or paper-50, the lines paper-700 or -300, the text
-  // paper-100 or -900, dim -400 or -700, faint -500.
-  "paper-dark": { ground: "#2e2723", fills: ["#312a26", "#352d28", "#38302b"], line: "#5e5349", text: "#f3eee3", dim: "#bbaf9f", faint: "#978a7b" },
-  "paper-light": { ground: "#f3eee3", fills: ["#f5f0e6", "#f7f3ea", "#f9f5ed"], line: "#dbd1c1", text: "#2e2723", dim: "#5e5349", faint: "#978a7b" },
-};
-
-// The look as one line of d2 put before each diagram, so an error's line number is off by one only. D2's colour codes:
-// N1 text, N2 an edge's label, B1 every line, B2 a dashed line and a table's column names, B4 to B6 the fills by depth,
-// N7 the fill from depth 4 and the ground (so the ground is the root's own fill), N4 a diamond's, B3 a person's, AA2 a
-// table's constraint (its "+ new"), the other AA and AB codes the other shapes'. A table's stroke fills its rows.
-function look(name: string): string {
-  const p = PALETTES[name], [b4, b5, b6] = p.fills;
-  const colours = { N1: p.text, N2: p.dim, N3: p.faint, N4: b6, N5: b5, N6: b4, N7: b6, B1: p.line, B2: p.dim, B3: b6,
-    B4: b4, B5: b5, B6: b6, AA2: p.text, AA4: b6, AA5: b6, AB4: b6, AB5: b6 };
-  return [
-    `vars: {d2-config: {theme-overrides: {${Object.entries(colours).map(([code, hex]) => `${code}: "${hex}"`).join("; ")}}}}`,
-    `style.fill: "${p.ground}"`,
-    // font-size: a group's title takes the size of the words in it, in place of d2's 28px, which shrinking used to hide.
-    "**.style: {border-radius: 4; font: mono; stroke-width: 1; bold: false; font-size: 16}",
-    ...["->", "<-", "<->", "--"].map((arrow) => `(** ${arrow} **)[*].style: {stroke-width: 1; italic: false; font: mono}`),
-    `**: {&shape: sql_table; style: {fill: "${b6}"; font-color: "${p.text}"; stroke: "${b5}"}}`,
-  ].join("; ") + "\n";
-}
+import { KEY } from "./config.ts";
 
 const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-
-const widthOf = (svg: string) => Number(/viewBox="[-\d.]+ [-\d.]+ ([\d.]+) [\d.]+"/.exec(svg)?.[1]) || 0;
-
-// A picture drawn wider than this is made narrower (narrow.ts): in a half of 633px its words then read at 13px.
-const WIDE = 800;
-const TIGHT = ["--dagre-nodesep=24", "--dagre-edgesep=10"];
-type Form = { source: string; flags: string[] };
-
-type Run = { status: number | null; stdout: Buffer; stderr: Buffer };
-type Ask = { name: string; theme: number; form: Form }; // one run of d2: a theme, and the form drawn in it
-
-const argsOf = ({ theme, form }: Ask) => ["--pad=16", ...form.flags, `--theme=${theme}`, "-", "-"];
-const runD2 = (ask: Ask): Run => spawnSync("d2", argsOf(ask), { input: look(ask.name) + ask.form.source });
-
-// The same run with desk free meanwhile.
-function runD2Later(ask: Ask): Promise<Run> {
-  return new Promise((resolve) => {
-    const child = spawn("d2", argsOf(ask));
-    const out: Buffer[] = [], err: Buffer[] = [];
-    child.stdout.on("data", (b: Buffer) => out.push(b));
-    child.stderr.on("data", (b: Buffer) => err.push(b));
-    child.on("error", (error) => resolve({ status: null, stdout: Buffer.alloc(0), stderr: Buffer.from(String(error)) }));
-    child.on("close", (status) => resolve({ status, stdout: Buffer.concat(out), stderr: Buffer.concat(err) }));
-    child.stdin.on("error", () => {}); // d2 quit before reading it all: its status says why
-    child.stdin.end(look(ask.name) + ask.form.source);
-  });
-}
-
-// The narrowest form of a picture too wide, with its drawing: its long labels on more lines, and, when that is not
-// enough, what flows left to right flowing down. A form d2 refuses, or no narrower, stays out, so that this never turns
-// a diagram that draws into an error.
-function* narrower(name: string, theme: number, form: Form, svg: string): Generator<Ask, { form: Form; svg: string }, Run> {
-  let best = { form, svg };
-  function* attempt(source: string): Generator<Ask, void, Run> {
-    const next = { source, flags: TIGHT };
-    const run = yield { name, theme, form: next };
-    const narrow = run.stdout.toString();
-    if (run.status === 0 && widthOf(narrow) < widthOf(best.svg)) best = { form: next, svg: narrow };
-  }
-  const wrapped = wrapLabels(form.source);
-  yield* attempt(wrapped);
-  if (widthOf(best.svg) > WIDE) yield* attempt(turnDown(wrapped));
-  return best;
-}
-
-// A diagram drawn in each of desk's themes, as the d2 runs it asks for one after another, which draw makes with desk
-// waiting and drawAll with desk free.
-function* drawing(source: string): Generator<Ask, { html: string; ok: boolean }, Run> {
-  let form: Form = { source, flags: [] };
-  const renders: string[] = [];
-  let width = 0;
-  for (const [name, theme] of D2_THEMES) {
-    const run = yield { name, theme, form };
-    if (run.status !== 0) {
-      const stderr = run.stderr.toString().replace(/-:(\d+):(\d+)/g, (_, line, col) => `-:${Number(line) - 1}:${col}`);
-      return { html: `<pre class="err">${escapeHtml(stderr)}</pre>`, ok: false };
-    }
-    let svg = run.stdout.toString();
-    if (!renders.length) {
-      if (widthOf(svg) > WIDE) ({ form, svg } = yield* narrower(name, theme, form, svg));
-      width = widthOf(svg);
-    }
-    renders.push(`<div class="for-${name}">${svg}</div>`);
-  }
-  // --w, the width d2 drew it at: desk.css draws it no larger, however wide the room.
-  return { html: `<div class="d2" style="--w: ${Math.round(width)}">${renders.join("")}</div>`, ok: true };
-}
-
-// Drawn diagrams, by their source: in memory, since a page draws its diagrams again on every change, and on disk, since
-// desk restarts with every landing and would otherwise draw each issue's again on its first open. A file is named by
-// the diagram and by the code that draws it, so a change to how desk draws draws them anew.
-const drawn = new Map<string, string>();
-const DRAWN_DIR = join(HOME, ".cache", "desk", "d2");
-const DRAWN_BY = ["render", "narrow", "d2read"].reduce((h, f) => h.update(readFileSync(new URL(`./${f}${EXT}`, import.meta.url))),
-  createHash("sha1")).digest("hex");
-const fileOf = (source: string) => join(DRAWN_DIR, `${createHash("sha1").update(DRAWN_BY).update(source).digest("hex")}.html`);
-
-function remember(source: string, html: string) {
-  if (drawn.size > 256) drawn.delete(drawn.keys().next().value!);
-  drawn.set(source, html);
-}
-
-function known(source: string): string | undefined {
-  const hit = drawn.get(source);
-  if (hit !== undefined) return hit;
-  const file = fileOf(source);
-  try {
-    const html = readFileSync(file, "utf8");
-    const now = new Date();
-    utimesSync(file, now, now); // in use: pruneDrawn keeps it
-    remember(source, html);
-    return html;
-  } catch {
-    return undefined;
-  }
-}
-
-// An error stays in memory only: d2 itself may have failed, as when it was missing.
-function keep(source: string, { html, ok }: { html: string; ok: boolean }) {
-  remember(source, html);
-  if (!ok) return;
-  try {
-    mkdirSync(DRAWN_DIR, { recursive: true });
-    const file = fileOf(source), part = `${file}.${process.pid}.part`;
-    writeFileSync(part, html);
-    renameSync(part, file);
-  } catch (error) {
-    console.error("desk: keeping a drawn diagram", error);
-  }
-}
-
-// A diagram as HTML, drawn now if it never was, with desk waiting on d2: a page draws its diagrams first with drawAll.
-export function draw(source: string): string {
-  const hit = known(source);
-  if (hit !== undefined) return hit;
-  const steps = drawing(source);
-  let step = steps.next();
-  while (!step.done) step = steps.next(runD2(step.value));
-  keep(source, step.value);
-  return step.value.html;
-}
-
-// d2 runs at once, leaving the machine room for the rest.
-const AT_ONCE = Math.max(1, Math.floor(availableParallelism() / 2));
-let running = 0;
-const waiting: (() => void)[] = [];
-async function inTurn<T>(run: () => Promise<T>): Promise<T> {
-  if (running < AT_ONCE) running++;
-  else await new Promise<void>((go) => waiting.push(go)); // handed the place of a run that ended
-  try {
-    return await run();
-  } finally {
-    const next = waiting.shift();
-    if (next) next();
-    else running--;
-  }
-}
-
-const pending = new Map<string, Promise<void>>(); // diagrams being drawn, which a second page waits for rather than draws
-async function drawLater(source: string) {
-  const steps = drawing(source);
-  let step = steps.next();
-  while (!step.done) {
-    const ask = step.value;
-    step = steps.next(await inTurn(() => runD2Later(ask)));
-  }
-  keep(source, step.value);
-}
-
-// Every diagram in these texts drawn, several at once and with desk free meanwhile, so that toHtml finds each drawn.
-export async function drawAll(texts: string[]): Promise<void> {
-  const sources = new Set(texts.flatMap((text) => [...text.matchAll(D2_BLOCK)].map((m) => m[2])));
-  await Promise.all([...sources].filter((source) => known(source) === undefined).map((source) => {
-    let p = pending.get(source);
-    if (!p) {
-      p = drawLater(source).finally(() => pending.delete(source));
-      pending.set(source, p);
-    }
-    return p;
-  }));
-}
-
-// Drawings no page has read from disk for a while go, so that the folder holds the diagrams still in use.
-const UNUSED = 30 * 86_400_000; // ms
-export function pruneDrawn() {
-  let names: string[];
-  try {
-    names = readdirSync(DRAWN_DIR);
-  } catch {
-    return; // nothing drawn yet
-  }
-  const before = Date.now() - UNUSED;
-  for (const name of names) {
-    try {
-      const file = join(DRAWN_DIR, name);
-      if (statSync(file).mtimeMs < before) unlinkSync(file);
-    } catch {
-      // gone meanwhile
-    }
-  }
-}
-
-// A drawn block with its caption above it. In a row it carries its own width, --w, which desk.css sizes it by: each
-// picture shrinks with the row until its text would read under 12px, then the row breaks. A lone block with no caption
-// stays as it was.
-type Picture = { caption: string; html: string };
-function picture({ caption, html }: Picture, inRow: boolean): string {
-  if (!caption && !inRow) return html;
-  const width = /viewBox="[-\d.]+ [-\d.]+ ([\d.]+) [\d.]+"/.exec(html)?.[1];
-  const style = inRow && width ? ` style="--w: ${Math.round(Number(width))}"` : "";
-  return `<figure class="d2-pic"${style}>${caption ? `<figcaption>${escapeHtml(caption)}</figcaption>` : ""}${html}</figure>`;
-}
 
 // Linear's group triangle, so a section folds the way a list group does.
 const TRIANGLE = "M6.75194 10.6239C6.41861 10.8183 6 10.5779 6 10.192V5.80802C6 5.42212 6.41861 5.18169 6.75194 5.37613" +
@@ -439,14 +204,9 @@ function markdown(base: string) {
 interface Heading { level: number; id: string; name: string }
 
 export function toHtmlWithToc(text: string, base = ""): [string, string] {
-  const diagrams: Picture[] = [];
-  const held = text.replace(D2_BLOCK, (_, caption: string | undefined, source: string) => {
-    diagrams.push({ caption: caption ?? "", html: draw(source) });
-    return `\n\nD2DIAGRAM${diagrams.length - 1}\n\n`;
-  });
   const md = markdown(base);
   const env = {};
-  const source = listLevels(mixedLists(quotedLists(listsAfterText(held))));
+  const source = listLevels(mixedLists(quotedLists(listsAfterText(text))));
   const tokens = md.parse(source, env);
   pythonLooseness(tokens, source.split("\n"));
   const ids = new Set<string>();
@@ -486,13 +246,6 @@ export function toHtmlWithToc(text: string, base = ""): [string, string] {
   }
   flush();
   while (open.length) { html += "</div></section>"; open.pop(); }
-  // Blocks with only blank lines between them, such as Today and After, are pictures of their own in a row, which the
-  // browser lays out side by side or one under the other ("we need two artifacts. two different pictures... and then
-  // the browser would handle positioning", the user, 28 Oct).
-  html = html.replace(/<p>D2DIAGRAM\d+<\/p>(?:\s*<p>D2DIAGRAM\d+<\/p>)*/g, (run) => {
-    const shown = [...run.matchAll(/D2DIAGRAM(\d+)/g)].map((m) => diagrams[Number(m[1])]);
-    return shown.length > 1 ? `<div class="d2-row">${shown.map((p) => picture(p, true)).join("")}</div>` : picture(shown[0], false);
-  });
   return [html, tocHtml(toc)];
 }
 

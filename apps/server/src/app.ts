@@ -517,7 +517,7 @@ export async function create(): Promise<FastifyInstance> {
     const path = pages.issueFile(req.params.slug, req.params.name);
     if (!path) throw new HttpError(404, "Not Found");
     const asIs = "raw" in req.query || req.headers["sec-fetch-dest"] === "image";
-    const drawn = !asIs && ([".md", ".d2"].includes(extname(path)) || customeditors.editorFor(basename(path)));
+    const drawn = !asIs && (extname(path) === ".md" || customeditors.editorFor(basename(path)));
     return drawn ? web.index(reply) : web.sendFile(reply, path);
   });
 

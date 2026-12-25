@@ -18,7 +18,6 @@ const BLOCKS: Block[] = [
   { label: "Checklist", hint: "[]", run: (e) => e.chain().focus().toggleTaskList().run() },
   { label: "Quote", hint: ">", run: (e) => e.chain().focus().setBlockquote().run() },
   { label: "Code block", hint: "```", run: (e) => e.chain().focus().setCodeBlock().run() },
-  { label: "Diagram", hint: "d2", run: (e) => e.chain().focus().setCodeBlock({ language: "d2" }).run() },
   { label: "Table", run: (e) => e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
   { label: "Divider", hint: "---", run: (e) => e.chain().focus().setHorizontalRule().run() },
 ];
