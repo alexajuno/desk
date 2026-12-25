@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -56,10 +57,18 @@ export async function worktreesOf(cwd: string): Promise<Map<string, string>> {
 
 type Ref = { name: string; sha: string };
 
+const looking = new AsyncLocalStorage<Map<string, Promise<Map<string, string>>>>();
+
+export const atOnce = <T>(look: () => Promise<T>): Promise<T> => looking.run(new Map(), look);
+
+const refsIn = async (cwd: string, ...under: string[]) =>
+  new Map(((await git(cwd, "for-each-ref", "--format=%(refname) %(objectname)", ...under)) ?? "").split("\n").map((l) => l.split(" ") as [string, string]));
+
 const there = async (cwd: string, names: string[]): Promise<Ref[]> => {
   if (!names.length) return [];
-  const got = await git(cwd, "for-each-ref", "--format=%(refname) %(objectname)", ...names.flatMap((n) => [`refs/heads/${n}`, `refs/remotes/origin/${n}`]));
-  const refs = new Map((got ?? "").split("\n").map((l) => l.split(" ") as [string, string]));
+  const held = looking.getStore();
+  if (held && !held.has(cwd)) held.set(cwd, refsIn(cwd, "refs/heads", "refs/remotes/origin"));
+  const refs = await (held?.get(cwd) ?? refsIn(cwd, ...names.flatMap((n) => [`refs/heads/${n}`, `refs/remotes/origin/${n}`])));
   return names.flatMap((name) => [`refs/heads/${name}`, `refs/remotes/origin/${name}`].flatMap((ref) => (refs.has(ref) ? [{ name, sha: refs.get(ref)! }] : [])));
 };
 

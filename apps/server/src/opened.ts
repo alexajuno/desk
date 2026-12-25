@@ -16,7 +16,7 @@ export async function followOpened(session: string, since: number, lookup: Looku
   const own = chats.found(session);
   const lead = own?.lead ? chats.found(own.lead) : own;
   if (!lead || lead.deleted) return [];
-  const calls = new Map([...(waiting.get(session) ?? []), ...touchedBy(session).opened.filter((o) => o.at >= since)].map((o) => [o.id, o]));
+  const calls = new Map([...(waiting.get(session) ?? []), ...(await touchedBy(session)).opened.filter((o) => o.at >= since)].map((o) => [o.id, o]));
   const pulls = new Set<string>(), left: Opening[] = [];
   for (const call of calls.values()) {
     const links = call.stack || !call.links.length ? [...call.links, ...(await lookup(call))] : call.links;
