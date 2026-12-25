@@ -31,4 +31,10 @@ npm install -g @alexajuno/desk
 desk install
 ```
 
-Then open http://127.0.0.1:8790. desk needs Node 24 and [Claude Code](https://claude.com/claude-code), and runs on Linux.
+Then open http://127.0.0.1:8790. desk needs Node 24 and [Claude Code](https://claude.com/claude-code), and runs on Linux, and on Windows in WSL.
+
+Or tell Claude Code, which sets up whatever is missing:
+
+> Install desk from npm: @alexajuno/desk
+
+Claude: the steps are in this package's [INSTALL.md](https://unpkg.com/@alexajuno/desk/INSTALL.md).
