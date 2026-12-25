@@ -60,7 +60,7 @@ export interface InboxRow {
   read: number | null; // when you read it, in seconds; null while unread
   gone?: number | null; // when you deleted it: out of the Inbox until something newer comes
   marked?: number | null; // when you marked it unread
-  source?: "jira" | "github" | null; // where the news on a chat's row came from (the server's pages.ts, withNews); its why is now or later
+  source?: "jira" | "github" | "slack" | null; // where the news on a chat's row came from (the server's pages.ts, withNews); its why is now or later
   who?: string | null; // who wrote the thread's newest message
 }
 

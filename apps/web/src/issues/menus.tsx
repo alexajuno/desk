@@ -31,8 +31,8 @@ export function waitingMenu(current: string, where: Where, set: (who: string) =>
 
 export function linkMenu(current: string, where: Where, set: (link: string) => unknown) {
   openMenu({
-    ...where, filter: "input", className: "folders", query: current, placeholder: "Paste a Jira or GitHub link…",
-    items: () => [], empty: "Enter adds a Jira ticket or pull request",
+    ...where, filter: "input", className: "folders", query: current, placeholder: "Paste a Jira, GitHub or Slack link…",
+    items: () => [], empty: "Enter adds a Jira ticket, pull request or Slack thread",
     onEnter: (typed) => set(typed.trim()),
   });
 }
