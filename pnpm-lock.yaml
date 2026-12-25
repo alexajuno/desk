@@ -183,6 +183,8 @@ importers:
         specifier: ^8.18.2
         version: 8.18.2
 
+  extensions/tickets: {}
+
 packages:
 
   '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.301':

@@ -139,6 +139,18 @@ export async function thread(id: string): Promise<{ who: string; at: number; tex
   ];
 }
 
+export async function search(jql: string): Promise<{ key: string; title: string; link: string }[]> {
+  const found: { key: string; title: string; link: string }[] = [];
+  let page: string | undefined;
+  do {
+    const r = await call("search/jql", { jql, fields: "summary", maxResults: "100", ...(page && { nextPageToken: page }) });
+    if (!Array.isArray(r.issues)) throw new Error("Jira’s answer holds no tickets");
+    for (const t of r.issues as { key: string; fields?: { summary?: string } }[]) found.push({ key: t.key, title: String(t.fields?.summary ?? ""), link: linkOf(t.key) });
+    page = r.isLast ? undefined : r.nextPageToken;
+  } while (page);
+  return found;
+}
+
 const meta = (key: string) => `jira since ${key}`;
 const now = () => Math.floor(Date.now() / 1000);
 
