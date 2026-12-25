@@ -391,10 +391,17 @@ export const becomeAgent = (chat: Chat, agent: Agent, message: hosted.Content, c
 // Any other first message of a new chat: the chat becomes bare, in the folder picked for it, or the home folder.
 export async function becomeBare(chat: Chat, message: hosted.Content) {
   await startAs(chat, { bare: true, cwd: chat.cwd ?? HOME }, null, message);
+  await filed(chat, wordsOf(message));
+}
+
+async function filed(chat: Chat, words: string): Promise<boolean> {
   try {
-    await fileFor(chat, wordsOf(message));
+    await fileFor(chat, words);
+    return true;
   } catch (error) {
     console.error(`desk: filing ${chat.id}'s issue: ${(error as Error).message}`);
+    delete chat.issue;
+    return false;
   }
 }
 
@@ -436,14 +443,11 @@ export async function push(agent: Agent, text: string, from: string): Promise<Ch
   return agentChat(agent, fill(HANDED, { who, note: text.trim() }), { from: who });
 }
 
-// desk's agent chat on something that came in, started on its message, which files its issue in the backlog from its first
-// reply, its Context quoting the message: "it's just a normal chat. but i want instead, it starts with the context of
-// that msg/email/event, then we'll create issue in desk" (the user, 3 Nov). Until then a thread's row and an automation
-// with no agent started a bare Chat, which did real work with no issue to show for it.
-async function cameIn(message: string, more: Partial<Chat>): Promise<Chat> {
-  const chat: Chat = { id: newId(), kind: "panel", title: "New chat", created: now(), session: randomUUID(), ...more };
+export async function start(message: string, title: string, folder = HOME, threads: string[] = []): Promise<Chat> {
+  const chat: Chat = { id: newId(), kind: "panel", bare: true, title: "Chat", named: title, created: now(), session: randomUUID(),
+    cwd: resolve(expand(folder)), ...(threads.length && { threads }) };
   await hosted.start({ ...(hostOptions(chat)), message });
-  await save(chat, (tx) => takeFrom(tx, chat));
+  if (!(await filed(chat, title))) await save(chat, (tx) => takeFrom(tx, chat));
   return chat;
 }
 
@@ -495,7 +499,7 @@ export async function follow(id: string, thread: string): Promise<{ chat: Chat; 
 
 export async function fileFor(chat: Chat, words = chat.title): Promise<Issue> {
   const { chatTitleOf } = await import("./sessions.ts");
-  const named = chatTitleOf(chat.session) || chat.named;
+  const named = chat.named || chatTitleOf(chat.session);
   const title = (named || words).trim().split("\n")[0].trim().slice(0, 120) || "New chat";
   if (!named) chat.autotitle = title;
   const folder = runsIn(chat), i = store.blank(await store.newSlug(title), title);

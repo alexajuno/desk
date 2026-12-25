@@ -139,6 +139,18 @@ export async function thread(id: string): Promise<{ who: string; at: number; tex
   ];
 }
 
+export async function search(jql: string): Promise<{ key: string; title: string; link: string }[]> {
+  const found: { key: string; title: string; link: string }[] = [];
+  let page: string | undefined;
+  do {
+    const r = await call("search/jql", { jql, fields: "summary", maxResults: "100", ...(page && { nextPageToken: page }) });
+    if (!Array.isArray(r.issues)) throw new Error("Jira’s answer holds no tickets");
+    for (const t of r.issues as { key: string; fields?: { summary?: string } }[]) found.push({ key: t.key, title: String(t.fields?.summary ?? ""), link: linkOf(t.key) });
+    page = r.isLast ? undefined : r.nextPageToken;
+  } while (page);
+  return found;
+}
+
 const meta = (key: string) => `jira since ${key}`;
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -165,8 +177,10 @@ async function read(key: string, before: number): Promise<notices.Notice[]> {
 
 let me: string | null = null;
 
+export const since = (key: string) => remember(key, now());
+
 export async function follow(key: string): Promise<void> {
-  await remember(key, now());
+  await since(key);
   try {
     me ??= String((await call("myself")).accountId);
     await call(`issue/${key}/watchers`, {}, me);
@@ -213,11 +227,20 @@ export const followWith = (fn: typeof followed) => { followed = fn; };
 type Updated = { key: string; fields: { updated: string } };
 const missing = new Set<string>();
 async function updatedOf(keys: string[]): Promise<Updated[]> {
-  const ask = async (list: string[]) => ((await call("search/jql", { jql: `key in (${list.join(",")})`, fields: "updated", maxResults: String(list.length) })).issues ?? []) as Updated[];
+  const ask = async (list: string[]) => {
+    const out: Updated[] = [];
+    let page: string | undefined;
+    do {
+      const r = await call("search/jql", { jql: `key in (${list.join(",")})`, fields: "updated", maxResults: "100", ...(page && { nextPageToken: page }) });
+      out.push(...((r.issues ?? []) as Updated[]));
+      page = r.isLast === false ? r.nextPageToken : undefined;
+    } while (page);
+    return out;
+  };
   try {
     return await ask(keys);
   } catch (e) {
-    if (!/answered 400/.test((e as Error).message) || keys.length === 1) throw e;
+    if (!/answered 400/.test((e as Error).message)) throw e;
   }
   const out: Updated[] = [];
   for (const k of keys) {
@@ -233,8 +256,8 @@ async function updatedOf(keys: string[]): Promise<Updated[]> {
 
 // The followed tickets that moved since desk last looked, each change written as a notice. Returns the ones
 // written. A ticket desk cannot read (a key that does not exist, a project the token lacks) is logged once and left.
-async function catchUp(): Promise<notices.Notice[]> {
-  const keys = (await followed()).map((t) => t.slice("jira:".length)).filter((k) => KEY.test(k));
+export async function catchUp(threads: string[]): Promise<notices.Notice[]> {
+  const keys = threads.map((t) => t.slice("jira:".length)).filter((k) => KEY.test(k));
   if (!keys.length) return [];
   const started = now();
   const written: notices.Notice[] = [];
@@ -248,7 +271,7 @@ async function catchUp(): Promise<notices.Notice[]> {
 
 export async function start(): Promise<void> {
   try {
-    const written = await catchUp();
+    const written = await catchUp(await followed());
     if (written.length) console.log(`jira: ${written.length} new`);
   } catch (e) {
     console.error(`jira: ${(e as Error).message}`);

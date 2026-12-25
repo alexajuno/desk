@@ -28,11 +28,13 @@ import { EXT, HOME, REPO, TEST } from "./config.ts";
 import { sql } from "./db.ts";
 import { HttpError } from "./httperror.ts";
 import * as inboxItems from "./inboxitems.ts";
+import * as jira from "./jira.ts";
 import * as lasting from "./lasting.ts";
 import * as settings from "./settings.ts";
 import * as sync from "./sync.ts";
 import * as threadkinds from "./threadkinds.ts";
 import * as threads from "./threads.ts";
+import * as turns from "./turns.ts";
 import * as chatstore from "./chats.ts";
 import type { Notice } from "./notices.ts";
 
@@ -178,6 +180,24 @@ export interface McpServerDefinitionProvider {
   provideMcpServerDefinitions(): Maybe<McpServerDefinition[]>;
   resolveMcpServerDefinition?(server: McpServerDefinition): Maybe<McpServerDefinition>;
 }
+
+export interface ChatStart {
+  message: string;
+  title: string;
+  folder?: string;
+  threads?: string[];
+}
+
+async function startChat({ message, title, folder, threads }: ChatStart): Promise<{ session: string }> {
+  const chat = await chatstore.start(message, title, folder, threads);
+  for (const thread of threads ?? []) if (threadkinds.sourceOf(thread) === "jira") await jira.since(thread.slice("jira:".length));
+  return { session: chat.session };
+}
+
+const chatBusy = (thread: string) => {
+  const chat = chatstore.follower(thread);
+  return chat !== null && turns.working(chat.session);
+};
 
 export interface PageRequest {
   method: string;
@@ -531,6 +551,7 @@ export function api(owner: string) {
       },
       quietUntil: (until: number | null) => push.quietUntil(until),
     },
+    jira: { search: jira.search, catchUp: jira.catchUp },
     threads: {
       registerThreadProvider: (source: Notice["source"], provider: threadkinds.ThreadProvider) => new Disposable(threadkinds.register(source, provider)),
       followed: (source: Notice["source"]) => threads.followed(source),
@@ -539,6 +560,8 @@ export function api(owner: string) {
     },
     chats: {
       keepOneChat: (agent: string) => new Disposable(lasting.keep(agent)),
+      start: startChat,
+      busy: chatBusy,
     },
     commands: {
       registerCommand(id: string, run: (...args: unknown[]) => unknown) {
