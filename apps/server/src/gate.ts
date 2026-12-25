@@ -96,7 +96,7 @@ function startSpare(): Spare | null {
 
 const spent = (s: Spare | null) => !s || s.child.exitCode !== null || s.child.signalCode !== null || Date.now() - s.started > SPARE_AGE;
 
-// One spare kept waiting while a chat follows a thread, none while none does. wakes.ts calls it each minute.
+// One spare kept waiting while a chat follows a thread, none while none does.
 export function keepSpare(wanted: boolean) {
   if (!wanted || spent(spare)) {
     spare?.child.kill();

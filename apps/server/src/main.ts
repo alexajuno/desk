@@ -54,7 +54,7 @@ teammates.start();
 chats.watchTitles();
 changes.start();
 opened.start();
-await wakes.start(); // a followed thread's new messages wake its chat, each minute, on a test desk's made-up ones too
+await wakes.start(); // a followed thread's new messages wake its chat, on a test desk's made-up ones too
 if (!TEST) idle.start();
 silence.start();
 await githubstream.start();
