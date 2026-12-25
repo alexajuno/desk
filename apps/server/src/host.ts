@@ -40,6 +40,7 @@ import { query, type Query, type SDKMessage, type SDKResultMessage, type SDKUser
 import Fastify from "fastify";
 import websocket from "@fastify/websocket";
 import { WebSocket } from "ws";
+import { startingMode } from "./permission.ts";
 import * as streamed from "./streamed.ts";
 import { IDLE_CLOSE, tasksOf, type Streamed } from "./streamed.ts";
 
@@ -186,6 +187,7 @@ function start(o: StartOptions, waiting: Waiting = { inbox: [], held: [], compac
       ...(o.additionalDirectories?.length ? { additionalDirectories: o.additionalDirectories } : {}),
       ...(o.agent ? { agent: o.agent } : {}),
       ...(o.settings ? { settings: o.settings } : {}),
+      ...(startingMode() ? { permissionMode: startingMode() } : {}),
       ...(o.env ? { env: { ...process.env, ...o.env } } : {}),
       includePartialMessages: true,
       pathToClaudeCodeExecutable: CLAUDE,
