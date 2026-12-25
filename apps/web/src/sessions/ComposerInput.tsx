@@ -262,6 +262,7 @@ export interface ComposerBox {
   selected: () => boolean;
   text: () => string;
   append: (words: string) => void;
+  flush: () => void;
 }
 
 export function ComposerInput({ value, onChange, known, heard, placeholder, onKey, onFiles, box }: {
@@ -277,11 +278,13 @@ export function ComposerInput({ value, onChange, known, heard, placeholder, onKe
   const now = useRef({ onChange, onKey, onFiles, known, heard, placeholder });
   now.current = { onChange, onKey, onFiles, known, heard, placeholder };
   const waiting = useRef({ words: [] as string[], timer: 0 });
+  const flush = () => {
+    clearTimeout(waiting.current.timer);
+    if (editor && !editor.isDestroyed) for (const words of waiting.current.words.splice(0)) appendWords(editor, words);
+  };
   const appendAfter = (ms: number) => {
     clearTimeout(waiting.current.timer);
-    waiting.current.timer = window.setTimeout(() => {
-      if (editor && !editor.isDestroyed) for (const words of waiting.current.words.splice(0)) appendWords(editor, words);
-    }, ms);
+    waiting.current.timer = window.setTimeout(flush, ms);
   };
   const composed = useRef(appendAfter);
   composed.current = appendAfter;
@@ -367,6 +370,7 @@ export function ComposerInput({ value, onChange, known, heard, placeholder, onKe
       waiting.current.words.push(words);
       composed.current(STILL);
     },
+    flush,
   }), [editor]);
 
   return <EditorContent editor={editor} />;

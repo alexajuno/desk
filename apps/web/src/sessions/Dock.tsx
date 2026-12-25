@@ -1668,6 +1668,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
   }), []);
   useEffect(() => { if (voice.session === s) voice.changed(box.current?.text() ?? ""); }, [text]);
   const touched = () => { if (voice.session === s) voice.touch(); };
+  const heard = voice.session === s ? voice.heard : "", empty = !text.trim() && !attached.length && !heard;
   const unkept = attached.length > 0 || Boolean(stash?.attached.length) || voice.listening || voice.session === s;
   useEffect(() => (unkept ? hold() : undefined), [unkept]);
   const commands = useRef<Promise<Pick[]> | null>(null);
@@ -1776,9 +1777,18 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
     }
   }
 
+  function entered() {
+    if (voice.session !== s) return text.trim();
+    flushSync(() => {
+      voice.finish();
+      box.current?.flush();
+    });
+    return box.current?.text().trim() ?? "";
+  }
+
   async function send() {
-    const typed = text.trim();
-    if (!typed && !attached.length) return;
+    if (empty) return;
+    const typed = entered();
     const giveBack = nextBox(typed), sending = await settle(attached); // the box empties at once; a file still read is waited for
     const putBack = () => giveBack(typed, sending); // what failed to go
     if (!typed && !sending.length) return;
@@ -1796,8 +1806,8 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
 
   // Ctrl+Enter while Claude works, Claude Code's send now: what is typed and what is queued go in at once.
   async function sendNow() {
-    const t = text.trim(), waiting = attached;
-    if (!t && !waiting.length && !queued) return; // nothing goes, so the stash stays put
+    if (empty && !queued) return; // nothing goes, so the stash stays put
+    const t = entered(), waiting = attached;
     const putBack = nextBox(t);
     const sending = await settle(waiting), rest = await setRuns(t);
     if (rest === null) return putBack(t, sending);
@@ -1811,7 +1821,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
   useEffect(() => {
     const el = root.current!;
     const go = (e: Event) => {
-      if (!s.working || (!text.trim() && !attached.length && !queued)) return;
+      if (!s.working || (empty && !queued)) return;
       e.preventDefault();
       void sendNow();
     };
@@ -1915,7 +1925,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
         </div>
       )}
       <ComposerText onPointerDownCapture={touched} onKeyDownCapture={touched} onPasteCapture={touched}>
-        <ComposerInput box={box} value={text} known={known} heard={voice.session === s ? voice.heard : ""} onFiles={(files) => void attach(files)}
+        <ComposerInput box={box} value={text} known={known} heard={heard} onFiles={(files) => void attach(files)}
           placeholder={s.meta?.teammate ? `Message ${s.meta.teammate}` : s.working ? "Queue a message for when it's ready…" : begins ? (s.meta?.agent ? `Message ${s.meta.agent}` : "Ask anything, or @ an agent") : "Reply…"}
           onChange={(next, caret) => { setText(next); void complete(tokenAt(next, caret)); }}
           onKey={(e) => {
@@ -1940,7 +1950,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
             } else if (e.key === "Enter" && e.ctrlKey && s.working) {
               e.preventDefault();
               void sendNow();
-            } else if (e.key === "Enter" && e.ctrlKey && !text.trim() && !attached.length && pressStep(el.el()!)) {
+            } else if (e.key === "Enter" && e.ctrlKey && empty && pressStep(el.el()!)) {
               e.preventDefault();
             } else if (e.key === "Enter" && enterSends(e)) {
               e.preventDefault();
@@ -1987,7 +1997,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
         )}
         {canTalk && <Dictate s={s} ear={ear} focus={() => { if (!phone.matches) box.current?.focus(); }} />}
         <RoundButton kind="send" title={s.working ? "Queue  Enter\nSend now  Ctrl Enter" : "Send  Enter"} aria-label="Send"
-          disabled={!text.trim() && !attached.length} onClick={() => void send()} icon={GLYPH.send}>{voice.session === s && voice.counting && <Countdown />}</RoundButton>
+          disabled={empty} onClick={() => void send()} icon={GLYPH.send}>{voice.session === s && voice.counting && <Countdown />}</RoundButton>
       </ComposerFoot>
     </ComposerFrame>
   );
