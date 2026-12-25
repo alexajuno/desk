@@ -42,7 +42,7 @@ export interface Chat {
   autotitle?: string; // the first-line title desk filed its issue under before Claude Code named the chat (retitle)
   from?: string; // the script whose message started it (push)
   automation?: string; // the automation whose run it was, by slug, while desk ran automations (until 11 Nov)
-  threads?: string[]; // the Jira tickets and pull requests it follows (follow): the one it started on, and any attached since
+  threads?: string[]; // the threads it follows (follow): the one it started on, and any attached since
   unsubscribed?: string[]; // those of its threads whose new messages wait rather than wake it (setSubscribed)
   seen?: number; // when the user last opened it, in seconds; the sidebar's Chats sat in this order until 17 Nov. Until 19 Oct the Inbox's read, which its table keeps since (inbox.ts)
   deleted?: string; // when the user deleted it (remove)
@@ -64,9 +64,24 @@ let kept: Map<string, Chat> | null = null; // by id
 const bySession = new Map<string, Chat>();
 const lastMoved = new Map<string, number>(); // by id, in ms
 
+const followListeners = new Set<() => void>();
+let followsChanged: ReturnType<typeof setTimeout> | null = null;
+const SETTLE = 200;
+
+export function onFollows(listener: () => void) {
+  followListeners.add(listener);
+  return () => void followListeners.delete(listener);
+}
+
+const followsAs = (c: Chat | undefined) => JSON.stringify([c?.threads ?? [], c?.unsubscribed ?? [], Boolean(c?.deleted)]);
+
 function keep(chats: Map<string, Chat>, chat: Chat) {
   byIssue = null;
   const was = chats.get(chat.id);
+  if (chats === kept && followsAs(was) !== followsAs(chat)) followsChanged ??= setTimeout(() => {
+    followsChanged = null;
+    for (const listener of followListeners) listener();
+  }, SETTLE);
   if (was && was.session !== chat.session) bySession.delete(was.session);
   chats.set(chat.id, chat);
   if (chat.session) bySession.set(chat.session, chat);

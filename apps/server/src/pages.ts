@@ -21,6 +21,7 @@ import * as inboxItems from "./inboxitems.ts";
 import * as jira from "./jira.ts";
 import * as land from "./land.ts";
 import { urlOf } from "./links.ts";
+import * as threadkinds from "./threadkinds.ts";
 import * as live_ from "./live.ts";
 import * as notices from "./notices.ts";
 import * as pins from "./pins.ts";
@@ -285,10 +286,18 @@ async function stored(id: string): Promise<Looked | undefined> {
   }
 }
 
+async function summaryOf(id: string, source: string, name: string) {
+  if (source === "jira") return jira.summaryOf(name);
+  if (source === "github") return github.summaryOf(id);
+  const provider = threadkinds.of(id);
+  if (!provider) throw new Error(`no extension supplies ${source}'s threads`);
+  return provider.summarize(id);
+}
+
 function refresh(id: string, source: string, name: string): Promise<Summary | null> {
   const going = refreshing.get(id);
   if (going) return going;
-  const ask = (source === "jira" ? jira.summaryOf(name) : github.summaryOf(id)).then((answer) => {
+  const ask = summaryOf(id, source, name).then((answer) => {
     const value = answer as unknown as Summary;
     const at = Date.now();
     looked.set(id, { at, ok: true, value });
@@ -323,14 +332,15 @@ async function lookup(id: string, source: string, name: string): Promise<Summary
 
 const natural = new Intl.Collator("en", { numeric: true });
 
-const GROUP_ORDER = ["issue", "pr"];
+const GROUP_ORDER = ["issue", "pr", "slack"];
+const GROUP_OF: Record<notices.Notice["source"], string> = { jira: "issue", github: "pr", slack: "slack" };
 
 async function threadRow(id: string, chat: chats.Chat | null) {
   const source = id.slice(0, id.indexOf(":")) as notices.Notice["source"];
-  const name = source === "jira" ? id.slice(5) : github.nameOf(id);
+  const name = source === "github" ? github.nameOf(id) : id.slice(source.length + 1);
   const [said, info] = await Promise.all([notices.ofThread(id), lookup(id, source, name)]);
-  return { id, chat: chat?.id ?? null, source, name, group: source === "jira" ? "issue" : "pr", ...info, url: urlOf(id),
-    on: Boolean(chat && !chat.unsubscribed?.includes(id)), waiting: chat ? said.filter((n) => n.chat === chat.id && !n.wake && !n.verdict).length : 0 };
+  return { id, chat: chat?.id ?? null, source, name, group: GROUP_OF[source], ...info, url: urlOf(id),
+    on: Boolean(chat && !chat.unsubscribed?.includes(id)), waiting: chat ? said.filter((n) => n.chat === chat.id && !n.wake && !n.verdict && !n.mine).length : 0 };
 }
 
 export async function issueThreads(slug: string) {

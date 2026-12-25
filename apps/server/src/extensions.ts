@@ -30,6 +30,10 @@ import { HttpError } from "./httperror.ts";
 import * as inboxItems from "./inboxitems.ts";
 import * as settings from "./settings.ts";
 import * as sync from "./sync.ts";
+import * as threadkinds from "./threadkinds.ts";
+import * as threads from "./threads.ts";
+import * as chatstore from "./chats.ts";
+import type { Notice } from "./notices.ts";
 
 export const DIR = join(REPO, "extensions");
 
@@ -515,6 +519,12 @@ export function api(owner: string) {
         if (await (item ? inboxItems.put({ ...item, owner, page: id, agent: page.title }) : inboxItems.take(id))) sync.frameChanged();
       },
       quietUntil: (until: number | null) => push.quietUntil(until),
+    },
+    threads: {
+      registerThreadProvider: (source: Notice["source"], provider: threadkinds.ThreadProvider) => new Disposable(threadkinds.register(source, provider)),
+      followed: (source: Notice["source"]) => threads.followed(source),
+      add: (source: Notice["source"], message: threadkinds.ThreadMessage) => threads.take(source, message),
+      onDidChangeFollowed: (listener: () => unknown) => new Disposable(chatstore.onFollows(listener)),
     },
     chats: {
       registerChatClient: (agent: string, url: string) => new Disposable(chatclients.register(agent, url)),

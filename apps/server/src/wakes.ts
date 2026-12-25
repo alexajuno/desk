@@ -65,6 +65,9 @@ const EVERY = 60_000; // the firewall's own beat: what came in a minute is one w
 const LAST = 30; // messages a wake carries at most, as after a weekend's read-back; the chat reads the rest itself
 const STALL = 15 * 60; // seconds an open wake waits for a turn that never came, as when its host went, before it counts as later
 
+const QUIET = 10 * 60;
+const MOST = 30 * 60;
+
 const latest = new Map<string, Wake>(); // each session's newest wake
 const num = (v: unknown) => (v == null ? null : Number(v));
 const asWake = (r: Record<string, unknown>): Wake => ({
@@ -175,8 +178,22 @@ async function wake(chat: chats.Chat, carried: notices.Notice[]) {
   }
 }
 
-// One round: each chat with new messages, idle and asking nothing, woken with those of one of its threads; those of a
-// thread it no longer follows, let go or its chat deleted, are dropped.
+export function ready(list: notices.Notice[], at = now()): boolean {
+  const theirs = list.filter((n) => !n.mine);
+  if (!theirs.length) return false;
+  if (theirs[0].source !== "slack") return true;
+  return at - Math.max(...list.map((n) => n.at)) >= QUIET || at - Math.min(...theirs.map((n) => n.at)) >= MOST;
+}
+
+export async function sort(moved: notices.Notice[]) {
+  for (const n of moved) {
+    const next = chats.follower(n.thread);
+    if (next) await notices.reroute([n.id], next.id);
+    else await notices.drop([n.id]);
+  }
+}
+
+// One round: each chat with new messages, idle and asking nothing, woken with those of one of its threads.
 async function round() {
   await close();
   gate.keepSpare(chats.attached().size > 0);
@@ -189,13 +206,14 @@ async function round() {
     const chat = chats.exists(id) ? chats.load(id) : null;
     const follows = new Set(chat ? chats.follows(chat) : []);
     const gone = mine.filter((n) => !follows.has(n.thread));
-    if (gone.length) await notices.drop(gone.map((n) => n.id));
+    if (gone.length) await sort(gone);
     // An unsubscribed thread's wait, unwoken, until the user subscribes again (chats.ts, setSubscribed)
     const kept = mine.filter((n) => follows.has(n.thread) && !chat?.unsubscribed?.includes(n.thread));
     if (!chat || !kept.length || turns.working(chat.session) || asks.has(chat.session)) continue;
     const open = latest.get(chat.session);
     if (open && !open.verdict && !open.error) continue; // its turn has yet to start
-    await wake(chat, kept.filter((n) => n.thread === kept[0].thread));
+    const due = [...by(kept, (n) => n.thread).values()].find((list) => ready(list));
+    if (due) await wake(chat, due);
   }
 }
 
@@ -218,9 +236,9 @@ function sum(list: Wake[]): Sum {
     tokens: known.reduce((n, w) => n + (w.tokens ?? 0), 0), per_wake: known.length ? rounded(cost / known.length, 4) : null };
 }
 
-function by(list: Wake[], key: (w: Wake) => string): Map<string, Wake[]> {
-  const groups = new Map<string, Wake[]>();
-  for (const w of list) groups.set(key(w), [...(groups.get(key(w)) ?? []), w]);
+function by<T>(list: T[], key: (item: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const item of list) groups.set(key(item), [...(groups.get(key(item)) ?? []), item]);
   return groups;
 }
 

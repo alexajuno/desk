@@ -29,6 +29,7 @@ export const settled = (s: Standing, now = Date.now() / 1000): boolean =>
 export const asks = (text: string | null | undefined): boolean => /\?/.test((text ?? "").trim().split(/\n\s*\n/).at(-1) ?? "");
 
 export async function threadOpen(thread: string): Promise<boolean> {
+  if (thread.startsWith("slack:")) return false;
   try {
     if (thread.startsWith("jira:")) return (await jira.summaryOf(thread.slice("jira:".length))).category !== "done";
     return ["open", "draft"].includes((await github.summaryOf(thread)).state);

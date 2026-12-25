@@ -407,6 +407,8 @@ function threadCame(content: string, sent: number): Came | null {
 // What the thread is and its name, from how threads.ts' kindOf said it.
 function namedBy(what: string, source: Came["source"]): [string, string] {
   const m = (re: RegExp) => re.exec(what)?.[1];
+  const whole = m(/^the Slack channel (.+)$/);
+  if (whole) return ["Slack channel", whole];
   const channel = m(/^the Slack thread in (.+)$/), dm = m(/^(.+)'s Slack DM to the user$/), group = m(/^the Slack group DM with (.+)$/);
   const subject = m(/^the mail thread “(.*?)”/);
   if (channel) return ["Slack thread", channel];

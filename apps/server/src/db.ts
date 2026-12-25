@@ -232,11 +232,11 @@ create table if not exists search_log ( -- each time the search's box opened: wh
   keys integer not null default 0, -- changes to what was typed
   server_ms integer -- how long the server took on the last search it answered
 );
-create table if not exists notices ( -- each Jira and GitHub message that came in, and its verdict (notices.ts)
+create table if not exists notices ( -- each message that came in, and its verdict (notices.ts)
   id text primary key,
-  source text not null, -- jira or github
-  thread text not null, -- jira:<KEY> or github:<owner>:<repo>:<number>
-  place text not null, -- the ticket's key, or the pull request's name
+  source text not null,
+  thread text not null,
+  place text not null,
   who text not null, -- who sent it
   text text not null, -- the message
   link text not null default '', -- opens it where it lives
@@ -405,6 +405,7 @@ const ADDED: [table: string, column: string, kind: string][] = [
   ["issues", "num", "integer"],
   ["steps", "active", "text"],
   ["sessions", "context_parts", "json"],
+  ["notices", "mine", "integer not null default 0"],
 ];
 // Run once, as its column is added: what fills it from the columns it replaces.
 const FILLED: Record<string, string> = {
@@ -454,13 +455,6 @@ export async function open(): Promise<Db> {
     delete from inbox where id like 'mail:%' or id = 'login:mail';
     update chats set threads = (select json_group_array(value) from json_each(chats.threads) where value not like 'mail:%')
       where threads like '%"mail:%'`);
-  // Slack left desk on 2 Dec: its notices, replies table, login, heard mark, switch and followed threads go with it.
-  opened.exec(`delete from notices where source = 'slack'; drop table if exists replies;
-    delete from meta where name in ('login ended slack', 'extension slack heard', 'slack heard');
-    delete from extensions_off where name = 'slack';
-    delete from inbox where id like 'slack:%' or id = 'login:slack';
-    update chats set threads = (select json_group_array(value) from json_each(chats.threads) where value not like 'slack:%')
-      where threads like '%"slack:%'`);
   opened.exec("delete from extensions_off where name = 'penpot'; delete from meta where name = 'mcp penpot'");
   opened.exec("drop table if exists changes_seen");
   opened.exec("delete from inbox where id like 'todo:%'");

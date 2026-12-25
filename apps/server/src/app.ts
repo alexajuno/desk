@@ -397,8 +397,10 @@ export async function create(): Promise<FastifyInstance> {
     if (CONNECT && thread.startsWith("jira:")) await jira.follow(thread.slice("jira:".length));
     const moved = from ? ` It left the chat “${from.named || from.title}”, which followed it until now: a thread is one chat’s.` : "";
     const issue = filed ? ` ${chats.filedNote(filed, thread)}.` : "";
+    const said = await threads.whole(thread);
+    if (said.length) await notices.readUpTo(thread, Math.max(...said.map((s) => s.at)));
     return { thread, follows: chat.threads, says: `This chat follows ${thread} now.${moved}${issue} The thread as it stands, oldest first, is under text.`,
-      text: threads.asText(await threads.whole(thread)) };
+      text: threads.asText(said) };
   });
   app.delete("/api/chats/:id/threads", async (req: Req) => {
     const { id, thread } = await threadOf(req, false);
@@ -471,11 +473,11 @@ export async function create(): Promise<FastifyInstance> {
     if (!TEST) throw new HttpError(403, "Only a test desk takes made-up notices.");
     const b = (req.body ?? {}) as Record<string, unknown>;
     const text = (k: string) => (typeof b[k] === "string" ? (b[k] as string) : "");
-    const source = b.source === "github" ? "github" : "jira";
+    const source = b.source === "github" || b.source === "slack" ? b.source : "jira";
     const id = text("id") || `${source}:test:${Date.now()}`;
     const verdict = ["now", "later", "dropped"].includes(text("verdict")) ? (text("verdict") as notices.Verdict) : null;
-    const n = { id, source, thread: text("thread") || id, place: text("place") || (source === "jira" ? "IGH-333" : "qikify/genai-api#1"), who: text("who") || "someone",
-      text: text("text"), link: text("link"), at: typeof b.at === "number" ? b.at : Date.now() / 1000, verdict, why: text("why") } as const;
+    const n = { id, source, thread: text("thread") || id, place: text("place") || { jira: "IGH-333", github: "qikify/genai-api#1", slack: "#general" }[source], who: text("who") || "someone",
+      text: text("text"), link: text("link"), at: typeof b.at === "number" ? b.at : Date.now() / 1000, verdict, why: text("why"), mine: b.mine === true } as const;
     return { added: await notices.add(n) };
   });
   // The Inbox's ⋯ menu, U and Backspace (Linear's): rows read, or unread again, or deleted, by their ids; with none,

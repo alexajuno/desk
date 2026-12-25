@@ -1,0 +1,42 @@
+{
+  "name": "slack",
+  "displayName": "Slack",
+  "description": "Lets a chat follow a Slack thread or channel by its link",
+  "version": "2.0.0",
+  "type": "module",
+  "icon": "icon.svg",
+  "main": "./extension.ts",
+  "contributes": {
+    "configuration": {
+      "title": "Slack",
+      "properties": {
+        "slack.site": {
+          "type": "string",
+          "default": "",
+          "pattern": "^(https?://[^/\\s]+)?$",
+          "patternErrorMessage": "your workspace's address with no path, such as https://acme.slack.com",
+          "description": "Your workspace's address, such as https://acme.slack.com",
+          "order": 1
+        },
+        "slack.tokenCommand": {
+          "type": "string",
+          "default": "",
+          "description": "A command that prints your web session's token, which starts with xoxc-",
+          "order": 2
+        },
+        "slack.cookieCommand": {
+          "type": "string",
+          "default": "",
+          "description": "A command that prints the same session's d cookie, which starts with xoxd-",
+          "order": 3
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "ws": "^8.22.0"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
+  }
+}

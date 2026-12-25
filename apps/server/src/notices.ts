@@ -1,4 +1,4 @@
-// What comes in from Jira and GitHub, each message a notice with a verdict: now (it pops up), later (it waits in
+// What comes in from the threads chats follow, each message a notice with a verdict: now (it pops up), later (it waits in
 // the Inbox, unread) or dropped. desk is the user's notification center: "a layer in desk handles noti filtering, that
 // only when sth worth notified about that it pops up and carry it on with me" (the user, 2 Nov; the desk issue "desk as
 // my notification center"). The connectors write a notice as it comes. Only a thread a chat follows has any: its notice
@@ -13,10 +13,10 @@ import { sql } from "./db.ts";
 export type Verdict = "now" | "later" | "dropped" | "noted"; // noted: a chat's, for a message with nothing for the user
 
 export interface Notice {
-  id: string; // jira:… or github:…
-  source: "jira" | "github";
-  thread: string; // jira:<KEY> or github:<owner>:<repo>:<number>
-  place: string; // the ticket's key, or the pull request's name
+  id: string;
+  source: "jira" | "github" | "slack";
+  thread: string;
+  place: string;
   who: string;
   text: string;
   link: string;
@@ -25,11 +25,12 @@ export interface Notice {
   why: string;
   chat?: string | null; // the chat following its thread, which judges it (wakes.ts)
   wake?: string | null; // the wake that gave it to that chat
+  mine?: boolean;
 }
 
 const KEEP_DAYS = 14;
 
-const asNotice = (r: Record<string, unknown>): Notice => ({ ...(r as unknown as Notice), at: Number(r.at) });
+const asNotice = (r: Record<string, unknown>): Notice => ({ ...(r as unknown as Notice), at: Number(r.at), mine: Boolean(r.mine) });
 
 // What the Inbox hears when a notice gets its verdict, now or later: main.ts tells the apps, whose frame writes the
 // Inbox's rows again (pages.ts).
@@ -46,9 +47,9 @@ export async function add(n: Omit<Notice, "verdict" | "why"> & Partial<Pick<Noti
   const chat = await followerOf(n.thread);
   const [verdict, why] = chat ? [null, ""] : [n.verdict ?? null, n.why ?? ""];
   const r = await sql().query(
-    `insert into notices (id, source, thread, place, who, text, link, at, verdict, why, chat) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+    `insert into notices (id, source, thread, place, who, text, link, at, verdict, why, chat, mine) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
      on conflict (id) do nothing`,
-    [n.id, n.source, n.thread, n.place, n.who, n.text, n.link, n.at, verdict, why, chat]);
+    [n.id, n.source, n.thread, n.place, n.who, n.text, n.link, n.at, verdict, why, chat, Boolean(n.mine)]);
   const added = (r.affectedRows ?? 0) > 0;
   if (added && verdict) judged();
   return added;
@@ -59,7 +60,7 @@ const SHOWN = "verdict in ('now', 'later')";
 
 // Each thread holding a notice the Inbox shows, by its newest such notice: one Inbox row each.
 export async function threads(): Promise<Notice[]> {
-  return (await sql().query<Record<string, unknown>>(`select * from (select *, row_number() over (partition by thread order by at desc, id desc) as n
+  return (await sql().query<Record<string, unknown>>(`select * from (select *, row_number() over (partition by thread order by mine, at desc, id desc) as n
     from notices where ${SHOWN}) t where n = 1 order by thread`)).rows.map(asNotice);
 }
 
@@ -78,6 +79,14 @@ export async function carried(ids: string[], wake: string) {
 export async function drop(ids: string[]) {
   await sql().query("update notices set chat = null, verdict = 'dropped' where id = any($1) and wake is null", [ids]);
   judged();
+}
+
+export async function reroute(ids: string[], chat: string) {
+  await sql().query("update notices set chat = $2 where id = any($1) and wake is null", [ids, chat]);
+}
+
+export async function readUpTo(thread: string, at: number) {
+  await sql().query("update notices set chat = null, verdict = 'dropped' where thread = $1 and at <= $2 and chat is not null and wake is null and verdict is null", [thread, at]);
 }
 
 // The chat's verdict on the notices a wake carried, again each time it changes its mind.

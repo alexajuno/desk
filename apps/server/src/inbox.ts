@@ -33,7 +33,7 @@ export interface Row {
   read: number | null; // when you read it, in seconds
   gone: number | null; // when you deleted it: out of the Inbox until something newer comes
   marked: number | null; // when you marked it unread: it stays so, though you saw the session, until you read it
-  source: "jira" | "github" | null; // where the news on a chat's row came from (pages.ts, withNews), or null for none
+  source: "jira" | "github" | "slack" | null; // where the news on a chat's row came from (pages.ts, withNews), or null for none
   who: string | null; // who wrote the thread's newest message
 }
 
