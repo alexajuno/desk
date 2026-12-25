@@ -1,11 +1,13 @@
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as desk from "desk";
+import { type Engine, run } from "./engine.ts";
 
 const EVERY = 60_000;
 const FILES = fileURLToPath(new URL("./web/files", import.meta.url));
-const HERE = "http://127.0.0.1:8768";
+const HERE = "http://127.0.0.1:8768", NOWHERE = "http://127.0.0.1:9";
 const ASKED = ["GET decision", "POST answer"];
-const LOOKING = "A test desk reads your real numbers and changes none. Set keeper.url to a copy's address to try a change.";
 
 interface Week { left: number | null; allowance: number; until: string | null; food: number; free: number | null }
 type Said = "accept" | "refuse" | null;
@@ -15,8 +17,11 @@ interface Decision {
 }
 
 export async function activate(context: desk.ExtensionContext) {
-  const url = () => desk.workspace.getConfiguration("keeper").get<string>("url", HERE);
-  const readOnly = () => context.extensionMode === desk.ExtensionMode.Test && url() === HERE;
+  const trying = context.extensionMode === desk.ExtensionMode.Test;
+  const set = () => desk.workspace.getConfiguration("keeper").get<string>("url", HERE);
+  const own = () => set() === HERE;
+  let up: string | null = null;
+  const url = () => (own() ? up ?? (trying ? NOWHERE : HERE) : set());
   const item = desk.window.createStatusBarItem(desk.StatusBarAlignment.Right, 120);
   item.name = "Keeper";
   item.tooltip = "Free to spend until Sunday";
@@ -24,15 +29,11 @@ export async function activate(context: desk.ExtensionContext) {
   context.subscriptions.push(item);
 
   let down = false;
-  const ask = (path: string, query = "", init: RequestInit = {}) => {
-    const words = new URLSearchParams(query);
-    if (readOnly() && !words.has("at")) words.set("at", localTime(new Date()));
-    return fetch(`${url()}/api/keeper/${path}${words.size ? `?${words}` : ""}`, { signal: AbortSignal.timeout(15_000), ...init });
-  };
+  const ask = (path: string, query = "", init: RequestInit = {}) =>
+    fetch(`${url()}/api/keeper/${path}${query ? `?${query}` : ""}`, { signal: AbortSignal.timeout(15_000), ...init });
 
   async function answer({ method, path, query, body }: desk.PageRequest): Promise<desk.PageAnswer> {
     if (!ASKED.includes(`${method} ${path}`)) return { status: 404, body: { detail: "desk asks keeper only for its decision. The rest is in keeper's own app." } };
-    if (method !== "GET" && readOnly()) return { status: 403, body: { detail: LOOKING } };
     let res: Response;
     try {
       res = await ask(path, query, method === "GET" ? {} : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
@@ -66,34 +67,37 @@ export async function activate(context: desk.ExtensionContext) {
   }
 
   let door: desk.Disposable | null = null;
-  const refuse = (method: string, path: string) => {
-    if (!readOnly()) return null;
-    const { pathname, searchParams } = new URL(path, HERE);
-    const reads = method === "GET" && !pathname.startsWith("/api/keeper/agent") && (pathname !== "/api/keeper/decision" || Boolean(searchParams.get("at")));
-    return reads ? null : LOOKING;
-  };
   const letIn = () => {
     door?.dispose();
-    const app = desk.window.registerApp("keeper", { url: url(), files: FILES, refuse });
-    door = readOnly() ? app : desk.Disposable.from(app, desk.chats.registerChatClient("keeper", url()));
+    door = desk.window.registerApp("keeper", { url: url(), files: FILES });
   };
-  letIn();
-  context.subscriptions.push({ dispose: () => door?.dispose() });
+  const onUp = (at: string) => {
+    const was = url();
+    up = at;
+    if (was !== at) letIn();
+    void look();
+  };
+  let engine: Engine | null = null;
+  const follow = () => {
+    if (own() && !engine) {
+      engine = run(trying ? { port: 0, data: join(process.env.DESK_DATA!, "keeper"), from: join(homedir(), ".local/share/keeper"), onUp } : { port: Number(new URL(HERE).port), onUp });
+    } else if (!own()) {
+      engine?.stop();
+      engine = up = null;
+    }
+    letIn();
+    if (!engine || up) void look();
+  };
+  context.subscriptions.push({ dispose: () => { engine?.stop(); door?.dispose(); } });
 
+  context.subscriptions.push(desk.chats.keepOneChat("keeper"));
   context.subscriptions.push(desk.window.registerPageProvider("keeper", { answer }));
-  void look();
+  follow();
   const timer = setInterval(look, EVERY);
   context.subscriptions.push({ dispose: () => clearInterval(timer) });
   context.subscriptions.push(desk.workspace.onDidChangeConfiguration((e) => {
-    if (!e.affectsConfiguration("keeper")) return;
-    letIn();
-    void look();
+    if (e.affectsConfiguration("keeper")) follow();
   }));
-}
-
-function localTime(d: Date) {
-  const two = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
 function inInbox(d: Decision): desk.InboxItem {

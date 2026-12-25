@@ -1,7 +1,7 @@
 import * as agents from "./agents.ts";
-import * as chatclients from "./chatclients.ts";
 import * as chats from "./chats.ts";
 import * as store from "./issues.ts";
+import * as lasting from "./lasting.ts";
 import * as turns from "./turns.ts";
 
 const EVERY = 60_000;
@@ -17,7 +17,7 @@ export const due = ({ working, ended, tokens }: agents.Quiet, now = Date.now() /
 
 export function comesBack({ issue, lead, agent, deleted }: Pick<chats.Chat, "issue" | "lead" | "agent" | "deleted">, state: string | null): boolean {
   if (deleted || lead) return false;
-  return issue && state ? !store.CLOSED.has(state) : !agent || chatclients.kept(agent);
+  return issue && state ? !store.CLOSED.has(state) : !agent || lasting.kept(agent);
 }
 
 export function restedAt(session: string): number | null {
@@ -31,7 +31,7 @@ export async function round() {
     if (!session || restedAt(session) !== null || !inWindow(turns.ended(session), Date.now() / 1000)) continue;
     if (!comesBack(chat, issue ? (await store.load(issue).catch(() => null))?.state ?? null : null)) continue;
     const quiet = await agents.quiet(session);
-    if (!due(quiet, Date.now() / 1000, chatclients.kept(chat.agent) ? KEPT_OVER : agents.OVER)) continue;
+    if (!due(quiet, Date.now() / 1000, lasting.kept(chat.agent) ? KEPT_OVER : agents.OVER)) continue;
     try {
       if (await agents.compact(session)) rested.set(session, quiet.ended!);
     } catch (error) {

@@ -1,0 +1,215 @@
+born = 1990
+start = "2027-01"
+end = "2027-12"
+savings = 0
+save_on_payday = 5_000_000
+buffer_months = 4
+
+[income]
+salary = 31_000_000
+
+[spend]
+room = 9_000_000
+food = 4_700_000
+transport = 650_000
+subscriptions = 250_000
+going_out = 1_600_000
+shopping = 900_000
+
+[bank]
+feed = "the bank"
+savings = "savings"
+
+[allowance]
+start = 2027-01-01
+week = 1_650_000
+food_month = 4_400_000
+lines = ["food", "going_out", "shopping"]
+
+[rules]
+wait_a_week_over = 1_800_000
+
+[meals]
+kcal_day = 2100
+a_day = 3
+lunch_out = false
+delivery = 18_000
+vouchers = ["20%", "30k/100k"]
+never = ["soda"]
+
+[meals.kcal]
+"noodle soup" = 450
+"fried rice" = 700
+"rice and chicken" = 620
+"salad" = 300
+"pizza" = 1100
+
+[tax]
+deduction = 15_500_000
+dependents = 0
+dependent_deduction = 6_200_000
+insurance = 0.105
+brackets = [[10_000_000, 0.05], [30_000_000, 0.10], [60_000_000, 0.20], [100_000_000, 0.30], [inf, 0.35]]
+
+[[bonus]]
+name = "13th month"
+months = 1
+paid = [12]
+
+[[event]]
+month = "2027-06"
+name = "summer trip"
+amount = -8_000_000
+
+[[move]]
+name = "a cheaper room"
+from = "2027-07"
+spend.room = 7_200_000
+work.commute_minutes = 35
+hours = 15
+cost = 1_400_000
+
+[[move]]
+name = "a day of teaching"
+from = "2027-10"
+income.teaching = 4_200_000
+hours = 30
+week_hours = 2
+
+[[move]]
+name = "a senior role"
+from = "2029-03"
+income.salary = [42_000_000, 48_000_000]
+hours = 60
+
+[work]
+day_hours = 8
+lunch_hours = 1
+public_holidays = 11
+leave_days = 14
+leave_used = 14
+leave_bonus = 300_000
+wfh_days = 30
+commute_minutes = 20
+
+[freedom]
+safe_rate = 0.04
+horizon = 2065
+raise = 0.02
+raise_until = 2040
+
+[[asset]]
+name = "deposit"
+real = 0.015
+share = 0.5
+worst = 0
+
+[[asset]]
+name = "world index fund"
+real = 0.045
+share = 0.5
+worst = -0.55
+
+[[life]]
+name = "as now"
+
+[[life]]
+name = "a smaller town"
+spend.room = 4_300_000
+spend.food = 3_600_000
+
+[[life]]
+name = "with more room"
+target = 15_000_000_000
+
+[[item]]
+name = "electric bike"
+kind = "invest"
+price = 14_500_000
+year = 2027
+lasts = 8
+spend.transport = 100_000
+
+[agenda]
+office = ["08:30", "17:30"]
+road = 1.3
+walk_km = 0.8
+walk_kmh = 5
+ready_minutes = 5
+ride_kmh = 24
+ride = "by road"
+rush_kmh = 10
+rush = [["07:30", "08:30"], ["17:00", "18:30"]]
+unknown_minutes = 30
+home_for = 30
+
+[agenda.place.home]
+name = "home"
+at = [0.0, 0.0]
+words = ["home"]
+
+[agenda.place.office]
+name = "the office"
+at = [0.02, 0.03]
+words = ["the office"]
+
+[agenda.kind.dinner]
+words = ["dinner"]
+minutes = [90, 150]
+
+[notifications]
+apps = []
+
+[logs]
+food = "~/Documents/keeper/food.md"
+shopping = "~/Documents/keeper/shopping.md"
+
+[decision.tonight]
+stop = "22:30"
+latest = "24:00"
+notice = 30
+
+[decision.capital]
+applied = "~/Documents/keeper/applications.md"
+
+[time.subject.work]
+kind = "labour"
+hours = 36
+for = "salary"
+folders = ["projects/work"]
+
+[time.subject.general]
+kind = "investment"
+hours = 6
+for = "skills that raise what an hour is paid"
+folders = ["projects/learning"]
+
+[time.subject.tools]
+kind = "investment"
+hours = 3
+for = "tools that give hours back"
+folders = ["projects/tools", ".config"]
+
+[time.subject.job_search]
+kind = "investment"
+hours = 2
+for = "a better-paid hour"
+folders = []
+
+[time.subject.sleep]
+kind = "sleep"
+hours = 49
+for = "rest"
+folders = []
+
+[time.subject.family]
+kind = "leisure"
+hours = 10
+for = "the people at home"
+folders = []
+
+[time.subject.sport]
+kind = "leisure"
+hours = 4
+for = "health"
+folders = []

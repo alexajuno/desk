@@ -20,7 +20,6 @@ import { registerHooks } from "node:module";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as apps from "./apps.ts";
-import * as chatclients from "./chatclients.ts";
 import * as claudemcp from "./claudemcp.ts";
 import * as customeditors from "./customeditors.ts";
 import * as push from "./push.ts";
@@ -29,6 +28,7 @@ import { EXT, HOME, REPO, TEST } from "./config.ts";
 import { sql } from "./db.ts";
 import { HttpError } from "./httperror.ts";
 import * as inboxItems from "./inboxitems.ts";
+import * as lasting from "./lasting.ts";
 import * as settings from "./settings.ts";
 import * as sync from "./sync.ts";
 import * as threadkinds from "./threadkinds.ts";
@@ -538,7 +538,7 @@ export function api(owner: string) {
       onDidChangeFollowed: (listener: () => unknown) => new Disposable(chatstore.onFollows(listener)),
     },
     chats: {
-      registerChatClient: (agent: string, url: string) => new Disposable(chatclients.register(agent, url)),
+      keepOneChat: (agent: string) => new Disposable(lasting.keep(agent)),
     },
     commands: {
       registerCommand(id: string, run: (...args: unknown[]) => unknown) {

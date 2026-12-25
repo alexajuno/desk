@@ -9,7 +9,6 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import * as agents from "./agents.ts";
 import * as api from "./api.ts";
 import * as apps from "./apps.ts";
-import * as chatclients from "./chatclients.ts";
 import * as chats from "./chats.ts";
 import * as customeditors from "./customeditors.ts";
 import { CONNECT, HOME, PORT, TEST } from "./config.ts";
@@ -33,7 +32,6 @@ import * as comments from "./comments.ts";
 import * as issuecomments from "./issuecomments.ts";
 import * as extensions from "./extensions.ts";
 import * as registry from "./registry.ts";
-import * as roster from "./roster.ts";
 import * as hosted from "./hosted.ts";
 import { HttpError } from "./pages.ts";
 import * as searchlog from "./searchlog.ts";
@@ -106,11 +104,6 @@ function fromPage(req: FastifyRequest): boolean {
 function fromDesk(req: FastifyRequest): boolean {
   const peer = (req.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
   return fromPage(req) && LOOPBACK.has(peer);
-}
-
-function fromClient(req: FastifyRequest, agent: string | null | undefined): boolean {
-  const peer = (req.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
-  return LOOPBACK.has(peer) && LOOPBACK.has(hostname(req.headers.host ?? "")) && chatclients.from(agent, req.headers.origin);
 }
 
 function fromThisLaptop(req: FastifyRequest): boolean {
@@ -718,7 +711,7 @@ export async function create(): Promise<FastifyInstance> {
     websocket: true,
     preValidation: async (req, reply) => {
       const { id } = req.params as { id: string };
-      if (!live.SESSION_ID.test(id) || !(fromDesk(req) || fromClient(req, chats.agentChatOf(id)?.agent))) await reply.code(403).send();
+      if (!live.SESSION_ID.test(id) || !fromDesk(req)) await reply.code(403).send();
     },
   }, (socket, req) => void live.connect(socket, (req.params as { id: string }).id));
   app.post("/api/live/:id/send", async (req: Req) => {
@@ -754,27 +747,13 @@ export async function create(): Promise<FastifyInstance> {
     }
   });
   app.post("/api/live/:id/interrupt", async (req: Req) => {
-    if (!fromClient(req, chats.agentChatOf(req.params.id)?.agent)) mustBePage(req);
+    mustBePage(req);
     try {
       await live.interrupt(sessionOf(req));
     } catch (error) {
       throw new HttpError(409, (error as Error).message);
     }
     return { ok: true };
-  });
-  app.post("/api/agents/:id/chat", async (req: Req) => {
-    const agent = roster.find(req.params.id);
-    if (!agent || !fromClient(req, agent.name)) throw new HttpError(403, "Only the program that keeps this agent's chats writes in one.");
-    const { text, session } = (req.body ?? {}) as { text?: unknown; session?: unknown };
-    if (typeof text !== "string" || !text.trim()) throw new HttpError(422, "Nothing to send.");
-    const chat = typeof session === "string" ? chats.agentChatOf(session) : null;
-    try {
-      if (chat?.agent !== agent.name || chat.deleted) return { session: (await chats.agentChat(agent, text)).session };
-      await live.send(chat.session, { text });
-      return { session: chat.session };
-    } catch (error) {
-      throw new HttpError(409, (error as Error).message);
-    }
   });
   // A new chat's folder, picked in its composer before its first message: its session starts there. Gives the chat's
   // head and chips what they show now.

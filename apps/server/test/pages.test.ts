@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
@@ -146,10 +146,21 @@ test("a restart keeps the decision that waits, so it is not new again", async ()
   assert.equal(await row(), undefined);
 });
 
-test("a test desk changes nothing in the user's own program", async () => {
+test("a test desk runs an engine of its own, on a folder of its own, and asks the user's nothing", async () => {
+  await until(() => asked.at(-1) === "GET /api/keeper/decision");
   await extensions.configure("keeper", { "keeper.url": null });
-  assert.equal((await ask("POST", "answer")).status, 403);
+  asked.length = 0;
+  let said: Awaited<ReturnType<typeof ask>> | undefined;
+  for (let i = 0; i < 200 && said?.status !== 200; i++) {
+    said = await ask("GET", "decision");
+    await new Promise((done) => setTimeout(done, 50));
+  }
+  assert.equal(said?.status, 200);
+  assert.ok(existsSync(join(data, "keeper", "keeper.db")));
+  assert.deepEqual(asked, []);
   await extensions.configure("keeper", { "keeper.url": address });
+  assert.equal((await ask("GET", "decision")).status, 200);
+  assert.ok(asked.length > 0);
 });
 
 test("a program that is down says so", async () => {
