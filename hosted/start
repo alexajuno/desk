@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+desk=$(npm root -g)/@alexajuno/desk
+mkdir -p ~/.claude/skills ~/.claude/agents ~/projects
+for skill in "$desk"/skills/*/; do
+  [ "$(basename "$skill")" = sudo ] || ln -sfn "${skill%/}" ~/.claude/skills/"$(basename "$skill")"
+done
+for agent in "$desk"/agents/*.md; do ln -sfn "$agent" ~/.claude/agents/"$(basename "$agent")"; done
+[ ! -d /kit ] || cp -rn /kit/. ~/.claude/ || true
+[ -e ~/.claude/settings.json ] || printf '{ "permissions": { "defaultMode": "bypassPermissions" }, "skipDangerousModePermissionPrompt": true }\n' > ~/.claude/settings.json
+[ -e ~/.claude.json ] || printf '{}\n' > ~/.claude.json
+trusted=$(jq --arg home "$HOME" 'reduce ($home, $home + "/projects") as $f (.; .projects[$f].hasTrustDialogAccepted = true) | .hasCompletedOnboarding = true' ~/.claude.json)
+printf '%s\n' "$trusted" > ~/.claude.json
+exec desk
