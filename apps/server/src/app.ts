@@ -12,7 +12,7 @@ import * as apps from "./apps.ts";
 import * as chats from "./chats.ts";
 import * as conversation from "./conversation.ts";
 import * as customeditors from "./customeditors.ts";
-import { ADDRESS, CONNECT, HOME, PORT, TEST } from "./config.ts";
+import { ADDRESS, CONNECT, expand, HOME, PORT, TEST } from "./config.ts";
 import * as github from "./github.ts";
 import * as jira from "./jira.ts";
 import * as githubstream from "./githubstream.ts";
@@ -218,27 +218,21 @@ function repos(): string[] {
 
 const tilde = (path: string) => (path.startsWith(HOME) ? `~${path.slice(HOME.length)}` : path);
 
-// Folders for the Works in picker: your repos filtered by q, or, when q is a path, its subfolders.
 async function folders(q: string): Promise<string[]> {
   if (q.startsWith("~") || q.startsWith("/")) {
-    const typed = q === "~" || q.startsWith("~/") ? HOME + q.slice(1) : q;
-    let parent: string, partial: string;
-    if (typed.endsWith("/")) [parent, partial] = [typed, ""];
-    else {
-      const at = typed.lastIndexOf("/");
-      [parent, partial] = [typed.slice(0, at + 1).replace(/(?<=.)\/+$/, ""), typed.slice(at + 1)];
-    }
-    let names: string[] = [];
+    const typed = expand(q), at = typed.lastIndexOf("/") + 1, parent = typed.slice(0, at) || "/", partial = typed.slice(at).toLowerCase();
+    let names: string[];
     try {
-      names = readdirSync(parent || "/").filter((n) => n.startsWith(partial) && (partial.startsWith(".") || !n.startsWith(".")) && isDir(join(parent || "/", n))).sort();
+      names = readdirSync(parent).filter((n) => n.toLowerCase().startsWith(partial) && (partial.startsWith(".") || !n.startsWith(".")) && isDir(join(parent, n))).sort();
     } catch {
-      names = [];
+      return [];
     }
-    return names.slice(0, 30).map((n) => tilde(join(parent, n)));
+    const inside = names.map((n) => tilde(join(parent, n)));
+    return partial ? inside : [tilde(resolve(parent)), ...inside];
   }
   // Used: the issues' folders, and the folders chats ran in, such as one picked for a new chat.
   const used = [...[...(await store.loadAll()).values()].map((i) => i.folder), ...chats.agentChats().map((c) => c.cwd)]
-    .filter((f): f is string => Boolean(f)).map(tilde);
+    .filter((f): f is string => Boolean(f)).filter((f) => !f.includes("/worktrees/") && isDir(expand(f))).map(tilde);
   const paths = [...new Set([...repos().map(tilde), ...used])].sort();
   const want = q.toLowerCase().split(/\s+/).filter(Boolean);
   return paths.filter((p) => want.every((w) => p.toLowerCase().includes(w))).slice(0, 30);

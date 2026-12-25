@@ -126,24 +126,24 @@ export function parentPicker(current: string | null, exclude: string, where: Whe
   });
 }
 
-// Works in, for an issue or a new chat: your repos and the folders used before, or a path typed. Tab completes as a
-// shell does: what the rows share, so proj gives ~/projects/ rather than the first row's ~/projects/adblock/, and the
-// row in focus, with its /, once they share nothing more than what was typed.
 export function folderMenu(current: string, anchor: Element, set: (folder: string) => unknown, onClose?: () => void) {
   openMenu({
-    anchor, onClose, filter: "input", className: "folders", placeholder: "Search repos, or type ~/path…", empty: "No folder matches",
-    items: async (q) => ((await (await fetch(`/api/folders?q=${encodeURIComponent(q)}`)).json()) as string[])
+    anchor, onClose, filter: "input", className: "folders", query: "~/", placeholder: "~/path", empty: "No folder matches",
+    items: async (q) => ((await (await fetch(`/api/folders?q=${encodeURIComponent(fromHome(q))}`)).json()) as string[])
       .map((path) => ({ icon: GLYPH.folder, label: path, current: path === current, run: () => set(path) })),
     onTab: (item, setQuery, shown, typed) => {
-      const common = shown.length > 1 ? sharedStart(shown.map((row) => row.label)) : "";
-      // Kept only while it still holds every word typed: desk finds ~/projects/desk and ~/.local/share/desk, which
-      // share only ~/.
-      if (common.length > typed.length && fold(typed).split(/\s+/).every((w) => fold(common).includes(w))) setQuery(common);
-      else if (item) setQuery(`${item.label}/`);
+      const path = fromHome(typed), inside = shown.filter((row) => slashed(row.label) !== path);
+      const common = inside.length > 1 ? sharedStart(inside.map((row) => row.label)) : "";
+      const next = inside.length === 1 ? inside[0] : inside.find((row) => row === item);
+      if (common.length > path.length) setQuery(common);
+      else if (next) setQuery(slashed(next.label));
     },
-    onEnter: (typed) => { if (typed.trim()) set(typed.trim()); },
+    onEnter: (typed) => set(fromHome(typed)),
   });
 }
+
+const fromHome = (typed: string) => (/^[~/]/.test(typed.trim()) ? typed.trim() : `~/${typed.trim()}`);
+const slashed = (folder: string) => (folder.endsWith("/") ? folder : `${folder}/`);
 
 const sharedStart = (texts: string[]) => texts.reduce((common, text) => {
   let n = 0;
