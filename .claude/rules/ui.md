@@ -85,6 +85,7 @@ What the user saw or was offered and did not want, which the code cannot show. D
 - No colour on a gauge or a number, save the warning and error tones of an item in the window's bar: "coloring is bad. usually we should use black and white" (1 Nov). No tick on the context ring and no list under the Context card's bar (14 Dec).
 - No second, plainer drawing for a chat with no issue: "bare" is about what the session runs on (25 Nov).
 - No voice screen: voice is dictation into the composer, which the user can edit before it goes (13 Dec).
+- No red on the mic or round the composer while dictating: the mic is Linear's quiet pill of Cancel, a waveform and Stop. "we don't need all the red anymore" (25 Dec).
 - No separate menus for the model and the effort, and no grid of the two: one panel, a list and a slider (11 Dec).
 - No Changes view that opens on one commit or step: "it breaks the whole picture view" (15 Dec). Its files are a tree, never a flat list.
 - No box, mark or one-line summary for a thought: it reads as a reply does. "box looks kinda ugly" (5 Dec).

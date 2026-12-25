@@ -1,50 +1,76 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
-import { useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { IconButton } from "luic";
 import { GLYPH } from "../ui/icons";
 import { media } from "../ui/media.stylex";
-import { color, motion, radius, size, space, type } from "../ui/tokens.stylex";
+import { color, motion, radius, size, space } from "../ui/tokens.stylex";
 import { frame } from "../store/frame";
 import type { LiveSession } from "./live";
 import { COUNTDOWN, voice, type Ear } from "./voice";
 
 export const Dictate = observer(function Dictate({ s, ear, focus }: { s: LiveSession; ear: Ear; focus: () => void }) {
-  const free = voice.listening && !voice.session;
+  const free = voice.listening && !voice.session, was = useRef(false);
   useLayoutEffect(() => { if (free) voice.attach(s, ear); }, [s, ear, free]);
   useLayoutEffect(() => () => voice.release(s), [s]);
-  const on = voice.session === s, live = on && voice.hearing;
+  const on = voice.session === s;
+  if (on) was.current = true;
   if (!frame.data?.dictates) return null;
-  return (
-    <IconButton className="voice-btn" label={on ? "Stop dictating" : "Dictate"} title={on ? "Stop dictating  Ctrl M" : "Dictate  Ctrl M"} on={on} aria-pressed={on}
-      xstyle={[styles.mic, live && styles.live]}
-      icon={<>
-        <span {...stylex.props(styles.slot, live && styles.open)} aria-hidden="true">
-          <span {...stylex.props(styles.clip)}><span {...stylex.props(styles.word)}>Listening</span></span>
-        </span>
-        <span {...stylex.props(styles.mark)} aria-hidden="true">
-          <span {...stylex.props(styles.face, live && styles.gone)}>{GLYPH.mic}</span>
-          <span {...stylex.props(styles.face, !live && styles.gone)}><Bars /></span>
-        </span>
-      </>}
+  if (!on) return (
+    <IconButton className="voice-btn" label="Dictate" title="Dictate  Ctrl M" round icon={GLYPH.mic} xstyle={[styles.press, was.current && styles.closing]}
       onClick={() => {
-        if (on) return voice.finish();
         voice.start(s, ear);
         focus();
       }} />
   );
-});
-
-const REST = [0.4, 0.7, 0.4];
-
-const Bars = observer(function Bars() {
-  const [now, before, earlier] = voice.levels;
   return (
-    <span {...stylex.props(styles.bars)}>
-      {[before, now, earlier].map((level, i) => <span key={i} {...stylex.props(styles.bar)} style={{ transform: `scaleY(${REST[i] + level * (1 - REST[i])})` }} />)}
-    </span>
+    <div {...stylex.props(styles.pill)} role="group" aria-label="Dictation">
+      <IconButton label="Cancel dictating" title="Cancel  Esc" size="sm" round icon={GLYPH.close} xstyle={[styles.press, styles.inPill, styles.cancel]} onClick={() => voice.discard()} />
+      <Wave />
+      <IconButton className="voice-btn" label="Stop dictating" title="Stop dictating  Ctrl M" size="sm" round icon={GLYPH.stop} xstyle={[styles.press, styles.inPill]} onClick={() => voice.finish()} />
+    </div>
   );
 });
+
+const BARS = 14;
+const DOTS = 3;
+const STEP = 50;
+const SWEEP = 1400;
+const LOW = 1.5;
+const HIGH = 16;
+
+function dots(ms: number): (number | null)[] {
+  const at = (ms % SWEEP) / SWEEP, first = Math.round((at < 0.5 ? at * 2 : 2 - at * 2) * (BARS - DOTS));
+  return Array.from({ length: BARS }, (_, i) => (i >= first && i < first + DOTS ? 0 : null));
+}
+
+function Wave() {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current!, bars = [...el.children] as HTMLElement[], still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let heights: (number | null)[] = Array(BARS).fill(null), level = 0, drawn = 0, began = 0;
+    const draw = (now: number) => {
+      frame = requestAnimationFrame(draw);
+      if (now - drawn < STEP) return;
+      drawn = now;
+      if (voice.hearing) {
+        level += (voice.level - level) * (voice.level > level ? 0.7 : 0.3);
+        heights = still ? Array(BARS).fill(0) : [...heights.slice(1), Math.min(1, level * (0.5 + Math.random() * 0.8))];
+        if (still) el.style.opacity = String(0.5 + level * 0.5);
+      } else {
+        began ||= now;
+        heights = dots(still ? SWEEP / 4 : now - began);
+      }
+      bars.forEach((bar, i) => {
+        bar.style.opacity = heights[i] === null ? "0" : "1";
+        bar.style.height = `${LOW + (HIGH - LOW) * (heights[i] ?? 0)}px`;
+      });
+    };
+    let frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return <div ref={box} {...stylex.props(styles.wave)} aria-hidden="true">{Array.from({ length: BARS }, (_, i) => <span key={i} {...stylex.props(styles.bar)} />)}</div>;
+}
 
 export function Countdown() {
   const p = stylex.props(styles.ring);
@@ -55,10 +81,14 @@ export function Countdown() {
   );
 }
 
-const GROW = "0.3s";
-const EASE = "cubic-bezier(0.4, 0, 0.2, 1)";
+const EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
+const PILL = 108;
 
 const fill = stylex.keyframes({ from: { strokeDashoffset: 1 }, to: { strokeDashoffset: 0 } });
+const fade = stylex.keyframes({ from: { opacity: 0 }, to: { opacity: 1 } });
+const open = stylex.keyframes({ from: { clipPath: "inset(0 0 0 80px round 14px)" }, to: { clipPath: "inset(0 round 14px)" } });
+const close = stylex.keyframes({ from: { width: PILL }, to: { width: 28 } });
+const appear = stylex.keyframes({ from: { opacity: 0, filter: "blur(2px)", transform: "scale(0.8)" }, to: { opacity: 1, filter: "blur(0)", transform: "scale(1)" } });
 
 const styles = stylex.create({
   ring: {
@@ -72,60 +102,59 @@ const styles = stylex.create({
     animationTimingFunction: "linear",
     animationFillMode: "forwards",
   },
-  mic: {
-    display: "inline-flex",
-    width: "auto",
-    borderRadius: radius["--radius-button"],
-    fontFamily: type["--font"],
-    fontSize: type["--font-size-sm"],
-    transitionDuration: motion["--duration-move"],
-    transitionTimingFunction: EASE,
-  },
-  live: {
-    color: { default: color["--on-fill"], ":hover:not(:disabled)": color["--on-fill"] },
-    backgroundColor: { default: color["--danger"], ":hover:not(:disabled)": color["--danger"] },
-    transitionDuration: GROW,
-  },
-  slot: {
-    display: { default: "grid", [media.phone]: "none" },
-    gridTemplateColumns: "0fr",
-    opacity: 0,
-    transitionProperty: { default: "grid-template-columns, opacity", [media.still]: "none" },
-    transitionDuration: `${motion["--duration-move"]}, ${motion["--duration-quick"]}`,
-    transitionTimingFunction: EASE,
-  },
-  open: {
-    gridTemplateColumns: "1fr",
-    opacity: 1,
-    transitionDuration: `${GROW}, ${motion["--duration-state"]}`,
-    transitionDelay: `0s, ${motion["--duration-state"]}`,
-  },
-  clip: { display: "flex", justifyContent: "flex-end", minWidth: 0, overflow: "hidden" },
-  word: { flexShrink: 0, paddingInlineStart: space["--space-10"], whiteSpace: "nowrap" },
-  mark: {
-    display: "grid",
-    placeItems: "center",
+  pill: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
     flexShrink: 0,
-    width: size["--control-md"],
+    boxSizing: "border-box",
+    width: PILL,
     height: size["--control-md"],
+    paddingInline: space["--space-2"],
+    overflow: "hidden",
+    borderRadius: radius["--radius-pill"],
+    backgroundColor: color["--btn-soft"],
+    animationName: { default: open, [media.still]: fade },
+    animationDuration: "0.26s",
+    animationTimingFunction: EASE,
   },
-  face: {
-    display: "grid",
-    placeItems: "center",
-    gridArea: "1 / 1",
-    transitionProperty: "opacity",
-    transitionDuration: motion["--duration-move"],
-    transitionTimingFunction: EASE,
+  press: {
+    transform: { default: null, ":active": "scale(0.94)" },
+    transitionProperty: { default: "background-color, color, transform", [media.still]: "background-color, color" },
   },
-  gone: { opacity: 0 },
-  bars: { display: "flex", alignItems: "center", gap: 2 },
+  inPill: {
+    backgroundColor: { default: "transparent", ":hover:not(:disabled)": color["--btn-soft-hover"] },
+    animationName: { default: appear, [media.still]: fade },
+    animationDuration: motion["--duration-move"],
+    animationTimingFunction: EASE,
+  },
+  cancel: { animationDelay: "60ms", animationFillMode: "backwards" },
+  closing: {
+    animationName: { default: close, [media.still]: fade },
+    animationDuration: motion["--duration-move"],
+    animationTimingFunction: EASE,
+  },
+  wave: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexGrow: 1,
+    gap: 2.5,
+    minWidth: 0,
+    height: 16,
+    marginInlineStart: -6,
+    pointerEvents: "none",
+    maskImage: "linear-gradient(to right, transparent, color-mix(in srgb, black 35%, transparent) 30%, black 75%)",
+  },
   bar: {
-    width: 2,
-    height: 12,
-    borderRadius: 1,
-    backgroundColor: "currentColor",
-    transitionProperty: "transform",
-    transitionDuration: motion["--duration-quick"],
+    flexShrink: 0,
+    width: 1.5,
+    height: 1.5,
+    borderRadius: 0.75,
+    backgroundColor: color["--text-3"],
+    opacity: 0,
+    transitionProperty: { default: "height, opacity", [media.still]: "none" },
+    transitionDuration: "90ms",
     transitionTimingFunction: "linear",
   },
 });

@@ -44,6 +44,8 @@ export const color = stylex.defineVars({
   "--btn-hover": "var(--bg-hover)",
   "--btn-ghost-hover": "var(--bg-hover)",
   "--btn-ghost-on": "var(--bg-active)",
+  "--btn-soft": "color-mix(in srgb, var(--text-1) 6%, transparent)",
+  "--btn-soft-hover": "color-mix(in srgb, var(--text-1) 12%, transparent)",
   "--ring-btn": "var(--border-2)",
   "--ring-btn-hover": "var(--border-3)",
   "--btn-side": "var(--bg-raised)",

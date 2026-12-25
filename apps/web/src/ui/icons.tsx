@@ -121,6 +121,7 @@ export const GLYPH = {
   pencil: glyph(<path d="M10.5 2.75l2.75 2.75L6 12.75H3.25V10zM9 4.25L11.75 7" />),
   none: glyph(<><circle cx="8" cy="8" r="5.5" /><path d="M4.2 11.8l7.6-7.6" /></>),
   mic: filled(<><path fillRule="evenodd" clipRule="evenodd" d="M8 1a3.5 3.5 0 0 1 3.5 3.5v2.25a3.5 3.5 0 0 1-7 0V4.5A3.5 3.5 0 0 1 8 1Zm0 1.5a2 2 0 0 0-2 2v2.25a2 2 0 0 0 4 0V4.5a2 2 0 0 0-2-2Z" /><path d="M3.5 6.75a.75.75 0 0 0-1.5 0 6 6 0 0 0 12 0 .75.75 0 0 0-1.5 0 4.5 4.5 0 0 1-9 0Z" /><path d="M7.25 12.5h1.5v1.75a.75.75 0 0 1-1.5 0V12.5Z" /></>),
+  stop: filled(<rect x="4" y="4" width="8" height="8" rx="2" />),
   send: filled(<path d="M11.48 5.674a.75.75 0 1 1-.96 1.152L8.75 5.351v6.899a.75.75 0 0 1-1.5 0V5.351L5.48 6.826a.75.75 0 0 1-.96-1.152l3-2.5a.75.75 0 0 1 .96 0l3 2.5Z" />),
   folder: glyph(<path d="M2 4.5c0-.83.67-1.5 1.5-1.5h3l1.5 1.5h4.5c.83 0 1.5.67 1.5 1.5v5.5c0 .83-.67 1.5-1.5 1.5h-9C2.67 13 2 12.33 2 11.5v-7z" />),
   messages: glyph(<><path d="M6 4h7.5M6 8h7.5M6 12h7.5" /><path d="M2.75 4h.01M2.75 8h.01M2.75 12h.01" strokeWidth="1.8" /></>), // your messages in a chat, a list (ChatNav.tsx)

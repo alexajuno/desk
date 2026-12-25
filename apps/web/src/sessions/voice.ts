@@ -9,14 +9,13 @@ export const COUNTDOWN = 2500;
 const RETRY = 300;
 const GIVE_UP = 5;
 const HELD = 30_000;
-const FALL = 0.6;
-const SILENT: readonly number[] = [0, 0, 0];
 
 export type Ear = {
   append: (words: string) => void;
   text: () => string;
   send: () => void;
   clear: () => void;
+  put: (text: string) => void;
   auto: () => boolean;
 };
 
@@ -27,10 +26,11 @@ class Voice {
   onCommand: (command: string, said: string) => void = () => {};
   heard = "";
   hearing = false;
-  levels = SILENT;
+  level = 0;
   counting = false;
   private auto = false;
   private left = "";
+  private base = "";
   private pause = 0;
   private due = 0;
   private carrying = false;
@@ -39,8 +39,8 @@ class Voice {
 
   constructor() {
     makeObservable<Voice, "hear" | "loud" | "arm" | "fire">(this, {
-      session: observableRef, listening: observable, heard: observable, hearing: observable, levels: observableRef, counting: observable,
-      start: action, stop: action, finish: action, attach: action, release: action, touch: action, cancel: action, changed: action, hear: action, loud: action, arm: action, fire: action,
+      session: observableRef, listening: observable, heard: observable, hearing: observable, counting: observable,
+      start: action, stop: action, finish: action, discard: action, attach: action, release: action, touch: action, cancel: action, changed: action, hear: action, loud: action, arm: action, fire: action,
     });
   }
 
@@ -52,7 +52,7 @@ class Voice {
     this.carrying = false;
     this.failing = 0;
     this.auto = false;
-    this.left = "";
+    this.left = this.base = "";
     this.listen(true);
   }
 
@@ -70,13 +70,19 @@ class Voice {
     this.stop();
   }
 
+  discard() {
+    const { ear, left, base } = this;
+    this.stop();
+    if (ear && left && ear.text() === left) ear.put(base);
+  }
+
   attach(s: LiveSession, ear: Ear) {
     if (!this.listening || this.session) return;
     this.session = s;
     this.ear = ear;
     this.carrying = false;
     this.auto = false;
-    this.left = "";
+    this.left = this.base = "";
   }
 
   release(s: LiveSession) {
@@ -117,7 +123,7 @@ class Voice {
       const close = this.mic;
       this.mic = null;
       close?.();
-      this.levels = SILENT;
+      this.level = 0;
       this.hear([], "");
       this.cancel();
       return;
@@ -128,7 +134,7 @@ class Voice {
       this.hear([final.trim()].filter(Boolean), interim.trim());
     }, (end, why) => {
       this.mic = null;
-      runInAction(() => { this.levels = SILENT; });
+      this.level = 0;
       this.keep();
       if (end === "blocked") return this.give("desk can't use the microphone here. Allow it for this page, then press the mic again.");
       if (end === "missing") return this.give("No microphone was found.");
@@ -142,8 +148,7 @@ class Voice {
 
   private loud(level: number) {
     this.hearing = true;
-    const [now, before] = this.levels, next = Math.max(level, now < 0.05 ? 0 : now * FALL);
-    if (next || now || before) this.levels = [next, now, before];
+    this.level = level;
   }
 
   private keep() {
@@ -158,6 +163,7 @@ class Voice {
     const words = finals.filter((f) => commandIn(f) === null).join(" ");
     if (words && ear) {
       const before = ear.text();
+      if (before !== this.left) this.base = before;
       this.auto = !before.trim() || (this.auto && before === this.left);
       ear.append(words);
       this.left = ear.text();

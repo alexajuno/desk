@@ -1664,6 +1664,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
     text: () => box.current?.text() ?? "",
     send: () => sendNewest.current(),
     clear: () => { setText(""); setAttached([]); },
+    put: setText,
     auto: () => autoSend.current,
   }), []);
   useEffect(() => { if (voice.session === s) voice.changed(box.current?.text() ?? ""); }, [text]);
@@ -1890,7 +1891,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
   }
 
   return (
-    <ComposerFrame ref={root} xstyle={[fr.composer, inInbox && fr.composerInbox]} live={voice.session === s && voice.hearing} onPointerDownCapture={() => { if (voice.session === s) voice.cancel(); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void attach(e.dataTransfer.files); }}>
+    <ComposerFrame ref={root} xstyle={[fr.composer, inInbox && fr.composerInbox]} onPointerDownCapture={() => { if (voice.session === s) voice.cancel(); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void attach(e.dataTransfer.files); }}>
       <Strip s={s} steps={steps} live={live} mates={mates} open={part} setOpen={setPart} />
       <Chips s={s} />
       {picks.length > 0 && (
@@ -1974,6 +1975,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
               e.preventDefault();
               e.stopPropagation(); // the frame's Esc would also leave the page: that is the next Esc's to do
               if (picks.length) close();
+              else if (voice.session === s) voice.discard();
               else el.blur();
             }
           }} />
