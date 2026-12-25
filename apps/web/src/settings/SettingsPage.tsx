@@ -27,6 +27,7 @@ interface Settings {
   parent_auto_close: boolean;
   stash_back_on_send: boolean;
   command_details: boolean;
+  follow_replies: boolean;
   voice_auto_send: boolean;
   harness_move: boolean;
   harness_compact_steps: boolean;
@@ -51,6 +52,8 @@ export const SETTINGS = [
     about: "A dictated message sends itself a few seconds after you stop speaking, unless you touch it. Off, it waits for Enter" },
   { page: "preferences", section: "Sessions", id: "command_details", title: "Show command details",
     about: "A chat opens the steps its agent took, with each command and what it printed. Off, they fold to one line, such as “Ran 2 commands”, until you click it" },
+  { page: "preferences", section: "Sessions", id: "follow_replies", title: "Follow the reply as it comes",
+    about: "A chat keeps to Claude's latest words until you scroll up. Off, it stops once your message is at the top, so you read the reply from its start" },
   { page: "preferences", section: "Notifications", id: "push", title: "Notify this device",
     about: "Each new Inbox row comes to this browser or phone as a notification, even with desk closed" },
   { page: "workflow", section: "Auto-close automations", id: "parent_auto_close", title: "Auto-close parent issues",
@@ -200,6 +203,9 @@ function Sessions() {
     <Section title="Sessions">
       <Row id="command_details">
         <Switch id="command_details" on={shown.command_details} change={(on) => change({ command_details: on })} />
+      </Row>
+      <Row id="follow_replies">
+        <Switch id="follow_replies" on={shown.follow_replies} change={(on) => change({ follow_replies: on })} />
       </Row>
     </Section>
   );

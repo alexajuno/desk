@@ -180,6 +180,7 @@ const ScrollParent = createContext<HTMLElement | null>(null);
 const below = (view: HTMLElement) =>
   parseFloat(getComputedStyle(view.firstElementChild!).paddingBottom) + (view.lastElementChild as HTMLElement).offsetHeight;
 const SETTLE = 500; // ms after you send in which the view moving up is the composer emptying, not you (SessionView)
+const CLIMB = 150;
 const SAID_MARGIN = 16; // where a jump leaves your message, under the view's top (dock.css, scroll-margin-top)
 const quiet = (s: LiveSession) => !s.items.length && !s.pending.length && !s.working;
 
@@ -199,6 +200,9 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
   const scrollRef = useCallback((el: HTMLDivElement | null) => { scroller.current = el; setScrollEl(el); }, []);
   const stuck = useRef(true); // following the bottom, as new words come
+  const follows = usePage<{ follow_replies: boolean }>("/api/settings").data?.follow_replies ?? false;
+  const toLatest = useRef(follows);
+  toLatest.current = follows;
   // Not following it, which the Jump to latest pill says, "fresh" once words came below, which its dot says.
   const [away, setAway] = useState<false | "quiet" | "fresh">(false);
   const m = s.meta;
@@ -237,17 +241,20 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   // as its pictures load, between a scroll to its end and that scroll's own event, which then finds it far from the
   // end though nobody moved: measured alone, it stopped such a chat 888px short (31 Oct).
   const lastTop = useRef(0);
+  const climbed = useRef(-Infinity);
+  const finger = useRef(0);
+  const climbs = (up: boolean) => { if (up) climbed.current = performance.now(); };
   const atEnd = useRef(true); // where the last scroll left the view, which a message you send reads (below)
   const sentAt = useRef(0); // when a message you sent from the end took the view down to it
   const onScroll = () => {
     const el = scroller.current!;
-    if (rising(el)) stuck.current = false; // J, K and the rest, up (glide.ts)
-    else if (el.scrollHeight - el.scrollTop - el.clientHeight < 80) stuck.current = true;
+    const gap = el.scrollHeight - el.scrollTop - el.clientHeight, end = gap < 80, short = toLatest.current && gap > 1;
+    if (rising(el) || (short && performance.now() - climbed.current < CLIMB)) stuck.current = false; // J, K and the rest, up (glide.ts)
+    else if (end) stuck.current ||= !short || el.scrollTop >= lastTop.current;
     // The composer emptying as you send a message that wrapped shrinks the foot, which pulls the view up a few px as the
     // message comes below: that is no reader scrolling up (below).
     else if (el.scrollTop < lastTop.current && performance.now() - sentAt.current > SETTLE) stuck.current = false;
     lastTop.current = el.scrollTop;
-    const end = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
     atEnd.current = end;
     setAway((a) => (stuck.current && end ? false : a || "quiet"));
   };
@@ -279,7 +286,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
     if (!stuck.current || rising(el)) return;
     const end = el.scrollHeight - el.clientHeight;
     // The newest such message is drawn while the view is near it; once it is not, the view has passed it, and stays.
-    const fresh = heldAtOpen.current !== null && askedIn(s) > heldAtOpen.current, from = fresh ? asked(el).at(-1) : undefined;
+    const fresh = !toLatest.current && heldAtOpen.current !== null && askedIn(s) > heldAtOpen.current, from = fresh ? asked(el).at(-1) : undefined;
     const top = !fresh ? end : from ? from.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - SAID_MARGIN : el.scrollTop;
     if (top < end) setAway("fresh");
     el.scrollTo({ top: Math.max(el.scrollTop, Math.min(end, top)) });
@@ -302,7 +309,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
     el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
   }, [sentKey]);
   const streamed = s.partial.reduce((n, b) => n + b.text.length, 0);
-  useLayoutEffect(follow, [s.items.length, streamed, s.pending.length, s.asks.length, s.working, s.loaded]);
+  useLayoutEffect(follow, [s.items.length, streamed, s.pending.length, s.asks.length, s.working, s.loaded, follows]);
   useEffect(() => {
     if (!stuck.current) setAway((a) => a && "fresh");
   }, [s.items.length, streamed]);
@@ -348,7 +355,10 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
     <div {...stylex.props(fr.split)}>
       <div {...sx("session-view", fr.view, tab ? fr.viewCovered : fr.viewFull)}>
         {!begins && <ChatHead s={s} docked={docked} tabbed={tabbed} inInbox={!docked && !own} />}
-        <div {...sx("dock-scroll", fr.scroll, Boolean(tab) && fr.gone)} ref={scrollRef} onScroll={onScroll} tabIndex={-1}>
+        <div {...sx("dock-scroll", fr.scroll, Boolean(tab) && fr.gone)} ref={scrollRef} onScroll={onScroll} tabIndex={-1}
+          onWheel={(e) => climbs(e.deltaY < 0)} onKeyDown={(e) => climbs(e.key === "PageUp" || (e.key === " " && e.shiftKey))}
+          onTouchStart={(e) => { finger.current = e.touches[0]!.clientY; }}
+          onTouchMove={(e) => { climbs(e.touches[0]!.clientY > finger.current); finger.current = e.touches[0]!.clientY; }}>
           <div {...sx("convo", fr.convo, begins && fr.convoBegins)}>
             {begins ? <div aria-hidden="true" {...stylex.props(fr.mark)}>{deskMark(336)}</div>
               : !s.loaded ? <p {...stylex.props(fr.empty, fr.late)}>Connecting…</p>

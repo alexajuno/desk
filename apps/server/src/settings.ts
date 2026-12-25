@@ -32,6 +32,7 @@ export interface Settings {
   parent_auto_close: boolean;
   stash_back_on_send: boolean;
   command_details: boolean;
+  follow_replies: boolean;
   voice_auto_send: boolean;
   harness_move: boolean;
   harness_compact_steps: boolean;
@@ -47,7 +48,7 @@ export interface Settings {
 // always did (20 Oct); the setting is for hiding them ("a config in desk's chat to show/not show detail of commands", 9 Nov).
 export const DEFAULTS: Settings = {
   sub_issue_auto_close: true, parent_auto_close: false,
-  stash_back_on_send: true, command_details: true, voice_auto_send: true,
+  stash_back_on_send: true, command_details: true, follow_replies: false, voice_auto_send: true,
   harness_move: true, harness_compact_steps: true, harness_compact_quiet: true, harness_sudo: true,
 };
 
@@ -60,7 +61,7 @@ const known = (name: string): name is keyof Settings => name in DEFAULTS;
 
 // Each setting's name in the file, VS Code's: the part of desk it belongs to, then the setting in camelCase.
 const FILE_NAMES: Record<keyof Settings, string> = {
-  command_details: "chat.commandDetails",
+  command_details: "chat.commandDetails", follow_replies: "chat.followReplies",
   stash_back_on_send: "composer.stashBackOnSend", sub_issue_auto_close: "issues.subIssueAutoClose",
   parent_auto_close: "issues.parentAutoClose", voice_auto_send: "voice.autoSend",
   harness_move: "harness.move", harness_compact_steps: "harness.compactBetweenSteps",
