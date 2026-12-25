@@ -135,14 +135,15 @@ const Password = observer(function Password({ s, ask }: { s: LiveSession; ask: A
   return (
     <form ref={line} onSubmit={send} {...stylex.props(t.form)}>
       {wrong && <div role="alert" {...stylex.props(t.wrong)}>{wrong}</div>}
+      {looking && <div role="status" {...stylex.props(t.dim)}>Looking for your face...</div>}
       <div {...stylex.props(t.line)}>
         {ON_LAPTOP ? (
           <>
             <span>[sudo] password for {user}:</span>
-            <TextField ref={field} password terminal readOnly={checking} placeholder={looking ? "looking for your face" : checking ? "checking" : "▯"} aria-label={`Password for ${user}`}
+            <TextField ref={field} password terminal readOnly={checking} placeholder={checking ? (looking ? "entered" : "checking") : "▯"} aria-label={`Password for ${user}`}
               xstyle={t.typed} onKeyDown={onKeyDown} onInput={() => { answered.current = false; }} />
           </>
-        ) : <span {...stylex.props(t.typed)}>{looking ? "Looking for your face. Or type the password in desk on the laptop." : "Type the password in desk on the laptop."}</span>}
+        ) : <span {...stylex.props(t.typed)}>Type the password in desk on the laptop.</span>}
         <span onMouseDown={(e) => e.preventDefault()} {...stylex.props(t.keys)}>
           <MenuFootButton keys={ON_LAPTOP ? "Ctrl C" : ""} onClick={() => void answer()}>Refuse</MenuFootButton>
           {ON_LAPTOP && <span {...stylex.props(checking && t.unseen)}><MenuFootButton onClick={() => send()}>Run</MenuFootButton></span>}
