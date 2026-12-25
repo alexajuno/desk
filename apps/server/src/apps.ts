@@ -45,6 +45,7 @@ const passed = (headers: IncomingHttpHeaders) => Object.fromEntries(Object.entri
 
 export function page(req: FastifyRequest<{ Params: Record<string, string> }>, reply: FastifyReply) {
   const app = apps.get(req.params.app!), path = req.params["*"] ?? "";
+  if (!app && !extname(path) && req.headers.accept?.includes("text/html")) return web.index(reply.code(404));
   if (!app) throw new HttpError(404, "Not Found");
   if (!extname(path)) return web.index(reply);
   const root = resolve(app.files), file = resolve(root, path);
