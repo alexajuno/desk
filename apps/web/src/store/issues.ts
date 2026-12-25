@@ -126,16 +126,19 @@ export type SyncMessage =
   | { type: "changes"; app?: string; version?: string; after: number; changes: Change[] }
   | { type: "files"; slugs: string[] };
 
+const ROWS = { deep: false };
+
+export type Rows = Extract<SyncMessage, { type: "snapshot" }>["rows"];
 
 // Every issue, chat, Inbox row and tab, in memory. The screen draws from here, and MobX redraws only what read a field that changed.
 export class IssueStore {
-  bySlug = observable.map<string, Issue>();
-  chats = observable.map<string, Chat>(); // by id
-  inbox = observable.map<string, InboxRow>(); // by id
-  diffThreads = observable.map<string, DiffThread>(); // by id
-  diffComments = observable.map<string, DiffComment>(); // by id
-  issueThreads = observable.map<string, IssueThread>();
-  issueComments = observable.map<string, IssueComment>();
+  bySlug = observable.map<string, Issue>([], ROWS);
+  chats = observable.map<string, Chat>([], ROWS); // by id
+  inbox = observable.map<string, InboxRow>([], ROWS); // by id
+  diffThreads = observable.map<string, DiffThread>([], ROWS); // by id
+  diffComments = observable.map<string, DiffComment>([], ROWS); // by id
+  issueThreads = observable.map<string, IssueThread>([], ROWS);
+  issueComments = observable.map<string, IssueComment>([], ROWS);
   files = observable.map<string, number>(); // slug: how many times its other files changed (a plan, a result)
   connected = false;
   log = ""; // the name of desk's log these rows follow
@@ -143,6 +146,28 @@ export class IssueStore {
 
   constructor() {
     makeAutoObservable(this);
+  }
+
+  private hold(rows: Rows) {
+    this.bySlug.replace(rows.issues.map((i) => [i.slug, i]));
+    this.chats.replace((rows.chats ?? []).map((c) => [c.id, c])); // none from a desk before the table
+    this.inbox.replace((rows.inbox ?? []).map((r) => [r.id, r]));
+    this.diffThreads.replace((rows.diff_threads ?? []).map((t) => [t.id, t]));
+    this.diffComments.replace((rows.diff_comments ?? []).map((c) => [c.id, c]));
+    this.issueThreads.replace((rows.issue_threads ?? []).map((x) => [x.id, x]));
+    this.issueComments.replace((rows.issue_comments ?? []).map((x) => [x.id, x]));
+  }
+
+  draw(rows: Rows, log: string, seq: number) {
+    if (this.seq >= 0) return;
+    this.hold(rows);
+    this.log = log;
+    this.seq = seq;
+  }
+
+  get rows(): Rows {
+    return { issues: [...this.bySlug.values()], chats: [...this.chats.values()], inbox: [...this.inbox.values()], diff_threads: [...this.diffThreads.values()],
+      diff_comments: [...this.diffComments.values()], issue_threads: [...this.issueThreads.values()], issue_comments: [...this.issueComments.values()] };
   }
 
   // Apply what desk sent; false when it does not follow on from the last change applied, so one was missed and the
@@ -153,13 +178,7 @@ export class IssueStore {
       return true;
     }
     if (message.type === "snapshot") {
-      this.bySlug.replace(message.rows.issues.map((i) => [i.slug, i]));
-      this.chats.replace((message.rows.chats ?? []).map((c) => [c.id, c])); // none from a desk before the table
-      this.inbox.replace((message.rows.inbox ?? []).map((r) => [r.id, r]));
-      this.diffThreads.replace((message.rows.diff_threads ?? []).map((t) => [t.id, t]));
-      this.diffComments.replace((message.rows.diff_comments ?? []).map((c) => [c.id, c]));
-      this.issueThreads.replace((message.rows.issue_threads ?? []).map((x) => [x.id, x]));
-      this.issueComments.replace((message.rows.issue_comments ?? []).map((x) => [x.id, x]));
+      this.hold(message.rows);
       this.log = message.log;
       this.seq = message.seq;
       return true;
