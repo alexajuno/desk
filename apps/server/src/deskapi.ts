@@ -5,7 +5,7 @@ import { api } from "./extensions.ts";
 export const { window, chats, threads, commands, workspace, lm } = api(new URL(import.meta.url).searchParams.get("extension") ?? "");
 export {
   Disposable, EventEmitter, ExtensionMode, McpHttpServerDefinition, McpStdioServerDefinition, QuickPickItemKind, StatusBarAlignment, StatusBarItem, ThemeColor, Uri,
-  type Event, type ExtensionContext, type McpServerDefinition, type McpServerDefinitionProvider, type Memento, type PageAnswer, type PageProvider, type PageRequest, type QuickPickItem,
+  type ChatStart, type Event, type ExtensionContext, type McpServerDefinition, type McpServerDefinitionProvider, type Memento, type PageAnswer, type PageProvider, type PageRequest, type QuickPickItem,
 } from "./extensions.ts";
 export { Refused as ThreadRefused, type FollowedThread, type Said, type ThreadMessage, type ThreadProvider, type ThreadSummary } from "./threadkinds.ts";
 export { type App } from "./apps.ts";

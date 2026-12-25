@@ -59,7 +59,7 @@ export interface Patch { added: number; deleted: number; hunks: Hunk[]; left?: n
 // What an edit's chat row holds of its patch, so a generated file written whole can't swamp the chat.
 const PATCH_LINES = 400;
 
-// What came in, for a chat desk started from it (chats.ts, cameIn): a Slack or mail thread, read from the <desk-thread>
+// What came in, for a chat desk started from it: a Slack or mail thread, read from the <desk-thread>
 // block behind the user's first words (threads.ts), or a run of an automation with no agent, from its <desk-push> block
 // (automations.ts, runMessage). The chat draws it as a card above the first words, so it says what "this" is wherever
 // the chat opens. It is what Claude read, and it lasts as the chat does, where desk's own copy of a message goes after

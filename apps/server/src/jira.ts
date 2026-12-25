@@ -165,8 +165,10 @@ async function read(key: string, before: number): Promise<notices.Notice[]> {
 
 let me: string | null = null;
 
+export const since = (key: string) => remember(key, now());
+
 export async function follow(key: string): Promise<void> {
-  await remember(key, now());
+  await since(key);
   try {
     me ??= String((await call("myself")).accountId);
     await call(`issue/${key}/watchers`, {}, me);
