@@ -91,6 +91,7 @@ What the user saw or was offered and did not want, which the code cannot show. D
 - No dialog, floating window or boxed form for sudo: a block of terminal over the composer (21 and 22 Dec).
 - No large blue Open chat or Start on an issue, "a bit more lowkey" (22 Dec), and no "7 / 187" walker (28 Oct).
 - No grid of cards on Extensions, and no program's status on its rows, which its item in the window's bar shows (29 Nov).
+- No item of keeper's in the window's bar: "keeper is a separate app", and its Money page says what is left this week (25 Dec).
 
 ## Checking
 

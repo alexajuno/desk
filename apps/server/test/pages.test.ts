@@ -26,8 +26,7 @@ const program = createServer((req, res) => {
       decision = { ...decision, said };
       return void res.end(JSON.stringify({ id, said }));
     }
-    res.end(JSON.stringify(path === "/api/keeper/week" ? { left: 800, allowance: 1000, until: "2026-12-27", food: 300, free: 500 }
-      : { decision, next: "Tonight." }));
+    res.end(JSON.stringify({ decision, next: "Tonight." }));
   });
 });
 await new Promise<void>((done) => program.listen(0, "127.0.0.1", done));
@@ -79,9 +78,9 @@ test("an optional extension runs only once it is installed, and is there again a
 });
 
 test("what the app asks an extension comes and goes with the extension", async () => {
-  await until(() => extensions.drawn().bar.length);
+  await until(() => asked.includes("GET /api/keeper/decision"));
   assert.deepEqual(extensions.drawn().pages, [{ id: "keeper", title: "Keeper" }]);
-  assert.equal(extensions.drawn().bar[0].text, "Week $(ring-50) 1k");
+  assert.deepEqual(extensions.drawn().bar, []);
   await extensions.turn("keeper", false);
   assert.deepEqual(extensions.drawn().pages, []);
   assert.throws(() => ask("GET", "decision"), /No running extension has the page keeper/);
@@ -99,7 +98,7 @@ test("a request goes to the program as it was asked, and its refusal comes back 
 test("only a decision and its answer are asked through desk", async () => {
   asked.length = 0;
   for (const [method, path] of [["GET", "now"], ["GET", "money"], ["GET", "answer"], ["POST", "event"], ["POST", "decision"]]) assert.equal((await ask(method, path)).status, 404, `${method} ${path}`);
-  assert.deepEqual(asked.filter((line) => !/^GET \/api\/keeper\/(week|decision)$/.test(line)), []);
+  assert.deepEqual(asked.filter((line) => line !== "GET /api/keeper/decision"), []);
 });
 
 test("a decision waits unread in the Inbox with an answer on each button, and is read once answered", async () => {

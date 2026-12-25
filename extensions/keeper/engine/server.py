@@ -95,8 +95,6 @@ class Handler(BaseHTTPRequestHandler):
                                        group=query.get("group", payments.DAY), order=query.get("order", payments.NEWEST), show=int(query.get("show", payments.SHOWN)))
         if path == "/api/keeper/wishes":
             return self.pages.wishes(at)
-        if path == "/api/keeper/week":
-            return self.pages.week(at)
         if path == "/api/keeper/decision":
             return self.pages.decision(at, live)
         if path == "/api/keeper/agent/chat":

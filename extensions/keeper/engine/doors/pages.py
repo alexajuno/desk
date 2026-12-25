@@ -72,10 +72,6 @@ class Pages:
         _, ledger = self.parts()
         return payments.view(ledger.money(at), **asked)
 
-    def week(self, at):
-        plan, ledger = self.parts()
-        return money_page.week_of(plan, ledger.counted, ledger.diary, at)
-
     def decision(self, at, live):
         plan, ledger = self.parts()
         return {"decision": inbox.view(plan, ledger, real.load(self.paths.db), at, keep=live), "next": inbox.NEXT}

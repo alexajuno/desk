@@ -7,7 +7,7 @@ It is resource allocation. A week is 168 hours, the scarce resource; the wage tu
 ## The parts
 
 - `web/` is its pages, drawn in desk's frame from the definition in `app.tsx` (desk's CLAUDE.md says how). It draws what `/api/keeper/...` says and does no sum of its own. `page.ts` keeps the last answers in memory, so a page opens on the last numbers and fresh ones follow.
-- `extension.ts` puts the app in desk, the week's number in the window's bar and the decision in the Inbox, and `engine.ts` runs the engine: started with desk, stopped with it, started again when it falls. `keeper.url` names another engine to use in its place.
+- `extension.ts` puts the app in desk and the decision in the Inbox, and nothing in the window's bar, since keeper is an app of its own, and `engine.ts` runs the engine: started with desk, stopped with it, started again when it falls. `keeper.url` names another engine to use in its place.
 - `engine/` is Python 3.11 or later, stdlib only: `events -> hub.py -> ledger <- budget <- decisions <- doors`. `ledger` is what happened, `budget` what was planned, `decisions` gives one pick each, and `doors` shows or records and works nothing out: `server.py`, the `keeper` command, and the pages' numbers. A part imports only parts to its left; `tests/test_layers.py` fails otherwise.
 - `hub.py` takes events on stdin, a JSON object a line, and writes them down: phone and laptop use, phone notifications, bank transactions, calendar events. Whatever delivers them runs it; it ends with an error when it could not write, so that they are sent again.
 

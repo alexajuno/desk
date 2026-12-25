@@ -9,7 +9,6 @@ const FILES = fileURLToPath(new URL("./web/files", import.meta.url));
 const HERE = "http://127.0.0.1:8768", NOWHERE = "http://127.0.0.1:9";
 const ASKED = ["GET decision", "POST answer"];
 
-interface Week { left: number | null; allowance: number; until: string | null; food: number; free: number | null }
 type Said = "accept" | "refuse" | null;
 interface Decision {
   id: number; kind: string; title: string; why: string; said: Said; accept: string; refuse: string; done: string; after: string;
@@ -22,11 +21,6 @@ export async function activate(context: desk.ExtensionContext) {
   const own = () => set() === HERE;
   let up: string | null = null;
   const url = () => (own() ? up ?? (trying ? NOWHERE : HERE) : set());
-  const item = desk.window.createStatusBarItem(desk.StatusBarAlignment.Right, 120);
-  item.name = "Keeper";
-  item.tooltip = "Free to spend until Sunday";
-  item.command = "keeper.open";
-  context.subscriptions.push(item);
 
   let down = false;
   const ask = (path: string, query = "", init: RequestInit = {}) =>
@@ -53,7 +47,6 @@ export async function activate(context: desk.ExtensionContext) {
 
   async function look() {
     try {
-      drawWeek(item, await read<Week>("week"));
       const { decision } = await read<{ decision: Decision | null }>("decision");
       await desk.window.setInboxItem("keeper", decision && inInbox(decision));
       if (decision?.until) await desk.window.quietUntil(decision.said === "accept" ? decision.until : null);
@@ -62,7 +55,6 @@ export async function activate(context: desk.ExtensionContext) {
     } catch (error) {
       if (!down) console.error("desk: reading keeper", (error as Error).message);
       down = true;
-      item.hide();
     }
   }
 
@@ -107,11 +99,4 @@ function inInbox(d: Decision): desk.InboxItem {
     id: `${d.kind}-${d.id}`, title: taken ? d.done : d.title, says: taken ? d.after : d.why, at: d.at, ends: d.ends, settled: d.said !== null,
     actions: [{ title: d.accept, ...say("accept"), done: { title: d.done, body: d.after } }, { title: d.refuse, ...say("refuse") }],
   };
-}
-
-function drawWeek(item: desk.StatusBarItem, w: Week) {
-  if (w.free === null) return item.hide();
-  const used = w.allowance ? Math.max(0, Math.min(100, Math.round((1 - w.free / w.allowance) * 100))) : 100;
-  item.text = `Week $(ring-${used}) ${!w.free ? "0" : w.free >= 1e6 ? `${Number((w.free / 1e6).toFixed(1))}M` : `${Math.round(w.free / 1e3)}k`}`;
-  item.show();
 }
