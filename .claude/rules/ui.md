@@ -79,6 +79,7 @@ What the user saw or was offered and did not want, which the code cannot show. D
 - No list of the agents in a column beside the chat: "how it's listed is kind of ugly. No linear spirit", "i really like a single zen chat interface in the middle" (25 Dec, DESK-1738).
 - No list under the blank chat's composer: "a wide open space on top and a real long bottom list" (25 Dec, DESK-1738).
 - No dot, ring or checkbox for where a session stands: it wears Linear's status icon, as an issue does. "i want to stop using dots", "i don't like the new icons you invented" (25 Dec, DESK-1738).
+- No breathing dot for work under way, and no words beside it on the composer's strip: each kind is Linear's icon for it and a number, still, its words in the tooltip, and what moves is the shimmer on "Working". "the blipping dot. It's ugly", "we should use icons instead" (26 Dec, DESK-1751).
 - No teams, projects or Workspace section in the sidebar, whose place an issue's labels took, and no Automations tab.
 - No bridge or other shape joining the rail's current icon to the page: "just get the normal linear effect on selected sidebar item is enough" (25 Dec).
 - No mode or other choice to make before a chat's first message: "the less knobs user has to toggle the better" (20 Dec, on a Code and Chat switch).

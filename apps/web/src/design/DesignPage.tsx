@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import {
-  AgentMark, AskOption, AskOther, BarButton, BareButton, BarPill, Button, CardRow, ChatPill, Checkbox, CheckChip, composerArea, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, CountPill, FileButton, FilterChip, FilterField, FloatPill, FoldButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, LineButton, linkBar, LinkBarButton, LinkField, Mention, PanelSearch, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, PropButton, PropText, QuietButton, RailMark, ReplyField, RingButton, RoundButton, RunRow, Segment, SelectButton, SettingCard, SettingInput, SettingPick, SettingRow, Shimmer, ShowLinesButton, StatusItem, StatusName, StatusText, StatusWord, StepBusy, StepLine, StepName, StepState, StepWhat, StripPart, Switch, SwitchLabel, Thumb, ToggleButton, toolbar, ToolbarButton, TreeRow, ViewButton, ViewDot, WorkDot, WorkRing,
+  AgentMark, AskOption, AskOther, BarButton, BareButton, BarPill, Button, CardRow, ChatPill, Checkbox, CheckChip, composerArea, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, CountPill, FileButton, FilterChip, FilterField, FloatPill, FoldButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, LineButton, linkBar, LinkBarButton, LinkField, Mention, PanelSearch, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, PropButton, PropText, QuietButton, RailMark, ReplyField, RingButton, RoundButton, RunRow, Segment, SelectButton, SettingCard, SettingInput, SettingPick, SettingRow, Shimmer, ShowLinesButton, StatusItem, StatusName, StatusText, StatusWord, StepBusy, StepLine, StepName, StepState, StepWhat, StripPart, Switch, SwitchLabel, Thumb, ToggleButton, toolbar, ToolbarButton, TreeRow, ViewButton, ViewDot, WorkRing,
 } from "luic";
 import { PRIORITIES, STATES } from "../lib/desk";
 import { dayText } from "../lib/periods";
@@ -22,7 +22,7 @@ import { DatePick } from "../ui/datepicker";
 import { MenuBox, MenuFoot, MenuFootButton, type MenuItem, MenuItems, MenuList } from "../ui/menu";
 import { Toast } from "luic";
 import { groupTip, tipSample } from "../ui/tooltip";
-import { BELL, BELL_OFF, CHATS_ICON, RailIcon, CHEVRON, EXTENSIONS_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring, StateIcon, TICK, TRIANGLE, deskMark, githubMark, jiraMark, prGlyph, slackMark } from "../ui/icons";
+import { BELL, BELL_OFF, CHATS_ICON, RailIcon, small, CHEVRON, EXTENSIONS_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring, StateIcon, TICK, TRIANGLE, deskMark, githubMark, jiraMark, prGlyph, slackMark } from "../ui/icons";
 import { color, motion, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
 import { Comment, CommentEdit, CommentSettled, CommentTools, CommentWhen, CommentWho, commentText, MoreButton, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
 
@@ -258,15 +258,13 @@ export const DesignPage = observer(function DesignPage() {
                 <RailMark pitch={8} label="Being read" state="on" />
                 <RailMark pitch={8} label="Ahead" state="ahead" />
               </span>
-              <Asset name="WorkDot"><WorkDot working /></Asset>
-              <Asset name="idle"><WorkDot working={false} /></Asset>
               <Asset name="WorkRing"><span {...stylex.props(s.ringed)}><WorkRing /></span></Asset>
               <Shimmer>Reading tokens.stylex.ts</Shimmer>
             </div>
             <div {...stylex.props(s.row)}>
               <StripPart wide>3/5 tasks</StripPart>
-              <StripPart after on>2 working</StripPart>
-              <StripPart after>1 running</StripPart>
+              <StripPart after on>{small(GLYPH.mates)}2</StripPart>
+              <StripPart after>{small(GLYPH.shell)}1</StripPart>
               <FoldButton open={false} caret={CARET}>2 earlier messages</FoldButton>
               <FoldButton open caret={CARET}>Fold the earlier messages</FoldButton>
             </div>

@@ -1,8 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef } from "react";
-import { IconButton, WorkDot } from "luic";
-import { CHEVRON } from "../ui/icons";
+import { IconButton } from "luic";
+import { CHEVRON, StateIcon } from "../ui/icons";
 import { elapsed, openSession, useTick } from "./Dock";
 import { rowKey, type Mate, type Teammates } from "./mates";
 import { color, radius, space, type } from "../ui/tokens.stylex";
@@ -13,14 +13,15 @@ export const STOP_ICON = (
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+export const standing = (working: boolean, done = false) => (working ? "running" : done ? "done" : "todo");
+
 function doing(mates: Teammates, m: Mate) {
   if (m.working) {
     if (!m.step) return <span {...stylex.props(s.rest)}>Starting</span>;
     const [tool, ...rest] = m.step.split(" ");
     return <><span {...stylex.props(s.tool)}>{tool}</span><span {...stylex.props(s.rest)}>{rest.join(" ")}</span></>;
   }
-  const done = mates.owns(m.name);
-  return <span {...stylex.props(s.rest)}>{done === "done" ? "Idle, its task is done" : "Idle"}</span>;
+  return <span {...stylex.props(s.rest)}>{mates.owns(m.name) === "done" ? "Idle, its task is done" : "Idle"}</span>;
 }
 
 const Row = observer(function Row({ mates, m }: { mates: Teammates; m: Mate }) {
@@ -28,7 +29,7 @@ const Row = observer(function Row({ mates, m }: { mates: Teammates; m: Mate }) {
   return (
     <div {...stylex.props(s.row, on && s.on, stylex.defaultMarker())} role="option" aria-selected={on} data-mate={m.name}
       onMouseDown={(e) => e.preventDefault()} onClick={() => openSession(m.session)}>
-      <WorkDot working={m.working} />
+      <StateIcon state={standing(m.working, mates.owns(m.name) === "done")} xstyle={s.state} />
       <span {...stylex.props(s.name)}>{m.name}</span>
       {doing(mates, m)}
       <span {...stylex.props(s.time, on && s.timeOn)}>{elapsed(m.since)}</span>
@@ -49,7 +50,7 @@ export const TeammatesList = observer(function TeammatesList({ mates }: { mates:
       {mates.rows.map((r) => r.kind === "mate" ? <Row key={rowKey(r)} mates={mates} m={r.mate} /> : (
         <div key={rowKey(r)} {...stylex.props(s.row, mates.selected === rowKey(r) && s.on)} role="option" aria-selected={mates.selected === rowKey(r)}
           onMouseDown={(e) => e.preventDefault()} onClick={() => mates.expand()}>
-          <WorkDot working={false} />
+          <StateIcon state={standing(false)} xstyle={s.state} />
           <span {...stylex.props(s.name, s.foldName)}>{count(r.count, "idle agent", "idle agents")}</span>
           <span {...stylex.props(s.chev)}>{CHEVRON}</span>
         </div>
@@ -75,6 +76,7 @@ const s = stylex.create({
   },
   on: { backgroundColor: color["--bg-pop-on"] },
   name: { flex: "none", fontWeight: type["--weight-medium"], color: color["--text-1"] },
+  state: { flex: "none" },
   foldName: { color: color["--text-2"] },
   tool: { flex: "none", color: color["--text-2"] },
   rest: { flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", color: color["--text-3"] },

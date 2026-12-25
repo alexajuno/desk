@@ -11,7 +11,7 @@ import { cloneElement, createContext, Fragment, isValidElement, useCallback, use
 import { createPortal, flushSync } from "react-dom";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import {
-  AskOption, AskOther, Button, ChatPill, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, FileButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, QuietButton, RoundButton, RunRow, StepBusy, StepLine, StepName, StepState, StepWhat, Thumb, ViewDot, createStore, useStore,
+  AskOption, AskOther, Button, ChatPill, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, FileButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, QuietButton, RoundButton, RunRow, Shimmer, StepBusy, StepLine, StepName, StepState, StepWhat, Thumb, ViewDot, createStore, useStore,
 } from "luic";
 import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
@@ -28,7 +28,7 @@ import { folderMenu } from "../issues/menus";
 import { setField, toClipboard } from "../issues/actions";
 import { dock, type Layout, type Tab } from "../store/dock";
 import { issues } from "../store/issues";
-import { deskMark, GLYPH, ISSUES_ICON, RailIcon, StateIcon } from "../ui/icons";
+import { deskMark, GLYPH, ISSUES_ICON, RailIcon, small, StateIcon } from "../ui/icons";
 import { Folded, FromCard } from "../ui/FromCard";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "luic";
@@ -52,7 +52,7 @@ import { EFFORTS, effortName, loadModels, scale, tokens, type Runs as RunsShown 
 import { stopMate, planOf, useTeammates, type Teammates } from "./mates";
 import { Strip, type Part } from "./Strip";
 import { SudoBlock } from "./Sudo";
-import { STOP_ICON } from "./Teammates";
+import { standing, STOP_ICON } from "./Teammates";
 import { Countdown, Dictate } from "./Voice";
 import { canTalk } from "./mic";
 import { voice, type Ear } from "./voice";
@@ -456,8 +456,8 @@ const MateState = observer(function MateState({ s }: { s: LiveSession }) {
   useTick(s.working);
   return (
     <span {...stylex.props(fr.mateState)}>
-      <span {...stylex.props(fr.mateDot, s.working ? fr.mateDotWorking : fr.mateDotIdle)} aria-hidden="true" />
-      {s.working ? `Working${Date.now() - s.since >= 1000 ? ` · ${elapsed(s.since)}` : ""}` : "Idle"}
+      <StateIcon state={standing(s.working)} />
+      {s.working ? `Working${Date.now() - s.since >= 1000 ? ` ${elapsed(s.since)}` : ""}` : "Idle"}
     </span>
   );
 });
@@ -1005,8 +1005,8 @@ function Working({ since, status }: { since: number; status: Status | null }) {
   useTick();
   return (
     <p {...stylex.props(st.working)}>
-      <span {...stylex.props(st.spark)} aria-hidden="true" />
-      {status ? held(status) : `Working${Date.now() - since >= 1000 ? ` · ${elapsed(since)}` : ""}`}
+      {!status ? <Shimmer>Working</Shimmer> : status.kind === "compacting" ? <Shimmer>{held(status)}</Shimmer> : held(status)}
+      {!status && Date.now() - since >= 1000 && <span {...stylex.props(st.workingFor)}>{elapsed(since)}</span>}
       <span {...stylex.props(st.workingKey)}>Ctrl C to stop</span>
     </p>
   );
@@ -1327,11 +1327,11 @@ export const RunningList = observer(function RunningList({ s, picked }: { s: Liv
     <div aria-label="Running now">
       {s.tasks.map((t) => {
         const body = (<>
-          <span {...stylex.props(st.runDot)} aria-hidden="true" />
+          <span {...stylex.props(st.runIcon)} aria-hidden="true">{small(KINDS[runs(s, t)])}</span>
           <span {...stylex.props(st.runName)}>{taskName(s, t)}</span>
           <span {...stylex.props(st.runWhat)}>{t.description}</span>
           {t.doing && <span {...stylex.props(st.runDoing)}>{t.doing}</span>}
-          <span {...stylex.props(st.runTime)}>{t.steps ? `${t.steps} ${t.steps === 1 ? "step" : "steps"} · ` : ""}{elapsed(t.since)}</span>
+          <span {...stylex.props(st.runTime)}>{t.steps ? <span>{t.steps} {t.steps === 1 ? "step" : "steps"}</span> : null}<span>{elapsed(t.since)}</span></span>
         </>);
         return t.kind === "local_agent" && t.tool
           ? <RunRow key={t.id} title="Show its steps" onMouseDown={(e) => e.preventDefault()}
@@ -1367,14 +1367,27 @@ function taskName(s: LiveSession, t: Task): string {
   return t.kind === "local_bash" ? "Shell" : t.kind.includes("workflow") ? "Workflow" : "Task";
 }
 
-// The tasks counted by kind, in the order each kind first started: "3 shells · 1 scout · 1 watch".
+const KINDS = { agent: GLYPH.agent, shell: GLYPH.shell, watch: GLYPH.watch, workflow: GLYPH.workflow, task: GLYPH.clock };
+type Kind = keyof typeof KINDS;
+
+function runs(s: LiveSession, t: Task): Kind {
+  if (t.kind === "local_agent") return "agent";
+  return taskName(s, t).toLowerCase() as Kind;
+}
+
+export function kindsOf(s: LiveSession): { kind: Kind; icon: ReactNode; count: number }[] {
+  const kinds = new Map<Kind, number>();
+  for (const t of s.tasks) kinds.set(runs(s, t), (kinds.get(runs(s, t)) ?? 0) + 1);
+  return [...kinds].map(([kind, count]) => ({ kind, icon: small(KINDS[kind]), count }));
+}
+
 export function counted(s: LiveSession): string {
   const kinds = new Map<string, number>();
   for (const t of s.tasks) {
     const name = taskName(s, t).toLowerCase();
     kinds.set(name, (kinds.get(name) ?? 0) + 1);
   }
-  return [...kinds].map(([name, n]) => `${n} ${n === 1 ? name : /(s|sh|ch|x)$/.test(name) ? `${name}es` : `${name}s`}`).join(" · ");
+  return [...kinds].map(([name, n]) => `${n} ${n === 1 ? name : /(s|sh|ch|x)$/.test(name) ? `${name}es` : `${name}s`}`).join(", ");
 }
 
 // --- what waits on the user: a permission, or Claude's questions --------------------------------------------------------
@@ -2115,7 +2128,6 @@ const Runs = observer(function Runs({ s, raised }: { s: LiveSession; raised?: bo
 const MOVING = "@media (prefers-reduced-motion: no-preference)";
 const fade = stylex.keyframes({ from: { opacity: 0 }, to: { opacity: 1 } });
 const rise = stylex.keyframes({ from: { opacity: 0, transform: "translateY(4px)" }, to: { opacity: 1, transform: "none" } });
-const breathe = stylex.keyframes({ "50%": { opacity: 0.4 } });
 const shimmer = stylex.keyframes({ from: { backgroundPosition: "150% 0" }, to: { backgroundPosition: "-50% 0" } });
 const reply = stylex.keyframes({ from: { transform: "translateY(10px)" } });
 
@@ -2255,33 +2267,13 @@ const st = stylex.create({
     color: color["--text-4"],
   },
   working: { display: "flex", alignItems: "center", gap: 8, margin: 0, fontSize: type["--font-size-sm"], color: color["--text-3"] },
-  spark: {
-    flex: "none",
-    width: 9,
-    height: 9,
-    borderRadius: "50%",
-    backgroundColor: color["--accent"],
-    animationName: { default: breathe, [media.still]: "none" },
-    animationDuration: { default: "2s", [media.still]: "0s" },
-    animationTimingFunction: { default: "ease-in-out", [media.still]: "ease" },
-    animationIterationCount: { default: "infinite", [media.still]: 1 },
-  },
+  workingFor: { fontVariantNumeric: "tabular-nums", color: color["--text-4"] },
   workingKey: { marginLeft: "auto", fontSize: 11, color: color["--text-4"] },
-  runDot: {
-    flex: "none",
-    width: 6,
-    height: 6,
-    borderRadius: "50%",
-    backgroundColor: color["--state-running"],
-    animationName: { default: breathe, [media.still]: "none" },
-    animationDuration: { default: "2s", [media.still]: "0s" },
-    animationTimingFunction: { default: "ease-in-out", [media.still]: "ease" },
-    animationIterationCount: { default: "infinite", [media.still]: 1 },
-  },
+  runIcon: { flex: "none", display: "inline-flex" },
   runName: { flex: "none", fontWeight: type["--weight-medium"], color: color["--text-2"] },
   runWhat: { flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" },
   runDoing: { flex: "1 1 0", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", color: color["--text-4"] },
-  runTime: { flex: "none", marginLeft: "auto", fontVariantNumeric: "tabular-nums", color: color["--text-4"] },
+  runTime: { flex: "none", display: "inline-flex", gap: 10, marginLeft: "auto", fontVariantNumeric: "tabular-nums", color: color["--text-4"] },
 });
 
 const rp = stylex.create({
@@ -2672,15 +2664,6 @@ const fr = stylex.create({
   pickState: { flex: "none" },
   landStep: { marginLeft: "auto" },
   headStep: { flex: "none" },
-  mateDot: { flex: "none", boxSizing: "border-box", width: 6, height: 6, borderRadius: "50%" },
-  mateDotWorking: {
-    backgroundColor: color["--state-running"],
-    animationName: { default: breathe, [media.still]: "none" },
-    animationDuration: { default: "2s", [media.still]: "0s" },
-    animationTimingFunction: { default: "ease-in-out", [media.still]: "ease" },
-    animationIterationCount: { default: "infinite", [media.still]: 1 },
-  },
-  mateDotIdle: { boxShadow: `inset 0 0 0 1.25px ${color["--text-4"]}` },
   folder: {
     flex: "none",
     display: { default: null, [media.phone]: "none" },

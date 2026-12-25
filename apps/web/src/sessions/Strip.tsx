@@ -5,13 +5,14 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, type ReactNode } from "react";
-import { StripPart, WorkDot } from "luic";
+import { StripPart } from "luic";
 import { frontOf, Mark, TaskList, type PlanStep } from "../issues/Progress";
 import { keyOf } from "../lib/keys";
+import { GLYPH, small } from "../ui/icons";
 import { media } from "../ui/media.stylex";
 import { sx } from "../ui/sx";
-import { color, shadow, type } from "../ui/tokens.stylex";
-import { counted, RunningList } from "./Dock";
+import { color, shadow, space, type } from "../ui/tokens.stylex";
+import { counted, kindsOf, RunningList } from "./Dock";
 import type { LiveSession } from "./live";
 import type { Teammates } from "./mates";
 import { TeammatesList } from "./Teammates";
@@ -53,7 +54,7 @@ export const Strip = observer(function Strip({ s, steps, live, mates, open, setO
 
   const first = has.tasks ? "tasks" : has.mates ? "mates" : "running";
   const part = (name: Part, title: string, body: ReactNode) => (
-    <StripPart on={on === name} after={name !== first} wide={name === "tasks"} title={title} aria-expanded={on === name}
+    <StripPart on={on === name} after={name !== first} wide={name === "tasks"} title={title} aria-label={name === "tasks" ? undefined : title} aria-expanded={on === name}
       onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(on === name ? null : name)}>{body}</StripPart>
   );
 
@@ -68,19 +69,13 @@ export const Strip = observer(function Strip({ s, steps, live, mates, open, setO
 
   const teammates = () => {
     const working = mates!.working, idle = mates!.list.length - working;
-    return part("mates", "Teammates", <>
-      <span {...stylex.props(st.dots)} aria-hidden="true">
-        {mates!.list.map((m) => <WorkDot key={m.name} working={m.working} />)}
-      </span>
-      <span>{working || idle}<span {...stylex.props(st.word)}>{working ? " working" : " idle"}</span></span>
-    </>);
+    const said = [working && `${working} working`, idle && `${idle} idle`].filter(Boolean).join(", ");
+    return part("mates", `Teammates: ${said}`, <Kind icon={small(GLYPH.mates)} count={working || idle} idle={!working} />);
   };
 
-  const running = () => part("running", "Running", <>
-    <WorkDot working />
-    <span {...stylex.props(st.word)}>{counted(s)}</span>
-    <span {...stylex.props(st.total)}>{s.tasks.length}</span>
-  </>);
+  const running = () => part("running", `Running: ${counted(s)}`, (
+    <span {...stylex.props(st.kinds)}>{kindsOf(s).map((k) => <Kind key={k.kind} icon={k.icon} count={k.count} />)}</span>
+  ));
 
   return (
     <div {...stylex.props(st.strip)} ref={root}>
@@ -97,6 +92,10 @@ export const Strip = observer(function Strip({ s, steps, live, mates, open, setO
     </div>
   );
 });
+
+function Kind({ icon, count, idle }: { icon: ReactNode; count: number; idle?: boolean }) {
+  return <span {...stylex.props(st.kind, idle && st.idle)}>{icon}<span {...stylex.props(st.count, idle && st.idle)}>{count}</span></span>;
+}
 
 const rise = stylex.keyframes({ from: { opacity: 0, transform: "translateY(4px)" }, to: { opacity: 1, transform: "none" } });
 
@@ -126,9 +125,9 @@ const st = stylex.create({
   mark: { height: 16 },
   count: { flex: "none", fontWeight: type["--weight-medium"], color: color["--text-1"] },
   title: { display: { default: null, [media.phone]: "none" }, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", color: color["--text-1"] },
-  dots: { display: "inline-flex", gap: 3 },
-  word: { display: { default: null, [media.phone]: "none" } },
-  total: { display: { default: "none", [media.phone]: "inline" } },
+  kinds: { display: "inline-flex", alignItems: "center", gap: space["--space-10"] },
+  kind: { display: "inline-flex", alignItems: "center", gap: space["--space-4"] },
+  idle: { color: color["--text-4"] },
   pop: {
     position: "absolute",
     left: -1,
