@@ -60,21 +60,29 @@ def spelled(path, folders):
     return path
 
 
-def issues(path=DESK):
+def pairs(path, query):
     if not Path(path).exists():
         return {}
     try:
         db = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
         try:
-            return dict(db.execute("select title, folder from issues"))
+            return dict(db.execute(query))
         finally:
             db.close()
     except sqlite3.Error:
         return {}
 
 
+def issues(path=DESK):
+    return pairs(path, "select title, folder from issues")
+
+
+def renamed(path=DESK):
+    return pairs(path, "select e.was, i.title from issue_events e join issues i on i.num = e.issue where e.kind = 'title' order by e.at")
+
+
 class Kinds:
-    def __init__(self, rules, subjects, issues=None):
+    def __init__(self, rules, subjects, issues=None, renamed=None):
         self.work = re.compile(rules["work"], re.I)
         self.words = {name: re.compile(words, re.I) for name, words in rules.get("words", {}).items() if name in subjects}
         self.windows = [(r, re.compile(r["title"], re.I) if "title" in r else None) for r in rules["window"]]
@@ -82,7 +90,7 @@ class Kinds:
         self.uses = {name: s["kind"] for name, s in subjects.items()}
         self.folders = folders_of(subjects)
         self.job = next((name for name, use in self.uses.items() if use == LABOUR), "")
-        self.issues = issues or {}
+        self.issues, self.renamed = issues or {}, renamed or {}
         self.named = rules.get("work_name", "Work")
         self.window, self.phone = functools.cache(self.window), functools.cache(self.phone)
 
@@ -107,6 +115,7 @@ class Kinds:
             return Sort("Terminal", f"nvim {where[1]}" if use else "Terminal", use, subject)
         if text.endswith(IN_DESK):
             name = text.removesuffix(IN_DESK).split(" · ")[-1]
+            name = name if name in self.issues else self.renamed.get(name, name)
             known = name in self.issues
             use, subject = self.worded(name) or (self.folder(self.issues[name]) if known else (None, ""))
             return Sort("desk", name if known else "desk", use, subject)
@@ -136,9 +145,9 @@ def recount(sort, facts, at):
 
 
 @functools.lru_cache(maxsize=4)
-def sorter_of(rules_at, changed, subjects, titled):
-    return Kinds(rules(rules_at), json.loads(subjects), dict(titled))
+def sorter_of(rules_at, changed, subjects, titled, retitled):
+    return Kinds(rules(rules_at), json.loads(subjects), dict(titled), dict(retitled))
 
 
 def sorter(path, subjects, desk):
-    return sorter_of(path, Path(path).stat().st_mtime_ns, json.dumps(subjects, default=str), frozenset(issues(desk).items()))
+    return sorter_of(path, Path(path).stat().st_mtime_ns, json.dumps(subjects, default=str), frozenset(issues(desk).items()), frozenset(renamed(desk).items()))

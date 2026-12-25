@@ -1,4 +1,5 @@
 import datetime
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -38,6 +39,20 @@ class Sorter(unittest.TestCase):
         self.rules.write_text(RULES.replace('"leisure"', '"other"') + "\n")
         self.assertEqual(kinds.sorter(self.rules, SUBJECTS, self.desk).window("Firefox", "a video").use, "other")
         self.assertIsNot(kinds.sorter(self.rules, {**SUBJECTS, "talk": {"kind": "leisure", "hours": 1}}, self.desk), first)
+
+
+    def test_a_session_renamed_since_counts_under_its_name_now(self):
+        db = sqlite3.connect(self.desk)
+        db.executescript("""create table issues (num integer, title text, folder text);
+            create table issue_events (issue integer, at real, kind text, was text, now text);
+            insert into issues values (1, 'SHOP-3 carts', '~/shop'), (2, 'Lists', '~/shop');
+            insert into issue_events values (1, 1, 'title', 'why is it slow', 'Lists'), (1, 2, 'title', 'Lists', 'SHOP-3 carts'), (2, 3, 'state', 'backlog', 'running');""")
+        db.close()
+        sorter = kinds.sorter(self.rules, SUBJECTS, self.desk)
+        said = lambda title: (sorter.window("chrome", f"{title} · desk").name, sorter.window("chrome", f"{title} · desk").use)
+        self.assertEqual(said("why is it slow"), ("SHOP-3 carts", "labour"))
+        self.assertEqual(said("Lists")[0], "Lists")
+        self.assertEqual(said("Inbox")[0], "desk")
 
 
 class LeftOn(unittest.TestCase):
