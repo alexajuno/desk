@@ -48,8 +48,8 @@ class Extensions {
     makeObservable(this, { bar: observableRef, commands: observableRef, pages: observableRef, take: action });
   }
 
-  take(message: { bar: BarItem[]; commands: Command[]; pages: ExtensionPage[]; apps: SwitchApp[] }) {
-    apps.take(message.apps);
+  take(message: { bar: BarItem[]; commands: Command[]; pages: ExtensionPage[]; apps?: SwitchApp[] }) {
+    if (message.apps) apps.take(message.apps);
     this.bar = message.bar;
     this.commands = message.commands;
     this.pages = message.pages;
