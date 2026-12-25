@@ -22,6 +22,7 @@ import { enterSends, typing } from "../lib/keys";
 import { prime, seenPage, usePage } from "../api/page";
 import { HeadStatus, Lands, Screens, StepButtons, Title, useStep, type IssuePageData } from "../issues/IssueView";
 import { useLive as useIssueLive } from "../issues/useLive";
+import { threadsUrl } from "../issues/followed";
 import { folderMenu } from "../issues/menus";
 import { setField, toClipboard } from "../issues/actions";
 import { dock, type Layout, type Tab } from "../store/dock";
@@ -597,7 +598,7 @@ function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, 
 const IssueConversation = observer(function IssueConversation({ s, slug }: { s: LiveSession; slug: string }) {
   const { data, reload } = usePage<IssuePageData>(`/api/page/issue/${slug}`, `${issues.files.get(slug) ?? 0}`);
   useIssueLive(data, reload);
-  useEffect(() => { void prime(`/api/page/issue-threads?slug=${encodeURIComponent(slug)}`); }, [slug]);
+  useEffect(() => { void prime(threadsUrl(slug)); }, [slug]);
   const page = data?.issue.slug === slug ? data : null;
   useEffect(() => {
     runInAction(() => chatPage.set(page));

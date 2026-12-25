@@ -7,6 +7,7 @@ import { openMenu, type MenuItem, type MenuOptions } from "../ui/menu";
 import { ui } from "../store/ui";
 import { addLink, copyId, copyUrl, remove, setField } from "./actions";
 import { openSession } from "../sessions/Dock";
+import { refOf, threadIcon, threadsUrl, type FollowedThread } from "./followed";
 
 type Where = Pick<MenuOptions, "anchor" | "x" | "y" | "onClose" | "center" | "icon">;
 
@@ -40,6 +41,18 @@ export function linkMenu(current: string, where: Where, set: (link: string) => u
 export function addLinkMenu(slug: string, where: Where, current = "") {
   linkMenu(current, where, async (link) => {
     if (link && !(await addLink(slug, link))) addLinkMenu(slug, where, link);
+  });
+}
+
+export function threadMenu(slug: string, placeholder: string, where: Where, which: (t: FollowedThread) => unknown, choose: (t: FollowedThread) => unknown) {
+  const threads: Promise<FollowedThread[]> = fetch(threadsUrl(slug)).then((res) => res.json()).then((page: { threads: FollowedThread[] }) => page.threads.filter(which));
+  openMenu({
+    ...where, filter: "input", className: "wide", placeholder, empty: "No thread matches",
+    items: async (q) => {
+      const words = fold(q).split(/\s+/).filter(Boolean);
+      return (await threads).filter((t) => words.every((w) => fold(`${t.title ?? ""} ${t.name}`).includes(w)))
+        .map((t) => ({ icon: threadIcon(t), label: t.title || t.name, hint: t.title ? refOf(t) : undefined, run: () => choose(t) }));
+    },
   });
 }
 

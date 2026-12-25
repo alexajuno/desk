@@ -42,6 +42,8 @@ export interface Chat {
   deleted: string | null; // when the user deleted it: out of sight
   lead?: string | null;
   teammate?: string | null;
+  threads?: string[] | null;
+  unsubscribed?: string[] | null;
 }
 
 // A row of the Inbox (the server's inbox.ts): what a session last did for you, or a deadline, and whether you read it. The sidebar's count, the Inbox's list and each dot all read these.
@@ -230,6 +232,13 @@ export class IssueStore {
   // The session of the issue's chat, or null when it has none.
   sessionOf(slug: string): string | null {
     return this.chatOfIssue.get(slug)?.session ?? null;
+  }
+
+  followed(slug: string): { on: string[]; muted: string[]; all: string[] } {
+    const mine = [...this.chats.values()].filter((c) => c.issue === slug && !c.lead && !c.deleted && (c.kind === "panel" || c.kind === "window"));
+    const muted = mine.flatMap((c) => (c.threads ?? []).filter((t) => c.unsubscribed?.includes(t)));
+    const on = mine.flatMap((c) => (c.threads ?? []).filter((t) => !c.unsubscribed?.includes(t)));
+    return { on, muted, all: [...on, ...muted, ...(this.bySlug.get(slug)?.links ?? [])] };
   }
 
   // The issue whose chat the session is, or null.

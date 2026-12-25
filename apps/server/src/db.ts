@@ -38,7 +38,7 @@ export interface Db {
 // rows it holds, when not all: a deleted issue is not the app's.
 const HELD: Record<string, { key: string; hidden: string[]; live?: string }> = {
   issues: { key: "slug", hidden: ["body", "updated", "deleted_at", "team", "project", "milestone"], live: "deleted_at is null" },
-  chats: { key: "id", hidden: ["folder", "cwd", "seen", "threads"] }, // threads: shown from 3 Nov until 2 Dec, for Claude's Slack draft on one
+  chats: { key: "id", hidden: ["folder", "cwd", "seen"] },
   inbox: { key: "id", hidden: [] },
   diff_threads: { key: "id", hidden: [] },
   diff_comments: { key: "id", hidden: [] },

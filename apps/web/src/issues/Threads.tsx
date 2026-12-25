@@ -2,31 +2,14 @@ import { observer } from "mobx-react-lite";
 import { useEffect, useState, type MouseEvent } from "react";
 import { IconButton } from "luic";
 import { usePage } from "../api/page";
-import { BELL, BELL_OFF, GLYPH, prGlyph, slackMark } from "../ui/icons";
+import { BELL, BELL_OFF, GLYPH } from "../ui/icons";
 import { toggled } from "../ui/menu";
-import { toast } from "luic";
-import { removeLink } from "./actions";
+import { removeLink, subscribe } from "./actions";
+import { refOf, threadIcon, threadsUrl, type FollowedThread } from "./followed";
 import { addLinkMenu } from "./menus";
 import * as stylex from "@stylexjs/stylex";
 import { sx } from "../ui/sx";
 import { color, radius, space, type } from "../ui/tokens.stylex";
-
-interface FollowedThread {
-  id: string;
-  chat: string | null;
-  source: "jira" | "github" | "slack";
-  name: string;
-  url: string;
-  group: "issue" | "pr" | "slack";
-  title?: string;
-  state?: string;
-  status?: string;
-  category?: string;
-  type?: string;
-  typeIcon?: string;
-  on: boolean;
-  waiting: number;
-}
 
 const GROUPS = [
   { key: "issue", one: "Issue", many: "Issues" },
@@ -34,17 +17,13 @@ const GROUPS = [
   { key: "slack", one: "Slack", many: "Slack" },
 ] as const;
 
-const refOf = (t: FollowedThread) => (t.source === "github" ? t.name.replace(/^.*\//, "").replace("#", " #") : t.name);
-
 export const Threads = observer(function Threads({ slug }: { slug: string }) {
-  const { data, reload } = usePage<{ threads: FollowedThread[] }>(`/api/page/issue-threads?slug=${encodeURIComponent(slug)}`, "", false);
+  const { data } = usePage<{ threads: FollowedThread[] }>(threadsUrl(slug), "", false);
   const [list, setList] = useState<FollowedThread[]>(data?.threads ?? []);
   useEffect(() => { if (data) setList(data.threads); }, [data]);
-  const change = async (t: FollowedThread, chat: string, on: boolean) => {
+  const change = (t: FollowedThread, chat: string, on: boolean) => {
     setList((now) => now.map((x) => (x.id === t.id ? { ...x, on, waiting: on ? 0 : x.waiting } : x)));
-    const res = await fetch(`/api/chats/${encodeURIComponent(chat)}/threads/subscribed`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ thread: t.id, on }) });
-    if (!res.ok) toast(`Could not ${on ? "subscribe" : "unsubscribe"}: ${((await res.json()) as { detail?: string }).detail ?? res.status}`);
-    await reload();
+    void subscribe(chat, t.id, on);
   };
   const groups = GROUPS.map((g) => ({ ...g, rows: list.filter((t) => t.group === g.key) })).filter((g) => g.rows.length);
   const add = (e: MouseEvent<HTMLButtonElement>) => { if (!toggled(e.currentTarget)) addLinkMenu(slug, { anchor: e.currentTarget }); };
@@ -63,16 +42,14 @@ export const Threads = observer(function Threads({ slug }: { slug: string }) {
             return (
               <div {...stylex.props(s.thread)} key={t.id}>
                 <span {...stylex.props(s.glyph)} title={t.source === "jira" ? t.type : t.source === "slack" ? "Slack" : t.status}>
-                  {t.source === "jira"
-                    ? t.typeIcon && <img src={t.typeIcon} width="16" height="16" alt="" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
-                    : t.source === "slack" ? slackMark(16) : prGlyph(t.state)}
+                  {threadIcon(t)}
                 </span>
                 <a {...stylex.props(s.title)} href={t.url || undefined} target="_blank" rel="noreferrer">{t.title || t.name}</a>
                 {lozenge && <span {...stylex.props(s.lozenge, t.category === "indeterminate" && s.lozengeDoing, t.category === "done" && s.lozengeDone)} data-category={t.category}>{t.status}</span>}
                 <span {...stylex.props(s.ref, lozenge && s.refAfter)}>{refOf(t)}</span>
                 {t.chat && <IconButton xstyle={[s.bell, !t.on && s.muted]} type="button" aria-pressed={t.on} label={`Subscribed to ${t.name}`}
                   title={t.on ? "Subscribed: new messages wake this chat. Click to mute." : `Muted${t.waiting ? `: ${t.waiting} waiting` : ""}. Click to subscribe.`}
-                  onClick={() => void change(t, t.chat!, !t.on)}
+                  onClick={() => change(t, t.chat!, !t.on)}
                   icon={<>{t.on ? BELL : BELL_OFF}{!t.on && t.waiting > 0 && <span {...stylex.props(s.count)}>{t.waiting}</span>}</>} />}
                 <IconButton type="button" label={`Remove ${t.name}`} title="Remove thread" onClick={() => drop(t)} icon={GLYPH.close} />
               </div>

@@ -83,6 +83,13 @@ export async function removeLink(slug: string, link: string, url: string) {
   await reloadPages();
 }
 
+export async function subscribe(chat: string, thread: string, on: boolean): Promise<boolean> {
+  const res = await fetch(`/api/chats/${encodeURIComponent(chat)}/threads/subscribed`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ thread, on }) });
+  if (!res.ok) toast(`Could not ${on ? "subscribe" : "unsubscribe"}: ${await reason(res)}`);
+  await reloadPages();
+  return res.ok;
+}
+
 export async function copy(text: string, done: string) {
   await toClipboard(text);
   toast(done);
