@@ -18,7 +18,7 @@ Press Start, and a Claude Code session works the issue in its folder, on your ow
 
 ## Approve, and it lands
 
-When a chat finishes, it leaves the steps that land its work, such as a merge or a deploy. Approve runs them and marks the issue done.
+When a chat finishes, it leaves the steps that land its work, such as a merge or a deploy. Approve runs them and marks the issue done, or keeps it in progress when the chat says more steps follow.
 
 ## Follows your tickets
 

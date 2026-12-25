@@ -118,6 +118,7 @@ async function apply(i: Issue, fields: Record<string, string | null>) {
   // Landed, an issue with a sub-issue still open waits on it instead of Done, so Approve closes none (issues.ts,
   // landedState).
   if (i.state === "landing" && fields.state === "done") Object.assign(fields, await store.landedState(i));
+  if (i.state === "landing" && fields.state && fields.state !== "landing") i.lands = null;
   if ("title" in fields && !fields.title) throw new HttpError(422, "title cannot be empty");
   if (fields.parent) fields.parent = await store.slugOf(fields.parent);
   const parent = fields.parent;
@@ -174,12 +175,16 @@ async function applyLands(i: Issue, body: unknown) {
     i.lands = null;
     return;
   }
-  const shape = 'lands is {"steps": ["<a bash command>", ...], "landed": "<where the work will have landed>"}, with "steps": [] for nothing to land';
+  const shape = 'lands is {"steps": ["<a bash command>", ...], "landed": "<where the work will have landed>"}, with "steps": [] for nothing to land, and "state": "running", or "waiting" with its "waiting_on", when Approve does not finish the issue';
   if (typeof lands !== "object" || Array.isArray(lands)) throw new HttpError(422, shape);
-  const { steps, landed } = lands as { steps?: unknown; landed?: unknown };
+  const { steps, landed, state = "done", waiting_on } = lands as Record<string, unknown>;
   if (!Array.isArray(steps) || !steps.every((s) => typeof s === "string") || (landed !== undefined && landed !== null && typeof landed !== "string"))
     throw new HttpError(422, shape);
+  if (state !== "done" && state !== "running" && state !== "waiting") throw new HttpError(422, `lands leaves the issue "done", "running" or "waiting", not ${JSON.stringify(state)}.`);
+  const whom = typeof waiting_on === "string" ? waiting_on.trim() : "";
+  if ((state === "waiting") !== Boolean(whom)) throw new HttpError(422, 'lands names who the issue waits on, "waiting_on", with "state": "waiting" and only then.');
   const kept = (steps as string[]).map((s) => s.trim()).filter(Boolean);
+  if (!kept.length && state !== "done") throw new HttpError(422, `Approve has nothing to run, so send no lands while the issue stays open${state === "waiting" ? ': send "state": "waiting" with its "waiting_on" on their own' : ""}.`);
   // A question a chat answered while its issue was still in the backlog is done, not dropped: its chat ends it with
   // nothing to land, with no accept first (the user, 16 Nov: "maybe just fix it automatically"). Work to land is
   // accepted first, in its folder.
@@ -188,7 +193,7 @@ async function applyLands(i: Issue, body: unknown) {
     throw new HttpError(422, `${i.slug} is in the backlog: an answered question ends on "lands": {"steps": []}; work to land is accepted first, with its folder and "state": "running".`);
   if (i.state !== "running" && !answered) throw new HttpError(422, `lands is for an issue in progress, and ${i.slug} is ${i.state}.`);
   const where = typeof landed === "string" ? landed.trim() : "";
-  i.lands = JSON.stringify({ steps: kept, ...(where && { landed: where }) });
+  i.lands = JSON.stringify({ steps: kept, ...(where && { landed: where }), ...(state !== "done" && { state }), ...(whom && { waiting_on: whom }) });
   if (kept.length) return;
   Object.assign(i, await store.landedState(i), { landed: where || "nothing to land" });
   const pr = where.match(PULL);

@@ -68,8 +68,10 @@ export interface IssuePageData {
   live: string;
   step: { text: string; button: StepButton | null };
   landed: string | null; // in done, where its session said the work landed
-  lands: { steps: string[]; landed?: string } | null; // while Approve shows, the steps it runs, as its session gave them
+  lands: LandsData | null; // while Approve shows, the steps it runs, as its session gave them
 }
+
+type LandsData = { steps: string[]; landed?: string; state?: "running" | "waiting"; waiting_on?: string };
 
 const Html = ({ className, html }: { className: string; html: string }) => (
   <div className={className} dangerouslySetInnerHTML={{ __html: html }} />
@@ -107,8 +109,6 @@ export function useStep(data: IssuePageData, inInbox = false) {
   const [skip, setSkip] = landSkip(p.slug, steps);
 
   // A form route of the old pages: Start, Approve, Trust folder. What its redirect says shows as a toast.
-  // From the Inbox, Approve moves on as Linear does: the next notification opens, and a toast says what happened
-  // (app.ts, onward).
   async function act(action: string) {
     const slug = p.slug;
     if (action === "approve") {
@@ -154,12 +154,12 @@ export const IssueView = observer(function IssueView({ data, inInbox = false, pa
           {parents && data.trail.length > 0 && <Parents trail={data.trail} />}
           <Title title={p.title} save={(t) => setField(p.slug, "title", t)} />
           <Chips p={p} />
-          {/* Once every step is done, what Approve runs comes first, right under the title. The last step's report, in the chat, says
+          {/* What Approve runs comes first, right under the title. The last step's report, in the chat, says
               what the work is; an older issue's Result stays below, with its document. */}
-          {data.reviewing && steps && (
+          {data.reviewing && data.lands && (
             <div {...stylex.props(s.review)}>
               <div {...stylex.props(s.sectionLabel, s.flush)}>Review</div>
-              <Lands steps={steps} skip={skip} setSkip={setSkip} />
+              <Lands lands={data.lands} skip={skip} setSkip={setSkip} />
               <Screens slug={p.slug} screens={data.screens} />
             </div>
           )}
@@ -283,11 +283,13 @@ export function StepButtons({ p, step, trust, act, xstyle }: {
 
 // What Approve runs to land the work, as the issue's session said (land.ts, Lands), each ticked: untick one to skip it.
 // Ticks as Linear's checklist draws them in a description; a step left out reads dimmed and struck through.
-export function Lands({ steps, skip, setSkip, action, card = false }: { steps: string[]; skip: number[]; setSkip: (skip: number[]) => void; action?: ReactNode; card?: boolean }) {
+export function Lands({ lands, skip, setSkip, action, card = false }: { lands: LandsData; skip: number[]; setSkip: (skip: number[]) => void; action?: ReactNode; card?: boolean }) {
+  const { steps, state, waiting_on } = lands;
+  const leaves = state === "waiting" ? ` · then ${STATE_NAMES.waiting} on ${waiting_on}` : state ? ` · stays ${STATE_NAMES[state]}` : "";
   if (!steps.length) return <p {...stylex.props(s.lands, s.landsNone, card && s.landsCard)}>Nothing to land: Approve marks it done.</p>;
   return (
     <div {...stylex.props(s.lands, card && s.landsCard)}>
-      <div {...sx("review-lands-head", s.landsHead, card && s.landsHeadCard)}>Approve runs{action}</div>
+      <div {...sx("review-lands-head", s.landsHead, card && s.landsHeadCard)}><span {...stylex.props(s.landsWhat)}>Approve runs{leaves}</span>{action}</div>
       <ul {...stylex.props(s.landsList)}>
         {steps.map((step, n) => {
           const on = !skip.includes(n);
@@ -541,6 +543,7 @@ const s = stylex.create({
   landsCard: { marginBottom: 0 },
   landsHead: { marginBottom: space["--space-4"], fontWeight: type["--weight-medium"], color: color["--text-3"] },
   landsHeadCard: { display: "flex", alignItems: "center", height: 28, marginBottom: space["--space-2"] },
+  landsWhat: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   landsList: { listStyleType: "none", margin: 0, paddingLeft: space["--space-4"] },
   landsStep: { display: "flex", alignItems: "flex-start", gap: space["--space-8"], minHeight: 24, cursor: "pointer" },
   landsTick: { flex: "none", marginTop: 5, marginInline: 0, marginBottom: 0 },

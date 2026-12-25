@@ -8,7 +8,7 @@
 import { join, resolve } from "node:path";
 import * as agents from "./agents.ts";
 import { REPO } from "./config.ts";
-import type { Issue } from "./issues.ts";
+import { landedState, type Issue } from "./issues.ts";
 import { run } from "./proc.ts";
 
 const git = agents.git;
@@ -34,16 +34,20 @@ const isDesk = (top: string | null) => top !== null && resolve(top) === REPO;
 // in the issue's folder with no turn of the session's, and where the work will have landed, which Done shows. "we can ask
 // the agent how the work is landed, having a script or sth like that. then approve just runs those steps" (the user,
 // 22 Oct). No steps is nothing to land; no Lands at all, from a session that never said, leaves landing to the session.
-export interface Lands { steps: string[]; landed?: string }
+export interface Lands { steps: string[]; landed?: string; state?: "running" | "waiting"; waiting_on?: string }
 
 export function landsOf(i: Issue): Lands | null {
   const data = parsed(i.lands);
   return data && Array.isArray(data.steps) ? (data as unknown as Lands) : null;
 }
 
-// Whether Approve shows on the issue: it is In progress and its session said how the work lands, which it says once the
-// work is finished.
+// Whether Approve shows on the issue: it is In progress and its session said how the work lands.
 export const approvable = (i: Issue): boolean => i.state === "running" && Boolean(landsOf(i));
+
+export async function leaves(i: Issue, lands: Lands): Promise<Pick<Issue, "state" | "waiting_on" | "lands">> {
+  const to = lands.state ? { state: lands.state, waiting_on: lands.waiting_on ?? null } : await landedState(i);
+  return { ...to, lands: null };
+}
 
 // A step may push or call GitHub, but one that hangs must not hold Approve forever.
 const STEP_TIMEOUT = 300;

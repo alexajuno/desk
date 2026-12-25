@@ -658,24 +658,25 @@ export async function create(): Promise<FastifyInstance> {
   });
 
   // Approve, the gate, which shows once the issue's session said how the work lands (land.ts,
-  // approvable): desk runs those steps itself, the ones you left ticked, and the issue is done with no turn of the
+  // approvable): desk runs those steps itself, the ones you left ticked, with no turn of the
   // session's: "approve means just mark the issue done instead of another round of agent" (the user, 22 Oct). A step
   // that fails goes to the session, with its output. With nothing to land it is done at once. Either way, an issue with a sub-issue still open waits on it
-  // instead of Done (issues.ts, landedState). From the Inbox you stay in the Inbox: the next notification opens.
+  // instead of Done (issues.ts, landedState). From the Inbox you stay in the Inbox.
   app.post("/issue/:slug/approve", async (req: Req, reply) => {
     const slug = req.params.slug, i = await store.load(slug);
     const fromInbox = field(req, "src") === "inbox";
     const before = fromInbox ? (await pages.notifications(await store.loadAll(), slug)).map((n) => n.slug) : []; // with the one open
     const stay = (message: string | null = null, trust = false) => back(reply, slug, message, trust, fromInbox);
+    const leave = (message: string) => (i.state === "running" ? stay(message) : fromInbox ? onward(reply, before, slug, message) : back(reply, slug));
     if (!land.approvable(i)) return stay("Approve waits until the session said how the work lands.");
+    const lands = land.landsOf(i)!;
     // A test desk runs no landing step and wakes no session to land it: either would land the work in the user's real
     // repos. The issue moves as Approve would move it, so the button can be tested.
     if (TEST) {
-      await store.move(i, { ...(await store.landedState(i)), landed: "nothing ran, on a test desk" });
-      return fromInbox ? onward(reply, before, slug, `Approved on a test desk: ${i.title}`) : back(reply, slug);
+      await store.move(i, { ...(await land.leaves(i, lands)), landed: "nothing ran, on a test desk" });
+      return leave(`Approved on a test desk: ${i.title}`);
     }
     let message = `Approved: ${i.title}`;
-    const lands = land.landsOf(i)!;
     // The steps you unticked, by their place: "1,3".
     const skip = new Set(field(req, "skip").split(",").filter(Boolean).map(Number));
     if (!(await store.move(i, { state: "landing", landing: store.now() }))) return stay("Someone else moved the issue meanwhile.");
@@ -684,7 +685,7 @@ export async function create(): Promise<FastifyInstance> {
       const last = ran.slice(0, lands.steps.length).filter((r) => !r.skipped).at(-1);
       const landed = lands.landed || last?.output.split("\n").at(-1) || (last ? "steps ran" : "nothing to land");
       const pr = landed.match(api.PULL);
-      await store.move(i, { ...(await store.landedState(i)), landed, ...(pr && !i.link && { link: pr[0] }) });
+      await store.move(i, { ...(await land.leaves(i, lands)), landed, ...(pr && !i.link && { link: pr[0] }) });
       message = `Landed: ${i.title}` + restart();
     } else if (chats.sessionOfIssue(slug)) {
       try {
@@ -698,7 +699,7 @@ export async function create(): Promise<FastifyInstance> {
       await store.move(i, { state: "running" });
       return stay(`A step failed: ${ran.find((r) => r.code)?.step}` + restart());
     }
-    return fromInbox ? onward(reply, before, slug, message) : back(reply, slug);
+    return leave(message);
   });
 
   // --- sessions: the corner's history, and New session

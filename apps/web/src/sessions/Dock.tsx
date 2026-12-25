@@ -714,12 +714,12 @@ const Sent = observer(function Sent({ at, page, section, latest }: { at: string;
 // to the card and the card sticks to the composer rather than having the working... under the card" (the user, 11 Nov).
 // Where it shows, the head's and the Inbox bar's step leaves out its Approve (HeadStep).
 const LandsCard = observer(function LandsCard({ data, inInbox }: { data: IssuePageData; inInbox: boolean }) {
-  const { p, step, steps, skip, setSkip, trust, act } = useStep(data, inInbox);
-  if (!landsShown(data) || !steps) return null;
+  const { p, step, skip, setSkip, trust, act } = useStep(data, inInbox);
+  if (!landsShown(data) || !data.lands) return null;
   return (
     <div {...sx("land-card", fr.land)}>
       <Screens card slug={p.slug} screens={data.screens} />
-      <Lands card steps={steps} skip={skip} setSkip={setSkip} action={<StepButtons p={p} step={step} trust={trust} act={act} xstyle={fr.landStep} />} />
+      <Lands card lands={data.lands} skip={skip} setSkip={setSkip} action={<StepButtons p={p} step={step} trust={trust} act={act} xstyle={fr.landStep} />} />
     </div>
   );
 });

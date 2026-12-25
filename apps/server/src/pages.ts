@@ -450,7 +450,7 @@ export function step(i: Issue, asks: Set<string>): { text: string; button: Butto
   }
   if (i.state === "running") {
     if (working(i)) return { text: "Working", button: chat };
-    if (land.approvable(i)) return { text: "Done: press Approve", button: { label: "Approve", action: "approve" } };
+    if (land.approvable(i)) return { text: `${land.landsOf(i)!.state ? "This step is done" : "Done"}: press Approve`, button: { label: "Approve", action: "approve" } };
     if (!sessionOf(i)) return { text: "In progress, outside desk", button: null };
     return { text: "Your turn", button: chat };
   }
