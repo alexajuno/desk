@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -28,6 +28,14 @@ after(async () => {
   r.drop();
 });
 
+const bin = join(home, "bin"), deaf = join(home, "deaf");
+mkdirSync(bin);
+writeFileSync(join(bin, "systemctl"), `#!/usr/bin/bash
+[ ! -e "${deaf}" ] || { echo "Failed to connect to user scope bus via local transport: Connection refused" >&2; exit 1; }
+exec /usr/bin/systemctl "$@"
+`);
+chmodSync(join(bin, "systemctl"), 0o755);
+
 const { session } = await chats.newChat();
 const until = async <T>(what: () => T | undefined | false): Promise<T> => {
   for (let i = 0; i < 500; i++) {
@@ -39,7 +47,7 @@ const until = async <T>(what: () => T | undefined | false): Promise<T> => {
 };
 
 function desk(words: string[], as = session) {
-  const child = spawn(join(import.meta.dirname, "../../../bin/sudo"), words, { cwd: home, env: { ...process.env, CLAUDE_CODE_SESSION_ID: as, DESK_URL: url } });
+  const child = spawn(join(import.meta.dirname, "../../../bin/sudo"), words, { cwd: home, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, CLAUDE_CODE_SESSION_ID: as, DESK_URL: url } });
   let out = "", err = "";
   child.stdout.on("data", (d) => { out += d; });
   child.stderr.on("data", (d) => { err += d; });
@@ -218,6 +226,38 @@ test("only one command looks for the face at a time", async () => {
   await type(first.id, "desk");
   await fetch(`${url}/api/live/${other}/sudo/${second.id}`, { method: "DELETE", headers: { Origin: url } });
   assert.deepEqual((await Promise.all(runs.map((r) => r.ended))).map((r) => r.code), [0, 77]);
+});
+
+test("a bus that does not answer for a while does not cut the command off", async () => {
+  face();
+  const run = desk(["--", "sh", "-c", "sleep 8; echo done"]);
+  await type((await asked()).id, "desk");
+  await later(1000);
+  writeFileSync(deaf, "");
+  await later(6000);
+  rmSync(deaf);
+  const { code, out } = await run.ended;
+  assert.deepEqual([code, out], [0, "done\n"]);
+});
+
+test("a command whose scope is gone says it was cut off", async () => {
+  face();
+  const run = desk(["--", "sleep", "30"]);
+  await type((await asked()).id, "desk");
+  const unit = await (async () => {
+    for (let i = 0; i < 100; i++) {
+      for (const dir of readdirSync(sudo.RUN).filter((n) => sudo.NAME.test(n))) {
+        const ask = join(sudo.RUN, dir, "ask");
+        if (existsSync(ask) && readFileSync(ask, "utf8").includes(JSON.stringify(home)) && readFileSync(join(sudo.RUN, dir, "out"), "utf8").includes("desk-sudo:started")) return `${dir}_*.scope`;
+      }
+      await later(50);
+    }
+    throw new Error("It never started.");
+  })();
+  execFileSync("/usr/bin/systemctl", ["--user", "kill", "--signal=SIGKILL", unit]);
+  const { code, err } = await run.ended;
+  assert.equal(code, 1);
+  assert.match(err, /cut off while it ran/);
 });
 
 test("a wrong password leaves the card up for another try, and so do three", async () => {
