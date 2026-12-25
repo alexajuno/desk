@@ -23,6 +23,7 @@ export interface Issue {
   waiting_on: string | null;
   waiting_since: string | null;
   created: string;
+  updated: string | null;
 }
 
 // A chat (the server's chats.ts): a session desk keeps, desk's own, an agent's or a bare one, with the issue it works.

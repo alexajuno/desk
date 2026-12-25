@@ -20,7 +20,8 @@ import { toast } from "luic";
 import { color, motion, part, radius, shadow, space, type } from "../ui/tokens.stylex";
 import { line as lineMarker } from "./diff.stylex";
 import { openSession } from "./Dock";
-import { ago, ask, LooseThread, ReviewBar, reviewOf, seatsOf, ThreadRow, threadsOf, toSession, type Placed } from "./Threads";
+import { ago } from "../lib/when";
+import { ask, LooseThread, ReviewBar, reviewOf, seatsOf, ThreadRow, threadsOf, toSession, type Placed } from "./Threads";
 import { enterSends } from "../lib/keys";
 
 type Line = [kind: " " | "+" | "-", old: number | null, now: number | null, text: string];

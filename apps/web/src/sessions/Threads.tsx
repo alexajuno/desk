@@ -8,6 +8,7 @@ import { observer } from "mobx-react-lite";
 import { useContext, useEffect, useRef, useState } from "react";
 import { Button, CountPill, IconButton, LineButton, Shimmer, WorkRing } from "luic";
 import { postJson, reason } from "../api/http";
+import { ago } from "../lib/when";
 import { issues, type DiffComment, type DiffThread } from "../store/issues";
 import { GLYPH } from "../ui/icons";
 import { toast } from "luic";
@@ -16,14 +17,6 @@ import { Answerer, answeringOf, type Answering } from "./answering";
 import { Words } from "./Words";
 import { Comment, CommentSettled, CommentWhen, CommentWho, commentText, ThreadCard, ThreadFoot as ThreadFootUi } from "../ui/Thread";
 import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
-
-// When it was written, as the Inbox writes it: now, 5m, 13h, 3d, 2w.
-export function ago(at: number): string {
-  const seconds = Date.now() / 1000 - at;
-  for (const [size, unit] of [[604800, "w"], [86400, "d"], [3600, "h"], [60, "m"]] as const)
-    if (seconds >= size) return `${Math.floor(seconds / size)}${unit}`;
-  return "now";
-}
 
 // A message from the server for the session, sent into the chat as the user's: false when it could not go.
 export async function toSession(session: string, message: string | null | undefined): Promise<boolean> {

@@ -5,6 +5,7 @@
 // what was typed in the chat, the server finds after (SearchBox.tsx).
 import { computed, makeObservable, observableRef, runInAction } from "mobx";
 import { KEY, type IssueRow } from "../lib/desk";
+import { ago } from "../lib/when";
 import { issues } from "../store/issues";
 import { escape } from "./settings";
 
@@ -12,7 +13,7 @@ interface Row {
   id: string;
   title: string;
   folder: string;
-  age: string;
+  moved: number;
   issue: Pick<IssueRow, "slug" | "state"> | null;
   folded?: string; // its title, folded, as long as the title, so that a match in it marks the title
 }
@@ -87,7 +88,7 @@ export function findChats(rows: Row[], words: string, limit: number) {
   return {
     count: found.length,
     hits: found.slice(0, limit).map(({ c, m }) => ({
-      kind: "chat" as const, found: "browser" as const, key: `chat/${c.id}`, session: c.id, ...m, folder: c.folder, age: c.age, issue: c.issue,
+      kind: "chat" as const, found: "browser" as const, key: `chat/${c.id}`, session: c.id, ...m, folder: c.folder, age: ago(c.moved), issue: c.issue,
     })),
   };
 }

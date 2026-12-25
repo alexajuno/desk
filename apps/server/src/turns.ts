@@ -135,6 +135,11 @@ export function ended(session: string): number | null {
   return asked === null ? null : Math.max(asked, sessions.replied(session) ?? 0);
 }
 
+export function lastTurn(session: string): number | null {
+  const r = rows.get(session);
+  return Math.max(r?.prompted ?? 0, r?.replied ?? 0, r?.ended ?? 0) || null;
+}
+
 // What the session has spent so far, as its host last heard it: dollars and tokens read, Claude Code's running totals.
 // Null while no turn of it ended on a host of this code since desk kept them.
 export function spent(session: string): { cost: number; tokens: number } | null {

@@ -30,6 +30,7 @@ interface Settings {
   follow_replies: boolean;
   voice_auto_send: boolean;
   vim_keys: boolean;
+  group_by_status: boolean;
   harness_move: boolean;
   harness_compact_steps: boolean;
   harness_compact_quiet: boolean;
@@ -48,6 +49,8 @@ export const TITLES: Record<string, string> = Object.fromEntries(PAGES.flatMap((
 export const SETTINGS = [
   { page: "preferences", section: "Interface and theme", id: "theme", title: "Interface theme", about: "Follow the system, or keep desk light or dark" },
   { page: "preferences", section: "Interface and theme", id: "palette", title: "Palette", about: "Linear's colours, or your own Paper and oneui, JetBrains' Islands, or Noel's Christmas" },
+  { page: "preferences", section: "Agents and search", id: "group_by_status", title: "Group the list by status",
+    about: "The Ctrl K box puts what is in review first, then in progress, to do, backlog, waiting and done. Off, it is one list, the last updated first" },
   { page: "preferences", section: "Agents and search", id: "vim_keys", title: "Vim keys in the Ctrl K box",
     about: "The box opens on its list: J and K move, I types, and Esc goes back to the list. Off, it opens ready to type, and the arrows move" },
   { page: "preferences", section: "Composer", id: "stash_back_on_send", title: "Bring the stash back on send",
@@ -249,6 +252,9 @@ function SearchPrefs() {
   if (!shown) return null;
   return (
     <Section title="Agents and search">
+      <Row id="group_by_status">
+        <Switch id="group_by_status" on={shown.group_by_status} change={(on) => change({ group_by_status: on })} />
+      </Row>
       <Row id="vim_keys">
         <Switch id="vim_keys" on={shown.vim_keys} change={(on) => change({ vim_keys: on })} />
       </Row>

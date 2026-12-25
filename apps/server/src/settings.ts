@@ -35,6 +35,7 @@ export interface Settings {
   follow_replies: boolean;
   voice_auto_send: boolean;
   vim_keys: boolean;
+  group_by_status: boolean;
   harness_move: boolean;
   harness_compact_steps: boolean;
   harness_compact_quiet: boolean;
@@ -49,7 +50,7 @@ export interface Settings {
 // always did (20 Oct); the setting is for hiding them ("a config in desk's chat to show/not show detail of commands", 9 Nov).
 export const DEFAULTS: Settings = {
   sub_issue_auto_close: true, parent_auto_close: false,
-  stash_back_on_send: true, command_details: true, follow_replies: false, voice_auto_send: true, vim_keys: false,
+  stash_back_on_send: true, command_details: true, follow_replies: false, voice_auto_send: true, vim_keys: false, group_by_status: false,
   harness_move: true, harness_compact_steps: true, harness_compact_quiet: true, harness_sudo: true,
 };
 
@@ -65,6 +66,7 @@ const FILE_NAMES: Record<keyof Settings, string> = {
   command_details: "chat.commandDetails", follow_replies: "chat.followReplies",
   stash_back_on_send: "composer.stashBackOnSend", sub_issue_auto_close: "issues.subIssueAutoClose",
   parent_auto_close: "issues.parentAutoClose", voice_auto_send: "voice.autoSend", vim_keys: "search.vimKeys",
+  group_by_status: "search.groupByStatus",
   harness_move: "harness.move", harness_compact_steps: "harness.compactBetweenSteps",
   harness_compact_quiet: "harness.compactWhenQuiet", harness_sudo: "harness.rootCommands",
 };

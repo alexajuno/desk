@@ -11,12 +11,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { createPortal } from "react-dom";
 import { CommandInput, FieldChip, IconButton } from "luic";
 import { finish, finishWord } from "../agents/acts";
-import { agentRows, dueText, grouped, LISTED, rowOf, STATUSES, statusOf, type AgentRow } from "../agents/listing";
+import { agentRows, dueText, grouped, rowOf, rowOfSession, statusOf, type AgentRow } from "../agents/listing";
 import { prime, usePage } from "../api/page";
 import { suggested } from "../app/define";
 import { deskPath, go } from "../app/nav";
 import { STATUS_NAMES, type IssueRow } from "../lib/desk";
 import { keyOf, touch, vimKeys } from "../lib/keys";
+import { ago } from "../lib/when";
 import { newSession, openSession } from "../sessions/Dock";
 import { pickSetting } from "../settings/choices";
 import { issues } from "../store/issues";
@@ -30,7 +31,7 @@ import { appActions, matching, subjectActions, subjectNow, type Action, type Sub
 import { catchKeys, takeCaught } from "./catcher";
 import { catalog, findChats, matcher } from "./chats";
 import { picks } from "./picks";
-import { closed, inScopes, offerFor, scopeIcon, scopeKey, type Scope } from "./scopes";
+import { inScopes, offerFor, scopeIcon, scopeKey, type Scope } from "./scopes";
 import { escape, findSettings } from "./settings";
 
 type Kind = "chats" | "issues" | "settings";
@@ -67,11 +68,14 @@ const rowHit = (r: AgentRow, m: Found = { title: escape(r.title), snippet: "" })
   kind: r.session ? "chat" : r.slug ? "issue" : "ask", key: r.session ?? r.key, ...m, row: r, session: r.session ?? undefined, issue: r.slug ? issues.bySlug.get(r.slug) as IssueRow | undefined : null,
 });
 
-function rowSections(rows: AgentRow[], statuses = LISTED, found?: Map<string, Found>): Section[] {
-  return grouped(rows, statuses).map(([status, its]) => ({
-    key: status, heading: STATUS_NAMES[status], count: its.length > MOST ? `${MOST} of ${many(its.length)}` : undefined,
-    hits: its.slice(0, MOST).map((r) => rowHit(r, found?.get(r.key))),
-  }));
+function rowSections(rows: AgentRow[], { byStatus, most }: { byStatus: boolean; most: number }, found?: Map<string, Found>): Section[] {
+  let left = most;
+  const take = (its: AgentRow[]) => {
+    const some = its.slice(0, left);
+    left -= some.length;
+    return some.map((r) => rowHit(r, found?.get(r.key)));
+  };
+  return byStatus ? grouped(rows).map(([status, its]) => ({ key: status, heading: STATUS_NAMES[status], hits: take(its) })) : [{ key: "all", hits: take(rows) }];
 }
 
 function commandSections(needle: string, subject: Subject | null): Section[] {
@@ -177,6 +181,7 @@ function openHit(h: Hit, rank: number) {
 }
 
 const stateOf = (i: Pick<IssueRow, "slug" | "state">) => statusOf(i.slug) ?? i.state;
+const chatStatus = (h: Hit) => h.row?.status ?? (h.issue ? stateOf(h.issue) : rowOfSession(h.session!)?.status);
 const rowOfHit = (h: Hit | undefined): AgentRow | undefined => h && !h.act ? h.row ?? (h.issue ? rowOf(h.issue.slug) : undefined) : undefined;
 const plain = (html: string) => new DOMParser().parseFromString(html, "text/html").body.textContent ?? "";
 
@@ -190,7 +195,10 @@ function subjectOf(h: Hit | undefined): Subject | null {
 function icon(h: Hit): ReactNode {
   if (h.row) return <StateIcon state={h.row.status} />;
   switch (h.kind) {
-    case "chat": return h.issue ? <StateIcon state={stateOf(h.issue)} /> : GLYPH.chat;
+    case "chat": {
+      const status = chatStatus(h);
+      return status ? <StateIcon state={status} /> : GLYPH.chat;
+    }
     case "issue": return <StateIcon state={stateOf(h.issue!)} />;
     case "setting": return GLYPH.sliders;
     case "action": return h.act!.icon;
@@ -199,7 +207,7 @@ function icon(h: Hit): ReactNode {
 
 // What a row says at its right (step 1.5): where and when for a chat, an issue's project label and date, a setting's page.
 function where(h: Hit): string {
-  if (h.row) return h.row.due ? dueText(h.row.due) : "";
+  if (h.row) return h.row.due && !["done", "dropped"].includes(h.row.status) ? dueText(h.row.due) : h.row.status === "running" ? "now" : ago(h.row.at);
   switch (h.kind) {
     case "chat": return [h.folder, h.age].filter(Boolean).join(" · ");
     case "issue": return [h.issue && "labels" in h.issue ? h.issue.labels?.project : null, h.date].filter(Boolean).join(" · ");
@@ -216,7 +224,8 @@ const keysOf = (hint: string) => hint.split(" ").map((k, i) => (k === "then" ? <
 
 const SearchView = observer(function SearchView() {
   const start = search.start;
-  const vim = vimKeys(usePage<{ vim_keys: boolean }>("/api/settings", "", false).data);
+  const settings = usePage<{ vim_keys: boolean; group_by_status: boolean }>("/api/settings", "", false).data;
+  const vim = vimKeys(settings);
   const listFirst = vim || touch;
   const [query, setQuery] = useState(start.query);
   const [scopes, setScopes] = useState<Scope[]>([]);
@@ -224,6 +233,7 @@ const SearchView = observer(function SearchView() {
   const [answer, setAnswer] = useState<{ q: string; scoped: boolean; kinds: Group[] } | null>(null); // the server's latest
   const [at, setAt] = useState<string | null>(null); // the row in focus, by its key
   const [typing, setTyping] = useState(false);
+  const [most, setMost] = useState(MOST);
   const el = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null), caretTo = useRef<number | null>(null);
   const typedG = useRef(false);
   const left = useRef<{ query: string; at: string | null }>({ query: "", at: null });
@@ -266,7 +276,7 @@ const SearchView = observer(function SearchView() {
 
   const answered = answer?.q === words && answer.scoped === scoped;
   const titled = useMemo(() => (asks && !scoped ? findChats(catalog.rows, words, BEST) : null), [asks, scoped, catalog.rows, words]);
-  const rows = agentRows();
+  const rows = agentRows(), shape = { byStatus: Boolean(settings?.group_by_status), most };
 
   function typedSections(): Section[] {
     const acts = [
@@ -290,14 +300,14 @@ const SearchView = observer(function SearchView() {
 
   function scopedSections(): Section[] {
     const its = inScopes(rows, scopes);
-    if (!words) return rowSections(its, closed(scopes) ? STATUSES : LISTED);
+    if (!words) return rowSections(its, shape);
     const match = matcher(words), found = new Map<string, Found>();
     for (const h of answered ? answer.kinds.find((g) => g.kind === "chats")?.hits ?? [] : []) if (h.issue) found.set(h.issue.slug, h);
     for (const r of its) {
       const m = match(r.title, r.slug);
       if (m) found.set(r.key, m);
     }
-    return rowSections(its.filter((r) => found.has(r.key)).sort((a, b) => Number(!!found.get(a.key)!.snippet) - Number(!!found.get(b.key)!.snippet)), STATUSES, found);
+    return rowSections(its.filter((r) => found.has(r.key)).sort((a, b) => Number(!!found.get(a.key)!.snippet) - Number(!!found.get(b.key)!.snippet)), shape, found);
   }
 
   function listNow(): Section[] {
@@ -309,7 +319,7 @@ const SearchView = observer(function SearchView() {
       const its = scopedSections(), one = scopes.filter((s) => s.kind === "status").length === 1;
       return one ? its.map((s) => ({ ...s, heading: undefined })) : its;
     }
-    if (!query) return rowSections(rows);
+    if (!query) return rowSections(rows, shape);
     const found = commands ? commandSections(words, subject) : words ? typedSections() : [];
     const top = words ? remembered(words, commands, subject, found.flatMap((s) => s.hits)) : undefined;
     return top ? [{ key: "top", hits: [top] }, ...found.map((s) => ({ ...s, hits: s.hits.filter((h) => h.key !== top.key) }))] : found;
@@ -462,7 +472,7 @@ const SearchView = observer(function SearchView() {
   const row = (h: Hit) => (
     <MenuRow key={h.key} on={h === focused && (!touch || typing)} data-on={h === focused || undefined}
       onMouseMove={() => { if (h !== focused) setAt(h.key); }} onClick={() => pick(h)} onContextMenu={(e) => { e.preventDefault(); enter(h); }}>
-      <span {...stylex.props(st.ic, (h.kind === "action" || (h.kind === "chat" && !h.issue && !h.row)) && h !== focused && st.actionIc)}>{icon(h)}</span>
+      <span {...stylex.props(st.ic, (h.kind === "action" || (h.kind === "chat" && !chatStatus(h))) && h !== focused && st.actionIc)}>{icon(h)}</span>
       {h.act ? <span {...stylex.props(st.title)}>{h.title}</span> : <span {...stylex.props(st.title, h.row?.unread && st.unread)} dangerouslySetInnerHTML={{ __html: h.title }} />}
       {h.snippet && <span {...stylex.props(st.match)} dangerouslySetInnerHTML={{ __html: h.snippet }} />}
       {h.act && !h.act.says ? h.act.hint && !touch && worksHere(h.act.hint) && <span {...stylex.props(st.keys)}>{keysOf(h.act.hint)}</span> : where(h) && <span {...stylex.props(st.where)}>{where(h)}</span>}
@@ -499,7 +509,10 @@ const SearchView = observer(function SearchView() {
         </div>
         {!target && <IconButton label="New chat" icon={GLYPH.plus} onClick={() => closeSearch(() => void newSession())} xstyle={[st.onPhone, st.start]} />}
       </div>
-      <MenuList xstyle={[st.list, !words && !commands && st.resting]}>{list}</MenuList>
+      <MenuList xstyle={[st.list, !words && !commands && st.resting]} onScroll={(e) => {
+        const { scrollTop, clientHeight, scrollHeight } = e.currentTarget;
+        if (most < rows.length && scrollTop + clientHeight * 2 > scrollHeight) setMost(most + MOST);
+      }}>{list}</MenuList>
       <MenuFoot xstyle={st.foot}>
         <MenuFootButton onClick={() => { if (focused) pick(focused); }}>{focused?.act ? "Run" : "Open"}</MenuFootButton>
         {ends && <MenuFootButton keys="Ctrl ↵" onClick={end}>{ends}</MenuFootButton>}

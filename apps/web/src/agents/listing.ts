@@ -1,7 +1,8 @@
 import { computed } from "mobx";
 import type { State, Status } from "../lib/desk";
+import { catalog } from "../search/chats";
 import { frame } from "../store/frame";
-import { issues, type InboxRow, type Issue } from "../store/issues";
+import { issues, type Chat, type InboxRow, type Issue } from "../store/issues";
 import { ui } from "../store/ui";
 
 export interface AgentRow {
@@ -19,8 +20,7 @@ export interface AgentRow {
   at: number;
 }
 
-export const LISTED: Status[] = ["review", "running", "todo", "backlog", "waiting"];
-export const STATUSES: Status[] = [...LISTED, "done", "dropped"];
+export const STATUSES: Status[] = ["review", "running", "todo", "backlog", "waiting", "done", "dropped"];
 
 const seconds = (at: string | null | undefined) => (at ? Date.parse(at) / 1000 || 0 : 0);
 
@@ -43,6 +43,21 @@ function standing(i: Issue, session: string | null, unread: boolean, busy: Set<s
   return unread || i.state === "running" || i.state === "landing" ? "review" : i.state;
 }
 
+const known = computed(() => {
+  const bySession = new Map(catalog.rows.map((c) => [c.id, c])), byIssue = new Map(catalog.rows.flatMap((c) => (c.issue ? [[c.issue.slug, c] as const] : [])));
+  return { bySession, byIssue };
+});
+
+function bareRow(c: Chat, r: InboxRow | undefined, busy: Set<string>): AgentRow | null {
+  const listed = known.get().bySession.get(c.session), title = listed?.title ?? r?.title;
+  if (!title) return null;
+  const unread = r?.read === null, waits = !!r?.waits;
+  return {
+    key: c.id, slug: null, session: c.session, title, project: null, status: busy.has(c.session) ? "running" : unread || waits ? "review" : "done",
+    unread, news: r?.id ?? null, approve: false, waits, due: null, at: Math.max(listed?.moved ?? 0, r?.at ?? 0),
+  };
+}
+
 function allRows(): AgentRow[] {
   const news = new Map<string, InboxRow>(), busy = new Set((frame.data?.sessions ?? []).map((s) => s.session));
   for (const r of issues.inbox.values()) if (!r.gone && (news.get(r.slug)?.at ?? 0) < r.at) news.set(r.slug, r);
@@ -52,26 +67,30 @@ function allRows(): AgentRow[] {
     const status = standing(i, session, unread, busy);
     rows.push({
       key: i.slug, slug: i.slug, session, title: i.title, project: i.labels?.project ?? null, status, unread, news: r?.id ?? null, approve: r?.kind === "review", waits: !!r?.waits, due: i.due,
-      at: (status === "waiting" && seconds(i.waiting_since)) || r?.at || seconds(i.created),
+      at: Math.max(known.get().byIssue.get(i.slug)?.moved ?? 0, r?.at ?? 0) || Number(i.updated) || seconds(i.created),
     });
   }
-  for (const r of news.values()) {
-    if (r.issue || (!r.session && !r.waits)) continue;
-    const unread = r.read === null, status = r.session && busy.has(r.session) ? "running" : unread || r.waits ? "review" : null;
-    if (status) rows.push({ key: r.slug, slug: null, session: r.session, title: r.title, project: null, status, unread, news: r.id, approve: false, waits: r.waits, due: null, at: r.at });
+  for (const c of issues.chats.values()) {
+    const row = !c.issue && !c.lead && !c.deleted && bareRow(c, news.get(c.id), busy);
+    if (row) rows.push(row);
   }
-  return rows.sort((a, b) => b.at - a.at);
+  for (const r of news.values()) {
+    if (!r.issue && !r.session && r.waits) rows.push({ key: r.slug, slug: null, session: null, title: r.title, project: null, status: "review", unread: r.read === null, news: r.id, approve: false, waits: true, due: null, at: r.at });
+  }
+  return rows.sort((a, b) => Number(b.status === "running") - Number(a.status === "running") || b.at - a.at);
 }
 
 const rows = computed(allRows);
 const bySlug = computed(() => new Map(rows.get().map((r) => [r.key, r])));
+const bySession = computed(() => new Map(rows.get().map((r) => [r.session, r])));
 
 export const agentRows = () => rows.get();
 export const rowOf = (slug: string): AgentRow | undefined => bySlug.get().get(slug);
+export const rowOfSession = (session: string): AgentRow | undefined => bySession.get().get(session);
 export const statusOf = (slug: string): Status | undefined => rowOf(slug)?.status;
 
-export function grouped(some: AgentRow[], statuses = LISTED): [Status, AgentRow[]][] {
-  return statuses.map((status): [Status, AgentRow[]] => {
+export function grouped(some: AgentRow[]): [Status, AgentRow[]][] {
+  return STATUSES.map((status): [Status, AgentRow[]] => {
     const its = some.filter((r) => r.status === status), order = AFTER[status];
     return [status, order ? its.sort(order) : its];
   }).filter(([, its]) => its.length);

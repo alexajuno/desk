@@ -14,6 +14,7 @@ import * as store from "./issues.ts";
 import type { Issue } from "./issues.ts";
 import * as sessiontext from "./sessiontext.ts";
 import * as transcripts from "./transcript.ts";
+import * as turns from "./turns.ts";
 import * as uploads from "./uploads.ts";
 import { ago } from "./when.ts";
 
@@ -276,7 +277,7 @@ export async function rows(query = "") {
     if (deleted.has(row.id) || (!desks.has(row.id) && run(row))) continue;
     const sid = row.id, i = issues.get(sid) ?? null, now = state(live.get(sid) ?? {});
     const chat = desks.get(sid);
-    found.push({ id: sid, title: shown(row, i, !!chat), folder: folder(i?.folder || chat?.cwd || row.cwd), moved: new Date((row.moved ?? 0) * 1000),
+    found.push({ id: sid, title: shown(row, i, !!chat), folder: folder(i?.folder || chat?.cwd || row.cwd), moved: new Date((turns.lastTurn(sid) ?? row.moved ?? 0) * 1000),
       created: new Date((row.born ?? row.moved ?? 0) * 1000), state: now, busy: now === "working" || now === "waiting" || i?.state === "running", issue: i,
       agent: chat?.agent || null, automation: chat?.automation || null });
   }
@@ -304,7 +305,7 @@ const oneForEachIssue = (found: Found[]) => {
 // each key is typed (the app's search/chats.ts).
 export async function catalog() {
   const { found } = await rows();
-  return oneForEachIssue(found).map((r) => ({ id: r.id, title: r.title, folder: r.folder, age: ago(r.moved), issue: r.issue && { slug: r.issue.slug, state: r.issue.state } }));
+  return oneForEachIssue(found).map((r) => ({ id: r.id, title: r.title, folder: r.folder, moved: r.moved.getTime() / 1000, issue: r.issue && { slug: r.issue.slug, state: r.issue.state } }));
 }
 
 // Search's chats (pages.ts, searchPage): those rows() finds, one for each

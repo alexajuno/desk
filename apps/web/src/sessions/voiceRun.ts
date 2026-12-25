@@ -41,7 +41,7 @@ async function openTitled(words: string): Promise<boolean> {
   }
   const rows = [...issues.bySlug.values()]
     .sort((a, b) => Number(CLOSED.includes(a.state)) - Number(CLOSED.includes(b.state)) || (b.num ?? 0) - (a.num ?? 0))
-    .map((i) => ({ id: i.slug, title: i.title, folded: fold(i.title), folder: "", age: "", issue: null }));
+    .map((i) => ({ id: i.slug, title: i.title, folded: fold(i.title), folder: "", moved: 0, issue: null }));
   const slug = findChats(rows, words, 1).hits[0]?.session;
   if (slug) {
     openIssue(slug);

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { type AgentRow, LISTED, STATUSES } from "../agents/listing";
+import { type AgentRow, STATUSES } from "../agents/listing";
 import { fold, STATUS_NAMES, type Status } from "../lib/desk";
 import { GLYPH, StateIcon } from "../ui/icons";
 
@@ -20,8 +20,6 @@ export function inScopes(rows: AgentRow[], scopes: Scope[]): AgentRow[] {
   return rows.filter((r) => (!status.size || status.has(r.status)) && (!project.size || project.has(r.project ?? "")));
 }
 
-export const closed = (scopes: Scope[]) => scopes.some((s) => s.value === "done" || s.value === "dropped");
-
 export interface Offer { scope: Scope; rest: string; count: number }
 
 export function offerFor(query: string, rows: AgentRow[], taken: Scope[]): Offer | null {
@@ -38,7 +36,7 @@ export function offerFor(query: string, rows: AgentRow[], taken: Scope[]): Offer
     const named = (s: Scope) => [s.name, ...s.also].map(fold);
     const found = all.find((s) => named(s).includes(typed)) ?? all.find((s) => fold(s.name).startsWith(typed)) ?? all.find((s) => named(s).some((n) => n.startsWith(typed)));
     if (!found) continue;
-    const scopes = [...taken, found], count = inScopes(rows, scopes).filter((r) => closed(scopes) || LISTED.includes(r.status)).length;
+    const count = inScopes(rows, [...taken, found]).length;
     if (count) return { scope: found, rest: text.slice(0, start).trimEnd(), count };
   }
   return null;
