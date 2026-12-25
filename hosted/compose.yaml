@@ -50,7 +50,8 @@ services:
       - --skip-claims-from-profile-url
       - --insecure-oidc-skip-nonce=false
       - --skip-provider-button
-      - --skip-auth-route=GET=^/(manifest\.webmanifest|icons/[a-z0-9-]+\.png|favicon\.svg)$$
+      - --skip-auth-route=GET=^/(manifest\.webmanifest|icons/[a-z0-9-]+\.png|favicon\.svg|sw\.js)$$
+      - --cookie-csrf-per-request=true
       - --cookie-name=_desk
       - --cookie-samesite=lax
 volumes:
