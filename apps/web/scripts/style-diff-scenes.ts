@@ -61,7 +61,6 @@ export const SCENES: Scene[] = [
   { name: "keys-typed", path: "/extensions", steps: [["press", "Control+/"], ["type", ".keys-search input", "go to"]] },
   { name: "viewer", path: "/issue/{plain}", steps: [["eval", "const at = document.querySelector('.panel .scroll') ?? document.body; at.insertAdjacentHTML('beforeend', '<div class=\"body\"><img width=\"80\" height=\"40\" src=\"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2780%27 height=%2740%27/%3E\"></div>')"], ["click", ".panel .scroll .body img"]] },
   { name: "settings-side-hover", path: "/settings/preferences", widths: ["desk"], steps: [["hover", "a[href='/settings/workflow']"]] },
-  { name: "status-help-hover", path: "/extensions", widths: ["desk"], steps: [["hover", ".help-open"]] },
   { name: "menu-apps", path: "/extensions", steps: [["click", "[data-ui=app-switch]"]], widths: ["desk"] },
   { name: "extension-drawio", path: "/extensions/drawio", steps: [["wait", "1500"]] },
   { name: "extension-pool", path: "/extensions/pool", steps: [["wait", "1500"]] },

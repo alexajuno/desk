@@ -94,7 +94,7 @@ importers:
         version: 3.32.0
       luic:
         specifier: github:alexajuno/luic
-        version: https://codeload.github.com/alexajuno/luic/tar.gz/0ab6945a8c536c4766e562a9d3bb0a3859f1c5a3(@stylexjs/stylex@0.19.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: https://codeload.github.com/alexajuno/luic/tar.gz/ca105d4daf66dbb00dadbae4d63a2662595bf761(@stylexjs/stylex@0.19.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       markdown-it:
         specifier: ^15.0.3
         version: 15.0.3
@@ -154,7 +154,7 @@ importers:
         version: 0.19.1
       luic:
         specifier: github:alexajuno/luic
-        version: https://codeload.github.com/alexajuno/luic/tar.gz/0ab6945a8c536c4766e562a9d3bb0a3859f1c5a3(@stylexjs/stylex@0.19.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: https://codeload.github.com/alexajuno/luic/tar.gz/ca105d4daf66dbb00dadbae4d63a2662595bf761(@stylexjs/stylex@0.19.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -1332,8 +1332,8 @@ packages:
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
-  luic@https://codeload.github.com/alexajuno/luic/tar.gz/0ab6945a8c536c4766e562a9d3bb0a3859f1c5a3:
-    resolution: {tarball: https://codeload.github.com/alexajuno/luic/tar.gz/0ab6945a8c536c4766e562a9d3bb0a3859f1c5a3}
+  luic@https://codeload.github.com/alexajuno/luic/tar.gz/ca105d4daf66dbb00dadbae4d63a2662595bf761:
+    resolution: {tarball: https://codeload.github.com/alexajuno/luic/tar.gz/ca105d4daf66dbb00dadbae4d63a2662595bf761}
     version: 0.1.0
     peerDependencies:
       '@stylexjs/stylex': '>=0.19.1 <1'
@@ -2940,7 +2940,7 @@ snapshots:
     dependencies:
       yallist: 3.1.1
 
-  luic@https://codeload.github.com/alexajuno/luic/tar.gz/0ab6945a8c536c4766e562a9d3bb0a3859f1c5a3(@stylexjs/stylex@0.19.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  luic@https://codeload.github.com/alexajuno/luic/tar.gz/ca105d4daf66dbb00dadbae4d63a2662595bf761(@stylexjs/stylex@0.19.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@stylexjs/stylex': 0.19.1
       react: 19.3.1

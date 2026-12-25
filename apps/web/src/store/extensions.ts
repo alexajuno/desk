@@ -10,7 +10,7 @@ import { apps } from "./apps";
 
 export interface BarItem {
   id: string;
-  left: boolean; // VS Code's StatusBarAlignment.Left: at the bar's left, after the ?
+  left: boolean; // VS Code's StatusBarAlignment.Left: at the bar's left
   name: string | null; // drawn first, a step brighter, as every item leads with what it is
   text: string; // VS Code's, whose $(ring-<percent>) is a ring
   tooltip: string | null;

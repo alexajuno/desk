@@ -1,11 +1,9 @@
-// The bar along the window's bottom, as VS Code's status bar (1 Nov: "a bottom status bar like vs code"): the Help
-// menu's ? at its left end, where Linear keeps its Help button ("A. proceed", the user, 2 Nov, on two mockups, over the
-// bar under the page only, which hid the ? with the sidebar), and at its right end, the extensions' status bar items
-// (store/extensions.ts), as VS Code's extensions put theirs: pool's room, seat's live profile and its numbers. Each
-// item is one chip, its name then its text ("for each integration, there should be a single component and just statuses
-// in it", the user, 15 Nov), and one with a command is a button that runs it, with no drop-down icon, which made the
-// numbers look like the choice ("there is no dropdown right?", the user, 15 Nov). The server sends the items as they
-// change. A phone has no bar.
+// The bar along the window's bottom, as VS Code's status bar (1 Nov: "a bottom status bar like vs code"): at its
+// right end, the extensions' status bar items (store/extensions.ts), as VS Code's extensions put theirs: pool's room,
+// seat's live profile and its numbers. Each item is one chip, its name then its text ("for each integration, there
+// should be a single component and just statuses in it", the user, 15 Nov), and one with a command is a button that runs
+// it, with no drop-down icon, which made the numbers look like the choice ("there is no dropdown right?", the user,
+// 15 Nov). The server sends the items as they change. A phone has no bar.
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { Fragment } from "react";
@@ -22,7 +20,6 @@ import { StateIcon } from "../ui/icons";
 import { FootApps } from "./Apps";
 import { AsideItem } from "./Aside";
 import { countOf } from "../agents/listing";
-import { HelpButton } from "./help";
 
 export const StatusBar = observer(function StatusBar() {
   const bare = railed(appAt(useLocation().pathname)).length < 2;
@@ -35,7 +32,6 @@ export const StatusBar = observer(function StatusBar() {
       <span {...sx("status-gap", s.gap)} />
       {right.map((i) => <Item key={i.id} i={i} />)}
       <AsideItem />
-      <HelpButton />
     </div>
   );
 });

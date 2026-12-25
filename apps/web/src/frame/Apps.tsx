@@ -3,7 +3,9 @@ import { AppSwitch, useStore } from "luic";
 import { observer } from "mobx-react-lite";
 import { useLocation } from "react-router";
 import { go } from "../app/nav";
+import { touch } from "../lib/keys";
 import { appHolding, apps } from "../store/apps";
+import { ui } from "../store/ui";
 import { GLYPH, RailIcon } from "../ui/icons";
 import { media } from "../ui/media.stylex";
 import { cls } from "../ui/sx";
@@ -13,6 +15,7 @@ import { rail } from "./rail";
 const more = () => [
   { label: "Settings", icon: GLYPH.sliders, hint: "Ctrl ,", run: () => go("/settings") },
   { label: "Extensions", icon: <RailIcon which="extensions" className={cls(s.icon)} />, hint: "G then X", run: () => go("/extensions") },
+  ...(touch ? [] : [{ label: "Keyboard shortcuts", icon: GLYPH.keys, hint: "Ctrl /", run: () => ui.setKeys(true) }]),
 ];
 
 function Switch({ size, xstyle }: { size?: number; xstyle: stylex.StyleXStyles }) {
