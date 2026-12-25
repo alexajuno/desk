@@ -61,6 +61,7 @@ interface Manifest {
   description?: string;
   icon?: string;
   main?: string;
+  optional?: boolean;
   contributes?: {
     configuration?: { title?: string; properties?: Record<string, Property> };
     commands?: { command: string; title: string; category?: string }[];
@@ -658,19 +659,20 @@ async function deactivate(e: Extension) {
   barChanged();
 }
 
-// Read the extensions and activate every one not switched off, as desk starts.
+const named = async (table: "extensions_off" | "extensions_installed") => new Set((await sql().query<{ name: string }>(`select name from ${table}`)).rows.map((r) => r.name));
+
 export async function start() {
   readAll();
-  const off = new Set((await sql().query<{ name: string }>("select name from extensions_off")).rows.map((r) => r.name));
-  for (const e of all.values()) if (!off.has(e.name)) await activate(e);
+  const off = await named("extensions_off"), installed = await named("extensions_installed");
+  for (const e of all.values()) if (e.manifest.optional ? installed.has(e.name) : !off.has(e.name)) await activate(e);
 }
 
-// Switch an extension on or off, as its page's switch does, and keep it so.
 export async function turn(name: string, on: boolean) {
   const e = all.get(name);
   if (!e) throw new HttpError(404, `No extension named ${name}.`);
-  if (on) await sql().query("delete from extensions_off where name = $1", [name]);
-  else await sql().query("insert into extensions_off (name) values ($1) on conflict do nothing", [name]);
+  const table = e.manifest.optional ? "extensions_installed" : "extensions_off";
+  if (on === Boolean(e.manifest.optional)) await sql().query(`insert into ${table} (name) values ($1) on conflict do nothing`, [name]);
+  else await sql().query(`delete from ${table} where name = $1`, [name]);
   if (on && !e.running) await activate(e);
   if (!on) await deactivate(e);
   return page(e);
@@ -717,7 +719,7 @@ export async function tools(name: string) {
 function page(e: Extension) {
   const m = e.manifest, icon = m.icon && join(e.dir, m.icon);
   return {
-    name: e.name, displayName: m.displayName ?? e.name, description: m.description ?? "", on: e.running !== null,
+    name: e.name, displayName: m.displayName ?? e.name, description: m.description ?? "", on: e.running !== null, optional: Boolean(m.optional),
     version: m.version ?? null, registry: registry.ofExtension(e.name),
     icon: icon && icon.endsWith(".svg") && existsSync(icon) ? readFileSync(icon, "utf8") : null,
     file: settings.FILE.startsWith(`${HOME}/`) ? `~${settings.FILE.slice(HOME.length)}` : settings.FILE,

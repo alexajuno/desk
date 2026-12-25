@@ -41,6 +41,7 @@ interface Extension {
   displayName: string;
   description: string;
   on: boolean;
+  optional: boolean;
   icon: string | null; // its manifest's SVG, drawn in currentColor
   file: string; // the settings.json it is set in
   settings: Setting[];
@@ -221,6 +222,10 @@ export function ExtensionsPage() {
     setClaude((await res.json()) as Claudes);
     changed({ ...e, installed: null });
   };
+  const put = (e: Extension, small: boolean) => e.on
+    ? <Button type="button" size={small ? "sm" : "md"} title="Its data stays" onClick={() => void turn(e, false)}>Uninstall</Button>
+    : <Button type="button" variant={small ? "default" : "primary"} size={small ? "sm" : "md"} onClick={() => void turn(e, true)}>Install</Button>;
+  const waits = list?.filter((e) => e.optional && !e.on) ?? [];
   const act = (e: Entry, small: boolean) => e.installed
     ? small ? <span {...stylex.props(x.quiet)}>Installed</span> : <Button type="button" disabled={busy === e.name} onClick={() => void uninstall(e)}>Uninstall</Button>
     : <Button type="button" variant={small ? "default" : "primary"} size={small ? "sm" : "md"} disabled={!e.config || busy === e.name} title={e.why ?? `Add ${e.title} to Claude Code`} onClick={() => void install(e)}>Install</Button>;
@@ -235,7 +240,7 @@ export function ExtensionsPage() {
           <span {...stylex.props(x.barHead)}><Go {...stylex.props(x.barName)} to={`/extensions${keep}`}>Extensions</Go></span>
           {label && <span {...stylex.props(x.crumb, !id && x.unpicked)}><BarSep xstyle={x.sep} /><span>{label}</span></span>}
         </>}
-        tools={picked ? <span {...stylex.props(x.barSwitch)} title={`desk runs ${picked.displayName}`}><Toggle id={`ext-bar-${picked.name}`} on={picked.on} change={(on) => void turn(picked, on)} /></span>
+        tools={picked?.optional ? put(picked, false) : picked ? <span {...stylex.props(x.barSwitch)} title={`desk runs ${picked.displayName}`}><Toggle id={`ext-bar-${picked.name}`} on={picked.on} change={(on) => void turn(picked, on)} /></span>
           : entry && !entry.extension ? act(entry, false) : null}
       />
       <Scroll clip={Boolean(list && claude)}>
@@ -252,7 +257,7 @@ export function ExtensionsPage() {
                   {found && found.desk.length > 0 && <Section title="From desk’s registry">
                     {found.desk.map((d) => {
                       const e = local(d);
-                      if (e) return <ExtensionRow key={e.name} e={e} to={`/extensions/${e.name}${keep}`} open={e.name === open?.name && Boolean(id)} picked turn={(on) => void turn(e, on)} />;
+                      if (e) return <ExtensionRow key={e.name} e={e} to={`/extensions/${e.name}${keep}`} open={e.name === open?.name && Boolean(id)} picked turn={(on) => void turn(e, on)} act={e.optional && put(e, true)} />;
                       return d.extension ? null : <ServerRow key={d.name} title={d.title} about={d.description} to={`${entryPath(d.name)}${keep}`} open={d.name === entryName} act={act(d, true)} />;
                     })}
                   </Section>}
@@ -266,11 +271,14 @@ export function ExtensionsPage() {
               ) : (
                 <>
                   <Section title="Installed">
-                    {list.map((e) => <ExtensionRow key={e.name} e={e} to={`/extensions/${e.name}`} open={e.name === open?.name} picked={Boolean(id)} turn={(on) => void turn(e, on)} />)}
+                    {list.filter((e) => !waits.includes(e)).map((e) => <ExtensionRow key={e.name} e={e} to={`/extensions/${e.name}`} open={e.name === open?.name} picked={Boolean(id)} turn={(on) => void turn(e, on)} act={e.optional && put(e, true)} />)}
                     {installed.map((c) => (
                       <ServerRow key={c.name} title={c.name} about={`${c.registry} · ${c.where}`} to={entryPath(c.registry!)} open={c.registry === entryName} act={status(c)} />
                     ))}
                   </Section>
+                  {waits.length > 0 && <Section title="Not installed">
+                    {waits.map((e) => <ExtensionRow key={e.name} e={e} to={`/extensions/${e.name}`} open={e.name === open?.name} picked={Boolean(id)} act={put(e, true)} />)}
+                  </Section>}
                   {hand.length > 0 && <Section title="MCP servers" about={`added by hand, in ${claude.file}`}>
                     {hand.map((c) => (
                       <ServerRow key={c.name} title={c.name} about={`${c.type}  ${c.where}`} to={`/extensions/${CLAUDE}${c.name}`} open={c.name === server?.name} act={status(c)} />
@@ -397,7 +405,7 @@ function ServerTools({ name, where, auth }: { name: string | null; where: string
   );
 }
 
-const ExtensionRow = observer(function ExtensionRow({ e, to, open, picked, turn }: { e: Extension; to: string; open: boolean; picked: boolean; turn: (on: boolean) => void }) {
+const ExtensionRow = observer(function ExtensionRow({ e, to, open, picked, turn, act }: { e: Extension; to: string; open: boolean; picked: boolean; turn?: (on: boolean) => void; act?: ReactNode }) {
   return (
     <div {...stylex.props(x.slot, stylex.defaultMarker())}>
       <Go {...sx("item", x.row, ui.focused === e.name && x.focus, open && (picked ? x.selected : x.selectedWide))} to={to} data-key={e.name}
@@ -405,7 +413,7 @@ const ExtensionRow = observer(function ExtensionRow({ e, to, open, picked, turn 
         <span {...sx("ext-tile", x.tile, !e.on && x.offText)} dangerouslySetInnerHTML={{ __html: e.icon ?? "" }} />
         <span {...stylex.props(x.lines)}><span {...stylex.props(x.name, !e.on && x.offName)}>{e.displayName}</span><span {...stylex.props(x.about, !e.on && x.offText)}>{e.description}</span></span>
       </Go>
-      <span {...stylex.props(x.switch)} title={`desk runs ${e.displayName}`}><Toggle id={`ext-${e.name}`} on={e.on} change={turn} /></span>
+      {act ? <span {...stylex.props(x.switch)}>{act}</span> : <span {...stylex.props(x.switch)} title={`desk runs ${e.displayName}`}><Toggle id={`ext-${e.name}`} on={e.on} change={turn!} /></span>}
     </div>
   );
 });

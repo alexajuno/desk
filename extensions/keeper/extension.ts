@@ -23,13 +23,7 @@ export async function activate(context: desk.ExtensionContext) {
   item.command = "keeper.open";
   context.subscriptions.push(item);
 
-  let shown = false, down = false;
-  const show = () => {
-    if (shown) return;
-    shown = true;
-    context.subscriptions.push(desk.window.registerPageProvider("keeper", { answer }));
-  };
-
+  let down = false;
   const ask = (path: string, query = "", init: RequestInit = {}) => {
     const words = new URLSearchParams(query);
     if (readOnly() && !words.has("at")) words.set("at", localTime(new Date()));
@@ -59,8 +53,6 @@ export async function activate(context: desk.ExtensionContext) {
   async function look() {
     try {
       drawWeek(item, await read<Week>("week"));
-      show();
-      if (!context.globalState.get("seen")) await context.globalState.update("seen", true);
       const { decision } = await read<{ decision: Decision | null }>("decision");
       await desk.window.setInboxItem("keeper", decision && inInbox(decision));
       if (decision?.until) await desk.window.quietUntil(decision.said === "accept" ? decision.until : null);
@@ -88,7 +80,7 @@ export async function activate(context: desk.ExtensionContext) {
   letIn();
   context.subscriptions.push({ dispose: () => door?.dispose() });
 
-  if (context.globalState.get("seen")) show();
+  context.subscriptions.push(desk.window.registerPageProvider("keeper", { answer }));
   void look();
   const timer = setInterval(look, EVERY);
   context.subscriptions.push({ dispose: () => clearInterval(timer) });

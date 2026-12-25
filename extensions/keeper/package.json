@@ -1,11 +1,12 @@
 {
   "name": "keeper",
   "displayName": "Keeper",
-  "description": "Shows what you can still spend this week, and puts each decision in your Inbox with its answers",
+  "description": "Your hours and money: where the week went, what is left to spend, and one pick when a decision is due",
   "version": "3.0.0",
   "type": "module",
   "icon": "icon.svg",
   "main": "./extension.ts",
+  "optional": true,
   "contributes": {
     "configuration": {
       "title": "Keeper",

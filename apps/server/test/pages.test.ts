@@ -44,6 +44,8 @@ await inbox.load();
 await settings.put("keeper.url", address);
 for (const name of ["drawio", "pool", "seat"]) await db.write((tx) => tx.query("insert into extensions_off (name) values ($1)", [name]));
 await extensions.start();
+const atFirst = extensions.one("keeper").on;
+await extensions.turn("keeper", true);
 
 after(async () => {
   await extensions.turn("keeper", false);
@@ -66,8 +68,18 @@ const again = async () => {
   await extensions.turn("keeper", true);
 };
 
-test("what the app asks an extension comes once its program has answered, and goes with the extension", async () => {
-  await until(() => extensions.drawn().pages.length);
+test("an optional extension runs only once it is installed, and is there again as desk starts", async () => {
+  assert.equal(atFirst, false);
+  assert.deepEqual([extensions.one("keeper").optional, extensions.one("keeper").on, extensions.one("pool").optional], [true, true, false]);
+  const kept = async () => (await db.sql().query<{ name: string }>("select name from extensions_installed")).rows.map((r) => r.name);
+  assert.deepEqual(await kept(), ["keeper"]);
+  await extensions.turn("keeper", false);
+  assert.deepEqual(await kept(), []);
+  await extensions.turn("keeper", true);
+});
+
+test("what the app asks an extension comes and goes with the extension", async () => {
+  await until(() => extensions.drawn().bar.length);
   assert.deepEqual(extensions.drawn().pages, [{ id: "keeper", title: "Keeper" }]);
   assert.equal(extensions.drawn().bar[0].text, "Week $(ring-50) 1k");
   await extensions.turn("keeper", false);
