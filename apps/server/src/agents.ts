@@ -12,7 +12,7 @@ import { HOME, PORT } from "./config.ts";
 import { idOf, type Issue } from "./issues.ts";
 import * as hosted from "./hosted.ts";
 import { urlOf } from "./links.ts";
-import { run } from "./proc.ts";
+import { run, which } from "./proc.ts";
 import { fill, ON_ISSUE, STEPS_FAILED } from "./prompts.ts";
 
 export async function git(cwd: string, ...args: string[]): Promise<string | null> {
@@ -29,6 +29,7 @@ export async function git(cwd: string, ...args: string[]): Promise<string | null
 const SESSION_VARS = ["HYPRLAND_INSTANCE_SIGNATURE", "WAYLAND_DISPLAY", "DISPLAY"];
 
 export async function sessionEnv(env: NodeJS.ProcessEnv = process.env): Promise<NodeJS.ProcessEnv> {
+  if (!which("systemctl")) return { ...env };
   const out = (await run(["systemctl", "--user", "show-environment"], { timeout: 10 })).stdout;
   const nowVars: Record<string, string> = {};
   for (const line of out.split("\n")) {
