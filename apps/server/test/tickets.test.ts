@@ -236,11 +236,13 @@ test("a test desk starts nothing and asks nothing unless jira.site is 127.0.0.1"
   jira.tickets.push(ticket(2));
   await tickets.look();
   assert.deepEqual(started(), [linkOf(2)]);
-  await settings.put("jira.site", "https://acme.atlassian.net");
+  await settings.put("jira.site", jira.site.replace("127.0.0.1", "localhost"));
+  jira.tickets.push(ticket(3));
   jira.asked.length = 0;
   await tickets.look();
   await settings.put("jira.site", jira.site);
   assert.equal(jira.asked.length, 0);
+  assert.equal(started().length, 1);
 });
 
 test("installing again, or changing the search, only remembers what is there", async () => {
