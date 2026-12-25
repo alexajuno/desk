@@ -2,12 +2,11 @@
 // CSS shows the tabs at phone width only.
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
-import type { CSSProperties, ReactNode } from "react";
+import { cloneElement, type CSSProperties } from "react";
 import { useLocation } from "react-router";
+import { appAt, isHere, type PageDef, railed } from "../app/define";
 import { Go } from "../app/nav";
 import { extras } from "./theme";
-import { issues } from "../store/issues";
-import { RailIcon } from "../ui/icons";
 import { media } from "../ui/media.stylex";
 import { color, part, radius, space, type } from "../ui/tokens.stylex";
 
@@ -15,23 +14,19 @@ const FILL: CSSProperties = { background: "var(--tabs-fill)" };
 
 export const Tabs = observer(function Tabs() {
   const { pathname } = useLocation();
-  const at = (...paths: string[]) => paths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   return (
     <nav {...stylex.props(s.tabs)} style={FILL}>
-      <Tab here={at("/inbox")} to="/inbox" icon="inbox">
-        Inbox{issues.unread.length > 0 && <span {...stylex.props(s.count)}>{issues.unread.length}</span>}
-      </Tab>
-      <Tab here={at("/issues")} to="/issues" icon="issues">Issues</Tab>
-      <Tab here={at("/chats", "/sessions")} to="/chats" icon="chats">Chats</Tab>
-      <Tab here={at("/extensions")} to="/extensions" icon="extensions">Extensions</Tab>
+      {railed(appAt(pathname)).map((p) => <Tab key={p.id} page={p} here={isHere(p, pathname)} />)}
     </nav>
   );
 });
 
-const Tab = observer(function Tab({ here, to, icon, children }: { here: boolean; to: string; icon: "inbox" | "issues" | "chats" | "extensions"; children: ReactNode }) {
+const Tab = observer(function Tab({ page, here }: { page: PageDef; here: boolean }) {
+  const count = page.count?.() ?? 0;
   return (
-    <Go {...stylex.props(s.tab, here && s.here)} to={to}>
-      <RailIcon which={icon} className={stylex.props(s.icon, extras.decor === "noel" && s.iconNoel).className} />{children}
+    <Go {...stylex.props(s.tab, here && s.here)} to={page.to!}>
+      {cloneElement(page.icon, { className: stylex.props(s.icon, extras.decor === "noel" && s.iconNoel).className })}
+      {page.name}{count > 0 && <span {...stylex.props(s.count)}>{count}</span>}
     </Go>
   );
 });

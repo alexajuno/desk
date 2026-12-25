@@ -7,33 +7,29 @@ import { compareStructural, reaction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { useEffect, useLayoutEffect, type CSSProperties, type ReactNode } from "react";
 import { Outlet, useLocation } from "react-router";
+import { appAt } from "../app/define";
 import { deskPath, go } from "../app/nav";
+import { page } from "../desk/keys";
+import { chatView } from "./chatKeys";
 import { firstDrawn } from "../app/splash";
-import { follow, remove, removeMany, setField, undo, undoList } from "../issues/actions";
-import { fieldMenu } from "../issues/menus";
-import { selectable, selectAll, selection, SelectionBar, selectionField } from "../issues/selection";
-import { listView, setView } from "../lists/current";
+import { follow } from "../issues/actions";
+import { selection, SelectionBar } from "../issues/selection";
+import { listView } from "../lists/current";
 import { noteAppPath, SettingsNav } from "../settings/SettingsPage";
-import { filterMenu } from "../lists/parts";
-import { type Field } from "../lib/desk";
-import { keyOf, typing } from "../lib/keys";
+import { typing } from "../lib/keys";
 import { ui } from "../store/ui";
 import { unfoldTo, toggleSection } from "../ui/folds";
 import { MenuHost, menuOpen } from "../ui/menu";
-import { datePicker } from "../ui/datepicker";
 import { GLYPH } from "../ui/icons";
-import { ToastHost, toast } from "luic";
+import { ToastHost } from "luic";
 import { VoiceHost } from "../sessions/VoiceHost";
-import { closeViewer, openNearest, openPicture, stepViewer, viewerOpen } from "../ui/viewer";
-import { commentKey, dropPick } from "../sessions/Changes";
-import { arrange, Dock, focusComposer, newSession, openSession, pressMic, sendNowHere } from "../sessions/Dock";
-import { ease, glide, jump, letGo, LINE } from "../sessions/glide";
-import { stepMessage } from "../sessions/ChatNav";
-import { openLinks } from "../sessions/links";
-import { showChat, tabKey, toggleTab } from "../sessions/Half";
+import { closeViewer, openPicture, stepViewer, viewerOpen } from "../ui/viewer";
+import { dropPick } from "../sessions/Changes";
+import { arrange, Dock, newSession, pressMic } from "../sessions/Dock";
+import { ease, jump, letGo } from "../sessions/glide";
+import { showChat, toggleTab } from "../sessions/Half";
 import { Catcher } from "../search/catcher";
 import { openSearch, search, SearchHost } from "../search/SearchBox";
-import { deleteReadKey, deleteRow, markAllKey, toggleRead } from "../inbox/actions";
 import { ChordHost, chordNow, endChord, startChord } from "./Chord";
 import { Corner } from "./Corner";
 import { Decor } from "./Decor";
@@ -41,23 +37,14 @@ import { StatusBar } from "./StatusBar";
 import { CreatorHost } from "./Creator";
 import { KeysPanel } from "./KeysPanel";
 import { noteVisit } from "./open";
-import { chatKey } from "../lists/ChatsPage";
 import { Sidebar } from "./Sidebar";
 import { Tabs } from "./Tabs";
 import { dock } from "../store/dock";
 import { issues } from "../store/issues";
 import { apps } from "../store/apps";
-import { toast as say } from "luic";
 import { media } from "../ui/media.stylex";
 import { sx } from "../ui/sx";
 import { color, motion, part, radius, shadow } from "../ui/tokens.stylex";
-
-// The issue's chat, in the middle; an issue with none yet says so.
-function openIssueSession(slug: string) {
-  const session = issues.sessionOf(slug);
-  if (session) openSession(session, slug);
-  else say("This issue has no session yet.");
-}
 
 // The chat the page at this address is: an issue's, its issue in its head. A session's own page, /sessions/<id>, is the
 // harness's (harness/SessionPage.tsx), not this chat.
@@ -83,40 +70,6 @@ function followMiddle(now: ReturnType<typeof middle>, before: ReturnType<typeof 
   if (!(now?.issue && before?.issue && now.session === before.session && now.issue !== before.issue)) return;
   following = { from: before.issue, session: now.session };
   follow(before.issue, now.issue);
-}
-
-// The issue this page shows, on an issue page.
-const page = () => (document.querySelector(".issue") as HTMLElement | null)?.dataset;
-// The chat the cursor is in, else the chat in the middle: the one J, K, ↑ and ↓ scroll, which leave the Inbox's list its
-// own until you click into the chat beside it.
-const chatHere = () =>
-  (document.activeElement?.closest(".session-view")?.querySelector<HTMLElement>(".dock-scroll") ?? document.querySelector<HTMLElement>(".chat-center .dock .dock-scroll, .harness .dock-scroll"));
-// The chat the other scroll keys move: that one, else the one open beside the Inbox's list.
-const chatView = () => chatHere() ?? document.querySelector<HTMLElement>(".chat-open .dock-scroll");
-
-function halfPage(by: 1 | -1) {
-  const view = chatHere();
-  if (view) ease(view, (by * view.clientHeight) / 2, 200);
-  return Boolean(view);
-}
-// A row's key in ui.focused: an issue row's slug, or another row's own key (a session's).
-const keyOfRow = (row: HTMLElement) => row.dataset.slug ?? row.dataset.key ?? null;
-const focusedRow = () => ui.focused
-  ? document.querySelector<HTMLElement>(`.item[data-slug="${CSS.escape(ui.focused)}"], .item[data-key="${CSS.escape(ui.focused)}"]`) : null;
-// What S, P, O and Ctrl+Delete act on: the issue row in focus, else the page's issue.
-const target = () => focusedRow()?.dataset.slug ?? page()?.slug ?? null;
-
-// The rows J and K move through: in the Inbox, its notifications only, not the open issue's sub-issues; never the
-// rows of a collapsed group.
-const rows = () => [...(document.querySelector(".inbox-list") ?? document).querySelectorAll<HTMLElement>(".item")].filter((row) => row.checkVisibility());
-
-function moveFocus(step: number) {
-  const all = rows();
-  if (!all.length) return;
-  const i = all.findIndex((row) => keyOfRow(row) === ui.focused);
-  const next = all[Math.max(0, Math.min(all.length - 1, i + step))];
-  ui.focus(keyOfRow(next));
-  next.scrollIntoView({ block: "nearest" });
 }
 
 const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta"]);
@@ -154,30 +107,8 @@ function onKeyDown(e: KeyboardEvent) {
   if (typing(e.target)) { if (e.key === "Escape") (e.target as HTMLElement).blur(); return; }
   const key = e.key.toLowerCase();
 
-  // Linear's Ctrl ⇧ ↑: the open issue's parent.
-  if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key === "ArrowUp" && page()?.parent) { go(`/issue/${page()!.parent}`); e.preventDefault(); return; }
-  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
-    if (keyOf(e) === "Enter" && sendNowHere()) { e.preventDefault(); return; }
-    // The issue's next step, in the row over its Properties, or at the right of its chat's head: the one on screen,
-    // since an issue's page stays hidden under its chat, its own Approve with it.
-    const step = keyOf(e) === "Enter" && [...document.querySelectorAll<HTMLButtonElement>(".issue-acts .step:not(:disabled), .chat-acts .step:not(:disabled), .land-card .step:not(:disabled)")]
-      .find((b) => b.checkVisibility());
-    if (step) { step.click(); e.preventDefault(); }
-    // Ctrl ⌫ on the chat in focus, on Chats, deletes it, not the issue open.
-    else if (chatKey(e)) e.preventDefault();
-    else if (key === "z" && undoList().length) { undo(); e.preventDefault(); }
-    // Linear's Ctrl A: the whole list on screen, filtered as it is.
-    else if (key === "a" && document.querySelector(".tree .item[data-slug]")) { selectAll(); e.preventDefault(); }
-    else if ((e.key === "Delete" || e.key === "Backspace") && ui.selected.size) { removeMany(selection()); e.preventDefault(); }
-    else if (e.key === ",") { go("/settings"); e.preventDefault(); } // the usual key for an app's settings
-    // Linear's Ctrl B: the list as a board, and back.
-    else if (key === "b" && listView.view?.layout) { setView({ layout: listView.view.layout === "board" ? "list" : "board" }); e.preventDefault(); }
-    else if ((e.key === "Delete" || e.key === "Backspace") && target()) { remove(target()!, page()?.slug ?? null); e.preventDefault(); }
-    return;
-  }
-  // Linear's Alt U in the Inbox: every notification read. The key, not the letter, which Alt may change.
-  if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === "KeyU" && markAllKey()) { e.preventDefault(); return; }
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key === ",") { go("/settings"); e.preventDefault(); return; } // the usual key for an app's settings
+  if (e.ctrlKey || e.metaKey || e.altKey) { appAt().onKey(e); return; }
 
   // Vim's Shift G: the chat to its end, as Ctrl End; G alone starts G then a key.
   const end = key === "g" && e.shiftKey && chatView();
@@ -193,114 +124,7 @@ function onKeyDown(e: KeyboardEvent) {
     return;
   }
   if (key === "o" && !e.shiftKey) { startChord("O"); return; }
-  if (chatKey(e)) { e.preventDefault(); return; }
-  // 1 to 3: the tabs of an issue's chat, as Linear's project page has them.
-  if (/^[1-3]$/.test(e.key) && tabKey(Number(e.key))) { e.preventDefault(); return; }
-  // } and {, vim's next and previous paragraph: the chat to your next or previous message (ChatNav.tsx).
-  if (e.key === "{" || e.key === "}") {
-    const view = chatView();
-    if (view) { stepMessage(view, e.key === "}" ? 1 : -1); e.preventDefault(); return; }
-  }
-
-  const focused = focusedRow();
-  const opened = key === "enter" && !(e.target as Element).closest?.("button") ? document.querySelector<HTMLElement>(".inbox-row.selected") : null;
-  const entered = ui.byMouse ? opened ?? focused : focused ?? opened;
-  // Linear's Shift ↑ ↓: the selection grows from the row in focus, a row at a time.
-  if (e.shiftKey && (e.key === "ArrowDown" || e.key === "ArrowUp") && selectable(ui.focused)) {
-    ui.select([ui.focused!]);
-    moveFocus(e.key === "ArrowDown" ? 1 : -1);
-    if (selectable(ui.focused)) ui.select([ui.focused!]);
-    e.preventDefault();
-  }
-  // J, K, ↑ and ↓ scroll a chat, as Vimium's, a few lines a tap and gliding while held, and move through a list's rows
-  // elsewhere.
-  else if (key === "j" || e.key === "ArrowDown" || key === "k" || e.key === "ArrowUp") {
-    const down = key === "j" || e.key === "ArrowDown", chat = chatHere();
-    if (chat && e.repeat) glide(chat, down ? 1 : -1, key);
-    else if (chat) ease(chat, down ? LINE : -LINE, 100);
-    else {
-      moveFocus(down ? 1 : -1);
-      const now = focusedRow();
-      if (now?.matches(".inbox-list .inbox-row")) go(now.getAttribute("href")!); // Linear's Inbox opens as you move
-    }
-    e.preventDefault();
-  }
-  else if (e.key === "Enter" && entered) {
-    e.preventDefault();
-    if (entered.dataset.session) openSession(entered.dataset.session);
-    // In the Inbox, Enter goes into the issue's chat at once, open beside the list or not ("enter open the chat
-    // directly", the user, 28 Oct). An issue with no chat yet opens beside the list, and once open says it has none.
-    else if (entered.matches(".inbox-row[data-slug]") && (entered.matches(".selected") || issues.sessionOf(entered.dataset.slug!)))
-      openIssueSession(entered.dataset.slug!);
-    else go(entered.getAttribute("href")!);
-  }
-  // Enter in a chat opened to read goes into its composer, as I does.
-  else if (e.key === "Enter" && !e.shiftKey && focusComposer()) e.preventDefault(); // so the Enter is not typed in
-  // C on a line of a chat's Changes picks it and opens the box under it, to comment on it in the chat (Changes.tsx).
-  else if (key === "c" && !e.shiftKey && commentKey()) e.preventDefault();
-  // C files a new issue.
-  else if (key === "c") {
-    ui.openCreator({});
-    e.preventDefault();
-  }
-  else if ((key === "u" || key === "d") && !e.shiftKey && halfPage(key === "d" ? 1 : -1)) e.preventDefault();
-  // Linear's Inbox keys: U marks the notification read or unread, Backspace deletes it, Shift Backspace every read one.
-  else if (key === "u" && !e.shiftKey && toggleRead()) e.preventDefault();
-  else if ((e.key === "Backspace" || e.key === "Delete") && e.shiftKey && deleteReadKey()) e.preventDefault();
-  else if ((e.key === "Backspace" || e.key === "Delete") && !e.shiftKey && deleteRow()) e.preventDefault();
-  else if (key === "x" && selectable(ui.focused)) { ui.toggleSelect(ui.focused!); e.preventDefault(); }
-  // Linear's F and Shift+V (linear.app/docs/filters, linear.app/docs/display-options).
-  else if (key === "f" && !e.shiftKey && openLinks(chatHere())) e.preventDefault();
-  else if (key === "f" && !e.shiftKey && document.querySelector(".filter-open")) { filterMenu({ anchor: document.querySelector(".filter-open") }); e.preventDefault(); }
-  else if (key === "v" && e.shiftKey && document.querySelector(".display-open")) { listView.setDisplay(!listView.displayOpen); e.preventDefault(); }
-  // T folds the group under the mouse, or the focused row's.
-  else if (key === "t") {
-    const groups = [...document.querySelectorAll<HTMLElement>(".group[data-group]")];
-    const group = document.querySelector<HTMLElement>(".group[data-group]:hover") ?? (focused && groups.find((g) => g.nextElementSibling?.contains(focused)));
-    group?.querySelector<HTMLElement>(".group-toggle")?.click();
-  }
-  // V: the diagram or image on screen, full screen; ← and →, or h and l, walk the rest (viewer.ts).
-  else if (key === "v" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && openNearest()) e.preventDefault();
-  // I, as vim's insert: back into the chat's composer, or, where no chat is open, the issue's chat; an issue with no
-  // session says so. O is Linear's, the first key of O then I.
-  else if (key === "i") {
-    if (!focusComposer() && target()) openIssueSession(target()!);
-    e.preventDefault(); // so the i is not typed into the composer it lands in
-  }
-  // Linear's Shift D: the due date of the issue in focus or open.
-  else if (key === "d" && e.shiftKey && target()) {
-    const slug = target()!, one = issues.bySlug.get(slug);
-    const anchor = focused?.querySelector(".icon") ?? [...document.querySelectorAll(".due-pick")].find((el) => el.checkVisibility()) ?? document.querySelector(".issue-acts");
-    if (anchor) datePicker({ anchor, title: "Due date", current: one?.due ?? null, kinds: ["day"], time: true, set: (t) => setField(slug, "due", t ?? "") });
-    e.preventDefault();
-  }
-  else if ((key === "s" || key === "p") && ui.selected.size) {
-    // With a selection, S and P change every selected issue, from the menu at the row in focus or at the bar.
-    const field = key === "s" ? "state" : "priority";
-    const at = (focused && ui.selected.has(focused.dataset.slug ?? "") && focused.querySelector(`.icon[data-field=${field}]`))
-      || document.querySelector(".select-bar");
-    selectionField(field, { anchor: at });
-    e.preventDefault();
-  }
-  else if (key === "s" || key === "p") {
-    const field: Field = key === "s" ? "state" : "priority";
-    // The issue's status and priority sit in its Properties column or, in a narrow Inbox pane, in its chips.
-    const pick = [...document.querySelectorAll<HTMLElement>(`.pick[data-field=${field}]`)].find((el) => el.checkVisibility());
-    if (focused?.dataset.slug) {
-      const icon = focused.querySelector(`.icon[data-field=${field}]`);
-      fieldMenu(focused.dataset.slug!, field, focused.dataset[field]!, { anchor: icon });
-    }
-    else if (pick) fieldMenu(pick.dataset.slug!, field, pick.dataset[field]!, { anchor: pick });
-    e.preventDefault();
-  }
-  else if (e.key === "/") {
-    openSearch();
-    e.preventDefault();
-  }
-  else if (e.key === "Escape") {
-    if (document.querySelector(".inbox") && page()) go("/inbox");
-    else if (!page() && !location.pathname.startsWith("/sessions/")) ui.focus(null); // on an issue or a chat Esc has nothing left to close, so it stays
-  }
+  appAt().onKey(e);
 }
 
 // A held J, K, ↑ or ↓ glides the chat until let go, or until the window loses the keys, whose keyup it would not hear.

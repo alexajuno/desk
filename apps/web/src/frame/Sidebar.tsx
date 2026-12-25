@@ -10,26 +10,20 @@
 // picked the bridge over a hollow in the page's edge and an accent line on it.
 import { observer } from "mobx-react-lite";
 import { useLocation } from "react-router";
-import { deskPath } from "../app/nav";
-import { issues } from "../store/issues";
-import { RailIcon } from "../ui/icons";
+import { appAt, isHere, railed } from "../app/define";
 import { RailApps } from "./Apps";
 import { NavCount, NavItem, Side, SideRail } from "../ui/Side";
 
 export const Sidebar = observer(function Sidebar() {
-  const here = deskPath(useLocation().pathname);
-  const under = (...paths: string[]) => paths.some((p) => here === p || here.startsWith(`${p}/`));
-  const lit = [under("/inbox"), under("/issues"), under("/chats", "/sessions"), under("/extensions")];
+  const { pathname } = useLocation(), pages = railed(appAt(pathname));
   return (
     <Side rail>
       <RailApps />
-      <SideRail at={lit.findIndex(Boolean)}>
-        <NavItem rail here={lit[0]} to="/inbox" title="Inbox  G then I" aria-label="Inbox" icon={<RailIcon which="inbox" />}>
-          {issues.unread.length > 0 && <NavCount>{issues.unread.length}</NavCount>}
-        </NavItem>
-        <NavItem rail here={lit[1]} to="/issues" title="Issues  G then E" aria-label="Issues" icon={<RailIcon which="issues" />} />
-        <NavItem rail here={lit[2]} to="/chats" title="Chats  G then C" aria-label="Chats" icon={<RailIcon which="chats" />} />
-        <NavItem rail here={lit[3]} to="/extensions" title="Extensions  G then X" aria-label="Extensions" icon={<RailIcon which="extensions" />} />
+      <SideRail at={pages.findIndex((p) => isHere(p, pathname))}>
+        {pages.map((p) => {
+          const count = p.count?.() ?? 0;
+          return <NavItem key={p.id} rail here={isHere(p, pathname)} to={p.to!} title={`${p.name}  ${p.keys}`} aria-label={p.name} icon={p.icon}>{count > 0 && <NavCount>{count}</NavCount>}</NavItem>;
+        })}
       </SideRail>
     </Side>
   );

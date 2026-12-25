@@ -2,8 +2,10 @@ import { LinkAs, setIcons } from "luic";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router/dom";
+import { define } from "./app/define";
 import { AppLink, setNavigate } from "./app/nav";
 import { router } from "./app/routes";
+import { desk } from "./desk/app";
 import { watchMesh } from "./frame/mesh";
 import { watchTheme } from "./frame/theme";
 import { startPush } from "./lib/push";
@@ -26,6 +28,7 @@ import "./styles/noel.css";
 import "./index.css";
 
 setIcons({ ...GLYPH, chevron: CHEVRON, left: LEFT, right: RIGHT, more: MORE_ICON, remove: CROSS, selectCaret: SELECT_CARET, tick: TICK, triangle: TRIANGLE });
+define(desk);
 watchTheme();
 watchMesh();
 installTooltips();

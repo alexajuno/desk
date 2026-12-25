@@ -24,7 +24,6 @@ import { CommandInput } from "luic";
 import { openSession } from "../sessions/Dock";
 import { pickSetting } from "../settings/choices";
 import { issues } from "../store/issues";
-import { ui } from "../store/ui";
 import { GLYPH, Ring, StateIcon } from "../ui/icons";
 import { closeMenu, MenuBox, MenuEmpty, MenuFoot, MenuFootButton, MenuHeading, MenuCap, MenuList, raiseMenus, MenuRow, overCreator } from "../ui/menu";
 import { media } from "../ui/media.stylex";
@@ -35,7 +34,7 @@ import { catalog, findChats } from "./chats";
 import { purchase } from "../keeper/ask";
 import { picks } from "./picks";
 import { escape, findSettings } from "./settings";
-import { appActions, matching, subjectActions, subjectNow, type Action, type Subject } from "./actions";
+import { appActions, createActions, matching, subjectActions, subjectNow, type Action, type Subject } from "./actions";
 
 type Kind = "chats" | "issues" | "settings";
 const KINDS: { kind: Kind; name: string }[] = [
@@ -381,7 +380,7 @@ const SearchView = observer(function SearchView() {
   // Linear's command menu: the subject's actions alone until something is typed; with none, New chat and New issue over
   // the chats.
   const acts = filtered ? [] : words ? [...purchase(words), ...matching([...subjectActions(subject), ...appActions()], words).slice(0, ACTIONS).map((m) => m.action)]
-    : subject ? subjectActions(subject) : appActions().slice(0, 2);
+    : subject ? subjectActions(subject) : createActions();
   const shown = subject && !words && !filtered ? [] : (groups ?? []).filter((g) => g.hits.length);
   const kinds: Section[] = shown.map((g) => ({
     key: g.kind, heading: KINDS.find((k) => k.kind === g.kind)!.name,

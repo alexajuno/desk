@@ -5,24 +5,21 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router";
 import { IconButton, PanelSearch } from "luic";
+import { type AppDef, appAt, type KeyGroup } from "../app/define";
 import { fold } from "../lib/desk";
 import { ui } from "../store/ui";
 import { sx } from "../ui/sx";
 import { color, shadow, space, type } from "../ui/tokens.stylex";
 
-const GROUPS: [string, [string, string][]][] = [
-  ["General", [["Search, or run a command", "/ or Ctrl K"], ["Create an issue", "C"], ["View keyboard shortcuts", "Ctrl /"], ["Close a panel or menu", "Esc"], ["Undo a delete", "Ctrl Z"]]],
+const groups = (app: AppDef): KeyGroup[] => [
+  ["General", [["Search, or run a command", "/ or Ctrl K"], app.creates, ["View keyboard shortcuts", "Ctrl /"], ["Close a panel or menu", "Esc"], ["Undo a delete", "Ctrl Z"]]],
   ["Search", [["Let the issue or chat go, for the app's commands", "Backspace"], ["Take the suggestion", "Tab"], ["Move in the suggestions", "↑ or ↓"], ["Turn key:value into a chip", "Space or Enter"], ["Edit the last chip", "Backspace"], ["Open the result", "Enter"], ["Close the suggestions, then the search", "Esc"]]],
-  ["Navigation", [["Go to inbox", "G then I"], ["Go to issues", "G then E"], ["Go to chats", "G then C"], ["Go to extensions", "G then X"], ["Open issue", "O then I"], ["Switch app", "O then A"], ["Switch to the last app", "Ctrl `"], ["Open parent issue", "Ctrl ⇧ ↑"], ["Open settings", "Ctrl ,"]]],
-  ["List", [["Move down", "J or ↓"], ["Move up", "K or ↑"], ["Open the issue", "Enter"], ["Collapse or expand the group", "T"], ["Collapse or expand all of them", "Alt Click"], ["Filter", "F"], ["Display options", "Shift V"], ["Switch between list and board", "Ctrl B"]]],
-  ["Selection", [["Select the issue", "X or Shift Click"], ["Select up or down", "Shift ↑ or Shift ↓"], ["Select all", "Ctrl A"], ["Change their status", "S"], ["Change their priority", "P"], ["Delete them", "Ctrl Delete"], ["Actions on them", "Right-click"], ["Clear the selection", "Esc"]]],
-  ["Issues", [["Next step: Plan, Approve", "Ctrl Enter"], ["Open chat", "I"], ["Open chat, in the Inbox", "Enter"], ["Change status", "S"], ["Change priority", "P"], ["Set due date", "Shift D"], ["Delete the issue", "Ctrl Delete"], ["Actions on a row", "Right-click"], ["Save the title", "Enter"], ["Save the description", "Ctrl Enter"]]],
+  ["Navigation", [...app.pages.filter((p) => p.to).map((p): [string, string] => [`Go to ${p.name.toLowerCase()}`, p.keys]), ...app.navigation, ["Switch app", "O then A"], ["Switch to the last app", "Ctrl `"], ["Open settings", "Ctrl ,"]]],
+  ...app.keys,
   ["Chat", [["Type in the chat", "I or Enter"], ["Scroll the chat, before you type", "Space or Shift Space"], ["A few lines down or up, before you type", "J K or ↓ ↑"], ["Half a screen down or up, before you type", "D or U"], ["To the chat’s end, or its start", "Ctrl End or Ctrl Home"], ["The same, as in vim", "Shift G or G then G"], ["Your previous or next message, before you type", "{ }"], ["Open a link from the chat, before you type", "F"], ["Open the diagram or image on screen", "V"], ["The previous or next one, opened", "← → or H L or K J"], ["Switch a new chat: Code or Chat", "Shift Tab"], ["Switch a begun chat: Manual or Auto", "Shift Tab"],["Attach a file", "Ctrl U"], ["Start or stop dictating", "Ctrl M"], ["A chat’s tabs: the chat, its changes; an issue’s also the issue", "1 2, 3"], ["The changes’ tab, or back to the chat", "Ctrl ⇧ G"], ["Go to the chat: the one in the middle, the issue’s, or the one you left, on its own tab", "Ctrl ⇧ L"], ["Stash what is typed, or bring it back", "Ctrl S"], ["Leave the composer, for desk's keys", "Esc"], ["Send, or queue while Claude works", "Enter"], ["Send now while Claude works, in the composer or out", "Ctrl Enter"], ["Edit the queued messages", "↑"], ["New line", "Shift Enter"], ["Stop Claude", "Ctrl C"]]],
-  ["Chats", [["Move down or up", "J K or ↓ ↑"], ["Open the chat", "Enter or I"], ["Change status", "S"], ["Change priority", "P"], ["Set due date", "Shift D"], ["Pin or unpin the chat", "Shift P"], ["Rename the chat", "R"], ["Delete the chat", "Delete or Backspace"]]],
-  ["Inbox", [["Mark as read or unread", "U"], ["Mark all as read", "Alt U"], ["Delete the notification", "Backspace"], ["Delete all read", "Shift Backspace"]]],
   ["Sessions", [["New session, from any page", "Ctrl ⇧ O"], ["Open the sessions that need you", "G then S"], ["Move in them", "J K or ↓ ↑"], ["Open the chat", "Enter or 1-9"]]],
-  ["New issue panel", [["From the title to the description", "Enter"], ["Create the issue", "Ctrl Enter"], ["Close, keeping a draft", "Esc"]]],
   ["Menus", [["Filter", "Type"], ["Move", "↑ or ↓"], ["Pick", "Enter or 1-9"], ["Close", "Esc"]]],
 ];
 
@@ -38,7 +35,8 @@ export const KeysPanel = observer(function KeysPanel() {
     if (open) { setText(""); box.current?.focus(); }
   }, [open]);
   const words = fold(text).split(/\s+/).filter(Boolean);
-  const shown = GROUPS.map(([group, rows]) => [group, rows.filter(([label, keys]) => words.every((w) => fold(`${group} ${label}${keys}`).includes(w)))] as const);
+  const { pathname } = useLocation();
+  const shown = groups(appAt(pathname)).map(([group, rows]) => [group, rows.filter(([label, keys]) => words.every((w) => fold(`${group} ${label}${keys}`).includes(w)))] as const);
   return (
     <aside id="keys" aria-label="Keyboard shortcuts" hidden={!open} {...stylex.props(s.panel, !open && s.gone)}>
       <header {...stylex.props(s.head)}><h1 {...stylex.props(s.title)}>Keyboard Shortcuts</h1>

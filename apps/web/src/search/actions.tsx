@@ -2,30 +2,26 @@
 // of the app", the user, 17 Nov). On an issue, or with a row in focus, its own actions come first, under its chip;
 // the app's come after. Each shows its key, so the box teaches the keys it stands in for.
 import type { ReactNode } from "react";
+import { type Action, appAt } from "../app/define";
 import { go } from "../app/nav";
 import { fold } from "../lib/desk";
 import { copyId, copyUrl, remove, setField } from "../issues/actions";
 import { addLinkMenu, fieldMenu, parentPicker } from "../issues/menus";
 import { labelMenu } from "../issues/labels";
 import { chatActions } from "../lists/ChatsPage";
-import { newSession, openSession } from "../sessions/Dock";
+import { openSession } from "../sessions/Dock";
 import { apps } from "../store/apps";
 import { extensions, runCommand } from "../store/extensions";
 import { frame } from "../store/frame";
 import { issues } from "../store/issues";
 import { ui } from "../store/ui";
 import { datePicker } from "../ui/datepicker";
-import { openSearch } from "./SearchBox";
-import { CHATS_ICON, EXTENSIONS_ICON, fieldIcon, GLYPH, INBOX_ICON, ISSUES_ICON } from "../ui/icons";
+import { EXTENSIONS_ICON, fieldIcon, GLYPH } from "../ui/icons";
 import { openApps } from "../frame/Apps";
-import { openIssue } from "../frame/open";
-import { openSessions } from "../frame/sessionList";
 import { scoreWords } from "./fuzzy";
 import { picks } from "./picks";
-import { keeper } from "../keeper/store";
 
-// `also`: the other words it answers to, as Linear's and Raycast's do ("create" finds New issue).
-export interface Action { id: string; icon: ReactNode; label: string; also?: string; hint?: string; says?: string; group?: string; short?: string; run: () => unknown }
+export type { Action };
 export type Subject = { kind: "issue"; slug: string; title: string } | { kind: "chat"; session: string; title: string };
 
 // What the box acts on as it opens, as Linear's: the issue row in focus, else the open issue, else the chat open on
@@ -89,27 +85,29 @@ function chatSubjectActions(session: string): Action[] {
 export const subjectActions = (s: Subject | null): Action[] =>
   !s ? [] : s.kind === "issue" ? issueActions(s.slug) : chatSubjectActions(s.session);
 
-// The app's own, each with the key it stands in for (frame/Frame.tsx's keydown), then the commands the running
-// extensions contribute, as VS Code's palette lists them, "Seat: Switch Profile" (store/extensions.ts).
+const goTo = (short: string) => ({ group: "Go to", short });
+
+export const createActions = (): Action[] => appAt().create();
+
+const pageActions = (): Action[] => appAt().pages.map((p) => ({ id: `go-${p.id}`, icon: p.icon, label: p.label ?? `Go to ${p.name.toLowerCase()}`, also: p.also, hint: p.keys, ...goTo(p.name), run: p.run ?? (() => go(p.to!)) }));
+
+function switchActions(): Action[] {
+  const names = apps.list.get().map((app) => app.name);
+  return names.length < 2 ? [] : [
+    { id: "switch-app", icon: GLYPH.home, label: "Switch app…", also: names.join(" "), hint: "O then A", ...goTo("Switch app…"), run: openApps },
+    { id: "last-app", icon: GLYPH.home, label: "Switch to the last app", also: names.join(" "), hint: "Ctrl `", ...goTo("Last app"), run: apps.last },
+  ];
+}
+
 export function appActions(): Action[] {
-  const goTo = (short: string) => ({ group: "Go to", short }), names = apps.list.get().map((app) => app.name);
   return [
-    { id: "new-chat", icon: GLYPH.chat, label: "New chat", also: "create add start session", hint: "Ctrl ⇧ O", group: "Create", run: () => newSession() },
-    { id: "new-issue", icon: GLYPH.pencil, label: "New issue", also: "create add file task ticket todo remind reminder", hint: "C", group: "Create", run: () => ui.openCreator() },
-    { id: "go-inbox", icon: INBOX_ICON, label: "Go to inbox", hint: "G then I", ...goTo("Inbox"), run: () => go("/inbox") },
-    { id: "go-issues", icon: ISSUES_ICON, label: "Go to issues", hint: "G then E", ...goTo("Issues"), run: () => go("/issues") },
-    { id: "go-chats", icon: CHATS_ICON, label: "Go to chats", hint: "G then C", ...goTo("Chats"), run: () => go("/chats") },
-    { id: "go-sessions", icon: CHATS_ICON, label: "Open sessions", also: "working replied waiting attention", hint: "G then S", ...goTo("Sessions"), run: () => openSessions(document.querySelector<HTMLElement>(".sessions-open")) },
-    { id: "go-extensions", icon: EXTENSIONS_ICON, label: "Go to extensions", also: "pool seat", hint: "G then X", ...goTo("Extensions"), run: () => go("/extensions") },
-    ...(names.length > 1 ? [
-      { id: "switch-app", icon: GLYPH.home, label: "Switch app…", also: names.join(" "), hint: "O then A", ...goTo("Switch app…"), run: openApps },
-      { id: "last-app", icon: GLYPH.home, label: "Switch to the last app", also: names.join(" "), hint: "Ctrl `", ...goTo("Last app"), run: apps.last },
-    ] : []),
-    { id: "open-issue", icon: GLYPH.circle, label: "Open issue…", also: "find jump", hint: "O then I", ...goTo("Open issue…"), run: openIssue },
+    ...createActions(),
+    ...pageActions(),
+    ...switchActions(),
+    ...appAt().commands(),
     { id: "settings", icon: GLYPH.sliders, label: "Open settings", also: "preferences config", hint: "Ctrl ,", ...goTo("Settings"), run: () => go("/settings") },
     { id: "go-design", icon: GLYPH.sliders, label: "Go to design", also: "tokens components icons colours design system", ...goTo("Design"), run: () => go("/design") },
     { id: "keys", icon: GLYPH.keys, label: "Keyboard shortcuts", also: "keys hotkeys keybindings help", hint: "Ctrl /", ...goTo("Keyboard shortcuts"), run: () => ui.setKeys(true) },
-    ...(keeper.on ? [{ id: "keeper-tell", icon: GLYPH.chat, label: "Tell keeper…", also: "life log hours cash paid buy spend wish", group: "Keeper", run: () => newSession("@keeper ") }] : []),
     ...extensions.commands.map((c) => {
       const [, group, short] = /^(.*?): (.*)$/.exec(c.title) ?? [null, "Extensions", c.title];
       return { id: `command:${c.command}`, icon: EXTENSIONS_ICON, label: c.title, group, short, run: () => runCommand(c.command) };
