@@ -207,6 +207,20 @@ test("a whole channel brings its messages and the replies under them, saying wha
   assert.equal(threads.kindOf((await notices.forChats())[0]), "the Slack channel #team");
 });
 
+test("a message Slack gives no name for still arrives, under what is known of it", async () => {
+  await following(linkTo("C0TEAM"));
+  fake.failing.add("users.info");
+  fake.say("C0TEAM", "UGONE", "from a deleted account");
+  await until(async () => (await texts()).length === 1);
+  assert.equal((await notices.forChats())[0].who, "UGONE");
+});
+
+test("the user's own message is kept as theirs", async () => {
+  await following(linkTo("C0TEAM"));
+  fake.say("C0TEAM", "UME", "mine");
+  await until(async () => (await notices.forChats()).some((n) => n.mine));
+});
+
 test("the socket is open only while something is followed", async () => {
   await settle();
   assert.equal(fake.sockets.size, 0);

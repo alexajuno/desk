@@ -71,10 +71,6 @@ interface Pair {
   cookie: string;
 }
 
-interface Login extends Pair {
-  me: string;
-}
-
 interface Ended {
   at: number;
   told: string | null;
@@ -137,7 +133,8 @@ export function rawOf(m: Message): string {
 export class Slack implements ThreadProvider {
   readonly #door: Door;
   readonly #timing: Timing;
-  #login: Login | null = null;
+  #login: Pair | null = null;
+  #me = "";
   #refused: Pair | null = null;
   #names = new Map<string, string>();
   #roots = new Map<string, string>();
@@ -290,7 +287,8 @@ export class Slack implements ThreadProvider {
     const token = await this.#print("tokenCommand"), cookie = `d=${(await this.#print("cookieCommand")).replace(/^d=/, "")}`;
     if (this.#refused?.token === token && this.#refused.cookie === cookie) throw new SignedOut("the login has ended");
     const answer = await this.#ask({ token, cookie }, "auth.test", {});
-    this.#login = { token, cookie, me: String(answer.user_id) };
+    this.#me = String(answer.user_id);
+    this.#login = { token, cookie };
   }
 
   async #ask(pair: Pair, method: string, params: Record<string, string>): Promise<Answer> {
@@ -330,10 +328,20 @@ export class Slack implements ThreadProvider {
     }
   }
 
+  async #asked(method: string, params: Record<string, string>): Promise<Answer | null> {
+    try {
+      return await this.#call(method, params);
+    } catch (error) {
+      if (error instanceof SlackError) return null;
+      throw error;
+    }
+  }
+
   async #placeOf(channel: string): Promise<string> {
     const places = this.#door.state.get<Record<string, string>>("places", {})!;
     if (places[channel] && this.#placed.has(channel)) return places[channel];
-    const c = (await this.#call("conversations.info", { channel })).channel;
+    const c = (await this.#asked("conversations.info", { channel }))?.channel;
+    if (!c) return places[channel] ?? "a conversation";
     this.#placed.add(channel);
     let place = `#${c.name}`;
     if (c.is_im) place = `DM with ${await this.#nameOf(c.user)}`;
@@ -345,7 +353,7 @@ export class Slack implements ThreadProvider {
   async #nameOf(user: string): Promise<string> {
     const known = this.#names.get(user);
     if (known) return known;
-    const u = (await this.#call("users.info", { user })).user;
+    const u = (await this.#asked("users.info", { user }))?.user;
     const name = String(u?.profile?.display_name || u?.real_name || u?.name || user);
     this.#names.set(user, name);
     return name;
@@ -360,7 +368,7 @@ export class Slack implements ThreadProvider {
 
   async #plain(text: string): Promise<string> {
     const ids = [...new Set([...text.matchAll(/<@([UW][A-Z0-9]+)(?:\|[^>]*)?>/g)].map((m) => m[1]))];
-    const named = new Map(await Promise.all(ids.map(async (id) => [id, await this.#nameOf(id).catch(() => id)] as const)));
+    const named = new Map(await Promise.all(ids.map(async (id) => [id, await this.#nameOf(id)] as const)));
     return text
       .replace(/<@([UW][A-Z0-9]+)(?:\|[^>]*)?>/g, (_, id: string) => `@${named.get(id)}`)
       .replace(/<#[CG][A-Z0-9]+\|([^>]*)>/g, "#$1")
@@ -378,13 +386,13 @@ export class Slack implements ThreadProvider {
 
   async #asSaid(m: Message): Promise<Said> {
     const who = await this.#whoOf(m);
-    return { who: m.user === this.#login?.me ? `${who} (the user)` : who, at: Number(m.ts), text: await this.#textOf(m) };
+    return { who: m.user === this.#me ? `${who} (the user)` : who, at: Number(m.ts), text: await this.#textOf(m) };
   }
 
   async #rootOf(channel: string, ts: string): Promise<string> {
     const key = `${channel}:${ts}`, known = this.#roots.get(key);
     if (known !== undefined) return known;
-    const root = (await this.#call("conversations.replies", { channel, ts, limit: "1" })).messages?.[0] as Message | undefined;
+    const root = (await this.#asked("conversations.replies", { channel, ts, limit: "1" }))?.messages?.[0] as Message | undefined;
     const said = root ? clip((await this.#plain(rawOf(root))).split("\n").find((line) => line.trim())?.trim() ?? "", EXCERPT) : "";
     this.#roots.set(key, said);
     return said;
@@ -429,7 +437,7 @@ export class Slack implements ThreadProvider {
       id: `slack:${m.channel}:${m.ts}`, thread: id, place: await this.#placeOf(m.channel), who: await this.#whoOf(m),
       text: inChannel ? `${text}\n(a reply under “${inChannel}”)` : text,
       link: `${this.#site()}/archives/${m.channel}/p${m.ts.replace(".", "")}${reply ? `?thread_ts=${reply}&cid=${m.channel}` : ""}`,
-      at: Number(m.ts), mine: m.user === this.#login?.me,
+      at: Number(m.ts), mine: m.user === this.#me,
     });
   }
 
