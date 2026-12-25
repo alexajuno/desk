@@ -331,10 +331,11 @@ const SearchView = observer(function SearchView() {
     setScopes((now) => now.filter((_, j) => j !== i));
     retype(query);
   }
-  function enter() {
-    if (!about || !subjectActions(about).length) return;
-    left.current = { query, at: focused?.key ?? null };
-    setTarget(about);
+  function enter(h = focused) {
+    const of = subjectOf(h);
+    if (target || !of || !subjectActions(of).length) return;
+    left.current = { query, at: h!.key };
+    setTarget(of);
     retype("");
   }
   function back() {
@@ -410,7 +411,7 @@ const SearchView = observer(function SearchView() {
 
   const row = (h: Hit) => (
     <MenuRow key={h.key} on={h === focused} data-on={h === focused || undefined}
-      onMouseMove={() => { if (h !== focused) setAt(h.key); }} onMouseDown={(e) => { if (e.button === 0) pick(h); }}>
+      onMouseMove={() => { if (h !== focused) setAt(h.key); }} onClick={() => pick(h)} onContextMenu={(e) => { e.preventDefault(); enter(h); }}>
       <span {...stylex.props(st.ic, (h.kind === "action" || (h.kind === "chat" && !h.issue && !h.row)) && h !== focused && st.actionIc)}>{icon(h)}</span>
       {h.act ? <span {...stylex.props(st.title)}>{h.title}</span> : <span {...stylex.props(st.title, h.row?.unread && st.unread)} dangerouslySetInnerHTML={{ __html: h.title }} />}
       {h.snippet && <span {...stylex.props(st.match)} dangerouslySetInnerHTML={{ __html: h.snippet }} />}
@@ -439,7 +440,7 @@ const SearchView = observer(function SearchView() {
             onCompositionStart={() => { state.current.composing = true; }}
             onCompositionEnd={() => { state.current.composing = false; }} />
           {offer && (
-            <MenuFootButton keys="Tab" title={`Show only ${offer.scope.name}`} onClick={narrow}>
+            <MenuFootButton keys={touch ? "" : "Tab"} title={`Show only ${offer.scope.name}`} onClick={narrow}>
               <span {...stylex.props(st.offer)}>{scopeIcon(offer.scope)}{offer.scope.name}<span {...stylex.props(st.all)}>{many(offer.count)}</span></span>
             </MenuFootButton>
           )}
@@ -449,7 +450,7 @@ const SearchView = observer(function SearchView() {
       <MenuFoot xstyle={st.foot}>
         <MenuFootButton onClick={() => { if (focused) pick(focused); }}>{focused?.act ? "Run" : "Open"}</MenuFootButton>
         {ends && <MenuFootButton keys="Ctrl ↵" onClick={end}>{ends}</MenuFootButton>}
-        {about && <MenuFootButton keys="→" onClick={enter}>Actions</MenuFootButton>}
+        {about && <MenuFootButton keys="→" onClick={() => enter()}>Actions</MenuFootButton>}
         {target && <MenuFootButton keys="Esc" onClick={back}>Back</MenuFootButton>}
         <span {...stylex.props(st.gap)} />
         {!commands && !scoped && !target && <MenuFootButton onClick={() => retype(`>${query}`)} keys=">">Commands</MenuFootButton>}
@@ -458,6 +459,7 @@ const SearchView = observer(function SearchView() {
   );
 });
 
+const touch = matchMedia("(pointer: coarse)").matches;
 const isHere = (h: Hit) => deskPath() === `/sessions/${h.session}` || deskPath() === `/issue/${h.issue?.slug}`;
 
 const About = observer(function About({ of }: { of: Subject }) {
@@ -566,6 +568,6 @@ const st = stylex.create({
   },
   keys: { display: "flex", alignItems: "center", gap: 3, marginLeft: "auto", paddingLeft: space["--space-12"] },
   then: { paddingBlock: 0, paddingInline: 3, fontSize: type["--font-size-xs"], color: color["--text-tip-key"] },
-  foot: { gap: space["--space-2"] },
+  foot: { display: { default: "flex", [media.touch]: "none" }, gap: space["--space-2"] },
   gap: { flex: 1 },
 });
