@@ -65,22 +65,35 @@ curl -s -u "$a" -G "$j/search/jql" --data-urlencode 'jql=assignee = currentUser(
 
 Read only: post, comment and change nothing while you check.
 
-## 3b. A browser, when they test or look things up on websites
+## 3b. Their own Chrome, when they test or look things up on websites
 
-Offer it to a tester, and to anyone whose work is on web pages. It is a Chrome window of its own beside their browser, so their tabs stay theirs. They sign in there once, and it remembers them.
+Offer it to a tester, and to anyone whose work is on web pages. You then work in tabs of your own in the Chrome they already use, signed in where they are signed in, and they can watch. Say that before they agree, and that closing your tabs or the extension's button ends it.
+
+1. Open the extension's page in their Chrome, and ask them to press Add to Chrome:
 
 ```bash
-command -v google-chrome-stable playwright-cli || npm install -g @playwright/cli
-setsid google-chrome-stable --remote-debugging-port=9377 --user-data-dir="$HOME/.local/share/desk-browser" --no-first-run about:blank >/dev/null 2>&1 &
-sleep 3; playwright-cli -s=mine attach --cdp=http://127.0.0.1:9377
+x=https://chromewebstore.google.com/detail/mmlmfjhmonkocbjadbfplnigmagldckm
+if grep -qi microsoft /proc/sys/kernel/osrelease; then powershell.exe -NoProfile -Command "Start-Process '$x'"; else xdg-open "$x"; fi
+command -v playwright-cli || npm install -g @playwright/cli
 ```
 
-Start Chrome yourself and attach to it, as here, never with `playwright-cli open`: Google refuses to sign anyone in inside a browser that Playwright started.
+2. When they say it is added, connect. Tell them first that Chrome will ask, and to press Allow:
 
-- No Chrome here: only they can install it, as it takes their password. Give them this to run in their terminal, and go on after: `curl -fsSLO https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb && sudo apt install -y ./google-chrome-stable_current_amd64.deb`
-- Ask whether they see the window. When there is none, this machine has no display for it: add `--headless=new`, and show them pictures. Nobody can sign in with Google then.
-- Open the site they work on with `playwright-cli -s=mine goto <address>`, and let them sign in by themselves. Never type a password for them.
-- When you are done, `playwright-cli -s=mine detach`, which leaves the window open.
+```bash
+if grep -qi microsoft /proc/sys/kernel/osrelease; then
+  export NODE_OPTIONS=--dns-result-order=ipv4first
+  for c in "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe" "/mnt/c/Program Files (x86)/Google/Chrome/Application/chrome.exe" /mnt/c/Users/*/AppData/Local/Google/Chrome/Application/chrome.exe; do
+    [ -x "$c" ] && export PLAYWRIGHT_MCP_EXECUTABLE_PATH="$c" && break
+  done
+fi
+playwright-cli -s=mine attach --extension=chrome
+```
+
+3. Open the site they work on, `playwright-cli -s=mine goto <address>`, and ask whether they see it. `playwright-cli -s=mine detach` when you are done.
+
+The first command waits for their Allow, so give it a few minutes. When Chrome opens with another profile than the one with the extension, ask them to open the right one first and run it again. When Chrome says the page cannot connect, Ubuntu's address does not reach Windows: say so, and leave the browser for later.
+
+In their Chrome you act as them. Stay on the sites the work is about, never open their mail or messages unless they ask, never type a password for them, and before you send, post, buy or delete anything, show it and wait for a yes.
 
 ## 4. Start the first piece of work
 
