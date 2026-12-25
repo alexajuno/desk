@@ -67,15 +67,20 @@ Read only: post, comment and change nothing while you check.
 
 ## 3b. A browser, when they test or look things up on websites
 
-Offer it to a tester, and to anyone whose work is on web pages. It is a window of its own beside their browser, so their tabs stay theirs, and they sign in there once.
+Offer it to a tester, and to anyone whose work is on web pages. It is a Chrome window of its own beside their browser, so their tabs stay theirs. They sign in there once, and it remembers them.
 
 ```bash
-npm install -g @playwright/cli
-playwright-cli install-browser chrome 2>&1 | tail -3
-playwright-cli -s=mine --headed --profile="$HOME/.local/share/desk-browser" open https://example.com
+command -v google-chrome-stable playwright-cli || npm install -g @playwright/cli
+setsid google-chrome-stable --remote-debugging-port=9377 --user-data-dir="$HOME/.local/share/desk-browser" --no-first-run about:blank >/dev/null 2>&1 &
+sleep 3; playwright-cli -s=mine attach --cdp=http://127.0.0.1:9377
 ```
 
-When it names missing libraries, or `sudo` asks for a password, only they can go on: give them `sudo npx -y playwright install --with-deps chrome` to run in their terminal, and try again after. When a window opened, ask whether they see it. Nothing shown means this machine has no display for it: use it without `--headed`, and show them pictures.
+Start Chrome yourself and attach to it, as here, never with `playwright-cli open`: Google refuses to sign anyone in inside a browser that Playwright started.
+
+- No Chrome here: only they can install it, as it takes their password. Give them this to run in their terminal, and go on after: `curl -fsSLO https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb && sudo apt install -y ./google-chrome-stable_current_amd64.deb`
+- Ask whether they see the window. When there is none, this machine has no display for it: add `--headless=new`, and show them pictures. Nobody can sign in with Google then.
+- Open the site they work on with `playwright-cli -s=mine goto <address>`, and let them sign in by themselves. Never type a password for them.
+- When you are done, `playwright-cli -s=mine detach`, which leaves the window open.
 
 ## 4. Start the first piece of work
 
