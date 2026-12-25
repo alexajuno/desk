@@ -14,6 +14,7 @@ export function activate(context: desk.ExtensionContext) {
     test: () => context.extensionMode === desk.ExtensionMode.Test,
     search: (jql) => desk.jira.search(jql),
     followed: async () => (await desk.threads.followed("jira")).map((t) => t.id),
+    catchUp: (threads) => desk.jira.catchUp(threads),
     busy: (thread) => desk.chats.busy(thread),
     start: (start) => desk.chats.start(start),
     state: context.globalState,

@@ -8,6 +8,7 @@ export type Desk = {
   test(): boolean;
   search(jql: string): Promise<Ticket[]>;
   followed(): Promise<string[]>;
+  catchUp(threads: string[]): Promise<unknown>;
   busy(thread: string): boolean;
   start(start: { message: string; title: string; threads: string[] }): Promise<unknown>;
   state: { get<T>(key: string, fallback?: T): T | undefined; update(key: string, value: unknown): Promise<void> };
@@ -80,13 +81,20 @@ export class Tickets {
     const desk = this.#desk;
     if (desk.test() && !local(desk.site())) return EVERY;
     const search = desk.setting("search").trim() || SEARCH;
-    const found = await desk.search(search);
+    await this.#take(search, await desk.search(search));
+    const followed = await desk.followed();
+    if (followed.length) await desk.catchUp(followed);
     this.#failures = 0;
     desk.warn(null);
+    return EVERY;
+  }
+
+  async #take(search: string, found: Ticket[]) {
+    const desk = this.#desk;
     const keys = found.map((t) => t.key), kept = desk.state.get<Seen | null>("seen");
     if (kept?.search !== search) {
       await desk.state.update("seen", { search, keys });
-      return EVERY;
+      return;
     }
     const seen = new Set(kept.keys.filter((k) => keys.includes(k)));
     const followed = new Set(await desk.followed());
@@ -113,7 +121,6 @@ export class Tickets {
     }
     if (!failed) this.#startFailed = false;
     await desk.state.update("seen", { search, keys: [...seen] });
-    return EVERY;
   }
 
   #failed(error: unknown): number {

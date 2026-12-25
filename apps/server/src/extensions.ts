@@ -551,7 +551,7 @@ export function api(owner: string) {
       },
       quietUntil: (until: number | null) => push.quietUntil(until),
     },
-    jira: { search: jira.search },
+    jira: { search: jira.search, catchUp: jira.catchUp },
     threads: {
       registerThreadProvider: (source: Notice["source"], provider: threadkinds.ThreadProvider) => new Disposable(threadkinds.register(source, provider)),
       followed: (source: Notice["source"]) => threads.followed(source),

@@ -227,11 +227,20 @@ export const followWith = (fn: typeof followed) => { followed = fn; };
 type Updated = { key: string; fields: { updated: string } };
 const missing = new Set<string>();
 async function updatedOf(keys: string[]): Promise<Updated[]> {
-  const ask = async (list: string[]) => ((await call("search/jql", { jql: `key in (${list.join(",")})`, fields: "updated", maxResults: String(list.length) })).issues ?? []) as Updated[];
+  const ask = async (list: string[]) => {
+    const out: Updated[] = [];
+    let page: string | undefined;
+    do {
+      const r = await call("search/jql", { jql: `key in (${list.join(",")})`, fields: "updated", maxResults: "100", ...(page && { nextPageToken: page }) });
+      out.push(...((r.issues ?? []) as Updated[]));
+      page = r.isLast === false ? r.nextPageToken : undefined;
+    } while (page);
+    return out;
+  };
   try {
     return await ask(keys);
   } catch (e) {
-    if (!/answered 400/.test((e as Error).message) || keys.length === 1) throw e;
+    if (!/answered 400/.test((e as Error).message)) throw e;
   }
   const out: Updated[] = [];
   for (const k of keys) {
@@ -247,8 +256,8 @@ async function updatedOf(keys: string[]): Promise<Updated[]> {
 
 // The followed tickets that moved since desk last looked, each change written as a notice. Returns the ones
 // written. A ticket desk cannot read (a key that does not exist, a project the token lacks) is logged once and left.
-async function catchUp(): Promise<notices.Notice[]> {
-  const keys = (await followed()).map((t) => t.slice("jira:".length)).filter((k) => KEY.test(k));
+export async function catchUp(threads: string[]): Promise<notices.Notice[]> {
+  const keys = threads.map((t) => t.slice("jira:".length)).filter((k) => KEY.test(k));
   if (!keys.length) return [];
   const started = now();
   const written: notices.Notice[] = [];
@@ -262,7 +271,7 @@ async function catchUp(): Promise<notices.Notice[]> {
 
 export async function start(): Promise<void> {
   try {
-    const written = await catchUp();
+    const written = await catchUp(await followed());
     if (written.length) console.log(`jira: ${written.length} new`);
   } catch (e) {
     console.error(`jira: ${(e as Error).message}`);
