@@ -5,15 +5,17 @@ description: Connects a new desk to the tools its user works in, Jira, Confluenc
 
 # Setting desk up
 
-desk is an interface over Claude Code. There are two ways to connect a tool, and the first command says which one this desk uses:
+desk is an interface over Claude Code. What is right for a tool depends on whose Claude account this desk is signed in to:
 
 ```bash
-claude auth status
+claude auth status | jq '{loggedIn, authMethod, email, subscriptionType}'
 jq '.disableClaudeAiConnectors // false' ~/.claude/settings.json
 ```
 
-- `false`: the Claude account is the user's own. Connect tools as its connectors (2a).
-- `true`: colleagues share the Claude account, and a connector belongs to the account, so everyone on it could read what one person connects. Never turn the setting back on and never send the user to claude.ai's connectors. Connect Jira with their own token (2b), and tell them any other tool is not available here yet.
+- **Shared with colleagues**: a connector belongs to the account, so everyone on it could read what one person connects. Never send the user to claude.ai's connectors. Connect Jira with their own token (2b), and tell them any other tool is not available here yet. When the setting says `true`, the account is shared: never turn it back on.
+- **Theirs alone**: connect tools as the account's connectors (2a).
+
+When the setting says `false`, ask, naming the email: is this Claude account only yours, or do colleagues use it too? Take a company's account, or any doubt, as shared.
 
 ## 1. Greet them
 
@@ -62,6 +64,18 @@ curl -s -u "$a" -G "$j/search/jql" --data-urlencode 'jql=assignee = currentUser(
 `200` and their name: Jira is connected. Show them two or three of the tickets, and when none came, ask which project they work in. `401`: the email and the token do not go together, most often a token copied short or another email; ask for both again. Go by the first call only: Jira answers the search with `200` and no tickets for a wrong token too.
 
 Read only: post, comment and change nothing while you check.
+
+## 3b. A browser, when they test or look things up on websites
+
+Offer it to a tester, and to anyone whose work is on web pages. It is a window of its own beside their browser, so their tabs stay theirs, and they sign in there once.
+
+```bash
+npm install -g @playwright/cli
+playwright-cli install-browser chrome 2>&1 | tail -3
+playwright-cli -s=mine --headed --profile="$HOME/.local/share/desk-browser" open https://example.com
+```
+
+When it names missing libraries, or `sudo` asks for a password, only they can go on: give them `sudo npx -y playwright install --with-deps chrome` to run in their terminal, and try again after. When a window opened, ask whether they see it. Nothing shown means this machine has no display for it: use it without `--headed`, and show them pictures.
 
 ## 4. Start the first piece of work
 
