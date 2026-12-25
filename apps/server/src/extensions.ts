@@ -19,6 +19,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import * as apps from "./apps.ts";
 import * as chatclients from "./chatclients.ts";
 import * as claudemcp from "./claudemcp.ts";
 import * as customeditors from "./customeditors.ts";
@@ -316,6 +317,7 @@ export function drawn() {
   return {
     bar: items.map((i) => i.drawn()),
     pages: [...pages].map(([id, p]) => ({ id, title: p.title })),
+    apps: apps.list(),
     commands: [...all.values()].filter((e) => e.running).flatMap((e) => (e.manifest.contributes?.commands ?? [])
       .filter((c) => commands.has(c.command))
       .map((c) => ({ command: c.command, title: `${c.category ?? e.manifest.displayName ?? e.name}: ${c.title}` }))),
@@ -513,6 +515,14 @@ export function api(owner: string) {
           barChanged();
         });
       },
+      registerApp(id: string, app: apps.App) {
+        const drop = apps.register(owner, id, { title: all.get(owner)?.manifest.displayName ?? owner, ...app });
+        barChanged();
+        return new Disposable(() => {
+          drop();
+          barChanged();
+        });
+      },
       async setInboxItem(id: string, item: inboxItems.InboxItem | null) {
         const page = pages.get(id);
         if (page?.owner !== owner) throw new Error(`${owner} has no page ${id} for its Inbox item to open`);
@@ -638,6 +648,7 @@ async function deactivate(e: Extension) {
   for (const [id, c] of commands) if (c.owner === e.name) commands.delete(id);
   for (const l of configListeners) if (l.owner === e.name) configListeners.delete(l);
   for (const [id, p] of pages) if (p.owner === e.name) pages.delete(id);
+  apps.drop(e.name);
   customeditors.drop(e.name);
   await inboxItems.drop(e.name);
   for (const [id, p] of mcp) if (p.owner === e.name) {

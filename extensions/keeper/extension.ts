@@ -3,6 +3,7 @@ import * as desk from "desk";
 const EVERY = 60_000;
 const HERE = "http://127.0.0.1:8768";
 const ASKED = ["GET decision", "POST answer"];
+const LOOKING = "A test desk reads your real numbers and changes none. Set keeper.url to a copy's address to try a change.";
 
 interface Week { left: number | null; allowance: number; until: string | null; food: number; free: number | null }
 type Said = "accept" | "refuse" | null;
@@ -35,7 +36,7 @@ export async function activate(context: desk.ExtensionContext) {
 
   async function answer({ method, path, query, body }: desk.PageRequest): Promise<desk.PageAnswer> {
     if (!ASKED.includes(`${method} ${path}`)) return { status: 404, body: { detail: "desk asks keeper only for its decision. The rest is in keeper's own app." } };
-    if (method !== "GET" && readOnly()) return { status: 403, body: { detail: "A test desk reads your real numbers and changes none. Set keeper.url to a copy's address to try a change." } };
+    if (method !== "GET" && readOnly()) return { status: 403, body: { detail: LOOKING } };
     let res: Response;
     try {
       res = await ask(path, query, method === "GET" ? {} : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
@@ -71,9 +72,16 @@ export async function activate(context: desk.ExtensionContext) {
   }
 
   let door: desk.Disposable | null = null;
+  const refuse = (method: string, path: string) => {
+    if (!readOnly()) return null;
+    const { pathname, searchParams } = new URL(path, HERE);
+    const reads = method === "GET" && !pathname.startsWith("/api/keeper/agent") && (pathname !== "/api/keeper/decision" || Boolean(searchParams.get("at")));
+    return reads ? null : LOOKING;
+  };
   const letIn = () => {
     door?.dispose();
-    door = readOnly() ? null : desk.chats.registerChatClient("keeper", url());
+    const app = desk.window.registerApp("keeper", { url: url(), refuse });
+    door = readOnly() ? app : desk.Disposable.from(app, desk.chats.registerChatClient("keeper", url()));
   };
   letIn();
   context.subscriptions.push({ dispose: () => door?.dispose() });

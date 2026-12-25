@@ -8,6 +8,7 @@ import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import * as agents from "./agents.ts";
 import * as api from "./api.ts";
+import * as apps from "./apps.ts";
 import * as chatclients from "./chatclients.ts";
 import * as chats from "./chats.ts";
 import * as customeditors from "./customeditors.ts";
@@ -300,7 +301,7 @@ export async function create(): Promise<FastifyInstance> {
 
   // desk's pages are the app's: each address answers with it, and the app asks /api/page/... for the data. A team's or
   // a project's old address, from a link in an issue, is the app's too, which lists the issues of its label (routes.tsx).
-  for (const path of ["/issues", "/agent/:name", "/teams", "/team/:slug", "/team/:slug/*", "/projects", "/project/:slug", "/project/:slug/*", "/inbox", "/chats", "/search", "/issue/:slug", "/sessions/:id", "/settings", "/settings/:section", "/extensions", "/extensions/:id", "/design", "/todos", "/keeper", "/keeper/*", "/life", "/life/*"])
+  for (const path of ["/issues", "/agent/:name", "/teams", "/team/:slug", "/team/:slug/*", "/projects", "/project/:slug", "/project/:slug/*", "/inbox", "/chats", "/search", "/issue/:slug", "/sessions/:id", "/settings", "/settings/:section", "/extensions", "/extensions/:id", "/design", "/todos"])
     app.get(path, async (_req, reply) => web.index(reply));
   app.get("/", async (_req, reply) => reply.redirect("/inbox", 307)); // desk opens on the Inbox
   // The Backlog listed every open issue, and became All issues on 17 Oct; /park was its name before that. The Issues
@@ -315,6 +316,7 @@ export async function create(): Promise<FastifyInstance> {
   // The Agent tab became Sessions on 15 Oct, and Sessions left the sidebar on 17 Oct: the sidebar lists what runs, and
   // the corner's clock finds the rest.
   for (const path of ["/sessions", "/agent"]) app.get(path, async (_req, reply) => reply.redirect("/inbox", 301));
+  for (const path of ["/life", "/life/*"]) app.get(path, async (_req, reply) => reply.redirect("/keeper/", 301));
   // The app lived at /app beside the old pages while they were ported (16 Oct); its addresses are desk's own now.
   for (const path of ["/app", "/app/*"]) {
     app.get(path, async (req: Req, reply) => {
@@ -330,6 +332,14 @@ export async function create(): Promise<FastifyInstance> {
   app.get("/manifest.webmanifest", async (_req, reply) => web.asset(reply, "manifest.webmanifest", "no-cache"));
   app.get("/sw.js", async (_req, reply) => web.asset(reply, "sw.js", "no-cache"));
   app.get("/icons/*", async (req: Req, reply) => web.asset(reply, `icons/${req.params["*"]}`, "no-cache"));
+
+  app.get("/api/apps", async () => ({ apps: apps.list() }));
+  app.get("/:app", async (req: Req, reply) => apps.door(req, reply));
+  await app.register(async (through) => {
+    through.removeAllContentTypeParsers();
+    through.addContentTypeParser("*", (_req, body, done) => done(null, body));
+    for (const url of ["/:app/*", "/api/:app/*"]) through.route({ method: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"], url, handler: (req, reply) => apps.pass(req as Req, reply) });
+  });
 
   // --- the pages' data
   app.get("/api/page/frame", async () => pages.framePage(sync.oldTabs()));

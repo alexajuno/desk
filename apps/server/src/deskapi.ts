@@ -8,5 +8,6 @@ export {
   type Event, type ExtensionContext, type McpServerDefinition, type McpServerDefinitionProvider, type Memento, type PageAnswer, type PageProvider, type PageRequest, type QuickPickItem,
 } from "./extensions.ts";
 export { Refused as ThreadRefused, type FollowedThread, type Said, type ThreadMessage, type ThreadProvider, type ThreadSummary } from "./threadkinds.ts";
+export { type App } from "./apps.ts";
 export { type InboxAction, type InboxItem } from "./inboxitems.ts";
 export { type CancellationToken, type CustomTextEditorProvider, type TextDocument, type Webview, type WebviewPanel } from "./customeditors.ts";
