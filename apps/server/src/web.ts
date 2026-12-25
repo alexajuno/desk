@@ -1,6 +1,8 @@
 // desk's app (apps/web: React, MobX), the page behind every one of desk's addresses (ported from desk/web.py).
 import { createReadStream, existsSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
+import { promisify } from "node:util";
+import { brotliCompress, constants, gzip } from "node:zlib";
 import type { FastifyReply } from "fastify";
 import { git } from "./agents.ts";
 import { REPO } from "./config.ts";
@@ -42,13 +44,28 @@ const TYPES: Record<string, string> = {
 
 // A file as it is, with its type, size and time, as Starlette's FileResponse sends one.
 export function sendFile(reply: FastifyReply, path: string, cache?: string) {
-  const stat = statSync(path);
+  const stat = statSync(path), etag = `"${(stat.mtimeMs / 1000).toString(16)}-${stat.size.toString(16)}"`;
+  reply.header("last-modified", stat.mtime.toUTCString());
+  reply.header("etag", etag);
+  if (cache) reply.header("cache-control", cache);
+  if (reply.request.headers["if-none-match"] === etag) return reply.code(304).send();
   reply.header("content-type", TYPES[extname(path).toLowerCase()] ?? "text/plain; charset=utf-8");
   reply.header("content-length", stat.size);
-  reply.header("last-modified", stat.mtime.toUTCString());
-  reply.header("etag", `"${(stat.mtimeMs / 1000).toString(16)}-${stat.size.toString(16)}"`);
-  if (cache) reply.header("cache-control", cache);
   return reply.send(createReadStream(path));
+}
+
+const zip = promisify(gzip), shrink = promisify(brotliCompress);
+
+export async function packed(reply: FastifyReply, value: unknown) {
+  return reply.header("content-type", TYPES[".json"]).header("content-encoding", "gzip").send(await zip(JSON.stringify(value), { level: 4 }));
+}
+
+const small = new Map<string, Promise<Buffer>>();
+
+async function sendSmall(reply: FastifyReply, path: string, cache: string) {
+  let body = small.get(path);
+  if (!body) small.set(path, (body = shrink(readFileSync(path), { params: { [constants.BROTLI_PARAM_QUALITY]: 6 } })));
+  return reply.header("content-type", TYPES[extname(path)]).header("content-encoding", "br").header("vary", "accept-encoding").header("cache-control", cache).send(await body);
 }
 
 // The app's page, for any of desk's own addresses: the app draws whichever page the address names.
@@ -62,5 +79,6 @@ export function index(reply: FastifyReply) {
 export function asset(reply: FastifyReply, path: string, cache: string) {
   const dist = resolve(DIST), file = resolve(dist, path);
   if (!file.startsWith(dist + sep) || !existsSync(file) || !statSync(file).isFile()) throw new HttpError(404, "Not Found");
+  if (/\.(?:js|css)$/.test(file) && /\bbr\b/.test(String(reply.request.headers["accept-encoding"]))) return sendSmall(reply, file, cache);
   return sendFile(reply, file, cache);
 }

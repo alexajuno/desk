@@ -266,7 +266,11 @@ export async function create(): Promise<FastifyInstance> {
   });
   app.addHook("onRequest", (req, _reply, done) =>
     activity.within(req.url.startsWith("/api/host") ? "desk" : fromPage(req) || !req.url.startsWith("/api/") ? "you" : "claude", done));
-  await app.register(websocket);
+  app.addHook("onRequest", (req, _reply, done) => {
+    if (LOOPBACK.has(hostname(req.headers.host ?? ""))) delete req.raw.headers["sec-websocket-extensions"];
+    done();
+  });
+  await app.register(websocket, { options: { perMessageDeflate: { threshold: 8192, serverNoContextTakeover: true, clientNoContextTakeover: true, zlibDeflateOptions: { level: 3 } } } });
 
   // A JSON body may be empty, as curl -X POST with no data sends it.
   app.removeContentTypeParser("application/json");
@@ -319,7 +323,7 @@ export async function create(): Promise<FastifyInstance> {
   }
   // Vite names each asset by its content hash, so a browser may keep it for good.
   app.get("/assets/*", async (req: Req, reply) => web.asset(reply, `assets/${req.params["*"]}`, "public, max-age=31536000, immutable"));
-  app.get("/fonts/*", async (req: Req, reply) => web.asset(reply, `fonts/${req.params["*"]}`, "no-cache"));
+  app.get("/fonts/*", async (req: Req, reply) => web.asset(reply, `fonts/${req.params["*"]}`, "public, max-age=31536000, immutable"));
   app.get("/favicon.svg", async (_req, reply) => web.asset(reply, "favicon.svg", "no-cache"));
   // What Chrome on the phone needs to install desk as an app: its manifest and its icons.
   app.get("/manifest.webmanifest", async (_req, reply) => web.asset(reply, "manifest.webmanifest", "no-cache"));
