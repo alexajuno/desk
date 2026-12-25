@@ -51,13 +51,15 @@ Never repeat the token in a reply.
 
 ## 3. Check that it answers
 
-With a token:
+With a token, first whose login it is, then their tickets:
 
 ```bash
-s=~/.config/desk/settings.json; curl -s -w '\n%{http_code}\n' -u "$(jq -r '."jira.email"' $s):$(cat ~/.config/desk/jira-token)" -G "$(jq -r '."jira.site"' $s)/rest/api/2/search/jql" --data-urlencode 'jql=assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC' -d 'fields=summary,status&maxResults=5'
+s=~/.config/desk/settings.json; a="$(jq -r '."jira.email"' $s):$(cat ~/.config/desk/jira-token)"; j="$(jq -r '."jira.site"' $s)/rest/api/2"
+curl -s -w '\n%{http_code}\n' -u "$a" "$j/myself" | jq -R -r '(fromjson? | .displayName) // .' | tail -2
+curl -s -u "$a" -G "$j/search/jql" --data-urlencode 'jql=assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC' -d 'fields=summary,status&maxResults=5' | jq -r '.issues[] | [.key, .fields.status.name, .fields.summary] | join("  ")'
 ```
 
-`200` with tickets: show them two or three, so they see their own. `200` with none: Jira answers and nothing is assigned to them, so ask which project they work in. `401`: the email and the token do not go together, most often a token copied short or another email; ask for both again.
+`200` and their name: Jira is connected. Show them two or three of the tickets, and when none came, ask which project they work in. `401`: the email and the token do not go together, most often a token copied short or another email; ask for both again. Go by the first call only: Jira answers the search with `200` and no tickets for a wrong token too.
 
 Read only: post, comment and change nothing while you check.
 
