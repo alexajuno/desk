@@ -23,7 +23,6 @@ import * as apps from "./apps.ts";
 import * as claudemcp from "./claudemcp.ts";
 import * as customeditors from "./customeditors.ts";
 import * as push from "./push.ts";
-import * as registry from "./registry.ts";
 import { EXT, HOME, REPO, TEST } from "./config.ts";
 import { sql } from "./db.ts";
 import { HttpError } from "./httperror.ts";
@@ -727,23 +726,10 @@ function servers(e: Extension) {
   });
 }
 
-export async function tools(name: string) {
-  if (!all.has(name)) throw new HttpError(404, `No extension named ${name}.`);
-  const running = [...mcp].filter(([, p]) => p.owner === name && p.server);
-  return Promise.all(running.map(async ([id, p]) => {
-    try {
-      return { id, tools: (await claudemcp.tools(toClaude(p.server!), true)) ?? [] };
-    } catch (error) {
-      return { id, error: claudemcp.failed(error) };
-    }
-  }));
-}
-
 function page(e: Extension) {
   const m = e.manifest, icon = m.icon && join(e.dir, m.icon);
   return {
     name: e.name, displayName: m.displayName ?? e.name, description: m.description ?? "", on: e.running !== null, optional: Boolean(m.optional),
-    version: m.version ?? null, registry: registry.ofExtension(e.name),
     icon: icon && icon.endsWith(".svg") && existsSync(icon) ? readFileSync(icon, "utf8") : null,
     file: settings.FILE.startsWith(`${HOME}/`) ? `~${settings.FILE.slice(HOME.length)}` : settings.FILE,
     settings: Object.entries(m.contributes?.configuration?.properties ?? {})

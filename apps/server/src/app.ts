@@ -32,7 +32,6 @@ import * as activity from "./activity.ts";
 import * as comments from "./comments.ts";
 import * as issuecomments from "./issuecomments.ts";
 import * as extensions from "./extensions.ts";
-import * as registry from "./registry.ts";
 import * as hosted from "./hosted.ts";
 import { HttpError } from "./pages.ts";
 import * as searchlog from "./searchlog.ts";
@@ -830,7 +829,6 @@ export async function create(): Promise<FastifyInstance> {
   };
   app.get("/api/extensions", async () => extensions.list());
   app.get("/api/extensions/:name", async (req: Req) => extensions.one(req.params.name));
-  app.get("/api/extensions/:name/tools", async (req: Req) => extensions.tools(req.params.name));
   app.put("/api/extensions/:name", async (req: Req) => {
     mustBeDesk(req);
     const { on } = (req.body ?? {}) as unknown as { on?: boolean };
@@ -850,29 +848,6 @@ export async function create(): Promise<FastifyInstance> {
   };
   app.get("/api/pages/:id/*", askPage);
   app.post("/api/pages/:id/*", askPage);
-  app.get("/api/registry", async (req: Req) => registry.search(req.query.q ?? ""));
-  app.get("/api/registry/server", async (req: Req) => registry.one(req.query.name ?? ""));
-  app.post("/api/registry/install", async (req: Req) => {
-    mustBeDesk(req);
-    const { name } = (req.body ?? {}) as unknown as { name?: unknown };
-    if (typeof name !== "string" || !name) throw new HttpError(422, "Send the server's name in its registry, as {\"name\": \"io.draw/mcp\"}.");
-    return registry.install(name);
-  });
-  app.get("/api/claude/servers", async () => registry.claudes());
-  app.get("/api/claude/servers/:name/tools", async (req: Req) => registry.toolsOf(req.params.name));
-  app.post("/api/claude/servers/:name/login", async (req: Req) => {
-    mustBeDesk(req);
-    return registry.signIn(req.params.name);
-  });
-  app.get("/api/claude/servers/:name/login", async (req: Req) => registry.signedIn(req.params.name));
-  app.delete("/api/claude/servers/:name/login", async (req: Req) => {
-    mustBeDesk(req);
-    return registry.signOut(req.params.name);
-  });
-  app.delete("/api/claude/servers/:name", async (req: Req) => {
-    mustBeDesk(req);
-    return registry.uninstall(req.params.name);
-  });
   app.post("/api/commands/:id", async (req: Req) => {
     mustBeDesk(req);
     const { args } = (req.body ?? {}) as unknown as { args?: unknown[] };
