@@ -12,6 +12,8 @@ export interface CreatorPreset {
   labels?: Record<string, string>;
 }
 
+type Painted = Field | "waiting_on";
+
 class UI {
   focused: string | null = null; // the slug of the row in focus
   selected = observable.set<string>(); // the slugs of the rows selected, which S, P, right-click and the bar act on
@@ -20,7 +22,7 @@ class UI {
   editing = false;
   keysOpen = false;
   creator: CreatorPreset | null = null;
-  overrides = observable.map<string, Partial<Record<Field, string>>>();
+  overrides = observable.map<string, Partial<Record<Painted, string>>>();
 
   constructor() {
     makeObservable(this, {
@@ -71,7 +73,7 @@ class UI {
   }
 
   // A change shows at once, then is saved, then the page draws what the server holds (desk.js paint).
-  paint(slug: string, field: Field, value: string) {
+  paint(slug: string, field: Painted, value: string) {
     this.overrides.set(slug, { ...this.overrides.get(slug), [field]: value });
   }
 

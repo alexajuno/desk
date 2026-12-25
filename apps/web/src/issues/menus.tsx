@@ -11,11 +11,11 @@ import { openSession } from "../sessions/Dock";
 type Where = Pick<MenuOptions, "anchor" | "x" | "y" | "onClose" | "center" | "icon">;
 
 export function fieldMenu(slug: string, field: Field, current: string, where: Where) {
-  valueMenu(field, current, where, async (v) => {
+  valueMenu(field, current, where, (v) => {
     if (v === current) return;
     // The page may redraw its anchor, so the next menu opens where this one was.
     const box = where.anchor?.getBoundingClientRect(), at = box ? { x: box.left, y: box.bottom + 4 } : where;
-    await setField(slug, field, v);
+    void setField(slug, field, v);
     if (field === "state" && v === "waiting") waitingMenu("", at, (who) => setField(slug, "waiting_on", who)); // a wait says on whom
   });
 }

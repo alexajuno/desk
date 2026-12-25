@@ -8,18 +8,29 @@ import { issues } from "../store/issues";
 
 type Settable = Field | "title" | "body" | "waiting_on" | "due" | "parent" | "label";
 
+const saves = new Map<string, Promise<Response>>();
+
 // base: for the body, the document the edit started from, so the server keeps what a session wrote meanwhile.
 export async function setField(slug: string, field: Settable, value: string, base?: string) {
-  if (field === "state" || field === "priority") ui.paint(slug, field, value);
-  const res = await post(`/issue/${slug}/set`, { field, value, ...(base === undefined ? {} : { base }) });
-  if (!res.ok) toast(await reason(res));
-  else {
-    const answer = await res.json();
-    autoClosed(answer);
-    if (answer.moved?.[slug]) follow(slug, answer.moved[slug]);
+  if (field === "state" || field === "priority" || field === "waiting_on") ui.paint(slug, field, value);
+  const send = () => post(`/issue/${slug}/set`, { field, value, ...(base === undefined ? {} : { base }) });
+  const sent = saves.get(slug)?.then(send, send) ?? send();
+  saves.set(slug, sent);
+  try {
+    const res = await sent;
+    if (!res.ok) toast(await reason(res));
+    else {
+      const answer = await res.json();
+      autoClosed(answer);
+      if (answer.moved?.[slug]) follow(slug, answer.moved[slug]);
+    }
+    await reloadPages();
+  } finally {
+    if (saves.get(slug) === sent) {
+      saves.delete(slug);
+      ui.unpaint(slug);
+    }
   }
-  await reloadPages();
-  ui.unpaint(slug);
 }
 
 // A new title gave the issue a new slug, and the old one leads nowhere: the page that shows it, as its own page or
