@@ -28,7 +28,6 @@ export const desk: AppDef = {
   commands,
   navigation: [["Open issue", "O then I"], ["Open parent issue", "Ctrl ⇧ ↑"]],
   keys: [
-    ["Agents and search", [["Open the list", "Ctrl K or G then A"], ["Open the row", "Enter"], ["Show only a project or a status", "Its name, then Tab"], ["Take the filter out", "Backspace"], ["Mark the row done", "Ctrl Enter"], ["Actions on the row", "→"], ["Commands", ">"]]],
     ["Sub-issues", [["Move down or up", "J K or ↓ ↑"], ["Open the issue", "Enter"], ["Select the issue", "X or Shift Click"], ["Select up or down", "Shift ↑ or Shift ↓"], ["Select all", "Ctrl A"], ["Change their status", "S"], ["Change their priority", "P"], ["Delete them", "Ctrl Delete"], ["Actions on them", "Right-click"], ["Clear the selection", "Esc"]]],
     ["Issues", [["Next step: Plan, Approve", "Ctrl Enter"], ["Open chat", "I"], ["Change status", "S"], ["Change priority", "P"], ["Set due date", "Shift D"], ["Delete the issue", "Ctrl Delete"], ["Save the title", "Enter"], ["Save the description", "Ctrl Enter"]]],
     ["New issue panel", [["From the title to the description", "Enter"], ["Create the issue", "Ctrl Enter"], ["Close, keeping a draft", "Esc"]]],
