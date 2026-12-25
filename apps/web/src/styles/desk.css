@@ -433,8 +433,7 @@ kbd { font: var(--weight-medium) 11px var(--font); color: var(--text-3); border:
                 background: var(--panel-fill); border: 0.5px solid var(--border-2); border-radius: var(--radius-panel); box-shadow: var(--shadow-panel); }
 .splash-mark { opacity: 0; filter: grayscale(1); animation: splash-mark 0.4s ease-out 1s forwards; }
 @keyframes splash-mark { to { opacity: 0.4; } }
-.splashed #splash { opacity: 0; }
-:root:active-view-transition-type(app) #splash { display: none; }
+.splashed #splash, :root:active-view-transition-type(app) #splash { opacity: 0; }
 
 /* The window's bar (frame/StatusBar.tsx), as VS Code's status bar: on the window's background under the sidebar and
    the panel, which end where it starts, in the band that was the panel's 8px gap, grown to hold its 24px numbers,
