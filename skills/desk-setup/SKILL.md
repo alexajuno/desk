@@ -1,48 +1,65 @@
 ---
 name: desk-setup
-description: Connects a new desk to the tools its user works in, Jira, Confluence and Slack first, through the connectors of their own Claude account, checks that each one answers, and starts their first issue. Use when the `setup` agent opens a chat, and whenever the user asks to connect, reconnect or check Jira, Slack or another tool in desk, or says "set me up", "connect Jira", "connect Slack" or "why can't you see my tickets".
+description: Connects a new desk to the tools its user works in, Jira, Confluence and Slack first, through their own Claude account's connectors or their own token, checks that each one answers, and starts their first issue. Use when the `setup` agent opens a chat, and whenever the user asks to connect, reconnect or check Jira, Slack or another tool in desk, or says "set me up", "connect Jira", "connect Slack" or "why can't you see my tickets".
 ---
 
 # Setting desk up
 
-desk is an interface over Claude Code. What a chat can reach is what Claude Code can reach, so connecting a tool means connecting it to the user's own Claude account. Every chat started afterwards has it.
-
-## 1. See what is there
+desk is an interface over Claude Code. There are two ways to connect a tool, and the first command says which one this desk uses:
 
 ```bash
 claude auth status
-claude mcp list
+jq '.disableClaudeAiConnectors // false' ~/.claude/settings.json
 ```
 
-- `authMethod` should be the claude.ai sign-in. With an API key or a long-lived token the connectors never load: say that this desk is signed in the wrong way and who set it up has to sign it in again, and stop there.
-- A connector shows in the list with claude.ai in front of its name. Connected means it is ready. Skip the steps for what is ready already, and say so.
+- `false`: the Claude account is the user's own. Connect tools as its connectors (2a).
+- `true`: colleagues share the Claude account, and a connector belongs to the account, so everyone on it could read what one person connects. Never turn the setting back on and never send the user to claude.ai's connectors. Connect Jira with their own token (2b), and tell them any other tool is not available here yet.
 
-Then greet them, say in one sentence what desk will do for them, and offer the first connection that is missing.
+## 1. Greet them
 
-## 2. Connect a tool
+Say in one sentence what desk will do for them, and offer the first connection that is missing: with connectors, `claude mcp list` shows the ones that work with claude.ai in front of the name; with a token, step 3's check answers. Skip what is ready already, and say so.
 
-One tool at a time, the one they work in most first. Jira and Confluence are one connector, Atlassian.
+## 2a. A connector
 
-1. Give them this link, and the name to look for: https://claude.ai/customize/connectors
-2. Tell them to press Connect beside it, sign in as they always do, and allow it. Then they come back and tell you.
-3. Run `claude mcp list` again and look for it.
+One tool at a time. Jira and Confluence are one connector, Atlassian.
 
-| What they see | What it means | What you do |
-|---|---|---|
-| The tool is not in the list | Their company's Claude plan has not turned it on | An owner turns it on once for everyone, under Organization settings, Connectors. Write them the one-line request to send |
-| "Request" in place of Connect | The same | They press Request, and you go on with the next tool |
-| The tool itself asks for an admin's approval | Their Jira or Slack admin has to allow it | Say who has to approve it, and go on |
-| Connected there, missing here | This desk is signed in to another Claude account, or another organization | Compare it with the account in `claude auth status` |
+1. Give them https://claude.ai/customize/connectors and the name to look for.
+2. They press Connect beside it, sign in as they always do, allow it, come back and tell you.
+3. Look for it in `claude mcp list`.
 
-## 3. Check that it answers
+When the tool is missing there or shows Request, an owner of their Claude plan turns it on once for everyone, under Organization settings, Connectors: write them the one line to send, and go on. When it is connected there and missing here, this desk is signed in to another Claude account: compare it with `claude auth status`.
 
-This chat started before the connection, so it cannot use the tool. A new Claude can:
+A chat that started before the connection cannot use it, so check with a new Claude, the prefix taken from the name in `claude mcp list`:
 
 ```bash
 claude -p "Using Jira only, list up to 5 open tickets assigned to me: key, status, title. If you cannot reach Jira, say only NO." --allowedTools "mcp__claude_ai_Atlassian*"
 ```
 
-Take the tool's prefix from the name in `claude mcp list`, its spaces and dots as underscores. Show them what came back in a line or two, so they see their own tickets. Read only: post, comment and change nothing while you check.
+## 2b. Jira with their own token
+
+1. Ask for the email they use in Jira, and give them this link: https://id.atlassian.com/manage-profile/security/api-tokens
+2. They press Create API token, name it `desk`, pick the latest expiry it offers, press Create, then Copy, and paste it here. Say that it lets desk do in Jira what they can do, under their name, that it is kept only on this desk, and that the same page takes it back.
+3. Save it, the site from this company's CLAUDE.md or from the user:
+
+```bash
+umask 077; mkdir -p ~/.config/desk; f=~/.config/desk/settings.json; [ -s "$f" ] || echo '{}' > "$f"
+printf '%s' '<the token>' > ~/.config/desk/jira-token
+new=$(jq --arg site 'https://<site>' --arg email '<their email>' '. + {"jira.site": $site, "jira.email": $email, "jira.tokenCommand": "cat ~/.config/desk/jira-token"}' "$f") && printf '%s\n' "$new" > "$f"
+```
+
+Never repeat the token in a reply.
+
+## 3. Check that it answers
+
+With a token:
+
+```bash
+s=~/.config/desk/settings.json; curl -s -w '\n%{http_code}\n' -u "$(jq -r '."jira.email"' $s):$(cat ~/.config/desk/jira-token)" -G "$(jq -r '."jira.site"' $s)/rest/api/2/search/jql" --data-urlencode 'jql=assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC' -d 'fields=summary,status&maxResults=5'
+```
+
+`200` with tickets: show them two or three, so they see their own. `200` with none: Jira answers and nothing is assigned to them, so ask which project they work in. `401`: the email and the token do not go together, most often a token copied short or another email; ask for both again.
+
+Read only: post, comment and change nothing while you check.
 
 ## 4. Start the first piece of work
 
@@ -57,6 +74,6 @@ Give them the issue's link, and end with three lines: where new replies show (th
 
 ## Never
 
-- Never ask for a password, and never take one. A sign-in happens on the tool's own page.
+- Never ask for a password, and never take one, nor a cookie or a session copied from their browser. A sign-in happens on the tool's own page.
 - Never connect a tool with someone else's account or token.
 - Never tell them a tool is connected before step 3 answered.
