@@ -101,6 +101,40 @@ class Periods(Seen):
         self.assertEqual(self.look("day", now=at(24, 1))["from"], "2026-12-23")
 
 
+class Holding(Seen):
+    def held(self, block):
+        return [(h["name"], h["use"], h["minutes"]) for h in block["held"]]
+
+    def test_a_block_lists_everything_in_front_during_it_the_longest_first(self):
+        self.used(at(23, 9), 20, LAPTOP, "chrome", "cats - YouTube")
+        self.used(at(23, 9, 20), 40, LAPTOP, "chrome", "dogs - Netflix")
+        day = self.day(23)
+        self.assertEqual([(b["kind"], b["from"], b["to"]) for b in day["both"]], [("leisure", 540, 600)])
+        self.assertEqual(self.held(day["both"][0]), [("Films", "leisure", 40), ("YouTube", "leisure", 20)])
+        self.assertEqual(self.held(day["laptop"][0]), self.held(day["both"][0]))
+
+    def test_what_took_under_a_minute_is_one_sum(self):
+        self.used(at(23, 9), 30, LAPTOP, "chrome", "cats - YouTube")
+        since = int(at(23, 9, 30).timestamp())
+        with store.changing(self.paths.db) as db:
+            Store(db).put([Span(LAPTOP, since, 50, "chrome", "dogs - Netflix"), Span(LAPTOP, since + 50, 45, "chrome", "Threads"), Span(LAPTOP, since + 95, 205, "chrome", "cats - YouTube")])
+            Store(db).touched(LAPTOP, [since + 300])
+        block = self.day(23)["both"][0]
+        self.assertEqual((self.held(block), block["rest"]), ([("YouTube", "leisure", 33)], 2))
+
+    def test_an_hour_on_both_screens_is_listed_once_for_the_one_used_more(self):
+        self.used(at(23, 9), 60, LAPTOP, "chrome", "dogs - Netflix")
+        self.used(at(23, 9, 10), 2)
+        self.assertEqual(self.held(self.day(23)["both"][0]), [("Films", "leisure", 60)])
+
+    def test_told_hours_keep_what_the_screens_showed_meanwhile(self):
+        self.used(at(23, 9), 120, LAPTOP, "chrome", "cats - YouTube")
+        self.pages().tell({"start": "2026-12-23T09:32", "end": "2026-12-23T10:30", "use": "labour", "name": "a meeting"}, NOW)
+        day = self.day(23)
+        self.assertEqual(self.held(day["told"][0]), [("YouTube", "leisure", 58)])
+        self.assertEqual(day["total"]["leisure"], 62)
+
+
 class Calendar(Seen):
     def test_an_event_shows_until_the_same_thing_is_told(self):
         self.planned(event("a", "Dinner with Ada", "2026-12-23T19:00", "2026-12-23T21:00", location="Cafe"))

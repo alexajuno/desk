@@ -9,7 +9,9 @@ from ledger.row import USES
 SLOTS = 288
 SEEN = 90
 SMALL = 3
-PLAIN = ("desk", "Terminal", "Other sites")
+BRIEF = 60
+SHOWN = 6
+PAGES = {"desk": "Elsewhere in desk"}
 MINE = {"labour": "desk, for work", "investment": "desk, my own"}
 
 
@@ -46,29 +48,28 @@ def joined(runs):
     return runs
 
 
+def holding(held):
+    names = Counter()
+    for sort, seconds in held.items():
+        names[(PAGES.get(sort.name, sort.name), sort.use)] += seconds
+    return {"held": [{"name": name, "use": use, "minutes": round(s / 60)} for (name, use), s in names.most_common() if s >= BRIEF],
+            "rest": round(sum(s for s in names.values() if s < BRIEF) / 60)}
+
+
 def blocks(slots, base):
+    return [{"kind": r["use"], "from": MORNING + r["from"] * 5, "to": MORNING + r["to"] * 5, **holding(r["held"])}
+            for r in joined(runs_of(slots, base)) if r["to"] - r["from"] >= 2]
+
+
+def told_blocks(hours, day, paid):
     out = []
-    for r in joined(runs_of(slots, base)):
-        if r["to"] - r["from"] < 2:
+    for f in hours.awake:
+        if told_day(f) != day:
             continue
-        names = Counter()
-        for sort, seconds in r["held"].items():
-            if sort.use == r["use"]:
-                names[sort.name] += seconds
-        top = [name for name, seconds in names.most_common() if seconds >= 60]
-        said = [name for name in top if name not in PLAIN] or top or ["desk"]
-        out.append({"kind": r["use"], "from": MORNING + r["from"] * 5, "to": MORNING + r["to"] * 5,
-                    "name": said[0], "more": said[1] if len(said) > 1 else ""})
-    return out
-
-
-def told_blocks(facts, day, paid):
-    out = []
-    for f in facts:
-        start = (f.start.timestamp() - midnight(day)) / 60
-        end = (f.end.timestamp() - midnight(day)) / 60
+        since, until = int(f.start.timestamp()), int(f.end.timestamp())
         cost = paid.get(f.event) if f.event else None
-        out.append({"id": f.id, "kind": f.use, "from": round(start), "to": round(end), "name": f.name, "more": "", **({"cost": cost} if cost else {})})
+        out.append({"id": f.id, "kind": f.use, "from": round((since - midnight(day)) / 60), "to": round((until - midnight(day)) / 60), "name": f.name,
+                    **holding(hours.during(since, until)), **({"cost": cost} if cost else {})})
     return out
 
 
@@ -86,7 +87,7 @@ def day_view(hours, rows, day, paid):
         "day": day.isoformat(),
         "laptop": blocks(hours.slots[LAPTOP], base), "phone": blocks(hours.slots[PHONE], base),
         "sleep": [{"from": minutes(n.start), "to": minutes(n.end)} for n in hours.nights if n.day in (day, day + datetime.timedelta(days=1))],
-        "told": told_blocks([f for f in hours.awake if told_day(f) == day], day, paid),
+        "told": told_blocks(hours, day, paid),
         "total": {use: round(total[use] / 60) for use in USES},
         "apps": [{"name": name, "kind": use, "device": device, "minutes": round(s / 60)} for (name, use, device), s in apps.most_common() if s >= 60],
     }
@@ -98,6 +99,11 @@ def paid_by_event(money):
         if r.event:
             out[r.event] += r.amount
     return out
+
+
+def listed(block):
+    more = len(block["held"]) - SHOWN
+    return ", ".join([f"{h['name']} {length(h['minutes'])}" for h in block["held"][:SHOWN]] + ([f"{more} more"] if more > 0 else []))
 
 
 def day_report(hours, rows, day, money, paid):
@@ -113,7 +119,7 @@ def day_report(hours, rows, day, money, paid):
             lines.append(f"  told #{f.id}  {f.start:%H:%M}-{f.end:%H:%M}  {f.use}  {f.name}" + (f"  [{f.event}]" if f.event else ""))
     for device in (LAPTOP, PHONE):
         lines.append(f"{device}:" + ("" if v[device] else " nothing"))
-        lines += [f"  {clock(b['from'])}-{clock(b['to'])}  {b['kind']}  {b['name']}" + (f", {b['more']}" if b["more"] else "") for b in v[device]]
+        lines += [f"  {clock(b['from'])}-{clock(b['to'])}  {b['kind']}  {listed(b)}" for b in v[device]]
     lines.append("apps: " + ", ".join(f"{a['name']} {length(a['minutes'])}" for a in v["apps"][:12]))
     paid = [r for r in money if r.day == day]
     if paid:

@@ -28,6 +28,7 @@ It is resource allocation. A week is 168 hours, the scarce resource; the wage tu
 - Rough beats exact. Results round to what changes a decision, save in a question about a price, which says it exactly (`web/read.ts`, `priced`).
 - A number is compared with an earlier one only when both were recorded whole, and what is missing is said once beside it.
 - Few words, icons over text. A filter shows as chips until it is cleared. One card creates everything. The calendar has one scroll at most. A list can run for ever: it is sent in parts, grouped, with whole totals, and searched without accents.
+- The calendar shows a measured block's category and nothing of what was in it, since many sessions run at once and no one of them names an hour. Opening the block lists everything that was in front during it, with minutes. What the user told and calendar events keep their own names.
 - A key is written once, in `web/commands.tsx`.
 - Left out on purpose: a "free hours" number, a card for each number, counts on the sidebar.
 

@@ -12,8 +12,9 @@ export type Span = (typeof SPANS)[number];
 export const USES = ["labour", "investment", "leisure", "other", "sleep"] as const;
 export type Use = (typeof USES)[number];
 
-export type Seen = { kind: Use; from: number; to: number; name: string; more: string };
-export type Told = Seen & { id: number; cost?: number };
+export type Held = { name: string; use: Use; minutes: number };
+export type Seen = { kind: Use; from: number; to: number; held: Held[]; rest: number };
+export type Told = Seen & { id: number; name: string; cost?: number };
 export type Event = { id: string; name: string; from: number; to: number; where: string; start: string; end: string; added: boolean };
 export type Day = {
   day: string; laptop: Seen[]; phone: Seen[]; both: Seen[]; sleep: { from: number; to: number; id: number | null }[]; told: Told[];
@@ -67,7 +68,7 @@ function read(was?: Place): Place {
 }
 
 type Left = { path: string; today: string; page: Page | null; report: Report | null; cash: Cash | null; decision: Decision | null };
-const LEFT = "keeper left", left = JSON.parse(sessionStorage.getItem(LEFT) ?? "null") as Left | null;
+const LEFT = "keeper left 2", left = JSON.parse(sessionStorage.getItem(LEFT) ?? "null") as Left | null;
 const same = left?.path === location.pathname && left.today === clock().today ? left : null;
 
 export const place = createStore<Place>(read());

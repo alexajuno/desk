@@ -61,8 +61,15 @@ class Recording(Door):
         self.run_it("name", "7", "going_out", "two tickets", "--event", "film")
         view = self.pages().page("week", SUNDAY, datetime.datetime(2026, 12, 21, 12))
         day = next(d for d in view["days"] if d["day"] == str(SUNDAY))
-        self.assertEqual(day["told"], [{"id": 1, "kind": "leisure", "from": 840, "to": 1005, "name": "film", "more": "", "cost": 95_000}])
+        self.assertEqual(day["told"], [{"id": 1, "kind": "leisure", "from": 840, "to": 1005, "name": "film", "held": [], "rest": 0, "cost": 95_000}])
         self.assertEqual(day["total"]["leisure"], 165)
+
+    def test_a_day_says_what_each_stretch_held(self):
+        since = int(datetime.datetime(2026, 12, 20, 9).timestamp())
+        with store.changing(self.paths.db) as db:
+            Store(db).put([Span(PHONE, since, 1800, "com.google.android.youtube")])
+            Store(db).touched(PHONE, [since, since + 1800])
+        self.assertIn("  9:00-9:30  leisure  YouTube 30m", self.run_it("day", "yesterday"))
 
     def test_hours_past_midnight_end_the_next_day(self):
         self.assertIn("22:00 to 01:00, 3h of leisure", self.run_it("add", "22:00-1:00", "leisure", "karaoke", "--on", "2026-12-19"))

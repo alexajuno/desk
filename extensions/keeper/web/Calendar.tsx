@@ -17,7 +17,7 @@ export function Calendar({ page }: { page: Page }) {
   return page.span === "month" ? <Month page={page} /> : <Hours page={page} />;
 }
 
-const seen = (b: Seen, i: number, lane?: number): GridBlock => ({ id: `seen ${lane ?? ""} ${i}`, from: b.from, to: b.to, name: b.name, note: hours(b.to - b.from), detail: b.more, fill: fills[b.kind], lane });
+const seen = (b: Seen, i: number, lane?: number): GridBlock => ({ id: `seen ${lane ?? ""} ${i}`, from: b.from, to: b.to, name: NAMES[b.kind], note: hours(b.to - b.from), fill: fills[b.kind], lane });
 const told = (b: Told): GridBlock => ({ id: `told ${b.id}`, from: b.from, to: b.to, name: b.name, note: b.cost ? `${money(b.cost)}, ${hours(b.to - b.from)}` : hours(b.to - b.from), fill: fills[b.kind] });
 const event = (e: Event, lane?: number): GridBlock => ({ id: `event ${e.id}`, from: e.from, to: e.to, name: e.name, note: hours(e.to - e.from), detail: e.where, fill: fills.event, planned: true, lane });
 const slept = (day: Day): GridBlock[] => day.sleep.map((n) => ({ id: `sleep ${n.from}`, from: n.from, to: n.to, name: "Sleep", note: hours(n.to - n.from), fill: fills.sleep }));
@@ -47,16 +47,18 @@ function subjectOf(day: Day, block: GridBlock): Subject {
   if (kind === "told") return { kind, span, told: day.told.find((t) => String(t.id) === id)! };
   if (kind === "event") return { kind, span, event: day.events.find((e) => e.id === id)! };
   if (kind === "sleep") return { kind, span, id: day.sleep.find((n) => String(n.from) === id)!.id };
-  const use = USES.find((u) => fills[u] === block.fill)!;
-  return { kind: "seen", span, use, name: block.name };
+  const [lane, at] = rest, from = lane === String(LAPTOP) ? day.laptop : lane === String(PHONE) ? day.phone : day.both;
+  return { kind: "seen", span, seen: from[Number(at)] };
 }
+
+const holds = (subject: Subject) => (subject.kind === "seen" ? subject.seen : subject.kind === "told" ? subject.told : null)?.held.length;
 
 const LEAST = 34, AHEAD = 80;
 
 function Hours({ page: p }: { page: Page }) {
   const drawn = useStore(draft), box = useRef<HTMLDivElement>(null), shows = useShows(), { weekends } = useStore(display.store), by = useStore(turn);
   const days = weekends || p.span === "day" ? p.days : p.days.filter((d) => dateOf(d.day).getDay() % 6);
-  const open = (subject: Subject, at: Element) => openMenu({ anchor: at, beside: true, xstyle: eventPop.box, items: () => [], render: () => <Entry subject={subject} done={closeMenu} /> });
+  const open = (subject: Subject, at: Element) => openMenu({ anchor: at, beside: true, xstyle: holds(subject) ? s.card : eventPop.box, items: () => [], render: () => <Entry subject={subject} done={closeMenu} /> });
   useEffect(() => {
     const line = box.current?.querySelector("[data-now]");
     if (line && line.getBoundingClientRect().bottom > box.current!.getBoundingClientRect().bottom - AHEAD) line.scrollIntoView({ block: "center" });
@@ -91,5 +93,6 @@ function Month({ page }: { page: Page }) {
 
 const s = stylex.create({
   whole: { height: "100%" },
+  card: { width: 360, maxWidth: "calc(100vw - 16px)", paddingBottom: 0 },
   head: { color: "inherit", font: "inherit", textAlign: "left", overflow: "hidden", textOverflow: "ellipsis" },
 });

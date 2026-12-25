@@ -97,6 +97,14 @@ def slots_of(found):
     return out
 
 
+def longer(slots, slot):
+    return max((LAPTOP, PHONE), key=lambda d: sum(slots[d][slot].values()) if slot in slots[d] else 0)
+
+
+def once(slots):
+    return {slot: slots[longer(slots, slot)][slot] for slot in {*slots[LAPTOP], *slots[PHONE]}}
+
+
 def nights_of(used, first, last, now, phone_until):
     out = []
     busy = [u for u in used if u.seconds >= BRIEF]
@@ -136,7 +144,7 @@ class Hours:
         self.nights.sort(key=lambda n: n.start)
         found = pieces([u for u in used if u.end > midnight(first, MORNING)], sorter, facts)
         spans = [(int(f.start.timestamp()), int(f.end.timestamp())) for f in awake]
-        self.pieces = without(found, spans)
+        self.seen, self.pieces = found, without(found, spans)
         self.slots = slots_of(self.pieces)
         self.awake = awake
 
@@ -144,12 +152,13 @@ class Hours:
     def days(self):
         return [self.first + datetime.timedelta(days=i) for i in range((self.last - self.first).days + 1)]
 
-    def longer(self, slot):
-        return max((LAPTOP, PHONE), key=lambda d: sum(self.slots[d][slot].values()) if slot in self.slots[d] else 0)
-
     @property
     def counted(self):
-        return {slot: self.slots[self.longer(slot)][slot] for slot in {*self.slots[LAPTOP], *self.slots[PHONE]}}
+        return once(self.slots)
+
+    def during(self, start, end):
+        met = [replace(p, start=max(p.start, start), end=min(p.end, end)) for p in self.seen if p.start < end and p.end > start]
+        return sum(once(slots_of(met)).values(), Counter())
 
     def rows(self):
         out = [Row(TIME, n.day, datetime.datetime.fromtimestamp(n.start), n.end - n.start, "sleep", "Sleep", guess=n.guess)
@@ -161,7 +170,7 @@ class Hours:
         for slot in sorted({*self.slots[LAPTOP], *self.slots[PHONE]}):
             if slot < start:
                 continue
-            device = self.longer(slot)
+            device = longer(self.slots, slot)
             for sort, seconds in self.slots[device][slot].items():
                 out.append(Row(TIME, day_of(slot), datetime.datetime.fromtimestamp(slot), seconds, sort.use, sort.app,
                                what=sort.name, subject=sort.subject, source=device))
