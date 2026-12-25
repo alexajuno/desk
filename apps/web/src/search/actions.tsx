@@ -2,6 +2,8 @@
 // of the app", the user, 17 Nov). On an issue, or with a row in focus, its own actions come first, under its chip;
 // the app's come after. Each shows its key, so the box teaches the keys it stands in for.
 import type { ReactNode } from "react";
+import { finish, finishWord, startAgent } from "../agents/acts";
+import { rowOf } from "../agents/listing";
 import { type Action, appAt, everywhere } from "../app/define";
 import { go } from "../app/nav";
 import { fold } from "../lib/desk";
@@ -74,7 +76,10 @@ function issueActions(slug: string): Action[] {
   if (!i) return [];
   const session = issues.sessionOf(slug);
   const here = (document.querySelector(".issue") as HTMLElement | null)?.dataset.slug ?? null;
+  const row = rowOf(slug), end = finishWord(row);
   return [
+    ...(session ? [] : [{ id: "start", icon: GLYPH.chat, label: "Start an agent", also: "session chat run begin", run: () => startAgent(slug) }]),
+    ...(row && end ? [{ id: "done", icon: fieldIcon("state", "done"), label: "Mark as done", also: "finish close complete", hint: "Ctrl ↵", run: () => finish(row) }] : []),
     { id: "status", icon: fieldIcon("state", i.state), label: "Change status…", also: "state move", hint: "S", run: () => fieldMenu(slug, "state", i.state, inBox(fieldIcon("state", i.state))) },
     { id: "priority", icon: fieldIcon("priority", i.priority), label: "Change priority…", hint: "P", run: () => fieldMenu(slug, "priority", i.priority, inBox(fieldIcon("priority", i.priority))) },
     { id: "labels", icon: GLYPH.label, label: "Change labels…", also: "tags", run: () => labelMenu([slug], inBox(GLYPH.label)) },

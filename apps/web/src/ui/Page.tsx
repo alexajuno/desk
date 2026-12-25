@@ -13,10 +13,14 @@ export function Bar({ crumb, tools, children, split }: { crumb?: ReactNode; tool
   return (
     <PlainBar hook="bar" crumb={crumb} xstyle={split && s.split} tools={<>
       {tools}
-      <IconButton label="Search or run a command" icon={GLYPH.search} onMouseDown={(e) => e.preventDefault()} onClick={() => openSearch()} xstyle={s.find} />
+      <FindButton />
     </>}>{children}</PlainBar>
   );
 }
+
+export const FindButton = () => (
+  <IconButton label="Agents and search" icon={GLYPH.search} onMouseDown={(e) => e.preventDefault()} onClick={() => openSearch()} xstyle={s.find} />
+);
 
 export function BarTitle({ page, xstyle, children }: { page?: boolean; xstyle?: stylex.StyleXStyles; children: ReactNode }) {
   return <PlainBarTitle xstyle={[page && s.pageTitle, xstyle]}>{children}</PlainBarTitle>;

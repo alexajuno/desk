@@ -2,25 +2,20 @@
 // find (actions.tsx), opened by / or Ctrl K. The O menus' box (frame/open.tsx, desk.css's .menu.command), 720px wide,
 // 13% down the window, with no dimming. One list, with no tab per kind ("omnibox should be leaner: it has no tab to
 // select", the user, 17 Nov). The server finds every kind but the settings (pages.ts, searchPage), which the app
-// finds itself (settings.ts). The arrows move, and Esc or a
-// click outside closes the box, leaving you where you were. A filter is typed into the bar as key:value, state:done, by
-// the names each kind keeps its fields under (the server's fields.ts); Space or Enter at its end turns it into a chip at
-// the bar's start; Backspace right after the chips turns the last one back into text. As a filter is typed, a menu
-// under it offers the fields its letters start, then the field's values, the one in focus greyed after the caret; Tab
-// takes it, Enter takes a value, the arrows move in it, Esc closes it. The chips and the words go to the server as one
-// search, which reads the filters itself. A chat's title is found here, on each key, and what the server finds besides
+// finds itself (settings.ts). A chat's title is found here, on each key, and what the server finds besides
 // joins below it, never moving the row in focus (chats.ts).
 import * as stylex from "@stylexjs/stylex";
 import { action, makeObservable, observable } from "mobx";
 import { observer } from "mobx-react-lite";
-import { cloneElement, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { FilterChip } from "luic";
-import { go } from "../app/nav";
-import type { IssueRow } from "../lib/desk";
+import { CommandInput, FieldChip } from "luic";
+import { finish, finishWord } from "../agents/acts";
+import { agentRows, dueText, grouped, LISTED, rowOf, STATUSES, statusOf, type AgentRow } from "../agents/listing";
+import { suggested } from "../app/define";
+import { deskPath, go } from "../app/nav";
+import { STATUS_NAMES, type IssueRow } from "../lib/desk";
 import { keyOf } from "../lib/keys";
-import { iconOf } from "../lists/parts";
-import { CommandInput } from "luic";
 import { openSession } from "../sessions/Dock";
 import { pickSetting } from "../settings/choices";
 import { issues } from "../store/issues";
@@ -28,23 +23,20 @@ import { GLYPH, Ring, StateIcon } from "../ui/icons";
 import { closeMenu, MenuBox, MenuEmpty, MenuFoot, MenuFootButton, MenuHeading, MenuCap, MenuList, raiseMenus, MenuRow, overCreator } from "../ui/menu";
 import { media } from "../ui/media.stylex";
 import { sx } from "../ui/sx";
-import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
+import { color, radius, space, type } from "../ui/tokens.stylex";
+import { appActions, matching, subjectActions, subjectNow, type Action, type Subject } from "./actions";
 import { catchKeys, takeCaught } from "./catcher";
-import { catalog, findChats } from "./chats";
-import { suggested } from "../app/define";
+import { catalog, findChats, matcher } from "./chats";
 import { picks } from "./picks";
+import { closed, inScopes, offerFor, scopeIcon, scopeKey, type Scope } from "./scopes";
 import { escape, findSettings } from "./settings";
-import { appActions, createActions, matching, subjectActions, subjectNow, type Action, type Subject } from "./actions";
 
 type Kind = "chats" | "issues" | "settings";
-const KINDS: { kind: Kind; name: string }[] = [
-  { kind: "chats", name: "Agents" },
-  { kind: "issues", name: "Issues" },
-  { kind: "settings", name: "Settings" },
-];
+const KINDS: Record<Kind, string> = { chats: "Agents", issues: "Issues", settings: "Settings" };
 const BEST = 5; // each group's rows in All
 const ACTIONS = 8; // the actions shown over what was found
-const CHATS_WAIT = 300, WAIT = 100; // ms the keys must stop for before the server is asked
+const MOST = 100;
+const CHATS_WAIT = 300; // ms the keys must stop for before the server is asked
 
 // One row of the answer, as pages.ts's searchPage and settings.ts make them: its title and the line that matched are
 // HTML, the words found marked.
@@ -61,11 +53,24 @@ interface Hit {
   issue?: IssueRow | Pick<IssueRow, "slug" | "state"> | null; // an issue's, or a chat's issue: only these two from the browser's list
   date?: string;
   section?: string; // a setting's page
+  row?: AgentRow;
 }
 interface Group { kind: Kind; count: number; hits: Hit[] }
 interface Section { key: string; heading?: string; count?: string; hits: Hit[] }
+interface Found { title: string; snippet: string }
 
-const actionRow = (a: Action, title = a.label): Hit => ({ kind: "action", key: `action:${a.id}`, title, snippet: "", act: a });
+const actionRow = (a: Action, title = a.label, snippet = ""): Hit => ({ kind: "action", key: `action:${a.id}`, title, snippet, act: a });
+
+const rowHit = (r: AgentRow, m: Found = { title: escape(r.title), snippet: "" }): Hit => ({
+  kind: r.session ? "chat" : "issue", key: r.session ?? r.key, ...m, row: r, session: r.session ?? undefined, issue: r.slug ? issues.bySlug.get(r.slug) as IssueRow | undefined : null,
+});
+
+function rowSections(rows: AgentRow[], statuses = LISTED, found?: Map<string, Found>): Section[] {
+  return grouped(rows, statuses).map(([status, its]) => ({
+    key: status, heading: STATUS_NAMES[status], count: its.length > MOST ? `${MOST} of ${many(its.length)}` : undefined,
+    hits: its.slice(0, MOST).map((r) => rowHit(r, found?.get(r.key))),
+  }));
+}
 
 function commandSections(needle: string, subject: Subject | null): Section[] {
   const actions = [...subjectActions(subject), ...appActions()];
@@ -109,108 +114,6 @@ function remembered(needle: string, commands: boolean, subject: Subject | null, 
   }
 }
 
-// Each kind's fields, as the server's fields.ts names them, asked for as the box opens (step 2.1): which key:value
-// turns into a chip, and the labels and icons its values show.
-interface Value { value: string; label: string; icon: string | null }
-interface Field { name: string; type: "set" | "date" | "number"; values: Value[] }
-type Fields = Partial<Record<Kind, Field[]>>;
-let known: Fields = {}; // as the box last had them, so that it draws its chips at once as it opens again
-
-// A key's field: the lit kind's, or in All any kind's.
-const fieldOf = (fields: Fields, kind: Kind | "", key: string) =>
-  (kind ? [kind] : KINDS.map((k) => k.kind)).flatMap((k) => fields[k] ?? []).find((f) => f.name === key);
-// Every kind's field of that name, the lit kind's first: state is an issue's and a chat's.
-const fieldsNamed = (fields: Fields, kind: Kind | "", key: string) =>
-  KINDS.map((k) => k.kind).sort((a, b) => Number(b === kind) - Number(a === kind)).flatMap((k) => fields[k] ?? []).filter((f) => f.name === key);
-
-// A filter as typed, key:value, as fields.ts's read takes it: `-` before it is "is not", and a comma between values
-// "either", as GitHub's search has them (step 1.2).
-interface Filter { not: boolean; key: string; values: string[] }
-const TOKEN = /^(-?)([a-z_]+(?:\.[a-z_]+)?):(.*)$/i;
-function filterOf(text: string): Filter | null {
-  const m = TOKEN.exec(text), values = m?.[3].split(",").filter(Boolean) ?? [];
-  return m && values.length ? { not: !!m[1], key: m[2].toLowerCase(), values } : null;
-}
-const textOf = (f: Filter) => `${f.not ? "-" : ""}${f.key}:${f.values.join(",")}`;
-
-// What a chip says: the field; is, or is not; before or after for a date, < or > for a number; then its values by their
-// labels, joined by "or", with the first one's icon. A value is labelled by the first of the fields that has it.
-const COMPARE: Record<string, string> = { "<": "before", ">": "after", "<=": "on or before", ">=": "on or after" };
-function chipWords(f: Filter, named: Field[]) {
-  const field = named[0], ops = f.values.map((v) => /^(?:<=|>=|<|>)?/.exec(v)![0]);
-  const op = field && field.type !== "set" && ops.every((o) => o === ops[0]) ? ops[0] : "";
-  const value = (v: string) => named.flatMap((n) => n.values).find((x) => x.value.toLowerCase() === v.toLowerCase());
-  const said = !op ? "is" : field.type === "date" ? COMPARE[op] : op;
-  return {
-    op: !f.not ? said : op ? `not ${said}` : "is not",
-    values: f.values.map((v) => value(v)?.label ?? v.slice(op.length)).join(" or "),
-    icon: f.values.length < 3 ? iconOf(value(f.values[0])?.icon, true) : null,
-    gap: !value(f.values[0])?.icon?.startsWith("chat-"),
-  };
-}
-
-// What the menu under the caret offers (step 1.2's Typing): the fields a key's first two letters start, the lit kind's
-// or in All every kind's, with issue. for a chat's issue's own; after issue., those; after a colon, the field's values
-// the letters after it start, then those that hold them, the ones typed already left out. A date offers today, before
-// it and after it. Each offer is the whole filter it leaves typed: a field's name and its colon, or the filter with it.
-interface Offer { take: string; name: string; label: string; icon?: ReactNode; value: boolean }
-interface Menu { start: number; typed: string; heading: string; offers: Offer[] }
-const DATES: Value[] = [
-  { value: "today", label: "today", icon: "glyph-calendar" },
-  { value: "<today", label: "before today", icon: "glyph-calendar" },
-  { value: ">today", label: "after today", icon: "glyph-calendar" },
-];
-const TYPING = /^(-?)([a-z_]*(?:\.[a-z_]*)?)(?::(.*))?$/i;
-
-function menuAt(text: string, caret: number, fields: Fields, kind: Kind | ""): Menu | null {
-  if (caret < 0 || /^\S/.test(text.slice(caret))) return null; // a selection, or inside a word
-  const start = text.slice(0, caret).search(/\S*$/), typed = text.slice(start, caret), m = TYPING.exec(typed);
-  if (!m) return null;
-  const [, not, key, after] = m, low = key.toLowerCase(), heading = kind ? KINDS.find((k) => k.kind === kind)!.name : "All";
-  if (after === undefined) {
-    if (low.length < 2) return null; // one letter picks a kind (step 2.5)
-    const own = first((kind ? [kind] : KINDS.map((k) => k.kind)).flatMap((k) => fields[k] ?? []), (f) => f.name);
-    const dot = low.indexOf(".");
-    const offers: Offer[] = own.filter((f) => f.name.startsWith(low) && f.name.includes(".") === dot >= 0)
-      .map((f) => ({ take: `${not}${f.name}:`, name: `${f.name.slice(dot + 1)}:`, label: hint(f), value: false }));
-    const its = own.filter((f) => f.name.startsWith("issue."));
-    if (dot < 0 && its.length && "issue.".startsWith(low))
-      offers.push({ take: `${not}issue.`, name: "issue.", label: its.map((f) => f.name.slice(6)).join(", "), value: false });
-    return offers.length ? { start, typed, heading: dot < 0 ? heading : low.slice(0, dot), offers } : null;
-  }
-  const named = kind ? [fieldOf(fields, kind, low)].filter((f) => !!f) : fieldsNamed(fields, kind, low);
-  if (!named.length) return null; // red once a chip: the kind has no such field
-  const values = named[0].type === "date" ? DATES : first(named.flatMap((f) => f.values), (v) => v.value);
-  const parts = after.split(","), part = parts.pop()!.toLowerCase(), had = new Set(parts.map((p) => p.toLowerCase()));
-  const left = values.filter((v) => !had.has(v.value.toLowerCase()));
-  const starts = (v: Value) => [v.value, v.label].some((s) => s.toLowerCase().startsWith(part));
-  const holds = (v: Value) => !starts(v) && [v.value, v.label].some((s) => s.toLowerCase().includes(part));
-  const offers = [...left.filter(starts), ...left.filter(holds)].map((v) => ({
-    take: `${not}${named[0].name}:${[...parts, v.value].join(",")}`, name: v.value,
-    label: v.label.toLowerCase() === v.value.toLowerCase() ? "" : v.label, icon: iconOf(v.icon, true), value: true,
-  }));
-  return offers.length ? { start, typed, heading: named[0].name, offers } : null;
-}
-
-// The first of each name, in order: in All, state is Chats' before Issues'.
-const first = <T,>(all: T[], name: (t: T) => string) => all.filter((t, i) => all.findIndex((u) => name(u) === name(t)) === i);
-
-// What a field's row says at its right: its first values, or the kind of value it takes.
-function hint(f: Field) {
-  if (f.type !== "set") return f.type === "date" ? "a day" : "a number";
-  return f.values.slice(0, 4).map((v) => v.value).join(", ") + (f.values.length > 4 ? ", …" : "");
-}
-
-// The width of text in the box's own font, which places the menu under the word typed and the completion after it.
-let canvas: HTMLCanvasElement | null = null;
-function widthOf(text: string, box: HTMLInputElement) {
-  const ctx = (canvas ??= document.createElement("canvas")).getContext("2d")!;
-  ctx.font = getComputedStyle(box).font;
-  return ctx.measureText(text).width;
-}
-
-// What the box opens on: Chats with nothing typed ("wanna search for sessions, usually the most", the user, 1 Nov), or
-// an old /search address's words in All (app/routes.tsx).
 interface Start { query: string; subject: Subject | null }
 
 class Search {
@@ -264,9 +167,19 @@ function openHit(h: Hit, rank: number) {
   else pickSetting(h.key.slice("setting/".length), h.title.replace(/<\/?mark>/g, ""));
 }
 
-const stateOf = (i: Pick<IssueRow, "slug" | "state">) => issues.bySlug.get(i.slug)?.state ?? i.state;
+const stateOf = (i: Pick<IssueRow, "slug" | "state">) => statusOf(i.slug) ?? i.state;
+const rowOfHit = (h: Hit | undefined): AgentRow | undefined => h && !h.act ? h.row ?? (h.issue ? rowOf(h.issue.slug) : undefined) : undefined;
+const plain = (html: string) => new DOMParser().parseFromString(html, "text/html").body.textContent ?? "";
+
+function subjectOf(h: Hit | undefined): Subject | null {
+  if (!h || h.kind === "action" || h.kind === "setting") return null;
+  const slug = h.row?.slug ?? h.issue?.slug;
+  if (slug) return { kind: "issue", slug, title: issues.bySlug.get(slug)?.title ?? plain(h.title) };
+  return h.session ? { kind: "chat", session: h.session, title: plain(h.title) } : null;
+}
 
 function icon(h: Hit): ReactNode {
+  if (h.row) return <StateIcon state={h.row.status} />;
   switch (h.kind) {
     case "chat": return h.issue ? <StateIcon state={stateOf(h.issue)} /> : <Ring />;
     case "issue": return <StateIcon state={stateOf(h.issue!)} />;
@@ -277,6 +190,7 @@ function icon(h: Hit): ReactNode {
 
 // What a row says at its right (step 1.5): where and when for a chat, an issue's project label and date, a setting's page.
 function where(h: Hit): string {
+  if (h.row) return h.row.due ? dueText(h.row.due) : "";
   switch (h.kind) {
     case "chat": return [h.folder, h.age].filter(Boolean).join(" · ");
     case "issue": return [h.issue && "labels" in h.issue ? h.issue.labels?.project : null, h.date].filter(Boolean).join(" · ");
@@ -287,42 +201,22 @@ function where(h: Hit): string {
 
 const many = (n: number) => n.toLocaleString("en-US");
 
-const iconAt16 = (icon: ReactNode) => {
-  if (!isValidElement(icon)) return icon;
-  if (icon.type === "svg") return cloneElement(icon as ReactElement<{ width?: number; height?: number }>, { width: 16, height: 16 });
-  if (icon.type === StateIcon) return cloneElement(icon as ReactElement<{ size?: number }>, { size: 16 });
-  return icon;
-};
-
 // An action's keys, as Linear's command menu draws them: each in its box, and "then" between two pressed in turn.
 const keysOf = (hint: string) => hint.split(" ").map((k, i) => (k === "then" ? <span key={i} {...stylex.props(st.then)}>then</span> : <MenuCap key={i}>{k}</MenuCap>));
 
 const SearchView = observer(function SearchView() {
   const start = search.start;
   const [query, setQuery] = useState(start.query);
-  const [chips, setChips] = useState<Filter[]>([]);
-  const tab = "" as Kind | ""; // one list, every kind ("it has no tab to select", the user, 17 Nov)
-  const [subject, setSubject] = useState(start.subject);
-  const [fields, setFields] = useState(known);
-  const [answer, setAnswer] = useState<{ q: string; tab: Kind | ""; kinds: Group[] } | null>(null); // the server's latest
+  const [scopes, setScopes] = useState<Scope[]>([]);
+  const [target, setTarget] = useState<Subject | null>(null);
+  const [answer, setAnswer] = useState<{ q: string; scoped: boolean; kinds: Group[] } | null>(null); // the server's latest
   const [at, setAt] = useState<string | null>(null); // the row in focus, by its key
-  const [caret, setCaret] = useState(-1); // where the caret is, -1 while text is selected
-  const [lit, setLit] = useState({ at: "", i: 0 }); // the menu's offer in focus, for the word it offers for
-  const [shut, setShut] = useState(""); // the word whose menu Esc closed
   const el = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null), caretTo = useRef<number | null>(null);
-  const menuEl = useRef<HTMLDivElement>(null), ghost = useRef<HTMLSpanElement>(null);
-  // The search: the chips, then what is typed, filters typed but not yet chips among it.
-  const q = [...chips.map(textOf), query.trim()].filter(Boolean).join(" ");
-  // A key:value whose key some kind has is a filter; any other, as a link's http:, is a word.
-  const isFilter = (text: string) => { const f = filterOf(text); return !!f && !!fieldOf(fields, "", f.key); };
-  const typed = query.split(/\s+/).filter(Boolean);
-  const commands = !chips.length && query.startsWith(">");
-  const words = commands ? query.slice(1).trim() : typed.filter((t) => !isFilter(t)).join(" ");
-  const filtered = !commands && (chips.length > 0 || typed.some(isFilter));
-
-  useEffect(() => {
-    fetch("/api/page/search/fields").then((res) => res.json()).then((f: Fields) => { known = f; setFields(f); });
-  }, []);
+  const left = useRef<{ query: string; at: string | null }>({ query: "", at: null });
+  const subject = start.subject, scoped = scopes.length > 0;
+  const commands = !target && !scoped && query.startsWith(">");
+  const words = commands ? query.slice(1).trim() : query.trim();
+  const q = [...(target ? ["actions:"] : scopes.map(scopeKey)), query.trim()].filter(Boolean).join(" ");
 
   useEffect(() => {
     void catalog.load();
@@ -335,162 +229,160 @@ const SearchView = observer(function SearchView() {
   if (visit) {
     if (typedAt.current !== q) visit.keys++;
     typedAt.current = q;
-    Object.assign(visit, { query: q, tab });
+    Object.assign(visit, { query: q });
   }
 
-  // Chats, in Chats and All with no filter, since the browser holds no chat's fields.
-  const local = !commands && !filtered && (tab === "chats" || !tab);
-
   // The server is asked once the keys stop, and an older question is called off: each one it takes while typing queued
-  // behind the last, on one thread, so the last key's answer took 0.3 to 2.4 s in a real browser (5 Nov). Chats wait
-  // longest, since their titles are already listed.
+  // behind the last, on one thread, so the last key's answer took 0.3 to 2.4 s in a real browser (5 Nov).
+  const asks = !commands && !target && !!words;
   useEffect(() => {
-    if (commands) return;
+    if (!asks) return;
     const off = new AbortController();
     const timer = setTimeout(() => {
       const asked = performance.now();
-      fetch(`/api/page/search?${new URLSearchParams({ q, kind: tab })}`, { signal: off.signal })
+      fetch(`/api/page/search?${new URLSearchParams({ q: words, kind: scoped ? "chats" : "" })}`, { signal: off.signal })
         .then((res) => res.json()).then(({ kinds }: { kinds: Group[] }) => {
           if (visit) visit.serverMs = performance.now() - asked;
-          setAnswer({ q, tab, kinds });
+          setAnswer({ q: words, scoped, kinds });
         })
         .catch((error) => { if (error.name !== "AbortError") throw error; });
-    }, local ? CHATS_WAIT : /\S/.test(q) ? WAIT : 0);
+    }, CHATS_WAIT);
     return () => { clearTimeout(timer); off.abort(); };
-  }, [q, tab, local, commands]);
+  }, [words, scoped, asks]);
 
-  // Chats' titles found here, then what the server found that they lack, once it answers this search. All holds the best
-  // 5 of a kind with words, as the server does.
-  const answered = answer?.q === q && answer.tab === tab;
-  const limit = !tab && words ? BEST : 100;
-  const titled = useMemo(() => (local ? findChats(catalog.rows, words, limit) : null), [local, catalog.rows, words, limit]);
-  const groups = useMemo(() => {
-    if (!answer && !titled) return null;
-    // All lists the chats alone before anything is typed (step 1.4), and its best 5 of each kind after. The settings
-    // have no fields, so a filter leaves them out (step 1.3).
-    const settings = findSettings(words, filtered), listed = tab === "settings" ? settings.hits : !tab && words ? settings.hits.slice(0, BEST) : [];
-    const kinds = (answer?.kinds ?? []).filter((g) => !titled || g.kind !== "chats");
-    if (!titled) return [...kinds, { ...settings, hits: listed }];
-    const them = answered ? answer.kinds.find((g) => g.kind === "chats") : undefined;
-    const mine = new Set(titled.hits.map((h) => h.key));
-    const hits: Hit[] = [...titled.hits, ...(them?.hits ?? []).filter((h) => !mine.has(h.key))].slice(0, limit);
-    return [{ kind: "chats" as const, count: Math.max(them?.count ?? 0, titled.count, hits.length), hits }, ...kinds, { ...settings, hits: listed }];
-  }, [titled, answer, answered, words, filtered, tab, limit]);
+  const answered = answer?.q === words && answer.scoped === scoped;
+  const titled = useMemo(() => (asks && !scoped ? findChats(catalog.rows, words, BEST) : null), [asks, scoped, catalog.rows, words]);
+  const rows = agentRows();
 
-  // Linear's command menu: the subject's actions alone until something is typed; with none, New chat and New issue over
-  // the chats.
-  const acts = filtered ? [] : words ? [...suggested(words), ...matching([...subjectActions(subject), ...appActions()], words).slice(0, ACTIONS).map((m) => m.action)]
-    : subject ? subjectActions(subject) : createActions();
-  const shown = subject && !words && !filtered ? [] : (groups ?? []).filter((g) => g.hits.length);
-  const kinds: Section[] = shown.map((g) => ({
-    key: g.kind, heading: KINDS.find((k) => k.kind === g.kind)!.name,
-    count: g.count > g.hits.length ? `${many(g.hits.length)} of ${many(g.count)}` : many(g.count), hits: g.hits,
-  }));
-  const found: Section[] = commands ? commandSections(words, subject) : [{ key: "actions", hits: acts.map((a) => actionRow(a)) }, ...kinds];
-  const top = words && !filtered ? remembered(words, commands, subject, found.flatMap((s) => s.hits)) : undefined;
-  const sections: Section[] = (top ? [{ key: "top", hits: [top] }, ...found.map((s) => ({ ...s, hits: s.hits.filter((h) => h.key !== top.key) }))] : found)
-    .filter((s) => s.hits.length);
-  const rows = sections.flatMap((s) => s.hits);
-  const focused = rows.find((h) => h.key === at) ?? rows[0];
+  function typedSections(): Section[] {
+    const acts = [
+      ...suggested(words).map((a) => actionRow(a)),
+      ...matching([...subjectActions(subject).map((a) => ({ ...a, of: subject!.title })), ...appActions()], words).slice(0, ACTIONS)
+        .map(({ action: a }) => actionRow(a, a.label, "of" in a ? escape(a.of as string) : "")),
+    ];
+    const kinds = answer && !answer.scoped ? answer.kinds : [], them = answered ? kinds.find((g) => g.kind === "chats") : undefined;
+    const mine = new Set(titled!.hits.map((h) => h.key));
+    const chats: Hit[] = [...titled!.hits, ...(them?.hits ?? []).filter((h) => !mine.has(h.key))].slice(0, BEST);
+    const settings = findSettings(words, false);
+    const groups: Group[] = [
+      { kind: "chats", count: Math.max(them?.count ?? 0, titled!.count, chats.length), hits: chats },
+      ...kinds.filter((g) => g.kind !== "chats"),
+      { ...settings, hits: settings.hits.slice(0, BEST) },
+    ];
+    return [{ key: "actions", hits: acts }, ...groups.map((g) => ({
+      key: g.kind, heading: KINDS[g.kind], count: g.count > g.hits.length ? `${many(g.hits.length)} of ${many(g.count)}` : many(g.count), hits: g.hits,
+    }))];
+  }
 
-  // The menu under the caret, unless Esc closed it for this word, and its offer in focus, the first for a new word.
-  const offered = commands ? null : menuAt(query, caret, fields, tab);
-  const word = offered ? `${offered.start}:${offered.typed}` : "";
-  const menu = offered && word !== shut ? offered : null;
-  const litAt = menu && lit.at === word ? Math.min(lit.i, menu.offers.length - 1) : 0;
-  // What the offer in focus adds to the word, greyed after the caret when it ends what is typed.
-  const take = menu?.offers[litAt].take ?? "";
-  const rest = menu && caret === query.length && take.toLowerCase().startsWith(menu.typed.toLowerCase()) ? take.slice(menu.typed.length) : "";
+  function scopedSections(): Section[] {
+    const its = inScopes(rows, scopes);
+    if (!words) return rowSections(its, closed(scopes) ? STATUSES : LISTED);
+    const match = matcher(words), found = new Map<string, Found>();
+    for (const h of answered ? answer.kinds.find((g) => g.kind === "chats")?.hits ?? [] : []) if (h.issue) found.set(h.issue.slug, h);
+    for (const r of its) {
+      const m = match(r.title, r.slug);
+      if (m) found.set(r.key, m);
+    }
+    return rowSections(its.filter((r) => found.has(r.key)), STATUSES, found);
+  }
 
-  const track = () => {
-    const box = input.current;
-    setCaret(box && box.selectionStart === box.selectionEnd ? box.selectionStart ?? -1 : -1);
-  };
+  function listNow(): Section[] {
+    if (target) {
+      const acts = subjectActions(target);
+      return [{ key: "target", hits: (words ? matching(acts, words, true).map((m) => m.action) : acts).map((a) => actionRow(a)) }];
+    }
+    if (scoped) return scopedSections();
+    if (!query) return rowSections(rows);
+    const found = commands ? commandSections(words, subject) : words ? typedSections() : [];
+    const top = words ? remembered(words, commands, subject, found.flatMap((s) => s.hits)) : undefined;
+    return top ? [{ key: "top", hits: [top] }, ...found.map((s) => ({ ...s, hits: s.hits.filter((h) => h.key !== top.key) }))] : found;
+  }
+  const sections = listNow().filter((s) => s.hits.length);
+  const hits = sections.flatMap((s) => s.hits);
+  const elsewhere = target || words ? undefined : hits.find((h) => !isHere(h));
+  const focused = hits.find((h) => h.key === at) ?? elsewhere ?? hits[0];
+  const offer = target ? null : offerFor(query, rows, scopes);
+  const ends = target ? null : finishWord(rowOfHit(focused)), about = target ? null : subjectOf(focused);
+
   // Text a chip or an offer leaves or puts back, with the caret where it belongs.
-  const retype = (text: string, to: number) => {
+  const retype = (text: string) => {
     setQuery(text);
-    caretTo.current = to;
+    setAt(null);
+    caretTo.current = text.length;
+    input.current?.focus();
   };
   useLayoutEffect(() => {
     if (caretTo.current === null) return;
     input.current?.setSelectionRange(caretTo.current, caretTo.current);
     caretTo.current = null;
-    track();
-  }, [query, chips]);
-  // The filter text holds from start to end as a chip: it leaves the text, and the caret stays where it began.
-  function chipOf(text: string, start: number, end: number): boolean {
-    const f = filterOf(text.slice(start, end));
-    if (!f || !fieldOf(fields, "", f.key)) return false;
-    setChips((now) => [...now, f]);
-    retype(text.slice(0, start) + text.slice(end).trimStart(), start);
+  }, [query, scopes, target]);
+
+  function narrow() {
+    if (!offer) return;
+    setScopes((now) => [...now, offer.scope]);
+    retype(offer.rest);
+  }
+  function widen(i: number) {
+    setScopes((now) => now.filter((_, j) => j !== i));
+    retype(query);
+  }
+  function enter() {
+    if (!about || !subjectActions(about).length) return;
+    left.current = { query, at: focused?.key ?? null };
+    setTarget(about);
+    retype("");
+  }
+  function back() {
+    setTarget(null);
+    retype(left.current.query);
+    setAt(left.current.at);
+  }
+  function end() {
+    const r = rowOfHit(focused), i = hits.indexOf(focused!);
+    if (!r || !ends) return;
+    setAt((hits[i + 1] ?? hits[i - 1])?.key ?? null);
+    finish(r);
+  }
+  const pick = (h: Hit) => openHit(h, hits.indexOf(h));
+  const move = (step: number) => {
+    const to = hits[hits.indexOf(focused!) + step];
+    if (to) setAt(to.key);
+  };
+
+  function press(e: KeyboardEvent): boolean {
+    const k = keyOf(e), box = input.current, ctrl = e.ctrlKey || e.metaKey;
+    const empty = !box?.value, last = !!box && box.selectionStart === box.selectionEnd && box.selectionEnd === box.value.length;
+    const first = !!box && box.selectionStart === 0 && box.selectionEnd === 0;
+    if (k === "Escape") target ? back() : closeSearch();
+    else if (k === "k" && ctrl) closeSearch();
+    else if (k === "ArrowDown" || (e.ctrlKey && k === "n")) move(1);
+    else if (k === "ArrowUp" || (e.ctrlKey && k === "p")) move(-1);
+    else if (k === "Enter" && ctrl) end();
+    else if (k === "Enter") { if (focused) pick(focused); }
+    else if (k === "Tab") { if (!e.shiftKey) narrow(); }
+    else if (k === "ArrowRight" && last && !e.shiftKey && !ctrl && about) enter();
+    else if (target && ((k === "Backspace" && empty) || (k === "ArrowLeft" && first))) back();
+    else if (k === "Backspace" && first && scoped) widen(scopes.length - 1);
+    else return false;
     return true;
   }
-  // Space or Enter at the end of a filter turns it into a chip.
-  function chipAt(): boolean {
-    const box = input.current, end = box?.selectionStart ?? -1, text = box?.value ?? ""; // the box's own, ahead of a draw
-    if (!box || text.startsWith(">") || end !== box.selectionEnd || /^\S/.test(text.slice(end))) return false;
-    return chipOf(text, text.slice(0, end).search(/\S*$/), end);
-  }
-  // An offer taken, by Tab, Enter among values, or a click: a field's name and colon, typed for its value to follow; a
-  // value, the filter made a chip.
-  function takeOffer(i: number) {
-    const box = input.current, o = menu?.offers[i];
-    if (!box || !menu || !o) return;
-    const text = box.value, end = menu.start + menu.typed.length, next = text.slice(0, menu.start) + o.take + text.slice(end);
-    if (!o.value || !chipOf(next, menu.start, menu.start + o.take.length)) retype(next, menu.start + o.take.length);
-    box.focus();
-  }
-  const light = (step: number) => menu && setLit({ at: word, i: (litAt + step + menu.offers.length) % menu.offers.length });
-  // A chip back into text, at its start, to change it: Backspace right after the chips, or a click on its values.
-  function unchip(i: number) {
-    const text = textOf(chips[i]);
-    setChips((now) => now.filter((_, j) => j !== i));
-    retype(query.trim() ? `${text} ${query.trimStart()}` : text, text.length);
-    input.current?.focus();
-  }
-
-  const dropSubject = () => setSubject(null);
-  const pick = openHit;
-  const state = useRef({ rows, focused, query, chips, chipAt, unchip, menu, litAt, takeOffer, light, shutMenu: () => {}, composing: false, subject, dropSubject, pick });
-  Object.assign(state.current, { rows, focused, query, chips, chipAt, unchip, menu, litAt, takeOffer, light, shutMenu: () => setShut(word), subject, dropSubject, pick });
-
+  const state = useRef({ press, composing: false });
+  state.current.press = press;
 
   useEffect(() => {
     input.current?.focus();
     const caught = takeCaught();
-    if (caught) retype(caught, caught.length);
+    if (caught) retype(caught);
     else input.current?.select(); // an old address's words: typing starts afresh, and Enter or an arrow carries on
     function onKey(e: KeyboardEvent) {
-      const s = state.current, k = keyOf(e), box = input.current;
-      if (e.isComposing || s.composing) return; // the input method owns this key
-      const inBox = !!box && document.activeElement === box;
-      const move = (step: number) => {
-        const i = s.rows.indexOf(s.focused!) + step;
-        if (s.rows[i]) setAt(s.rows[i].key);
-      };
-      const down = k === "ArrowDown" || (e.ctrlKey && k === "n"), up = k === "ArrowUp" || (e.ctrlKey && k === "p");
-      let handled = true;
-      if (k === "Escape") { if (s.menu) s.shutMenu(); else closeSearch(); } // the menu first, then the box
-      else if (k === " " && inBox && s.chipAt()) { /* a chip */ }
-      else if (k === "Backspace" && inBox && s.chips.length && box.selectionStart === 0 && box.selectionEnd === 0) s.unchip(s.chips.length - 1);
-      // Linear's: Backspace in an empty box lets the subject go, for the app's actions.
-      else if (k === "Backspace" && inBox && s.subject && !box.value) s.dropSubject();
-      else if (k === "k" && (e.ctrlKey || e.metaKey)) closeSearch();
-      else if (s.menu && (down || up)) s.light(down ? 1 : -1);
-      else if (down) move(1);
-      else if (up) move(-1);
-      // Enter takes a value; letters that start a field may be words searched for, so there it opens the hit.
-      else if (k === "Enter") { if (s.menu?.offers[s.litAt].value) s.takeOffer(s.litAt); else if (!(inBox && s.chipAt()) && s.focused) s.pick(s.focused, s.rows.indexOf(s.focused)); }
-      else if (k === "Tab" && !e.shiftKey && s.menu) s.takeOffer(s.litAt);
-      else handled = false;
-      if (handled) {
+      if (e.isComposing || state.current.composing) return; // the input method owns this key
+      if (state.current.press(e)) {
         e.preventDefault();
         e.stopImmediatePropagation();
       }
     }
-    // A click outside closes it; the menu, drawn over the page, is inside.
     const onDown = (e: MouseEvent) => {
-      if (!el.current?.contains(e.target as Element) && !menuEl.current?.contains(e.target as Element)) closeSearch();
+      if (!el.current?.contains(e.target as Element) && !(e.target as Element).closest("[data-ui=toast]")) closeSearch();
     };
     addEventListener("keydown", onKey, true);
     document.addEventListener("mousedown", onDown, true);
@@ -501,36 +393,16 @@ const SearchView = observer(function SearchView() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useLayoutEffect(() => {
-    el.current?.querySelector("li[data-on]")?.scrollIntoView({ block: "nearest" });
-  }, [focused?.key]);
-  // A subject let go starts the list at its top.
-  useLayoutEffect(() => {
-    el.current?.querySelector("ul")?.scrollTo({ top: 0 });
-  }, [subject]);
-  // The menu under the word typed, its rows lined up with it, and kept in the window; the completion after the caret,
-  // while the text fits the bar.
-  useLayoutEffect(() => {
-    const box = input.current, list = menuEl.current, after = ghost.current;
-    if (!box) return;
-    const r = box.getBoundingClientRect(), pad = parseFloat(getComputedStyle(box).paddingLeft); // the text starts past the caret's room
-    if (list && menu) {
-      const x = r.left + pad + widthOf(query.slice(0, menu.start), box) - box.scrollLeft - 14;
-      list.style.left = `${Math.max(8, Math.min(x, innerWidth - list.offsetWidth - 8))}px`;
-      list.style.top = `${r.bottom + 8}px`;
-      list.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest" });
-    }
-    if (after) {
-      after.style.left = `${box.offsetLeft + pad + widthOf(query, box)}px`;
-      after.style.top = `${box.offsetTop}px`;
-      after.style.visibility = box.scrollWidth > box.clientWidth ? "hidden" : "";
-    }
-  });
+    const on = el.current?.querySelector("li[data-on]");
+    if (on && focused === hits[0]) el.current?.querySelector("ul")?.scrollTo({ top: 0 });
+    else on?.scrollIntoView({ block: "nearest" });
+  }, [focused?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const row = (h: Hit) => (
     <MenuRow key={h.key} on={h === focused} data-on={h === focused || undefined}
-      onMouseMove={() => { if (h !== focused) setAt(h.key); }} onMouseDown={(e) => { if (e.button === 0) pick(h, rows.indexOf(h)); }}>
+      onMouseMove={() => { if (h !== focused) setAt(h.key); }} onMouseDown={(e) => { if (e.button === 0) pick(h); }}>
       <span {...stylex.props(st.ic, h.kind === "action" && h !== focused && st.actionIc)}>{icon(h)}</span>
-      {h.act ? <span {...stylex.props(st.title)}>{h.title}</span> : <span {...stylex.props(st.title)} dangerouslySetInnerHTML={{ __html: h.title }} />}
+      {h.act ? <span {...stylex.props(st.title)}>{h.title}</span> : <span {...stylex.props(st.title, h.row?.unread && st.unread)} dangerouslySetInnerHTML={{ __html: h.title }} />}
       {h.snippet && <span {...stylex.props(st.match)} dangerouslySetInnerHTML={{ __html: h.snippet }} />}
       {h.act && !h.act.says ? h.act.hint && <span {...stylex.props(st.keys)}>{keysOf(h.act.hint)}</span> : <span {...stylex.props(st.where)}>{where(h)}</span>}
     </MenuRow>
@@ -539,64 +411,51 @@ const SearchView = observer(function SearchView() {
     s.heading && <MenuHeading key={`h-${s.key}`} xstyle={st.heading}>{s.heading}{s.count && <span {...stylex.props(st.all)}>{s.count}</span>}</MenuHeading>,
     ...s.hits.map(row),
   ]);
-  if (!rows.length && (commands || groups)) list.push(<MenuEmpty key="empty">{!commands && !answered ? "Searching…" : filtered ? "No results with these filters" : "No results"}</MenuEmpty>);
-
-  // A chip is red in a kind that has no such field, which searches it as words (step 1.3): Issues have no status.
-  const kindName = KINDS.find((k) => k.kind === tab)?.name;
-  const chip = (f: Filter, i: number) => {
-    const foreign = !!tab && !fieldOf(fields, tab, f.key) && Object.keys(fields).length > 0;
-    const said = chipWords(f, fieldsNamed(fields, tab, f.key));
-    return (
-      <FilterChip key={`${i}/${textOf(f)}`} search foreign={foreign} title={foreign ? `${kindName} have no ${f.key}: searched as words` : undefined}
-        label={f.key} op={said.op} opTitle={f.not ? "Change to is" : "Change to is not"}
-        onOp={() => setChips((now) => now.map((x, j) => (j === i ? { ...x, not: !x.not } : x)))}
-        icons={said.icon} iconGap={said.gap} values={said.values} valuesTitle="Edit as text" onValues={() => unchip(i)}
-        onRemove={() => setChips((now) => now.filter((_, j) => j !== i))} />
-    );
-  };
+  if (!hits.length) list.push(<MenuEmpty key="empty">{asks && !answered ? "Searching…" : words ? "No results" : "Nothing here"}</MenuEmpty>);
 
   return (
     <MenuBox ref={el} command className="search" xstyle={[st.box, overCreator()]} role="dialog" aria-label="Search"
       onMouseDown={(e) => { if (e.target !== input.current) e.preventDefault(); }}>
-      {subject && (
-        <div {...stylex.props(st.subject)} title="Backspace lets it go">
-          {subject.kind === "issue" ? <StateIcon state={issues.bySlug.get(subject.slug)?.state ?? "backlog"} size={12} /> : <Ring size={12} />}
-          <span {...stylex.props(st.subjectTitle)}>{subject.title}</span>
-        </div>
-      )}
+      {(target || (commands && subject)) && <About of={target ?? subject!} />}
       <div {...stylex.props(st.head)}>
         <span {...stylex.props(st.glass)}>{GLYPH.search}</span>
         <div {...sx("s-bar", st.bar)} onMouseDown={(e) => { if (e.target === e.currentTarget) input.current?.focus(); }}>
-          {chips.map(chip)}
-          <CommandInput ref={input} xstyle={st.input} placeholder={chips.length ? "" : "Type a command or search…"} autoComplete="off" spellCheck={false}
-            value={query} onChange={(e) => { setQuery(e.target.value); setShut(""); track(); }} onSelect={track}
+          {!target && scopes.map((s, i) => (
+            <FieldChip key={scopeKey(s)} icon={<span {...stylex.props(st.scopeIc)}>{scopeIcon(s)}</span>} title="Remove filter  Backspace" onClick={() => widen(i)}>{s.name}</FieldChip>
+          ))}
+          <CommandInput ref={input} xstyle={st.input} autoComplete="off" spellCheck={false}
+            placeholder={target ? "Type an action…" : scoped ? "Search in these…" : "Search, or type a project or status to filter…"}
+            value={query} onChange={(e) => { setQuery(e.target.value); setAt(null); }}
             onCompositionStart={() => { state.current.composing = true; }}
             onCompositionEnd={() => { state.current.composing = false; }} />
-          {rest && <span ref={ghost} {...stylex.props(st.ghost)} aria-hidden="true">{rest}</span>}
+          {offer && (
+            <MenuFootButton keys="Tab" title={`Show only ${offer.scope.name}`} onClick={narrow}>
+              <span {...stylex.props(st.offer)}>{scopeIcon(offer.scope)}{offer.scope.name}<span {...stylex.props(st.all)}>{many(offer.count)}</span></span>
+            </MenuFootButton>
+          )}
         </div>
       </div>
-      <MenuList xstyle={st.list}>{list}</MenuList>
+      <MenuList xstyle={[st.list, !words && !commands && st.resting]}>{list}</MenuList>
       <MenuFoot xstyle={st.foot}>
-        <MenuFootButton onClick={() => { if (focused) pick(focused, rows.indexOf(focused)); }}>Open</MenuFootButton>
-        {!commands && !chips.length && (
-          <MenuFootButton onClick={() => { retype(`>${query}`, query.length + 1); input.current?.focus(); }} keys=">">Commands</MenuFootButton>
-        )}
+        <MenuFootButton onClick={() => { if (focused) pick(focused); }}>{focused?.act ? "Run" : "Open"}</MenuFootButton>
+        {ends && <MenuFootButton keys="Ctrl ↵" onClick={end}>{ends}</MenuFootButton>}
+        {about && <MenuFootButton keys="→" onClick={enter}>Actions</MenuFootButton>}
+        {target && <MenuFootButton keys="Esc" onClick={back}>Back</MenuFootButton>}
+        <span {...stylex.props(st.gap)} />
+        {!commands && !scoped && !target && <MenuFootButton onClick={() => retype(`>${query}`)} keys=">">Commands</MenuFootButton>}
       </MenuFoot>
-      {menu && createPortal(
-        <div ref={menuEl} {...stylex.props(st.offers)} role="listbox" aria-label={menu.heading} onMouseDown={(e) => e.preventDefault()}>
-          <div {...stylex.props(st.offersHeading)}>{menu.heading}</div>
-          {menu.offers.map((o, i) => (
-            <div key={o.take} role="option" aria-selected={i === litAt} {...stylex.props(st.offer, i === litAt && st.offerOn)}
-              onMouseMove={() => { if (i !== litAt) setLit({ at: word, i }); }} onMouseDown={(e) => { if (e.button === 0) takeOffer(i); }}>
-              {o.value && <span {...stylex.props(st.offerIc)}>{iconAt16(o.icon)}</span>}
-              <span {...stylex.props(st.offerName, !o.value && st.fieldName)}>{o.name}</span>
-              {o.label && <span {...stylex.props(st.offerLabel, !o.value && st.fieldLabel)}>{o.label}</span>}
-            </div>
-          ))}
-        </div>,
-        document.body,
-      )}
     </MenuBox>
+  );
+});
+
+const isHere = (h: Hit) => deskPath() === `/sessions/${h.session}` || deskPath() === `/issue/${h.issue?.slug}`;
+
+const About = observer(function About({ of }: { of: Subject }) {
+  return (
+    <div {...stylex.props(st.subject)}>
+      {of.kind === "issue" ? <StateIcon state={statusOf(of.slug) ?? "backlog"} size={12} /> : <Ring size={12} />}
+      <span {...stylex.props(st.subjectTitle)}>{of.title}</span>
+    </div>
   );
 });
 
@@ -663,21 +522,14 @@ const st = stylex.create({
     cursor: "text",
   },
   input: { flexGrow: 1, flexShrink: 1, flexBasis: 80, minWidth: 80 },
-  ghost: {
-    position: "absolute",
-    height: 24,
-    fontFamily: type["--font"],
-    fontSize: type["--font-size-sm"],
-    fontWeight: 400,
-    lineHeight: "24px",
-    whiteSpace: "pre",
-    color: color["--text-cmd-hint"],
-    pointerEvents: "none",
-  },
+  offer: { display: "inline-flex", alignItems: "center", gap: space["--space-6"] },
+  scopeIc: { display: "inline-flex", color: color["--text-3"] },
   list: {
     maxHeight: { default: "min(560px, calc(87vh - 140px))", [media.phone]: "calc(100dvh - var(--floor) - 140px)" },
     margin: 0,
   },
+  resting: { maxHeight: { default: "min(456px, calc(87vh - 140px))", [media.phone]: "calc(100dvh - var(--floor) - 140px)" } },
+  unread: { fontWeight: type["--weight-semibold"] },
   heading: { display: "flex", justifyContent: "space-between" },
   all: { fontWeight: type["--weight-regular"], color: color["--text-cmd-hint"] },
   ic: { flex: "none", display: "grid", placeItems: "center", width: 16, height: 16 },
@@ -705,67 +557,5 @@ const st = stylex.create({
   keys: { display: "flex", alignItems: "center", gap: 3, marginLeft: "auto", paddingLeft: space["--space-12"] },
   then: { paddingBlock: 0, paddingInline: 3, fontSize: type["--font-size-xs"], color: color["--text-tip-key"] },
   foot: { gap: space["--space-2"] },
-  offers: {
-    position: "fixed",
-    zIndex: 31,
-    boxSizing: "border-box",
-    width: 350,
-    maxHeight: "min(420px, calc(100vh - 200px))",
-    overflowY: "auto",
-    paddingBlock: space["--space-4"],
-    paddingInline: 0,
-    borderWidth: "0.5px",
-    borderStyle: "solid",
-    borderColor: color["--border-tip"],
-    borderRadius: radius["--radius-card"],
-    backgroundColor: color["--bg-tip"],
-    boxShadow: shadow["--shadow-keys"],
-    fontFamily: type["--font"],
-    fontSize: type["--font-size-sm"],
-    fontWeight: type["--weight-regular"],
-    lineHeight: "normal",
-    color: color["--text-cmd-on"],
-    scrollbarWidth: "thin",
-    scrollbarColor: "var(--scrollbar) transparent",
-  },
-  offersHeading: {
-    display: "flex",
-    alignItems: "center",
-    boxSizing: "border-box",
-    height: 28,
-    paddingTop: 0,
-    paddingInline: 14,
-    paddingBottom: space["--space-2"],
-    fontFamily: type["--font"],
-    fontSize: type["--font-size-xs"],
-    fontWeight: type["--weight-medium"],
-    lineHeight: "normal",
-    color: color["--text-tip-key"],
-  },
-  offer: {
-    display: "flex",
-    alignItems: "center",
-    gap: space["--space-12"],
-    height: 34,
-    marginBlock: 0,
-    marginInline: space["--space-4"],
-    paddingBlock: 0,
-    paddingInline: space["--space-10"],
-    borderRadius: radius["--radius-control"],
-    cursor: "pointer",
-  },
-  offerOn: { backgroundColor: color["--bg-cmd-on"] },
-  offerIc: { flex: "none", display: "grid", placeItems: "center", width: 16, height: 16 },
-  offerName: { flex: "0 1 auto", minWidth: 0, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" },
-  fieldName: { flex: "none" },
-  offerLabel: {
-    flex: "0 100 auto",
-    minWidth: 0,
-    marginLeft: -4,
-    overflow: "hidden",
-    whiteSpace: "nowrap",
-    textOverflow: "ellipsis",
-    color: color["--text-tip-key"],
-  },
-  fieldLabel: { marginLeft: "auto", paddingLeft: space["--space-12"], fontSize: type["--font-size-xs"] },
+  gap: { flex: 1 },
 });

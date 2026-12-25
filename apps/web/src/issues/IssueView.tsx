@@ -12,7 +12,8 @@ import { go, Go } from "../app/nav";
 import { Threads } from "./Threads";
 import { Activity } from "./Activity";
 import { sent, whole } from "../sessions/time";
-import { PRIORITY_NAMES, STATE_NAMES, type Field, type IssueRow, type Priority, type State, type TreeRow } from "../lib/desk";
+import { statusOf } from "../agents/listing";
+import { PRIORITY_NAMES, STATE_NAMES, STATUS_NAMES, type Field, type IssueRow, type Priority, type State, type TreeRow } from "../lib/desk";
 import { CHATS_ICON, fieldIcon, GLYPH, PrioIcon, StateIcon } from "../ui/icons";
 import { toggled } from "../ui/menu";
 import { showFolded } from "../ui/folds";
@@ -318,10 +319,10 @@ function Pick({ look, unset, slug, field, value, title, children }: { look?: "fi
 // alone, a quiet chip filled only under the mouse, that opens the menu it opens on the issue's page. Its priority and
 // labels live in the details under the head, with P ("looks valid", the user, 28 Oct).
 export const HeadStatus = observer(function HeadStatus({ issue }: { issue: IssueRow }) {
-  const p = painted(issue);
+  const p = painted(issue), status = statusOf(p.slug) ?? p.state;
   return (
-    <Pick look="quiet" slug={p.slug} field="state" value={p.state} title={`${STATE_NAMES[p.state]}: change status  S`}>
-      <span {...sx("icon", chipIcon.icon)} data-field="state"><StateIcon state={p.state} /></span>
+    <Pick look="quiet" slug={p.slug} field="state" value={p.state} title={`${STATUS_NAMES[status]}: change status  S`}>
+      <span {...sx("icon", chipIcon.icon)} data-field="state"><StateIcon state={status} /></span>
     </Pick>
   );
 });

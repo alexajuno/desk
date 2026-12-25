@@ -188,7 +188,7 @@ export const Frame = observer(function Frame() {
     <>
       <Decor />
       {/* Settings has its own sidebar, as Linear's. */}
-      {pathname.startsWith("/settings") ? <SettingsNav /> : <Sidebar />}
+      {/^\/(settings|extensions)(\/|$)/.test(pathname) ? <SettingsNav /> : <Sidebar />}
       <Panel><Outlet /></Panel>
       <Aside />
       <Dock />

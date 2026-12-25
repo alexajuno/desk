@@ -59,6 +59,8 @@ import { hold } from "../sync/newer";
 import { media } from "../ui/media.stylex";
 import { cls, join, sx } from "../ui/sx";
 import { color, motion, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
+import { FindButton } from "../ui/Page";
+import { BarApps } from "../frame/Apps";
 import { LiveDot } from "../ui/LiveDot";
 import { type About, guideOf } from "./guides";
 
@@ -354,7 +356,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   return (
     <div {...stylex.props(fr.split)}>
       <div {...sx("session-view", fr.view, tab ? fr.viewCovered : fr.viewFull)}>
-        {!begins && <ChatHead s={s} docked={docked} tabbed={tabbed} inInbox={!docked && !own} />}
+        {begins ? own && <header {...stylex.props(fr.head, fr.headBegins)}><BarApps /><FindButton /></header> : <ChatHead s={s} docked={docked} tabbed={tabbed} inInbox={!docked && !own} />}
         <div {...sx("dock-scroll", fr.scroll, Boolean(tab) && fr.gone)} ref={scrollRef} onScroll={onScroll} tabIndex={-1}
           onWheel={(e) => climbs(e.deltaY < 0)} onKeyDown={(e) => climbs(e.key === "PageUp" || (e.key === " " && e.shiftKey))}
           onTouchStart={(e) => { finger.current = e.touches[0]!.clientY; }}
@@ -421,6 +423,7 @@ const ChatHead = observer(function ChatHead({ s, docked, tabbed, inInbox }: { s:
         </span>
       )}
       {here && docked && <HeadStep data={here} />}
+      <FindButton />
     </header>
   );
 });
@@ -2635,8 +2638,9 @@ const fr = stylex.create({
     lineHeight: "normal",
   },
   titleText: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: color["--text-1"], textDecoration: "none" },
-  headId: { flex: "none", whiteSpace: "nowrap", color: color["--text-1"] },
-  afterId: { marginLeft: -6 },
+  headBegins: { display: { default: "none", [media.phone]: "flex" }, justifyContent: "space-between", borderBottomWidth: 0 },
+  headId: { flex: "none", display: { default: null, [media.phone]: "none" }, whiteSpace: "nowrap", color: color["--text-1"] },
+  afterId: { marginLeft: { default: -6, [media.phone]: -8 } },
   titleInput: {
     display: "inline-block",
     boxSizing: "content-box",

@@ -6,7 +6,6 @@ import { Frame } from "../frame/Frame";
 import { IssuePage } from "../issues/IssuePage";
 import { FilePage } from "../files/FilePage";
 import { InboxPage } from "../inbox/InboxPage";
-import { ChatsPage } from "../lists/ChatsPage";
 import { ExtensionsPage } from "../extensions/ExtensionsPage";
 import { DesignPage } from "../design/DesignPage";
 import { IssuesPage } from "../lists/IssuesPage";
@@ -51,7 +50,7 @@ function ToLabelled({ label }: { label: string }) {
 export const router = createBrowserRouter(
   [{ element: <Frame />, errorElement: <Crashed />, HydrateFallback: Booting, loader: rowsIn, shouldRevalidate: () => false, children: [
     // desk opens on the Inbox; All issues is a click away, on E.
-    { path: "/", element: <Navigate to="/inbox" replace /> },
+    { path: "/", loader: toNewSession },
     { path: "/issues", element: <IssuesPage />, loader: at(({ request }) => listUrl("/issues", "/api/page/issues", search(request))) },
     // The Issues tabs Active and Backlog left on 17 Nov for the one list.
     ...["/backlog", "/issues/active", "/issues/backlog"].map((path) => ({ path, element: <ToIssues /> })),
@@ -64,7 +63,7 @@ export const router = createBrowserRouter(
     // The Inbox fetches nothing: its rows and its open issue come over the sync socket.
     { path: "/inbox", element: <InboxPage /> },
     { path: "/todos", element: <Navigate to="/issues?label.kind=todo" replace /> },
-    { path: "/chats", element: <ChatsPage /> },
+    { path: "/chats", loader: toNewSession },
     { path: "/search", element: <OldSearch /> },
     // Sessions left the sidebar on 17 Oct: it lists what runs, and the search finds the rest.
     { path: "/sessions", element: <Navigate to="/inbox" replace /> },

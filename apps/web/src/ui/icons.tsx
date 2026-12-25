@@ -4,20 +4,20 @@ import * as stylex from "@stylexjs/stylex";
 import { cloneElement, type ReactElement, type ReactNode } from "react";
 import { observer } from "mobx-react-lite";
 import { extras } from "../frame/theme";
-import type { Priority, State } from "../lib/desk";
+import type { Priority, State, Status } from "../lib/desk";
 import { NOEL_RAIL, NoelStateIcon } from "./noelIcons";
 import { cls } from "./sx";
 
-const FILL: Record<string, number> = { backlog: 0, running: 0.5, landing: 0.9 };
+const FILL: Record<string, number> = { backlog: 0, todo: 0, running: 0.5, review: 0.75, landing: 0.9 };
 
-export const StateIcon = observer(function StateIcon({ state, size = 14, xstyle }: { state: State; size?: number; xstyle?: stylex.StyleXStyles }) {
+export const StateIcon = observer(function StateIcon({ state, size = 14, xstyle }: { state: Status; size?: number; xstyle?: stylex.StyleXStyles }) {
   const className = xstyle ? cls(xstyle) : undefined;
-  if (extras.icons === "noel") return <NoelStateIcon state={state} size={size} className={className} />;
+  if (extras.icons === "noel") return <NoelStateIcon state={state === "review" ? "landing" : state === "todo" ? "backlog" : state} size={size} className={className} />;
   const svg = stateSvg(state, size);
   return className ? cloneElement(svg, { className }) : svg;
 });
 
-function stateSvg(state: State, size: number): ReactElement<{ className?: string }> {
+function stateSvg(state: Status, size: number): ReactElement<{ className?: string }> {
   if (state === "done")
     return (
       <svg width={size} height={size} viewBox="0 0 14 14" style={{ color: "var(--state-done)" }}>
@@ -41,7 +41,7 @@ function stateSvg(state: State, size: number): ReactElement<{ className?: string
     );
   const f = FILL[state] ?? 0;
   return (
-    <svg width={size} height={size} viewBox="0 0 14 14" fill="none" style={{ color: `var(--state-${state})` }}>
+    <svg width={size} height={size} viewBox="0 0 14 14" fill="none" style={{ color: `var(--state-${state === "todo" ? "backlog" : state})` }}>
       <circle cx="7" cy="7" r="6" stroke="currentColor" strokeWidth="1.5" {...(state === "backlog" ? { strokeDasharray: "1.4 1.74", strokeDashoffset: "0.65" } : {})} />
       {f > 0 && <circle cx="7" cy="7" r="2" stroke="currentColor" strokeWidth="4" strokeDasharray={`${(12.566 * f).toFixed(3)} 12.566`} transform="rotate(-90 7 7)" />}
     </svg>

@@ -1,10 +1,9 @@
 import type { Action, AppDef } from "../app/define";
 import { openIssue } from "../frame/open";
-import { openSessions } from "../frame/sessionList";
+import { openSearch } from "../search/SearchBox";
 import { newSession } from "../sessions/Dock";
-import { issues } from "../store/issues";
 import { ui } from "../store/ui";
-import { CHATS_ICON, EXTENSIONS_ICON, GLYPH, INBOX_ICON, ISSUES_ICON } from "../ui/icons";
+import { CHATS_ICON, EXTENSIONS_ICON, GLYPH } from "../ui/icons";
 import { onKey } from "./keys";
 
 const create = (): Action[] => [
@@ -21,11 +20,8 @@ export const desk: AppDef = {
   name: "desk",
   home: "/",
   pages: [
-    { id: "inbox", name: "Inbox", keys: "G then I", icon: INBOX_ICON, to: "/inbox", count: () => issues.unread.length },
-    { id: "issues", name: "Issues", keys: "G then E", icon: ISSUES_ICON, to: "/issues" },
-    { id: "chats", name: "Agents", keys: "G then A", icon: CHATS_ICON, to: "/chats", under: ["/sessions"] },
-    { id: "sessions", name: "Sessions", keys: "G then S", icon: CHATS_ICON, rail: false, label: "Open sessions", also: "working replied waiting attention", run: () => openSessions(document.querySelector<HTMLElement>(".sessions-open")) },
-    { id: "extensions", name: "Extensions", keys: "G then X", icon: EXTENSIONS_ICON, to: "/extensions", also: "pool seat" },
+    { id: "chats", name: "Agents", keys: "G then A", icon: CHATS_ICON, rail: false, label: "Agents", also: "inbox issues sessions to do waiting", run: () => openSearch() },
+    { id: "extensions", name: "Extensions", keys: "G then X", icon: EXTENSIONS_ICON, rail: false, to: "/extensions", also: "pool seat" },
   ],
   create,
   creates: ["Create an issue", "C"],

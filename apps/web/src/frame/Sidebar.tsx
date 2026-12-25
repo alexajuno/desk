@@ -8,15 +8,18 @@
 // of the sidebar" (the user, 17 Nov).
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
+import { useLayoutEffect } from "react";
 import { useLocation } from "react-router";
 import { appAt, isHere, railed } from "../app/define";
 import { RailApps } from "./Apps";
-import { rail, setWide } from "./rail";
+import { drawRail, rail, setWide } from "./rail";
 import { NavCount, NavItem, Side, SideEdge, SideRail } from "../ui/Side";
 import { color, radius } from "../ui/tokens.stylex";
 
 export const Sidebar = observer(function Sidebar() {
-  const { pathname } = useLocation(), pages = railed(appAt(pathname));
+  const { pathname } = useLocation(), pages = railed(appAt(pathname)), bare = pages.length < 2;
+  useLayoutEffect(() => { drawRail(bare); return () => drawRail(false); }, [bare]);
+  if (bare) return null;
   return (
     <Side rail>
       <RailApps />

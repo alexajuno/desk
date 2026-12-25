@@ -9,39 +9,44 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { Fragment } from "react";
+import { useLocation } from "react-router";
 import { StatusItem, StatusName, StatusText, StatusWord } from "luic";
 import { Ring } from "../sessions/Dock";
 import { extensions, runCommand, statuses, type BarItem } from "../store/extensions";
-import { SessionDots } from "../ui/LiveDot";
 import { media } from "../ui/media.stylex";
 import { sx } from "../ui/sx";
+import { openSearch } from "../search/SearchBox";
+import { appAt, railed } from "../app/define";
+import { STATUS_NAMES } from "../lib/desk";
+import { StateIcon } from "../ui/icons";
+import { FootApps } from "./Apps";
 import { AsideItem } from "./Aside";
+import { countOf } from "../agents/listing";
 import { HelpButton } from "./help";
-import { dotOf, enterSessions, leaveSessions, needing, openSessions } from "./sessionList";
 
 export const StatusBar = observer(function StatusBar() {
+  const bare = railed(appAt(useLocation().pathname)).length < 2;
   const left = extensions.bar.filter((i) => i.left), right = extensions.bar.filter((i) => !i.left);
   return (
     <div {...stylex.props(s.bar)}>
-      <HelpButton />
+      {bare && <FootApps />}
+      <Agents />
       {left.map((i) => <Item key={i.id} i={i} />)}
       <span {...sx("status-gap", s.gap)} />
-      <Sessions />
       {right.map((i) => <Item key={i.id} i={i} />)}
       <AsideItem />
+      <HelpButton />
     </div>
   );
 });
 
-const hanging = (i: number, n: number) => (n > 1 ? Number(Math.sqrt(Math.max(0, 1 - (2 * i / (n - 1) - 1) ** 2)).toFixed(3)) : 0.6);
-
-const Sessions = observer(function Sessions() {
-  const list = needing();
+const Agents = observer(function Agents() {
   return (
-    <StatusItem hook="sessions-open" onClick={(e) => openSessions(e.currentTarget)}
-      onMouseEnter={(e) => enterSessions(e.currentTarget)} onMouseLeave={leaveSessions}>
-      <StatusName>Sessions</StatusName>
-      {list.length > 0 && <SessionDots dots={list.map((s, i) => ({ key: s.session, state: dotOf(s.need), hang: hanging(i, list.length) }))} />}
+    <StatusItem title="Agents  G then A" onClick={() => openSearch()}>
+      <StatusName>Agents</StatusName>
+      {(["review", "running"] as const).filter(countOf).map((status) => (
+        <span key={status} title={STATUS_NAMES[status]} {...stylex.props(s.count)}><StateIcon state={status} size={12} />{countOf(status)}</span>
+      ))}
     </StatusItem>
   );
 });
@@ -85,4 +90,5 @@ const s = stylex.create({
     boxSizing: "border-box",
   },
   gap: { flex: 1 },
+  count: { display: "inline-flex", alignItems: "center", gap: 4, fontVariantNumeric: "tabular-nums" },
 });

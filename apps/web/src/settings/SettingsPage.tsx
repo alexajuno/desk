@@ -16,7 +16,7 @@ import { Bar, BarTitle, Scroll } from "../ui/Page";
 import { look, PALETTES, patchSettings, setPalette, setTheme, THEMES } from "./choices";
 import { useEditorKeys } from "../issues/IssueView";
 import { ui } from "../store/ui";
-import { GLYPH } from "../ui/icons";
+import { EXTENSIONS_ICON, GLYPH } from "../ui/icons";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "luic";
 import { NavItem, NavLabel, NavTitle, Side } from "../ui/Side";
@@ -35,11 +35,12 @@ interface Settings {
   harness_sudo: boolean;
 }
 
-const PAGES: { group: string; pages: { slug: string; title: string; icon: ReactElement<{ className?: string }> }[] }[] = [
+const PAGES: { group: string; pages: { slug: string; title: string; icon: ReactElement<{ className?: string }>; to?: string }[] }[] = [
   { group: "Personal", pages: [{ slug: "preferences", title: "Preferences", icon: GLYPH.sliders }] },
   { group: "Issues", pages: [{ slug: "workflow", title: "Workflows & automations", icon: GLYPH.parent }] },
+  { group: "Around Claude", pages: [{ slug: "extensions", title: "Extensions", icon: EXTENSIONS_ICON, to: "/extensions" }] },
 ];
-export const TITLES: Record<string, string> = Object.fromEntries(PAGES.flatMap((g) => g.pages).map((p) => [p.slug, p.title]));
+export const TITLES: Record<string, string> = Object.fromEntries(PAGES.flatMap((g) => g.pages).filter((p) => !p.to).map((p) => [p.slug, p.title]));
 
 // Every setting, by its page and its card's heading, as its row names it: each Row draws its own from here, and search
 // finds them by it (search/settings.ts).
@@ -66,7 +67,7 @@ const SETTING = new Map(SETTINGS.map((s) => [s.id, s]));
 // Back to app returns to the last page outside Settings.
 let lastApp = "/issues";
 export function noteAppPath(path: string) {
-  if (!path.startsWith("/settings")) lastApp = path;
+  if (!/^\/(settings|extensions)(\/|$)/.test(path)) lastApp = path;
 }
 
 export const SettingsNav = observer(function SettingsNav() {
@@ -81,7 +82,7 @@ export const SettingsNav = observer(function SettingsNav() {
         <div key={g.group} {...stylex.props(nav.child)}>
           <NavLabel>{g.group}</NavLabel>
           {g.pages.map((p) => (
-            <NavItem key={p.slug} here={here === `/settings/${p.slug}`} to={`/settings/${p.slug}`} icon={p.icon}>
+            <NavItem key={p.slug} here={p.to ? here.startsWith(p.to) : here === `/settings/${p.slug}`} to={p.to ?? `/settings/${p.slug}`} icon={p.icon}>
               <NavTitle>{p.title}</NavTitle>
             </NavItem>
           ))}

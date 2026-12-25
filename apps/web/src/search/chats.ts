@@ -3,8 +3,9 @@
 // and again as the box opens, while the box draws the list it already has. A word matches where a word starts, with its
 // case and accents folded, as the server's search does (sessiontext.ts); what a title does not hold, a typo, a stem or
 // what was typed in the chat, the server finds after (SearchBox.tsx).
-import { makeObservable, observableRef, runInAction } from "mobx";
-import type { IssueRow } from "../lib/desk";
+import { computed, makeObservable, observableRef, runInAction } from "mobx";
+import { KEY, type IssueRow } from "../lib/desk";
+import { issues } from "../store/issues";
 import { escape } from "./settings";
 
 interface Row {
@@ -51,16 +52,42 @@ class Catalog {
 }
 export const catalog = new Catalog();
 
+const refName = (thread: string) => {
+  const [source, ...rest] = thread.split(":");
+  return source === "jira" ? rest.join(":") : source === "github" ? `${rest[1] ?? ""} #${rest[2] ?? ""}` : "";
+};
+
+const refs = computed(() => {
+  const out = new Map<string, string[]>();
+  for (const i of issues.bySlug.values()) out.set(i.slug, [...(i.num ? [`${KEY}-${i.num}`] : []), ...(i.links ?? []).map(refName)]);
+  for (const c of issues.chats.values()) if (c.issue && !c.lead && !c.deleted) out.get(c.issue)?.push(...(c.threads ?? []).map(refName));
+  return out;
+});
+
+const holds = (p: RegExp, text: string) => { p.lastIndex = 0; return p.test(text); };
+
+export function matcher(words: string) {
+  const patterns = (fold(words).match(WORD) ?? []).map((w) => new RegExp(NOT_INSIDE + w, "gu"));
+  const numbered = /\d/.test(words);
+  return (title: string, slug: string | null | undefined, folded = fold(title)): { title: string; snippet: string } | null => {
+    if (patterns.every((p) => holds(p, folded))) return { title: marked(title, folded, patterns), snippet: "" };
+    const ref = numbered && slug ? refs.get().get(slug)?.find((r) => patterns.every((p) => holds(p, fold(r)) || holds(p, folded))) : undefined;
+    return ref ? { title: marked(title, folded, patterns), snippet: marked(ref, fold(ref), patterns) } : null;
+  };
+}
+
 // The first `limit` chats whose title holds every word, in the order the server lists them, and how many in all. With
 // no word, all of them.
 export function findChats(rows: Row[], words: string, limit: number) {
-  const patterns = (fold(words).match(WORD) ?? []).map((w) => new RegExp(NOT_INSIDE + w, "gu"));
-  const found = patterns.length ? rows.filter((c) => patterns.every((p) => { p.lastIndex = 0; return p.test(c.folded!); })) : rows;
+  const match = matcher(words);
+  const found = rows.flatMap((c) => {
+    const m = match(c.title, c.issue?.slug, c.folded!);
+    return m ? [{ c, m }] : [];
+  }).sort((a, b) => Number(!!a.m.snippet) - Number(!!b.m.snippet));
   return {
     count: found.length,
-    hits: found.slice(0, limit).map((c) => ({
-      kind: "chat" as const, found: "browser" as const, key: `chat/${c.id}`, session: c.id, title: marked(c.title, c.folded!, patterns), snippet: "",
-      folder: c.folder, age: c.age, issue: c.issue,
+    hits: found.slice(0, limit).map(({ c, m }) => ({
+      kind: "chat" as const, found: "browser" as const, key: `chat/${c.id}`, session: c.id, ...m, folder: c.folder, age: c.age, issue: c.issue,
     })),
   };
 }
