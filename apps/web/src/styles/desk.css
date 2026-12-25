@@ -376,8 +376,7 @@
   /* Glass, as the desktop's bar and terminal are: the window and the panels are the panel's colour laid over the mesh
      (frame/mesh.ts), the window thinly and the panels thickly, each at the opacity below. Every element painted with
      the panel's fill shows the mesh at the window's place under it (fixed), so a panel's sticky foot or its tab looks
-     the same as the panel around it and still hides what scrolls under it. The bridge is drawn over the window, so
-     it adds just enough of the panel's colour to match the panel. Light's opacities are the lowest that keep text-3
+     the same as the panel around it and still hides what scrolls under it. Light's opacities are the lowest that keep text-3
      at 4.5:1 over every scene's strongest colour; dark's text keeps that at any, so dark's are picked by eye. */
   --glass-app: 0.4;
   --glass-panel: 0.7;
@@ -385,7 +384,6 @@
     var(--mesh, none) center / cover fixed, var(--bg-app);
   --panel-fill: linear-gradient(color-mix(in srgb, var(--bg-panel) calc(var(--glass-panel) * 100%), transparent) 0 0),
     var(--mesh, none) center / cover fixed, var(--bg-panel);
-  --bridge-fill: color-mix(in srgb, var(--bg-panel) calc((1 - (1 - var(--glass-panel)) / (1 - var(--glass-app))) * 100%), transparent);
   color-scheme: dark;
   --state-cross: var(--on-fill);
   --icon-cutout: var(--on-fill);
@@ -421,7 +419,7 @@ kbd { font: var(--weight-medium) 11px var(--font); color: var(--text-3); border:
 :root[data-palette] { --floor: max(var(--tabs-h), env(keyboard-inset-height, 0px)); }
 
 /* sidebar */
-:root[data-palette] { --side-w: 52px; }
+:root[data-palette] { --side-w: var(--rail-w, 48px); }
 :root:has(.settings-side) { --side-w: 244px; }  /* Settings keeps Linear's sidebar of names */
 
 /* The splash (index.html, app/splash.ts), Linear's, read from linear.app's own HTML on 25 Oct: the window's background

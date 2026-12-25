@@ -309,10 +309,12 @@ export const DesignPage = observer(function DesignPage() {
                 <NavItem to="/design" icon={GLYPH.sliders}><NavTitle>NavItem</NavTitle></NavItem>
                 <NavItem to="/design" here icon={GLYPH.parent}><NavTitle>NavItem here</NavTitle></NavItem>
               </div>
-              <div {...stylex.props(s.sideRail)}>
-                <NavItem rail here to="/design" aria-label="Inbox" icon={<RailIcon which="inbox" />}><NavCount>3</NavCount></NavItem>
-                <NavItem rail to="/design" aria-label="Issues" icon={<RailIcon which="issues" />} />
-              </div>
+              {[false, true].map((wide) => (
+                <div key={String(wide)} {...stylex.props(s.sideRail, wide && s.sideRailWide)}>
+                  <NavItem rail wide={wide} here to="/design" name="Inbox" icon={<RailIcon which="inbox" />}><NavCount>3</NavCount></NavItem>
+                  <NavItem rail wide={wide} to="/design" name="Issues" icon={<RailIcon which="issues" />} />
+                </div>
+              ))}
             </div>
           </Section>
           <Section title="StatusItem">
@@ -660,7 +662,8 @@ const s = stylex.create({
   icon: { display: "inline-grid", placeItems: "center", minWidth: size["--icon-md"], minHeight: size["--icon-md"], color: color["--text-2"] },
   top: { alignItems: "flex-start" },
   column: { display: "flex", flexDirection: "column", gap: 1, width: 220 },
-  sideRail: { display: "flex", flexDirection: "column", gap: space["--space-10"], paddingBlock: space["--space-12"], paddingInline: space["--space-12"] },
+  sideRail: { display: "flex", flexDirection: "column", gap: space["--space-6"], boxSizing: "border-box", width: 48, paddingBlock: space["--space-12"], paddingInline: space["--space-8"] },
+  sideRailWide: { width: 88 },
   still: { position: "relative", zIndex: "auto", left: "auto", right: "auto", top: "auto", bottom: "auto", transform: "none", flexShrink: 0 },
   wide: { width: "100%", maxWidth: "100%" },
   props: { width: 272, paddingInline: space["--space-8"] },
