@@ -1,6 +1,6 @@
 ---
 name: desk
-description: Files, finds, updates and starts issues in desk, the user's own workspace at http://127.0.0.1:8790, through its JSON API with curl, and says how a chat on an issue works - keeping its state and landing true, handing work to Sonnet teammates, following Jira tickets and pull requests, running a repo's stack (/check), setting up automations. Use when desk itself comes up, and only then - the user types /desk or names desk ("file a desk issue", "park this in desk", "what's running in desk", "a desk automation"), writes a DESK-n id, or a message holds a 127.0.0.1:8790/issue link, as the first message of a chat started from an issue's page does, or a desk-thread block. A session where desk has not come up is plain Claude, so never load this to track or split up its work, however many steps it has. Not for changing desk's own code, which that repo's CLAUDE.md covers.
+description: Files, finds, updates and starts issues in desk, the user's own workspace at http://127.0.0.1:8790, through its JSON API with curl, and says how a chat on an issue works - keeping its state and landing true, handing work to Sonnet teammates, following Jira tickets, pull requests and Slack threads, running a repo's stack (/check), setting up automations. Use when desk itself comes up, and only then - the user types /desk or names desk ("file a desk issue", "park this in desk", "what's running in desk", "a desk automation"), writes a DESK-n id, or a message holds a 127.0.0.1:8790/issue link, as the first message of a chat started from an issue's page does, or a desk-thread block. A session where desk has not come up is plain Claude, so never load this to track or split up its work, however many steps it has. Not for changing desk's own code, which that repo's CLAUDE.md covers.
 ---
 
 
@@ -158,6 +158,6 @@ The user runs a code block of a reply in a kitty window on their laptop, in the 
 The rest is in files beside this one: read the one you need before its first call.
 
 - [teammates.md](teammates.md): giving an issue's longer work to Sonnet teammates, and compacting after each step.
-- [threads.md](threads.md): the Jira tickets and pull requests a chat follows, and the wakes a thread's new messages bring.
+- [threads.md](threads.md): the Jira tickets, pull requests and Slack threads or channels a chat follows, and the wakes a thread's new messages bring.
 - [stack.md](stack.md): a repo's stack, where a repo with `.claude/desk-stack.json` runs its checks (`/check`).
 - [more.md](more.md): closing settings and the other settings, agents and automations and the Inbox, and what wakes cost.
