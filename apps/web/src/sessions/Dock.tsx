@@ -667,6 +667,17 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     ...(s.working && !liveText.length && !s.asks.some((a) => a.tool !== "sudo") ? [<Working key="working" since={s.since} status={s.status} />] : []),
   ];
   const drawn: (Row | ReactElement)[] = [...rows, ...coming];
+  const [placed, setPlaced] = useState(false);
+  useSplash(s.loaded && drawn.length > 0 && !placed);
+  useEffect(() => {
+    if (placed || !view || !drawn.length) return;
+    let frame = requestAnimationFrame(function look() {
+      const last = [...view.querySelectorAll(".convo-rows [data-index]")].at(-1);
+      if (last?.checkVisibility({ visibilityProperty: true }) && last.getBoundingClientRect().top < view.getBoundingClientRect().bottom) setPlaced(true);
+      else frame = requestAnimationFrame(look);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [placed, view, drawn.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
   return view && drawn.length > 0 && (
     <Virtuoso ref={list} className="convo-rows" customScrollParent={view} data={drawn}
       computeItemKey={(_, d) => (isValidElement(d) ? String(d.key) : keyOf(d))}
