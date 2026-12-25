@@ -5,6 +5,7 @@ import { IconButton } from "luic";
 import { GLYPH } from "../ui/icons";
 import { media } from "../ui/media.stylex";
 import { color, motion, radius, size, space, type } from "../ui/tokens.stylex";
+import { frame } from "../store/frame";
 import type { LiveSession } from "./live";
 import { COUNTDOWN, voice, type Ear } from "./voice";
 
@@ -13,6 +14,7 @@ export const Dictate = observer(function Dictate({ s, ear, focus }: { s: LiveSes
   useLayoutEffect(() => { if (free) voice.attach(s, ear); }, [s, ear, free]);
   useLayoutEffect(() => () => voice.release(s), [s]);
   const on = voice.session === s, live = on && voice.hearing;
+  if (!frame.data?.dictates) return null;
   return (
     <IconButton className="voice-btn" label={on ? "Stop dictating" : "Dictate"} title={on ? "Stop dictating  Ctrl M" : "Dictate  Ctrl M"} on={on} aria-pressed={on}
       xstyle={[styles.mic, live && styles.live]}

@@ -4,6 +4,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import * as activity from "./activity.ts";
+import * as settings from "./settings.ts";
 import * as agents from "./agents.ts";
 import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
@@ -528,6 +529,7 @@ export async function framePage(old = false, all?: Map<string, Issue>) {
     ...chatsNow(all),
     sessions: workingNow(all),
     live: Object.fromEntries([...all.values()].filter((i) => sessionOf(i) && !CLOSED.has(i.state)).map((i) => [i.slug, talkOf(i)])),
+    dictates: Boolean(settings.value("voice.command")),
     ...(old ? {
       inbox: inbox.unreadCount(),
       triage: [], // Triage left on 16 Nov

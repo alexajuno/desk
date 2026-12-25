@@ -117,6 +117,7 @@ const runnable = (block: Element) => {
 
 if (ON_LAPTOP) {
   void fetch("/api/programs").then((res) => (res.ok ? res.json() : Promise.reject(res))).then((names: string[]) => {
+    if (!names.includes("kitty")) return;
     programs = new Set(names);
     for (const block of document.querySelectorAll(".code-block[data-session]:not(:has(.code-run))")) {
       if (runnable(block)) block.querySelector(".code-actions")?.insertAdjacentHTML("afterbegin", RUN);

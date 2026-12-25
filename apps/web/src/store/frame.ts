@@ -25,6 +25,7 @@ export interface FrameData {
   chats: ChatRow[]; // the other sessions still in hand, the newest first
   sessions: OpenSession[]; // those with a turn running (the server's pages.ts, workingNow)
   live: Record<string, string>; // slug: where its session stands, for each open issue with one
+  dictates?: boolean;
 }
 
 // A frame with nothing in it. A frame from a desk of another version can lack a list this app reads, such as a tab
