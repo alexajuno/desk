@@ -35,7 +35,7 @@ async function login(): Promise<string> {
   return auth;
 }
 
-async function call(path: string, params: Record<string, string> = {}, send?: unknown): Promise<Record<string, any>> {
+async function call(path: string, params: Record<string, string> | string[][] = {}, send?: unknown): Promise<Record<string, any>> {
   for (let tries = 0; ; tries++) {
     const r = await fetch(`${site()}/rest/api/2/${path}?${new URLSearchParams(params)}`, {
       method: send === undefined ? "GET" : "POST", body: send === undefined ? undefined : JSON.stringify(send),
@@ -108,12 +108,17 @@ export function changesOf(key: string, ticket: Record<string, any>, since: numbe
 // ---- A ticket, whole
 
 // Whether a ticket exists and the token can read it, for attaching it to a chat (threads.ts, idOf).
-export async function exists(key: string): Promise<boolean> {
+export const exists = async (key: string): Promise<boolean> => (await numberOf(key)) !== null;
+
+const numbers = new Map<string, string>();
+
+async function numberOf(key: string): Promise<string | null> {
   try {
-    await call(`issue/${key}`, { fields: "summary" });
-    return true;
+    const number = String((await call(`issue/${key}`, { fields: "summary" })).id);
+    numbers.set(key, number);
+    return number;
   } catch (e) {
-    if (/answered 40[04]/.test((e as Error).message)) return false;
+    if (/answered 40[04]/.test((e as Error).message)) return null;
     throw e;
   }
 }
@@ -139,11 +144,15 @@ export async function thread(id: string): Promise<{ who: string; at: number; tex
   ];
 }
 
-export async function search(jql: string): Promise<{ key: string; title: string; link: string }[]> {
+const RECONCILED = 50;
+
+export async function search(jql: string, changed: string[] = []): Promise<{ key: string; title: string; link: string }[]> {
   const found: { key: string; title: string; link: string }[] = [];
+  const reconciled = (await Promise.all(changed.slice(-RECONCILED).map((key) => numbers.get(key) ?? numberOf(key)))).filter((n) => n !== null);
+  const asked = [["jql", jql], ["fields", "summary"], ["maxResults", "100"], ...reconciled.map((n) => ["reconcileIssues", n])];
   let page: string | undefined;
   do {
-    const r = await call("search/jql", { jql, fields: "summary", maxResults: "100", ...(page && { nextPageToken: page }) });
+    const r = await call("search/jql", page ? [...asked, ["nextPageToken", page]] : asked);
     if (!Array.isArray(r.issues)) throw new Error("Jira’s answer holds no tickets");
     for (const t of r.issues as { key: string; fields?: { summary?: string } }[]) found.push({ key: t.key, title: String(t.fields?.summary ?? ""), link: linkOf(t.key) });
     page = r.isLast ? undefined : r.nextPageToken;
@@ -194,7 +203,16 @@ export interface Event {
   key: string;
 }
 
+const listeners = new Set<(keys: string[]) => void>();
+
+export function onEvents(listener: (keys: string[]) => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
 export async function take(events: Event[], followed: Set<string>): Promise<{ written: number; dropped: number }> {
+  const keys = [...new Set(events.map((e) => e.key).filter((key) => KEY.test(key ?? "")))];
+  if (keys.length) for (const listener of listeners) listener(keys);
   let written = 0, dropped = 0;
   const named = new Map<string, number>();
   for (const { key } of events) {

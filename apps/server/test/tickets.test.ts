@@ -18,13 +18,15 @@ const EMAIL = "qa@acme.test", TOKEN = "secret-token", PAGE = 2;
 const jira = {
   tickets: [] as { key: string; summary: string }[],
   status: 200,
-  asked: [] as { jql: string; page: string | null }[],
+  asked: [] as { jql: string; page: string | null; reconciled: string[] }[],
+  lagging: new Set<string>(),
   comments: new Map<string, { id: string; at: string; body: string }[]>(),
   gone: new Set<string>(),
   changesStatus: 200,
   requests: [] as string[],
   site: "",
 };
+const idOf = (key: string) => `100${key.split("-")[1]}`;
 const server = createServer((req, res) => {
   const url = new URL(req.url!, "http://x"), answer = (body: unknown, status = 200) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
   if (req.method !== "GET") return answer({ errorMessages: ["not here"] }, 404);
@@ -32,8 +34,9 @@ const server = createServer((req, res) => {
   const commentsOf = (key: string) => jira.comments.get(key) ?? [];
   const issue = /^\/rest\/api\/2\/issue\/([A-Z]+-\d+)$/.exec(url.pathname)?.[1];
   if (issue) {
+    if (jira.gone.has(issue)) return answer({ errorMessages: ["Issue does not exist"] }, 404);
     if (jira.changesStatus !== 200) return answer({}, jira.changesStatus);
-    return answer({ key: issue, changelog: { histories: [] }, fields: { comment: { comments: commentsOf(issue).map((c) => ({ id: c.id, created: c.at, updated: c.at, body: c.body, author: { displayName: "dev" } })) } } });
+    return answer({ id: idOf(issue), key: issue, changelog: { histories: [] }, fields: { comment: { comments: commentsOf(issue).map((c) => ({ id: c.id, created: c.at, updated: c.at, body: c.body, author: { displayName: "dev" } })) } } });
   }
   if (url.pathname !== "/rest/api/2/search/jql") return answer({ errorMessages: ["not here"] }, 404);
   if (req.headers.authorization !== `Basic ${Buffer.from(`${EMAIL}:${TOKEN}`).toString("base64")}`) return answer({}, 401);
@@ -46,10 +49,12 @@ const server = createServer((req, res) => {
   }
   if (jira.status !== 200) return answer({ errorMessages: [`Secret ticket text ${jira.tickets[0]?.summary}`] }, jira.status);
   const jql = url.searchParams.get("jql")!, page = url.searchParams.get("nextPageToken");
-  jira.asked.push({ jql, page });
+  const reconciled = url.searchParams.getAll("reconcileIssues");
+  jira.asked.push({ jql, page, reconciled });
   if (jql === "bad jql") return answer({ errorMessages: ["Error in the JQL Query"] }, 400);
-  const from = Number(page ?? 0), to = from + PAGE, isLast = to >= jira.tickets.length;
-  answer({ issues: jira.tickets.slice(from, to).map((t) => ({ key: t.key, fields: { summary: t.summary } })), isLast, ...(!isLast && { nextPageToken: String(to) }) });
+  const indexed = jira.tickets.filter((t) => !jira.lagging.has(t.key) || reconciled.includes(idOf(t.key)));
+  const from = Number(page ?? 0), to = from + PAGE, isLast = to >= indexed.length;
+  answer({ issues: indexed.slice(from, to).map((t) => ({ key: t.key, fields: { summary: t.summary } })), isLast, ...(!isLast && { nextPageToken: String(to) }) });
 });
 
 let host: Awaited<ReturnType<typeof fakeHost>>;
@@ -62,7 +67,7 @@ const make = () => new Tickets({
   setting: (name) => chosen[name] ?? "",
   site: () => String(settings.value("jira.site") ?? ""),
   test: () => testDesk,
-  search: (jql) => desk.jira.search(jql),
+  search: (jql, changed) => desk.jira.search(jql, changed),
   followed: async () => (await desk.threads.followed("jira")).map((t) => t.id),
   busy: (thread) => desk.chats.busy(thread),
   catchUp: (threads) => desk.jira.catchUp(threads),
@@ -99,6 +104,7 @@ before(async () => {
   host = await fakeHost(home, "8996");
 });
 beforeEach(async () => {
+  await tickets.stop();
   await finish();
   for (const c of [...chats.all().values()]) for (const t of c.threads ?? []) await chats.letGo(c.id, t);
   host.started.length = 0;
@@ -109,6 +115,7 @@ beforeEach(async () => {
   jira.requests.length = 0;
   jira.comments.clear();
   jira.gone.clear();
+  jira.lagging.clear();
   jira.changesStatus = 200;
   await db.sql().query("delete from notices");
   await db.sql().query("delete from meta where name like 'jira since %'");
@@ -121,6 +128,7 @@ beforeEach(async () => {
   tickets = make();
 });
 after(async () => {
+  await tickets.stop();
   host.close();
   server.close();
   server.closeAllConnections();
@@ -229,7 +237,7 @@ for (const [what, break_, warning] of [
     const before = structuredClone([...kept]);
     jira.tickets.push(ticket(2));
     break_();
-    const waits: number[] = [];
+    const waits: (number | null)[] = [];
     for (let i = 0; i < 6; i++) waits.push(await tickets.look());
     assert.deepEqual(waits, [2, 4, 8, 15, 15, 15].map((m) => m * 60_000));
     assert.deepEqual([...kept], before);
@@ -348,4 +356,129 @@ test("every followed ticket is read, past one page, and a deleted one does not f
   comment(43, "the last one");
   await tickets.look();
   assert.deepEqual((await noticed()).map((n) => n.thread), ["jira:QA-43"]);
+});
+
+const settle = () => new Promise((done) => setTimeout(done, 150));
+
+test("a Jira event starts the new ticket's chat at once, and the look each minute stops for good", async () => {
+  assert.equal(await tickets.look(), 60_000);
+  jira.tickets = [ticket(51)];
+  tickets.told(["QA-51"]);
+  await settle();
+  assert.deepEqual(started(), [linkOf(51)]);
+  assert.equal(await tickets.look(), null);
+  tickets = make();
+  assert.equal(await tickets.look(), null);
+  await tickets.stop();
+  await tickets.forget();
+  tickets = make();
+  assert.equal(await tickets.look(), 60_000);
+});
+
+test("Jira's events reach a listener by their tickets, followed or not, each once, until it is disposed", async () => {
+  const heard: string[][] = [];
+  const listening = desk.jira.onDidReceiveEvents((keys) => void heard.push(keys));
+  const event = (key: string) => ({ source: "jira" as const, key });
+  await jiraThreads.take([event("QA-52"), event("QA-53"), event("QA-52"), event("not a key")], new Set(["jira:QA-53"]));
+  await jiraThreads.take([], new Set());
+  await jiraThreads.take([event("not a key")], new Set());
+  listening.dispose();
+  await jiraThreads.take([event("QA-54")], new Set());
+  assert.deepEqual(heard, [["QA-52", "QA-53"]]);
+});
+
+test("an event's ticket is found before Jira's search has caught up with it", async () => {
+  await tickets.look();
+  jira.tickets = [54, 55, 56].map(ticket);
+  jira.lagging.add("QA-56");
+  await tickets.look();
+  assert.deepEqual(started(), [54, 55].map(linkOf));
+  jira.gone.add("QA-404");
+  jira.asked.length = 0;
+  tickets.told(["QA-56", "QA-404"]);
+  await settle();
+  assert.deepEqual(started(), [54, 55, 56].map(linkOf));
+  assert.deepEqual(jira.asked.map((a) => a.reconciled), [[idOf("QA-56")], [idOf("QA-56")]]);
+  assert.equal(warned, null);
+});
+
+test("a look that failed, or could not start the chat, still finds the event's ticket when it tries again", async () => {
+  await tickets.look();
+  jira.tickets = [ticket(59)];
+  jira.lagging.add("QA-59");
+  jira.status = 500;
+  tickets.told(["QA-59"]);
+  await settle();
+  jira.status = 200;
+  host.failing = true;
+  assert.equal(await tickets.look(), 60_000);
+  host.failing = false;
+  jira.requests.length = 0;
+  await tickets.look();
+  assert.deepEqual(started(), [linkOf(59)]);
+  assert.deepEqual(jira.requests.filter((path) => path.endsWith("/issue/QA-59")), []);
+});
+
+test("an event that arrives while it looks makes it look once more", async () => {
+  await tickets.look();
+  tickets.told(["QA-57"]);
+  await new Promise((done) => setTimeout(done, 1));
+  jira.tickets = [ticket(58)];
+  jira.lagging.add("QA-58");
+  tickets.told(["QA-58"]);
+  tickets.told(["QA-58"]);
+  await settle();
+  assert.deepEqual(started(), [linkOf(58)]);
+  assert.ok(jira.asked.length <= 3, String(jira.asked.length));
+});
+
+test("a ticket held back starts as one of its chats ends its turn, and another chat's turn brings no look", async () => {
+  const listening = desk.chats.onDidEndTurn((threads) => tickets.ended(threads));
+  await tickets.look();
+  const other = await desk.chats.start({ message: "go", title: "Not a ticket of its own", threads: ["jira:QA-60"] });
+  jira.tickets = [61, 62, 63, 64].map(ticket);
+  tickets.told(["QA-61"]);
+  await settle();
+  assert.deepEqual(started().slice(1), [61, 62, 63].map(linkOf));
+  jira.asked.length = 0;
+  host.say(other.session, false);
+  await settle();
+  assert.equal(jira.asked.length, 0);
+  host.say(host.started[1].id, false);
+  await settle();
+  assert.deepEqual(started().slice(1), [61, 62, 63, 64].map(linkOf));
+  jira.asked.length = 0;
+  host.say(host.started[2].id, false);
+  await settle();
+  listening.dispose();
+  assert.equal(jira.asked.length, 0);
+});
+
+test("a ticket held back starts once a chat that held it back lets its ticket go", async () => {
+  const listening = desk.threads.onDidChangeFollowed(() => tickets.freed());
+  await tickets.look();
+  jira.tickets = [71, 72, 73, 74].map(ticket);
+  tickets.told(["QA-71"]);
+  await settle();
+  assert.equal(started().length, 3);
+  await chats.letGo(chats.follower("jira:QA-72")!.id, "jira:QA-72");
+  await new Promise((done) => setTimeout(done, 500));
+  listening.dispose();
+  assert.deepEqual(started(), [71, 72, 73, 74].map(linkOf));
+});
+
+test("with events, a failed look and a chat that will not start are still tried again", async () => {
+  await tickets.look();
+  tickets.told(["QA-65"]);
+  await settle();
+  jira.tickets = [ticket(65)];
+  jira.status = 500;
+  assert.equal(await tickets.look(), 120_000);
+  assert.equal(await tickets.look(), 240_000);
+  jira.status = 200;
+  host.failing = true;
+  assert.equal(await tickets.look(), 60_000);
+  host.failing = false;
+  assert.equal(await tickets.look(), null);
+  assert.deepEqual(started(), [linkOf(65)]);
 });

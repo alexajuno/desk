@@ -198,6 +198,14 @@ const chatBusy = (thread: string) => {
   return chat !== null && turns.working(chat.session);
 };
 
+const onTurnEnd = (listener: (threads: string[]) => unknown) =>
+  turns.onChange((_sessions, ended) => {
+    for (const session of ended) {
+      const followed = chatstore.found(session)?.threads;
+      if (followed?.length) listener(followed);
+    }
+  });
+
 export interface PageRequest {
   method: string;
   path: string;
@@ -550,7 +558,11 @@ export function api(owner: string) {
       },
       quietUntil: (until: number | null) => push.quietUntil(until),
     },
-    jira: { search: jira.search, catchUp: jira.catchUp },
+    jira: {
+      search: jira.search,
+      catchUp: jira.catchUp,
+      onDidReceiveEvents: (listener: (keys: string[]) => unknown) => new Disposable(jira.onEvents(listener)),
+    },
     threads: {
       registerThreadProvider: (source: Notice["source"], provider: threadkinds.ThreadProvider) => new Disposable(threadkinds.register(source, provider)),
       followed: (source: Notice["source"]) => threads.followed(source),
@@ -561,6 +573,7 @@ export function api(owner: string) {
       keepOneChat: (agent: string) => new Disposable(lasting.keep(agent)),
       start: startChat,
       busy: chatBusy,
+      onDidEndTurn: (listener: (threads: string[]) => unknown) => new Disposable(onTurnEnd(listener)),
     },
     commands: {
       registerCommand(id: string, run: (...args: unknown[]) => unknown) {
