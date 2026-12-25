@@ -8,9 +8,49 @@ You are Claude Code, and the person you work for asked you to install desk. They
 uname -s; uname -m; cat /proc/sys/kernel/osrelease; systemctl --user is-system-running; command -v claude node jq git curl; node --version
 ```
 
-- `uname -s` has to be `Linux`. On Windows desk runs inside WSL, in the same Ubuntu as Claude Code. In PowerShell or Git Bash, stop: say that Claude Code here runs on Windows itself, that desk needs it in Ubuntu, and offer to help set that up.
+- `uname -s` has to be `Linux`. On Windows, in PowerShell or Git Bash, npm refuses the package (`EBADPLATFORM`): do the part below first, then every step from here on in Ubuntu.
 - macOS is not supported yet: say so and stop.
 - When `systemctl --user` cannot connect in WSL, systemd is off. It needs `[boot]` and `systemd=true` in `/etc/wsl.conf`, written with sudo, and then `wsl --shutdown` from Windows, which also closes this chat. Give them the two commands, and tell them to ask you again afterwards.
+
+## On Windows first: Ubuntu, with a Claude Code of its own
+
+desk runs in Ubuntu inside Windows (WSL), and so does the Claude Code it works with. Theirs on Windows stays as it is. It takes one Yes on a Windows prompt and one restart, which closes this chat: before it, tell them to open `claude --continue` in the same folder afterwards and ask you to carry on. This shows how far it is:
+
+```powershell
+$env:WSL_UTF8 = 1; wsl --status; wsl --list --verbose
+```
+
+Where WSL is missing, tell them to choose Yes, run this, and have them restart. An administrator's password they do not have is a reason to stop.
+
+```powershell
+Start-Process wsl -Verb RunAs -Wait -ArgumentList '--install','--no-distribution'
+```
+
+Where there is no Ubuntu of version 2, this makes one that asks nothing. `whoami` has to say `me`. `0x80370102` means virtualization is off in the computer's BIOS: say so and stop.
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\.cloud-init" | Out-Null
+@'
+#cloud-config
+users:
+- name: me
+  groups: [adm, sudo, plugdev]
+  shell: /bin/bash
+write_files:
+- path: /etc/wsl.conf
+  append: true
+  content: |
+    [user]
+    default=me
+packages: [git, curl]
+'@ | Set-Content -Encoding ascii "$HOME\.cloud-init\Ubuntu-24.04.user-data"
+wsl --install -d Ubuntu-24.04 --no-launch
+wsl -d Ubuntu-24.04 -u root -- cloud-init status --wait
+wsl --terminate Ubuntu-24.04
+wsl -d Ubuntu-24.04 -- whoami
+```
+
+Then run each bash block of these steps from a file with LF line endings, `wsl -d Ubuntu-24.04 -- bash -l <its path under /mnt/c>`, so that no shell in between changes it, and what needs root with `wsl -d Ubuntu-24.04 -u root --`, which asks for no password. Install Claude Code there, `curl -fsSL https://claude.ai/install.sh | bash`, and have them open Ubuntu from the Start menu, type `claude` and sign in. Where their company hands out the Claude account with a tool of its own, that tool goes into Ubuntu too, by the company's steps for Linux. Never copy the sign-in over from Windows, since the two copies would sign each other out. `claude -p "Say OK"` has to answer there before you go on.
 
 ## 2. Node 24 and jq, without a password
 
