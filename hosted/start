@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+skills=$(npm root -g)/@alexajuno/desk/skills
+mkdir -p ~/.claude/skills ~/projects
+for skill in "$skills"/*/; do
+  [ "$(basename "$skill")" = sudo ] || ln -sfn "${skill%/}" ~/.claude/skills/"$(basename "$skill")"
+done
+exec desk
