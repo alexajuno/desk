@@ -6,12 +6,16 @@ import { useEffect } from "react";
 import { type LoaderFunctionArgs, replace, useParams } from "react-router";
 import { ChatView, makeSession } from "../sessions/Dock";
 import { useHarness } from "../sessions/live";
+import { BarApps } from "../frame/Apps";
+import { Bar } from "../ui/Page";
 import { sx } from "../ui/sx";
 
 export async function toNewSession({ request }: LoaderFunctionArgs) {
   const id = await makeSession(new URL(request.url).searchParams.get("say") ?? "");
-  return replace(id ? `/sessions/${id}` : "/inbox");
+  return id ? replace(`/sessions/${id}`) : null;
 }
+
+export const NoSession = () => <Bar crumb={<BarApps />} />;
 
 export function SessionPage() {
   const { id = "" } = useParams();

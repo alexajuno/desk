@@ -1,5 +1,5 @@
 const ICON = "/icons/icon-192.png";
-const LOST = { title: "desk did not get your answer", body: "Tap to answer it in the Inbox." };
+const LOST = { title: "desk did not get your answer", body: "Tap to answer it in desk." };
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));

@@ -58,7 +58,7 @@ export const FilePage = observer(function FilePage() {
   }, [data]);
   return (
     <>
-      <Bar crumb={<><BarLink to="/issues">Issues</BarLink><BarSep /><BarLink to={`/issue/${slug}`}>{data?.issue.title}</BarLink><BarSep /><span>{name}</span></>}
+      <Bar crumb={<><BarLink to={`/issue/${slug}`}>{data?.issue.title}</BarLink><BarSep /><span>{name}</span></>}
         tools={data?.editor ? null : <ReadToggle on={read} set={toggle} />} />
       {data?.editor ? (
         <iframe {...stylex.props(s.frame)} aria-label={data.name} src={`/api/editors/${data.issue.slug}/${encodeURIComponent(data.name)}`} />

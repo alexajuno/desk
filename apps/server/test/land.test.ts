@@ -28,7 +28,7 @@ const patch = async (slug: string, payload: object) => {
   const res = await app.inject({ method: "PATCH", url: `/api/issues/${slug}`, headers, payload });
   return { status: res.statusCode, body: res.json() as Record<string, any> };
 };
-const approve = (slug: string, src = "") => app.inject({ method: "POST", url: `/issue/${slug}/approve`, headers, payload: { src } });
+const approve = (slug: string) => app.inject({ method: "POST", url: `/issue/${slug}/approve`, headers });
 const standing = async (slug: string) => {
   const { state, waiting_on, landed, lands } = await store.load(slug);
   return { state, waiting_on, landed, lands };
@@ -51,15 +51,13 @@ test("Approve leaves the issue In progress when its chat says so, and the next A
   assert.deepEqual(await standing(slug), { state: "done", waiting_on: null, landed: "two", lands: null });
 });
 
-test("Approve from the Inbox stays on an issue that goes on, and leaves a finished one", async () => {
-  const slug = await running("From the Inbox");
-  const to = async () => new URL((await approve(slug, "inbox")).headers.location!, "http://desk").searchParams;
+test("Approve goes back to the issue, saying what landed while the issue goes on", async () => {
+  const slug = await running("Back to it");
+  const to = async () => (await approve(slug)).headers.location!;
   await patch(slug, { lands: { steps: ["true"], state: "running" } });
-  const on = await to();
-  assert.deepEqual([on.get("i"), on.get("msg"), on.get("note")], [slug, "Landed: From the Inbox", null]);
+  assert.equal(new URL(await to(), "http://desk").searchParams.get("msg"), "Landed: Back to it");
   await patch(slug, { lands: { steps: ["true"] } });
-  const off = await to();
-  assert.deepEqual([off.get("i"), off.get("msg"), off.get("note")], [null, null, "Landed: From the Inbox"]);
+  assert.equal(await to(), `/issue/${slug}`);
 });
 
 test("Approve leaves the issue Waiting on whom its chat names", async () => {

@@ -4,6 +4,8 @@ import { observer } from "mobx-react-lite";
 import { Fragment, useEffect, useRef } from "react";
 import { Navigate, useParams } from "react-router";
 import { usePage } from "../api/page";
+import { BarApps } from "../frame/Apps";
+import { useRead } from "../inbox/NotifiedPage";
 import { Bar, BarCrumb, BarLink, BarMore, BarSep, Scroll } from "../ui/Page";
 import { ID } from "../lib/desk";
 import { issues } from "../store/issues";
@@ -28,6 +30,7 @@ export const IssuePage = observer(function IssuePage() {
   useEffect(() => { scroll.current?.scrollTo(0, 0); }, [shownSlug]);
   useEffect(() => { if (shown) document.title = `${shown.issue.title} · desk`; }, [shown]);
   useLive(shown, reload);
+  useRead(shownSlug ?? "");
 
   const p = shown && painted(shown.issue);
   const current = ID.test(slug) ? issues.slugOfId(slug) : null;
@@ -38,9 +41,9 @@ export const IssuePage = observer(function IssuePage() {
       <Bar
         crumb={shown && p ? (
           <>
-            <BarLink crumb to="/issues">Issues</BarLink>
-            {shown.trail.map((a) => (<Fragment key={a.slug}><BarSep /><BarLink crumb to={`/issue/${a.slug}`}>{a.title}</BarLink></Fragment>))}
-            <BarSep /><BarCrumb>{id && <IssueId id={id} />}{p.title}</BarCrumb>
+            <BarApps />
+            {shown.trail.map((a) => (<Fragment key={a.slug}><BarLink crumb to={`/issue/${a.slug}`}>{a.title}</BarLink><BarSep /></Fragment>))}
+            <BarCrumb>{id && <IssueId id={id} />}{p.title}</BarCrumb>
           </>
         ) : null}
         tools={

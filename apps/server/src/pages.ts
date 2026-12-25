@@ -12,7 +12,6 @@ import * as customeditors from "./customeditors.ts";
 import { alarms } from "./due.ts";
 import { ISSUES_DIR } from "./config.ts";
 import { sql } from "./db.ts";
-import * as fields from "./fields.ts";
 import * as github from "./github.ts";
 import * as idle from "./idle.ts";
 import * as store from "./issues.ts";
@@ -32,7 +31,6 @@ import { findScored, markRanges } from "./search.ts";
 import * as sessions from "./sessions.ts";
 import * as threads from "./threads.ts";
 import * as turns from "./turns.ts";
-import * as views from "./views.ts";
 import * as wakes from "./wakes.ts";
 import { nearDay, parseLocal, shortDate, shortDateTime, waited } from "./when.ts";
 
@@ -554,46 +552,6 @@ export const anyChangePage = async (session: string) => ({ any: await changes.an
 
 export const changedFilePage = async (session: string, change: string, blob: string) => changes.file(await ofSession(session), change, blob);
 
-// A list's groups, chips and view. A group's + opens the new issue panel with what the group says, where the panel can
-// take it: its priority, its label, or Backlog, and with what the page adds (add). No add, no +.
-// On a board, a card's sub-issues read as done of all, as Linear's do.
-function listingJson(listing: views.Listing, path: string, add: Record<string, unknown> | null, all?: Map<string, Issue>) {
-  const v = listing.view, data = views.data(listing);
-  const subsOf = (p: Issue) => {
-    const kids = all && v.layout === "board" ? store.children(all, p.slug) : [];
-    return kids.length ? [kids.filter((k) => CLOSED.has(k.state)).length, kids.length] : null;
-  };
-  const node = (p: Issue, g: views.Group): unknown => {
-    const kids = views.kidsOf(g, p.slug);
-    return { ...issueJson(p), open: kids.filter((k) => !CLOSED.has(k.state)).length, context: g.context.has(p.slug), subs: subsOf(p),
-      kids: kids.map((k) => node(k, g)) };
-  };
-  const groups = listing.groups.map((g) => {
-    let preset: unknown = null;
-    if (add && v.group !== "none") {
-      const label = views.labelKey(v.group);
-      const own = (label && g.value !== "none" ? { labels: { [label]: g.value } } : null) ?? ({
-        priority: { priority: g.value }, status: g.value === "backlog" ? { state: g.value } : null,
-      } as Record<string, object | null>)[v.group] ?? null;
-      preset = own && { ...own, ...add };
-    }
-    return { value: g.value, label: g.label, icon: g.icon, count: g.count, preset, items: g.items.map((p) => node(p, g)) };
-  });
-  return {
-    view: data, grouped: v.group !== "none", groups, hidden: listing.hidden,
-    chips: listing.chips.map((c) => ({ name: c.name, label: c.label, not: c.not, values: c.values.map((x) => [...x]) })),
-    // Folding a group is remembered per page and grouping, under the bare page for its default grouping.
-    collapse_key: path + (v.group === (data.defaults as Record<string, string>).group ? "" : ` ${v.group}`),
-  };
-}
-
-// The Issues page: one list of every open issue, since its Active and Backlog tabs left on 17 Nov.
-export async function issuesPage(query: string) {
-  const all = await store.loadAll();
-  const listing = views.build(views.parse("issues", query), [...all.values()], all);
-  return listingJson(listing, "/issues", {}, all);
-}
-
 // An agent's page (/agent/<name>): who it is, its chats with no issue, the one at work first and then the one that moved
 // last: "i also need to be able to jump to any session/agent chat to check and learn how is it doing" (the user, 12 Nov).
 export async function agentPage(name: string) {
@@ -620,30 +578,17 @@ export function markRows(act: "read" | "unread" | "delete", ids: string[] | null
 }
 
 // Search's hits, as its box lists them: a group per kind, Chats and Issues (the app adds Settings), each with how many it found. All holds each kind's best 5 ("a group per kind, Chats first, best 5 each",
-// step 1.5), and a kind's tab its whole list, the first 100. Each kind reads what was typed as its own filters and words
-// (fields.ts): state:done keeps the done issues, and a field it lacks is words, or in All leaves it out (step 1.3).
-// Before anything is typed, each kind lists what is live in it (step 1.4), All only the chats: the chats in progress then
-// the newest, open issues the last moved first; with only filters, every one that answers them. In All, an issue whose
+// step 1.5), and one kind asked for alone its first 100. In All, an issue whose
 // chat is listed is left out of Issues, since the chat's row shows it. Issues come best match first.
 export async function searchPage(q: string, kind = "") {
-  const all = await store.loadAll(), now = new Date();
-  const read = Object.fromEntries(fields.KINDS.map((k) => [k, fields.read(q, k)])) as Record<fields.Kind, fields.Read>;
-  const kept = (k: fields.Kind, row: fields.Row) => (!!kind || !read[k].foreign.length) && fields.passes(row, read[k].filters, k, now);
-  // Whether the kind was given words to find, and whether it lists only what is live, with neither words nor filters.
-  const words = (k: fields.Kind) => /\S/.test(read[k].words), live = (k: fields.Kind) => !words(k) && !read[k].filters.length;
-  const limit = (k: string) => (kind ? (kind === k ? 100 : 0) : /\S/.test(q) ? 5 : k === "chats" ? 100 : 0);
+  const all = await store.loadAll(), limit = (k: string) => (!/\S/.test(q) || (kind && kind !== k) ? 0 : kind ? 100 : 5);
 
-  const chats = await sessions.search(read.chats.words, (r) => kept("chats", fields.chatRow(r)), limit("chats"));
+  const chats = await sessions.search(q, limit("chats"));
   const chatHits = chats.hits.map((c) => ({ kind: "chat", key: `chat/${c.id}`, session: c.id, title: markRanges(c.title, c.marks),
     snippet: c.sub ? markRanges(c.sub, c.subMarks) : "", folder: c.folder, age: c.age, state: c.state, issue: c.issue && issueJson(c.issue) }));
   const shown = new Set(kind ? [] : chats.hits.flatMap((c) => (c.issue ? [c.issue.slug] : [])));
 
-  let issues = (words("issues") ? findScored(all, read.issues.words).map(([, h]) => h) : [...all.values()].filter((i) => !live("issues") || !CLOSED.has(i.state))
-    .map((issue) => ({ issue, title: markRanges(issue.title), snippet: "" }))).filter((h) => kept("issues", fields.issueRow(h.issue)));
-  if (!words("issues") && limit("issues")) {
-    const moved = new Map(issues.map((h) => [h.issue.slug, store.changed(h.issue)]));
-    issues = issues.sort((a, b) => moved.get(b.issue.slug)! - moved.get(a.issue.slug)!);
-  }
+  const issues = limit("issues") ? findScored(all, q).map(([, h]) => h) : [];
   const issueHits = issues.filter((h) => !shown.has(h.issue.slug)).slice(0, limit("issues"))
     .map(({ issue, title, snippet }) => ({ kind: "issue", key: issue.slug, title, snippet, date: shortDate(issue.created), issue: issueJson(issue) }));
 

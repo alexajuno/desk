@@ -16,7 +16,6 @@ export type MenuOptions = Omit<PlainOptions, "command" | "hook" | "width" | "max
 
 let shown: string | undefined;
 
-export const menuShows = (word: string) => menuOpen() && words(shown).includes(word);
 
 export function openMenu({ className, center, items, onClose, kbd, ...rest }: MenuOptions) {
   const centred = center && !rest.render;
@@ -67,7 +66,6 @@ const looks = stylex.create({
   actions: { width: 224 },
   help: { width: 248 },
   wide: { width: 340 },
-  sessionList: { zIndex: 16, width: 600, maxWidth: "calc(100vw - 16px)" },
   changesFilter: { width: "min(480px, calc(100vw - 16px))" },
   modelPanel: { width: 232, paddingBottom: 0 },
   contextCard: { width: 320 },
@@ -90,7 +88,7 @@ const listLooks = stylex.create({
 });
 
 const LOOKS: [string, keyof typeof looks][] = [
-  ["folders", "folders"], ["actions", "actions"], ["help", "help"], ["wide", "wide"], ["session-list", "sessionList"],
+  ["folders", "folders"], ["actions", "actions"], ["help", "help"], ["wide", "wide"],
   ["changes-filter", "changesFilter"], ["model-panel", "modelPanel"], ["context-card", "contextCard"], ["options", "options"], ["date-pick", "datePick"],
 ];
 const words = (name?: string) => name?.split(" ") ?? [];

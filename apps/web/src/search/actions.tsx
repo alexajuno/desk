@@ -11,7 +11,7 @@ import { copyId, copyUrl, remove, removeLink, setField, subscribe } from "../iss
 import { refOf, type FollowedThread } from "../issues/followed";
 import { addLinkMenu, fieldMenu, parentPicker, threadMenu } from "../issues/menus";
 import { labelMenu } from "../issues/labels";
-import { chatActions } from "../lists/ChatsPage";
+import { chatActions } from "../sessions/chatActions";
 import { openSession } from "../sessions/Dock";
 import { apps } from "../store/apps";
 import { extensions, runCommand } from "../store/extensions";

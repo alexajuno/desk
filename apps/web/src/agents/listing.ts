@@ -56,8 +56,8 @@ function allRows(): AgentRow[] {
     });
   }
   for (const r of news.values()) {
-    if (r.issue || !r.session) continue;
-    const unread = r.read === null, status = busy.has(r.session) ? "running" : unread || r.waits ? "review" : null;
+    if (r.issue || (!r.session && !r.waits)) continue;
+    const unread = r.read === null, status = r.session && busy.has(r.session) ? "running" : unread || r.waits ? "review" : null;
     if (status) rows.push({ key: r.slug, slug: null, session: r.session, title: r.title, project: null, status, unread, news: r.id, approve: false, waits: r.waits, due: null, at: r.at });
   }
   return rows.sort((a, b) => b.at - a.at);

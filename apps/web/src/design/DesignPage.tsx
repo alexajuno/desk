@@ -11,9 +11,8 @@ import { CodeBlock } from "../ui/CodeBlock";
 import { DueChip, FieldChip, LabelChip, LabelDot, Pill, type Hue } from "../ui/Chip";
 import { FoldToggle, foldHead } from "../ui/FoldToggle";
 import { Folded, FromCard } from "../ui/FromCard";
-import { LiveDot, SessionDots } from "../ui/LiveDot";
+import { LiveDot } from "luic";
 import { Bar, BarCrumb, BarLink, BarMore, BarSep, BarTitle, Scroll } from "../ui/Page";
-import { Notice, NoticeLines, NoticeMark } from "../ui/Notice";
 import { GroupHead, Row, RowDate, RowIcon, RowTitle, Spacer, TreeList } from "../ui/Row";
 import { CommandInput } from "luic";
 import { NavCount, NavItem, NavLabel, NavTitle } from "../ui/Side";
@@ -177,8 +176,6 @@ export const DesignPage = observer(function DesignPage() {
               {(["", "idle", "working", "asks", "replied", "closed"] as const).map((st) => <Asset key={st} name={st || "none"}><LiveDot state={st} /></Asset>)}
             </div>
             <div {...stylex.props(s.row)}>
-              <Asset name="SessionDots 1"><SessionDots dots={[{ key: "a", state: "working", hang: 0.6 }]} /></Asset>
-              <Asset name="SessionDots 3"><SessionDots dots={[{ key: "a", state: "asks", hang: 0 }, { key: "b", state: "replied", hang: 1 }, { key: "c", state: "working", hang: 0 }]} /></Asset>
             </div>
           </Section>
           <Section title="Chips">
@@ -196,7 +193,7 @@ export const DesignPage = observer(function DesignPage() {
               <Asset name="DueChip late"><DueChip due={dayAfter(-1)} closed={false} at="row" /></Asset>
             </div>
             <div {...stylex.props(s.row)}>
-              {(["plain", "filled", "quiet"] as const).map((look) => <Asset key={look} name={`FieldChip ${look}`}><FieldChip look={look}><StateIcon state="running" /><span>In Progress</span></FieldChip></Asset>)}
+              {(["plain", "filled", "quiet", "search"] as const).map((look) => <Asset key={look} name={`FieldChip ${look}`}><FieldChip look={look}><StateIcon state="running" /><span>In Progress</span></FieldChip></Asset>)}
               <Asset name="FieldChip unset"><FieldChip unset>{GLYPH.label}<span>Labels</span></FieldChip></Asset>
             </div>
           </Section>
@@ -227,13 +224,6 @@ export const DesignPage = observer(function DesignPage() {
               <FromCard icon={githubMark(12)} name="qikify/desk#13" kind="Pull request">
                 <Folded xstyle={commentText.text}>{"A message past four lines folds, with Show more under it. ".repeat(12)}</Folded>
               </FromCard>
-            </div>
-          </Section>
-          <Section title="Notice">
-            <div {...stylex.props(s.notices)}>
-              <Notice to="/design"><NoticeMark kind="status"><StateIcon state="waiting" size={32} /></NoticeMark><NoticeLines title="Unread, an issue" says="Session replied" age="4m" /></Notice>
-              <Notice to="/design" read focus><NoticeMark kind="agent" label="secretary">S</NoticeMark><NoticeLines read title="Read, focused, an agent" from="with lead" says="secretary wrote to you" age="2h" /></Notice>
-              <Notice to="/design" read selected><NoticeMark label="Chat">{GLYPH.chat}</NoticeMark><NoticeLines read title="Selected, a chat" says="Chat replied" age="1d" /></Notice>
             </div>
           </Section>
           <Section title="Switch">

@@ -19,7 +19,7 @@ import { keyOf } from "../lib/keys";
 import { openSession } from "../sessions/Dock";
 import { pickSetting } from "../settings/choices";
 import { issues } from "../store/issues";
-import { GLYPH, Ring, StateIcon } from "../ui/icons";
+import { GLYPH, StateIcon } from "../ui/icons";
 import { closeMenu, MenuBox, MenuEmpty, MenuFoot, MenuFootButton, MenuHeading, MenuCap, MenuList, raiseMenus, MenuRow, overCreator } from "../ui/menu";
 import { media } from "../ui/media.stylex";
 import { sx } from "../ui/sx";
@@ -42,7 +42,7 @@ const CHATS_WAIT = 300; // ms the keys must stop for before the server is asked
 // HTML, the words found marked.
 interface Hit {
   found?: "browser"; // a chat's title found here, on the key
-  kind: "chat" | "issue" | "setting" | "action";
+  kind: "chat" | "issue" | "ask" | "setting" | "action";
   act?: Action; // an action's
   key: string;
   title: string;
@@ -62,7 +62,7 @@ interface Found { title: string; snippet: string }
 const actionRow = (a: Action, title = a.label, snippet = ""): Hit => ({ kind: "action", key: `action:${a.id}`, title, snippet, act: a });
 
 const rowHit = (r: AgentRow, m: Found = { title: escape(r.title), snippet: "" }): Hit => ({
-  kind: r.session ? "chat" : "issue", key: r.session ?? r.key, ...m, row: r, session: r.session ?? undefined, issue: r.slug ? issues.bySlug.get(r.slug) as IssueRow | undefined : null,
+  kind: r.session ? "chat" : r.slug ? "issue" : "ask", key: r.session ?? r.key, ...m, row: r, session: r.session ?? undefined, issue: r.slug ? issues.bySlug.get(r.slug) as IssueRow | undefined : null,
 });
 
 function rowSections(rows: AgentRow[], statuses = LISTED, found?: Map<string, Found>): Section[] {
@@ -164,6 +164,7 @@ function openHit(h: Hit, rank: number) {
   closeSearch();
   if (h.kind === "chat") openSession(h.session!, h.issue?.slug);
   else if (h.kind === "issue") go(`/issue/${h.issue!.slug}`);
+  else if (h.kind === "ask") go(`/inbox?i=${encodeURIComponent(h.key)}`);
   else pickSetting(h.key.slice("setting/".length), h.title.replace(/<\/?mark>/g, ""));
 }
 
@@ -181,7 +182,7 @@ function subjectOf(h: Hit | undefined): Subject | null {
 function icon(h: Hit): ReactNode {
   if (h.row) return <StateIcon state={h.row.status} />;
   switch (h.kind) {
-    case "chat": return h.issue ? <StateIcon state={stateOf(h.issue)} /> : <Ring />;
+    case "chat": return h.issue ? <StateIcon state={stateOf(h.issue)} /> : GLYPH.chat;
     case "issue": return <StateIcon state={stateOf(h.issue!)} />;
     case "setting": return GLYPH.sliders;
     case "action": return h.act!.icon;
@@ -196,6 +197,7 @@ function where(h: Hit): string {
     case "issue": return [h.issue && "labels" in h.issue ? h.issue.labels?.project : null, h.date].filter(Boolean).join(" · ");
     case "setting": return h.section!;
     case "action": return h.act!.says ?? "";
+    case "ask": return "";
   }
 }
 
@@ -283,7 +285,7 @@ const SearchView = observer(function SearchView() {
       const m = match(r.title, r.slug);
       if (m) found.set(r.key, m);
     }
-    return rowSections(its.filter((r) => found.has(r.key)), STATUSES, found);
+    return rowSections(its.filter((r) => found.has(r.key)).sort((a, b) => Number(!!found.get(a.key)!.snippet) - Number(!!found.get(b.key)!.snippet)), STATUSES, found);
   }
 
   function listNow(): Section[] {
@@ -291,7 +293,10 @@ const SearchView = observer(function SearchView() {
       const acts = subjectActions(target);
       return [{ key: "target", hits: (words ? matching(acts, words, true).map((m) => m.action) : acts).map((a) => actionRow(a)) }];
     }
-    if (scoped) return scopedSections();
+    if (scoped) {
+      const its = scopedSections(), one = scopes.filter((s) => s.kind === "status").length === 1;
+      return one ? its.map((s) => ({ ...s, heading: undefined })) : its;
+    }
     if (!query) return rowSections(rows);
     const found = commands ? commandSections(words, subject) : words ? typedSections() : [];
     const top = words ? remembered(words, commands, subject, found.flatMap((s) => s.hits)) : undefined;
@@ -338,6 +343,11 @@ const SearchView = observer(function SearchView() {
     setAt(left.current.at);
   }
   function end() {
+    if (target) {
+      const r = target.kind === "issue" ? rowOf(target.slug) : undefined;
+      back();
+      return void (r && finish(r));
+    }
     const r = rowOfHit(focused), i = hits.indexOf(focused!);
     if (!r || !ends) return;
     setAt((hits[i + 1] ?? hits[i - 1])?.key ?? null);
@@ -401,7 +411,7 @@ const SearchView = observer(function SearchView() {
   const row = (h: Hit) => (
     <MenuRow key={h.key} on={h === focused} data-on={h === focused || undefined}
       onMouseMove={() => { if (h !== focused) setAt(h.key); }} onMouseDown={(e) => { if (e.button === 0) pick(h); }}>
-      <span {...stylex.props(st.ic, h.kind === "action" && h !== focused && st.actionIc)}>{icon(h)}</span>
+      <span {...stylex.props(st.ic, (h.kind === "action" || (h.kind === "chat" && !h.issue && !h.row)) && h !== focused && st.actionIc)}>{icon(h)}</span>
       {h.act ? <span {...stylex.props(st.title)}>{h.title}</span> : <span {...stylex.props(st.title, h.row?.unread && st.unread)} dangerouslySetInnerHTML={{ __html: h.title }} />}
       {h.snippet && <span {...stylex.props(st.match)} dangerouslySetInnerHTML={{ __html: h.snippet }} />}
       {h.act && !h.act.says ? h.act.hint && <span {...stylex.props(st.keys)}>{keysOf(h.act.hint)}</span> : <span {...stylex.props(st.where)}>{where(h)}</span>}
@@ -421,7 +431,7 @@ const SearchView = observer(function SearchView() {
         <span {...stylex.props(st.glass)}>{GLYPH.search}</span>
         <div {...sx("s-bar", st.bar)} onMouseDown={(e) => { if (e.target === e.currentTarget) input.current?.focus(); }}>
           {!target && scopes.map((s, i) => (
-            <FieldChip key={scopeKey(s)} icon={<span {...stylex.props(st.scopeIc)}>{scopeIcon(s)}</span>} title="Remove filter  Backspace" onClick={() => widen(i)}>{s.name}</FieldChip>
+            <FieldChip key={scopeKey(s)} look="search" icon={<span {...stylex.props(st.scopeIc)}>{scopeIcon(s)}</span>} title="Remove filter  Backspace" onClick={() => widen(i)}>{s.name}</FieldChip>
           ))}
           <CommandInput ref={input} xstyle={st.input} autoComplete="off" spellCheck={false}
             placeholder={target ? "Type an action…" : scoped ? "Search in these…" : "Search, or type a project or status to filter…"}
@@ -453,7 +463,7 @@ const isHere = (h: Hit) => deskPath() === `/sessions/${h.session}` || deskPath()
 const About = observer(function About({ of }: { of: Subject }) {
   return (
     <div {...stylex.props(st.subject)}>
-      {of.kind === "issue" ? <StateIcon state={statusOf(of.slug) ?? "backlog"} size={12} /> : <Ring size={12} />}
+      {of.kind === "issue" ? <StateIcon state={statusOf(of.slug) ?? "backlog"} size={12} /> : GLYPH.chat}
       <span {...stylex.props(st.subjectTitle)}>{of.title}</span>
     </div>
   );

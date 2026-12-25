@@ -56,7 +56,7 @@ export const SETTINGS = [
   { page: "preferences", section: "Sessions", id: "follow_replies", title: "Follow the reply as it comes",
     about: "A chat keeps to Claude's latest words until you scroll up. Off, it stops once your message is at the top, so you read the reply from its start" },
   { page: "preferences", section: "Notifications", id: "push", title: "Notify this device",
-    about: "Each new Inbox row comes to this browser or phone as a notification, even with desk closed" },
+    about: "Each new reply comes to this browser or phone as a notification, even with desk closed" },
   { page: "workflow", section: "Auto-close automations", id: "parent_auto_close", title: "Auto-close parent issues",
     about: "Automatically close an open parent issue when its last sub-issue is closed" },
   { page: "workflow", section: "Auto-close automations", id: "sub_issue_auto_close", title: "Auto-close sub-issues",
@@ -65,7 +65,7 @@ export const SETTINGS = [
 const SETTING = new Map(SETTINGS.map((s) => [s.id, s]));
 
 // Back to app returns to the last page outside Settings.
-let lastApp = "/issues";
+let lastApp = "/";
 export function noteAppPath(path: string) {
   if (!/^\/(settings|extensions)(\/|$)/.test(path)) lastApp = path;
 }

@@ -4,19 +4,20 @@ import { observer } from "mobx-react-lite";
 import { useLocation } from "react-router";
 import { go } from "../app/nav";
 import { appHolding, apps } from "../store/apps";
-import { EXTENSIONS_ICON, GLYPH } from "../ui/icons";
+import { GLYPH, RailIcon } from "../ui/icons";
 import { media } from "../ui/media.stylex";
+import { cls } from "../ui/sx";
 import { motion, space } from "../ui/tokens.stylex";
 import { rail } from "./rail";
 
-const MORE = [
+const more = () => [
   { label: "Settings", icon: GLYPH.sliders, hint: "Ctrl ,", run: () => go("/settings") },
-  { label: "Extensions", icon: EXTENSIONS_ICON, hint: "G then X", run: () => go("/extensions") },
+  { label: "Extensions", icon: <RailIcon which="extensions" className={cls(s.icon)} />, hint: "G then X", run: () => go("/extensions") },
 ];
 
 function Switch({ size, xstyle }: { size?: number; xstyle: stylex.StyleXStyles }) {
   const { pathname } = useLocation(), list = useStore(apps.list);
-  return <AppSwitch apps={list} at={appHolding(pathname).name} title="Apps and settings  O then A" size={size} onPick={apps.go} more={MORE} xstyle={xstyle} />;
+  return <AppSwitch apps={list} at={appHolding(pathname).name} title="Apps and settings  O then A" size={size} onPick={apps.go} more={more()} xstyle={xstyle} />;
 }
 
 export const RailApps = observer(function RailApps() {
@@ -37,6 +38,7 @@ const s = stylex.create({
     transitionTimingFunction: motion["--ease-resize"],
   },
   wide: { top: 11, left: 25 },
+  icon: { width: 16, height: 16 },
   foot: { marginLeft: -4, marginRight: -6 },
   bar: { display: { default: "none", [media.phone]: "flex" }, marginLeft: -4, marginRight: space["--space-4"] },
 });

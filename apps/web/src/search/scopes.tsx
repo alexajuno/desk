@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { type AgentRow, STATUSES } from "../agents/listing";
+import { type AgentRow, LISTED, STATUSES } from "../agents/listing";
 import { fold, STATUS_NAMES, type Status } from "../lib/desk";
 import { GLYPH, StateIcon } from "../ui/icons";
 
@@ -38,8 +38,8 @@ export function offerFor(query: string, rows: AgentRow[], taken: Scope[]): Offer
     const named = (s: Scope) => [s.name, ...s.also].map(fold);
     const found = all.find((s) => named(s).includes(typed)) ?? all.find((s) => fold(s.name).startsWith(typed)) ?? all.find((s) => named(s).some((n) => n.startsWith(typed)));
     if (!found) continue;
-    const its = inScopes(rows, [...taken, found]);
-    return { scope: found, rest: text.slice(0, start).trimEnd(), count: its.filter((r) => closed([found]) || !["done", "dropped"].includes(r.status)).length };
+    const scopes = [...taken, found], count = inScopes(rows, scopes).filter((r) => closed(scopes) || LISTED.includes(r.status)).length;
+    if (count) return { scope: found, rest: text.slice(0, start).trimEnd(), count };
   }
   return null;
 }

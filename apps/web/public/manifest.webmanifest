@@ -2,7 +2,7 @@
   "name": "desk",
   "short_name": "desk",
   "id": "/",
-  "start_url": "/inbox",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#121213",

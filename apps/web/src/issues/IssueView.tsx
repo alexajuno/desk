@@ -8,7 +8,7 @@ import { Fragment, useLayoutEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Button, Checkbox, PropButton, PropText, RingButton } from "luic";
 import { post, said } from "../api/http";
-import { go, Go } from "../app/nav";
+import { Go } from "../app/nav";
 import { Threads } from "./Threads";
 import { Activity } from "./Activity";
 import { sent, whole } from "../sessions/time";
@@ -98,7 +98,7 @@ export function landSkip(slug: string, steps: string[] | null): [number[], (skip
 
 // An issue's step, its one primary button, and the landing steps Approve runs, which you untick to skip: on its page,
 // and in its chat, the step in its head and the landing steps at its end.
-export function useStep(data: IssuePageData, inInbox = false) {
+export function useStep(data: IssuePageData) {
   const p = painted(data.issue);
   // Trust folder takes the step's place once starting the issue's session found its folder untrusted.
   const [trustFor, setTrustFor] = useState<string | null>(null);
@@ -118,19 +118,10 @@ export function useStep(data: IssuePageData, inInbox = false) {
     }
     if (action === "start") ui.paint(slug, "state", "running");
     try {
-      const res = await post(`/issue/${slug}/${action}`, {
-        ...(inInbox && { src: "inbox" }), ...(action === "approve" && skip.length && { skip: skip.join(",") }),
-      });
-      const to = new URL(res.url), note = to.searchParams.get("note");
-      if (inInbox && to.pathname === "/inbox" && note) {
-        toast(note);
-        const next = to.searchParams.get("i");
-        go(next ? `/inbox?i=${encodeURIComponent(next)}` : "/inbox", { replace: true });
-      } else {
-        const { msg, trust } = said(res);
-        if (msg) toast(msg);
-        setTrustFor(trust ? slug : null);
-      }
+      const res = await post(`/issue/${slug}/${action}`, action === "approve" && skip.length ? { skip: skip.join(",") } : {});
+      const { msg, trust } = said(res);
+      if (msg) toast(msg);
+      setTrustFor(trust ? slug : null);
       await reloadPages();
     } finally {
       ui.unpaint(slug);
@@ -142,8 +133,8 @@ export function useStep(data: IssuePageData, inInbox = false) {
 
 // parents: the line of its parents over its title, where no top bar names them, as the issue's page does (IssuePage).
 // inChat: as its chat's Issue tab.
-export const IssueView = observer(function IssueView({ data, inInbox = false, parents = true, inChat = false }: { data: IssuePageData; inInbox?: boolean; parents?: boolean; inChat?: boolean }) {
-  const { p, step, steps, skip, setSkip, trust, act } = useStep(data, inInbox);
+export const IssueView = observer(function IssueView({ data, parents = true, inChat = false }: { data: IssuePageData; parents?: boolean; inChat?: boolean }) {
+  const { p, step, steps, skip, setSkip, trust, act } = useStep(data);
 
   useLayoutEffect(() => showFolded());
 

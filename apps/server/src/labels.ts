@@ -1,6 +1,6 @@
 // An issue's labels, which replace Linear's teams and projects in desk ("for a personal workspace, i don't think teams and
 // projects are a good idea", the user, 17 Nov): each a key and a value, as project:desk, at most one value a key, so
-// that a key filters and groups the Issues list as a property (views.ts) ("tags can come in key:value pair. that
+// that a key filters the list as a property ("tags can come in key:value pair. that
 // allowing sth like project:muse, which help with filtering later on", the user, 17 Nov). They were tags until the same
 // day's evening: "label is a more standardize name in development" (the user); the API still takes tags (api.ts).
 import { HttpError } from "./httperror.ts";
@@ -8,7 +8,7 @@ import { HttpError } from "./httperror.ts";
 export type Labels = Record<string, string>;
 
 const KEY = /^[a-z][a-z0-9_-]*$/;
-const VALUE = /^[^\s,:]+$/; // a comma separates a filter's values in the URL (views.ts)
+const VALUE = /^[^\s,:]+$/;
 
 // "key:value" as typed, or null.
 export function parse(text: string): [string, string] | null {

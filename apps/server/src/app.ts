@@ -13,7 +13,6 @@ import * as chats from "./chats.ts";
 import * as conversation from "./conversation.ts";
 import * as customeditors from "./customeditors.ts";
 import { ADDRESS, CONNECT, HOME, PORT, TEST } from "./config.ts";
-import * as fields from "./fields.ts";
 import * as github from "./github.ts";
 import * as jira from "./jira.ts";
 import * as githubstream from "./githubstream.ts";
@@ -116,20 +115,10 @@ function namesThisMachine(req: FastifyRequest): boolean {
   return LOOPBACK.has(name) || name === tailnetName();
 }
 
-// To the issue, with a message; in the Inbox (inbox), to the issue open there.
-function back(reply: FastifyReply, slug: string, message: string | null = null, trust = false, inbox = false) {
+// To the issue, with a message.
+function back(reply: FastifyReply, slug: string, message: string | null = null, trust = false) {
   const query: Record<string, string> = message ? { msg: cut(message, 300), ...(trust ? { trust: "1" } : {}) } : {};
-  if (inbox) return reply.redirect(`/inbox?${urlencode({ i: slug, ...query })}`, 303);
   return reply.redirect(`/issue/${slug}` + (Object.keys(query).length ? `?${urlencode(query)}` : ""), 303);
-}
-
-// Back to the Inbox after acting on one of its notifications, as Linear moves on: the next one opens, the one below it,
-// else the one above, and the note says in a toast what happened.
-async function onward(reply: FastifyReply, before: string[], slug: string, note: string) {
-  const now = new Set((await pages.notifications(await store.loadAll())).map((n) => n.slug));
-  const at = before.includes(slug) ? before.indexOf(slug) : 0;
-  const following = [...before.slice(at + 1), ...before.slice(0, at).reverse()].filter((s) => now.has(s));
-  return reply.redirect(`/inbox?${urlencode({ ...(following.length ? { i: following[0] } : {}), note: cut(note, 300) })}`, 303);
 }
 
 const field = (req: Req, name: string, fallback: string | null = "") => {
@@ -298,21 +287,11 @@ export async function create(): Promise<FastifyInstance> {
 
   // desk's pages are the app's: each address answers with it, and the app asks /api/page/... for the data. A team's or
   // a project's old address, from a link in an issue, is the app's too, which lists the issues of its label (routes.tsx).
-  for (const path of ["/issues", "/agent/:name", "/teams", "/team/:slug", "/team/:slug/*", "/projects", "/project/:slug", "/project/:slug/*", "/inbox", "/chats", "/search", "/issue/:slug", "/sessions/:id", "/settings", "/settings/:section", "/extensions", "/extensions/:id", "/design", "/todos"])
+  for (const path of ["/issues", "/agent/:name", "/teams", "/team/:slug", "/team/:slug/*", "/projects", "/project/:slug", "/project/:slug/*", "/inbox", "/chats", "/search", "/issue/:slug", "/sessions/:id", "/settings", "/settings/:section", "/extensions", "/extensions/:id", "/design", "/todos",
+    "/", "/backlog", "/issues/active", "/issues/backlog", "/sessions"])
     app.get(path, async (_req, reply) => web.index(reply));
-  app.get("/", async (_req, reply) => reply.redirect("/inbox", 307)); // desk opens on the Inbox
-  // The Backlog listed every open issue, and became All issues on 17 Oct; /park was its name before that. The Issues
-  // tabs Active and Backlog left on 17 Nov for the one list.
-  for (const path of ["/backlog", "/park", "/issues/active", "/issues/backlog"]) {
-    app.get(path, async (req, reply) => {
-      const query = rawQuery(req);
-      return reply.redirect("/issues" + (query ? `?${query}` : ""), 301);
-    });
-  }
   app.get("/p/*", async (req: Req, reply) => reply.redirect(`/issue/${req.params["*"]}`, 307)); // pages were /p/<slug> before issues were called issues
-  // The Agent tab became Sessions on 15 Oct, and Sessions left the sidebar on 17 Oct: the sidebar lists what runs, and
-  // the corner's clock finds the rest.
-  for (const path of ["/sessions", "/agent"]) app.get(path, async (_req, reply) => reply.redirect("/inbox", 301));
+  for (const path of ["/park", "/agent"]) app.get(path, async (_req, reply) => reply.redirect("/issues", 301));
   for (const path of ["/life", "/life/*"]) app.get(path, async (_req, reply) => reply.redirect("/keeper/", 301));
   // The app lived at /app beside the old pages while they were ported (16 Oct); its addresses are desk's own now.
   for (const path of ["/app", "/app/*"]) {
@@ -366,9 +345,7 @@ export async function create(): Promise<FastifyInstance> {
   app.delete("/api/page/issue-comments/:id", async (req: Req) => { page(req, "deletes an issue's comment"); await issuecomments.drop(req.params.id); return { ok: true }; });
   app.get("/api/page/session/:id/changes/any", async (req: Req) => pages.anyChangePage(req.params.id));
   app.get("/api/page/session/:id/changes/file", async (req: Req) => pages.changedFilePage(req.params.id, req.query.change ?? "", req.query.blob ?? ""));
-  app.get("/api/page/issues", async (req) => pages.issuesPage(rawQuery(req)));
   app.get("/api/page/agent/:name", async (req: Req) => pages.agentPage(req.params.name));
-  app.get("/api/page/search/fields", async () => fields.fields());
   app.post("/api/page/search/log", async (req: Req) => { await searchlog.add(req.body ?? {}); return { ok: true }; });
   app.get("/api/page/search/picks", async () => ({ picks: await searchlog.picks() }));
   app.get("/api/page/search/log", async (req: Req) => ({ searches: await searchlog.recent(Number(req.query.days) || 7) }));
@@ -658,13 +635,11 @@ export async function create(): Promise<FastifyInstance> {
   // approvable): desk runs those steps itself, the ones you left ticked, with no turn of the
   // session's: "approve means just mark the issue done instead of another round of agent" (the user, 22 Oct). A step
   // that fails goes to the session, with its output. With nothing to land it is done at once. Either way, an issue with a sub-issue still open waits on it
-  // instead of Done (issues.ts, landedState). From the Inbox you stay in the Inbox.
+  // instead of Done (issues.ts, landedState).
   app.post("/issue/:slug/approve", async (req: Req, reply) => {
     const slug = req.params.slug, i = await store.load(slug);
-    const fromInbox = field(req, "src") === "inbox";
-    const before = fromInbox ? (await pages.notifications(await store.loadAll(), slug)).map((n) => n.slug) : []; // with the one open
-    const stay = (message: string | null = null, trust = false) => back(reply, slug, message, trust, fromInbox);
-    const leave = (message: string) => (i.state === "running" ? stay(message) : fromInbox ? onward(reply, before, slug, message) : back(reply, slug));
+    const stay = (message: string | null = null, trust = false) => back(reply, slug, message, trust);
+    const leave = (message: string) => (i.state === "running" ? stay(message) : back(reply, slug));
     if (!land.approvable(i)) return stay("Approve waits until the session said how the work lands.");
     const lands = land.landsOf(i)!;
     // A test desk runs no landing step and wakes no session to land it: either would land the work in the user's real

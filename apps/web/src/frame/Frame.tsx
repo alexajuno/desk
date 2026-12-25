@@ -14,7 +14,6 @@ import { chatView } from "./chatKeys";
 import { firstDrawn } from "../app/splash";
 import { follow } from "../issues/actions";
 import { selection, SelectionBar } from "../issues/selection";
-import { listView } from "../lists/current";
 import { noteAppPath, SettingsNav } from "../settings/SettingsPage";
 import { typing } from "../lib/keys";
 import { ui } from "../store/ui";
@@ -102,7 +101,6 @@ function onKeyDown(e: KeyboardEvent) {
   const view = e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && (e.key === "End" || e.key === "Home") && chatView();
   if (view) { jump(view, e.key === "End" ? view.scrollHeight : 0); e.preventDefault(); return; }
   if (e.key === "Escape" && ui.keysOpen) { ui.setKeys(false); return; }
-  if (e.key === "Escape" && listView.displayOpen) { listView.setDisplay(false); return; }
   if (e.key === "Escape" && ui.selected.size && !typing(e.target)) { ui.clearSelection(); return; } // before Esc goes back
   if (e.key === "Escape" && !typing(e.target) && dropPick()) return; // lines picked in a diff, before Esc goes back
   if (typing(e.target)) { if (e.key === "Escape") (e.target as HTMLElement).blur(); return; }
@@ -246,7 +244,6 @@ const f = stylex.create({
     transitionTimingFunction: `${motion["--ease-resize"]}, ease`,
     containerType: "inline-size",
     viewTransitionName: "page",
-    "--inbox-list": { default: "min(400px, 50cqw)", "@media (min-width: 901px) and (max-width: 1029px)": "240px" },
   },
   hidden: { display: "none" },
   beside: { right: { default: 416, [media.narrow]: 8, [media.phone]: 0 } },

@@ -7,7 +7,7 @@ const r = new TestRepo();
 Object.assign(process.env, { HOME: r.root, DESK_DATA: join(r.root, "data"), DESK_ENV: "test" });
 const db = await import("../src/db.ts"), store = await import("../src/issues.ts"), inbox = await import("../src/inbox.ts");
 const pages = await import("../src/pages.ts"), push = await import("../src/push.ts"), periods = await import("../src/periods.ts");
-const { alarms } = await import("../src/due.ts"), fields = await import("../src/fields.ts");
+const { alarms } = await import("../src/due.ts");
 const copy = await import("../../web/src/lib/periods.ts");
 await db.open();
 await inbox.load();
@@ -98,12 +98,4 @@ test("a closed issue has no alarm", async () => {
 test("desk wakes by itself at the due time", async () => {
   const at = new Date(Date.now() + 120_000), due = stamp(at), next = await pages.nextMove(issue(due));
   assert.ok(next !== null && next - periods.period(due)!.at!.getTime() <= 1 && next > Date.now());
-});
-
-test("a filter by day finds an issue due at a time that day", () => {
-  const held = { due: "2026-12-17T20:00" } as unknown as Parameters<typeof fields.passes>[0];
-  const passes = (q: string) => fields.passes(held, fields.read(q, "issues").filters, "issues", now);
-  assert.equal(passes("due:today"), true);
-  assert.equal(passes("due:<today"), false);
-  assert.equal(passes("due:2026-12"), true);
 });

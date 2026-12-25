@@ -307,12 +307,12 @@ export async function catalog() {
   return oneForEachIssue(found).map((r) => ({ id: r.id, title: r.title, folder: r.folder, age: ago(r.moved), issue: r.issue && { slug: r.issue.slug, state: r.issue.state } }));
 }
 
-// Search's chats (pages.ts, searchPage): those rows() finds that `keep` keeps (by its filters, fields.ts), one for each
+// Search's chats (pages.ts, searchPage): those rows() finds, one for each
 // issue, the first in rows' order; those whose title holds every word first, then those found by what was typed in them
 // ("a match in the title or in what you typed ranks first", step 1.3). How many, and the first `limit`, their words marked.
-export async function search(query: string, keep: (r: Found) => boolean, limit: number) {
+export async function search(query: string, limit: number) {
   const { found, words } = await rows(query);
-  let kept = oneForEachIssue(found.filter(keep));
+  let kept = oneForEachIssue(found);
   if (words) {
     const titled = await sessiontext.inTitle(words, kept.map((r) => [r.id, r.title]));
     kept = [...kept.filter((r) => titled.has(r.id)), ...kept.filter((r) => !titled.has(r.id))];

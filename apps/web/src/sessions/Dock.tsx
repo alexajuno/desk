@@ -61,7 +61,7 @@ import { cls, join, sx } from "../ui/sx";
 import { color, motion, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
 import { FindButton } from "../ui/Page";
 import { BarApps } from "../frame/Apps";
-import { LiveDot } from "../ui/LiveDot";
+import { LiveDot } from "luic";
 import { type About, guideOf } from "./guides";
 
 // The chat that takes the cursor: the one openSession opened. It takes it as it comes on screen, which a view transition
@@ -384,7 +384,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
             )}
             {nav === "pill" && <NavPill view={scroller} marks={marks} />}
             {s.asks.map((a) => <AskCard key={a.id} s={s} ask={a} />)}
-            {here && !s.asks.length && <LandsCard data={here} inInbox={!docked} />}
+            {here && !s.asks.length && <LandsCard data={here} />}
             <Composer s={s} mates={teams ? mates : null} steps={planOn ? steps : []} live={s.working || Boolean(mates?.working)} inInbox={!docked && !own} begins={begins} />
           </div>
         </div>
@@ -466,8 +466,8 @@ const MateState = observer(function MateState({ s }: { s: LiveSession }) {
 // The issue's next step at the head's right, only while it is a click: Go on a plan, Approve on a last report. Open chat,
 // the step while the issue's turn is said in its chat, has no button here, in that chat. The Inbox's pane, which shows
 // an issue's chat without this head, puts it in its own top bar (inbox/InboxPage.tsx).
-export const HeadStep = observer(function HeadStep({ data, inInbox = false }: { data: IssuePageData; inInbox?: boolean }) {
-  const { p, step, trust, act } = useStep(data, inInbox);
+export const HeadStep = observer(function HeadStep({ data }: { data: IssuePageData }) {
+  const { p, step, trust, act } = useStep(data);
   if (landsShown(data)) return null; // Approve is on the card above the composer
   return (
     <div {...sx("chat-acts", fr.acts)}>
@@ -793,8 +793,8 @@ const Sent = observer(function Sent({ at, page, section, latest }: { at: string;
 // issue waits on Approve: you untick a step there as on the issue's page, and Approve skips it. "the approve button goes
 // to the card and the card sticks to the composer rather than having the working... under the card" (the user, 11 Nov).
 // Where it shows, the head's and the Inbox bar's step leaves out its Approve (HeadStep).
-const LandsCard = observer(function LandsCard({ data, inInbox }: { data: IssuePageData; inInbox: boolean }) {
-  const { p, step, skip, setSkip, trust, act } = useStep(data, inInbox);
+const LandsCard = observer(function LandsCard({ data }: { data: IssuePageData }) {
+  const { p, step, skip, setSkip, trust, act } = useStep(data);
   if (!landsShown(data) || !data.lands) return null;
   return (
     <div {...sx("land-card", fr.land)}>
