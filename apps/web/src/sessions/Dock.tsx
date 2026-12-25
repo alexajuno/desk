@@ -26,7 +26,7 @@ import { folderMenu } from "../issues/menus";
 import { setField, toClipboard } from "../issues/actions";
 import { dock, type Layout, type Tab } from "../store/dock";
 import { issues } from "../store/issues";
-import { GLYPH, ISSUES_ICON, RailIcon, StateIcon } from "../ui/icons";
+import { deskMark, GLYPH, ISSUES_ICON, RailIcon, StateIcon } from "../ui/icons";
 import { Folded, FromCard } from "../ui/FromCard";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "luic";
@@ -93,6 +93,8 @@ export function pressMic(held: boolean) {
   return Boolean(mic);
 }
 
+const made = new Set<string>();
+
 // New session: an agent chat, in the middle. Its page is the harness's (harness/SessionPage.tsx).
 // A draft waits typed in its composer.
 export async function newSession(draft = "") {
@@ -107,6 +109,7 @@ export async function makeSession(draft: string): Promise<string | null> {
     return null;
   }
   const { id } = await res.json();
+  made.add(id);
   if (draft && !drafts()[id]) keepDraft(id, draft);
   runInAction(() => wantsFocus.set({ id, type: false }));
   return id;
@@ -203,6 +206,17 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   const nav = yoursIn(marks) >= FROM ? (phone.matches ? "pill" : "rail") : null;
   // The chat in the middle, rather than the Inbox's pane showing the same chat.
   const docked = dock.center && dock.session === id;
+  const begins = own && (s.loaded ? Boolean(m?.chat && !m.issue && !m.lead) && quiet(s) : made.has(id));
+  const beginsNow = useRef(begins);
+  beginsNow.current = begins;
+  const rested = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const from = rested.current, box = scroller.current!.querySelector<HTMLElement>("[data-ui=composer]")!;
+    if (begins || from === null) return;
+    rested.current = null;
+    const by = from - box.getBoundingClientRect().top;
+    if (!still.matches) box.animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], { duration: 360, easing: getComputedStyle(box).getPropertyValue("--ease-glide") });
+  }, [begins]);
   const mine = guideOf(m?.agent);
   useEffect(() => { if (!s.working) mine?.settled(); }, [mine, s.working]);
   const page = chatPage.get(), here = m?.issue && page?.issue.slug === m.issue.slug ? page : null;
@@ -296,6 +310,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
     // A reply that grows under a view held still moves the end away with no scroll, so each change in size checks it too.
     const keep = new ResizeObserver(() => {
       follow();
+      if (beginsNow.current) rested.current = el.querySelector("[data-ui=composer]")!.getBoundingClientRect().top;
       atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
     });
     keep.observe(el);
@@ -328,10 +343,11 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   return (
     <div {...stylex.props(fr.split)}>
       <div {...sx("session-view", fr.view, tab ? fr.viewCovered : fr.viewFull)}>
-        <ChatHead s={s} docked={docked} tabbed={tabbed} inInbox={!docked && !own} />
+        {!begins && <ChatHead s={s} docked={docked} tabbed={tabbed} inInbox={!docked && !own} />}
         <div {...sx("dock-scroll", fr.scroll, Boolean(tab) && fr.gone)} ref={scrollRef} onScroll={onScroll} tabIndex={-1}>
-          <div {...sx("convo", fr.convo)}>
-            {!s.loaded ? <p {...stylex.props(fr.empty)}>Connecting…</p>
+          <div {...sx("convo", fr.convo, begins && fr.convoBegins)}>
+            {begins ? <div aria-hidden="true" {...stylex.props(fr.mark)}>{deskMark(336)}</div>
+              : !s.loaded ? <p {...stylex.props(fr.empty)}>Connecting…</p>
               : quiet(s) ? <p {...stylex.props(fr.empty)}>{m?.agent ? `Talk to ${m.agent}.`
                 : m?.chat && m.issue ? "This issue's chat. Write to carry the issue on: it starts from the issue's document."
                 : m?.chat ? "Start with @ and a name to talk to an agent."
@@ -342,7 +358,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
               {m?.issue ? <IssueConversation s={s} slug={m.issue.slug} /> : <Conversation s={s} page={null} slug={null} />}
             </ScrollParent.Provider>
           </div>
-          <div {...sx("dock-foot", fr.foot)} style={FILL}>
+          <div {...sx("dock-foot", fr.foot, begins && fr.footBegins)} style={begins ? undefined : FILL}>
             {away && (
               <FootPill left={nav === "pill"} onClick={toEnd}>
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3v10M3.5 8.5L8 13l4.5-4.5" /></svg>
@@ -353,7 +369,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
             {nav === "pill" && <NavPill view={scroller} marks={marks} />}
             {s.asks.map((a) => <AskCard key={a.id} s={s} ask={a} />)}
             {here && !s.asks.length && <LandsCard data={here} inInbox={!docked} />}
-            <Composer s={s} mates={teams ? mates : null} steps={planOn ? steps : []} live={s.working || Boolean(mates?.working)} inInbox={!docked && !own} />
+            <Composer s={s} mates={teams ? mates : null} steps={planOn ? steps : []} live={s.working || Boolean(mates?.working)} inInbox={!docked && !own} begins={begins} />
           </div>
         </div>
         {nav === "rail" && <ChatRail view={scroller} marks={marks} covered={Boolean(tab)} />}
@@ -1569,7 +1585,7 @@ const keepDraft = (id: string, text: string) => keep("composerDrafts", id, text)
 // cursor was.
 interface Stash { text: string; attached: Attached[]; caret: number }
 
-const Composer = observer(function Composer({ s, mates, steps, live, inInbox }: { s: LiveSession; mates: Teammates | null; steps: PlanStep[]; live: boolean; inInbox?: boolean }) {
+const Composer = observer(function Composer({ s, mates, steps, live, inInbox, begins }: { s: LiveSession; mates: Teammates | null; steps: PlanStep[]; live: boolean; inInbox?: boolean; begins?: boolean }) {
   const [part, setPart] = useState<Part | null>(null);
   const [text, setText] = useState(() => drafts()[s.id] ?? "");
   useEffect(() => keepDraft(s.id, text), [s.id, text]);
@@ -1850,7 +1866,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox }: 
       )}
       <ComposerText onPointerDownCapture={touched} onKeyDownCapture={touched} onPasteCapture={touched}>
         <ComposerInput box={box} value={text} known={known} heard={voice.session === s ? voice.heard : ""} onFiles={(files) => void attach(files)}
-          placeholder={s.meta?.teammate ? `Message ${s.meta.teammate}` : s.working ? "Queue a message for when it's ready…" : "Reply…"}
+          placeholder={s.meta?.teammate ? `Message ${s.meta.teammate}` : s.working ? "Queue a message for when it's ready…" : begins ? (s.meta?.agent ? `Message ${s.meta.agent}` : "Ask anything, or @ an agent") : "Reply…"}
           onChange={(next, caret) => { setText(next); void complete(tokenAt(next, caret)); }}
           onKey={(e) => {
             const el = box.current!;
@@ -2629,6 +2645,19 @@ const fr = stylex.create({
   },
   empty: { marginBlock: 48, marginInline: 12, textAlign: "center", fontSize: type["--font-size-sm"], color: color["--text-3"] },
   foot: { position: "sticky", bottom: 0, zIndex: 1, display: "flex", flexDirection: "column" },
+  convoBegins: { flex: "42 1 0", position: "relative", minHeight: 296, paddingTop: 0, paddingBottom: 0 },
+  footBegins: { flex: "58 1 0", "--composer-room": "42px", "::before": { display: "none" } },
+  mark: {
+    position: "absolute",
+    bottom: -84,
+    left: "50%",
+    width: 336,
+    height: 336,
+    marginLeft: -168,
+    color: color["--border-2"],
+    pointerEvents: "none",
+    maskImage: "linear-gradient(black, transparent 60%)",
+  },
   mateHead: { paddingLeft: 8 },
   mateTitle: {
     flex: 1,

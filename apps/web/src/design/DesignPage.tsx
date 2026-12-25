@@ -23,7 +23,7 @@ import { DatePick } from "../ui/datepicker";
 import { MenuBox, MenuFoot, MenuFootButton, type MenuItem, MenuItems, MenuList } from "../ui/menu";
 import { Toast } from "luic";
 import { groupTip, tipSample } from "../ui/tooltip";
-import { BELL, BELL_OFF, CHATS_ICON, RailIcon, CHEVRON, EXTENSIONS_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring, StateIcon, TICK, TRIANGLE, githubMark, jiraMark, prGlyph, slackMark } from "../ui/icons";
+import { BELL, BELL_OFF, CHATS_ICON, RailIcon, CHEVRON, EXTENSIONS_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring, StateIcon, TICK, TRIANGLE, deskMark, githubMark, jiraMark, prGlyph, slackMark } from "../ui/icons";
 import { color, motion, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
 import { Comment, CommentEdit, CommentSettled, CommentTools, CommentWhen, CommentWho, commentText, MoreButton, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
 
@@ -101,6 +101,7 @@ export const DesignPage = observer(function DesignPage() {
               {Object.entries(GLYPH).map(([n, g]) => <Asset key={n} name={`GLYPH.${n}`}>{g}</Asset>)}
               {Object.entries({ TICK, CHEVRON, TRIANGLE, PLUS, MORE_ICON, BELL, BELL_OFF, INBOX_ICON, ISSUES_ICON, CHATS_ICON, EXTENSIONS_ICON })
                 .map(([n, g]) => <Asset key={n} name={n}>{g}</Asset>)}
+              <Asset name="deskMark(64)">{deskMark(64)}</Asset>
               <Asset name="slackMark(16)">{slackMark(16)}</Asset>
               <Asset name="jiraMark(16)">{jiraMark(16)}</Asset>
               <Asset name="githubMark(16)">{githubMark(16)}</Asset>

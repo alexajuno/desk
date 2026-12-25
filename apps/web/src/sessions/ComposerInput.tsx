@@ -381,7 +381,7 @@ const styles = stylex.create({
 const ci = stylex.create({
   state: { marginRight: 4, verticalAlign: -2 },
   input: {
-    minHeight: 21,
+    minHeight: "var(--composer-room, 21px)",
     maxHeight: 240,
     overflowY: "auto",
     outlineWidth: 0,
