@@ -15,7 +15,7 @@ import * as push from "../lib/push";
 import { Bar, BarTitle, Scroll } from "../ui/Page";
 import { look, PALETTES, patchSettings, setPalette, setTheme, THEMES } from "./choices";
 import { useEditorKeys } from "../issues/IssueView";
-import { ui } from "../store/ui";
+import { reloadPages, ui } from "../store/ui";
 import { EXTENSIONS_ICON, GLYPH } from "../ui/icons";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "luic";
@@ -29,6 +29,7 @@ interface Settings {
   command_details: boolean;
   follow_replies: boolean;
   voice_auto_send: boolean;
+  vim_keys: boolean;
   harness_move: boolean;
   harness_compact_steps: boolean;
   harness_compact_quiet: boolean;
@@ -47,6 +48,8 @@ export const TITLES: Record<string, string> = Object.fromEntries(PAGES.flatMap((
 export const SETTINGS = [
   { page: "preferences", section: "Interface and theme", id: "theme", title: "Interface theme", about: "Follow the system, or keep desk light or dark" },
   { page: "preferences", section: "Interface and theme", id: "palette", title: "Palette", about: "Linear's colours, or your own Paper and oneui, JetBrains' Islands, or Noel's Christmas" },
+  { page: "preferences", section: "Agents and search", id: "vim_keys", title: "Vim keys in the Ctrl K box",
+    about: "The box opens on its list: J and K move, I types, and Esc goes back to the list. Off, it opens ready to type, and the arrows move" },
   { page: "preferences", section: "Composer", id: "stash_back_on_send", title: "Bring the stash back on send",
     about: "What Ctrl S put away comes back into the box as soon as you send the next message, as in Claude Code. Off, it waits for Ctrl S" },
   { page: "preferences", section: "Composer", id: "voice_auto_send", title: "Send dictation after a pause",
@@ -191,7 +194,10 @@ export function useSettings(): [Settings | null, (changes: Partial<Settings>) =>
     if (!res.ok) {
       toast(await reason(res));
       setShown(shown);
-    } else setShown(await res.json());
+    } else {
+      setShown(await res.json());
+      await reloadPages();
+    }
   };
   return [shown, change];
 }
@@ -237,6 +243,18 @@ const Preferences = observer(function Preferences() {
     </Section>
   );
 });
+
+function SearchPrefs() {
+  const [shown, change] = useSettings();
+  if (!shown) return null;
+  return (
+    <Section title="Agents and search">
+      <Row id="vim_keys">
+        <Switch id="vim_keys" on={shown.vim_keys} change={(on) => change({ vim_keys: on })} />
+      </Row>
+    </Section>
+  );
+}
 
 // The composer's stash (sessions/Dock.tsx, Composer): whether it comes back as the next message is entered.
 function ComposerPrefs() {
@@ -308,7 +326,7 @@ export function SettingsPage() {
         <div {...stylex.props(p.page)}>
           <h1 {...stylex.props(p.title)}>{TITLES[section]}</h1>
           {section === "workflow" && <p {...stylex.props(p.about)}>Manage issue automations and other workflows.</p>}
-          {section === "preferences" ? <><Preferences /><ComposerPrefs /><Sessions /><Notifications /></> : <Workflow />}
+          {section === "preferences" ? <><Preferences /><SearchPrefs /><ComposerPrefs /><Sessions /><Notifications /></> : <Workflow />}
         </div>
       </Scroll>
     </>

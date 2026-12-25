@@ -12,10 +12,11 @@ import { createPortal } from "react-dom";
 import { CommandInput, FieldChip } from "luic";
 import { finish, finishWord } from "../agents/acts";
 import { agentRows, dueText, grouped, LISTED, rowOf, STATUSES, statusOf, type AgentRow } from "../agents/listing";
+import { prime, usePage } from "../api/page";
 import { suggested } from "../app/define";
 import { deskPath, go } from "../app/nav";
 import { STATUS_NAMES, type IssueRow } from "../lib/desk";
-import { keyOf } from "../lib/keys";
+import { keyOf, touch, vimKeys } from "../lib/keys";
 import { openSession } from "../sessions/Dock";
 import { pickSetting } from "../settings/choices";
 import { issues } from "../store/issues";
@@ -208,12 +209,15 @@ const keysOf = (hint: string) => hint.split(" ").map((k, i) => (k === "then" ? <
 
 const SearchView = observer(function SearchView() {
   const start = search.start;
+  const vim = vimKeys(usePage<{ vim_keys: boolean }>("/api/settings", "", false).data);
   const [query, setQuery] = useState(start.query);
   const [scopes, setScopes] = useState<Scope[]>([]);
   const [target, setTarget] = useState<Subject | null>(null);
   const [answer, setAnswer] = useState<{ q: string; scoped: boolean; kinds: Group[] } | null>(null); // the server's latest
   const [at, setAt] = useState<string | null>(null); // the row in focus, by its key
+  const [typing, setTyping] = useState(false);
   const el = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null), caretTo = useRef<number | null>(null);
+  const typedG = useRef(false);
   const left = useRef<{ query: string; at: string | null }>({ query: "", at: null });
   const subject = start.subject, scoped = scopes.length > 0;
   const commands = !target && !scoped && query.startsWith(">");
@@ -310,11 +314,11 @@ const SearchView = observer(function SearchView() {
   const ends = target ? null : finishWord(rowOfHit(focused)), about = target ? null : subjectOf(focused);
 
   // Text a chip or an offer leaves or puts back, with the caret where it belongs.
-  const retype = (text: string) => {
+  const retype = (text: string, focus = !vim || typing) => {
     setQuery(text);
     setAt(null);
     caretTo.current = text.length;
-    input.current?.focus();
+    if (focus) input.current?.focus();
   };
   useLayoutEffect(() => {
     if (caretTo.current === null) return;
@@ -354,23 +358,55 @@ const SearchView = observer(function SearchView() {
     setAt((hits[i + 1] ?? hits[i - 1])?.key ?? null);
     finish(r);
   }
+  const hint = vim && !typing ? `Press I to ${target ? "type an action" : scoped ? "search in these" : "search or filter"}…`
+    : target ? "Type an action…" : scoped ? "Search in these…" : "Search, or type a project or status to filter…";
+  const worksHere = (keys: string) => !vim || !target || keys.startsWith("Ctrl");
   const pick = (h: Hit) => openHit(h, hits.indexOf(h));
   const move = (step: number) => {
-    const to = hits[hits.indexOf(focused!) + step];
+    const to = hits[Math.max(0, Math.min(hits.length - 1, hits.indexOf(focused!) + step))];
     if (to) setAt(to.key);
   };
+  const halfList = () => {
+    const list = el.current?.querySelector("ul"), row = list?.querySelector("li[data-on]");
+    return list && row ? Math.max(1, Math.floor(list.clientHeight / 2 / row.clientHeight)) : 1;
+  };
+  const command = () => retype(`>${query}`, true);
+
+  function motion(e: KeyboardEvent, k: string): boolean {
+    const key = k.toLowerCase(), twice = typedG.current && k === "g";
+    typedG.current = false;
+    if (e.altKey || e.metaKey) return false;
+    if (key === "d" || key === "u") move(key === "d" ? halfList() : -halfList());
+    else if (e.ctrlKey) return false;
+    else if (key === "j") move(1);
+    else if (key === "k") move(-1);
+    else if (k === "G") move(Infinity);
+    else if (twice) move(-Infinity);
+    else if (k === "g") typedG.current = true;
+    else if (key === "l" || k === "ArrowRight") enter();
+    else if (key === "h" || k === "ArrowLeft") { if (target) back(); }
+    else if (k === "Backspace") target ? back() : scoped && widen(scopes.length - 1);
+    else if (key === "i") input.current?.focus();
+    else if (k === "/") { input.current?.focus(); input.current?.select(); }
+    else if (k === ">" && !target && !scoped) commands ? input.current?.focus() : command();
+    else return false;
+    return true;
+  }
 
   function press(e: KeyboardEvent): boolean {
     const k = keyOf(e), box = input.current, ctrl = e.ctrlKey || e.metaKey;
     const empty = !box?.value, last = !!box && box.selectionStart === box.selectionEnd && box.selectionEnd === box.value.length;
     const first = !!box && box.selectionStart === 0 && box.selectionEnd === 0;
-    if (k === "Escape") target ? back() : closeSearch();
+    const normal = vim && document.activeElement !== box;
+    if (k === "Escape" && vim && !normal) el.current?.focus();
+    else if (k === "Escape") target ? back() : closeSearch();
     else if (k === "k" && ctrl) closeSearch();
     else if (k === "ArrowDown" || (e.ctrlKey && k === "n")) move(1);
     else if (k === "ArrowUp" || (e.ctrlKey && k === "p")) move(-1);
     else if (k === "Enter" && ctrl) end();
     else if (k === "Enter") { if (focused) pick(focused); }
     else if (k === "Tab") { if (!e.shiftKey) narrow(); }
+    else if (normal) return motion(e, k);
     else if (k === "ArrowRight" && last && !e.shiftKey && !ctrl && about) enter();
     else if (target && ((k === "Backspace" && empty) || (k === "ArrowLeft" && first))) back();
     else if (k === "Backspace" && first && scoped) widen(scopes.length - 1);
@@ -381,10 +417,14 @@ const SearchView = observer(function SearchView() {
   state.current.press = press;
 
   useEffect(() => {
+    if (vim) return el.current?.focus();
     input.current?.focus();
     const caught = takeCaught();
     if (caught) retype(caught);
     else input.current?.select(); // an old address's words: typing starts afresh, and Enter or an arrow carries on
+  }, [vim]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.isComposing || state.current.composing) return; // the input method owns this key
       if (state.current.press(e)) {
@@ -415,7 +455,7 @@ const SearchView = observer(function SearchView() {
       <span {...stylex.props(st.ic, (h.kind === "action" || (h.kind === "chat" && !h.issue && !h.row)) && h !== focused && st.actionIc)}>{icon(h)}</span>
       {h.act ? <span {...stylex.props(st.title)}>{h.title}</span> : <span {...stylex.props(st.title, h.row?.unread && st.unread)} dangerouslySetInnerHTML={{ __html: h.title }} />}
       {h.snippet && <span {...stylex.props(st.match)} dangerouslySetInnerHTML={{ __html: h.snippet }} />}
-      {h.act && !h.act.says ? h.act.hint && !touch && <span {...stylex.props(st.keys)}>{keysOf(h.act.hint)}</span> : <span {...stylex.props(st.where)}>{where(h)}</span>}
+      {h.act && !h.act.says ? h.act.hint && !touch && worksHere(h.act.hint) && <span {...stylex.props(st.keys)}>{keysOf(h.act.hint)}</span> : <span {...stylex.props(st.where)}>{where(h)}</span>}
     </MenuRow>
   );
   const list: ReactNode[] = sections.flatMap((s) => [
@@ -425,7 +465,7 @@ const SearchView = observer(function SearchView() {
   if (!hits.length) list.push(<MenuEmpty key="empty">{asks && !answered ? "Searching…" : words ? "No results" : "Nothing here"}</MenuEmpty>);
 
   return (
-    <MenuBox ref={el} command className="search" xstyle={[st.box, overCreator()]} role="dialog" aria-label="Search"
+    <MenuBox ref={el} command className="search" xstyle={[st.box, overCreator()]} role="dialog" aria-label="Search" tabIndex={-1}
       onMouseDown={(e) => { if (e.target !== input.current) e.preventDefault(); }}>
       {(target || (commands && subject)) && <About of={target ?? subject!} />}
       <div {...stylex.props(st.head)}>
@@ -435,7 +475,8 @@ const SearchView = observer(function SearchView() {
             <FieldChip key={scopeKey(s)} look="search" icon={<span {...stylex.props(st.scopeIc)}>{scopeIcon(s)}</span>} title="Remove filter  Backspace" onClick={() => widen(i)}>{s.name}</FieldChip>
           ))}
           <CommandInput ref={input} xstyle={st.input} autoComplete="off" spellCheck={false}
-            placeholder={target ? "Type an action…" : scoped ? "Search in these…" : "Search, or type a project or status to filter…"}
+            placeholder={hint}
+            onFocus={() => setTyping(true)} onBlur={(e) => setTyping(document.activeElement === e.target)}
             value={query} onChange={(e) => { setQuery(e.target.value); setAt(null); }}
             onCompositionStart={() => { state.current.composing = true; }}
             onCompositionEnd={() => { state.current.composing = false; }} />
@@ -451,15 +492,14 @@ const SearchView = observer(function SearchView() {
         <MenuFootButton onClick={() => { if (focused) pick(focused); }}>{focused?.act ? "Run" : "Open"}</MenuFootButton>
         {ends && <MenuFootButton keys="Ctrl ↵" onClick={end}>{ends}</MenuFootButton>}
         {about && <MenuFootButton keys="→" onClick={() => enter()}>Actions</MenuFootButton>}
-        {target && <MenuFootButton keys="Esc" onClick={back}>Back</MenuFootButton>}
+        {target && <MenuFootButton keys={vim && typing ? "" : "Esc"} onClick={back}>Back</MenuFootButton>}
         <span {...stylex.props(st.gap)} />
-        {!commands && !scoped && !target && <MenuFootButton onClick={() => retype(`>${query}`)} keys=">">Commands</MenuFootButton>}
+        {!commands && !scoped && !target && <MenuFootButton onClick={command} keys=">">Commands</MenuFootButton>}
       </MenuFoot>
     </MenuBox>
   );
 });
 
-const touch = matchMedia("(pointer: coarse)").matches;
 const isHere = (h: Hit) => deskPath() === `/sessions/${h.session}` || deskPath() === `/issue/${h.issue?.slug}`;
 
 const About = observer(function About({ of }: { of: Subject }) {
@@ -472,7 +512,7 @@ const About = observer(function About({ of }: { of: Subject }) {
 });
 
 export const SearchHost = observer(function SearchHost() {
-  useEffect(() => { void catalog.load(); void picks.load(); }, []); // so that the first / finds its chats at once
+  useEffect(() => { void catalog.load(); void picks.load(); void prime("/api/settings"); }, []); // so that the first / finds its chats at once
   return search.open ? createPortal(<SearchView />, document.body) : null;
 });
 
@@ -480,6 +520,7 @@ const st = stylex.create({
   box: {
     display: "flex",
     flexDirection: "column",
+    outlineStyle: "none",
     top: { default: "13vh", [media.phone]: 8 },
     width: { default: 720, [media.phone]: "calc(100vw - 16px)" },
     maxWidth: { default: "calc(100vw - 32px)", [media.phone]: "none" },
