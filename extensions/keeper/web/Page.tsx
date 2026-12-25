@@ -32,14 +32,17 @@ export function KeeperPage() {
   useEffect(() => arrive(pathname), [pathname]);
   useEffect(watch, []);
   useEffect(() => { document.title = shown ? `${shown.dates}, Keeper` : "Keeper"; }, [shown?.dates]);
+  const tabs = (
+    <span role="tablist" aria-label="Money" {...stylex.props(s.pills)}>
+      {(["money", "payments"] as const).map((name) => <BarPill key={name} role="tab" aria-selected={view === name} on={view === name} title={tipOf(DO[name])} onClick={() => look(name)}>{name === "money" ? "Overview" : "Payments"}</BarPill>)}
+    </span>
+  );
   return (
     <>
       <Bar tools={<>{view === "payments" && !(seeks && phone) && <Sum />}<Tools /><IconButton label={DO.add.name} title={tipOf(DO.add)} icon={GLYPH.plus} onClick={DO.add.run} /></>}
         crumb={<>
           {!seeks && <BarApps />}
-          {own && !(seeks && phone) && <span role="tablist" aria-label="Money" {...stylex.props(s.pills)}>
-            {(["money", "payments"] as const).map((name) => <BarPill key={name} role="tab" aria-selected={view === name} on={view === name} title={tipOf(DO[name])} onClick={() => look(name)}>{name === "money" ? "Overview" : "Payments"}</BarPill>)}
-          </span>}
+          {own && !phone && tabs}
           {seeks && <Find />}
           {shown && view !== "payments" && <BarTitle xstyle={s.dates}>{shown.dates}</BarTitle>}
           {shown?.of && (
@@ -50,6 +53,7 @@ export function KeeperPage() {
             </span>
           )}
         </>} />
+      {own && phone && <div {...stylex.props(s.under)}>{tabs}</div>}
       <Waiting />
       <FilterBar />
       {wrong && <Card xstyle={s.fault}><span role="alert">{wrong}</span><Button onClick={() => void load()}>Try again</Button></Card>}
@@ -67,6 +71,7 @@ export function KeeperPage() {
 const appears = stylex.keyframes({ from: { opacity: 0, translate: "0 6px" } });
 
 const s = stylex.create({
+  under: { display: "flex", flex: "none", alignItems: "center", height: 44, paddingInline: space["--space-12"] },
   body: { display: "flex", flex: 1, minHeight: 0 },
   whole: { flex: 1, minWidth: 0, minHeight: 0 },
   appears: { animationName: { default: appears, [media.still]: "none" }, animationDuration: "0.24s", animationTimingFunction: motion["--ease-glide"] },
