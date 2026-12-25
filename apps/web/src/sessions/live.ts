@@ -32,7 +32,7 @@ export interface Item {
   came?: Came; // what came in, which a chat desk started from it opens on
   patch?: Patch; // an edit's result: the lines it changed
   from?: string;
-  kind?: "finished" | "message";
+  kind?: "finished" | "message" | "done";
 }
 
 // An edit's lines (the server's transcript.ts): left is how many past them the chat is not sent.

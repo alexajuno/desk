@@ -542,6 +542,7 @@ function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, 
       continue;
     }
     if (item.t === "tool" && TASK_TOOLS.has(item.name ?? "")) continue;
+    if (item.t === "note" && item.kind === "done") continue;
     if (item.t === "thinking") {
       if (item.text?.trim()) rows.push({ kind: "thought", item });
       continue;

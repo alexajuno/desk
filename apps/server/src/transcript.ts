@@ -468,6 +468,10 @@ function you(key: string, typed: string, at: number): Item {
   return { t: "you", key, text, ...(files.length ? { files } : {}), at };
 }
 
+const COMMAND_ENDED = /^Background command "([\s\S]*)" ((?:completed|failed|was stopped)[\s\S]*)$/;
+const WAY_THERE = /^(?:(?:cd|sleep) [^\n;&]+(?:&&|;|\n)\s*)+/;
+const decoded = (text: string) => text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+
 // What Claude Code itself tells Claude in a user message that the user should see too, as a note: a task it ran beside
 // the conversation ended (<task-notification>, its <summary> such as `Agent "count files" finished`), a watch saw a
 // line (the same, with `Monitor event: "ticks"` and the line in <event>), or a slash command printed something
@@ -476,9 +480,12 @@ function you(key: string, typed: string, at: number): Item {
 function notice(text: string): Item | null {
   const t = text.trim();
   if (t.startsWith("<task-notification>")) {
-    const summary = /<summary>([\s\S]*?)<\/summary>/.exec(t)?.[1]?.trim() ?? "", event = /<event>([\s\S]*?)<\/event>/.exec(t)?.[1]?.trim();
+    const summary = decoded(/<summary>([\s\S]*?)<\/summary>/.exec(t)?.[1]?.trim() ?? ""), event = decoded(/<event>([\s\S]*?)<\/event>/.exec(t)?.[1]?.trim() ?? "");
     const tool = /<tool-use-id>([^<]*)<\/tool-use-id>/.exec(t)?.[1];
-    return { t: "note", key: "", text: event ? `Watch ${summary.replace(/^Monitor event:\s*/, "")}: ${cut(event, 200)}` : summary, ...(tool ? { id: tool } : {}) };
+    const [, script, end] = COMMAND_ENDED.exec(summary) ?? [];
+    const text = event ? `Watch ${summary.replace(/^Monitor event:\s*/, "")}: ${cut(event, 200)}`
+      : end ? `Background command "${cut(script.replace(WAY_THERE, "").replace(/\s+/g, " ").trim(), 80)}" ${end}` : summary;
+    return { t: "note", key: "", text, ...(tool ? { id: tool } : {}), ...(end?.startsWith("completed") ? { kind: "done" } : {}) };
   }
   const out = /^<local-command-(?:stdout|stderr)>([\s\S]*?)<\/local-command-(?:stdout|stderr)>/.exec(t);
   if (!out) return null;
