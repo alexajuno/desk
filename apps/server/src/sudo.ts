@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { REPO, TEST, tilde } from "./config.ts";
 import { run, shJoin } from "./proc.ts";
+import * as rootruns from "./rootruns.ts";
 
 export const RUN = process.env.XDG_RUNTIME_DIR || "/tmp";
 export const NAME = /^desk-sudo-[A-Za-z0-9]{10}$/;
@@ -45,6 +46,7 @@ interface Waiting {
   ask: Ask;
   name: string;
   session: string;
+  by: string;
   argv: string[];
   cwd: string;
   attempt: Attempt | null;
@@ -92,13 +94,13 @@ const plain = (text: string) => text.replace(/\s+/g, " ").replace(new RegExp(UNS
 export const asksOf = (session: string): Ask[] => [...running.values(), ...waiting.values()].filter((w) => w.session === session).map((w) => w.ask);
 export const sessions = (): string[] => [...waiting.values()].filter((w) => !w.ask.input.looking).map((w) => w.session);
 
-export function ask(session: string, name: string, argv: string[], cwd: string, why: string, who: string): { answer: Promise<Answer>; drop: () => void } {
+export function ask(session: string, name: string, argv: string[], cwd: string, why: string, who: string, by = session): { answer: Promise<Answer>; drop: () => void } {
   for (const w of waiting.values()) if (w.name === name) end(w, "gone");
   let settle!: (answer: Answer) => void;
   const answer = new Promise<Answer>((done) => { settle = done; });
   const w: Waiting = {
     ask: { id: randomUUID(), tool: "sudo", input: { command: shown(argv), why: plain(why).slice(0, 500), folder: plain(tilde(cwd)), who, user: userInfo().username, looking: true, checking: false, said: "", ran: null } },
-    name, session, argv, cwd, attempt: null, settle,
+    name, session, by, argv, cwd, attempt: null, settle,
   };
   waiting.set(w.ask.id, w);
   attempt(w, null);
@@ -272,7 +274,11 @@ function tail(file: number): string {
   return lines.map((l) => l.replace(/\r$/, "").replace(/.*\r/, "")).join("\n");
 }
 
-function follow({ ask: { id, input, tool }, session, name }: Waiting, sudo: ChildProcess) {
+const kept = (written: Promise<void>) => written.catch((error) => console.error("desk: keeping a root command", error));
+
+function follow({ ask: { id, input, tool }, session, by, name }: Waiting, sudo: ChildProcess) {
+  void kept(rootruns.add(by, { id, at: Date.now(), user: "root", command: input.command, folder: input.folder, exit: null }));
+  sudo.on("close", (code, signal) => void kept(rootruns.ended(id, code ?? 128 + constants.signals[signal!])));
   let file: number;
   try {
     file = openSync(join(RUN, name, "out"), "r");

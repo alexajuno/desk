@@ -193,6 +193,16 @@ create table if not exists pool_checks (
   worktree text not null,
   asked double precision not null -- seconds
 );
+create table if not exists root_runs (
+  id text primary key,
+  session text not null,
+  at double precision not null,
+  "user" text not null,
+  command text not null,
+  folder text,
+  exit integer
+);
+create index if not exists root_runs_session on root_runs (session, at);
 create table if not exists sessions ( -- what each session does, as the session host tells desk (turns.ts)
   id text primary key,
   open boolean not null default false, -- the host holds its process

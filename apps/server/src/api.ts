@@ -393,7 +393,7 @@ export function routes(app: FastifyInstance) {
     if (!sudo.NAME.test(name) || !isDir(join(sudo.RUN, name))) throw new HttpError(422, "name is a folder desk sudo made.");
     if (!folder || !isDir(folder)) throw new HttpError(422, `No folder ${folder}.`);
     const lead = chat.lead && chats.exists(chat.lead) ? chats.load(chat.lead) : null;
-    const { answer, drop } = sudo.ask((lead ?? chat).session, name, argv, folder, str(body.why), lead ? chat.teammate ?? "" : "");
+    const { answer, drop } = sudo.ask((lead ?? chat).session, name, argv, folder, str(body.why), lead ? chat.teammate ?? "" : "", chat.session);
     reply.raw.on("close", drop);
     const said = await answer;
     if (said === "again" || said === "gone") throw new HttpError(503, "desk is restarting.");

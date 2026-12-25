@@ -44,7 +44,7 @@ import { EditDiff } from "./EditDiff";
 import { stepsOf, type PlanStep } from "../issues/Progress";
 import { answeredBy, ClaudeAnswers, commentedOf, saidOf, YourComment, YourComments } from "./ReviewCards";
 import * as opens from "./opening";
-import { asks, cutOf, held as heldChats, live, renameChat, useLive, type Ask, type Attachment, type Block, type Item, type LiveSession, type Status, type Task } from "./live";
+import { asks, cutOf, held as heldChats, live, renameChat, useLive, withRoots, type Ask, type Attachment, type Block, type Item, type LiveSession, type RootRun, type Status, type Task } from "./live";
 import { openModels, slidingTo } from "./ModelPanel";
 import { EFFORTS, effortName, loadModels, scale, tokens, type Runs as RunsShown } from "./models";
 import { stopMate, planOf, useTeammates, type Teammates } from "./mates";
@@ -638,7 +638,8 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
   const tail = s.working && !starts; // the last fold is the reply's own, and takes its tool calls streaming now
   // Only the rows that draw something, as the list wants every row to have a height.
   const [from, setFrom] = useState(() => (s.items.length > MANY ? s.items[cutOf(s.items)].key : null));
-  const items = useMemo(() => (from ? s.items.slice(Math.max(0, s.items.findIndex((i) => i.key === from))) : s.items), [s.items, from]);
+  const items = useMemo(() => withRoots(from ? s.items.slice(Math.max(0, s.items.findIndex((i) => i.key === from))) : s.items, s.ran, !from && s.complete),
+    [s.items, s.ran, s.complete, from]);
   const rows = useMemo(() => rowsOf(items, s.results, slug, s.id, tail).filter((r) => r.kind !== "came" || r.item.came),
     [items, sends, slug, tail]); // eslint-disable-line react-hooks/exhaustive-deps
   // Desk keeps only the latest plan and card, which show at their last send; an earlier send is a line.
@@ -685,6 +686,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     if (r.kind === "came") return <CameCard key={r.item.key} came={r.item.came!} at={r.item.at} />;
     if (r.kind === "sent") return <Sent key={r.key} at={r.key} page={page} section={r.section} latest={n === latest[r.section]} />;
     if (r.kind === "note") {
+      if (r.item.root) return <RootLine key={r.item.key} run={r.item.root} />;
       const stepped = Boolean(r.item.id) && s.items.some((i) => i.t === "tool" && i.id === r.item.id && (i.name === "Agent" || i.name === "Task"));
       return stepped || r.item.report ? <AgentNote key={r.item.key} s={s} note={r.item} stepped={stepped} /> : <p key={r.item.key} {...stylex.props(ms.note)}>{r.item.text}</p>;
     }
@@ -739,6 +741,16 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
       increaseViewportBy={800} itemContent={(n, d) => (isValidElement(d) ? d : row(d, n - first))} />
   );
 });
+
+function RootLine({ run }: { run: RootRun }) {
+  const [whole, setWhole] = useState(false);
+  return (
+    <p {...stylex.props(ms.note, ms.root)} title={whole ? undefined : run.command} onClick={() => getSelection()?.isCollapsed && setWhole(!whole)}>
+      <span {...stylex.props(whole ? ms.rootWhole : ms.rootCut)}>Ran as {run.user}: {run.command.replace(/^\/usr\/s?bin\//, "")}</span>
+      {Boolean(run.exit) && <span {...stylex.props(ms.rootExit)}>exit {run.exit}</span>}
+    </p>
+  );
+}
 
 // The plan or the card a session sent, where it sent it: the latest drawn, its text folded under Details; an earlier one
 // a line ("A", the user, 1 Nov, drawing the latest plan as the card is). No chat writes a card since 4 Nov: an older
@@ -2413,6 +2425,10 @@ const ms = stylex.create({
   },
   timeMine: { order: 1 },
   note: { margin: 0, textAlign: "center", fontSize: type["--font-size-xs"], color: color["--text-3"] },
+  root: { display: "flex", justifyContent: "center", columnGap: space["--space-8"], minWidth: 0, cursor: "pointer" },
+  rootCut: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  rootWhole: { minWidth: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
+  rootExit: { flex: "none" },
   sent: {
     paddingTop: 12,
     paddingRight: 16,

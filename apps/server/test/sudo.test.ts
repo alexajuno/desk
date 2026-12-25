@@ -15,6 +15,7 @@ const port = await new Promise<number>((done) => {
 const r = new TestRepo(), home = r.root, url = `http://127.0.0.1:${port}`;
 Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test", PORT: String(port) });
 const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), sudo = await import("../src/sudo.ts"), turns = await import("../src/turns.ts");
+const rootruns = await import("../src/rootruns.ts");
 await db.open();
 await chats.readIn();
 const app = await (await import("../src/app.ts")).create();
@@ -113,7 +114,7 @@ test("refusing runs nothing", async () => {
   assert.match(err, /the user refused/);
 });
 
-test("a face runs the command with no password", async () => {
+test("a face runs the command with no password, and the row keeps its exit code", async () => {
   face(0.3, "seen");
   const run = desk(["--", "sh", "-c", "echo ran; exit 6"]);
   const { code, out, err } = await run.ended;
@@ -121,6 +122,14 @@ test("a face runs the command with no password", async () => {
   assert.equal(out, "ran\n");
   assert.equal(err, "desk sudo: ran as root, exit 6.\n");
   assert.deepEqual(waits(), []);
+  const row = await (async () => {
+    for (let i = 0; i < 100; i++) {
+      const found = (await rootruns.of(session)).find((r) => r.command === "sh -c 'echo ran; exit 6'");
+      if (found && found.exit !== null) return found;
+      await later(20);
+    }
+  })();
+  assert.deepEqual([row?.user, row?.exit], ["root", 6]);
 });
 
 test("the block says it looks, and finding nobody leaves the password, with no error", async () => {
