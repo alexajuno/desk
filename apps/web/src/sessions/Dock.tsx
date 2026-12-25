@@ -2420,7 +2420,7 @@ const cs = stylex.create({
     cursor: "default",
   },
   gaugeOpen: { backgroundColor: color["--bg-icon-hover"], color: color["--text-1"] },
-  gaugeWord: { marginRight: 2, color: color["--text-4"] },
+  gaugeWord: { display: { default: "inline", "@container (max-width: 480px)": "none" }, marginRight: 2, color: color["--text-4"] },
 });
 
 const ak = stylex.create({
