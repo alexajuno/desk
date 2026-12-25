@@ -11,7 +11,7 @@ import { cloneElement, createContext, Fragment, isValidElement, useCallback, use
 import { createPortal, flushSync } from "react-dom";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import {
-  AskOption, AskOther, Button, ChatPill, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, FileButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, QuietButton, RoundButton, RunRow, StepBusy, StepLine, StepName, StepState, StepWhat, Thumb, ViewDot,
+  AskOption, AskOther, Button, ChatPill, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, FileButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, QuietButton, RoundButton, RunRow, StepBusy, StepLine, StepName, StepState, StepWhat, Thumb, ViewDot, createStore, useStore,
 } from "luic";
 import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
@@ -57,8 +57,9 @@ import { voice, type Ear } from "./voice";
 import { hold } from "../sync/newer";
 import { media } from "../ui/media.stylex";
 import { cls, join, sx } from "../ui/sx";
-import { color, motion, part, radius, shadow, size, type } from "../ui/tokens.stylex";
+import { color, motion, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
 import { LiveDot } from "../ui/LiveDot";
+import { type About, guideOf } from "./guides";
 
 // The chat that takes the cursor: the one openSession opened. It takes it as it comes on screen, which a view transition
 // can make a frame or more after the address changes, or at once when it is there already (SessionView says where).
@@ -202,6 +203,8 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   const nav = yoursIn(marks) >= FROM ? (phone.matches ? "pill" : "rail") : null;
   // The chat in the middle, rather than the Inbox's pane showing the same chat.
   const docked = dock.center && dock.session === id;
+  const mine = guideOf(m?.agent);
+  useEffect(() => { if (!s.working) mine?.settled(); }, [mine, s.working]);
   const page = chatPage.get(), here = m?.issue && page?.issue.slug === m.issue.slug ? page : null;
   // The chat in the middle, or on a page of its own (own), may be on another of its tabs, which then takes the chat's
   // place (Half.tsx). A chat nothing is said in has none.
@@ -630,7 +633,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     });
   });
   const you = (p: (typeof s.pending)[number]) => (
-    <You key={p.key} text={p.text} thumbs={p.attached.filter((a) => a.url).map((a) => a.url!)} files={p.attached.filter((a) => !a.url).map((a) => a.name)} queued={s.working && p.mid && !p.lost} lost={p.lost} onSend={() => void s.resend(p)}
+    <You key={p.key} {...saidTo(s, p.text)} thumbs={p.attached.filter((a) => a.url).map((a) => a.url!)} files={p.attached.filter((a) => !a.url).map((a) => a.name)} queued={s.working && p.mid && !p.lost} lost={p.lost} onSend={() => void s.resend(p)}
       onSendNow={p === lastQueued ? () => void s.sendNow("", []) : undefined} />
   );
   const editable = useMemo(() => editableIn(s.items), [s.items]);
@@ -642,7 +645,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     if (r.kind === "you" && commentedOf(r.item.text ?? "")) return <div key={r.item.key} {...sx("you", ms.you, stylex.defaultMarker())} data-at={r.item.key}><YourComment said={commentedOf(r.item.text ?? "")!} session={s.id} /></div>;
     if (r.kind === "you" && saidOf(r.item.text ?? "")) return <div key={r.item.key} {...sx("you", ms.you, stylex.defaultMarker())} data-at={r.item.key}><YourComments said={saidOf(r.item.text ?? "")!} session={s.id} /></div>;
     if (r.kind === "answers") return <ClaudeAnswers key={r.key} threads={r.threads} at={r.at} session={s.id} />;
-    if (r.kind === "you") return <You key={r.item.key} at={r.item.key} text={r.item.text ?? ""} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at}
+    if (r.kind === "you") return <You key={r.item.key} at={r.item.key} {...saidTo(s, r.item.text ?? "")} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at}
       onEdit={editable.has(r.item.key) ? (text) => s.edit(r.item.key, text) : undefined} />;
     if (r.kind === "text") return <Reply key={r.item.key} at={r.item.key} msg={r.item.msg} text={r.item.text ?? ""} when={r.item.at} session={s.id} shots={r.shots} />;
     if (r.kind === "shots") return <Shots key={r.key} shots={r.shots} />;
@@ -742,7 +745,22 @@ function editableIn(items: Item[]): Set<string> {
 
 const LONG = 600; // characters past which a message shows its first lines only, as claude.ai shows a long paste
 
-function You({ at, text, thumbs, files, when, queued, lost, onSend, onSendNow, onEdit }: { at?: string; text: string; thumbs?: string[]; files?: string[]; when?: number;
+const saidTo = (s: LiveSession, text: string) => guideOf(s.meta?.agent)?.read(text) ?? { text };
+
+const AboutList = ({ about, onDrop }: { about: About[]; onDrop?: (one: About) => void }) => about.length > 0 && (
+  <span {...stylex.props(ms.abouts)}>
+    {about.map((one) => <span key={one.id} title={one.label} {...stylex.props(ms.about)}><span {...stylex.props(ms.aboutText)}>{one.label}</span>{onDrop && <IconButton size="xs" label="Take it off" icon={GLYPH.close} onClick={() => onDrop(one)} />}</span>)}
+  </span>
+);
+
+const NONE = createStore<About[]>([]);
+
+function Chips({ s }: { s: LiveSession }) {
+  const held = guideOf(s.meta?.agent)?.about ?? NONE, about = useStore(held);
+  return <AboutList about={about} onDrop={(one) => held.set(about.filter((a) => a !== one))} />;
+}
+
+function You({ at, text, about = [], thumbs, files, when, queued, lost, onSend, onSendNow, onEdit }: { at?: string; text: string; about?: About[]; thumbs?: string[]; files?: string[]; when?: number;
   queued?: boolean; lost?: boolean; onSend?: () => void; onSendNow?: () => void; onEdit?: (text: string) => Promise<boolean> }) {
   const [all, setAll] = useState(false);
   const [big, setBig] = useState<string | null>(null);
@@ -763,6 +781,7 @@ function You({ at, text, thumbs, files, when, queued, lost, onSend, onSendNow, o
             {thumbs.map((u) => <img key={u} src={u} alt="Attached image" loading="lazy" onClick={() => setBig(u)} {...stylex.props(ms.photo)} />)}
           </span>
         ) : null}
+        <AboutList about={about} />
         {files?.length ? <span {...stylex.props(ms.files, (queued || lost) && ms.filesQueued)}>{files.join(" · ")}</span> : null}
         {long ? <span {...stylex.props(ms.folded)}>{inMessage(text)}</span> : inMessage(text)}
       </div>
@@ -941,6 +960,7 @@ function summed(items: (Item | Block)[]): string {
 // default"); each step's input and output stay a click away.
 const Steps = observer(function Steps({ s, items, running, live: isLive, details }: { s: LiveSession; items: Item[]; running: Block[]; live: boolean; details: boolean }) {
   // details: Settings > Preferences > Show command details. Off, a fold starts shut, on its one line.
+  const mine = guideOf(s.meta?.agent);
   const [opened, setOpened] = useState<boolean | null>(null); // what a click chose, which outlasts the setting
   const open = opened ?? details;
   const setOpen = (to: boolean) => setOpened(to);
@@ -972,6 +992,10 @@ const Steps = observer(function Steps({ s, items, running, live: isLive, details
           {running.map((b) => <StepBusy key={`${b.msg}:${b.index}`}><StepName>{b.kind === "thinking" ? "Thinking" : b.name}</StepName></StepBusy>)}
         </div>
       )}
+      {mine && items.map((i) => {
+        const done = i.t === "tool" ? s.results.get(i.id!) : undefined;
+        return done && !done.error ? <Fragment key={`${i.key}:made`}>{mine.outcome(i.name ?? "", done.text ?? "")}</Fragment> : null;
+      })}
     </div>
   );
 });
@@ -1695,7 +1719,11 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox }: 
     const rest = await setRuns(typed);
     if (rest === null) return putBack();
     if (!rest && !sending.length) return;
-    if (!(await s.send(rest, sending))) return putBack();
+    const mine = guideOf(s.meta?.agent), chips = mine?.about.get() ?? [];
+    mine?.about.set([]);
+    if (await s.send(mine ? mine.word(rest, chips) : rest, sending)) return;
+    putBack();
+    mine?.about.set(chips);
   }
 
   sendNewest.current = () => void send();
@@ -1707,7 +1735,9 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox }: 
     const putBack = nextBox(t);
     const sending = await settle(waiting), rest = await setRuns(t);
     if (rest === null) return putBack(t, sending);
-    const left = await s.sendNow(rest, sending);
+    const mine = guideOf(s.meta?.agent), chips = mine?.about.get() ?? [];
+    mine?.about.set([]);
+    const left = await s.sendNow(mine && rest ? mine.word(rest, chips) : rest, sending);
     if (left) putBack(left.text, left.attached);
   }
 
@@ -1786,6 +1816,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox }: 
   return (
     <ComposerFrame ref={root} xstyle={[fr.composer, inInbox && fr.composerInbox]} live={voice.session === s && voice.hearing} onPointerDownCapture={() => { if (voice.session === s) voice.cancel(); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void attach(e.dataTransfer.files); }}>
       <Strip s={s} steps={steps} live={live} mates={mates} open={part} setOpen={setPart} />
+      <Chips s={s} />
       {picks.length > 0 && (
         <PickList>
           {picks.map((p, n) => (
@@ -2240,6 +2271,9 @@ const ms = stylex.create({
   photos: { alignItems: "flex-start" },
   photo: { display: "block", maxWidth: "100%", maxHeight: 420, borderRadius: radius["--radius-field"], cursor: "zoom-in" },
   files: { display: "block", fontSize: type["--font-size-xs"], color: color["--text-3"] },
+  abouts: { display: "flex", flexWrap: "wrap", gap: space["--space-4"], paddingBottom: space["--space-6"] },
+  about: { display: "inline-flex", alignItems: "center", gap: space["--space-4"], boxSizing: "border-box", maxWidth: "100%", height: 24, paddingInline: space["--space-8"], borderRadius: radius["--radius-control"], backgroundColor: color["--bg-hover"], fontSize: type["--font-size-xs"], color: color["--text-2"] },
+  aboutText: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   filesQueued: { color: color["--text-4"] },
   lightbox: {
     position: "fixed",

@@ -1,4 +1,7 @@
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { type IncomingHttpHeaders, type IncomingMessage, request } from "node:http";
+import { extname, resolve, sep } from "node:path";
 import type { Readable } from "node:stream";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { HttpError } from "./httperror.ts";
@@ -6,6 +9,7 @@ import * as web from "./web.ts";
 
 export interface App {
   url: string;
+  files: string;
   title?: string;
   refuse?(method: string, path: string): string | null;
 }
@@ -13,7 +17,11 @@ export interface App {
 export interface Listed { name: string; href: string; mark: string }
 
 const HOPS = ["connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "proxy-connection", "te", "trailer", "transfer-encoding", "upgrade"];
-const DESK: Listed = { name: "desk", href: "/", mark: "/favicon.svg" };
+
+const marked = (href: string, file: string) => {
+  const drawn = existsSync(file) ? createHash("sha256").update(readFileSync(file)).digest("hex").slice(0, 8) : "";
+  return drawn ? `${href}?v=${drawn}` : href;
+};
 
 const apps = new Map<string, App & { owner: string; title: string }>();
 
@@ -29,14 +37,19 @@ export function drop(owner: string) {
   for (const [id, app] of apps) if (app.owner === owner) apps.delete(id);
 }
 
-export const list = (): Listed[] => [DESK, ...[...apps].map(([id, app]) => ({ name: app.title, href: `/${id}/`, mark: `/${id}/icon.svg` }))];
+const desk = (): Listed => ({ name: "desk", href: "/", mark: marked("/favicon.svg", web.FAVICON) });
+
+export const list = (): Listed[] => [desk(), ...[...apps].map(([id, app]) => ({ name: app.title, href: `/${id}/`, mark: marked(`/${id}/icon.svg`, resolve(app.files, "icon.svg")) }))];
 
 const passed = (headers: IncomingHttpHeaders) => Object.fromEntries(Object.entries(headers).filter(([name, value]) => value !== undefined && !HOPS.includes(name)));
 
-export function door(req: FastifyRequest<{ Params: Record<string, string> }>, reply: FastifyReply) {
-  const id = req.params.app!;
-  if (!apps.has(id)) throw new HttpError(404, "Not Found");
-  return reply.redirect(`/${id}/${new URL(req.url, "http://desk").search}`, 308);
+export function page(req: FastifyRequest<{ Params: Record<string, string> }>, reply: FastifyReply) {
+  const app = apps.get(req.params.app!), path = req.params["*"] ?? "";
+  if (!app) throw new HttpError(404, "Not Found");
+  if (!extname(path)) return web.index(reply);
+  const root = resolve(app.files), file = resolve(root, path);
+  if (!file.startsWith(root + sep) || !existsSync(file) || !statSync(file).isFile()) throw new HttpError(404, "Not Found");
+  return web.sendFile(reply, file, "no-cache");
 }
 
 export async function pass(req: FastifyRequest<{ Params: Record<string, string> }>, reply: FastifyReply) {
@@ -51,10 +64,7 @@ export async function pass(req: FastifyRequest<{ Params: Record<string, string> 
     if (req.body) (req.body as Readable).pipe(asked);
     else asked.end();
   });
-  if (!answer) {
-    if (req.method === "GET" && req.headers.accept?.includes("text/html")) return web.index(reply.code(503));
-    return reply.code(503).send({ error: `${app.title} is not answering.` });
-  }
+  if (!answer) return reply.code(503).send({ error: `${app.title} is not answering.` });
   reply.hijack();
   answer.on("error", () => reply.raw.destroy());
   reply.raw.writeHead(answer.statusCode!, passed(answer.headers));

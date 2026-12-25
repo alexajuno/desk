@@ -7,6 +7,7 @@ import { REPO } from "./config.ts";
 import { HttpError } from "./pages.ts";
 
 const APP = join(REPO, "apps", "web"), DIST = join(APP, "dist");
+export const FAVICON = join(DIST, "favicon.svg");
 
 export const VERSION = (await git(REPO, "log", "-1", "--format=%h", "--", "apps", "extensions")) ?? "";
 

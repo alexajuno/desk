@@ -1,35 +1,36 @@
 import * as stylex from "@stylexjs/stylex";
-import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
-import { Button } from "luic";
-import { color, motion, space, type } from "../ui/tokens.stylex";
-import { keeper, type Decision as Asked } from "./store";
+import { Button, toast, useStore } from "luic";
+import { color, motion, space, type } from "luic/tokens.stylex";
+import { Go } from "@desk/app/nav";
+import { answer, type Decision, decision, HOME, load, next } from "./page";
 
-const words = (d: Asked) => d.said === "accept" ? [d.done, d.after] : d.said === "refuse" ? [d.title, "You said no. It is kept beside what you really do."] : [d.title, d.why];
+const words = (d: Decision) => d.said === "accept" ? [d.done, d.after] : d.said === "refuse" ? [d.title, "You said no. It is kept beside what you really do."] : [d.title, d.why];
+const say = (d: Decision, said: Decision["said"]) => void answer(d.id, said).catch((error: Error) => toast(error.message));
 
-export const Decision = observer(function Decision({ moved }: { moved?: string }) {
-  useEffect(() => { void keeper.load(); }, [moved]);
-  const { decision, next } = keeper;
-  if (next === null) return null;
-  const [title, line] = decision ? words(decision) : ["Nothing to decide now", next];
+export function Asked({ moved }: { moved?: string }) {
+  const d = useStore(decision), then = useStore(next);
+  useEffect(() => void load(), [moved]);
+  if (then === null) return null;
+  const [title, line] = d ? words(d) : ["Nothing to decide now", then];
   return (
     <section {...stylex.props(s.pane)}>
-      <div {...stylex.props(s.say)} key={decision?.said ?? "ask"}>
+      <div {...stylex.props(s.say)} key={d?.said ?? "ask"}>
         <h1 {...stylex.props(s.title)}>{title}</h1>
         <p {...stylex.props(s.why)}>{line}</p>
-        {decision && (
+        {d && (
           <div {...stylex.props(s.buttons)}>
-            {decision.said ? <Button type="button" xstyle={s.undo} onClick={() => void keeper.answer(null)}>Undo</Button> : <>
-              <Button type="button" variant="primary" onClick={() => void keeper.answer("accept")}>{decision.accept}</Button>
-              <Button type="button" onClick={() => void keeper.answer("refuse")}>{decision.refuse}</Button>
+            {d.said ? <Button type="button" xstyle={s.undo} onClick={() => say(d, null)}>Undo</Button> : <>
+              <Button type="button" variant="primary" onClick={() => say(d, "accept")}>{d.accept}</Button>
+              <Button type="button" onClick={() => say(d, "refuse")}>{d.refuse}</Button>
             </>}
           </div>
         )}
       </div>
-      <a {...stylex.props(s.link)} href="/keeper/">Open Keeper</a>
+      <Go {...stylex.props(s.link)} to={`${HOME}/`}>Open Keeper</Go>
     </section>
   );
-});
+}
 
 const enter = stylex.keyframes({ from: { opacity: 0, transform: "translateY(4px)" }, to: { opacity: 1, transform: "none" } });
 

@@ -14,7 +14,7 @@ import { listUrl } from "../lists/useList";
 import { openSearch } from "../search/SearchBox";
 import { SettingsPage } from "../settings/SettingsPage";
 import { SessionPage, toNewSession } from "../harness/SessionPage";
-import { AwayPage } from "./AwayPage";
+import { AppPage, moduleIn } from "./AppPage";
 import { Crashed } from "./Crashed";
 import { rowsIn } from "./splash";
 
@@ -75,6 +75,6 @@ export const router = createBrowserRouter(
     { path: "/design", element: <DesignPage /> },
     { path: "/settings", element: <Navigate to="/settings/preferences" replace /> },
     { path: "/settings/:section", element: <SettingsPage />, loader: at(() => "/api/settings") },
-    { path: "/:app/*", element: <AwayPage /> },
+    { path: "/:app/*", element: <AppPage />, loader: moduleIn, shouldRevalidate: () => false },
   ] }],
 );

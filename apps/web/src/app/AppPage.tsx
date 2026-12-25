@@ -1,33 +1,34 @@
 import * as stylex from "@stylexjs/stylex";
+import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
-import { useParams } from "react-router";
+import { type LoaderFunctionArgs, useParams } from "react-router";
 import { Button, useStore } from "luic";
 import { BarApps } from "../frame/Apps";
 import { appOf, apps } from "../store/apps";
 import { Bar, BarTitle, Scroll } from "../ui/Page";
 import { color, space, type } from "../ui/tokens.stylex";
+import { appAt } from "./define";
+import { load } from "./modules";
 
-const AGAIN = 2000;
+export const moduleIn = ({ params }: LoaderFunctionArgs) => load(params.app ?? "").then(() => null, () => null);
 
-export function AwayPage() {
+export const AppPage = observer(function AppPage() {
   const { app: id = "" } = useParams();
+  const { id: held, page: Page } = appAt(`/${id}`);
+  return held === id && Page ? <Page /> : <Missing id={id} />;
+});
+
+function Missing({ id }: { id: string }) {
   useStore(apps.list);
-  const name = appOf(id)?.name ?? "This app";
-  useEffect(() => { document.title = `${name} · desk`; }, [name]);
-  useEffect(() => {
-    const timer = setInterval(async () => {
-      const res = await fetch(location.href, { headers: { accept: "application/json" } }).catch(() => null);
-      if (res?.ok) location.reload();
-    }, AGAIN);
-    return () => clearInterval(timer);
-  }, []);
+  const name = appOf(id)?.name;
+  useEffect(() => { document.title = `${name ?? "Nothing here"} · desk`; }, [name]);
   return (
     <>
-      <Bar crumb={<><BarApps /><BarTitle>{name}</BarTitle></>} />
+      <Bar crumb={<><BarApps /><BarTitle>{name ?? "Nothing here"}</BarTitle></>} />
       <Scroll>
         <div {...stylex.props(s.page)}>
-          <h1 {...stylex.props(s.title)}>{name} is not answering</h1>
-          <p {...stylex.props(s.line)}>It opens here as soon as it does.</p>
+          <h1 {...stylex.props(s.title)}>{name ? `${name} did not load` : "There is no page at this address"}</h1>
+          <p {...stylex.props(s.line)}>{name ? "Load the page again to try once more." : "If it was an extension's, switch it on in Extensions."}</p>
           <Button type="button" onClick={() => location.reload()}>Try again</Button>
         </div>
       </Scroll>

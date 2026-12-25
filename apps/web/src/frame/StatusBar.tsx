@@ -15,6 +15,7 @@ import { extensions, runCommand, statuses, type BarItem } from "../store/extensi
 import { SessionDots } from "../ui/LiveDot";
 import { media } from "../ui/media.stylex";
 import { sx } from "../ui/sx";
+import { AsideItem } from "./Aside";
 import { HelpButton } from "./help";
 import { dotOf, enterSessions, leaveSessions, needing, openSessions } from "./sessionList";
 
@@ -27,6 +28,7 @@ export const StatusBar = observer(function StatusBar() {
       <span {...sx("status-gap", s.gap)} />
       <Sessions />
       {right.map((i) => <Item key={i.id} i={i} />)}
+      <AsideItem />
     </div>
   );
 });

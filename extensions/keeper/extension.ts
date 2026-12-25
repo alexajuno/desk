@@ -1,6 +1,8 @@
+import { fileURLToPath } from "node:url";
 import * as desk from "desk";
 
 const EVERY = 60_000;
+const FILES = fileURLToPath(new URL("./web/files", import.meta.url));
 const HERE = "http://127.0.0.1:8768";
 const ASKED = ["GET decision", "POST answer"];
 const LOOKING = "A test desk reads your real numbers and changes none. Set keeper.url to a copy's address to try a change.";
@@ -80,7 +82,7 @@ export async function activate(context: desk.ExtensionContext) {
   };
   const letIn = () => {
     door?.dispose();
-    const app = desk.window.registerApp("keeper", { url: url(), refuse });
+    const app = desk.window.registerApp("keeper", { url: url(), files: FILES, refuse });
     door = readOnly() ? app : desk.Disposable.from(app, desk.chats.registerChatClient("keeper", url()));
   };
   letIn();

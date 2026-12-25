@@ -15,6 +15,7 @@ export default defineConfig({
     }),
     react(),
   ],
+  resolve: { alias: { "@desk": new URL("./src", import.meta.url).pathname }, dedupe: ["react", "react-dom", "react-router", "mobx", "mobx-react-lite", "luic", "@stylexjs/stylex"] },
   server: {
     // While building, Vite serves the app with hot reload and hands every call of desk's to the desk on DESK
     // (default 8790), except a page itself, which is the app: the usual way to put an API behind a dev server.

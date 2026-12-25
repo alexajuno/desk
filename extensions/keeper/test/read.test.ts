@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { amount, asksToBuy, readBuy } from "../src/keeper/read.ts";
-import { money } from "../src/keeper/words.ts";
+import { amount, asksToBuy, priced, readBuy } from "../web/read.ts";
 
 test("a thing and its price, in either order and language", () => {
   assert.deepEqual(asksToBuy("headphones 450k"), { what: "headphones", price: 450_000 });
@@ -29,6 +28,6 @@ test("an amount typed into a field", () => {
 });
 
 test("an amount as the question writes it", () => {
-  assert.deepEqual([950, 60_000, 999_600, 2_450_000, 31_400_000, 240_000_000, 6_100_000_000].map(money), ["1k", "60k", "1M", "2.5M", "31.4M", "240M", "6.1B"]);
-  assert.equal(money(-820_000), "−820k");
+  assert.deepEqual([950, 60_000, 999_600, 2_450_000, 31_400_000, 240_000_000, 6_100_000_000].map(priced), ["1k", "60k", "1M", "2.5M", "31.4M", "240M", "6.1B"]);
+  assert.equal(priced(-820_000), "−820k");
 });

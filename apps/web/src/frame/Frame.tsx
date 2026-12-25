@@ -21,7 +21,7 @@ import { ui } from "../store/ui";
 import { unfoldTo, toggleSection } from "../ui/folds";
 import { MenuHost, menuOpen } from "../ui/menu";
 import { GLYPH } from "../ui/icons";
-import { ToastHost } from "luic";
+import { ToastHost, useStore } from "luic";
 import { VoiceHost } from "../sessions/VoiceHost";
 import { closeViewer, openPicture, stepViewer, viewerOpen } from "../ui/viewer";
 import { dropPick } from "../sessions/Changes";
@@ -30,6 +30,7 @@ import { ease, jump, letGo } from "../sessions/glide";
 import { showChat, toggleTab } from "../sessions/Half";
 import { Catcher } from "../search/catcher";
 import { openSearch, search, SearchHost } from "../search/SearchBox";
+import { Aside, asideOpen } from "./Aside";
 import { ChordHost, chordNow, endChord, startChord } from "./Chord";
 import { Corner } from "./Corner";
 import { Decor } from "./Decor";
@@ -41,7 +42,7 @@ import { Sidebar } from "./Sidebar";
 import { Tabs } from "./Tabs";
 import { dock } from "../store/dock";
 import { issues } from "../store/issues";
-import { apps } from "../store/apps";
+import { appHolding, apps, noteLeft } from "../store/apps";
 import { media } from "../ui/media.stylex";
 import { sx } from "../ui/sx";
 import { color, motion, part, radius, shadow } from "../ui/tokens.stylex";
@@ -160,9 +161,11 @@ function onMouseMove(e: MouseEvent) {
 export const Frame = observer(function Frame() {
   const { pathname, search } = useLocation();
   useEffect(() => noteAppPath(pathname + search), [pathname, search]);
+  useEffect(() => noteLeft(pathname + search), [pathname, search]);
+  useMark(pathname);
   useEffect(() => noteVisit(pathname), [pathname]); // Recent, in O then P and O then I
   useEffect(() => ui.clearSelection(), [pathname]); // a selection belongs to its page's list
-  const chat = chatOf(pathname);
+  const chat = chatOf(pathname), { over: Over } = appAt(pathname);
   useLayoutEffect(() => arrange(chat.session), [chat.session]);
   // MobX runs it as the change lands, before React draws the frame again with the chat's issue changed.
   useEffect(() => reaction(middle, followMiddle, { equals: compareStructural }), []);
@@ -187,6 +190,7 @@ export const Frame = observer(function Frame() {
       {/* Settings has its own sidebar, as Linear's. */}
       {pathname.startsWith("/settings") ? <SettingsNav /> : <Sidebar />}
       <Panel><Outlet /></Panel>
+      <Aside />
       <Dock />
       <Catcher />
       <Corner />
@@ -195,6 +199,7 @@ export const Frame = observer(function Frame() {
       <KeysPanel />
       <ChordHost />
       <SelectionBar />
+      {Over && <Over />}
       <CreatorHost />
       <SearchHost />
       <MenuHost />
@@ -204,12 +209,21 @@ export const Frame = observer(function Frame() {
   );
 });
 
+function useMark(pathname: string) {
+  const list = useStore(apps.list), { href, mark } = list.length ? appHolding(pathname) : appHolding("/");
+  useEffect(() => {
+    document.querySelector<HTMLLinkElement>("link[rel=icon]")!.href = mark;
+    document.querySelector<HTMLLinkElement>("link[rel=manifest]")!.href = `${href}manifest.webmanifest`;
+  }, [href, mark]);
+}
+
 export const here = () => deskPath();
 
 const FILL: CSSProperties = { background: "var(--panel-fill)" };
 
 const Panel = observer(function Panel({ children }: { children: ReactNode }) {
-  return <div {...sx("panel", f.panel, Boolean(dock.center && dock.session) && f.hidden)} style={FILL}>{children}</div>;
+  const beside = asideOpen(appAt(useLocation().pathname));
+  return <div {...sx("panel", f.panel, beside && f.beside, Boolean(dock.center && dock.session) && f.hidden)} style={FILL}>{children}</div>;
 });
 
 const f = stylex.create({
@@ -227,7 +241,7 @@ const f = stylex.create({
     borderRadius: { default: radius["--radius-panel"], [media.phone]: 0 },
     boxShadow: { default: shadow["--shadow-panel"], [media.phone]: "none" },
     overflow: "hidden",
-    transitionProperty: { default: "left", [media.still]: "none" },
+    transitionProperty: { default: "left, right", [media.still]: "none" },
     transitionDuration: { default: motion["--duration-move"], [media.still]: "0s" },
     transitionTimingFunction: "ease",
     containerType: "inline-size",
@@ -235,4 +249,5 @@ const f = stylex.create({
     "--inbox-list": { default: "min(400px, 50cqw)", "@media (min-width: 901px) and (max-width: 1029px)": "240px" },
   },
   hidden: { display: "none" },
+  beside: { right: { default: 416, [media.narrow]: 8, [media.phone]: 0 } },
 });

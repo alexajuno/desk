@@ -1,7 +1,6 @@
 import type { Action, AppDef } from "../app/define";
 import { openIssue } from "../frame/open";
 import { openSessions } from "../frame/sessionList";
-import { keeper } from "../keeper/store";
 import { newSession } from "../sessions/Dock";
 import { issues } from "../store/issues";
 import { ui } from "../store/ui";
@@ -15,7 +14,6 @@ const create = (): Action[] => [
 
 const commands = (): Action[] => [
   { id: "open-issue", icon: GLYPH.circle, label: "Open issue…", also: "find jump", hint: "O then I", group: "Go to", short: "Open issue…", run: openIssue },
-  ...(keeper.on ? [{ id: "keeper-tell", icon: GLYPH.chat, label: "Tell keeper…", also: "life log hours cash paid buy spend wish", group: "Keeper", run: () => newSession("@keeper ") }] : []),
 ];
 
 export const desk: AppDef = {

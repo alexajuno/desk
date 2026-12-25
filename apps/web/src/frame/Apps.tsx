@@ -1,10 +1,14 @@
 import * as stylex from "@stylexjs/stylex";
 import { AppSwitch, useStore } from "luic";
-import { apps } from "../store/apps";
+import { useLocation } from "react-router";
+import { appHolding, apps } from "../store/apps";
 import { media } from "../ui/media.stylex";
 import { space } from "../ui/tokens.stylex";
 
-const Switch = ({ xstyle }: { xstyle: stylex.StyleXStyles }) => <AppSwitch apps={useStore(apps.list)} at="desk" title="Switch app  O then A" onPick={apps.go} xstyle={xstyle} />;
+function Switch({ xstyle }: { xstyle: stylex.StyleXStyles }) {
+  const { pathname } = useLocation(), list = useStore(apps.list);
+  return <AppSwitch apps={list} at={appHolding(pathname).name} title="Switch app  O then A" onPick={apps.go} xstyle={xstyle} />;
+}
 
 export const RailApps = () => <Switch xstyle={s.rail} />;
 export const BarApps = () => <Switch xstyle={s.bar} />;

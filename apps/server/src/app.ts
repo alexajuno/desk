@@ -334,11 +334,11 @@ export async function create(): Promise<FastifyInstance> {
   app.get("/icons/*", async (req: Req, reply) => web.asset(reply, `icons/${req.params["*"]}`, "no-cache"));
 
   app.get("/api/apps", async () => ({ apps: apps.list() }));
-  app.get("/:app", async (req: Req, reply) => apps.door(req, reply));
+  for (const path of ["/:app", "/:app/*"]) app.get(path, async (req: Req, reply) => apps.page(req, reply));
   await app.register(async (through) => {
     through.removeAllContentTypeParsers();
     through.addContentTypeParser("*", (_req, body, done) => done(null, body));
-    for (const url of ["/:app/*", "/api/:app/*"]) through.route({ method: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"], url, handler: (req, reply) => apps.pass(req as Req, reply) });
+    through.route({ method: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"], url: "/api/:app/*", handler: (req, reply) => apps.pass(req as Req, reply) });
   });
 
   // --- the pages' data

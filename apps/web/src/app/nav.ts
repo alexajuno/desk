@@ -1,12 +1,16 @@
 import { createElement, type AnchorHTMLAttributes, type ReactNode } from "react";
 import { Link } from "react-router";
+import { appAt } from "./define";
 
 // desk's pages, all drawn by the app. A link to anything else under desk (a screenshot an issue keeps, a raw file)
 // loads it as a plain link.
 const PORTED = [/^\/issue\/[\w-]+$/, /^\/issues(\/(active|backlog))?$/, /^\/backlog$/, /^\/teams$/, /^\/agent\/[\w.-]+$/, /^\/team\/[\w-]+(\/(issues|all|active|backlog|projects))?$/, /^\/projects$/, /^\/project\/[\w-]+(\/issues|\/activity)?$/, /^\/$/,
   /^\/inbox$/, /^\/chats$/, /^\/search$/, /^\/sessions$/, /^\/sessions\/[0-9a-f-]{36}$/, /^\/settings(\/[\w-]+)?$/, /^\/extensions(\/[\w-]+)?$/, /^\/design$/, /^\/issue\/[\w-]+\/f\/[^/]+\.(md|d2)$/];
 
-export const ported = (path: string) => PORTED.some((re) => re.test(new URL(path, location.origin).pathname));
+export function ported(path: string) {
+  const { pathname } = new URL(path, location.origin);
+  return PORTED.some((re) => re.test(pathname)) || appAt(pathname).home !== "/";
+}
 
 // desk's path for the page the app shows now.
 export const deskPath = (pathname = location.pathname) => pathname;

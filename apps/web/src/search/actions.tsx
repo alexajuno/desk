@@ -2,7 +2,7 @@
 // of the app", the user, 17 Nov). On an issue, or with a row in focus, its own actions come first, under its chip;
 // the app's come after. Each shows its key, so the box teaches the keys it stands in for.
 import type { ReactNode } from "react";
-import { type Action, appAt } from "../app/define";
+import { type Action, appAt, everywhere } from "../app/define";
 import { go } from "../app/nav";
 import { fold } from "../lib/desk";
 import { copyId, copyUrl, remove, setField } from "../issues/actions";
@@ -108,6 +108,7 @@ export function appActions(): Action[] {
     { id: "settings", icon: GLYPH.sliders, label: "Open settings", also: "preferences config", hint: "Ctrl ,", ...goTo("Settings"), run: () => go("/settings") },
     { id: "go-design", icon: GLYPH.sliders, label: "Go to design", also: "tokens components icons colours design system", ...goTo("Design"), run: () => go("/design") },
     { id: "keys", icon: GLYPH.keys, label: "Keyboard shortcuts", also: "keys hotkeys keybindings help", hint: "Ctrl /", ...goTo("Keyboard shortcuts"), run: () => ui.setKeys(true) },
+    ...everywhere(),
     ...extensions.commands.map((c) => {
       const [, group, short] = /^(.*?): (.*)$/.exec(c.title) ?? [null, "Extensions", c.title];
       return { id: `command:${c.command}`, icon: EXTENSIONS_ICON, label: c.title, group, short, run: () => runCommand(c.command) };

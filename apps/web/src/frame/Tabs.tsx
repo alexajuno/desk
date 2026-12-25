@@ -6,7 +6,10 @@ import { cloneElement, type CSSProperties } from "react";
 import { useLocation } from "react-router";
 import { appAt, isHere, type PageDef, railed } from "../app/define";
 import { Go } from "../app/nav";
+import { BareButton } from "luic";
+import { asideOpen, toggleAside } from "./Aside";
 import { extras } from "./theme";
+import { GLYPH } from "../ui/icons";
 import { media } from "../ui/media.stylex";
 import { color, part, radius, space, type } from "../ui/tokens.stylex";
 
@@ -17,6 +20,7 @@ export const Tabs = observer(function Tabs() {
   return (
     <nav {...stylex.props(s.tabs)} style={FILL}>
       {railed(appAt(pathname)).map((p) => <Tab key={p.id} page={p} here={isHere(p, pathname)} />)}
+      {appAt(pathname).chat && <BareButton onClick={toggleAside} xstyle={[s.tab, asideOpen(appAt(pathname)) && s.here]}><span {...stylex.props(s.icon)}>{GLYPH.chat}</span>Chat</BareButton>}
     </nav>
   );
 });

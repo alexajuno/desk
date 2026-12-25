@@ -31,7 +31,7 @@ import { sx } from "../ui/sx";
 import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
 import { catchKeys, takeCaught } from "./catcher";
 import { catalog, findChats } from "./chats";
-import { purchase } from "../keeper/ask";
+import { suggested } from "../app/define";
 import { picks } from "./picks";
 import { escape, findSettings } from "./settings";
 import { appActions, createActions, matching, subjectActions, subjectNow, type Action, type Subject } from "./actions";
@@ -379,7 +379,7 @@ const SearchView = observer(function SearchView() {
 
   // Linear's command menu: the subject's actions alone until something is typed; with none, New chat and New issue over
   // the chats.
-  const acts = filtered ? [] : words ? [...purchase(words), ...matching([...subjectActions(subject), ...appActions()], words).slice(0, ACTIONS).map((m) => m.action)]
+  const acts = filtered ? [] : words ? [...suggested(words), ...matching([...subjectActions(subject), ...appActions()], words).slice(0, ACTIONS).map((m) => m.action)]
     : subject ? subjectActions(subject) : createActions();
   const shown = subject && !words && !filtered ? [] : (groups ?? []).filter((g) => g.hits.length);
   const kinds: Section[] = shown.map((g) => ({

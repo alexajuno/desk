@@ -27,5 +27,9 @@
   "include": [
     "src",
     "../../extensions"
+  ],
+  "exclude": [
+    "../../extensions/*/web",
+    "../../extensions/*/node_modules"
   ]
 }

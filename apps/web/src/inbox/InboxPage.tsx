@@ -39,7 +39,7 @@ import { toggled } from "../ui/menu";
 import { toast } from "luic";
 import { DISPLAY_ICON, FILTER_ICON, inboxMenu, MORE_ICON, rowHref, UNREADS_ICON } from "./actions";
 import { listing } from "./listing";
-import { Decision } from "../keeper/Decision";
+import { askedBy } from "../app/define";
 import { BarApps } from "../frame/Apps";
 import { Bar, BarMore, Scroll } from "../ui/Page";
 import { media } from "../ui/media.stylex";
@@ -58,7 +58,6 @@ function clicked(e: MouseEvent, session: string | null | undefined, slug?: strin
 
 // A due date's notifications (the server's pages.ts), which no session sent.
 const DEADLINE = new Set(["due soon", "due now", "overdue"]);
-const KEEPER = "keeper";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const two = (n: number) => String(n).padStart(2, "0");
@@ -148,8 +147,8 @@ export const InboxPage = observer(function InboxPage() {
   // The open issue's pane starts at its top for each notification, and keeps its place while the same one redraws.
   useLayoutEffect(() => { pane.current?.scrollTo(0, 0); }, [open?.issue.slug]);
   const p = open && painted(open.issue);
-  const keeper = i === KEEPER;
-  const showing = Boolean(talk || open || keeper);
+  const asker = askedBy(i), Asked = asker?.inbox?.pane;
+  const showing = Boolean(talk || open || Asked);
   return (
     <>
       <Bar split
@@ -170,7 +169,7 @@ export const InboxPage = observer(function InboxPage() {
               {listView.displayOpen && <DisplayPanel view={view} />}
             </span>
           </span>
-          {keeper && <><span {...stylex.props(ib.sep)}>›</span><span {...stylex.props(ib.crumb)}>Keeper</span></>}
+          {asker && <><span {...stylex.props(ib.sep)}>›</span><span {...stylex.props(ib.crumb)}>{asker.name}</span></>}
           {(p || chat) && <><span {...stylex.props(ib.sep)}>›</span><span {...stylex.props(ib.crumb)}>{p ? p.title : chat!.agent ? `${chat!.agent}: ${chat!.title}` : chat!.title}</span></>}
         </>}
         tools={p && (
@@ -196,7 +195,7 @@ export const InboxPage = observer(function InboxPage() {
               )}
             </div>
             <div {...sx(join("inbox-open", talk && "chat-open"), ib.open, Boolean(talk) && ib.chat, !showing && ib.away)} data-keep-scroll="same" ref={pane}>
-              {keeper ? <Decision moved={here?.title} /> : talk ? <SessionView key={talk} id={talk} /> : open ? <IssueView data={open} inInbox /> : !waiting && (
+              {Asked ? <Asked moved={here?.title} /> : talk ? <SessionView key={talk} id={talk} /> : open ? <IssueView data={open} inInbox /> : !waiting && (
                 <div {...stylex.props(ib.empty)}>
                   {/* Linear's empty Inbox drawing, its strokes in desk's own text colours */}
                   <svg width="98" height="100" viewBox="0 0 78 80" fill="none" aria-hidden="true">
