@@ -23,7 +23,7 @@ export const desk: AppDef = {
   pages: [
     { id: "inbox", name: "Inbox", keys: "G then I", icon: INBOX_ICON, to: "/inbox", count: () => issues.unread.length },
     { id: "issues", name: "Issues", keys: "G then E", icon: ISSUES_ICON, to: "/issues" },
-    { id: "chats", name: "Agents", keys: "G then C", icon: CHATS_ICON, to: "/chats", under: ["/sessions"] },
+    { id: "chats", name: "Agents", keys: "G then A", icon: CHATS_ICON, to: "/chats", under: ["/sessions"] },
     { id: "sessions", name: "Sessions", keys: "G then S", icon: CHATS_ICON, rail: false, label: "Open sessions", also: "working replied waiting attention", run: () => openSessions(document.querySelector<HTMLElement>(".sessions-open")) },
     { id: "extensions", name: "Extensions", keys: "G then X", icon: EXTENSIONS_ICON, to: "/extensions", also: "pool seat" },
   ],
