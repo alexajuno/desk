@@ -69,7 +69,6 @@ const make = () => new Tickets({
   test: () => testDesk,
   search: (jql, changed) => desk.jira.search(jql, changed),
   followed: async () => (await desk.threads.followed("jira")).map((t) => t.id),
-  busy: (thread) => desk.chats.busy(thread),
   catchUp: (threads) => desk.jira.catchUp(threads),
   start: (start) => desk.chats.start(start),
   state: {
@@ -194,23 +193,13 @@ test("a restart between starting a chat and remembering the ticket starts no sec
   assert.equal(started().length, 1);
 });
 
-test("at most 3 of its chats run a turn at once, and the others come later", async () => {
+test("every new ticket starts its chat at once, however many came together", async () => {
   await tickets.look();
-  jira.tickets = [11, 12, 13, 14, 15].map(ticket);
+  jira.tickets = [11, 12, 13, 14, 15, 16, 17, 18].map(ticket);
   await tickets.look();
-  assert.deepEqual(started(), [11, 12, 13].map(linkOf));
-  tickets = make();
+  assert.deepEqual(started(), [11, 12, 13, 14, 15, 16, 17, 18].map(linkOf));
   await tickets.look();
-  assert.equal(started().length, 3);
-  host.say(host.started[0].id, false);
-  await new Promise((done) => setTimeout(done, 50));
-  await tickets.look();
-  assert.deepEqual(started(), [11, 12, 13, 14].map(linkOf));
-  await finish();
-  await tickets.look();
-  await finish();
-  await tickets.look();
-  assert.deepEqual(started(), [11, 12, 13, 14, 15].map(linkOf));
+  assert.equal(started().length, 8);
 });
 
 test("a chat that will not start is tried again at a later look", async () => {
@@ -430,41 +419,6 @@ test("an event that arrives while it looks makes it look once more", async () =>
   await settle();
   assert.deepEqual(started(), [linkOf(58)]);
   assert.ok(jira.asked.length <= 3, String(jira.asked.length));
-});
-
-test("a ticket held back starts as one of its chats ends its turn, and another chat's turn brings no look", async () => {
-  const listening = desk.chats.onDidEndTurn((threads) => tickets.ended(threads));
-  await tickets.look();
-  const other = await desk.chats.start({ message: "go", title: "Not a ticket of its own", threads: ["jira:QA-60"] });
-  jira.tickets = [61, 62, 63, 64].map(ticket);
-  tickets.told(["QA-61"]);
-  await settle();
-  assert.deepEqual(started().slice(1), [61, 62, 63].map(linkOf));
-  jira.asked.length = 0;
-  host.say(other.session, false);
-  await settle();
-  assert.equal(jira.asked.length, 0);
-  host.say(host.started[1].id, false);
-  await settle();
-  assert.deepEqual(started().slice(1), [61, 62, 63, 64].map(linkOf));
-  jira.asked.length = 0;
-  host.say(host.started[2].id, false);
-  await settle();
-  listening.dispose();
-  assert.equal(jira.asked.length, 0);
-});
-
-test("a ticket held back starts once a chat that held it back lets its ticket go", async () => {
-  const listening = desk.threads.onDidChangeFollowed(() => tickets.freed());
-  await tickets.look();
-  jira.tickets = [71, 72, 73, 74].map(ticket);
-  tickets.told(["QA-71"]);
-  await settle();
-  assert.equal(started().length, 3);
-  await chats.letGo(chats.follower("jira:QA-72")!.id, "jira:QA-72");
-  await new Promise((done) => setTimeout(done, 500));
-  listening.dispose();
-  assert.deepEqual(started(), [71, 72, 73, 74].map(linkOf));
 });
 
 test("with events, a failed look and a chat that will not start are still tried again", async () => {

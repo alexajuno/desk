@@ -40,11 +40,6 @@ test("a started chat begins on the message, files its issue under the title and 
   assert.deepEqual(writes, [chat.issue]);
   const seen = await db.sql().query("select value from meta where name = 'jira since QA-1'");
   assert.equal(seen.rows.length, 1);
-  assert.equal(desk.chats.busy("jira:QA-1"), true);
-  host.say(started.session, false);
-  await new Promise((done) => setTimeout(done, 50));
-  assert.equal(desk.chats.busy("jira:QA-1"), false);
-  assert.equal(desk.chats.busy("jira:QA-404"), false);
 });
 
 test("it runs in the folder given and takes the threads from a chat that had them", async () => {

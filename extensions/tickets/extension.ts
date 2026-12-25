@@ -15,7 +15,6 @@ export function activate(context: desk.ExtensionContext) {
     search: (jql, changed) => desk.jira.search(jql, changed),
     followed: async () => (await desk.threads.followed("jira")).map((t) => t.id),
     catchUp: (threads) => desk.jira.catchUp(threads),
-    busy: (thread) => desk.chats.busy(thread),
     start: (start) => desk.chats.start(start),
     state: context.globalState,
     warn: (warning) => {
@@ -29,8 +28,7 @@ export function activate(context: desk.ExtensionContext) {
   tickets = running;
   context.subscriptions.push(item, desk.workspace.onDidChangeConfiguration((e) => {
     if (e.affectsConfiguration("tickets") || e.affectsConfiguration("jira")) running.renewed();
-  }), desk.jira.onDidReceiveEvents((keys) => running.told(keys)), desk.chats.onDidEndTurn((threads) => running.ended(threads)),
-    desk.threads.onDidChangeFollowed(() => running.freed()));
+  }), desk.jira.onDidReceiveEvents((keys) => running.told(keys)));
   running.begin();
 }
 

@@ -83,10 +83,7 @@ const COLUMNS = "id, open, working, asks, prompted, replied, ended, cost, tokens
 type Listener = (sessions: string[] | null, ended: string[], compacted: string[]) => void;
 
 // Each change, as the host says it: sync.ts sends the frame and the open chats again, and the test desks' line looks (pool.ts).
-export function onChange(fn: Listener) {
-  listeners.add(fn);
-  return () => void listeners.delete(fn);
-}
+export const onChange = (fn: Listener) => { listeners.add(fn); };
 
 function changed(sessions: string[] | null, ended: string[] = [], compacted: string[] = []) {
   for (const fn of listeners) fn(sessions, ended, compacted);

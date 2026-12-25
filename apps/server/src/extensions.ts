@@ -33,7 +33,6 @@ import * as settings from "./settings.ts";
 import * as sync from "./sync.ts";
 import * as threadkinds from "./threadkinds.ts";
 import * as threads from "./threads.ts";
-import * as turns from "./turns.ts";
 import * as chatstore from "./chats.ts";
 import type { Notice } from "./notices.ts";
 
@@ -192,19 +191,6 @@ async function startChat({ message, title, folder, threads }: ChatStart): Promis
   for (const thread of threads ?? []) if (threadkinds.sourceOf(thread) === "jira") await jira.since(thread.slice("jira:".length));
   return { session: chat.session };
 }
-
-const chatBusy = (thread: string) => {
-  const chat = chatstore.follower(thread);
-  return chat !== null && turns.working(chat.session);
-};
-
-const onTurnEnd = (listener: (threads: string[]) => unknown) =>
-  turns.onChange((_sessions, ended) => {
-    for (const session of ended) {
-      const followed = chatstore.found(session)?.threads;
-      if (followed?.length) listener(followed);
-    }
-  });
 
 export interface PageRequest {
   method: string;
@@ -572,8 +558,6 @@ export function api(owner: string) {
     chats: {
       keepOneChat: (agent: string) => new Disposable(lasting.keep(agent)),
       start: startChat,
-      busy: chatBusy,
-      onDidEndTurn: (listener: (threads: string[]) => unknown) => new Disposable(onTurnEnd(listener)),
     },
     commands: {
       registerCommand(id: string, run: (...args: unknown[]) => unknown) {

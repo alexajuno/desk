@@ -9,7 +9,6 @@ export type Desk = {
   search(jql: string, changed: string[]): Promise<Ticket[]>;
   followed(): Promise<string[]>;
   catchUp(threads: string[]): Promise<unknown>;
-  busy(thread: string): boolean;
   start(start: { message: string; title: string; threads: string[] }): Promise<unknown>;
   state: { get<T>(key: string, fallback?: T): T | undefined; update(key: string, value: unknown): Promise<void> };
   warn(warning: Warning | null): void;
@@ -18,7 +17,6 @@ export type Desk = {
 
 const SEARCH = 'assignee = currentUser() AND status = "QA Review"';
 const MESSAGE = "{link}";
-const AT_ONCE = 3;
 const EVERY = 60_000;
 const MOST = 15 * 60_000;
 const FIRST = 5_000;
@@ -36,7 +34,6 @@ export class Tickets {
   #startFailed = false;
   #stopped = false;
   #again = false;
-  #held = false;
   #changed = new Set<string>();
   #timer: NodeJS.Timeout | undefined;
   #looking: Promise<number | null> | null = null;
@@ -60,14 +57,6 @@ export class Tickets {
       this.#changed.add(key);
     }
     this.#soon();
-  }
-
-  ended(threads: string[]) {
-    if (this.#desk.state.get<string[]>("started", [])!.some((k) => threads.includes(thread(k)))) this.freed();
-  }
-
-  freed() {
-    if (this.#held || this.#looking) this.#soon();
   }
 
   async stop() {
@@ -116,25 +105,17 @@ export class Tickets {
   async #take(search: string, found: Ticket[]) {
     const desk = this.#desk;
     const keys = found.map((t) => t.key), kept = desk.state.get<Seen | null>("seen");
-    this.#held = false;
     if (kept?.search !== search) {
       await desk.state.update("seen", { search, keys });
       return;
     }
     const seen = new Set(kept.keys.filter((k) => keys.includes(k)));
     const followed = new Set(await desk.followed());
-    const mine = new Set(desk.state.get<string[]>("started", [])!.filter((k) => followed.has(thread(k))));
-    let running = [...mine].filter((k) => desk.busy(thread(k))).length, failed = false;
+    let failed = false;
     for (const ticket of found) {
       if (this.#stopped) break;
       if (seen.has(ticket.key)) continue;
       if (!followed.has(thread(ticket.key))) {
-        if (running >= AT_ONCE) {
-          this.#held = true;
-          continue;
-        }
-        mine.add(ticket.key);
-        await desk.state.update("started", [...mine]);
         try {
           await desk.start({ message: fill(desk.setting("message").trim() || MESSAGE, ticket), title: `${ticket.key} ${ticket.title}`, threads: [thread(ticket.key)] });
         } catch (error) {
@@ -142,7 +123,6 @@ export class Tickets {
           this.#startFailed = failed = true;
           break;
         }
-        running++;
       }
       seen.add(ticket.key);
       await desk.state.update("seen", { search, keys: [...seen] });
