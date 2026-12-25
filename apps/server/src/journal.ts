@@ -111,7 +111,10 @@ const ranCommandAt = (session: string, at: number): boolean => transcript.allOf(
 
 let following: ChildProcess | null = null, stopped = false;
 
-const journalctl = (args: string[]) => spawn("journalctl", ["--quiet", "--output=json", "--all", ...args, "_COMM=sudo"], { stdio: ["ignore", "pipe", "ignore"] });
+const journalctl = (args: string[]) => spawn("journalctl", ["--quiet", "--output=json", "--all", ...args, "_COMM=sudo"], { stdio: ["ignore", "pipe", "ignore"] })
+  .on("error", (error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") stopped = true;
+  });
 
 async function keptCursor(): Promise<string | undefined> {
   const kept = (await db.sql().query<{ value: string }>("select value from meta where name = $1", [CURSOR])).rows[0]?.value;
@@ -126,6 +129,7 @@ async function keptCursor(): Promise<string | undefined> {
 export async function start() {
   while (!stopped) {
     const cursor = await keptCursor();
+    if (stopped) return;
     const child = journalctl(["--follow", ...(cursor ? [`--after-cursor=${cursor}`, "--no-tail"] : ["--lines=0"])]);
     following = child;
     const ended = new Promise<void>((done) => child.on("close", () => done()).on("error", () => done()));
