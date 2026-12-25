@@ -20,7 +20,7 @@ import { GLYPH } from "../ui/icons";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "luic";
 import { NavItem, NavLabel, NavTitle, Side } from "../ui/Side";
-import { color, part, space, type } from "../ui/tokens.stylex";
+import { color, motion, part, radius, size, space, type } from "../ui/tokens.stylex";
 
 interface Settings {
   sub_issue_auto_close: boolean;
@@ -121,11 +121,11 @@ const inRow = stylex.create({ switch: { marginRight: space["--space-6"] } });
 // Linear's text field in a row, which saves what was typed when it loses focus or on Enter, and puts back what it held on
 // Escape, or when the save says false. clean shapes the text as it is typed, such as an identifier's lowercase; the
 // placeholder shows, dimmed, what holds while it is empty, such as a program's default.
-export function TextField({ id, value, save, clean = (typed) => typed, placeholder, short }: {
-  id: string; value: string; save: (value: string) => Promise<boolean>; clean?: (typed: string) => string; placeholder?: string; short?: boolean;
+export function TextField({ id, value, save, clean = (typed) => typed, placeholder, short, wide }: {
+  id: string; value: string; save: (value: string) => Promise<boolean>; clean?: (typed: string) => string; placeholder?: string; short?: boolean; wide?: boolean;
 }) {
   const [shown, setShown] = useState(value);
-  const box = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const done = useRef(true);
   useEffect(() => { if (done.current) setShown(value); }, [value]);
   function finish(keep: boolean) {
@@ -138,11 +138,42 @@ export function TextField({ id, value, save, clean = (typed) => typed, placehold
     box.current?.blur();
   }
   const keys = useEditorKeys((_e, k) => k === "Enter", finish);
-  return (
-    <SettingInput ref={box} id={id} short={short} value={shown} placeholder={placeholder} spellCheck={false} autoComplete="off" {...keys}
-      onChange={(e) => setShown(clean(e.target.value))} onFocus={() => { done.current = false; ui.setEditing(true); }} onBlur={() => finish(true)} />
-  );
+  const field = { ref: box, id, value: shown, placeholder, spellCheck: false, autoComplete: "off", ...keys,
+    onFocus: () => { done.current = false; ui.setEditing(true); }, onBlur: () => finish(true) };
+  if (wide) return <textarea rows={1} {...field} onChange={(e) => setShown(clean(e.target.value.replace(/\n+/g, " ")))} {...stylex.props(area.wide)} />;
+  return <SettingInput short={short} {...field} onChange={(e) => setShown(clean(e.target.value))} />;
 }
+
+const area = stylex.create({
+  wide: {
+    display: "block",
+    flexBasis: "100%",
+    minWidth: 0,
+    minHeight: size["--control-lg"],
+    boxSizing: "border-box",
+    fieldSizing: "content",
+    resize: "none",
+    overflow: "hidden",
+    paddingBlock: 7,
+    paddingInline: space["--space-12"],
+    borderWidth: "0.5px",
+    borderStyle: "solid",
+    borderColor: { default: color["--border-field"], ":hover": color["--border-field-hover"] },
+    borderRadius: radius["--radius-field"],
+    backgroundColor: color["--bg-card"],
+    color: { default: color["--text-1"], "::placeholder": color["--text-4"] },
+    fontFamily: type["--mono"],
+    fontSize: type["--font-size-xs"],
+    lineHeight: "18px",
+    overflowWrap: "anywhere",
+    transitionProperty: "border",
+    transitionDuration: motion["--duration-state"],
+    outlineStyle: { default: null, ":focus": "solid" },
+    outlineWidth: { default: null, ":focus": 1 },
+    outlineColor: { default: null, ":focus": color["--btn-primary"] },
+    outlineOffset: { default: null, ":focus": -1 },
+  },
+});
 
 // The settings, as the server has them, and a change that shows at once and goes back if the server refuses it.
 export function useSettings(): [Settings | null, (changes: Partial<Settings>) => Promise<void>] {

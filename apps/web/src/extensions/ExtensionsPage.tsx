@@ -29,6 +29,7 @@ interface Setting {
   description?: string;
   enum?: unknown[];
   enumDescriptions?: string[];
+  pattern?: string;
   value: unknown; // what it holds: settings.json's, else its default
   set: boolean; // settings.json holds it
 }
@@ -211,9 +212,10 @@ function SettingRow({ s, file, save }: { s: Setting; file: string; save: (key: s
   // A number field sends a number. The default typed in takes the setting out of settings.json, as desk's own.
   const number = type === "number" || type === "integer";
   const fallback = String(s.default ?? "");
+  const short = number || (s.pattern !== undefined && fallback !== "" && fallback.length < 8);
   return (
-    <Row id={id} title={titleOf(s.key)} about={s.description}>
-      <TextField id={id} short={number || (fallback !== "" && fallback.length < 8)} value={s.set ? String(s.value) : ""} placeholder={fallback}
+    <Row wrap={!short} id={id} title={titleOf(s.key)} about={s.description}>
+      <TextField id={id} short={short} wide={!short} value={s.set ? String(s.value) : ""} placeholder={fallback}
         save={(typed) => save(s.key, number ? (Number.isNaN(Number(typed)) ? typed : Number(typed)) : typed)} />
     </Row>
   );
@@ -299,7 +301,7 @@ const x = stylex.create({
     paddingBlock: space["--space-8"],
     paddingInline: space["--space-12"],
     borderRadius: radius["--radius-field"],
-    backgroundColor: color["--bg-active"],
+    backgroundColor: color["--bg-panel"],
     fontFamily: type["--mono"],
     fontSize: type["--font-size-xs"],
     lineHeight: "18px",
