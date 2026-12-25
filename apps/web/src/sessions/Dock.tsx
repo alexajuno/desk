@@ -26,7 +26,8 @@ import { folderMenu } from "../issues/menus";
 import { setField, toClipboard } from "../issues/actions";
 import { dock, type Layout, type Tab } from "../store/dock";
 import { issues } from "../store/issues";
-import { GLYPH, ISSUES_ICON, StateIcon } from "../ui/icons";
+import { GLYPH, ISSUES_ICON, RailIcon, StateIcon } from "../ui/icons";
+import { Folded, FromCard } from "../ui/FromCard";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "luic";
 import { Answerer } from "./answering";
@@ -55,7 +56,7 @@ import { canTalk } from "./mic";
 import { voice, type Ear } from "./voice";
 import { hold } from "../sync/newer";
 import { media } from "../ui/media.stylex";
-import { join, sx } from "../ui/sx";
+import { cls, join, sx } from "../ui/sx";
 import { color, motion, part, radius, shadow, size, type } from "../ui/tokens.stylex";
 import { LiveDot } from "../ui/LiveDot";
 
@@ -635,8 +636,8 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
   const editable = useMemo(() => editableIn(s.items), [s.items]);
   const brief = s.meta?.lead && (s.items[0]?.t === "mate" || s.items[0]?.t === "you") ? s.items[0].key : null;
   const row = (r: Row, n: number) => {
-    if ((r.kind === "you" || r.kind === "mate") && r.item.key === brief) return <MateNote key={r.item.key} s={s} label="Brief from the lead" text={r.item.text ?? ""} />;
-    if (r.kind === "mate") return <MateNote key={r.item.key} s={s} label={mateLabel(r.item)} text={r.item.text ?? ""} open={r.item.kind === "finished"} />;
+    if ((r.kind === "you" || r.kind === "mate") && r.item.key === brief) return <AgentCard key={r.item.key} name="Lead" kind="brief" text={r.item.text ?? ""} session={s.id} />;
+    if (r.kind === "mate") return <AgentCard key={r.item.key} name={r.item.from === "lead" ? "Lead" : r.item.from ?? ""} kind={r.item.kind ?? ""} text={r.item.text ?? ""} session={s.id} />;
     // One typed mid-turn is in the transcript once Claude takes it in, at its next step: by then it's sent, not queued.
     if (r.kind === "you" && commentedOf(r.item.text ?? "")) return <div key={r.item.key} {...sx("you", ms.you, stylex.defaultMarker())} data-at={r.item.key}><YourComment said={commentedOf(r.item.text ?? "")!} session={s.id} /></div>;
     if (r.kind === "you" && saidOf(r.item.text ?? "")) return <div key={r.item.key} {...sx("you", ms.you, stylex.defaultMarker())} data-at={r.item.key}><YourComments said={saidOf(r.item.text ?? "")!} session={s.id} /></div>;
@@ -649,8 +650,8 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     if (r.kind === "came") return <CameCard key={r.item.key} came={r.item.came!} at={r.item.at} />;
     if (r.kind === "sent") return <Sent key={r.key} at={r.key} page={page} section={r.section} latest={n === latest[r.section]} />;
     if (r.kind === "note") {
-      const agent = r.item.id ? s.items.find((i) => i.t === "tool" && i.id === r.item.id && (i.name === "Agent" || i.name === "Task")) : undefined;
-      return agent ? <AgentNote key={r.item.key} s={s} note={r.item} /> : <p key={r.item.key} {...stylex.props(ms.note)}>{r.item.text}</p>;
+      const stepped = Boolean(r.item.id) && s.items.some((i) => i.t === "tool" && i.id === r.item.id && (i.name === "Agent" || i.name === "Task"));
+      return stepped || r.item.report ? <AgentNote key={r.item.key} s={s} note={r.item} stepped={stepped} /> : <p key={r.item.key} {...stylex.props(ms.note)}>{r.item.text}</p>;
     }
     const current = tail && n === rows.length - 1;
     return <Steps key={r.key} s={s} items={r.items} running={current ? liveSteps : []} live={current} details={details} />;
@@ -1180,31 +1181,26 @@ function AgentText({ text, session }: { text: string; session: string }) {
   return <div {...sx("reply body agent-text", rp.reply, rp.agent)} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-// A subagent's "finished" notice, as a fold: opened, it shows what the agent did and its report, at the source, rather
-// than only as Claude retells it.
-function AgentNote({ s, note }: { s: LiveSession; note: Item }) {
+const AGENT_ENDED = /^(?:Background agent|Agent|Task) "([\s\S]*)" ([\s\S]+)$/;
+
+function AgentNote({ s, note, stepped }: { s: LiveSession; note: Item; stepped: boolean }) {
   const [open, setOpen] = useState(false);
+  const [, name = note.text ?? "", end = ""] = AGENT_ENDED.exec(note.text ?? "") ?? [];
   return (
-    <div {...stylex.props(st.fold)}>
-      <FoldHead open={open} onClick={() => setOpen(!open)}>
-        <span>{note.text}</span>
-      </FoldHead>
+    <AgentCard name={name} kind={end} text={open ? "" : note.report ?? ""} session={s.id}
+      action={stepped && <Button variant="ghost" size="sm" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide steps" : "Steps"}</Button>}>
       {open && <AgentSteps s={s} tool={note.id!} />}
-    </div>
+    </AgentCard>
   );
 }
 
-const mateLabel = (item: Item) => item.kind === "finished" ? `Agent "${item.from}" finished` : `Message from ${item.from === "lead" ? "the lead" : item.from}`;
-
-function MateNote({ s, label, text, open: shown = false }: { s: LiveSession; label: string; text: string; open?: boolean }) {
-  const [open, setOpen] = useState(shown);
+function AgentCard({ name, kind, text, session, action, children }: { name: string; kind: string; text: string; session: string; action?: ReactNode; children?: ReactNode }) {
+  const html = useMemo(() => markdown(text, session), [text, session]);
   return (
-    <div {...stylex.props(st.fold)}>
-      <FoldHead open={open} aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span>{label}</span>
-      </FoldHead>
-      {open && <AgentText text={text} session={s.id} />}
-    </div>
+    <FromCard icon={<RailIcon which="chats" className={cls(st.agentIcon)} />} name={name} kind={kind} action={action}>
+      {text && <Folded html={html} hook="reply body agent-text" xstyle={[rp.reply, rp.agent, rp.card]} />}
+      {children}
+    </FromCard>
   );
 }
 
@@ -2092,6 +2088,7 @@ const st = stylex.create({
     lineHeight: 1.5,
     color: color["--text-3"],
   },
+  agentIcon: { width: 14, height: 14 },
   agentCount: { flex: "none", marginLeft: "auto", fontVariantNumeric: "tabular-nums", color: color["--text-4"] },
   peek: {
     display: "flex",
@@ -2175,6 +2172,7 @@ const rp = stylex.create({
     lineHeight: "20px",
     color: color["--text-2"],
   },
+  card: { marginTop: 0, marginBottom: 0, paddingInline: 0 },
   sent: { fontSize: type["--font-size-md"], lineHeight: "22px" },
   said: { alignSelf: "stretch" },
   streaming: {

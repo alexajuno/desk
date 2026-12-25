@@ -10,6 +10,7 @@ import { look } from "../settings/choices";
 import { CodeBlock } from "../ui/CodeBlock";
 import { DueChip, FieldChip, LabelChip, LabelDot, Pill, type Hue } from "../ui/Chip";
 import { FoldToggle, foldHead } from "../ui/FoldToggle";
+import { Folded, FromCard } from "../ui/FromCard";
 import { LiveDot, SessionDots } from "../ui/LiveDot";
 import { Bar, BarCrumb, BarLink, BarMore, BarSep, BarTitle, Scroll } from "../ui/Page";
 import { Notice, NoticeLines, NoticeMark } from "../ui/Notice";
@@ -215,6 +216,16 @@ export const DesignPage = observer(function DesignPage() {
               <Asset name="card"><Row to="/design" card><RowTitle>A card</RowTitle><RowDate>Dec 13</RowDate></Row></Asset>
               <Asset name="card focus"><Row to="/design" card focus><RowTitle>A card</RowTitle><RowDate>Dec 13</RowDate></Row></Asset>
               <Asset name="card selected"><Row to="/design" card selected><RowTitle>A card</RowTitle><RowDate>Dec 13</RowDate></Row></Asset>
+            </div>
+          </Section>
+          <Section title="FromCard">
+            <div {...stylex.props(s.notices)}>
+              <FromCard icon={githubMark(12)} name="qikify/desk#12" kind="Pull request" action={<Button variant="ghost" size="sm" type="button">Open in GitHub</Button>}>
+                <Folded xstyle={commentText.text}>A review came in</Folded>
+              </FromCard>
+              <FromCard icon={githubMark(12)} name="qikify/desk#13" kind="Pull request">
+                <Folded xstyle={commentText.text}>{"A message past four lines folds, with Show more under it. ".repeat(12)}</Folded>
+              </FromCard>
             </div>
           </Section>
           <Section title="Notice">

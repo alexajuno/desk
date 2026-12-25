@@ -32,6 +32,7 @@ export interface Item {
   came?: Came; // what came in, which a chat desk started from it opens on
   patch?: Patch; // an edit's result: the lines it changed
   from?: string;
+  report?: string;
   kind?: "finished" | "message" | "done";
 }
 

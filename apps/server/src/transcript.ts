@@ -48,6 +48,7 @@ export interface Item {
   came?: Came;
   patch?: Patch; // an edit's result: the lines it changed, which the chat draws under the call
   from?: string;
+  report?: string;
   kind?: string;
 }
 
@@ -487,7 +488,8 @@ function notice(text: string): Item | null {
     const [, script, end] = COMMAND_ENDED.exec(summary) ?? [];
     const text = event ? `Watch ${summary.replace(/^Monitor event:\s*/, "")}: ${cut(event, 200)}`
       : end ? `Background command "${cut(script.replace(WAY_THERE, "").replace(/\s+/g, " ").trim(), 80)}" ${end}` : summary;
-    return { t: "note", key: "", text, ...(tool ? { id: tool } : {}), ...(end?.startsWith("completed") ? { kind: "done" } : {}) };
+    const report = /<result>([\s\S]*)<\/result>/.exec(t)?.[1]?.trim();
+    return { t: "note", key: "", text, ...(tool ? { id: tool } : {}), ...(report ? { report: decoded(report) } : {}), ...(end?.startsWith("completed") ? { kind: "done" } : {}) };
   }
   const out = /^<local-command-(?:stdout|stderr)>([\s\S]*?)<\/local-command-(?:stdout|stderr)>/.exec(t);
   if (!out) return null;

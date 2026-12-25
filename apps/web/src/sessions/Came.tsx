@@ -10,11 +10,11 @@
 // A card of a chat that began from a Slack or mail thread before those left desk (2 Dec) still draws as it did; desk now
 // starts a chat only from a Jira ticket or a pull request it follows, or an automation's run.
 import * as stylex from "@stylexjs/stylex";
-import { useLayoutEffect, useRef, useState } from "react";
-import { Button, FoldButton, QuietButton } from "luic";
+import { useState } from "react";
+import { Button, FoldButton } from "luic";
+import { Folded, FromCard } from "../ui/FromCard";
 import { githubMark, jiraMark, slackMark } from "../ui/icons";
-import { sx } from "../ui/sx";
-import { color, radius, space, type } from "../ui/tokens.stylex";
+import { color, space, type } from "../ui/tokens.stylex";
 import type { Came } from "./live";
 import { sent, whole } from "./time";
 
@@ -37,14 +37,8 @@ export function CameCard({ came, at }: { came: Came; at?: number }) {
   const where = came.source === "mail" ? "in Gmail" : came.source === "jira" ? "in Jira" : came.source === "github" ? "in GitHub" : "in Slack";
   const out = !came.link ? null : () => window.open(came.link, "_blank", "noopener");
   return (
-    <div {...sx("came", c.card)}>
-      <div {...stylex.props(c.head)}>
-        <span {...stylex.props(c.icon)}>{icon}</span>
-        <span {...stylex.props(c.place)}>{came.name}</span>
-        <span {...stylex.props(c.kind)}>{kind}</span>
-        <span {...stylex.props(c.spacer)} />
-        {out && <Button variant="ghost" size="sm" xstyle={c.out} type="button" onClick={out} icon={OUT}>Open {where}</Button>}
-      </div>
+    <FromCard hook="came" icon={icon} name={came.name} kind={kind}
+      action={out && <Button variant="ghost" size="sm" xstyle={c.out} type="button" onClick={out} icon={OUT}>Open {where}</Button>}>
       {earlier > 0 && (
         <FoldButton open={open} caret={CARET} xstyle={c.more} onClick={() => setOpen(!open)}>
           {open ? `Fold ${earlier === 1 ? "the earlier message" : `the ${earlier} earlier messages`}` : `${many(earlier, "earlier message")}`}
@@ -53,7 +47,7 @@ export function CameCard({ came, at }: { came: Came; at?: number }) {
       {run ? shown.map((s, n) => (
         <div {...stylex.props(c.said)} key={n}>
           {s.who && <span {...stylex.props(c.from)}>{s.who}:</span>}
-          <Folded text={s.text} xstyle={c.runText} />
+          <Folded xstyle={c.runText}>{s.text}</Folded>
         </div>
       )) : (
         <div {...stylex.props(c.msgs)}>
@@ -65,73 +59,17 @@ export function CameCard({ came, at }: { came: Came; at?: number }) {
                   <span {...stylex.props(c.who)}>{s.who}</span>
                   <time {...stylex.props(c.at)} title={whole(s.at * 1000)}>{sent(s.at * 1000)}</time>
                 </div>
-                <Folded text={s.text} xstyle={c.text} />
+                <Folded xstyle={c.text}>{s.text}</Folded>
               </div>
             </div>
           ))}
         </div>
       )}
-    </div>
-  );
-}
-
-// A message folded at four lines with Show more, as your own long messages fold in the chat.
-function Folded({ text, xstyle }: { text: string; xstyle: stylex.StyleXStyles }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [all, setAll] = useState(false);
-  const [long, setLong] = useState(false);
-  useLayoutEffect(() => {
-    const el = ref.current!;
-    if (!all) setLong(el.scrollHeight > el.clientHeight + 1);
-  }, [text, all]);
-  return (
-    <>
-      <div ref={ref} {...stylex.props(xstyle, !all && c.fold)}>{text}</div>
-      {long && <QuietButton kind="more" xstyle={c.show} onClick={() => setAll(!all)}>{all ? "Show less" : "Show more"}</QuietButton>}
-    </>
+    </FromCard>
   );
 }
 
 const c = stylex.create({
-  card: {
-    display: "flex",
-    flexDirection: "column",
-    gap: space["--space-10"],
-    paddingTop: space["--space-10"],
-    paddingInline: space["--space-12"],
-    paddingBottom: space["--space-12"],
-    borderWidth: "0.5px",
-    borderStyle: "solid",
-    borderColor: color["--border-2"],
-    borderRadius: radius["--radius-card"],
-    backgroundColor: color["--bg-raised"],
-  },
-  head: {
-    display: "flex",
-    alignItems: "center",
-    gap: space["--space-8"],
-    minWidth: 0,
-    fontFamily: type["--font"],
-    fontSize: type["--font-size-xs"],
-    fontWeight: type["--weight-medium"],
-    lineHeight: "normal",
-    color: color["--text-3"],
-  },
-  icon: { flex: "none", display: "flex", color: color["--text-2"] },
-  place: {
-    flex: "none",
-    maxWidth: "50%",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-    fontFamily: type["--font"],
-    fontSize: type["--font-size-sm"],
-    fontWeight: type["--weight-medium"],
-    lineHeight: "normal",
-    color: color["--text-1"],
-  },
-  kind: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: type["--weight-regular"] },
-  spacer: { flex: 1 },
   out: { flex: "none" },
   more: { alignSelf: "flex-start", marginLeft: 30 },
   msgs: { display: "flex", flexDirection: "column", gap: 14, marginTop: 0 },
@@ -185,6 +123,4 @@ const c = stylex.create({
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
   },
-  show: { alignSelf: "flex-start", marginTop: 2, marginRight: 0, marginBottom: 0, marginLeft: -8 },
-  fold: { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 4, lineClamp: 4, overflow: "hidden" },
 });
