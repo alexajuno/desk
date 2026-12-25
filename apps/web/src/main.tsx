@@ -14,6 +14,7 @@ import { watchApp } from "./sync/newer";
 import { connect } from "./sync/socket";
 import { CHEVRON, CROSS, GLYPH, LEFT, MORE_ICON, RIGHT, SELECT_CARET, TICK, TRIANGLE } from "./ui/icons";
 import { installTooltips } from "./ui/tooltip";
+import "luic/apps.css";
 import "./ui/tokens.stylex";
 import "./styles/tokens.css";
 import "./styles/desk.css";

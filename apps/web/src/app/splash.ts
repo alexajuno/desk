@@ -7,6 +7,7 @@
 // what it has.
 import { when } from "mobx";
 import { useLayoutEffect } from "react";
+import { apps } from "../store/apps";
 import { frame } from "../store/frame";
 import { issues } from "../store/issues";
 
@@ -60,16 +61,7 @@ function lift() {
   holds.clear();
   // What began to move under the splash is shown as it ends, so the page fades in whole and still: a chat's messages,
   // which rise in as they come (dock.css), came just before it lifted, and rose through its fade.
-  for (const a of document.getAnimations()) {
-    const target = (a.effect as KeyframeEffect | null)?.target;
-    if (target instanceof Element && target.closest("#splash")) continue;
-    if (a.effect?.getComputedTiming().endTime === Infinity) continue; // a working dot breathes for as long as it works
-    try {
-      a.finish();
-    } catch {
-      // one that cannot end, as a paused one
-    }
-  }
+  apps.whole("#splash");
   document.documentElement.classList.add("splashed");
   setTimeout(() => document.getElementById("splash")?.remove(), 200); // once its 0.1 s fade is over
 }
