@@ -920,7 +920,8 @@ export async function create(): Promise<FastifyInstance> {
   app.post("/api/live/:id/sudo/:ask", async (req: FastifyRequest<{ Params: { id: string; ask: string } }>) => {
     if (!fromThisLaptop(req)) throw new HttpError(403, "Only desk's page on this laptop takes the password.");
     const { password } = (req.body ?? {}) as { password?: unknown };
-    return answering(() => sudo.enter(req.params.id, req.params.ask, typeof password === "string" ? password : ""));
+    if (typeof password !== "string") throw new HttpError(422, "Type the password.");
+    return answering(() => sudo.enter(req.params.id, req.params.ask, password));
   });
   app.delete("/api/live/:id/sudo/:ask", async (req: FastifyRequest<{ Params: { id: string; ask: string } }>) => {
     if (!fromPage(req)) throw new HttpError(403, "Only desk's page refuses a command.");

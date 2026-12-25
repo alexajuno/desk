@@ -24,7 +24,7 @@ trap 'rm -rf "${dir:?}"' EXIT
 trap 'exit 143' HUP INT TERM
 
 started() { grep -qaxF desk-sudo:started "$dir/out" 2>/dev/null; }
-running() { systemctl --user is-active --quiet "$name.scope"; }
+running() { systemctl --user is-active --quiet "${name}_*.scope"; }
 quiet() { sleep "$1" & wait $!; }
 
 jq -nc --arg name "$name" --arg folder "$PWD" --arg why "$why" '{name: $name, folder: $folder, why: $why, argv: $ARGS.positional}' --args -- "$@" >"$dir/ask"
@@ -57,11 +57,11 @@ done
 until [ -s "$dir/exit" ]; do
   if running; then quiet 0.5; continue; fi
   [ -s "$dir/exit" ] && break
-  echo "desk sudo: the user approved it, then it was cut off while it ran, so it may be half done. Check before running it again." >&2
+  echo "desk sudo: it ran as root, then was cut off while it ran, so it may be half done. Check before running it again." >&2
   exit 1
 done
 
 code=$(cat "$dir/exit")
 sed '0,/^desk-sudo:started$/d' "$dir/out" | sed -e 's/\x1b\][^\x07]*\x07//g' -e 's/\x1b\[[0-9;?]*[a-zA-Z]//g' -e 's/\r$//' -e 's/.*\r//' | tail -c 30000
-echo "desk sudo: the user approved it, exit $code." >&2
+echo "desk sudo: ran as root, exit $code." >&2
 exit "$code"

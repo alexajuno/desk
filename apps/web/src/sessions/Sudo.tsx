@@ -12,7 +12,7 @@ import { elapsed, useTick } from "./Dock";
 import type { Ask, LiveSession } from "./live";
 
 interface Ran { since: number; out: string; exit: number | null }
-interface Sudo { command: string; why: string; folder: string; who: string; user: string; checking: boolean; said: string; ran: Ran | null }
+interface Sudo { command: string; why: string; folder: string; who: string; user: string; looking: boolean; checking: boolean; said: string; ran: Ran | null }
 
 export const SudoBlock = observer(function SudoBlock({ s, ask }: { s: LiveSession; ask: Ask }) {
   const { command, why, folder, who, ran } = ask.input as unknown as Sudo;
@@ -94,7 +94,7 @@ function catchTyping() {
 }
 
 const Password = observer(function Password({ s, ask }: { s: LiveSession; ask: Ask }) {
-  const { user, checking, said } = ask.input as unknown as Sudo;
+  const { user, looking, checking, said } = ask.input as unknown as Sudo;
   const line = useRef<HTMLFormElement>(null), field = useRef<HTMLInputElement>(null), answered = useRef(false);
   const [failed, setFailed] = useState("");
   const wrong = failed || said;
@@ -111,7 +111,7 @@ const Password = observer(function Password({ s, ask }: { s: LiveSession; ask: A
     };
   }, []);
   const answer = async (password?: string) => {
-    if (checking) return;
+    if (checking && password !== undefined) return;
     answered.current = true;
     setFailed("");
     setFailed(await s.sudo(ask.id, password));
@@ -119,7 +119,7 @@ const Password = observer(function Password({ s, ask }: { s: LiveSession; ask: A
   const send = (e?: FormEvent) => {
     e?.preventDefault();
     const input = field.current, password = input?.value;
-    if (!input || !password || checking) return input?.focus();
+    if (!input || password === undefined || checking) return input?.focus();
     input.value = "";
     void answer(password);
   };
@@ -135,13 +135,13 @@ const Password = observer(function Password({ s, ask }: { s: LiveSession; ask: A
         {ON_LAPTOP ? (
           <>
             <span>[sudo] password for {user}:</span>
-            <TextField ref={field} password terminal readOnly={checking} placeholder={checking ? "checking" : "▯"} aria-label={`Password for ${user}`}
+            <TextField ref={field} password terminal readOnly={checking} placeholder={looking ? "looking for your face" : checking ? "checking" : "▯"} aria-label={`Password for ${user}`}
               xstyle={t.typed} onKeyDown={onKeyDown} onInput={() => { answered.current = false; }} />
           </>
-        ) : <span {...stylex.props(t.typed)}>Type the password in desk on the laptop.</span>}
-        <span onMouseDown={(e) => e.preventDefault()} {...stylex.props(t.keys, checking && t.unseen)}>
+        ) : <span {...stylex.props(t.typed)}>{looking ? "Looking for your face. Or type the password in desk on the laptop." : "Type the password in desk on the laptop."}</span>}
+        <span onMouseDown={(e) => e.preventDefault()} {...stylex.props(t.keys)}>
           <MenuFootButton keys={ON_LAPTOP ? "Ctrl C" : ""} onClick={() => void answer()}>Refuse</MenuFootButton>
-          {ON_LAPTOP && <MenuFootButton onClick={() => send()}>Run</MenuFootButton>}
+          {ON_LAPTOP && <span {...stylex.props(checking && t.unseen)}><MenuFootButton onClick={() => send()}>Run</MenuFootButton></span>}
         </span>
       </div>
     </form>
