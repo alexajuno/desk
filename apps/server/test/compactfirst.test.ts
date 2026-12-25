@@ -5,7 +5,7 @@ import { request } from "node:http";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import { WebSocketServer } from "ws";
+import { WebSocket, WebSocketServer } from "ws";
 import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), home = r.root, bin = join(home, "bin"), socket = join(home, "host.sock"), log = join(home, "read.log");
@@ -44,7 +44,7 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
 }).on("close", () => process.exit(0));
 `;
 
-type State = { id: string; working: boolean; replied: number | null; ended: number | null; compacting?: boolean };
+type State = { id: string; open: boolean; working: boolean; replied: number | null; ended: number | null; compacting?: boolean };
 const states: State[] = [];
 let host: ChildProcess, desk: WebSocketServer;
 
@@ -67,6 +67,7 @@ const until = async (what: string, ok: () => boolean) => {
 const read = () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").filter(Boolean) : []);
 const of = (id: string) => states.filter((s) => s.id === id).map((s) => s.working);
 const turnsOf = (id: string) => of(id).filter((w, i, all) => w !== (all[i - 1] ?? false));
+const repliedAtWork = (id: string) => states.some((s) => s.id === id && s.working && s.replied !== null);
 const fresh = () => {
   writeFileSync(log, "");
   return crypto.randomUUID();
@@ -137,6 +138,39 @@ test("a session that asks compacts as its turn ends, then reads its note", async
   await until("the turn ends", () => of(id).at(-1) === false);
   assert.deepEqual(read(), ["one", "/compact the plan", "carry on"]);
   assert.deepEqual(turnsOf(id), [true, false]);
+  assert.equal(repliedAtWork(id), false);
+});
+
+test("a session that moves goes on in the new folder as one turn", async () => {
+  const id = fresh(), moved = join(home, "moved"), seen: Record<string, unknown>[] = [];
+  mkdirSync(moved);
+  await post("/sessions", { id, cwd: home, message: "one" });
+  await until("the turn starts", () => read().length === 1);
+  const events = new WebSocket(`ws+unix://${socket}:/sessions/${id}/events`);
+  events.on("message", (d) => seen.push(JSON.parse(String(d))));
+  assert.equal((await post(`/sessions/${id}/move`, { cwd: moved })).status, 200);
+  const { body } = await post(`/sessions/${id}/send`, { content: "<desk-push>moved</desk-push>" });
+  await until("both read", () => read().length === 2);
+  const row = (await post(`/sessions/${id}/send`, { content: "three" })).body;
+  await until("the turn ends", () => of(id).at(-1) === false);
+  assert.deepEqual(read(), ["one", "<desk-push>moved</desk-push>", "three"]);
+  assert.deepEqual([row.cwd, row.since], [moved, body.since]);
+  assert.deepEqual(turnsOf(id), [true, false]);
+  assert.equal(states.some((s) => s.id === id && !s.open), false);
+  assert.equal(repliedAtWork(id), false);
+  assert.equal(seen.some((e) => e.type === "working" && !e.working), false);
+  assert.equal(seen.find((e) => e.type === "closed")?.goesOn, true);
+});
+
+test("a move stopped before the turn ends leaves the session at rest", async () => {
+  const id = fresh();
+  await post("/sessions", { id, cwd: home, message: "one" });
+  await until("the turn starts", () => read().length === 1);
+  await post(`/sessions/${id}/move`, { cwd: bin });
+  await until("the turn ends", () => of(id).at(-1) === false);
+  await until("its process ends", () => states.some((s) => s.id === id && !s.open));
+  assert.deepEqual(read(), ["one"]);
+  assert.equal(states.filter((s) => s.id === id).at(-1)!.replied !== null, true);
 });
 
 test("a message sent now and the turn it cuts short are one turn", async () => {

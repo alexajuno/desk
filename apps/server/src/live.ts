@@ -212,6 +212,7 @@ export async function connect(ws: WebSocket, id: string) {
     const h = hosted.events(id);
     host = h;
     let greeted = false; // by its hello: a stream that never said it found no process there
+    let goesOn = false;
     const heard = () => void hosted.runs(id).then((now) => (applied = now), () => {}).then(look);
     h.on("message", (data) => {
       const e = JSON.parse(data.toString());
@@ -226,7 +227,10 @@ export async function connect(ws: WebSocket, id: string) {
       if (e.type !== "stream" || !e.text) gained(); // a piece of a block streaming adds nothing
       if (e.type === "message") give(transcript.itemsOf(e.entry));
       else if (e.type === "runs") heard();
-      else if (e.type === "closed") h.close();
+      else if (e.type === "closed") {
+        goesOn = Boolean(e.goesOn);
+        h.close();
+      }
       else say(e);
       if (e.type === "working" && !e.working) release();
     });
@@ -240,7 +244,7 @@ export async function connect(ws: WebSocket, id: string) {
       applied = null;
       gained();
       release();
-      say({ type: "working", working: false, partial: [], tasks: [], status: null });
+      if (!goesOn) say({ type: "working", working: false, partial: [], tasks: [], status: null });
       if (greeted) look();
     };
     h.on("close", left);

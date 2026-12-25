@@ -558,9 +558,10 @@ function handleEvent(s: Session, event: Record<string, any>) {
     s.partial.clear();
     const status = String(r.status ?? "");
     const error = typeof r.error === "string" ? r.error : "";
-    s.finished = Date.now();
+    const goesOn = Boolean(s.moving && s.inbox.length && !s.closing);
+    if (!goesOn) s.finished = Date.now();
     if (status === "SUCCESS") {
-      s.replied = s.finished;
+      if (!goesOn) s.replied = s.finished;
       setStatus(s, null);
     } else {
       s.restarting = true;
@@ -572,7 +573,8 @@ function handleEvent(s: Session, event: Record<string, any>) {
     send(s, { type: "runs" });
 
     if (s.moving || s.restarting || s.closing) {
-      setWorking(s, false);
+      if (goesOn) s.restarting = true;
+      else setWorking(s, false);
       if (s.proc && s.proc.exitCode === null) {
         s.proc.stdin.end();
         const p = s.proc;

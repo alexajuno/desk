@@ -5,7 +5,7 @@ import { request as httpRequest } from "node:http";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import { WebSocket } from "ws";
+import { WebSocket, WebSocketServer } from "ws";
 import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), home = r.root, dataDir = join(home, "data"), fakeBin = join(home, "bin");
@@ -43,6 +43,7 @@ rl.on("line", (line) => {
   turns++;
   step({ step_index: 0, state: "DONE", step_type: "user_input" });
   if (text === "hang") return;
+  if (text === "slow") return void setTimeout(() => emit({ event: "result", result: { conversation_id: cid, status: "SUCCESS", response: "ok", usage: {} } }), 300);
   if (text === "die") {
     process.stderr.write("out of memory\\n");
     process.exit(7);
@@ -304,5 +305,35 @@ test("agyhost keeps a session whole through errors, deaths, moves and messages s
     await callSocket(socket, "GET", "/version");
   } finally {
     proc.kill("SIGTERM");
+  }
+});
+
+test("a move an agy session asks for in its turn goes on in the new folder as one turn", async () => {
+  const socket = join(home, "agyhost-moves.sock"), id = "dddddddd-bbbb-cccc-dddd-eeeeeeeeeeee", moved = join(home, "moved-on");
+  const states: { id: string; open: boolean; working: boolean; replied: number | null }[] = [];
+  const desk = new WebSocketServer({ port: 0 });
+  desk.on("connection", (ws) => ws.on("message", (d) => {
+    const m = JSON.parse(String(d));
+    if (m.type === "session") states.push(m);
+  }));
+  const proc = spawn(process.execPath, [join(import.meta.dirname, "../src/agyhost.ts"), "--socket", socket, "--data", dataDir, "--desk", `http://127.0.0.1:${(desk.address() as { port: number }).port}`],
+    { env: process.env, stdio: "ignore" });
+  try {
+    await until(() => desk.clients.size, "the host");
+    mkdirSync(moved);
+    await callSocket(socket, "POST", "/sessions", { id, cwd: home, model: "agy:gemini-helium", effort: "low", message: "slow" });
+    await callSocket(socket, "POST", `/sessions/${id}/move`, { cwd: moved });
+    await callSocket(socket, "POST", `/sessions/${id}/send`, { content: "<desk-push>moved</desk-push>" });
+    await until(() => states.at(-1)?.working === false && states.at(-1)?.replied, "the turn's end");
+    const [row] = await callSocket<{ cwd: string }[]>(socket, "GET", "/sessions");
+    assert.equal(row.cwd, moved);
+    assert.deepEqual(states.map((s) => s.working).filter((w, i, all) => w !== (all[i - 1] ?? false)), [true, false]);
+    assert.equal(states.some((s) => !s.open || (s.working && s.replied !== null)), false);
+    const { items } = endOf(id);
+    assert.ok(items.some((i) => i.t === "text" && i.text?.includes("moved</desk-push>")));
+    assert.equal(items.some((i) => i.t === "text" && i.text?.includes("stopped before it finished")), false);
+  } finally {
+    proc.kill("SIGTERM");
+    desk.close();
   }
 });

@@ -164,13 +164,13 @@ function queue(s: Session, message: SDKUserMessage | null, compact = false) {
   tell(s);
 }
 
-type Waiting = Pick<Session, "inbox" | "held" | "compacting">;
+type Waiting = Pick<Session, "inbox" | "held" | "compacting" | "working" | "since">;
 
-function start(o: StartOptions, waiting: Waiting = { inbox: [], held: [], compacting: false }): Session {
+function start(o: StartOptions, waiting: Waiting = { inbox: [], held: [], compacting: false, working: false, since: Date.now() }): Session {
   const id = o.id ?? randomUUID();
   // The message and where to resume at are for this start alone: a later one, as after a move, takes the session whole.
-  const s: Session = { id, o: { ...o, id, message: undefined, uuid: undefined, resumeAt: undefined, compact: undefined }, q: null as unknown as Query, ...waiting, compact: null, wake: null, working: false, cut: false,
-    since: Date.now(), heard: Date.now(), prompted: null, replied: null, finished: null, spent: null, windows: {}, watchers: new Set(), closing: false,
+  const s: Session = { id, o: { ...o, id, message: undefined, uuid: undefined, resumeAt: undefined, compact: undefined }, q: null as unknown as Query, ...waiting, compact: null, wake: null, cut: false,
+    heard: Date.now(), prompted: null, replied: null, finished: null, spent: null, windows: {}, watchers: new Set(), closing: false,
     moving: null, closed: false, opening: new Set(), ended: Promise.resolve(), ...streamed.nothing() };
   // The first message waits in the inbox before the SDK first reads it, which it does as query() starts.
   if (o.message || o.compact) queue(s, o.message ? userMessage(o.message, o.uuid) : null, o.compact);
@@ -224,18 +224,25 @@ async function read(s: Session) {
     s.closed = true;
     s.wake?.();
     if (sessions.get(s.id) === s) sessions.delete(s.id);
-    if (s.working && !s.compacting) s.finished = Date.now(); // cut short
-    tell(s);
-    send(s, { type: "closed", error });
-    for (const ws of s.watchers) ws.close();
+    const inTurn = s.working && !s.compacting;
     if (s.compacting && !s.inbox.length && (s.moving || !s.closing)) {
       s.inbox = s.held;
       s.held = [];
       s.compacting = false;
     }
-    if (s.inbox.length && !stopping) start({ ...s.o, resume: true, cwd: s.moving ?? s.o.cwd }, { inbox: s.inbox, held: s.compacting ? s.held : [], compacting: s.compacting });
+    const goesOn = s.working && movesOn(s) && !stopping;
+    if (!goesOn) {
+      if (inTurn) s.finished = Date.now(); // cut short
+      tell(s);
+    }
+    send(s, { type: "closed", error, goesOn });
+    for (const ws of s.watchers) ws.close();
+    if (s.inbox.length && !stopping) start({ ...s.o, resume: true, cwd: s.moving ?? s.o.cwd }, { inbox: s.inbox, held: s.compacting ? s.held : [], compacting: s.compacting,
+      working: goesOn, since: goesOn ? s.since : Date.now() });
   }
 }
+
+const movesOn = (s: Session) => Boolean(s.moving && s.inbox.length);
 
 function take(s: Session, m: SDKMessage) {
   s.heard = Date.now();
@@ -251,7 +258,7 @@ function take(s: Session, m: SDKMessage) {
   if (m.type !== "result") return;
   const cut = s.cut && Boolean(m.terminal_reason?.startsWith("aborted"));
   s.cut = false;
-  if (!s.compacting && !cut) {
+  if (!s.compacting && !cut && !s.compact && !movesOn(s)) {
     s.finished = Date.now();
     if (m.subtype === "success") s.replied = s.finished;
   }
@@ -267,7 +274,7 @@ function take(s: Session, m: SDKMessage) {
     s.compacting = true;
   }
   if (s.inbox.length) s.wake?.();
-  if ((!s.inbox.length && !cut) || s.closing || s.moving) setWorking(s, false);
+  if (!movesOn(s) && ((!s.inbox.length && !cut) || s.closing || s.moving)) setWorking(s, false);
   if (s.moving) close(s);
 }
 
