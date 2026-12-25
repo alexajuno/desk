@@ -478,9 +478,9 @@ const MANY = 400;
 
 function guessOf(r: Row, width: number): number {
   const words = "item" in r && (r.kind === "text" || r.kind === "you" || r.kind === "thought") ? r.item.text ?? "" : null;
-  if (words === null) return r.kind === "shots" ? 260 : 42;
+  if (words === null) return r.kind === "shots" ? 124 : 42;
   const across = Math.max(30, Math.min(COLUMN, width - 32) / (r.kind === "you" ? 9 : 7));
-  return 42 + words.split("\n").reduce((n, line) => n + (line.trim() ? Math.ceil(line.length / across) * 23 : 8), 0) + ("shots" in r && r.shots ? 260 : 0);
+  return 42 + words.split("\n").reduce((n, line) => n + (line.trim() ? Math.ceil(line.length / across) * 23 : 8), 0) + ("shots" in r && r.shots ? 124 : 0);
 }
 
 type Section = "Plan" | "Result";
@@ -733,7 +733,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     return () => cancelAnimationFrame(frame);
   }, [placed, view, drawn.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
   return view && drawn.length > 0 && (
-    <Virtuoso key={top.current?.list ?? 0} ref={list} className="convo-rows" customScrollParent={view} data={drawn} firstItemIndex={first} heightEstimates={guesses}
+    <Virtuoso key={top.current?.list ?? 0} ref={list} className="convo-rows" customScrollParent={view} data={drawn} firstItemIndex={first} heightEstimates={guesses} skipAnimationFrameInResizeObserver
       computeItemKey={(_, d) => (isValidElement(d) ? String(d.key) : keyOf(d))}
       initialTopMostItemIndex={{ index: "LAST", align: "end", offset: below(view) }}
       increaseViewportBy={800} itemContent={(n, d) => (isValidElement(d) ? d : row(d, n - first))} />
@@ -908,9 +908,11 @@ const Reply = function Reply({ at, msg, text: all, when, session, shots, streami
 };
 
 function Shots({ shots }: { shots: Shot[] }) {
+  const [coming, setComing] = useState(shots.length);
+  const came = () => setComing((n) => n - 1);
   return (
-    <span {...sx("reply-shots", ms.thumbs)}>
-      {shots.map((p) => <img key={p.src} src={p.src} alt={p.name} {...stylex.props(ms.thumb)} />)}
+    <span {...sx("reply-shots", ms.thumbs, coming > 0 && ms.thumbsComing)}>
+      {shots.map((p) => <img key={p.src} src={p.src} alt={p.name} onLoad={came} onError={came} {...stylex.props(ms.thumb)} />)}
     </span>
   );
 }
@@ -2318,6 +2320,7 @@ const ms = stylex.create({
   },
   bubbleQueued: { backgroundColor: "transparent", backgroundPosition: "0 0", borderStyle: "dashed", borderColor: color["--border-3"], color: color["--text-3"] },
   thumbs: { display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 4 },
+  thumbsComing: { minHeight: 120 },
   thumb: { display: "block", maxWidth: 160, maxHeight: 120, borderRadius: radius["--radius-field"], cursor: "zoom-in", objectFit: "cover" },
   photos: { alignItems: "flex-start" },
   photo: { display: "block", maxWidth: "100%", maxHeight: 420, borderRadius: radius["--radius-field"], cursor: "zoom-in" },
