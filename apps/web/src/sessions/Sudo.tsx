@@ -77,7 +77,7 @@ function Pager({ follow, children }: { follow: boolean; children: ReactNode }) {
   );
 }
 
-function catchTyping() {
+function catchTyping(then?: HTMLElement | null) {
   const sink = document.createElement("input");
   sink.type = "password";
   sink.autocomplete = "one-time-code";
@@ -85,7 +85,11 @@ function catchTyping() {
   let quiet = 0;
   const wait = () => {
     clearTimeout(quiet);
-    quiet = window.setTimeout(() => sink.remove(), 2000);
+    quiet = window.setTimeout(() => {
+      const held = document.activeElement === sink;
+      sink.remove();
+      if (held) then?.focus({ preventScroll: true });
+    }, 2000);
   };
   sink.addEventListener("input", wait);
   document.body.append(sink);
@@ -107,7 +111,7 @@ const Password = observer(function Password({ s, ask }: { s: LiveSession; ask: A
     return () => {
       if (document.activeElement !== input) return;
       if (answered.current) box?.focus({ preventScroll: true });
-      else catchTyping();
+      else catchTyping(box);
     };
   }, []);
   const answer = async (password?: string) => {
