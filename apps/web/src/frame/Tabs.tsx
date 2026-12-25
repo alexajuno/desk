@@ -1,7 +1,6 @@
 // The tabs at the bottom of a phone's screen, in the sidebar's rail's place: its links. The
 // CSS shows the tabs at phone width only.
 import * as stylex from "@stylexjs/stylex";
-import { AppMark } from "luic";
 import { observer } from "mobx-react-lite";
 import type { CSSProperties, ReactNode } from "react";
 import { useLocation } from "react-router";
@@ -25,7 +24,6 @@ export const Tabs = observer(function Tabs() {
       <Tab here={at("/issues")} to="/issues" icon="issues">Issues</Tab>
       <Tab here={at("/chats", "/sessions")} to="/chats" icon="chats">Chats</Tab>
       <Tab here={at("/extensions")} to="/extensions" icon="extensions">Extensions</Tab>
-      <a {...stylex.props(s.tab)} href="/keeper/"><AppMark src="/keeper/icon.svg" size={18} />Keeper</a>
     </nav>
   );
 });

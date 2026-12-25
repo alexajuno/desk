@@ -4,6 +4,7 @@
 // keeps either. lists/view.ts remembers the view.
 import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
+import { BarApps } from "../frame/Apps";
 import { Bar, BarTitle, Scroll } from "../ui/Page";
 import { Listing, Tools, type ListData } from "./parts";
 import { useList } from "./useList";
@@ -24,7 +25,7 @@ export const IssuesPage = observer(function IssuesPage() {
   useEffect(() => { document.title = "Issues · desk"; }, []);
   return (
     <>
-      <Bar crumb={<BarTitle>Issues</BarTitle>} tools={data && <Tools view={data.view} />} />
+      <Bar crumb={<><BarApps /><BarTitle>Issues</BarTitle></>} tools={data && <Tools view={data.view} />} />
       <Scroll>
         {data && <Listing list={data} empty="No open issues." />}
       </Scroll>

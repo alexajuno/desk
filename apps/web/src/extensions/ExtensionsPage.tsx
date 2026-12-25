@@ -13,6 +13,7 @@ import { Button, SettingPick, Switch as Toggle } from "luic";
 import { reason } from "../api/http";
 import { Go } from "../app/nav";
 import { useSplash } from "../app/splash";
+import { BarApps } from "../frame/Apps";
 import { Bar, BarSep, Scroll } from "../ui/Page";
 import { Row, Switch, TextField } from "../settings/SettingsPage";
 import { runCommand } from "../store/extensions";
@@ -230,6 +231,7 @@ export function ExtensionsPage() {
     <>
       <Bar split
         crumb={<>
+          {!id && <BarApps />}
           <span {...stylex.props(x.barHead)}><Go {...stylex.props(x.barName)} to={`/extensions${keep}`}>Extensions</Go></span>
           {label && <span {...stylex.props(x.crumb, !id && x.unpicked)}><BarSep xstyle={x.sep} /><span>{label}</span></span>}
         </>}

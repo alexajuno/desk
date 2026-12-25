@@ -8,14 +8,12 @@
 // The icons stand in the rail's middle, and the page reaches out to the current one: "move them to the center
 // of the sidebar", "i'm imagingin about a hole connects between the sidebar and the main page" (the user, 17 Nov), who
 // picked the bridge over a hollow in the page's edge and an accent line on it.
-import * as stylex from "@stylexjs/stylex";
-import { AppSwitch } from "luic";
 import { observer } from "mobx-react-lite";
 import { useLocation } from "react-router";
 import { deskPath } from "../app/nav";
-import { APPS } from "../keeper/apps";
 import { issues } from "../store/issues";
 import { RailIcon } from "../ui/icons";
+import { RailApps } from "./Apps";
 import { NavCount, NavItem, Side, SideRail } from "../ui/Side";
 
 export const Sidebar = observer(function Sidebar() {
@@ -24,6 +22,7 @@ export const Sidebar = observer(function Sidebar() {
   const lit = [under("/inbox"), under("/issues"), under("/chats", "/sessions"), under("/extensions")];
   return (
     <Side rail>
+      <RailApps />
       <SideRail at={lit.findIndex(Boolean)}>
         <NavItem rail here={lit[0]} to="/inbox" title="Inbox  G then I" aria-label="Inbox" icon={<RailIcon which="inbox" />}>
           {issues.unread.length > 0 && <NavCount>{issues.unread.length}</NavCount>}
@@ -32,11 +31,6 @@ export const Sidebar = observer(function Sidebar() {
         <NavItem rail here={lit[2]} to="/chats" title="Chats  G then C" aria-label="Chats" icon={<RailIcon which="chats" />} />
         <NavItem rail here={lit[3]} to="/extensions" title="Extensions  G then X" aria-label="Extensions" icon={<RailIcon which="extensions" />} />
       </SideRail>
-      <AppSwitch apps={APPS} at="desk" xstyle={s.apps} />
     </Side>
   );
-});
-
-const s = stylex.create({
-  apps: { position: "absolute", bottom: 12, left: 12 },
 });

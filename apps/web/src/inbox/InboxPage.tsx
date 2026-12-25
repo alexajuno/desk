@@ -40,6 +40,7 @@ import { toast } from "luic";
 import { DISPLAY_ICON, FILTER_ICON, inboxMenu, MORE_ICON, rowHref, UNREADS_ICON } from "./actions";
 import { listing } from "./listing";
 import { Decision } from "../keeper/Decision";
+import { BarApps } from "../frame/Apps";
 import { Bar, BarMore, Scroll } from "../ui/Page";
 import { media } from "../ui/media.stylex";
 import { Notice, NoticeLines, NoticeMark } from "../ui/Notice";
@@ -153,6 +154,7 @@ export const InboxPage = observer(function InboxPage() {
     <>
       <Bar split
         crumb={<>
+          {!showing && <BarApps />}
           <span {...stylex.props(ib.head)}>
             <Go {...stylex.props(ib.name)} to={rowHref(query, "")}>Inbox</Go>
             <IconButton round xstyle={[ib.tool, ib.more]} type="button" label="Notification actions"

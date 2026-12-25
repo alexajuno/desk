@@ -8,6 +8,7 @@ import { observer } from "mobx-react-lite";
 import { Fragment, useEffect } from "react";
 import { ViewButton } from "luic";
 import { deskPath, go } from "../app/nav";
+import { BarApps } from "../frame/Apps";
 import { Bar, BarTitle, Page, Scroll } from "../ui/Page";
 import { CLOSED, type State } from "../lib/desk";
 import { keyOf } from "../lib/keys";
@@ -166,7 +167,7 @@ export const ChatsPage = observer(function ChatsPage() {
     <>
       {/* New chat at the bar's end, where a phone, with no keys, finds it: "maybe in chats tab should have a new chat
           button?" (the user, 29 Nov), over a fourth tab at the screen's foot, which "is weird in the design". */}
-      <Bar crumb={<BarTitle>Chats</BarTitle>} tools={<>
+      <Bar crumb={<><BarApps /><BarTitle>Chats</BarTitle></>} tools={<>
         {list && <Tools view={list.view} />}
         <ViewButton hook="new-chat" title="New chat  Ctrl ⇧ O" onClick={() => void newSession()}>{GLYPH.plus}</ViewButton>
       </>} />
