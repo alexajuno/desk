@@ -38,7 +38,7 @@ import { appActions, createActions, matching, subjectActions, subjectNow, type A
 
 type Kind = "chats" | "issues" | "settings";
 const KINDS: { kind: Kind; name: string }[] = [
-  { kind: "chats", name: "Chats" },
+  { kind: "chats", name: "Agents" },
   { kind: "issues", name: "Issues" },
   { kind: "settings", name: "Settings" },
 ];

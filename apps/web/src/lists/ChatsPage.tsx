@@ -148,7 +148,7 @@ const ChatItem = observer(function ChatItem({ c, pinned }: { c: ChatRow; pinned:
 // top bar (lists/chats.ts). By default they are Pinned, then Recent, with no headers until something is pinned, since a
 // header would only repeat the page's name.
 export const ChatsPage = observer(function ChatsPage() {
-  useEffect(() => { document.title = "Chats · desk"; }, []);
+  useEffect(() => { document.title = "Agents · desk"; }, []);
   const { search } = useLocation();
   const d = frame.data;
   const list = d && chatListing(issues, d, (!hasView(search) && lastView("/chats")) || search.slice(1));
@@ -167,7 +167,7 @@ export const ChatsPage = observer(function ChatsPage() {
     <>
       {/* New chat at the bar's end, where a phone, with no keys, finds it: "maybe in chats tab should have a new chat
           button?" (the user, 29 Nov), over a fourth tab at the screen's foot, which "is weird in the design". */}
-      <Bar crumb={<><BarApps /><BarTitle>Chats</BarTitle></>} tools={<>
+      <Bar crumb={<><BarApps /><BarTitle>Agents</BarTitle></>} tools={<>
         {list && <Tools view={list.view} />}
         <ViewButton hook="new-chat" title="New chat  Ctrl ⇧ O" onClick={() => void newSession()}>{GLYPH.plus}</ViewButton>
       </>} />
