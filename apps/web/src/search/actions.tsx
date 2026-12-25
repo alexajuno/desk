@@ -9,6 +9,7 @@ import { addLinkMenu, fieldMenu, parentPicker } from "../issues/menus";
 import { labelMenu } from "../issues/labels";
 import { chatActions } from "../lists/ChatsPage";
 import { newSession, openSession } from "../sessions/Dock";
+import { apps } from "../store/apps";
 import { extensions, runCommand } from "../store/extensions";
 import { frame } from "../store/frame";
 import { issues } from "../store/issues";
@@ -91,7 +92,7 @@ export const subjectActions = (s: Subject | null): Action[] =>
 // The app's own, each with the key it stands in for (frame/Frame.tsx's keydown), then the commands the running
 // extensions contribute, as VS Code's palette lists them, "Seat: Switch Profile" (store/extensions.ts).
 export function appActions(): Action[] {
-  const goTo = (short: string) => ({ group: "Go to", short });
+  const goTo = (short: string) => ({ group: "Go to", short }), names = apps.list.get().map((app) => app.name);
   return [
     { id: "new-chat", icon: GLYPH.chat, label: "New chat", also: "create add start session", hint: "Ctrl ⇧ O", group: "Create", run: () => newSession() },
     { id: "new-issue", icon: GLYPH.pencil, label: "New issue", also: "create add file task ticket todo remind reminder", hint: "C", group: "Create", run: () => ui.openCreator() },
@@ -100,7 +101,10 @@ export function appActions(): Action[] {
     { id: "go-chats", icon: CHATS_ICON, label: "Go to chats", hint: "G then C", ...goTo("Chats"), run: () => go("/chats") },
     { id: "go-sessions", icon: CHATS_ICON, label: "Open sessions", also: "working replied waiting attention", hint: "G then S", ...goTo("Sessions"), run: () => openSessions(document.querySelector<HTMLElement>(".sessions-open")) },
     { id: "go-extensions", icon: EXTENSIONS_ICON, label: "Go to extensions", also: "pool seat", hint: "G then X", ...goTo("Extensions"), run: () => go("/extensions") },
-    { id: "switch-app", icon: GLYPH.home, label: "Switch app…", also: "keeper money time", hint: "O then A", ...goTo("Switch app…"), run: openApps },
+    ...(names.length > 1 ? [
+      { id: "switch-app", icon: GLYPH.home, label: "Switch app…", also: names.join(" "), hint: "O then A", ...goTo("Switch app…"), run: openApps },
+      { id: "last-app", icon: GLYPH.home, label: "Switch to the last app", also: names.join(" "), hint: "Ctrl `", ...goTo("Last app"), run: apps.last },
+    ] : []),
     { id: "open-issue", icon: GLYPH.circle, label: "Open issue…", also: "find jump", hint: "O then I", ...goTo("Open issue…"), run: openIssue },
     { id: "settings", icon: GLYPH.sliders, label: "Open settings", also: "preferences config", hint: "Ctrl ,", ...goTo("Settings"), run: () => go("/settings") },
     { id: "go-design", icon: GLYPH.sliders, label: "Go to design", also: "tokens components icons colours design system", ...goTo("Design"), run: () => go("/design") },

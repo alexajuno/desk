@@ -1,14 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
-import { AppSwitch, type SwitchApp } from "luic";
+import { AppSwitch, useStore } from "luic";
+import { apps } from "../store/apps";
 import { media } from "../ui/media.stylex";
 import { space } from "../ui/tokens.stylex";
 
-const APPS: SwitchApp[] = [
-  { name: "desk", href: "/", mark: "/favicon.svg" },
-  { name: "Keeper", href: "/keeper/", mark: "/keeper/icon.svg" },
-];
-
-const Switch = ({ xstyle }: { xstyle: stylex.StyleXStyles }) => <AppSwitch apps={APPS} at="desk" title="Switch app  O then A" onPick={(app) => location.assign(app.href)} xstyle={xstyle} />;
+const Switch = ({ xstyle }: { xstyle: stylex.StyleXStyles }) => <AppSwitch apps={useStore(apps.list)} at="desk" title="Switch app  O then A" onPick={apps.go} xstyle={xstyle} />;
 
 export const RailApps = () => <Switch xstyle={s.rail} />;
 export const BarApps = () => <Switch xstyle={s.bar} />;

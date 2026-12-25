@@ -46,6 +46,7 @@ import { Sidebar } from "./Sidebar";
 import { Tabs } from "./Tabs";
 import { dock } from "../store/dock";
 import { issues } from "../store/issues";
+import { apps } from "../store/apps";
 import { toast as say } from "luic";
 import { media } from "../ui/media.stylex";
 import { sx } from "../ui/sx";
@@ -136,6 +137,7 @@ function onKeyDown(e: KeyboardEvent) {
   if ((e.ctrlKey || e.metaKey) && e.key === "/") { ui.setKeys(!ui.keysOpen); e.preventDefault(); return; }
   // Linear's Cmd K, from a text box too: the search, with what you can do.
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.code === "KeyK") { openSearch(); e.preventDefault(); return; }
+  if (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && e.code === "Backquote") { if (!e.repeat) apps.last(); e.preventDefault(); return; }
   if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.code === "KeyO") { newSession(); e.preventDefault(); return; }
   // The tab of a chat, from its composer too: Ctrl ⇧ G, VS Code's for its changes, its Changes.
   if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyG" && toggleTab("changes")) { e.preventDefault(); return; }

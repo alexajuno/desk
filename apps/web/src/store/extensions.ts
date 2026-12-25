@@ -6,7 +6,8 @@ import { action, makeObservable, observableRef } from "mobx";
 import { postJson, reason } from "../api/http";
 import { openKeeper } from "../keeper/address";
 import { openMenu, type MenuItem } from "../ui/menu";
-import { toast } from "luic";
+import { toast, type SwitchApp } from "luic";
+import { apps } from "./apps";
 
 export interface BarItem {
   id: string;
@@ -48,7 +49,8 @@ class Extensions {
     makeObservable(this, { bar: observableRef, commands: observableRef, pages: observableRef, take: action });
   }
 
-  take(message: { bar: BarItem[]; commands: Command[]; pages: ExtensionPage[] }) {
+  take(message: { bar: BarItem[]; commands: Command[]; pages: ExtensionPage[]; apps: SwitchApp[] }) {
+    apps.take(message.apps);
     this.bar = message.bar;
     this.commands = message.commands;
     this.pages = message.pages;

@@ -1,3 +1,4 @@
+import type { SwitchApp } from "luic";
 import type { IssuePageData } from "../issues/IssueView";
 import { dock } from "../store/dock";
 import { extensions, type BarItem, type Command, type ExtensionPage } from "../store/extensions";
@@ -25,7 +26,7 @@ export function connect(store: IssueStore, again = false) {
   };
   socket.onmessage = (event) => {
     const message = JSON.parse(event.data) as SyncMessage | { type: "frame"; frame: FrameData } | { type: "page"; slug: string; page: IssuePageData | null }
-      | { type: "extensions"; bar: BarItem[]; commands: Command[]; pages: ExtensionPage[] };
+      | { type: "extensions"; bar: BarItem[]; commands: Command[]; pages: ExtensionPage[]; apps: SwitchApp[] };
     if (message.type === "frame") return frame.take(message.frame);
     if (message.type === "extensions") return extensions.take(message);
     if (message.type === "page") return shown.take(message.slug, message.page);
