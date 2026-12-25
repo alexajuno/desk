@@ -855,21 +855,34 @@ export function turnOf(session: string): Turn | null {
 // The entries of the conversation as it stands. A session resumed at an earlier entry, as for an edited message
 // (host.ts, resumeAt) or Esc Esc in a terminal, goes on in the same transcript: its next prompt names as its parent an
 // entry from before the prompts it replaces. Those, and all that followed them, stay in the file and are left out here.
-function current(entries: Entry[]): Entry[] {
-  const kept: Entry[] = [], at = new Map<string, number>(), prompts: number[] = [];
-  for (const e of entries) {
+export class Standing<T> {
+  readonly held: T[] = [];
+  lost = false;
+  private at = new Map<string, number>();
+  private uuids: string[] = [];
+  private prompts: number[] = [];
+
+  add(e: Entry, as: T) {
     if (prompt(e)) {
-      const parent = at.get(e.parentUuid);
-      if (parent !== undefined && (prompts.at(-1) ?? -1) > parent) {
-        for (const gone of kept.splice(parent + 1)) if (at.get(gone.uuid)! > parent) at.delete(gone.uuid);
-        while ((prompts.at(-1) ?? -1) > parent) prompts.pop();
+      const parent = this.at.get(e.parentUuid);
+      if (parent === undefined && e.parentUuid && this.held.length) this.lost = true;
+      if (parent !== undefined && (this.prompts.at(-1) ?? -1) > parent) {
+        this.held.length = parent + 1;
+        for (const gone of this.uuids.splice(parent + 1)) if (this.at.get(gone)! > parent) this.at.delete(gone);
+        while ((this.prompts.at(-1) ?? -1) > parent) this.prompts.pop();
       }
-      prompts.push(kept.length);
+      this.prompts.push(this.held.length);
     }
-    if (e.uuid && !at.has(e.uuid)) at.set(e.uuid, kept.length);
-    kept.push(e);
+    if (e.uuid && !this.at.has(e.uuid)) this.at.set(e.uuid, this.held.length);
+    this.uuids.push(e.uuid ?? "");
+    this.held.push(as);
   }
-  return kept;
+}
+
+function current(entries: Entry[]): Entry[] {
+  const standing = new Standing<Entry>();
+  for (const e of entries) standing.add(e, e);
+  return standing.held;
 }
 
 // Where an edit of the message with this uuid takes the session back to, the entry before it, and the message as it was
@@ -893,18 +906,4 @@ export function reworded(content: unknown, text: string): string | Entry[] {
   const images = blocks.filter((b) => b.type === "image");
   if (!next && !images.length) throw new Error("Nothing to send.");
   return images.length ? [...images, ...(next ? [{ type: "text", text: next }] : [])] : next;
-}
-
-// The session's whole conversation, and where its transcript was read to. Whole, so that every message you typed is
-// there to jump back to: until 15 Nov it was the last 400 items, tool calls and results included, which showed only 5
-// to 20 of the 28 to 120 messages typed in the 8 biggest chats ("i think just send all", the user, 15 Nov). The biggest
-// came to 4,659 items, 5.7 MB as JSON; the transcript was read whole either way.
-export function items(session: string): [Item[], string | null, number] {
-  const path = pathOf(session);
-  if (!path) return [[], null, 0];
-  const [entries, to] = read(path, 0);
-  // Each once: Claude Code writes some entries again after a compaction, under the same uuid (seen 19 Oct: a queued
-  // watch event and a compact boundary), as the live panel already takes them (live.ts, fresh).
-  const keys = new Set<string>();
-  return [current(entries).flatMap(itemsOf).filter((i) => !keys.has(i.key) && keys.add(i.key)), path, to];
 }

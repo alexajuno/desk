@@ -1,10 +1,12 @@
 // One session as the panel draws it, kept current over its socket (the server's live.ts): the conversation's items,
 // the reply streaming now, whether a turn runs, the questions waiting on the user, and what runs beside it. A dropped socket, such as
 // desk restarting, connects again each second, and the server's hello brings back whatever was missed.
-import { action, makeObservable, observable, observableRef, observableShallow } from "mobx";
+import { action, makeObservable, observable, observableRef, observableShallow, runInAction } from "mobx";
 import { useEffect } from "react";
 import { postJson, reason } from "../api/http";
 import { toast } from "luic";
+import { forget, keep, kept, type Kept } from "../sync/kept";
+import type { MateTask } from "./mates";
 import type { Context } from "./models";
 import * as opening from "./opening";
 
@@ -127,11 +129,27 @@ const words = (text: string) => text.replace(/\s+/g, " ").trim();
 
 const AT = "/api/live"; // where desk answers for a session
 
+export interface KeptChat extends Kept { meta: Meta; items: Item[]; plan: MateTask[] }
+
+const SAID = 16;
+const FAR = 200;
+const says = (i: Item) => i.t === "you" || i.t === "text" || i.t === "came" || i.t === "mate";
+export const asks = (i: Item) => i.t === "you" || (i.t === "came" && Boolean(i.came));
+
+export function cutOf(items: Item[]): number {
+  let said = 0, at = items.length;
+  while (at > 0 && said < SAID) if (says(items[--at])) said++;
+  for (let n = at; n >= 0 && at - n < FAR; n--) if (items[n].opens) return n;
+  for (let n = at - 1; n >= 0; n--) if (items[n].t === "text") return n + 1;
+  return 0;
+}
+
+
 export class LiveSession {
   id: string;
   private at: string;
   items: Item[] = [];
-  results = observable.map<string, Item>(); // a tool step's result, by the step's id
+  results = observable.map<string, Item>([], { deep: false }); // a tool step's result, by the step's id
   meta: Meta | null = null;
   working = false;
   since = 0; // when the turn began, for the time it has run
@@ -142,6 +160,11 @@ export class LiveSession {
   pending: Pending[] = []; // sent, and not yet in the transcript
   connected = false;
   loaded = false;
+  greeted = 0;
+  askedOlder = 0;
+  complete = false;
+  plan: MateTask[] = [];
+  private saving: { timer: number; at: number } | null = null;
   private ws: WebSocket | null = null;
   private users = 0;
   private readers = 0; // of the users, the views that show its conversation; the dock's pill shows only whether it works
@@ -158,9 +181,13 @@ export class LiveSession {
     makeObservable(this, {
       items: observableShallow, meta: observableRef, working: observable, since: observable, asks: observableRef, tasks: observableRef,
       status: observableRef, partial: observable,
-      pending: observable, connected: observable, loaded: observable, apply: action, sending: action, sent: action, took: action, shows: action,
+      pending: observable, connected: observable, loaded: observable, greeted: observable, complete: observable, plan: observableRef, apply: action, draw: action, before: action, sending: action, sent: action, took: action, shows: action,
       lose: action,
     });
+  }
+
+  get open() {
+    return this.ws?.readyState === WebSocket.OPEN;
   }
 
   use(reads: boolean) {
@@ -172,6 +199,7 @@ export class LiveSession {
   release(reads: boolean) {
     if (reads && --this.readers === 0) this.visible();
     if (--this.users > 0) return;
+    this.save(0);
     if (this.retry) clearTimeout(this.retry);
     this.retry = null;
     this.ws?.close();
@@ -181,6 +209,7 @@ export class LiveSession {
   private connect() {
     const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${this.at}`);
     this.ws = ws;
+    if (!this.loaded) void kept<KeptChat>("chats", this.id).then((had) => had && this.draw(had));
     opening.socketNew(this.id);
     ws.onopen = () => {
       opening.socketOpen(this.id);
@@ -189,6 +218,7 @@ export class LiveSession {
     ws.onmessage = (e) => {
       const event = JSON.parse(e.data);
       if (event.type === "hello") opening.hello(this.id, e.data.length, event.items?.length ?? 0, event.took);
+      if (event.type === "older") return void this.fill(event.pages, event.items);
       this.apply(event);
     };
     ws.onclose = () => {
@@ -204,13 +234,75 @@ export class LiveSession {
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ type: "visible", visible: this.readers > 0 && !document.hidden }));
   }
 
+  draw(had: KeptChat) {
+    if (this.loaded) return;
+    this.meta = had.meta;
+    this.plan = had.plan;
+    this.take(had.items);
+    this.loaded = true;
+  }
+
+  private begin(items: Item[], whole: boolean) {
+    const first = items.find((i) => i.t !== "result")?.key, at = whole ? -1 : this.items.findIndex((i) => i.key === first);
+    if (at < 0) {
+      this.results.clear();
+      this.askedOlder = 0;
+      this.complete = whole;
+    }
+    this.items = at < 0 ? [] : this.items.slice(0, at);
+    this.take(items);
+  }
+
+  private async fill(pages: string[], items: Item[]) {
+    if (this.complete) return;
+    const ws = this.ws;
+    const asked = pages.map((name, n) => fetch(`${this.at}/older/${n}/${name}`, { priority: "low" })
+      .then(async (res) => (res.ok ? ((await res.json()) as Item[]) : null)).catch(() => null));
+    let older = items;
+    const draw = () => new Promise<void>((done) => requestIdleCallback(() => {
+      if (this.ws === ws) this.before(older);
+      older = [];
+      done();
+    }, { timeout: 300 }));
+    let drawing = draw();
+    for (const page of asked.reverse()) {
+      const before = await page;
+      if (this.ws !== ws) return;
+      if (!before) return void ws?.close();
+      if (!older.length) drawing = draw();
+      older = [...before, ...older];
+    }
+    await drawing;
+    runInAction(() => { this.complete = this.ws === ws; });
+  }
+
+  before(older: Item[]) {
+    const said = older.filter((i) => i.t !== "result"), at = said.findIndex((i) => i.key === this.items[0]?.key);
+    if (!said.length || this.items.some((i) => i.key === said[0].key)) return;
+    for (const i of older) if (i.t === "result" && !this.results.has(i.id!)) this.results.set(i.id!, i);
+    const added = at < 0 ? said : said.slice(0, at);
+    this.askedOlder += added.filter(asks).length;
+    this.items = [...added, ...this.items];
+  }
+
+  private save(wait: number) {
+    const at = Date.now() + wait;
+    if (this.saving && this.saving.at <= at) return;
+    if (this.saving) clearTimeout(this.saving.timer);
+    this.saving = { at, timer: window.setTimeout(() => {
+      this.saving = null;
+      if (!this.meta || !this.greeted || !this.items.length) return;
+      const items = this.items.slice(cutOf(this.items)).flatMap((i) => (i.id && this.results.has(i.id) ? [i, this.results.get(i.id)!] : [i]));
+      void keep<KeptChat>("chats", { key: this.id, at: Date.now(), meta: this.meta, items, plan: this.plan });
+    }, wait) };
+  }
+
   apply(e: Record<string, unknown>) {
     switch (e.type) {
       case "hello": {
         this.meta = e.meta as Meta;
-        this.items = [];
-        this.results.clear();
-        this.take(e.items as Item[]);
+        this.plan = (e.plan as MateTask[]) ?? [];
+        this.begin(e.items as Item[], e.whole !== false);
         this.setWorking(Boolean(e.working));
         this.asks = (e.asks as Ask[]) ?? [];
         this.partial = (e.partial as Block[]) ?? [];
@@ -218,6 +310,7 @@ export class LiveSession {
         this.status = null;
         this.connected = true;
         this.loaded = true;
+        this.greeted++;
         break;
       }
       case "items":
@@ -270,6 +363,7 @@ export class LiveSession {
 
   private setWorking(on: boolean, since?: number) {
     if (on && (since || !this.working)) this.since = since ?? Date.now();
+    if (this.working && !on) this.save(1000);
     this.working = on;
     // From the turn's end, not from the server's every word that it still doesn't work.
     if (on && this.check) {
@@ -305,13 +399,13 @@ export class LiveSession {
   }
 
   private take(items: Item[]) {
-    const kept: Item[] = [];
+    const said: Item[] = [];
     for (const item of items) {
       if (item.t === "result") {
         this.results.set(item.id!, item);
         continue;
       }
-      kept.push(item);
+      said.push(item);
       // A block now in the transcript stops streaming, and so do the reply's blocks before it, such as a thought
       // that showed no words.
       if (item.msg) {
@@ -321,7 +415,8 @@ export class LiveSession {
       }
       if (item.t === "you") this.arrived(item.text ?? "", item.key, item.sends);
     }
-    if (kept.length) this.items = [...this.items, ...kept];
+    if (said.length) this.items = [...this.items, ...said];
+    if (this.ws) this.save(this.working ? 15_000 : 1000);
   }
 
   sending(text: string, attached: Attachment[]): Pending {
@@ -473,6 +568,8 @@ export function held() {
   return { chats: open.size, items };
 }
 
+export const isOpen = (id: string) => [true, false].some((harness) => open.get(keyOf(id, harness))?.open);
+
 export function live(id: string, harness = false): LiveSession {
   const key = keyOf(id, harness);
   let s = open.get(key);
@@ -504,6 +601,7 @@ export async function deleteChat(id: string, deleted = true, dropped?: string): 
   const res = await postJson(`/api/live/${id}/delete`, { deleted, dropped });
   if (!res.ok) toast(await reason(res));
   else if (deleted) {
+    void forget("chats", id);
     const answer = (await res.json()) as { dropped?: string };
     toast("Chat deleted", { label: "Undo", run: () => deleteChat(id, false, answer.dropped) });
   }

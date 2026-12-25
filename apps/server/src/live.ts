@@ -27,6 +27,7 @@ import * as agents from "./agents.ts";
 import * as agy from "./agy.ts";
 import * as chats from "./chats.ts";
 import { HOME, tilde } from "./config.ts";
+import * as conversation from "./conversation.ts";
 import * as hosted from "./hosted.ts";
 import * as inbox from "./inbox.ts";
 import * as store from "./issues.ts";
@@ -34,6 +35,7 @@ import * as models from "./models.ts";
 import * as roster from "./roster.ts";
 import * as silence from "./silence.ts";
 import * as sudo from "./sudo.ts";
+import * as teammates from "./teammates.ts";
 import * as transcript from "./transcript.ts";
 import type { Item } from "./transcript.ts";
 import * as turns from "./turns.ts";
@@ -111,6 +113,10 @@ export async function meta(id: string, applied: Applied | null = null): Promise<
   };
 }
 
+export async function glance(id: string): Promise<{ meta: Meta; items: Item[]; plan: teammates.Task[] }> {
+  return { meta: await meta(id), items: conversation.endOf(id).items, plan: teammates.tasks(id) };
+}
+
 // --- the socket ------------------------------------------------------------------------------------------------------
 
 // Hear whether the socket's page shows the session. To be called before anything is awaited: the app says so as soon
@@ -150,15 +156,26 @@ export async function connect(ws: WebSocket, id: string) {
   };
 
   const began = performance.now();
-  const [items, at, to] = transcript.items(id);
-  for (const i of items) sent.add(i.key);
-  let path = at, readTo = to;
+  const end = conversation.endOf(id);
+  for (const i of end.items) sent.add(i.key);
+  let path = end.path, readTo = end.to;
   const read = performance.now();
   models.context(id); // counted again when a turn ran since the last count, which comes as a meta
   let lastMeta = JSON.stringify(await meta(id)), lastAsks = JSON.stringify(sudo.asksOf(id));
   // took: what the hello cost here, for a slow open's log (the app's opening.ts)
-  say({ type: "hello", meta: JSON.parse(lastMeta), items, working: turns.working(id), asks: JSON.parse(lastAsks), partial: [],
-    took: { read: Math.round(read - began), meta: Math.round(performance.now() - read) } });
+  const hello = (items: Item[], whole: boolean) =>
+    say({ type: "hello", meta: JSON.parse(lastMeta), items, whole, plan: whole ? [] : teammates.tasks(id), working: turns.working(id), asks: JSON.parse(lastAsks), partial: [],
+      took: { read: Math.round(read - began), meta: Math.round(performance.now() - read) } });
+  hello(end.items, end.whole);
+
+  const older = async () => {
+    const whole = await conversation.wholeOf(id);
+    if (closed) return;
+    const found = conversation.olderThan(end.items, whole);
+    for (const i of found?.before ?? whole) sent.add(i.key);
+    if (found) say({ type: "older", pages: found.pages, items: found.items });
+    else hello(whole, true);
+  };
 
   // What the transcript gained, whoever wrote it. While the host's stream is joined, Claude's own items wait for it,
   // and are given once its turn ends should it not have sent one; the rest go at once, such as the user's message, which
@@ -271,14 +288,15 @@ export async function connect(ws: WebSocket, id: string) {
   };
   panels.set(ws, [id, look, rewind]);
   look(); // what moved while it said hello
+  if (!end.whole) void older().catch((error) => console.error(`desk: the older messages of ${id}`, error));
 
-  const end = () => {
+  const left = () => {
     closed = true;
     panels.delete(ws);
     host?.close();
   };
-  ws.on("close", end);
-  ws.on("error", end);
+  ws.on("close", left);
+  ws.on("error", left);
 }
 
 // --- what the panel sends --------------------------------------------------------------------------------------------

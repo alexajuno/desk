@@ -10,6 +10,7 @@ import * as agents from "./agents.ts";
 import * as api from "./api.ts";
 import * as apps from "./apps.ts";
 import * as chats from "./chats.ts";
+import * as conversation from "./conversation.ts";
 import * as customeditors from "./customeditors.ts";
 import { CONNECT, HOME, PORT, TEST } from "./config.ts";
 import * as fields from "./fields.ts";

@@ -38,16 +38,16 @@ import { openContext } from "./ContextCard";
 import { halt, rising } from "./glide";
 import { inMessage } from "./inMessage";
 import { useEvenPace, useFadeIn } from "./pace";
-import { clock, sent, whole } from "./time";
+import { clock, sent, whole, weekday } from "./time";
 import { Half, hasCode, tabsOf, useCoded } from "./Half";
 import { EditDiff } from "./EditDiff";
 import { stepsOf, type PlanStep } from "../issues/Progress";
 import { answeredBy, ClaudeAnswers, commentedOf, saidOf, YourComment, YourComments } from "./ReviewCards";
 import * as opens from "./opening";
-import { held as heldChats, live, renameChat, useLive, type Ask, type Attachment, type Block, type Item, type LiveSession, type Status, type Task } from "./live";
+import { asks, cutOf, held as heldChats, live, renameChat, useLive, type Ask, type Attachment, type Block, type Item, type LiveSession, type Status, type Task } from "./live";
 import { openModels, slidingTo } from "./ModelPanel";
 import { EFFORTS, effortName, loadModels, scale, tokens, type Runs as RunsShown } from "./models";
-import { stopMate, useTeammates, type Teammates } from "./mates";
+import { stopMate, planOf, useTeammates, type Teammates } from "./mates";
 import { Strip, type Part } from "./Strip";
 import { SudoBlock } from "./Sudo";
 import { STOP_ICON } from "./Teammates";
@@ -172,7 +172,7 @@ const Dot = observer(function Dot({ s }: { s: LiveSession }) {
 // are not (Conversation), and as counted, which they all are; a queued one has asked nothing yet.
 const asked = (view: HTMLElement) => [...view.querySelectorAll<HTMLElement>(".convo .you:not(.queued), .convo .came")];
 const askedIn = (s: LiveSession) =>
-  s.items.filter((i) => i.t === "you" || (i.t === "came" && i.came)).length + s.pending.filter((p) => !p.lost && !(s.working && p.mid)).length;
+  s.items.filter(asks).length - s.askedOlder + s.pending.filter((p) => !p.lost && !(s.working && p.mid)).length;
 // The chat's scroller, which its rows' list scrolls (Conversation).
 const ScrollParent = createContext<HTMLElement | null>(null);
 // What the scroller holds under the conversation's rows: the conversation's own padding, and the foot.
@@ -224,12 +224,12 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   // place (Half.tsx). A chat nothing is said in has none.
   const tabbed = (docked || own) && Boolean(m?.chat || m?.lead || !quiet(s));
   const kept = tabbed ? dock.tabs[id] : undefined;
-  useCoded(id, tabbed, s.results.size, s.working);
+  useCoded(id, tabbed && s.greeted > 0, s.results.size, s.working);
   const tab = kept && tabsOf(Boolean(here), hasCode(id)).includes(kept) ? kept : undefined;
   const mates = useTeammates(s);
   const lead = useLive(tab === "changes" && m?.lead ? m.lead : null, false);
   const teams = Boolean(mates?.list.length);
-  const steps = teams ? mates!.steps : stepsOf(s.items, s.results);
+  const steps = teams ? mates!.steps : s.complete ? stepsOf(s.items, s.results) : planOf(s.plan);
   const planOn = steps.length > 0 && (teams || steps.some((step) => step.state !== "done"));
 
   // Only the reader scrolling up lets go of the end, and coming back near it takes it again. A chat opened cold grows
@@ -267,9 +267,12 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   // below, which the pill, Ctrl End and Shift G go to. What the chat held as it opened it follows to the end, its
   // pictures loading included.
   const heldAtOpen = useRef<number | null>(null); // how many such messages the chat held as it loaded
+  const early = useRef(!s.open);
   useLayoutEffect(() => {
-    if (s.loaded && heldAtOpen.current === null) heldAtOpen.current = askedIn(s);
-  }, [s.loaded]);
+    if (!s.loaded || (heldAtOpen.current !== null && !early.current)) return;
+    heldAtOpen.current = askedIn(s);
+    if (s.open) early.current = false;
+  }, [s.loaded, s.greeted]);
   const follow = () => {
     const el = scroller.current!;
     if (!stuck.current || rising(el)) return;
@@ -347,7 +350,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
         <div {...sx("dock-scroll", fr.scroll, Boolean(tab) && fr.gone)} ref={scrollRef} onScroll={onScroll} tabIndex={-1}>
           <div {...sx("convo", fr.convo, begins && fr.convoBegins)}>
             {begins ? <div aria-hidden="true" {...stylex.props(fr.mark)}>{deskMark(336)}</div>
-              : !s.loaded ? <p {...stylex.props(fr.empty)}>Connecting…</p>
+              : !s.loaded ? <p {...stylex.props(fr.empty, fr.late)}>Connecting…</p>
               : quiet(s) ? <p {...stylex.props(fr.empty)}>{m?.agent ? `Talk to ${m.agent}.`
                 : m?.chat && m.issue ? "This issue's chat. Write to carry the issue on: it starts from the issue's document."
                 : m?.chat ? "Start with @ and a name to talk to an agent."
@@ -468,6 +471,17 @@ function pressStep(box: HTMLElement) {
 }
 
 // --- the conversation ------------------------------------------------------------------------------------------------
+
+const FIRST = 1_000_000;
+const COLUMN = 760;
+const MANY = 400;
+
+function guessOf(r: Row, width: number): number {
+  const words = "item" in r && (r.kind === "text" || r.kind === "you" || r.kind === "thought") ? r.item.text ?? "" : null;
+  if (words === null) return r.kind === "shots" ? 260 : 42;
+  const across = Math.max(30, Math.min(COLUMN, width - 32) / (r.kind === "you" ? 9 : 7));
+  return 42 + words.split("\n").reduce((n, line) => n + (line.trim() ? Math.ceil(line.length / across) * 23 : 8), 0) + ("shots" in r && r.shots ? 260 : 0);
+}
 
 type Section = "Plan" | "Result";
 const keyOf = (r: Row) => ("item" in r ? r.item.key : r.key);
@@ -623,8 +637,10 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
   const starts = s.pending.reduce((n, p, i) => (p.mid ? n : i + 1), 0);
   const tail = s.working && !starts; // the last fold is the reply's own, and takes its tool calls streaming now
   // Only the rows that draw something, as the list wants every row to have a height.
-  const rows = useMemo(() => rowsOf(s.items, s.results, slug, s.id, tail).filter((r) => r.kind !== "came" || r.item.came),
-    [s.items, sends, slug, tail]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [from, setFrom] = useState(() => (s.items.length > MANY ? s.items[cutOf(s.items)].key : null));
+  const items = useMemo(() => (from ? s.items.slice(Math.max(0, s.items.findIndex((i) => i.key === from))) : s.items), [s.items, from]);
+  const rows = useMemo(() => rowsOf(items, s.results, slug, s.id, tail).filter((r) => r.kind !== "came" || r.item.came),
+    [items, sends, slug, tail]); // eslint-disable-line react-hooks/exhaustive-deps
   // Desk keeps only the latest plan and card, which show at their last send; an earlier send is a line.
   const latest: Record<Section, number> = { Plan: -1, Result: -1 };
   rows.forEach((r, n) => { if (r.kind === "sent") latest[r.section] = n; });
@@ -686,22 +702,41 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     ...(s.working && !liveText.length && !s.asks.some((a) => a.tool !== "sudo") ? [<Working key="working" since={s.since} status={s.status} />] : []),
   ];
   const drawn: (Row | ReactElement)[] = [...rows, ...coming];
+  const top = useRef<{ key: string; list: number } | null>(null);
+  let above = top.current ? rows.findIndex((r) => keyOf(r) === top.current!.key) : 0;
+  if (rows.length && (!top.current || above < 0)) {
+    top.current = { key: keyOf(rows.find((r) => "item" in r) ?? rows[0]), list: top.current ? top.current.list + 1 : 0 };
+    above = rows.findIndex((r) => keyOf(r) === top.current!.key);
+  }
+  const first = FIRST - Math.max(0, above);
+  const started = Boolean(view) && drawn.length > 0;
+  const guesses = useMemo(() => drawn.map((d) => (isValidElement(d) ? 42 : guessOf(d, view?.clientWidth ?? 0))), [started]); // eslint-disable-line react-hooks/exhaustive-deps
   const [placed, setPlaced] = useState(false);
+  useEffect(() => {
+    if (!placed || !from) return;
+    const idle = requestIdleCallback(() => setFrom(null), { timeout: 500 });
+    return () => cancelIdleCallback(idle);
+  }, [placed, from]);
   useSplash(s.loaded && drawn.length > 0 && !placed);
   useEffect(() => {
     if (placed || !view || !drawn.length) return;
+    let was = "";
     let frame = requestAnimationFrame(function look() {
-      const last = [...view.querySelectorAll(".convo-rows [data-index]")].at(-1);
-      if (last?.checkVisibility({ visibilityProperty: true }) && last.getBoundingClientRect().top < view.getBoundingClientRect().bottom) setPlaced(true);
-      else frame = requestAnimationFrame(look);
+      const last = [...view.querySelectorAll<HTMLElement>(".convo-rows [data-index]")].at(-1), box = view.getBoundingClientRect(), at = last?.getBoundingClientRect();
+      const now = `${view.scrollHeight} ${at?.bottom}`, still = now === was && Math.abs(box.bottom - below(view) - (at?.bottom ?? 0)) < 8;
+      was = now;
+      if (last && at!.top < box.bottom && (still || last.checkVisibility({ visibilityProperty: true }))) {
+        last.parentElement!.style.visibility = "visible";
+        setPlaced(true);
+      } else frame = requestAnimationFrame(look);
     });
     return () => cancelAnimationFrame(frame);
   }, [placed, view, drawn.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
   return view && drawn.length > 0 && (
-    <Virtuoso ref={list} className="convo-rows" customScrollParent={view} data={drawn}
+    <Virtuoso key={top.current?.list ?? 0} ref={list} className="convo-rows" customScrollParent={view} data={drawn} firstItemIndex={first} heightEstimates={guesses}
       computeItemKey={(_, d) => (isValidElement(d) ? String(d.key) : keyOf(d))}
       initialTopMostItemIndex={{ index: "LAST", align: "end", offset: below(view) }}
-      increaseViewportBy={800} itemContent={(n, d) => (isValidElement(d) ? d : row(d, n))} />
+      increaseViewportBy={800} itemContent={(n, d) => (isValidElement(d) ? d : row(d, n - first))} />
   );
 });
 
@@ -919,7 +954,7 @@ export function elapsed(from: number): string {
 
 // A moment as its time today, and with its weekday on another day: 18:40, Thu 04:00.
 const moment = (ms: number) =>
-  new Date(ms).toDateString() === new Date().toDateString() ? clock(ms) : `${new Date(ms).toLocaleDateString([], { weekday: "short" })} ${clock(ms)}`;
+  new Date(ms).toDateString() === new Date().toDateString() ? clock(ms) : `${weekday(ms)} ${clock(ms)}`;
 
 // Each of the plan's limits, by rate_limit_info's rateLimitType.
 const limits: Record<string, string> = {
@@ -2644,6 +2679,7 @@ const fr = stylex.create({
     paddingBottom: "var(--foot-fade)",
   },
   empty: { marginBlock: 48, marginInline: 12, textAlign: "center", fontSize: type["--font-size-sm"], color: color["--text-3"] },
+  late: { animationName: fade, animationDuration: motion["--duration-move"], animationDelay: "0.4s", animationFillMode: "both" },
   foot: { position: "sticky", bottom: 0, zIndex: 1, display: "flex", flexDirection: "column" },
   convoBegins: { flex: "42 1 0", position: "relative", minHeight: 296, paddingTop: 0, paddingBottom: 0 },
   footBegins: { flex: "58 1 0", "--composer-room": "42px", "::before": { display: "none" } },
