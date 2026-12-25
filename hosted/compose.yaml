@@ -18,6 +18,8 @@ services:
       DESK_ADDRESS: https://${DESK_HOST:?}
     volumes:
       - home:/home/node
+      - ${DESK_KIT:-./kit}:/kit:ro
+    shm_size: 512m
     mem_limit: ${DESK_MEMORY:-3g}
     memswap_limit: ${DESK_MEMORY:-3g}
     cpus: 3

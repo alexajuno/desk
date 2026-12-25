@@ -73,6 +73,7 @@ desk uses StyleX for both (13 Dec: "we need base token, assets and everything wi
 
 What the user saw or was offered and did not want, which the code cannot show. Don't build or propose one of these again unless they ask. Add a line only when they turn something down: what never to do, and why. What a screen does now is read in its code.
 
+- No welcome page or steps to click through for someone new: the `setup` agent greets them in a chat. "don't build welcome page", "we should launch an agent sets everything up" (25 Dec).
 - No todo list or Todos page: a todo is an issue labelled `kind:todo`. "building the to-do app is kind of useless" (20 Dec).
 - No page, board or front door for the agents' running work: the Inbox, Sessions in the window's bar and a lead chat's strip show it. "why do we need a new page again" (13 Dec).
 - No teams, projects or Workspace section in the sidebar, whose place an issue's labels took, and no Automations tab.
