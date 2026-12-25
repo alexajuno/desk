@@ -22,7 +22,6 @@ export const DB_FILE = resolve(expand(process.env.DESK_DB ?? join(DATA_DIR, ".db
 export const REPO = resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 export const EXT = extname(fileURLToPath(import.meta.url));
 export const PORT = Number(process.env.PORT ?? 8790);
-export const ADDRESS = process.env.DESK_ADDRESS ? new URL(process.env.DESK_ADDRESS) : null;
 export const LISTEN_FD = Number(process.env.LISTEN_FDS) > 0 ? 3 : null;
 for (const name of ["LISTEN_FDS", "LISTEN_PID", "LISTEN_FDNAMES"]) delete process.env[name];
 // Which desk this is: main, the one the user works in, or test, a slot's desk (pool.ts) that runs a branch on a copy of
