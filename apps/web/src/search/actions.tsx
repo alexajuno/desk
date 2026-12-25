@@ -115,7 +115,7 @@ const goTo = (short: string) => ({ group: "Go to", short });
 
 export const createActions = (): Action[] => appAt().create();
 
-const pageActions = (): Action[] => appAt().pages.map((p) => ({ id: `go-${p.id}`, icon: p.icon, label: p.label ?? `Go to ${p.name.toLowerCase()}`, also: p.also, hint: p.keys, ...goTo(p.name), run: p.run ?? (() => go(p.to!)) }));
+const pageActions = (): Action[] => appAt().pages.filter((p) => p.to).map((p) => ({ id: `go-${p.id}`, icon: p.icon, label: p.label ?? `Go to ${p.name.toLowerCase()}`, also: p.also, hint: p.keys, ...goTo(p.name), run: () => go(p.to!) }));
 
 function switchActions(): Action[] {
   const names = apps.list.get().map((app) => app.name);

@@ -415,7 +415,7 @@ const SearchView = observer(function SearchView() {
       <span {...stylex.props(st.ic, (h.kind === "action" || (h.kind === "chat" && !h.issue && !h.row)) && h !== focused && st.actionIc)}>{icon(h)}</span>
       {h.act ? <span {...stylex.props(st.title)}>{h.title}</span> : <span {...stylex.props(st.title, h.row?.unread && st.unread)} dangerouslySetInnerHTML={{ __html: h.title }} />}
       {h.snippet && <span {...stylex.props(st.match)} dangerouslySetInnerHTML={{ __html: h.snippet }} />}
-      {h.act && !h.act.says ? h.act.hint && <span {...stylex.props(st.keys)}>{keysOf(h.act.hint)}</span> : <span {...stylex.props(st.where)}>{where(h)}</span>}
+      {h.act && !h.act.says ? h.act.hint && !touch && <span {...stylex.props(st.keys)}>{keysOf(h.act.hint)}</span> : <span {...stylex.props(st.where)}>{where(h)}</span>}
     </MenuRow>
   );
   const list: ReactNode[] = sections.flatMap((s) => [

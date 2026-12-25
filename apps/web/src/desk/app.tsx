@@ -20,7 +20,7 @@ export const desk: AppDef = {
   name: "desk",
   home: "/",
   pages: [
-    { id: "chats", name: "Agents", keys: "G then A", icon: CHATS_ICON, rail: false, label: "Agents", also: "inbox issues sessions to do waiting", run: () => openSearch() },
+    { id: "chats", name: "Agents", keys: "G then A", icon: CHATS_ICON, rail: false, run: () => openSearch() },
     { id: "extensions", name: "Extensions", keys: "G then X", icon: EXTENSIONS_ICON, rail: false, to: "/extensions", also: "pool seat" },
   ],
   create,
