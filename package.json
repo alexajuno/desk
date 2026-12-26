@@ -1,6 +1,6 @@
 {
   "name": "desk",
-  "version": "0.1.1",
+  "version": "0.2.1",
   "description": "A workspace for working with Claude Code: issues, their documents and the chats that work them, in one place",
   "private": true,
   "packageManager": "pnpm@10.32.1",
