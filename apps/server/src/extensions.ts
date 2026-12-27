@@ -2,13 +2,12 @@
 // "we should clone vscode just clone their design" (the user, 29 Nov). Each is a folder in the repo's extensions/, as VS
 // Code's built-in ones sit in its repo's extensions/: a package.json, VS Code's manifest (its name, displayName,
 // description, icon, main, and contributes.configuration and contributes.commands), and the module main names, whose
-// activate(context) desk calls as it starts and whose deactivate() it calls when the extension is switched off. The
-// module imports desk's API as `import * as desk from "desk"`, as one of VS Code's imports "vscode" (deskapi.ts): the
-// window's status bar items, quick picks and messages, commands, and the settings, which live in desk's settings.json under the names the
-// manifest contributes (settings.ts). desk keeps which extensions are switched off, as VS Code keeps
-// it apart from the settings, and runs every other one ("a toggle for all extension that desk connects to it or not
-// similar to vscode's", the user, 29 Nov). An extension runs inside desk's process, as VS Code's extension host runs
-// all of them in one.
+// activate(context) desk calls as it starts and whose deactivate() it calls when activating fails. The module imports
+// desk's API as `import * as desk from "desk"`, as one of VS Code's imports "vscode" (deskapi.ts): the window's status
+// bar items, quick picks and messages, commands, and the settings, read from desk's settings.json under the names the
+// manifest contributes (settings.ts). desk runs every one of them ("a toggle for all extension that desk connects to it
+// or not similar to vscode's" was the user's on 29 Nov, until 27 Dec's "no setting at all"). An extension runs inside
+// desk's process, as VS Code's extension host runs all of them in one.
 //
 // What the window draws comes to the app over the sync (sync.ts, extensions): the status bar items shown, and the
 // commands the running extensions contribute, which the app's command menu lists. A command the app runs answers over
@@ -23,7 +22,7 @@ import * as apps from "./apps.ts";
 import * as claudemcp from "./claudemcp.ts";
 import * as customeditors from "./customeditors.ts";
 import * as push from "./push.ts";
-import { EXT, HOME, REPO, TEST } from "./config.ts";
+import { EXT, REPO, TEST } from "./config.ts";
 import { sql } from "./db.ts";
 import { HttpError } from "./httperror.ts";
 import * as inboxItems from "./inboxitems.ts";
@@ -58,7 +57,6 @@ interface Manifest {
   description?: string;
   icon?: string;
   main?: string;
-  optional?: boolean;
   contributes?: {
     configuration?: { title?: string; properties?: Record<string, Property> };
     commands?: { command: string; title: string; category?: string }[];
@@ -266,7 +264,7 @@ export class StatusBarItem {
   set color(v) { this.#color = v; barChanged(); }
   get command() { return this.#command; }
   set command(v) { this.#command = v; barChanged(); }
-  // An extension switched off shows nothing, even from a timer it left running.
+  // An extension that failed to activate shows nothing, even from a timer it left running.
   show() { if (all.get(this.owner)?.running) shown.add(this); barChanged(); }
   hide() { shown.delete(this); barChanged(); }
   dispose() { this.hide(); }
@@ -286,8 +284,6 @@ const configListeners = new Set<{ owner: string; listener: (e: { affectsConfigur
 interface Provided {
   owner: string;
   provider: McpServerDefinitionProvider;
-  server: McpServerDefinition | null;
-  error: string | null;
 }
 const mcp = new Map<string, Provided>();
 
@@ -300,12 +296,9 @@ async function provide(id: string, p: Provided) {
     let server: McpServerDefinition | undefined = ((await p.provider.provideMcpServerDefinitions()) ?? [])[0];
     if (server && p.provider.resolveMcpServerDefinition) server = await p.provider.resolveMcpServerDefinition(server);
     if (mcp.get(id) !== p) return;
-    p.server = server ?? null;
     if (server) await claudemcp.put(id, toClaude(server), p.owner);
     else await claudemcp.drop(id, p.owner);
-    p.error = null;
   } catch (error) {
-    p.error = (error as Error).message;
     console.error(`desk: ${p.owner}'s MCP server ${id}`, error);
   }
 }
@@ -448,16 +441,6 @@ function valueOf(name: string): unknown {
   return v !== undefined && (!p || !wrong(p, v)) ? v : p?.default;
 }
 
-// Set a contributed setting, checked against what its extension says it holds; one set to its default leaves the file,
-// as desk's own do.
-async function update(name: string, v: unknown) {
-  const p = properties().get(name);
-  if (!p) throw new HttpError(404, `No extension contributes the setting ${name}.`);
-  const why = v === undefined ? "" : wrong(p, v);
-  if (why) throw new HttpError(422, `${name}: ${why}.`);
-  await settings.put(name, v === undefined || JSON.stringify(v) === JSON.stringify(p.default) ? undefined : v);
-}
-
 function configuration(section = "") {
   const full = (key: string) => (section ? `${section}.${key}` : key);
   return {
@@ -467,7 +450,6 @@ function configuration(section = "") {
     },
     has: (key: string) => valueOf(full(key)) !== undefined,
     inspect: (key: string) => ({ key: full(key), defaultValue: properties().get(full(key))?.default, globalValue: settings.value(full(key)) }),
-    update: (key: string, v: unknown) => update(full(key), v),
   };
 }
 
@@ -568,7 +550,7 @@ export function api(owner: string) {
         if (!all.get(owner)?.manifest.contributes?.mcpServerDefinitionProviders?.some((p) => p.id === id))
           throw new Error(`${owner} does not contribute the MCP server definition provider ${id} in its package.json`);
         if (mcp.has(id)) throw new Error(`MCP server definition provider '${id}' already exists`);
-        const p: Provided = { owner, provider, server: null, error: null };
+        const p: Provided = { owner, provider };
         mcp.set(id, p);
         const changed = provider.onDidChangeMcpServerDefinitions?.(() => void provide(id, p));
         void provide(id, p);
@@ -592,7 +574,7 @@ export function api(owner: string) {
   };
 }
 
-// --- loading, and switching on and off ---------------------------------------------------------------------------------
+// --- loading -----------------------------------------------------------------------------------------------------------
 
 // `import ... from "desk"` in an extension is deskapi.ts, bound to the extension by its folder, as VS Code's loader
 // answers "vscode" with that extension's API.
@@ -637,8 +619,8 @@ async function activate(e: Extension) {
   }
 }
 
-// deactivate(), then what it holds in its subscriptions, then whatever else it made and left out of them, since off
-// means desk shows nothing of it.
+// deactivate(), then what it holds in its subscriptions, then whatever else it made and left out of them, so that desk
+// shows nothing of an extension that did not activate.
 async function deactivate(e: Extension) {
   const r = e.running;
   if (!r) return;
@@ -666,68 +648,7 @@ async function deactivate(e: Extension) {
   barChanged();
 }
 
-const named = async (table: "extensions_off" | "extensions_installed") => new Set((await sql().query<{ name: string }>(`select name from ${table}`)).rows.map((r) => r.name));
-
 export async function start() {
   readAll();
-  const off = await named("extensions_off"), installed = await named("extensions_installed");
-  for (const e of all.values()) if (e.manifest.optional ? installed.has(e.name) : !off.has(e.name)) await activate(e);
+  for (const e of all.values()) await activate(e);
 }
-
-export async function turn(name: string, on: boolean) {
-  const e = all.get(name);
-  if (!e) throw new HttpError(404, `No extension named ${name}.`);
-  const table = e.manifest.optional ? "extensions_installed" : "extensions_off";
-  if (on === Boolean(e.manifest.optional)) await sql().query(`insert into ${table} (name) values ($1) on conflict do nothing`, [name]);
-  else await sql().query(`delete from ${table} where name = $1`, [name]);
-  if (on && !e.running) await activate(e);
-  if (!on) await deactivate(e);
-  return page(e);
-}
-
-// Set an extension's settings, as its page does: each name its own, null taking it back to its default.
-export async function configure(name: string, changes: Record<string, unknown>) {
-  const e = all.get(name);
-  if (!e) throw new HttpError(404, `No extension named ${name}.`);
-  const own = e.manifest.contributes?.configuration?.properties ?? {};
-  for (const key of Object.keys(changes)) if (!(key in own)) throw new HttpError(404, `${e.manifest.displayName ?? name} has no setting ${key}.`);
-  for (const [key, v] of Object.entries(changes)) await update(key, v === null ? undefined : v);
-  return page(e);
-}
-
-// What the Extensions page draws of one (extensions/ExtensionsPage.tsx there): its manifest's words and icon, whether
-// it runs, its settings in their order with the value each holds, and its commands.
-const where = (s: McpServerDefinition) => {
-  if (s instanceof McpStdioServerDefinition) return [s.command, ...s.args].map((a) => (a.startsWith(`${HOME}/`) ? `~${a.slice(HOME.length)}` : a)).join(" ");
-  const u = new URL(s.uri.toString());
-  return u.host + u.pathname;
-};
-
-function servers(e: Extension) {
-  return (e.manifest.contributes?.mcpServerDefinitionProviders ?? []).map((c) => {
-    const p = mcp.get(c.id);
-    const mine = p?.owner === e.name ? p : null;
-    return { id: c.id, label: mine?.server?.label ?? c.label, where: mine?.server ? where(mine.server) : null, error: mine?.error ?? null };
-  });
-}
-
-function page(e: Extension) {
-  const m = e.manifest, icon = m.icon && join(e.dir, m.icon);
-  return {
-    name: e.name, displayName: m.displayName ?? e.name, description: m.description ?? "", on: e.running !== null, optional: Boolean(m.optional),
-    icon: icon && icon.endsWith(".svg") && existsSync(icon) ? readFileSync(icon, "utf8") : null,
-    file: settings.FILE.startsWith(`${HOME}/`) ? `~${settings.FILE.slice(HOME.length)}` : settings.FILE,
-    settings: Object.entries(m.contributes?.configuration?.properties ?? {})
-      .sort(([, a], [, b]) => (a.order ?? Infinity) - (b.order ?? Infinity))
-      .map(([key, p]) => ({ key, ...p, value: valueOf(key), set: settings.value(key) !== undefined })),
-    commands: m.contributes?.commands ?? [],
-    mcp: servers(e),
-  };
-}
-
-export const list = () => [...all.values()].map(page);
-export const one = (name: string) => {
-  const e = all.get(name);
-  if (!e) throw new HttpError(404, `No extension named ${name}.`);
-  return page(e);
-};

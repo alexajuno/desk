@@ -167,8 +167,6 @@ create table if not exists session_folders ( -- the folder a chat of desk's own 
   folder text not null
 );
 create table if not exists settings (name text primary key, value json not null); -- each one set (settings.ts)
-create table if not exists extensions_off (name text primary key); -- each extension switched off on its page (extensions.ts)
-create table if not exists extensions_installed (name text primary key);
 drop table if exists tests;
 create table if not exists test_desks (
   session text primary key,
@@ -434,9 +432,7 @@ export async function open(): Promise<Db> {
     delete from inbox where id like 'mail:%' or id = 'login:mail';
     update chats set threads = (select json_group_array(value) from json_each(chats.threads) where value not like 'mail:%')
       where threads like '%"mail:%'`);
-  opened.exec("delete from extensions_off where name = 'penpot'; delete from meta where name = 'mcp penpot'");
-  opened.exec("delete from extensions_installed where name = 'keeper'; delete from meta where name = 'extension keeper seen'");
-  opened.exec("delete from extensions_installed where name = 'tickets'; delete from meta where name in ('extension tickets seen', 'extension tickets told')");
+  opened.exec("delete from meta where name in ('mcp penpot', 'extension keeper seen', 'extension tickets seen', 'extension tickets told')");
   opened.exec("drop table if exists changes_seen");
   opened.exec("delete from inbox where id like 'todo:%'");
   opened.exec(triggers(opened));

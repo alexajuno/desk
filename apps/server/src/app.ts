@@ -693,26 +693,11 @@ export async function create(): Promise<FastifyInstance> {
       throw new HttpError(502, `Claude Code did not list its models: ${(error as Error).message}`);
     }
   });
-  // The extensions (extensions.ts): each as its page draws it, switched on or off there and its settings set there; and
-  // a command the app runs, which answers with its first step, then with the next each time the app answers a quick
-  // pick it opened.
+  // What the extensions (extensions.ts) answer: their pages, and a command the app runs, which answers with its first
+  // step, then with the next each time the app answers a quick pick it opened.
   const mustBeDesk = (req: Req) => {
-    if (!fromPage(req)) throw new HttpError(403, "Only desk's page changes an extension or runs its commands.");
+    if (!fromPage(req)) throw new HttpError(403, "Only desk's page asks an extension to change anything or runs its commands.");
   };
-  app.get("/api/extensions", async () => extensions.list());
-  app.get("/api/extensions/:name", async (req: Req) => extensions.one(req.params.name));
-  app.put("/api/extensions/:name", async (req: Req) => {
-    mustBeDesk(req);
-    const { on } = (req.body ?? {}) as unknown as { on?: boolean };
-    if (typeof on !== "boolean") throw new HttpError(422, "Send whether desk runs it, as {\"on\": true}.");
-    return extensions.turn(req.params.name, on);
-  });
-  app.patch("/api/extensions/:name/settings", async (req: Req) => {
-    mustBeDesk(req);
-    const body = req.body as unknown;
-    if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError(422, "Send the settings by name, as {\"search.vimKeys\": true}; null puts one back to its default.");
-    return extensions.configure(req.params.name, body as Record<string, unknown>);
-  });
   const askPage = async (req: Req, reply: FastifyReply) => {
     if (req.method !== "GET") mustBeDesk(req);
     const said = await extensions.askPage(req.params.id, { method: req.method, path: req.params["*"], query: new URL(req.url, "http://desk").search.slice(1), body: req.body });

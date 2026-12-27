@@ -24,8 +24,6 @@ const chats = await import("../src/chats.ts"), inbox = await import("../src/inbo
 await db.open();
 await chats.readIn();
 await inbox.load();
-await db.write((tx) => tx.query("insert into extensions_off (name) values ('drawio')"));
-await extensions.start();
 
 const { window } = extensions.api("garden");
 const provider = { answer: async ({ method, path, query, body }: { method: string; path: string; query: string; body?: unknown }) => ({ status: 200, body: { method, path, query, body } }) };
