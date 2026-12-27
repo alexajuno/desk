@@ -42,7 +42,7 @@ export interface Chat {
   autotitle?: string; // the first-line title desk filed its issue under before Claude Code named the chat (retitle)
   from?: string; // the script whose message started it (push)
   automation?: string; // the automation whose run it was, by slug, while desk ran automations (until 11 Nov)
-  threads?: string[]; // the threads it follows (follow): the one it started on, and any attached since
+  threads?: string[]; // the threads it holds (attach): the one it started on, and any attached since
   seen?: number; // when the user last opened it, in seconds; the sidebar's Chats sat in this order until 17 Nov. Until 19 Oct the Inbox's read, which its table keeps since (inbox.ts)
   deleted?: string; // when the user deleted it (remove)
   lead?: string;
@@ -220,7 +220,7 @@ export async function bind(chat: Chat, i: Issue) {
 
 function takeLinks(chat: Chat, i: Issue): boolean {
   const free = (i.links ?? []).filter((link) => {
-    const other = follower(link);
+    const other = holderOf(link);
     return !other || other.id === chat.id || other.issue === i.slug;
   });
   if (!free.length) return false;
@@ -441,12 +441,12 @@ export async function start(message: string, title: string, folder = HOME, threa
 // deleted chat holds none.
 
 // The threads the chat holds now, of those attached to it.
-export const follows = (chat: Chat): string[] => (chat.deleted ? [] : chat.threads ?? []);
+export const threadsOf = (chat: Chat): string[] => (chat.deleted ? [] : chat.threads ?? []);
 
 // The chat holding the thread, or null: the newest the thread is attached to, as one from before 3 Nov may share it.
-export function follower(thread: string): Chat | null {
+export function holderOf(thread: string): Chat | null {
   const found = [...all().values()].filter((c) => c.threads?.includes(thread)).sort((a, b) => b.created.localeCompare(a.created))
-    .find((c) => follows(c).includes(thread));
+    .find((c) => threadsOf(c).includes(thread));
   return found ? structuredClone(found) : null;
 }
 
@@ -464,12 +464,12 @@ async function takeFrom(tx: Db, chat: Chat): Promise<Chat[]> {
   return others;
 }
 
-export class NotFollowed extends Error {}
+export class NotAttached extends Error {}
 
 // The thread attached to the chat, by its model's call (POST /api/chats/<id>/threads), from any chat it was attached to:
 // gives the one that held it, if any, for the model to tell the user.
-export async function follow(id: string, thread: string): Promise<{ chat: Chat; from: Chat | null; filed: Issue | null }> {
-  const chat = load(id), had = await follower(thread);
+export async function attach(id: string, thread: string): Promise<{ chat: Chat; from: Chat | null; filed: Issue | null }> {
+  const chat = load(id), had = holderOf(thread);
   if (!chat.threads?.includes(thread)) chat.threads = [...(chat.threads ?? []), thread];
   const filed = chat.bare && !chat.agent && !chat.issue && !chat.lead && !chat.deleted ? await fileFor(chat) : null;
   if (!filed) await save(chat, (tx) => takeFrom(tx, chat));
@@ -529,7 +529,7 @@ export const filedNote = (i: Issue, thread: string) =>
 // The thread let go of, by its model's call (DELETE /api/chats/<id>/threads), on the user's word.
 export async function letGo(id: string, thread: string): Promise<Chat> {
   const chat = load(id);
-  if (!chat.threads?.includes(thread)) throw new NotFollowed(`${thread} is not on this chat. It holds ${chat.threads?.join(", ") || "none"}.`);
+  if (!chat.threads?.includes(thread)) throw new NotAttached(`${thread} is not on this chat. It holds ${chat.threads?.join(", ") || "none"}.`);
   chat.threads = chat.threads.filter((t) => t !== thread);
   await save(chat);
   return chat;

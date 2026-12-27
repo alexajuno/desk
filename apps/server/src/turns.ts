@@ -284,8 +284,7 @@ async function attach(session: string, links: unknown[]) {
       try {
         const thread = await threads.idOf(String(link), true);
         if (chat.threads?.includes(thread)) continue;
-        const followed = await chats.follow(chat.id, thread);
-        chat = followed.chat;
+        chat = (await chats.attach(chat.id, thread)).chat;
       } catch (error) {
         if (!(error instanceof threads.Refused)) throw error;
         console.error(`desk: not attaching ${link} to chat ${chat.id}: ${error.message}`);

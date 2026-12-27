@@ -143,7 +143,7 @@ create table if not exists chats ( -- desk's chats (chats.ts): each a session, a
   named text,
   "from" text,
   automation text,
-  threads json, -- the Jira tickets and pull requests whose links it holds (chats.ts, follow)
+  threads json, -- the Jira tickets and pull requests whose links it holds (chats.ts, attach)
   seen double precision,
   deleted text, -- when the user deleted it: out of sight, its row and transcript kept
   noted double precision, -- when its agent said its last turn needs nothing of the user (chats.ts, noted)

@@ -111,14 +111,14 @@ test("the first look only remembers, every page of it", async () => {
   assert.equal(jira.asked[0].jql, 'assignee = currentUser() AND status = "QA Review"');
 });
 
-test("a ticket new to the search starts one chat on the message, following it, with its issue", async () => {
+test("a ticket new to the search starts one chat on the message, holding it, with its issue", async () => {
   jira.tickets = [1, 2].map(ticket);
   await tickets.look();
   jira.tickets.push(ticket(3));
   await tickets.look();
   await tickets.look();
   assert.deepEqual(started(), [linkOf(3)]);
-  const chat = chats.follower("jira:QA-3")!;
+  const chat = chats.holderOf("jira:QA-3")!;
   const issue = await store.load(chat.issue!);
   assert.equal(issue.title, "QA-3 Ticket 3 about billing");
   assert.equal(issue.state, "running");
@@ -134,10 +134,10 @@ test("the message is the person's own, with key, link and title filled in once",
   assert.equal(jira.asked.at(-1)!.jql, "project = QA");
 });
 
-test("a ticket a chat already follows starts no second one, also when it left and came back", async () => {
+test("a ticket a chat already holds starts no second one, also when it left and came back", async () => {
   await tickets.look();
   const mine = await chats.newChat();
-  await chats.follow(mine.id, "jira:QA-5");
+  await chats.attach(mine.id, "jira:QA-5");
   jira.tickets = [ticket(5), ticket(6)];
   await tickets.look();
   await finish();

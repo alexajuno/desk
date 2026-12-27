@@ -546,7 +546,7 @@ export function api(owner: string) {
     chats: {
       keepOneChat: (agent: string) => new Disposable(lasting.keep(agent)),
       start: startChat,
-      holds: (thread: string) => chatstore.follower(thread) !== null,
+      holds: (thread: string) => chatstore.holderOf(thread) !== null,
     },
     commands: {
       registerCommand(id: string, run: (...args: unknown[]) => unknown) {

@@ -36,7 +36,7 @@ async function codeChat(named: string, more: Partial<import("../src/chats.ts").C
 
 test("a Code chat's first link files its issue, In progress in its folder, with its folder's project", async () => {
   const chat = await codeChat("Upgrade the API");
-  const { chat: now, filed } = await activity.as("claude", () => chats.follow(chat.id, "github:qikify:genai-api:1030"));
+  const { chat: now, filed } = await activity.as("claude", () => chats.attach(chat.id, "github:qikify:genai-api:1030"));
   assert.ok(filed);
   assert.equal(filed.title, "Upgrade the API");
   assert.equal(filed.state, "running");
@@ -53,8 +53,8 @@ test("a Code chat's first link files its issue, In progress in its folder, with 
 
 test("its next link files no second issue", async () => {
   const chat = await codeChat("Two links");
-  const first = await chats.follow(chat.id, "github:qikify:genai-api:2001");
-  const second = await chats.follow(chat.id, "jira:IGH-9");
+  const first = await chats.attach(chat.id, "github:qikify:genai-api:2001");
+  const second = await chats.attach(chat.id, "jira:IGH-9");
   assert.ok(first.filed);
   assert.equal(second.filed, null);
   assert.equal(second.chat.issue, first.filed.slug);
@@ -63,19 +63,19 @@ test("its next link files no second issue", async () => {
 
 test("an agent's chat, a chat on an issue and a deleted chat file none", async () => {
   const agent = await codeChat("Secretary", { bare: undefined, agent: "secretary" });
-  assert.equal((await chats.follow(agent.id, "github:qikify:genai-api:3001")).filed, null);
+  assert.equal((await chats.attach(agent.id, "github:qikify:genai-api:3001")).filed, null);
   const on = await issueIn("Already filed", "~/projects/api", "acme");
   const bound = await codeChat("Bound", { issue: on.slug });
-  assert.equal((await chats.follow(bound.id, "github:qikify:genai-api:3002")).filed, null);
+  assert.equal((await chats.attach(bound.id, "github:qikify:genai-api:3002")).filed, null);
   const gone = await codeChat("Gone", { deleted: new Date().toISOString() });
-  assert.equal((await chats.follow(gone.id, "github:qikify:genai-api:3003")).filed, null);
+  assert.equal((await chats.attach(gone.id, "github:qikify:genai-api:3003")).filed, null);
 });
 
 test("a folder no issue has gives no project, and an untitled chat its first words' line", async () => {
   const elsewhere = join(home, "projects", "new");
   mkdirSync(elsewhere, { recursive: true });
   const chat = await codeChat("", { cwd: elsewhere, folder: elsewhere, named: undefined, title: "Fix the thing\nwith more lines" });
-  const { filed } = await chats.follow(chat.id, "github:qikify:genai-api:4001");
+  const { filed } = await chats.attach(chat.id, "github:qikify:genai-api:4001");
   assert.ok(filed);
   assert.equal(filed.title, "Fix the thing");
   assert.equal(filed.labels, null);

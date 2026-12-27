@@ -296,9 +296,9 @@ async function threadRow(id: string, chat: chats.Chat | null) {
 }
 
 export async function issueThreads(slug: string) {
-  const followed = chats.allOfIssue(slug).flatMap((chat) => chats.follows(chat).map((id) => ({ id, chat })));
-  const kept = ((await store.load(slug)).links ?? []).filter((id) => !followed.some((f) => f.id === id));
-  const threads = await Promise.all([...followed.map(({ id, chat }) => threadRow(id, chat)), ...kept.map((id) => threadRow(id, null))]);
+  const held = chats.allOfIssue(slug).flatMap((chat) => chats.threadsOf(chat).map((id) => ({ id, chat })));
+  const kept = ((await store.load(slug)).links ?? []).filter((id) => !held.some((h) => h.id === id));
+  const threads = await Promise.all([...held.map(({ id, chat }) => threadRow(id, chat)), ...kept.map((id) => threadRow(id, null))]);
   return { threads: threads.sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) || natural.compare(a.name, b.name)) };
 }
 

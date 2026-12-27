@@ -12,7 +12,7 @@ export async function add(slug: string, given: string): Promise<{ link: string; 
   const i = await store.load(slug), chat = chats.ofIssue(slug);
   let from: chats.Chat | null = null;
   if (chat && !chat.deleted) {
-    ({ from } = await chats.follow(chat.id, link));
+    ({ from } = await chats.attach(chat.id, link));
   } else if (!i.links?.includes(link)) {
     i.links = [...(i.links ?? []), link];
     await store.save(i);
@@ -22,9 +22,9 @@ export async function add(slug: string, given: string): Promise<{ link: string; 
 
 export async function remove(slug: string, link: string) {
   await chats.startingOn(slug);
-  const i = await store.load(slug), followers = chats.allOfIssue(slug).filter((c) => c.threads?.includes(link));
-  if (!followers.length && !i.links?.includes(link)) throw new NoLink(`This issue has no thread ${link}.`);
-  for (const chat of followers) await chats.letGo(chat.id, link);
+  const i = await store.load(slug), holders = chats.allOfIssue(slug).filter((c) => c.threads?.includes(link));
+  if (!holders.length && !i.links?.includes(link)) throw new NoLink(`This issue has no thread ${link}.`);
+  for (const chat of holders) await chats.letGo(chat.id, link);
   if (i.links?.includes(link)) {
     const rest = i.links.filter((l) => l !== link);
     i.links = rest.length ? rest : null;

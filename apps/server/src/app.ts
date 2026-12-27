@@ -347,11 +347,11 @@ export async function create(): Promise<FastifyInstance> {
   // The thread as it stands now, for its chat's Claude to read again.
   app.get("/api/threads/:id", async (req: Req, reply: FastifyReply) => {
     const id = req.params.id;
-    if (!threads.IS.test(id) || !chats.follower(id)) throw new HttpError(404, "No such thread.");
+    if (!threads.IS.test(id) || !chats.holderOf(id)) throw new HttpError(404, "No such thread.");
     return reply.type("text/plain; charset=utf-8").send(threads.asText(await threads.whole(id)));
   });
   // A thread the chat follows, attached by its model on the user's word, by the thread's link or desk's id for it, and
-  // let go of (chats.ts, follow). The attach answers with the thread whole, for the model to read.
+  // let go of (chats.ts, attach). The attach answers with the thread whole, for the model to read.
   const threadOf = async (req: Req, attaching: boolean) => {
     const chat = chats.found(req.params.id);
     if (!chat) throw new HttpError(404, "No such chat");
@@ -365,20 +365,20 @@ export async function create(): Promise<FastifyInstance> {
   };
   app.post("/api/chats/:id/threads", async (req: Req) => {
     const { id, thread } = await threadOf(req, true);
-    const { chat, from, filed } = await chats.follow(id, thread);
+    const { chat, from, filed } = await chats.attach(id, thread);
     const moved = from ? ` It left the chat “${from.named || from.title}”, which held it until now: a thread is one chat’s.` : "";
     const issue = filed ? ` ${chats.filedNote(filed, thread)}.` : "";
     const said = await threads.whole(thread);
-    return { thread, follows: chat.threads, says: `${thread} is on this chat now.${moved}${issue} The thread as it stands, oldest first, is under text.`,
+    return { thread, threads: chat.threads, says: `${thread} is on this chat now.${moved}${issue} The thread as it stands, oldest first, is under text.`,
       text: threads.asText(said) };
   });
   app.delete("/api/chats/:id/threads", async (req: Req) => {
     const { id, thread } = await threadOf(req, false);
     try {
       const chat = await chats.letGo(id, thread);
-      return { thread, follows: chat.threads ?? [], says: `${thread} is off this chat.` };
+      return { thread, threads: chat.threads ?? [], says: `${thread} is off this chat.` };
     } catch (error) {
-      if (error instanceof chats.NotFollowed) throw new HttpError(404, error.message);
+      if (error instanceof chats.NotAttached) throw new HttpError(404, error.message);
       throw error;
     }
   });

@@ -12,7 +12,7 @@ const none: Lookup = async () => [];
 const waiting = new Map<string, Opening[]>();
 const looked = new Map<string, number>();
 
-export async function followOpened(session: string, since: number, lookup: Lookup = CONNECT ? github.openedBy : none): Promise<string[]> {
+export async function attachOpened(session: string, since: number, lookup: Lookup = CONNECT ? github.openedBy : none): Promise<string[]> {
   const own = chats.found(session);
   const lead = own?.lead ? chats.found(own.lead) : own;
   if (!lead || lead.deleted) return [];
@@ -26,13 +26,13 @@ export async function followOpened(session: string, since: number, lookup: Looku
   }
   if (left.length) waiting.set(session, left);
   else waiting.delete(session);
-  const followed: string[] = [];
+  const attached: string[] = [];
   for (const pull of pulls) {
-    if (chats.follower(pull)) continue;
-    await chats.follow(lead.id, pull);
-    followed.push(pull);
+    if (chats.holderOf(pull)) continue;
+    await chats.attach(lead.id, pull);
+    attached.push(pull);
   }
-  return followed;
+  return attached;
 }
 
 export function start() {
@@ -40,7 +40,7 @@ export function start() {
     for (const session of ended) {
       const since = looked.get(session) ?? turns.prompted(session) ?? Date.now() / 1000 - WAIT;
       looked.set(session, Date.now() / 1000);
-      void followOpened(session, since).catch((error) => console.error(`desk: following the pull requests ${session} opened: ${error.message}`));
+      void attachOpened(session, since).catch((error) => console.error(`desk: attaching the pull requests ${session} opened: ${error.message}`));
     }
   });
 }

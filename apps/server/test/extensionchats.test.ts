@@ -26,7 +26,7 @@ after(async () => {
 test("a started chat begins on the message, files its issue under the title and holds its threads from its first save", async () => {
   const started = await desk.chats.start({ message: "https://acme.atlassian.net/browse/QA-1", title: "QA-1 The export is empty", threads: ["jira:QA-1"] });
   assert.equal(host.started.at(-1)!.message, "https://acme.atlassian.net/browse/QA-1");
-  const chat = chats.follower("jira:QA-1")!;
+  const chat = chats.holderOf("jira:QA-1")!;
   assert.equal(chat.session, started.session);
   assert.equal(chat.bare, true);
   const issue = await store.load(chat.issue!);
@@ -38,10 +38,10 @@ test("a started chat begins on the message, files its issue under the title and 
 test("it runs in the folder given and takes the threads from a chat that had them", async () => {
   const folder = join(home, "projects", "app");
   mkdirSync(folder, { recursive: true });
-  const before = chats.follower("jira:QA-1")!;
+  const before = chats.holderOf("jira:QA-1")!;
   const started = await desk.chats.start({ message: "go", title: "Again", folder: "~/projects/app", threads: ["jira:QA-1"] });
   assert.equal(host.started.at(-1)!.cwd, folder);
-  assert.equal(chats.follower("jira:QA-1")!.session, started.session);
+  assert.equal(chats.holderOf("jira:QA-1")!.session, started.session);
   assert.deepEqual(chats.load(before.id).threads ?? [], []);
 });
 
@@ -51,5 +51,5 @@ test("a session that will not start leaves no chat behind", async () => {
   await assert.rejects(desk.chats.start({ message: "go", title: "No", threads: ["jira:QA-3"] }));
   host.failing = false;
   assert.equal(chats.all().size, count);
-  assert.equal(chats.follower("jira:QA-3"), null);
+  assert.equal(chats.holderOf("jira:QA-3"), null);
 });
