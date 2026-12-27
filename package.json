@@ -8,14 +8,6 @@
     "type": "git",
     "url": "git+https://github.com/alexajuno/desk.git"
   },
-  "homepage": "https://github.com/alexajuno/desk",
-  "keywords": [
-    "claude",
-    "claude-code",
-    "agents",
-    "issues",
-    "workspace"
-  ],
   "scripts": {
     "build": "pnpm --filter web build",
     "dev": "pnpm --filter web dev"

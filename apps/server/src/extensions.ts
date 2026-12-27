@@ -22,7 +22,7 @@ import * as apps from "./apps.ts";
 import * as claudemcp from "./claudemcp.ts";
 import * as customeditors from "./customeditors.ts";
 import * as push from "./push.ts";
-import { EXT, REPO, TEST } from "./config.ts";
+import { REPO, TEST } from "./config.ts";
 import { sql } from "./db.ts";
 import { HttpError } from "./httperror.ts";
 import * as inboxItems from "./inboxitems.ts";
@@ -578,7 +578,7 @@ export function api(owner: string) {
 
 // `import ... from "desk"` in an extension is deskapi.ts, bound to the extension by its folder, as VS Code's loader
 // answers "vscode" with that extension's API.
-const API = pathToFileURL(fileURLToPath(new URL(`./deskapi${EXT}`, import.meta.url))).href;
+const API = pathToFileURL(fileURLToPath(new URL("./deskapi.ts", import.meta.url))).href;
 registerHooks({
   resolve(specifier, context, next) {
     const path = context.parentURL?.startsWith("file:") ? relative(DIR, fileURLToPath(context.parentURL)) : "";

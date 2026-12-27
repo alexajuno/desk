@@ -16,7 +16,7 @@ import { basename, dirname, join } from "node:path";
 import { spawn } from "node:child_process";
 import { WebSocket } from "ws";
 import { isAgyModel } from "./agy.ts";
-import { DATA_DIR, EXT, HOME, PORT, REPO } from "./config.ts";
+import { DATA_DIR, HOME, PORT, REPO } from "./config.ts";
 import { sleep, which } from "./proc.ts";
 import type { Status, Task } from "./streamed.ts";
 import { isAgy, pathOf } from "./transcript.ts";
@@ -29,12 +29,12 @@ const AGY_NAMED = new RegExp(`^desk-agyhost-${PORT}-([0-9a-f]{12})\\.sock$`);
 const socketOf = (version: string, provider: Provider = "claude") =>
   join(RUN, `desk-${provider === "agy" ? "agyhost" : "host"}-${PORT}-${version}.sock`);
 const providerOfSocket = (socket: string): Provider => (AGY_NAMED.test(basename(socket)) ? "agy" : "claude");
-const HOST = join(REPO, "apps", "server", "src", `host${EXT}`);
-const AGY_HOST = join(REPO, "apps", "server", "src", `agyhost${EXT}`);
+const HOST = join(REPO, "apps", "server", "src", "host.ts");
+const AGY_HOST = join(REPO, "apps", "server", "src", "agyhost.ts");
 // The files a host runs, whose content is its version: the same list as host.ts's VERSION, or desk takes every host for
 // an older one and starts another beside it, on the same socket, each time one says hello.
-const CODE = ["host", "streamed"].map((f) => join(dirname(HOST), f + EXT));
-const AGY_CODE = ["agyhost", "agy"].map((f) => join(dirname(AGY_HOST), f + EXT));
+const CODE = ["host", "streamed"].map((f) => join(dirname(HOST), `${f}.ts`));
+const AGY_CODE = ["agyhost", "agy"].map((f) => join(dirname(AGY_HOST), `${f}.ts`));
 const LOG = join(HOME, ".cache", "desk", `host-${PORT}.log`);
 const AGY_LOG = join(HOME, ".cache", "desk", `agyhost-${PORT}.log`);
 const UNIT = `desk-host-${PORT}`;

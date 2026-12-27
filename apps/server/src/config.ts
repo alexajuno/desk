@@ -1,7 +1,7 @@
 // Where desk keeps things. The data lives outside the code repo (DESK_DATA, default ~/.local/share/desk), so working on
 // desk's code in a worktree, or merging it, never touches the issues.
 import { homedir } from "node:os";
-import { extname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const expand = (path: string) => (path.startsWith("~") ? join(homedir(), path.slice(1)) : path);
@@ -22,7 +22,6 @@ export const AGY_PROJECTS = join(DATA_DIR, "agy", "projects");
 export const DB_FILE = resolve(expand(process.env.DESK_DB ?? join(DATA_DIR, ".db", "desk.sqlite")));
 // The code repo: apps/server/src is three levels under it.
 export const REPO = resolve(fileURLToPath(new URL("../../..", import.meta.url)));
-export const EXT = extname(fileURLToPath(import.meta.url));
 export const PORT = Number(process.env.PORT ?? 8790);
 export const LISTEN_FD = Number(process.env.LISTEN_FDS) > 0 ? 3 : null;
 for (const name of ["LISTEN_FDS", "LISTEN_PID", "LISTEN_FDNAMES"]) delete process.env[name];
