@@ -149,6 +149,8 @@ importers:
 
   extensions/tickets: {}
 
+  extensions/usher: {}
+
 packages:
 
   '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.301':
