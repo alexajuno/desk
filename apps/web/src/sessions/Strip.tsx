@@ -16,8 +16,11 @@ import { counted, kindsOf, RunningList } from "./Dock";
 import type { LiveSession } from "./live";
 import type { Teammates } from "./mates";
 import { TeammatesList } from "./Teammates";
+import { due } from "./time";
+import { waitsOf } from "./waits";
+import { WaitsList } from "./WaitsList";
 
-export type Part = "tasks" | "mates" | "running";
+export type Part = "tasks" | "mates" | "running" | "waits";
 
 interface Props {
   s: LiveSession;
@@ -29,7 +32,8 @@ interface Props {
 }
 
 export const Strip = observer(function Strip({ s, steps, live, mates, open, setOpen }: Props) {
-  const has = { tasks: steps.length > 0, mates: Boolean(mates?.list.length), running: s.tasks.length > 0 };
+  const waits = waitsOf(s.id);
+  const has = { tasks: steps.length > 0, mates: Boolean(mates?.list.length), running: s.tasks.length > 0, waits: waits.some };
   const on = open && has[open] ? open : null;
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => { if (open && !on) setOpen(null); }, [open, on]);
@@ -50,9 +54,9 @@ export const Strip = observer(function Strip({ s, steps, live, mates, open, setO
       removeEventListener("pointerdown", outside, true);
     };
   }, [on]);
-  if (!has.tasks && !has.mates && !has.running) return null;
+  const first = (["tasks", "mates", "running", "waits"] as const).find((name) => has[name]);
+  if (!first) return null;
 
-  const first = has.tasks ? "tasks" : has.mates ? "mates" : "running";
   const part = (name: Part, title: string, body: ReactNode) => (
     <StripPart on={on === name} after={name !== first} wide={name === "tasks"} title={title} aria-label={name === "tasks" ? undefined : title} aria-expanded={on === name}
       onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(on === name ? null : name)}>{body}</StripPart>
@@ -77,15 +81,28 @@ export const Strip = observer(function Strip({ s, steps, live, mates, open, setO
     <span {...stylex.props(st.kinds)}>{kindsOf(s).map((k) => <Kind key={k.kind} icon={k.icon} count={k.count} />)}</span>
   ));
 
+  const waiting = () => {
+    const { follows, wakes } = waits, next = Math.min(...wakes.map((w) => w.next));
+    const said = [follows.length && `follows ${follows.length}`, wakes.length && `wakes ${due(next)}`].filter(Boolean).join(", ");
+    return part("waits", `This chat ${said}`, (
+      <span {...stylex.props(st.kinds)}>
+        {follows.length > 0 && <Kind icon={small(GLYPH.bell)} count={follows.length} />}
+        {wakes.length > 0 && <Kind icon={small(GLYPH.clock)} count={wakes.length} />}
+      </span>
+    ));
+  };
+
   return (
     <div {...stylex.props(st.strip)} ref={root}>
       {has.tasks && tasks()}
       {has.mates && teammates()}
       {has.running && running()}
+      {has.waits && waiting()}
       {on && (
         <div {...sx("strip-pop", st.pop, on === "tasks" && st.popTasks)}>
           {on === "tasks" ? <TaskList steps={steps} live={live} />
             : on === "mates" ? <TeammatesList mates={mates!} />
+            : on === "waits" ? <WaitsList waits={waits} />
             : <RunningList s={s} picked={() => setOpen(null)} />}
         </div>
       )}

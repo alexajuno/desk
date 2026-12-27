@@ -19,5 +19,13 @@ export function sent(ms: number): string {
   return `${new Date(ms).getDate()} ${month(ms)} ${clock(ms)}`;
 }
 
+// When something is to come, its day left out today: 15:00, Mon 09:00, 1 Jan 08:15.
+export function due(ms: number): string {
+  const midnight = new Date().setHours(0, 0, 0, 0);
+  if (ms < midnight + 86400_000) return clock(ms);
+  if (ms < midnight + 7 * 86400_000) return `${weekday(ms)} ${clock(ms)}`;
+  return `${new Date(ms).getDate()} ${month(ms)} ${clock(ms)}`;
+}
+
 // A moment whole, for a tooltip: Sunday, November 1, 2026, 15:55.
 export const whole = (ms: number) => `${day(ms)}, ${clock(ms)}`;
