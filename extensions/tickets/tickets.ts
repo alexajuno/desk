@@ -6,9 +6,8 @@ export type Desk = {
   setting(name: "search" | "message"): string;
   site(): string;
   test(): boolean;
-  search(jql: string, changed: string[]): Promise<Ticket[]>;
-  followed(): Promise<string[]>;
-  catchUp(threads: string[]): Promise<unknown>;
+  search(jql: string): Promise<Ticket[]>;
+  holds(thread: string): boolean;
   start(start: { message: string; title: string; threads: string[] }): Promise<unknown>;
   state: { get<T>(key: string, fallback?: T): T | undefined; update(key: string, value: unknown): Promise<void> };
   warn(warning: Warning | null): void;
@@ -34,9 +33,8 @@ export class Tickets {
   #startFailed = false;
   #stopped = false;
   #again = false;
-  #changed = new Set<string>();
   #timer: NodeJS.Timeout | undefined;
-  #looking: Promise<number | null> | null = null;
+  #looking: Promise<number> | null = null;
 
   constructor(desk: Desk) {
     this.#desk = desk;
@@ -48,15 +46,8 @@ export class Tickets {
 
   renewed() {
     this.#failures = 0;
-    this.#soon();
-  }
-
-  told(keys: string[]) {
-    for (const key of keys) {
-      this.#changed.delete(key);
-      this.#changed.add(key);
-    }
-    this.#soon();
+    if (this.#looking) this.#again = true;
+    else this.#wait(0);
   }
 
   async stop() {
@@ -67,39 +58,30 @@ export class Tickets {
 
   async forget() {
     await this.#desk.state.update("seen", null);
-    await this.#desk.state.update("told", false);
   }
 
-  look(): Promise<number | null> {
+  look(): Promise<number> {
     this.#looking ??= this.#look().catch((error) => this.#failed(error)).finally(() => (this.#looking = null));
     return this.#looking;
   }
 
-  #soon() {
-    if (this.#looking) this.#again = true;
-    else this.#wait(0);
-  }
-
-  #wait(ms: number | null) {
+  #wait(ms: number) {
     clearTimeout(this.#timer);
-    if (this.#stopped || ms === null) return;
+    if (this.#stopped) return;
     this.#timer = setTimeout(() => void this.look().then((next) => {
       this.#wait(this.#again ? 0 : next);
       this.#again = false;
     }), ms);
   }
 
-  async #look(): Promise<number | null> {
+  async #look(): Promise<number> {
     const desk = this.#desk;
     if (desk.test() && !local(desk.site())) return EVERY;
-    if (this.#changed.size && !desk.state.get("told")) await desk.state.update("told", true);
     const search = desk.setting("search").trim() || SEARCH;
-    await this.#take(search, await desk.search(search, [...this.#changed]));
-    const followed = await desk.followed();
-    if (followed.length) await desk.catchUp(followed);
+    await this.#take(search, await desk.search(search));
     this.#failures = 0;
     desk.warn(null);
-    return desk.state.get("told") && !this.#startFailed ? null : EVERY;
+    return EVERY;
   }
 
   async #take(search: string, found: Ticket[]) {
@@ -110,12 +92,11 @@ export class Tickets {
       return;
     }
     const seen = new Set(kept.keys.filter((k) => keys.includes(k)));
-    const followed = new Set(await desk.followed());
     let failed = false;
     for (const ticket of found) {
       if (this.#stopped) break;
       if (seen.has(ticket.key)) continue;
-      if (!followed.has(thread(ticket.key))) {
+      if (!desk.holds(thread(ticket.key))) {
         try {
           await desk.start({ message: fill(desk.setting("message").trim() || MESSAGE, ticket), title: `${ticket.key} ${ticket.title}`, threads: [thread(ticket.key)] });
         } catch (error) {

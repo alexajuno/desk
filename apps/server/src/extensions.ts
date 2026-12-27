@@ -546,8 +546,6 @@ export function api(owner: string) {
     },
     jira: {
       search: jira.search,
-      catchUp: jira.catchUp,
-      onDidReceiveEvents: (listener: (keys: string[]) => unknown) => new Disposable(jira.onEvents(listener)),
     },
     threads: {
       registerThreadProvider: (source: Notice["source"], provider: threadkinds.ThreadProvider) => new Disposable(threadkinds.register(source, provider)),
@@ -558,6 +556,7 @@ export function api(owner: string) {
     chats: {
       keepOneChat: (agent: string) => new Disposable(lasting.keep(agent)),
       start: startChat,
+      holds: (thread: string) => chatstore.follower(thread) !== null,
     },
     commands: {
       registerCommand(id: string, run: (...args: unknown[]) => unknown) {
