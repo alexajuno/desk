@@ -5,7 +5,7 @@ import { observer } from "mobx-react-lite";
 import { cloneElement, isValidElement, type ReactNode } from "react";
 import { ui } from "../store/ui";
 import { join } from "./sx";
-import { color } from "./tokens.stylex";
+import { color } from "luic/tokens.stylex";
 
 export { closedByPress, closeMenu, MenuCap, MenuEmpty, MenuFoot, MenuFootButton, MenuHeading, MenuItems, MenuList, MenuName, menuOpen, MenuRow, MenuTick, toggled, type MenuItem } from "luic";
 

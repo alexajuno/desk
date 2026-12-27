@@ -9,7 +9,7 @@ const COLOUR = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|lch|oklch|lab|oklab|hwb|color)
 // In code, a hex counts only as a whole string ("#2684ff"), so "QA on #570" is no colour.
 const CODE_COLOUR = /["'`]#[0-9a-f]{3,8}["'`]|\b(?:rgba?|hsla?|lch|oklch|lab|oklab|hwb)\(/gi;
 const TOKENS = "ui/tokens.stylex.ts";
-const ROOT = /^:root(?:\[[^\]]*\]|:not\(\[[^\]]*\]\))*$/; // :root, :root[data-palette=paper][data-theme=light]...
+const ROOT = /^:root(?:\[[^\]]*\]|:not\(\[[^\]]*\]\))*$/; // :root, :root[data-theme=light]...
 
 function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -73,12 +73,10 @@ for (const file of files(src)) {
 for (const f of found) console.log(f);
 console.log(found.length ? `${found.length} colours outside desk's tokens: use a role (.claude/rules/ui.md)` : "every colour is a token");
 
-const SETTLED = "styles/desk.css";
+// desk's tokens sit beside luic's, so a name declared in both has two defaults, and so has a luic token a stylesheet sets
+// under a plain :root, which ties with luic's own: an override goes under :root[data-theme].
 const declared = (path: string) => new Map(
   [...readFileSync(path, "utf8").matchAll(/^\s*"(--[\w-]+)":\s*("(?:[^"\\]|\\.)*"|[^,\n]+),/gm)].map((m) => [m[1], m[2].replace(/^"|"$/g, "")]));
-const settled = new Map(
-  [...readFileSync(join(src, SETTLED), "utf8").matchAll(/^:root\[data-palette\]\s*\{([^}]*)\}/gm)]
-    .flatMap((block) => [...block[1].matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()] as const)));
 const desks = declared(join(src, TOKENS));
 const tied = new Map(files(src).filter((file) => file.endsWith(".css"))
   .flatMap((file) => [...readFileSync(file, "utf8").matchAll(/:root\s*\{([^}]*)\}/g)]
@@ -86,16 +84,11 @@ const tied = new Map(files(src).filter((file) => file.endsWith(".css"))
 const drifted: string[] = [];
 for (const [token, theirs] of declared(new URL(import.meta.resolve("luic/tokens.stylex")).pathname)) {
   const loose = tied.get(token);
-  if (loose !== undefined && !loose.endsWith(` says ${theirs}`)) {
-    drifted.push(`${token}: ${loose} under a plain :root, which ties with luic's ${theirs}: put it under :root[data-palette]`);
-  }
-  const ours = desks.get(token);
-  if (ours !== undefined && ours !== theirs && settled.get(token) !== ours) {
-    drifted.push(`${token}: ${TOKENS} says ${ours} and luic says ${theirs}: settle it in ${SETTLED} under :root[data-palette] with desk's value`);
-  }
+  if (loose !== undefined && !loose.endsWith(` says ${theirs}`)) drifted.push(`${token}: ${loose} under a plain :root, which ties with luic's ${theirs}: put it under :root[data-theme]`);
+  if (desks.has(token)) drifted.push(`${token}: ${TOKENS} declares a name luic has: read luic's, or set desk's value under :root[data-theme]`);
 }
 for (const d of drifted) console.log(d);
-console.log(drifted.length ? `${drifted.length} tokens with two defaults` : "desk's tokens win over luic's");
+console.log(drifted.length ? `${drifted.length} tokens with two defaults` : "no token of luic's has a second default");
 
 const kinds = Object.keys(SAYS) as Kind[];
 const save = () => writeFileSync(COUNTS, JSON.stringify(counts, Object.keys(counts).sort().concat(kinds), 2) + "\n");

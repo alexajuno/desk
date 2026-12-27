@@ -1,11 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   AgentMark, AskOption, AskOther, BarButton, BareButton, BarPill, Button, CardRow, ChatPill, Checkbox, CheckChip, composerArea, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, CountPill, FileButton, FilterChip, FilterField, FloatPill, FoldButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, LineButton, linkBar, LinkBarButton, LinkField, Mention, PanelSearch, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, PropButton, PropText, QuietButton, RailMark, ReplyField, RingButton, RoundButton, RunRow, Segment, SelectButton, SettingCard, SettingInput, SettingPick, SettingRow, Shimmer, ShowLinesButton, StatusItem, StatusName, StatusText, StatusWord, StepBusy, StepLine, StepName, StepState, StepWhat, StripPart, Switch, SwitchLabel, Thumb, ToggleButton, toolbar, ToolbarButton, TreeRow, ViewButton, ViewDot, WorkRing,
 } from "luic";
 import { PRIORITIES, STATES } from "../lib/desk";
-import { look } from "../settings/choices";
 import { CodeBlock } from "../ui/CodeBlock";
 import { FieldChip, LabelChip, LabelDot, Pill, type Hue } from "../ui/Chip";
 import { FoldToggle, foldHead } from "../ui/FoldToggle";
@@ -22,7 +21,8 @@ import { Toast } from "luic";
 import { groupTip, tipSample } from "../ui/tooltip";
 import { RefChip, RefIcon } from "../sessions/refs";
 import { CHATS_ICON, RailIcon, small, CHEVRON, EXTENSIONS_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring, StateIcon, TICK, TRIANGLE, deskMark, githubMark, jiraMark, prGlyph, slackMark } from "../ui/icons";
-import { color, motion, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
+import { color, motion, part, radius, shadow, size, space, type } from "luic/tokens.stylex";
+import { deskColor, deskPart } from "../ui/tokens.stylex";
 import { Comment, CommentEdit, CommentSettled, CommentTools, CommentWhen, CommentWho, commentText, MoreButton, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
 
 const MENU: MenuItem[] = [
@@ -44,8 +44,14 @@ const COMMANDS: MenuItem[] = [
 const names = (group: object) => Object.keys(group).filter((k) => k.startsWith("--"));
 const valueOf = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
+const themeChanged = (changed: () => void) => {
+  const seen = new MutationObserver(changed);
+  seen.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  return () => seen.disconnect();
+};
+
 export const DesignPage = observer(function DesignPage() {
-  const theme = `${look.palette} ${look.theme}`;
+  const theme = useSyncExternalStore(themeChanged, () => document.documentElement.dataset.theme);
   return (
     <>
       <Bar crumb={<BarTitle>Design</BarTitle>} tools={<span {...stylex.props(s.meta)}>{theme}</span>} />
@@ -53,7 +59,7 @@ export const DesignPage = observer(function DesignPage() {
         <div {...stylex.props(s.page)} key={theme}>
           <Section title="Colours">
             <div {...stylex.props(s.grid)}>
-              {names(color).map((n) => (
+              {[...names(color), ...names(deskColor)].map((n) => (
                 <Token key={n} name={n}><span {...stylex.props(s.swatch, dyn.fill(`var(${n})`))} /></Token>
               ))}
             </div>
@@ -92,7 +98,7 @@ export const DesignPage = observer(function DesignPage() {
             {names(motion).map((n) => <Token key={n} name={n} />)}
           </Section>
           <Section title="Parts">
-            {names(part).map((n) => <Token key={n} name={n} />)}
+            {[...names(part), ...names(deskPart)].map((n) => <Token key={n} name={n} />)}
           </Section>
           <Section title="Icons">
             <div {...stylex.props(s.grid)}>

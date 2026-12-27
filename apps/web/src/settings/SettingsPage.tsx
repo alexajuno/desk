@@ -13,14 +13,14 @@ import { reason } from "../api/http";
 import { deskPath } from "../app/nav";
 import * as push from "../lib/push";
 import { Bar, BarTitle, Scroll } from "../ui/Page";
-import { look, PALETTES, patchSettings, setPalette, setTheme, THEMES } from "./choices";
+import { look, patchSettings, setTheme, THEMES } from "./choices";
 import { useEditorKeys } from "../issues/IssueView";
 import { reloadPages, ui } from "../store/ui";
 import { EXTENSIONS_ICON, GLYPH } from "../ui/icons";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "luic";
 import { NavItem, NavLabel, NavTitle, Side } from "../ui/Side";
-import { color, motion, part, radius, size, space, type } from "../ui/tokens.stylex";
+import { color, motion, radius, size, space, type } from "luic/tokens.stylex";
 
 interface Settings {
   sub_issue_auto_close: boolean;
@@ -48,7 +48,6 @@ export const TITLES: Record<string, string> = Object.fromEntries(PAGES.flatMap((
 // finds them by it (search/settings.ts).
 export const SETTINGS = [
   { page: "preferences", section: "Interface and theme", id: "theme", title: "Interface theme", about: "Follow the system, or keep desk light or dark" },
-  { page: "preferences", section: "Interface and theme", id: "palette", title: "Palette", about: "Linear's colours, or your own Paper and oneui, JetBrains' Islands, or Noel's Christmas" },
   { page: "preferences", section: "Agents and search", id: "group_by_status", title: "Group the list by status",
     about: "The Ctrl K box puts what is in review first, then in progress, to do, backlog, waiting and done. Off, it is one list, the last updated first" },
   { page: "preferences", section: "Agents and search", id: "vim_keys", title: "Vim keys in the Ctrl K box",
@@ -222,7 +221,7 @@ function Sessions() {
 }
 
 const Preferences = observer(function Preferences() {
-  const { theme, palette } = look;
+  const { theme } = look;
   return (
     <Section title="Interface and theme">
       <Row id="theme">
@@ -232,15 +231,6 @@ const Preferences = observer(function Preferences() {
             icon: GLYPH[value as keyof typeof GLYPH], label, current: value === theme, run: () => setTheme(value) })) });
         }}>
           {THEMES.find(([value]) => value === theme)?.[1]}
-        </SettingPick>
-      </Row>
-      <Row id="palette">
-        <SettingPick id="palette" menu onClick={(e) => {
-          if (toggled(e.currentTarget)) return;
-          openMenu({ anchor: e.currentTarget, items: () => PALETTES.map(([value, label]) => ({
-            label, current: value === palette, run: () => setPalette(value) })) });
-        }}>
-          {PALETTES.find(([value]) => value === palette)?.[1]}
         </SettingPick>
       </Row>
     </Section>
@@ -345,10 +335,10 @@ const p = stylex.create({
     marginBlock: 0,
     marginInline: space["--space-16"],
     fontFamily: type["--font-title"],
-    fontSize: part["--settings-title-size"],
-    fontWeight: part["--settings-title-weight"],
+    fontSize: type["--font-size-2xl"],
+    fontWeight: type["--weight-medium"],
     lineHeight: "32px",
-    letterSpacing: part["--settings-title-spacing"],
+    letterSpacing: "-0.16px",
     color: color["--text-1"],
   },
   about: { marginBlock: 0, marginInline: space["--space-16"], fontSize: type["--font-size-sm"], lineHeight: "22px", color: color["--text-3"] },

@@ -20,7 +20,7 @@ import { GLYPH, PrioIcon, StateIcon } from "../ui/icons";
 import { openMenu } from "../ui/menu";
 import { sx } from "../ui/sx";
 import { Comment, CommentEdit, CommentSettled, CommentTools, CommentWhen, CommentWho, commentText, Face, MoreButton, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
-import { color, space, type } from "../ui/tokens.stylex";
+import { color, space, type } from "luic/tokens.stylex";
 import { hue } from "./labels";
 
 const MENTION = /(@claude\b)/i;

@@ -6,9 +6,9 @@ import { countOf } from "../agents/listing";
 import { STATUS_NAMES } from "../lib/desk";
 import { openSearch } from "../search/SearchBox";
 import { GLYPH, StateIcon } from "./icons";
-import { media } from "./media.stylex";
+import { media } from "luic/media.stylex";
 import { join } from "./sx";
-import { color, space, type } from "./tokens.stylex";
+import { color, space, type } from "luic/tokens.stylex";
 
 export { BarCrumb, BarMore, BarSep, Page } from "luic";
 

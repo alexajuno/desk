@@ -17,7 +17,8 @@ import { CHEVRON, GLYPH, prGlyph } from "../ui/icons";
 import { openMenu, toggled, type MenuItem } from "../ui/menu";
 import { cls, join, sx } from "../ui/sx";
 import { toast } from "luic";
-import { color, motion, part, radius, shadow, space, type } from "../ui/tokens.stylex";
+import { color, motion, part, radius, shadow, space, type } from "luic/tokens.stylex";
+import { deskColor } from "../ui/tokens.stylex";
 import { line as lineMarker } from "./diff.stylex";
 import { openSession } from "./Dock";
 import { ago } from "../lib/when";
@@ -714,7 +715,7 @@ const CommentBox = observer(function CommentBox({ at, lines }: { at: FileAt; lin
   );
 });
 
-const FILL = { background: "var(--panel-fill)" };
+const FILL = { background: "var(--bg-panel)" };
 
 const tinted = (node: ReactElement<{ className?: string }>, ...styles: (stylex.StyleXStyles | false)[]) =>
   cloneElement(node, { className: join(node.props.className, cls(...styles)) });
@@ -761,7 +762,7 @@ export const diff = stylex.create({
   code: { paddingRight: space["--space-12"], whiteSpace: "pre-wrap", overflowWrap: "anywhere", color: color["--text-2"] },
   add: { backgroundColor: color["--diff-add-bg"] },
   del: { backgroundColor: color["--diff-del-bg"] },
-  picked: { backgroundImage: `linear-gradient(${color["--diff-pick-bg"]}, ${color["--diff-pick-bg"]})` },
+  picked: { backgroundImage: `linear-gradient(${deskColor["--diff-pick-bg"]}, ${deskColor["--diff-pick-bg"]})` },
 });
 
 const s = stylex.create({

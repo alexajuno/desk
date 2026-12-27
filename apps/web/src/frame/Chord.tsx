@@ -3,9 +3,9 @@ import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { appActions } from "../search/actions";
-import { media } from "../ui/media.stylex";
+import { media } from "luic/media.stylex";
 import { MenuBox, MenuCap, MenuHeading, MenuList, MenuName, MenuRow } from "../ui/menu";
-import { color, part, size } from "../ui/tokens.stylex";
+import { color, part, size } from "luic/tokens.stylex";
 
 export interface Step { key: string; label: string; icon: ReactNode; run: () => unknown }
 type First = "G" | "O";

@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { QuietButton } from "luic";
 import { sx } from "./sx";
-import { color, radius, space, type } from "./tokens.stylex";
+import { color, radius, space, type } from "luic/tokens.stylex";
 
 export function FromCard({ hook, icon, name, kind, action, children }: { hook?: string; icon: ReactNode; name: string; kind: string; action?: ReactNode; children?: ReactNode }) {
   return (

@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useState } from "react";
 import { openMenu } from "../ui/menu";
-import { color, space, type } from "../ui/tokens.stylex";
+import { color, space, type } from "luic/tokens.stylex";
 import type { LiveSession } from "./live";
 import { scale, tokens } from "./models";
 

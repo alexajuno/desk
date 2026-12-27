@@ -11,7 +11,7 @@ import { GLYPH, Ring } from "../ui/icons";
 import { Bar, BarTitle, Page, Scroll } from "../ui/Page";
 import { Row, RowDate, RowTitle, Spacer } from "../ui/Row";
 import { sx } from "../ui/sx";
-import { color, space, type } from "../ui/tokens.stylex";
+import { color, space, type } from "luic/tokens.stylex";
 
 interface AgentData {
   name: string;

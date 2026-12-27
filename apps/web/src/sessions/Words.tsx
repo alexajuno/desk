@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useMemo, useRef } from "react";
 import { markdown } from "../lib/markdown";
 import { join, sx } from "../ui/sx";
-import { color } from "../ui/tokens.stylex";
+import { color } from "luic/tokens.stylex";
 import { inMessage } from "./inMessage";
 import { useEvenPace, useFadeIn } from "./pace";
 

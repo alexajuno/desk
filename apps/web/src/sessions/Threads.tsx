@@ -16,7 +16,7 @@ import { live } from "./live";
 import { Answerer, answeringOf, type Answering } from "./answering";
 import { Words } from "./Words";
 import { Comment, CommentSettled, CommentWhen, CommentWho, commentText, ThreadCard, ThreadFoot as ThreadFootUi } from "../ui/Thread";
-import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
+import { color, radius, shadow, space, type } from "luic/tokens.stylex";
 
 // A message from the server for the session, sent into the chat as the user's: false when it could not go.
 export async function toSession(session: string, message: string | null | undefined): Promise<boolean> {

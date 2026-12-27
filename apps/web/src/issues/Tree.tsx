@@ -8,9 +8,9 @@ import type { ReactNode } from "react";
 import { CLOSED, type IssueRow, type TreeRow } from "../lib/desk";
 import { LabelChip, Pill } from "../ui/Chip";
 import { PrioIcon, StateIcon } from "../ui/icons";
-import { media } from "../ui/media.stylex";
+import { media } from "luic/media.stylex";
 import { Row as ListRow, RowDate, RowIcon, RowTitle, Spacer, TreeList } from "../ui/Row";
-import { color, space, type } from "../ui/tokens.stylex";
+import { color, space, type } from "luic/tokens.stylex";
 import { toggled } from "../ui/menu";
 import { ui } from "../store/ui";
 import { painted } from "./painted";
@@ -99,10 +99,10 @@ const s = stylex.create({
   rowLabels: { display: { default: "inline-flex", [media.phone]: "none" }, gap: space["--space-6"], flex: "none" },
   waitingOn: {
     flex: "0 1 auto", minWidth: 0, maxWidth: "40%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-    fontSize: type["--font-size-xs"], color: color["--row-waiting"],
+    fontSize: type["--font-size-xs"], color: color["--text-3"],
   },
   waitingFor: {
-    flex: "none", marginLeft: -4, fontSize: type["--font-size-xs"], color: color["--row-waiting"],
+    flex: "none", marginLeft: -4, fontSize: type["--font-size-xs"], color: color["--text-3"],
     "::before": { content: "\"· \"" },
   },
   dim: { opacity: 0.5 },

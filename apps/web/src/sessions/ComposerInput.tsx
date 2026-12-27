@@ -17,7 +17,8 @@ import { Code, pasteInCode } from "../editor/code";
 import { fence, fenced } from "../lib/fences";
 import { codeBoxClass } from "../ui/CodeBlock";
 import { cls } from "../ui/sx";
-import { color, type } from "../ui/tokens.stylex";
+import { color, type } from "luic/tokens.stylex";
+import { deskColor } from "../ui/tokens.stylex";
 import { RefChip, refsIn } from "./refs";
 
 const kit = StarterKit.configure({
@@ -407,6 +408,6 @@ const ci = stylex.create({
     fontVariantLigatures: "normal",
     color: color["--text-1"],
   },
-  skill: { color: color["--skill-text"] },
+  skill: { color: deskColor["--skill-text"] },
   slash: { opacity: 0.5 },
 });

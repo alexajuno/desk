@@ -3,11 +3,11 @@ import { observer } from "mobx-react-lite";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { typing } from "../lib/keys";
 import { ON_LAPTOP } from "../lib/markdown";
-import { media } from "../ui/media.stylex";
+import { media } from "luic/media.stylex";
 import { GLYPH } from "../ui/icons";
 import { MenuFootButton } from "../ui/menu";
 import { IconButton, TextField } from "luic";
-import { color, motion, part, shadow, size, space, type } from "../ui/tokens.stylex";
+import { color, motion, part, shadow, size, space, type } from "luic/tokens.stylex";
 import { elapsed, useTick } from "./Dock";
 import type { Ask, LiveSession } from "./live";
 

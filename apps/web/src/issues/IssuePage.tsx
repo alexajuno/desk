@@ -15,7 +15,7 @@ import { painted } from "./painted";
 import { IssueId, IssueView, type IssuePageData } from "./IssueView";
 import { actionsMenu } from "./menus";
 import { useLive } from "./useLive";
-import { color, space } from "../ui/tokens.stylex";
+import { color, space } from "luic/tokens.stylex";
 
 export const IssuePage = observer(function IssuePage() {
   const { slug = "" } = useParams();

@@ -13,7 +13,7 @@ import { fold } from "../lib/desk";
 import { vimKeys } from "../lib/keys";
 import { ui } from "../store/ui";
 import { sx } from "../ui/sx";
-import { color, shadow, space, type } from "../ui/tokens.stylex";
+import { color, shadow, space, type } from "luic/tokens.stylex";
 
 const LIST_KEYS: [string, string][] = [["Down or up the list", "↓ or ↑"], ["Actions on the row", "→ or Right-click"]];
 const VIM_KEYS: [string, string][] = [["Down or up the list", "J K or ↓ ↑"], ["Half the list down or up", "D or U"], ["The first row, or the last", "G then G or Shift G"], ["Type in the box", "I"], ["Type a new search", "/"], ["Back to the list, then close", "Esc"], ["Actions on the row, and back", "L H or → ←"]];

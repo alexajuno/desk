@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { IconButton } from "luic";
 import { GLYPH } from "../ui/icons";
-import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
+import { color, radius, shadow, space, type } from "luic/tokens.stylex";
 import { voice } from "./voice";
 import "./voiceRun";
 

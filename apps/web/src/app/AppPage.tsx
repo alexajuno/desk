@@ -6,7 +6,7 @@ import { Button, useStore } from "luic";
 import { BarApps } from "../frame/Apps";
 import { appOf, apps } from "../store/apps";
 import { Bar, BarTitle, Scroll } from "../ui/Page";
-import { color, space, type } from "../ui/tokens.stylex";
+import { color, space, type } from "luic/tokens.stylex";
 import { appAt } from "./define";
 import { load } from "./modules";
 

@@ -39,9 +39,8 @@
 /* Measured on claude.ai, 18 Oct, dark, at 2x: the composer's band is position: sticky at bottom: 0, the page's colour
    behind the box, and a 48px gradient from the page's colour to none above it. */
 :root { --foot-fade: 48px; }
-/* the fade is the panel's fill under a mask, so it fades to the panel on a glass panel too; a mask reads only alpha */
 .dock-foot::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--foot-fade); pointer-events: none;
-                     background: var(--panel-fill); mask-image: linear-gradient(to top, var(--bg-panel), transparent); }
+                     background: var(--bg-panel); mask-image: linear-gradient(to top, var(--bg-panel), transparent); }
 .convo > * { animation: dock-rise 0.18s ease both; }
 /* The rows react-virtuoso draws near the view (Dock.tsx, Conversation), each in a box of its own that the list measures:
    the conversation's gap goes on top of each row but the first, and each box holds its rows' margins. */

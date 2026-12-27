@@ -1,21 +1,17 @@
-// desk's icons (templates/macros.html and desk.js's GLYPH): Linear's shapes, coloured by desk.css's variables so they
+// desk's icons (templates/macros.html and desk.js's GLYPH): Linear's shapes, coloured by desk's tokens so they
 // follow the theme. Each renders the same SVG the old pages drew.
 import * as stylex from "@stylexjs/stylex";
 import { cloneElement, type ReactElement, type ReactNode } from "react";
-import { observer } from "mobx-react-lite";
-import { extras } from "../frame/theme";
 import type { Priority, State, Status } from "../lib/desk";
-import { NOEL_RAIL, NoelStateIcon } from "./noelIcons";
 import { cls } from "./sx";
 
 const FILL: Record<string, number> = { backlog: 0, todo: 0, running: 0.5, review: 0.75, landing: 0.9 };
 
-export const StateIcon = observer(function StateIcon({ state, size = 14, xstyle }: { state: Status | "todo"; size?: number; xstyle?: stylex.StyleXStyles }) {
+export function StateIcon({ state, size = 14, xstyle }: { state: Status | "todo"; size?: number; xstyle?: stylex.StyleXStyles }) {
   const className = xstyle ? cls(xstyle) : undefined;
-  if (extras.icons === "noel") return <NoelStateIcon state={state === "review" ? "landing" : state === "todo" ? "backlog" : state} size={size} className={className} />;
   const svg = stateSvg(state, size);
   return className ? cloneElement(svg, { className }) : svg;
-});
+}
 
 function stateSvg(state: Status | "todo", size: number): ReactElement<{ className?: string }> {
   if (state === "done")
@@ -53,7 +49,6 @@ export function PrioIcon({ level }: { level: Priority }) {
     return (
       <svg width="16" height="16" viewBox="0 0 16 16" style={{ fill: "var(--urgent)" }}>
         <path d="M3 1C1.91 1 1 1.91 1 3v10c0 1.09.91 2 2 2h10c1.09 0 2-.91 2-2V3c0-1.09-.91-2-2-2H3zm4 3h2l-.25 5H7.25L7 4zm2 7a1 1 0 1 1-2 0 1 1 0 0 1 2 0z" />
-        <path d="M7 4h2l-.25 5H7.25L7 4zm2 7a1 1 0 1 1-2 0 1 1 0 0 1 2 0z" style={{ fill: "var(--icon-cutout)" }} />
       </svg>
     );
   if (level === "none")
@@ -247,10 +242,10 @@ const DESK_EXTENSIONS = (
 );
 const DESK_CHATS = <svg viewBox="0 0 16 16" fill="currentColor"><path d="M4.07132 3.8283C4.04394 3.81721 4.01406 3.81379 3.98488 3.8184C3.95566 3.82301 3.92826 3.83551 3.90561 3.85453C3.88297 3.87356 3.86594 3.8984 3.85636 3.92639C3.84678 3.95437 3.84501 3.98443 3.85124 4.01335L5.80802 13.1405C5.81898 13.1915 5.83884 13.2155 5.85542 13.2298C5.87605 13.2476 5.9078 13.2631 5.94754 13.268C5.98728 13.2729 6.0217 13.2654 6.04578 13.2532C6.06507 13.2434 6.08993 13.2252 6.11273 13.1784L7.83779 9.64746C8.05513 9.20258 8.45077 8.87059 8.92663 8.73378L12.7035 7.64791C12.7535 7.63353 12.776 7.61215 12.789 7.59475C12.8052 7.57307 12.8186 7.54044 12.8207 7.50049C12.8228 7.46054 12.813 7.42669 12.7992 7.40342C12.788 7.38476 12.7681 7.36116 12.7199 7.34158L4.07132 3.8283C4.07129 3.82829 4.07135 3.82832 4.07132 3.8283ZM3.75083 2.33677C4.04945 2.2896 4.35527 2.32474 4.63541 2.43841L13.2843 5.95183C13.2843 5.95184 13.2843 5.95183 13.2843 5.95183C14.747 6.54596 14.6351 8.65343 13.1179 9.08953L9.34109 10.1754C9.27311 10.1949 9.21659 10.2424 9.18554 10.3059L7.46077 13.8363C7.46072 13.8364 7.46082 13.8362 7.46077 13.8363C6.76755 15.2562 4.67275 14.9979 4.34147 13.4555L2.38492 4.3294C2.38489 4.32925 2.38495 4.32956 2.38492 4.3294C2.32134 4.03401 2.33935 3.72642 2.43722 3.44054C2.53514 3.15452 2.70919 2.90061 2.94065 2.70612C3.17211 2.51164 3.45221 2.38394 3.75083 2.33677Z" /></svg>;
 
-export const RailIcon = observer(function RailIcon({ which, className }: { which: keyof typeof NOEL_RAIL; className?: string }) {
-  const icon = (extras.icons === "noel" ? NOEL_RAIL : DESK_RAIL)[which] as ReactElement<{ className?: string }>;
+export function RailIcon({ which, className }: { which: keyof typeof DESK_RAIL; className?: string }) {
+  const icon: ReactElement<{ className?: string }> = DESK_RAIL[which];
   return className ? cloneElement(icon, { className }) : icon;
-});
+}
 const DESK_RAIL = { inbox: DESK_INBOX, issues: DESK_ISSUES, chats: DESK_CHATS, extensions: DESK_EXTENSIONS };
 export const INBOX_ICON = <RailIcon which="inbox" />;
 export const ISSUES_ICON = <RailIcon which="issues" />;

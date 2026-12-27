@@ -11,7 +11,7 @@ import { ui } from "../store/ui";
 import { fieldIcon, GLYPH } from "../ui/icons";
 import { openMenu, toggled, type MenuItem, type MenuOptions } from "../ui/menu";
 import { sx } from "../ui/sx";
-import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
+import { color, radius, shadow, space, type } from "luic/tokens.stylex";
 
 type Where = Pick<MenuOptions, "anchor" | "x" | "y" | "onClose">;
 

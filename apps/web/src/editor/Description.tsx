@@ -10,7 +10,7 @@ import { BubbleMenu } from "@tiptap/react/menus";
 import { useEffect, useRef, type ReactNode } from "react";
 import { linkBar as linkBarBox, LinkBarButton, LinkField, toolbar, ToolbarButton } from "luic";
 import { ui } from "../store/ui";
-import { type } from "../ui/tokens.stylex";
+import { type } from "luic/tokens.stylex";
 import { Commands, linkMenu } from "./commands";
 import { extensions, parse, toMarkdown, type Parsed } from "./content";
 import { Folds } from "./folds";

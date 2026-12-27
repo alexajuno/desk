@@ -13,7 +13,7 @@ import { useState } from "react";
 import { Button, FoldButton } from "luic";
 import { Folded, FromCard } from "../ui/FromCard";
 import { githubMark, jiraMark, slackMark } from "../ui/icons";
-import { color, space, type } from "../ui/tokens.stylex";
+import { color, space, type } from "luic/tokens.stylex";
 import type { Came } from "./live";
 import { sent, whole } from "./time";
 

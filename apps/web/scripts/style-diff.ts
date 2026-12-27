@@ -7,13 +7,13 @@ import { SCENES, type Scene, type Step } from "./style-diff-scenes.ts";
 const HELP = `Draws desk's screens with two builds of the web app on one desk's data, and lists every element whose computed style differs.
 
   node scripts/style-diff.ts --server http://127.0.0.1:8799 --base ~/.cache/desk/stylex-base [--head dist]
-      [--scenes inbox,issues] [--themes linear:dark,paper:light] [--widths desk,phone] [--out file] [--shots dir]
+      [--scenes inbox,issues] [--themes dark,light] [--widths desk,phone] [--out file] [--shots dir]
 
 --server  a running desk: its API and data serve both builds
 --base    the build to compare against, a dist folder
 --head    the build under test, apps/web/dist by default
 --scenes  names from scripts/style-diff-scenes.ts, all by default; a name ending in * matches its prefix
---themes  palette:mode pairs, every palette in dark and light by default
+--themes  dark, light, or both by default
 --widths  desk (1436x862), phone (390x844), both by default
 --out     also write the report to this file
 --shots   save a screenshot of each side where they differ
@@ -37,8 +37,7 @@ const server = args.server.replace(/\/$/, "");
 const builds = { base: home(args.base), head: home(args.head ?? new URL("../dist", import.meta.url).pathname) };
 for (const dir of Object.values(builds)) if (!existsSync(join(dir, "index.html"))) throw new Error(`${dir} holds no index.html: build it first`);
 
-const PALETTES = ["linear", "paper", "oneui", "jetbrains", "noel"];
-const themes = (args.themes?.split(",") ?? PALETTES.flatMap((p) => [`${p}:dark`, `${p}:light`])).map((t) => t.split(":") as [string, string]);
+const themes = args.themes?.split(",") ?? ["dark", "light"];
 const WIDTHS = {
   desk: { viewport: { width: 1436, height: 862 } },
   phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 },
@@ -117,11 +116,11 @@ const TYPES: Record<string, string> = {
   ".ttf": "font/ttf", ".woff2": "font/woff2", ".json": "application/json", ".webmanifest": "application/manifest+json",
 };
 
-async function open(browser: Browser, width: keyof typeof WIDTHS, dist: string, palette: string, mode: string): Promise<{ context: BrowserContext; page: Page }> {
+async function open(browser: Browser, width: keyof typeof WIDTHS, dist: string, mode: string): Promise<{ context: BrowserContext; page: Page }> {
   const context = await browser.newContext({ ...WIDTHS[width], reducedMotion: "reduce", timezoneId: "Asia/Ho_Chi_Minh", locale: "en-US" });
-  await context.addInitScript(([p, m]) => {
-    if (!sessionStorage.styleDiff) { localStorage.clear(); localStorage.palette = p; localStorage.theme = m; sessionStorage.styleDiff = "1"; }
-  }, [palette, mode]);
+  await context.addInitScript((m) => {
+    if (!sessionStorage.styleDiff) { localStorage.clear(); localStorage.themeReset = "1"; localStorage.theme = m; sessionStorage.styleDiff = "1"; }
+  }, mode);
   const page = await context.newPage();
   await page.clock.setFixedTime(new Date("2026-12-13T12:00:00+07:00"));
   await page.routeWebSocket(/\/api\/sync/, (socket) => {
@@ -358,8 +357,8 @@ for (const scene of scenes) {
   if (!path) { say(`\n## ${scene.name}: skipped, the server has nothing for ${scene.path}`); continue; }
   for (const width of widths) {
     if (scene.widths && !scene.widths.includes(width)) continue;
-    const [p0, m0] = themes[0];
-    const sides = await Promise.all([open(browser, width, builds.base, p0, m0), open(browser, width, builds.head, p0, m0)]);
+    const m0 = themes[0];
+    const sides = await Promise.all([open(browser, width, builds.base, m0), open(browser, width, builds.head, m0)]);
     try {
       await Promise.all(sides.map(async ({ page }) => {
         await page.goto(server + path, { waitUntil: "networkidle" });
@@ -374,9 +373,9 @@ for (const scene of scenes) {
       await Promise.all(sides.map((s) => s.context.close()));
       continue;
     }
-    for (const [palette, mode] of themes) {
+    for (const mode of themes) {
       await Promise.all(sides.map(async ({ page }) => {
-        await page.evaluate(([p, m]) => { localStorage.palette = p; localStorage.theme = m; dispatchEvent(new StorageEvent("storage")); }, [palette, mode]);
+        await page.evaluate((m) => { localStorage.theme = m; dispatchEvent(new StorageEvent("storage")); }, mode);
         await settle(page);
       }));
       const draw = async () => {
@@ -390,11 +389,11 @@ for (const scene of scenes) {
         found = await draw();
       }
       const { changes, onlyBase, onlyHead } = found;
-      const stem = `${scene.name}-${width}-${palette}-${mode}`.replace(/[^\w-]/g, "_");
+      const stem = `${scene.name}-${width}-${mode}`.replace(/[^\w-]/g, "_");
       if (args.shots && args.every) await sides[1].page.screenshot({ path: join(home(args.shots), `${stem}.png`) });
       if (!changes.size && !onlyBase.length && !onlyHead.length) continue;
       differing++;
-      say(`\n## ${scene.name} @ ${width} ${palette}:${mode}: ${changes.size} changes, ${onlyBase.length} elements only in base, ${onlyHead.length} only in head`);
+      say(`\n## ${scene.name} @ ${width} ${mode}: ${changes.size} changes, ${onlyBase.length} elements only in base, ${onlyHead.length} only in head`);
       for (const [key, c] of [...changes].sort((a, b) => b[1].n - a[1].n).slice(0, 40)) {
         say(`  ${key}  (${c.n}x)`);
         for (const w of c.where) say(`      ${w}`);

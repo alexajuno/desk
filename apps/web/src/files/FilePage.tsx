@@ -11,7 +11,7 @@ import { Bar, BarLink, BarSep, Scroll } from "../ui/Page";
 import { issues } from "../store/issues";
 import { showFolded, unfoldTo } from "../ui/folds";
 import { sx } from "../ui/sx";
-import { color, type } from "../ui/tokens.stylex";
+import { color, type } from "luic/tokens.stylex";
 
 type FileData = {
   issue: { slug: string; title: string };

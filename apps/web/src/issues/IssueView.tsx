@@ -25,7 +25,8 @@ import { fieldMenu, folderMenu, waitingMenu } from "./menus";
 import { hue, labelMenu } from "./labels";
 import { FieldChip, LabelChip, LabelDot, Pill } from "../ui/Chip";
 import { sx } from "../ui/sx";
-import { color, radius, space, type } from "../ui/tokens.stylex";
+import { color, radius, space, type } from "luic/tokens.stylex";
+import { deskColor } from "../ui/tokens.stylex";
 import { painted } from "./painted";
 import { Tree } from "./Tree";
 import { Description } from "../editor/Description";
@@ -541,7 +542,7 @@ const s = stylex.create({
     objectPosition: "top left",
     borderWidth: 1,
     borderStyle: "solid",
-    borderColor: color["--border-shot"],
+    borderColor: deskColor["--border-shot"],
     borderRadius: radius["--radius-control"],
   },
   shotImgCard: { height: 130, maxWidth: "none", maxHeight: "none" },
@@ -566,7 +567,7 @@ const s = stylex.create({
     objectPosition: "top left",
     borderWidth: "0.5px",
     borderStyle: "solid",
-    borderColor: color["--border-shot"],
+    borderColor: deskColor["--border-shot"],
     borderRadius: radius["--radius-control"],
     backgroundColor: color["--bg-panel"],
   },

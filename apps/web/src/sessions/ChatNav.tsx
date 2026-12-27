@@ -14,11 +14,11 @@ import { keyOf } from "../lib/keys";
 import { fold } from "../search/chats";
 import { escapeRe } from "../search/settings";
 import { GLYPH } from "../ui/icons";
-import { media } from "../ui/media.stylex";
+import { media } from "luic/media.stylex";
 import { MenuBox, MenuEmpty, MenuList, MenuName, MenuRow } from "../ui/menu";
 import { cls, join, sx } from "../ui/sx";
 import { TextField } from "luic";
-import { color, motion, radius, shadow, space, type } from "../ui/tokens.stylex";
+import { color, motion, radius, shadow, space, type } from "luic/tokens.stylex";
 import type { Item, LiveSession } from "./live";
 import { sent, whole } from "./time";
 

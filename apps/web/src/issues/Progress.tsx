@@ -5,8 +5,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Item } from "../sessions/live";
-import { media } from "../ui/media.stylex";
-import { color, motion, type } from "../ui/tokens.stylex";
+import { media } from "luic/media.stylex";
+import { color, motion, type } from "luic/tokens.stylex";
 
 export type PlanStep = { title: string; state: "todo" | "running" | "done"; owner?: string | null; blockedBy?: string[] };
 

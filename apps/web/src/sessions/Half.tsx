@@ -101,7 +101,7 @@ export function showChat(): boolean {
   return true;
 }
 
-const FILL: CSSProperties = { background: "var(--panel-fill)" };
+const FILL: CSSProperties = { background: "var(--bg-panel)" };
 
 const hs = stylex.create({
   half: { flex: 1, minHeight: 0, display: "flex", flexDirection: "column" },

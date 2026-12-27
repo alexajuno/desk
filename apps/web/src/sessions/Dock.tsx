@@ -59,9 +59,9 @@ import { canTalk } from "./mic";
 import { voice, type Ear } from "./voice";
 import { forget as forgetOnDevice, keep as keepOnDevice, kept as keptOnDevice, type Kept as OnDevice } from "../sync/kept";
 import { hold } from "../sync/newer";
-import { media } from "../ui/media.stylex";
+import { media } from "luic/media.stylex";
 import { cls, join, sx } from "../ui/sx";
-import { color, motion, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
+import { color, motion, part, radius, shadow, size, space, type } from "luic/tokens.stylex";
 import { FindButton } from "../ui/Page";
 import { BarApps } from "../frame/Apps";
 import { LiveDot } from "luic";
@@ -2253,7 +2253,7 @@ const rp = stylex.create({
     fontSize: type["--font-size-lg"],
     lineHeight: "24px",
     letterSpacing: "-0.1px",
-    fontWeight: part["--chat-weight"],
+    fontWeight: type["--weight-regular"],
     color: color["--text-1"],
     overflowWrap: "anywhere",
   },
@@ -2289,20 +2289,20 @@ const rp = stylex.create({
 
 
 const ms = stylex.create({
-  you: { display: "flex", flexDirection: "column", alignItems: part["--you-align"] as "flex-end", gap: 3 },
+  you: { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 3 },
   bubble: {
-    maxWidth: part["--you-max"],
+    maxWidth: "85%",
     boxSizing: "border-box",
     paddingBlock: 7,
     paddingInline: 11,
     borderWidth: 1,
     borderStyle: "solid",
-    borderColor: color["--you-border"],
-    borderRadius: part["--you-radius"],
-    backgroundColor: color["--you-bg"],
+    borderColor: "transparent",
+    borderRadius: radius["--radius-bubble"],
+    backgroundColor: color["--bg-raised"],
     fontFamily: type["--font"],
     fontSize: type["--font-size-md"],
-    fontWeight: part["--chat-weight"],
+    fontWeight: type["--weight-regular"],
     lineHeight: "21px",
     color: color["--text-1"],
     whiteSpace: "pre-wrap",
@@ -2367,7 +2367,7 @@ const ms = stylex.create({
     borderWidth: 1,
     borderStyle: "solid",
     borderColor: color["--border-2"],
-    borderRadius: part["--you-radius"],
+    borderRadius: radius["--radius-bubble"],
     backgroundColor: color["--bg-raised"],
   },
   editBox: {
@@ -2517,7 +2517,7 @@ const ak = stylex.create({
   buttons: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 10 },
 });
 
-const FILL: CSSProperties = { background: "var(--panel-fill)" };
+const FILL: CSSProperties = { background: "var(--bg-panel)" };
 
 const NARROW = "@media (min-width: 641px) and (max-width: 900px)";
 
@@ -2526,7 +2526,7 @@ const fr = stylex.create({
   composerInbox: { marginBottom: 30 },
   dock: {
     position: "fixed",
-    top: { default: part["--panel-top"], [media.phone]: 0 },
+    top: { default: space["--space-8"], [media.phone]: 0 },
     right: { default: 8, [media.phone]: 0 },
     bottom: { default: "var(--status-bar-h)", [media.phone]: part["--floor"] },
     left: { default: "var(--side-w)", [NARROW]: 8, [media.phone]: 0 },
@@ -2537,7 +2537,7 @@ const fr = stylex.create({
     overflow: "hidden",
     borderWidth: { default: "0.5px", [media.phone]: 0 },
     borderStyle: { default: "solid", [media.phone]: "none" },
-    borderColor: { default: color["--panel-edge"], [media.phone]: color["--panel-edge-phone"] },
+    borderColor: { default: color["--border-2"], [media.phone]: "currentcolor" },
     borderRadius: { default: radius["--radius-panel"], [media.phone]: 0 },
     boxShadow: { default: shadow["--shadow-panel"], [media.phone]: "none" },
     transitionProperty: { default: "left", [media.still]: "none" },
@@ -2580,8 +2580,8 @@ const fr = stylex.create({
     alignItems: "center",
     gap: 8,
     fontFamily: type["--font-title"],
-    fontSize: part["--chat-title-size"],
-    fontWeight: part["--chat-title-weight"],
+    fontSize: type["--font-size-sm"],
+    fontWeight: type["--weight-medium"],
     lineHeight: "normal",
   },
   titleText: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: color["--text-1"], textDecoration: "none" },
@@ -2594,7 +2594,7 @@ const fr = stylex.create({
     width: "auto",
     minWidth: 0,
     maxWidth: "100%",
-    height: part["--chat-title-height"],
+    height: 26,
     marginLeft: -8,
     paddingBlock: 0,
     paddingInline: 8,
@@ -2611,10 +2611,10 @@ const fr = stylex.create({
     backgroundColor: { default: "transparent", ":hover": color["--btn-ghost-hover"], ":focus": color["--bg-hover"] },
     backgroundPosition: { default: "0 0", ":hover": "initial", ":focus": "initial" },
     fontFamily: type["--font-title"],
-    fontSize: part["--chat-title-size"],
-    fontWeight: part["--chat-title-weight"],
+    fontSize: type["--font-size-sm"],
+    fontWeight: type["--weight-medium"],
     fontStyle: "normal",
-    lineHeight: part["--chat-title-height"],
+    lineHeight: "26px",
     color: color["--text-1"],
   },
   pickState: { flex: "none" },
@@ -2749,10 +2749,10 @@ const fr = stylex.create({
     borderBottomWidth: 0,
     borderBottomStyle: "none",
     borderBottomColor: "currentcolor",
-    borderTopLeftRadius: part["--land-radius-top"],
-    borderTopRightRadius: part["--land-radius-top"],
-    borderBottomLeftRadius: part["--land-radius-bottom"],
-    borderBottomRightRadius: part["--land-radius-bottom"],
+    borderTopLeftRadius: radius["--radius-bubble"],
+    borderTopRightRadius: radius["--radius-bubble"],
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
     backgroundColor: color["--bg-panel"],
   },
 });

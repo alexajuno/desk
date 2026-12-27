@@ -6,9 +6,9 @@
   /* The splash (desk.css): the page's panel fills the screen above the tabs' bar, as the page will. */
   .splash-panel { inset: 0 0 var(--tabs-h); border: 0; border-radius: 0; box-shadow: none; }
   #splash::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabs-h); box-sizing: border-box;
-                   border-top: 1px solid var(--border-1); background: var(--panel-fill); }
+                   border-top: 1px solid var(--border-1); background: var(--bg-panel); }
 
   /* No window bar (frame/StatusBar.tsx). */
-  :root[data-palette] { --status-bar-h: 0px; }
+  :root[data-theme] { --status-bar-h: 0px; }
 
 }

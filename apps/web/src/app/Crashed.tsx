@@ -7,7 +7,7 @@ import { useEffect } from "react";
 import { useRouteError } from "react-router";
 import { Button } from "luic";
 import { firstDrawn } from "./splash";
-import { color, space, type } from "../ui/tokens.stylex";
+import { color, space, type } from "luic/tokens.stylex";
 
 const AGAIN = 60_000; // ms within which a second crash stops the reloading
 

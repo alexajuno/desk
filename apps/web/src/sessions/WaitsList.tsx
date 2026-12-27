@@ -6,8 +6,8 @@ import { usePage } from "../api/page";
 import { refOf, threadIcon, type LinkedThread } from "../issues/linked";
 import { extensions } from "../store/extensions";
 import { GLYPH, jiraMark, small } from "../ui/icons";
-import { media } from "../ui/media.stylex";
-import { color, radius, space, type } from "../ui/tokens.stylex";
+import { media } from "luic/media.stylex";
+import { color, radius, space, type } from "luic/tokens.stylex";
 import { due } from "./time";
 import { stopWaiting, waitsUrl, type Waits, type Wake } from "./waits";
 

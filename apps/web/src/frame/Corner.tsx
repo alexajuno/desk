@@ -5,9 +5,9 @@ import { observer } from "mobx-react-lite";
 import { useLocation } from "react-router";
 import { DockPill } from "../sessions/Dock";
 import { dock } from "../store/dock";
-import { media } from "../ui/media.stylex";
+import { media } from "luic/media.stylex";
 import { sx } from "../ui/sx";
-import { part } from "../ui/tokens.stylex";
+import { part } from "luic/tokens.stylex";
 
 export const Corner = observer(function Corner() {
   const { pathname } = useLocation();

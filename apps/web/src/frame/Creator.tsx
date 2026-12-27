@@ -21,7 +21,7 @@ import { toast } from "luic";
 import { reloadPages, ui, type CreatorPreset } from "../store/ui";
 import { showChat } from "../sessions/Half";
 import { sx } from "../ui/sx";
-import { color, shadow, space, type } from "../ui/tokens.stylex";
+import { color, shadow, space, type } from "luic/tokens.stylex";
 
 const BLANK = { title: "", body: "", state: "backlog", priority: "none", waiting_on: "", folder: "", parent: "", parentTitle: "",
   labels: {} as Record<string, string> };

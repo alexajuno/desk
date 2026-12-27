@@ -8,10 +8,10 @@ import { appAt, isHere, type PageDef, railed } from "../app/define";
 import { Go } from "../app/nav";
 import { BareButton } from "luic";
 import { asideOpen, toggleAside } from "./Aside";
-import { extras } from "./theme";
 import { GLYPH } from "../ui/icons";
-import { media } from "../ui/media.stylex";
-import { color, part, radius, space, type } from "../ui/tokens.stylex";
+import { media } from "luic/media.stylex";
+import { color, radius, space, type } from "luic/tokens.stylex";
+import { deskPart } from "../ui/tokens.stylex";
 
 const FILL: CSSProperties = { background: "var(--tabs-fill)" };
 
@@ -35,7 +35,7 @@ const Tab = observer(function Tab({ page, here }: { page: PageDef; here: boolean
   const count = page.count?.() ?? 0;
   return (
     <Go {...stylex.props(s.tab, here && s.here)} to={page.to}>
-      {cloneElement(page.icon, { className: stylex.props(s.icon, extras.decor === "noel" && s.iconNoel).className })}
+      {cloneElement(page.icon, { className: stylex.props(s.icon).className })}
       {page.name}{count > 0 && <span {...stylex.props(s.count)}>{count}</span>}
     </Go>
   );
@@ -43,7 +43,7 @@ const Tab = observer(function Tab({ page, here }: { page: PageDef; here: boolean
 
 const s = stylex.create({
   tabs: {
-    "--tabs-fill": { default: null, [media.phone]: "var(--panel-fill)" },
+    "--tabs-fill": { default: null, [media.phone]: "var(--bg-panel)" },
     display: { default: "none", [media.phone]: "flex" },
     position: { default: null, [media.phone]: "fixed" },
     left: { default: null, [media.phone]: 0 },
@@ -51,7 +51,7 @@ const s = stylex.create({
     bottom: { default: null, [media.phone]: 0 },
     zIndex: { default: null, [media.phone]: 7 },
     boxSizing: { default: null, [media.phone]: "border-box" },
-    height: { default: null, [media.phone]: part["--tabs-h"] },
+    height: { default: null, [media.phone]: deskPart["--tabs-h"] },
     paddingBottom: { default: null, [media.phone]: "env(safe-area-inset-bottom)" },
     borderTopWidth: { default: null, [media.phone]: 1 },
     borderTopStyle: { default: null, [media.phone]: "solid" },
@@ -82,7 +82,6 @@ const s = stylex.create({
   },
   here: { color: color["--text-1"] },
   icon: { width: 18, height: 18 },
-  iconNoel: { width: 20, height: 20 },
   count: {
     position: "absolute",
     top: 5,

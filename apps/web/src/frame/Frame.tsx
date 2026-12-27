@@ -32,7 +32,6 @@ import { openSearch, search, SearchHost } from "../search/SearchBox";
 import { Aside, asideOpen } from "./Aside";
 import { ChordHost, chordNow, endChord, startChord } from "./Chord";
 import { Corner } from "./Corner";
-import { Decor } from "./Decor";
 import { StatusBar } from "./StatusBar";
 import { CreatorHost } from "./Creator";
 import { KeysPanel } from "./KeysPanel";
@@ -42,9 +41,10 @@ import { Tabs } from "./Tabs";
 import { dock } from "../store/dock";
 import { issues } from "../store/issues";
 import { appHolding, apps, noteLeft } from "../store/apps";
-import { media } from "../ui/media.stylex";
+import { media } from "luic/media.stylex";
+import { deskMedia } from "../ui/media.stylex";
 import { sx } from "../ui/sx";
-import { color, motion, part, radius, shadow } from "../ui/tokens.stylex";
+import { color, motion, part, radius, shadow, space } from "luic/tokens.stylex";
 
 // The chat the page at this address is: an issue's, its issue in its head. A session's own page, /sessions/<id>, is the
 // harness's (harness/SessionPage.tsx), not this chat.
@@ -184,7 +184,6 @@ export const Frame = observer(function Frame() {
   }, []);
   return (
     <>
-      <Decor />
       {/* Settings has its own sidebar, as Linear's. */}
       {/^\/(settings|extensions)(\/|$)/.test(pathname) ? <SettingsNav /> : <Sidebar />}
       <Panel><Outlet /></Panel>
@@ -217,7 +216,7 @@ function useMark(pathname: string) {
 
 export const here = () => deskPath();
 
-const FILL: CSSProperties = { background: "var(--panel-fill)" };
+const FILL: CSSProperties = { background: "var(--bg-panel)" };
 
 const Panel = observer(function Panel({ children }: { children: ReactNode }) {
   const beside = asideOpen(appAt(useLocation().pathname));
@@ -227,7 +226,7 @@ const Panel = observer(function Panel({ children }: { children: ReactNode }) {
 const f = stylex.create({
   panel: {
     position: "fixed",
-    top: { default: part["--panel-top"], [media.phone]: 0 },
+    top: { default: space["--space-8"], [media.phone]: 0 },
     right: { default: 8, [media.phone]: 0 },
     bottom: { default: "var(--status-bar-h)", [media.phone]: part["--floor"] },
     left: { default: "var(--side-w)", [media.phone]: 0 },
@@ -235,7 +234,7 @@ const f = stylex.create({
     flexDirection: "column",
     borderWidth: { default: "0.5px", [media.phone]: 0 },
     borderStyle: { default: "solid", [media.phone]: "none" },
-    borderColor: { default: color["--panel-edge"], [media.phone]: "currentcolor" },
+    borderColor: { default: color["--border-2"], [media.phone]: "currentcolor" },
     borderRadius: { default: radius["--radius-panel"], [media.phone]: 0 },
     boxShadow: { default: shadow["--shadow-panel"], [media.phone]: "none" },
     overflow: "hidden",
@@ -246,5 +245,5 @@ const f = stylex.create({
     viewTransitionName: "page",
   },
   hidden: { display: "none" },
-  beside: { right: { default: 416, [media.narrow]: 8, [media.phone]: 0 } },
+  beside: { right: { default: 416, [deskMedia.narrow]: 8, [media.phone]: 0 } },
 });

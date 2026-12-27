@@ -5,9 +5,9 @@
 // between artifacts in v view?"). It names no keys, only the counter, "2 / 5" (the user, 4 Dec: "removing the
 // instructions on how to interact in that mode and keep the counter, and allowing to loop back from n/n to 1/n").
 import * as stylex from "@stylexjs/stylex";
-import { media } from "./media.stylex";
+import { media } from "luic/media.stylex";
 import { cls } from "./sx";
-import { color, radius, type } from "./tokens.stylex";
+import { color, radius, type } from "luic/tokens.stylex";
 
 let viewer: HTMLDivElement | null = null;
 let walk: Element[] = [], at = 0, show: (() => void) | null = null;

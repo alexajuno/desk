@@ -3,7 +3,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { Fragment, useState } from "react";
 import { QuietButton, StepName } from "luic";
-import { color, space, type } from "../ui/tokens.stylex";
+import { color, space, type } from "luic/tokens.stylex";
 import { Counts, diff } from "./Changes";
 import type { Item, Patch } from "./live";
 

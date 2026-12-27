@@ -7,10 +7,10 @@ import { touch } from "../lib/keys";
 import { appHolding, apps } from "../store/apps";
 import { ui } from "../store/ui";
 import { GLYPH, RailIcon } from "../ui/icons";
-import { media } from "../ui/media.stylex";
+import { media } from "luic/media.stylex";
 import { openMenu } from "../ui/menu";
 import { cls } from "../ui/sx";
-import { motion, space } from "../ui/tokens.stylex";
+import { motion, space } from "luic/tokens.stylex";
 import { rail } from "./rail";
 
 const more = () => [

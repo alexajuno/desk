@@ -4,8 +4,8 @@ import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { keyOf } from "../lib/keys";
 import { closeMenu, MenuList, MenuName, MenuRow, MenuTick, openMenu, toggled } from "../ui/menu";
-import { media } from "../ui/media.stylex";
-import { color, shadow, space, type } from "../ui/tokens.stylex";
+import { media } from "luic/media.stylex";
+import { color, shadow, space, type } from "luic/tokens.stylex";
 import { toast } from "luic";
 import type { LiveSession } from "./live";
 import { EFFORTS, effortName, loadModels, modelList, refreshModels, savedEffort, type Model, type Runs } from "./models";
@@ -154,7 +154,7 @@ const styles = stylex.create({
     marginBlock: 0,
     marginInline: space["--space-12"],
     borderRadius: 12,
-    backgroundColor: color["--slider"],
+    backgroundColor: "color-mix(in srgb, var(--text-1) 10%, transparent)",
     cursor: "pointer",
     touchAction: "none",
   },
@@ -165,7 +165,7 @@ const styles = stylex.create({
     left: 0,
     width: "calc(24px + var(--at) * (100% - 24px))",
     borderRadius: 12,
-    backgroundColor: color["--slider-on"],
+    backgroundColor: "color-mix(in srgb, var(--text-1) 18%, transparent)",
     transitionProperty: { default: "width", [media.still]: "none" },
     transitionDuration: { default: "0.3s", [media.still]: "0s" },
     transitionTimingFunction: { default: GLIDE, [media.still]: "ease" },
@@ -185,7 +185,7 @@ const styles = stylex.create({
     width: 20,
     height: 20,
     borderRadius: "50%",
-    backgroundColor: color["--slider-knob"],
+    backgroundColor: color["--switch-knob"],
     boxShadow: shadow["--shadow-knob"],
     transitionProperty: { default: "left", [media.still]: "none" },
     transitionDuration: { default: "0.3s", [media.still]: "0s" },

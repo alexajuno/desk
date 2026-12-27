@@ -11,7 +11,7 @@ import { useLocation } from "react-router";
 import { StatusItem, StatusName, StatusText, StatusWord } from "luic";
 import { Ring } from "../sessions/Dock";
 import { extensions, runCommand, statuses, type BarItem } from "../store/extensions";
-import { media } from "../ui/media.stylex";
+import { media } from "luic/media.stylex";
 import { sx } from "../ui/sx";
 import { appAt } from "../app/define";
 import { AsideItem } from "./Aside";

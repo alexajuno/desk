@@ -14,7 +14,7 @@ import { appAt, isHere, railed } from "../app/define";
 import { RailApps } from "./Apps";
 import { drawRail, rail, setWide } from "./rail";
 import { NavCount, NavItem, Side, SideEdge, SideRail } from "../ui/Side";
-import { color, radius } from "../ui/tokens.stylex";
+import { color, radius } from "luic/tokens.stylex";
 
 export const Sidebar = observer(function Sidebar() {
   const { pathname } = useLocation(), pages = railed(appAt(pathname)), bare = pages.length < 2;

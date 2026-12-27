@@ -10,9 +10,10 @@ import { ChatView, focusComposer, makeSession } from "../sessions/Dock";
 import { useLive } from "../sessions/live";
 import { issues } from "../store/issues";
 import { GLYPH } from "../ui/icons";
-import { media } from "../ui/media.stylex";
+import { media } from "luic/media.stylex";
+import { deskMedia } from "../ui/media.stylex";
 import { sx } from "../ui/sx";
-import { color, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
+import { color, part, radius, shadow, size, space, type } from "luic/tokens.stylex";
 
 const OPEN = "aside";
 
@@ -58,7 +59,7 @@ export const Aside = observer(function Aside() {
   return on && session ? <Pane key={session} session={session} name={app.name} /> : null;
 });
 
-const FILL: CSSProperties = { background: "var(--panel-fill)" };
+const FILL: CSSProperties = { background: "var(--bg-panel)" };
 
 const unread = (session: string | null) => (session ? [...issues.inbox.values()].filter((r) => r.session === session && r.read === null).map((r) => r.id) : []);
 
@@ -91,19 +92,19 @@ export const AsideItem = observer(function AsideItem() {
 const a = stylex.create({
   pane: {
     position: "fixed",
-    top: { default: part["--panel-top"], [media.phone]: 0 },
+    top: { default: space["--space-8"], [media.phone]: 0 },
     right: { default: 8, [media.phone]: 0 },
     bottom: { default: "var(--status-bar-h)", [media.phone]: part["--floor"] },
     width: { default: 400, [media.phone]: "100%" },
-    zIndex: { default: null, [media.narrow]: 12 },
+    zIndex: { default: null, [deskMedia.narrow]: 12 },
     display: "flex",
     flexDirection: "column",
     boxSizing: "border-box",
     borderWidth: { default: "0.5px", [media.phone]: 0 },
     borderStyle: { default: "solid", [media.phone]: "none" },
-    borderColor: { default: color["--panel-edge"], [media.phone]: "currentcolor" },
+    borderColor: { default: color["--border-2"], [media.phone]: "currentcolor" },
     borderRadius: { default: radius["--radius-panel"], [media.phone]: 0 },
-    boxShadow: { default: shadow["--shadow-panel"], [media.narrow]: shadow["--shadow-modal"], [media.phone]: "none" },
+    boxShadow: { default: shadow["--shadow-panel"], [deskMedia.narrow]: shadow["--shadow-modal"], [media.phone]: "none" },
     overflow: "hidden",
     containerType: "inline-size",
   },

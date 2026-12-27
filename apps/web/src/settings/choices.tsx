@@ -1,32 +1,21 @@
 import { observable, runInAction } from "mobx";
 import type { ReactNode } from "react";
 import { reason } from "../api/http";
-import { applyTheme, previewTheme } from "../frame/theme";
 import { reloadPages } from "../store/ui";
 import { GLYPH } from "../ui/icons";
 import { openMenu, type MenuItem } from "../ui/menu";
 import { toast } from "luic";
+import { applyTheme, pinTheme, type Mode } from "luic/theme";
 
 export const THEMES: [string, string][] = [["system", "System preference"], ["light", "Light"], ["dark", "Dark"]];
-export const PALETTES: [string, string][] = [["linear", "Linear"], ["paper", "Paper"], ["oneui", "oneui"], ["jetbrains", "JetBrains"], ["noel", "Noel"]];
 
 export const look = observable({
   theme: ["light", "dark"].includes(localStorage.theme) ? (localStorage.theme as string) : "system",
-  palette: (document.documentElement.dataset.palette ?? "linear") as string,
 });
 
 export function setTheme(to: string) {
-  if (to === "system") delete localStorage.theme;
-  else localStorage.theme = to;
-  applyTheme();
+  pinTheme(to === "system" ? null : to as Mode);
   runInAction(() => { look.theme = to; });
-}
-
-export function setPalette(to: string) {
-  if (to === "linear") delete localStorage.palette;
-  else localStorage.palette = to;
-  applyTheme();
-  runInAction(() => { look.palette = to; });
 }
 
 export const patchSettings = (changes: object) =>
@@ -43,11 +32,7 @@ interface Choice extends MenuItem { preview?: () => void }
 async function choicesOf(id: string): Promise<Choice[]> {
   if (id === "theme") return THEMES.map(([value, label]) => ({
     label, icon: GLYPH[value as keyof typeof GLYPH], current: value === look.theme,
-    preview: () => previewTheme(localStorage.palette, value), run: () => setTheme(value),
-  }));
-  if (id === "palette") return PALETTES.map(([value, label]) => ({
-    label, current: value === look.palette,
-    preview: () => previewTheme(value, localStorage.theme), run: () => setPalette(value),
+    preview: () => { document.documentElement.dataset.theme = value === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : value; }, run: () => setTheme(value),
   }));
   const res = await fetch("/api/settings");
   if (!res.ok) throw new Error(await reason(res));

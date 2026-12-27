@@ -108,7 +108,7 @@
 .reply li { margin-bottom: 2px; }
 .reply h1, .reply h2, .reply h3 { font-family: var(--font-title); font-size: var(--font-size-lg); line-height: 1.4; margin: 14px 0 6px; color: var(--text-1); }
 .reply code { font: 12.5px/1.5 var(--mono); padding: 1px 4px; border-radius: var(--radius-mark); background: var(--bg-raised); }
-.reply pre { padding: 10px 12px; border-radius: var(--radius-field); background: var(--block-bg); overflow-x: auto; }
+.reply pre { padding: 10px 12px; border-radius: var(--radius-field); background: var(--block-bg, var(--bg-raised)); overflow-x: auto; }
 .reply pre code { padding: 0; background: none; }
 /* A code block's Copy (lib/markdown.ts), Linear's code block toolbar (measured on a Linear issue,
    30 Nov, light and dark): a round pill in the block's fill with a hairline edge, 2px round a 26px round button. It shows

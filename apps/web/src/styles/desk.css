@@ -6,12 +6,6 @@
    reading rules from the design doc: about 66 characters per line (Baymard: 50-75; WCAG 1.4.8: at most
    80), line spacing of at least 1.5, left-aligned, big text. */
 
-/* The light theme is Linear's too, measured the same way on 2026-10-14 with prefers-color-scheme: light
-   emulated over CDP (Linear follows the system): the same elements' computed colours, and Linear's own
-   theme objects for the colours it sets in JS. Linear gives the sidebar, the content and popovers each
-   their own light palette; the values below say which they come from. desk follows the system, unless
-   a theme is pinned from the sidebar's foot; the script in apps/web/index.html sets html[data-theme] either way. */
-
 /* Linear serves its own "Inter Variable" web font (document.fonts showed it loaded, 2026-10-14) with
    -webkit-font-smoothing: antialiased and text-rendering: optimizeLegibility. desk serves Inter too, so
    no browser falls back to another font. InterVariable.ttf is from Arch's inter-font, under the SIL OFL, whose
@@ -19,414 +13,41 @@
 @font-face { font-family: "Inter Variable"; src: url("/fonts/InterVariable.ttf") format("truetype");
              font-weight: 100 900; font-style: normal; font-display: block; }
 
-/* desk's tokens, the roles and the component tokens each defaulting to a role among them, are declared once with
-   their defaults in ui/tokens.stylex.ts, Linear's dark roles being the defaults. Each theme's block here sets them by
-   name: Linear's blocks set each component token to the value measured on linear.app, so Linear looks as measured.
-   html[data-palette] and html[data-theme] (dark or light) pick the theme; index.html and frame/theme.ts set both. */
+/* The code font, where nothing else has a say: --mono names "JetBrains Mono" first among fonts a browser can find. */
+@font-face { font-family: "JetBrains Mono"; src: url("/fonts/JetBrainsMono-Medium.ttf") format("truetype");
+             font-weight: 500; font-style: normal; font-display: block; }
+@font-face { font-family: "JetBrains Mono"; src: url("/fonts/JetBrainsMono-SemiBold.ttf") format("truetype");
+             font-weight: 600; font-style: normal; font-display: block; }
+@font-face { font-family: "JetBrains Mono"; src: url("/fonts/JetBrainsMono-Bold.ttf") format("truetype");
+             font-weight: 700; font-style: normal; font-display: block; }
 
-/* Linear, dark: its component tokens as measured; its roles are the defaults in ui/tokens.stylex.ts */
-:root:not([data-palette]), :root[data-palette=linear] {
-  --bg-side-hover: lch(9.232% 0.85 272);
-  --bg-icon-hover: lch(10.149% 0.689 272);
-  --scrollbar: lch(37.275% 1.2 272);       /* the sidebar's thin scrollbar, measured on linear.app 2026-10-19 */
-  /* buttons, and their fill under the mouse (the buttons block below) */
-  --btn: lch(10.149% 0.689 272);
-  --btn-hover: lch(14.777% 1.075 272);
-  --btn-ghost-hover: lch(14.006% 0.593 272);
-  --btn-ghost-on: lch(18.634% 1.075 272);  /* a quiet button switched on, as the Inbox's Show unreads only */
-  --ring-btn: lch(100% 0 0 / 0.137);       /* the ring round a view tab or a round button, and under the mouse */
-  --ring-btn-hover: lch(100% 0 0 / 0.229);
-  --btn-side: lch(10.149% 0.689 272);      /* the sidebar's New issue button, and under the mouse */
-  --btn-side-hover: lch(14.777% 1.075 272);
-  --bg-tab-on: lch(16.706% 0.979 272);     /* the open view tab */
-  --bg-filter-box: lch(9.345% 0.85 272);   /* the box round the Inbox's filter chips, and its edge */
-  --border-filter-box: lch(13.08% 1.48 272);
-  --btn-primary: lch(47.918% 59.303 288.421);
-  --btn-primary-hover: lch(52.418% 61.103 288.421);
-  --btn-primary-text: lch(100% 5 288.421);
-  /* popovers: menus, the toast, the shortcut help, the new issue panel */
-  --bg-pop: lch(10% 0.9 272);
-  --bg-pop-on: lch(16.706% 0.979 272);
-  --border-pop: lch(16.32% 1.48 272);
-  --avatar-session: lch(58% 45 290);       /* the Inbox's avatar for an agent's chat */
-  --shadow-keys: lch(0 0 0 / 0.125) 0 3px 8px, lch(0 0 0 / 0.125) 0 2px 5px, lch(0 0 0 / 0.125) 0 1px 1px; /* the shortcuts panel */
-  /* Settings' cards and switches (the Settings block below), measured on Linear's Settings on 2026-10-17 */
-  --bg-card: lch(9.232% 0.85 272);
-  --shadow-card: lch(100% 0 0 / 0.083) 0 0 0 0.5px, lch(0 0 0 / 0.3) 0 0.5px 1px 1px;
-  --hairline: lch(100% 0 0 / 0.083);
-  --switch-off: lch(47.551% 0.913 272);
-  /* Settings' text fields (a team's Name and Identifier), measured on Linear's team General settings on 2026-10-25 */
-  --border-field: lch(30.833% 1.93 272);
-  --border-field-hover: lch(28.032% 6.93 272);
-  --bg-selected: lch(12.5% 6 282);         /* a selected row (the Selection block below), not measured */
-  --bg-selected-hover: lch(15% 8 282);
-  /* a group's triangle at rest (--text-2 under the mouse), and Linear's tooltip with its key caps: one shade
-     everywhere, a lighter one over the list's raised group header (ui/tooltip.ts) */
-  --group-toggle: lch(20.032% 7 270.292);
-  --bg-tip: lch(12.72% 0.85 272);
-  --border-tip: lch(25.68% 1.93 272);
-  --text-tip: lch(91.178% 1.425 272);
-  --border-tip-key: lch(20.28% 1.93 272);
-  --text-tip-key: lch(64.714% 1.425 272);
-  --bg-tip-raised: lch(16.433% 1.3 272);
-  --border-tip-raised: lch(29.393% 2.38 272);
-  --text-tip-raised: lch(91.554% 1.65 272);
-  --border-tip-key-raised: lch(23.992% 2.38 272);
-  --text-tip-key-raised: lch(66.215% 1.65 272);
-  /* Linear's command menu is in the tooltip's palette, with these: the row in focus, its text, the
-     placeholder (the .command block below) */
-  --bg-cmd-on: lch(20.82% 1.3 272);
-  --text-cmd-on: lch(100% 0 272);
-  --text-cmd-hint: lch(41.778% 1.425 272);
-  /* Display options' controls: the layout picked, the other one and the selects, at
-     rest and under the mouse. A strong ring rounds the layout picked, and any of them under the mouse. */
-  --bg-dp-on: lch(23.906% 1.429 272);
-  --text-dp-on: lch(100% 0 272);          /* also a select's text under the mouse */
-  --bg-dp-layout: lch(17.349% 1.043 272);
-  --bg-dp-layout-hover: lch(21.206% 1.043 272);
-  --bg-dp-select: lch(17.349% 1.139 272);
-  --bg-dp-select-hover: lch(21.977% 1.525 272);
-  --ring-dp: lch(100% 0 0 / 0.148);
-  --ring-dp-strong: lch(100% 0 0 / 0.247);
-  /* a link in a description, and the link bar over it while typing, measured on linear.app on 2026-10-19 */
-  --text-link: lch(80% 80 288.43);
-  --border-link-bar: lch(34.32% 1.93 272);
-  --rule-link-bar: lch(21.36% 1.93 272);
-  /* status and priority icons, and words in their colours */
-  --state-backlog: #bec2c8;
-  --state-running: lch(80% 90 85);
-  --state-review: #4cb782;
-  --state-done: #5e6ad2;
-  --state-landing: var(--state-done);
-  --state-waiting: #f2994a;  /* Linear's orange, from its status colours */
-  --state-dropped: #95a2b3;
-  --state-cross: lch(10% 0 0);
-  --prio: lch(80% 1.2 272);
-  --urgent: lch(66% 80 48);
-  --text-running: lch(80% 90 85);
-  --text-done: #4cb782;
-  --text-blocked: lch(66% 80 48);
-  --text-error: #f2994a;
-  color-scheme: dark;
-  /* a diff's lines and counts, from the Linear Diffs demo on linear.app's Reviews page on 2026-10-28, dark (Changes.tsx) */
-  --diff-add-bg: lch(14.102% 7.717 153.557);
-  --diff-add-edge: lch(67.2% 64.37 141.95);
-  --diff-add-text: lch(80% 80 141.95);
-  --diff-del-bg: lch(13.958% 8.596 15.613);
-  --diff-del-edge: lch(65.2% 73 29);
-  --diff-del-text: lch(80% 80 29);
-  --diff-line-no: lch(39.452% 1.425 272);
-  --diff-pick-bg: rgb(94 105 209 / 0.22);  /* lines picked to comment on: the accent over the line's own tint, desk's own */
-  /* roles desk had no name for until paper (11 Nov 2026), from Linear's own values above */
-  /* a skill named in the composer: claude.ai's --cds-text-accent, measured on its composer's skill chip, 19 Oct, at 2x */
-  --skill-text: #6da7ec;
-}
-
-/* Linear, light */
-:root:not([data-palette])[data-theme=light], :root[data-palette=linear][data-theme=light] {
-  --bg-app: lch(94.44% 0.5 282);          /* content: bgSub */
-  --bg-panel: lch(97.94% 0.5 282);        /* content: bgBase */
-  --bg-raised: lch(94.44% 0.5 282);       /* the list's group header */
-  --bg-hover: lch(92.94% 0.5 282);        /* content: bgFocus */
-  --bg-active: lch(89.54% 0.5 282);       /* sidebar: the current item */
-  --border-1: lch(95.24% 0 282);
-  --border-2: lch(88.49% 0 282);
-  --border-3: lch(84.44% 0 282);
-  --text-1: lch(9.794% 0 282);
-  --text-2: lch(19.588% 1.25 282);
-  --text-3: lch(39.176% 1.25 282);
-  --text-4: lch(64.64% 1.25 282);
-  --text-5: lch(64.64% 1.25 282); /* --text-4's; measured on 21 Oct, on an issue's "/ 187" */
-  --accent: lch(53% 52.26 286.91);        /* controlPrimary, and its hover */
-  --accent-hover: lch(47% 50.26 286.91);
-  --link: lch(44.073% 70 286.91);         /* labelLink */
-  --bg-side-hover: lch(91.64% 0.5 282);   /* sidebar: an item under the mouse */
-  --bg-icon-hover: lch(0% 0 0 / 0.06);    /* the sidebar's round search button */
-  --scrollbar: lch(64.94% 1.25 282);
-  --shadow-panel: lch(0 0 0 / 0.02) 0 3px 6px -2px, lch(0 0 0 / 0.04) 0 1px 1px;
-  --btn: lch(99.997% 0.5 282);
-  --btn-hover: lch(95.883% 0.157 282);
-  --btn-ghost-hover: lch(94.854% 0.5 282);
-  --btn-ghost-on: lch(94.854% 0.157 282);
-  --ring-btn: lch(0% 0 0 / 0.09);
-  --ring-btn-hover: lch(0% 0 0 / 0.15);
-  --btn-side: lch(97.94% 0.5 282);        /* sidebar: its own palette */
-  --btn-side-hover: lch(94.44% 0.5 282);
-  --bg-tab-on: lch(93.483% 0.5 282);
-  --bg-filter-box: lch(94.44% 0.5 282);
-  --border-filter-box: lch(89.84% 0 282);
-  --btn-primary: lch(53% 52.26 286.91);
-  --btn-primary-hover: lch(47% 50.26 286.91);
-  --btn-primary-text: lch(100% 5 286.91);
-  --bg-pop: lch(100% 0 282);              /* popovers: the status menu */
-  --bg-pop-on: lch(95% 0 282);
-  --border-pop: lch(91.9% 0 282);
-  --shadow-pop: lch(0 0 0 / 0.08) 0 9px 48px, lch(0 0 0 / 0.1) 0 6px 24px, lch(0 0 0 / 0.04) 0 1px 1px;
-  --shadow-keys: var(--shadow-pop);
-  --avatar-session: lch(58% 45 290);
-  --overlay: lch(0% 0 0 / 0.25);          /* bgModalOverlay */
-  --shadow-modal: var(--shadow-pop);
-  --bg-card: lch(100% 0 282);             /* Settings' cards, measured in light on a team's General settings, 2026-10-25 */
-  --shadow-card: lch(0 0 0 / 0.088) 0 0 0 0.5px, lch(0 0 0 / 0.02) 0 3px 6px -2px, lch(0 0 0 / 0.04) 0 1px 1px 0;
-  --hairline: lch(0% 0 0 / 0.088);
-  --border-field: lch(86.5% 0 282);
-  --border-field-hover: lch(78.5% 0 282);
-  --switch-off: lch(80% 1.25 282);
-  --bg-selected: lch(93% 5 282);
-  --bg-selected-hover: lch(90.5% 7 282);
-  --group-toggle: lch(80.94% 12 279.067); /* the list's group triangle and its tooltip, measured 2026-10-15 */
-  --bg-tip: lch(100% 0 282);
-  --border-tip: lch(91.9% 0 282);
-  --text-tip: lch(20% 1 282);
-  --border-tip-key: lch(91.9% 0 282);
-  --text-tip-key: lch(40% 1 282);
-  --bg-tip-raised: var(--bg-tip);          /* light has one shade */
-  --border-tip-raised: var(--border-tip);
-  --text-tip-raised: var(--text-tip);
-  --border-tip-key-raised: var(--border-tip-key);
-  --text-tip-key-raised: var(--text-tip-key);
-  --bg-cmd-on: lch(95% 0 282);
-  --text-cmd-on: lch(10% 0 282);
-  --text-cmd-hint: lch(66% 1 282);
-  --bg-dp-on: lch(95.543% 0 282);
-  --text-dp-on: lch(10% 0 282);
-  --bg-dp-layout: lch(100% 0 282);
-  --bg-dp-layout-hover: lch(96.914% 0 282);
-  --bg-dp-select: lch(100% 0 282);
-  --bg-dp-select-hover: lch(95.886% 0 282);
-  --ring-dp: lch(0% 0 0 / 0.088);
-  --ring-dp-strong: lch(0% 0 0 / 0.147);
-  --text-link: lch(50% 80 288.43);
-  --border-link-bar: lch(86.5% 0 282);
-  --rule-link-bar: lch(90.55% 0 282);
-  --state-backlog: lch(67.969% 3.577 260.65); /* the status menu's icons */
-  --state-review: lch(68% 64.37 141.95);
-  --state-cross: lch(100% 0 282);          /* Linear cuts the cross out of the circle; white matches that */
-  --prio: lch(39.176% 1.25 282);          /* a row's priority bars */
-  --text-running: lch(50% 80 85);         /* yellowText, greenText, orangeText */
-  --text-done: lch(50% 80 141.95);
-  --text-blocked: lch(50% 80 48);
+/* The tokens, Linear's dark and light, are luic's (luic/tokens.stylex and luic.css). desk's own are in
+   ui/tokens.stylex.ts, their dark values as defaults, with light's here. html[data-theme] picks. */
+:root[data-theme=light] {
   --text-error: lch(50% 80 48);
-  color-scheme: light;
-  /* a diff's lines and counts, light (the same demo) */
-  --diff-add-bg: lch(97.94% 3.829 148.469);
-  --diff-add-edge: lch(60% 64.37 141.95);
-  --diff-add-text: lch(50% 80 141.95);
-  --diff-del-bg: lch(97.112% 3.635 17.957);
-  --diff-del-edge: lch(50% 73 29);
-  --diff-del-text: lch(50% 80 29);
-  --diff-line-no: lch(66% 1 282);
-  --diff-pick-bg: lch(53% 52.26 286.91 / 0.14);
-  --selection: lch(93% 5 282);
-  --success: lch(50% 80 141.95);
-  --warning: lch(50% 80 85);
-  --danger: lch(50% 80 29);
-  --diff-add: lch(97.94% 3.829 148.469);
-  --diff-remove: lch(97.112% 3.635 17.957);
   --skill-text: #184f95;
+  --diff-pick-bg: lch(53% 52.26 286.91 / 0.14);
 }
 
-/* Paper, the user's own theme (muse's setup/theme, 8 Nov 2026, gone with muse since 19 Nov): "Sunday afternoon at my desk", light wood, a
-   lamp's warm orange, a black laptop. Its eight ramps are the palette; the roles read them as its roles.json says, and
-   the component tokens follow the roles. No shadows: a raised thing is a step lighter. Panels have 10px corners. */
-:root[data-palette=paper] {
-  --paper-50: #f9f5ed; --paper-100: #f3eee3; --paper-200: #eae2d4; --paper-300: #dbd1c1; --paper-400: #bbaf9f; --paper-500: #978a7b; --paper-600: #75695d; --paper-700: #5e5349; --paper-800: #443b34; --paper-900: #2e2723; --paper-950: #1d1815;
-  --clay-50: #fef3e7; --clay-100: #fde7d0; --clay-200: #f9d1aa; --clay-300: #f0b280; --clay-400: #de8c59; --clay-500: #cc6f46; --clay-600: #a64f2d; --clay-700: #8d4128; --clay-800: #6b301e; --clay-900: #4e2116; --clay-950: #33160f;
-  --brick-50: #fff2ef; --brick-100: #ffe4e0; --brick-200: #fecbc3; --brick-300: #f6aba0; --brick-400: #e68378; --brick-500: #d4665c; --brick-600: #ac4740; --brick-700: #923b36; --brick-800: #6e2b28; --brick-900: #501e1c; --brick-950: #341412;
-  --honey-50: #faf5ea; --honey-100: #f4ead6; --honey-200: #ebd6b3; --honey-300: #dcbc84; --honey-400: #c89b4c; --honey-500: #b6811d; --honey-600: #906100; --honey-700: #7b5100; --honey-800: #5e3b00; --honey-900: #452a00; --honey-950: #2d1b03;
-  --moss-50: #f3f7ef; --moss-100: #e7eedf; --moss-200: #d2dec2; --moss-300: #b7c99e; --moss-400: #96ad73; --moss-500: #7f9654; --moss-600: #607536; --moss-700: #52622c; --moss-800: #3d4920; --moss-900: #2c3416; --moss-950: #1c220e;
-  --sea-50: #eff7f7; --sea-100: #dfefef; --sea-200: #c2e0e0; --sea-300: #9dcbcb; --sea-400: #70b0b1; --sea-500: #4f9a9c; --sea-600: #2f797b; --sea-700: #276668; --sea-800: #1c4c4e; --sea-900: #133738; --sea-950: #0d2325;
-  --denim-50: #f0f6fc; --denim-100: #e1edf9; --denim-200: #c7dcf2; --denim-300: #a6c4e6; --denim-400: #7fa7d4; --denim-500: #638fc2; --denim-600: #466e9d; --denim-700: #3b5d85; --denim-800: #2b4564; --denim-900: #1f3148; --denim-950: #14202f;
-  --plum-50: #faf2f8; --plum-100: #f5e6f1; --plum-200: #ead0e4; --plum-300: #dab3d2; --plum-400: #c390ba; --plum-500: #af76a5; --plum-600: #8b5783; --plum-700: #75496f; --plum-800: #583654; --plum-900: #3f263c; --plum-950: #291927;
-}
-
-/* Paper, dark */
-:root[data-palette=paper] {
-  --bg-app: var(--paper-950);
-  --bg-panel: var(--paper-950);
-  --bg-raised: var(--paper-900);
-  --bg-hover: var(--paper-900);
-  --bg-active: var(--paper-800);
-  --border-1: var(--paper-900);
-  --border-2: var(--paper-800);
-  --border-3: var(--paper-700);
-  --text-1: var(--paper-50);
-  --text-2: var(--paper-100);
-  --text-3: var(--paper-400);
-  --text-4: var(--paper-500);
-  --text-5: var(--paper-600);
-  --accent: var(--clay-400);
-  --accent-hover: var(--clay-300);
-  --on-accent: var(--paper-950);
-  --accent-text: var(--clay-400);
-  --link: var(--denim-500);
-  --selection: var(--paper-800);
-  /* The marks, past Paper's palette (theme-design skill, 11 Nov 2026): each keeps its hue's 500 lightness and hue in
-     OKLCH, its chroma raised to 0.14, since no step of Paper's denim, moss or plum reaches the skill's 12, and at
-     roles.json's 400 success sat 8.3 ΔE from text-3. Honey is an amber (oklch .70 .15 70): Paper's honey sat 10.6
-     from text-4's warm grey. All pass measure.py in dark. */
-  --success: #799a2c;
-  --warning: #d98b09;
-  --danger: #d4665c;
-  --info: #478ede;
-  --diff-add: var(--moss-900);
-  --diff-remove: var(--brick-900);
-  --shadow-panel: none;
-  --shadow-pop: none;
-  --shadow-modal: none;
-  --overlay: color-mix(in srgb, var(--paper-950) 50%, transparent);
-  --radius-panel: 10px;
-  color-scheme: dark;
-  /* Status icons, the marks above, waiting on clay: on Paper's own steps Done
-     read as text (step 10.1). */
-  --state-running: var(--warning);
-  --state-review: var(--success);
-  --state-done: var(--info);
-  --state-waiting: #d06c3f;
-  /* Marks on a fill white in both modes, Paper's own white: its status, avatar and project fills sit at OKLab
-     lightness 0.53 to 0.71, where APCA scores white about twice near-black (Done's blue: 72 to 36), though WCAG 2
-     picks near-black (4.4 to 4.0). The near-black tick hid on the blue (the user, 11 Nov: "white tick in blue icon in
-     light mode"; "a lot of other icons face the same problem"). Dropped's disc and the cut-outs take it too: in dark
-     they showed the page's near-black. */
-  --on-fill: var(--paper-50);
-  --state-cross: var(--on-fill);
-  --icon-cutout: var(--on-fill);
-  --switch-knob: var(--on-fill);            /* in dark, on-accent's near-black on the grey off track: APCA 26, white 76 */
-}
-
-/* Paper, dark only: what the light block below does not set again, so it would carry into light */
-:root[data-palette=paper]:not([data-theme=light]) {
-  /* In dark Paper a card, a menu and a button are paper-900, as its hover is, so what lights up inside them takes
-     paper-800: OKLab ΔE 0 before, 8 after (step 10.3). Here until 11 Nov in the block above, they also held in light,
-     where a menu's lit row, every button's hover and the stop button turned dark brown under near-black words. */
-  --bg-pop-on: var(--paper-800);
-  --bg-cmd-on: var(--paper-800);
-  --btn-hover: var(--paper-800);
-}
-
-/* Paper, light */
-:root[data-palette=paper][data-theme=light] {
-  /* raised a step darker than the panel, as Linear's light theme does: roles.json's paper-50 is the panel's own, so a
-     bubble or a code block with no edge vanished (ΔE 0, step 10.3). Menus, tips, modals, cards and buttons keep the
-     lightest paper, with their edges. */
-  --bg-raised: var(--paper-100);
-  --bg-pop: var(--paper-50);
-  --bg-tip: var(--paper-50);
-  --bg-card: var(--paper-50);
-  --btn: var(--paper-50);
-  --btn-side: var(--paper-50);
-  /* status icons on the light marks below, at 600's lightness so they keep 3:1 on the sidebar's paper-100 and a
-     hovered row's paper-200; running an amber icon (oklch .61 .13 70), which passes where honey cannot */
-  --state-running: #b47308;
-  --state-review: var(--success);
-  /* Done lighter and more colourful than info's words (oklch .60 .17 253): at info's .53 .14 it passed every measure
-     and still hid among the titles, the user's eye on 11 Nov; 3.1:1 on a hovered row */
-  --state-done: #1f81e2;
-  --state-waiting: #ac4a21;
-  --bg-app: var(--paper-100);
-  --bg-panel: var(--paper-50);
-  --bg-hover: var(--paper-200);
-  --bg-active: var(--paper-300);
-  --border-1: var(--paper-200);
-  --border-2: var(--paper-300);
-  --border-3: var(--paper-400);
-  --text-1: var(--paper-950);
-  --text-2: var(--paper-900);
-  --text-3: var(--paper-700);
-  --text-4: var(--paper-600);
-  --text-5: var(--paper-500);
-  --accent: var(--clay-500);
-  --accent-hover: var(--clay-400);
-  /* white on clay, not roles.json's near-black: APCA 68 to 40 at rest, 56 to 51 hovered. Dark keeps near-black, since
-     its hover lightens to clay-300, where white scores 39 to near-black's 68. */
-  --on-accent: var(--paper-50);
-  --accent-text: var(--clay-700);
-  --link: var(--denim-600);
-  --selection: var(--paper-300);
-  /* the marks at 600's lightness, chroma raised to 0.14 as in dark: at roles.json's 700 success sat 7.4 ΔE from
-     text-3. Warning's words stay honey-600, the one mark measure.py fails (chroma 11.1, 8.8 ΔE from text-4): no
-     honey dark enough for 4.5:1 on cream stands off Paper's warm greys. */
-  --success: #5b7801;
-  --warning: var(--honey-600);
-  --danger: #ae453e;
-  --info: #246dba;
-  --diff-add: var(--moss-100);
-  --diff-remove: var(--brick-100);
-  --overlay: color-mix(in srgb, var(--paper-950) 25%, transparent);
-  color-scheme: light;
-}
-
-/* oneui, the user's theme after their phone's One UI (~/projects/designs/oneui, 19 Nov 2026): One UI's cool greys
-   and its one blue, sampled from the phone's Settings (ground #f3f3f5, cards #fcfcff, blue #387aff), cards with big
-   soft corners and soft shadows, true black in dark. */
-
-/* oneui, dark */
-:root[data-palette=oneui] {
-  --bg-pop: var(--bg-card);
-  --bg-tip: var(--bg-card);
-  --btn: var(--bg-card);
-  --btn-side: var(--bg-card);
-  --shadow-panel: lch(0 0 0 / 0.5) 0 1px 3px;
-  --shadow-pop: lch(0 0 0 / 0.55) 0 10px 36px, lch(0 0 0 / 0.4) 0 2px 8px;
-  --shadow-modal: var(--shadow-pop);
-  --overlay: color-mix(in srgb, #000 55%, transparent);
-  --radius-panel: 18px;
-  /* Glass, as the desktop's bar and terminal are: the window and the panels are the panel's colour laid over the mesh
-     (frame/mesh.ts), the window thinly and the panels thickly, each at the opacity below. Every element painted with
-     the panel's fill shows the mesh at the window's place under it (fixed), so a panel's sticky foot or its tab looks
-     the same as the panel around it and still hides what scrolls under it. Light's opacities are the lowest that keep text-3
-     at 4.5:1 over every scene's strongest colour; dark's text keeps that at any, so dark's are picked by eye. */
-  --glass-app: 0.4;
-  --glass-panel: 0.7;
-  --app-fill: linear-gradient(color-mix(in srgb, var(--bg-panel) calc(var(--glass-app) * 100%), transparent) 0 0),
-    var(--mesh, none) center / cover fixed, var(--bg-app);
-  --panel-fill: linear-gradient(color-mix(in srgb, var(--bg-panel) calc(var(--glass-panel) * 100%), transparent) 0 0),
-    var(--mesh, none) center / cover fixed, var(--bg-panel);
-  color-scheme: dark;
-  --state-cross: var(--on-fill);
-  --icon-cutout: var(--on-fill);
-  --switch-knob: var(--on-fill);
-}
-
-/* oneui, dark only: what the light block below does not set again, so it would carry into light. */
-:root[data-palette=oneui]:not([data-theme=light]) {
-  --bg-pop-on: var(--ink-800);
-  --bg-cmd-on: var(--ink-800);
-  --btn-hover: var(--ink-800);
-}
-
-/* oneui, light */
-:root[data-palette=oneui][data-theme=light] {
-  --glass-app: 0.55;
-  --glass-panel: 0.75;
-  --shadow-panel: lch(0 0 0 / 0.04) 0 2px 8px, lch(0 0 0 / 0.03) 0 1px 1px;
-  --shadow-pop: lch(0 0 0 / 0.1) 0 10px 36px, lch(0 0 0 / 0.05) 0 2px 8px;
-  --overlay: color-mix(in srgb, var(--ink-950) 25%, transparent);
-  color-scheme: light;
-}
-
-html { background: var(--app-fill); scroll-behavior: smooth; }
-body { margin: 0; font: var(--weight-regular) var(--font-size-sm)/1.5 var(--font); color: var(--text-1); text-align: left;
-       -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
-a { color: inherit; }
+html { scroll-behavior: smooth; }
+body { text-align: left; }
 code { background: var(--bg-raised); border: 1px solid var(--border-2); padding: 0 4px; border-radius: var(--radius-mark); font-size: 0.92em; }
 p, ul, ol, table, blockquote, form { margin: 0 0 12px; }
-svg { flex: none; }
 kbd { font: var(--weight-medium) 11px var(--font); color: var(--text-3); border: 1px solid var(--border-3); border-radius: var(--radius-mark); padding: 0 4px; }
 
-:root[data-palette] { --floor: max(var(--tabs-h), env(keyboard-inset-height, 0px)); }
+:root[data-theme] { --floor: max(var(--tabs-h), env(keyboard-inset-height, 0px)); }
 
 /* sidebar */
-:root[data-palette] { --side-w: var(--rail-w, 48px); --status-bar-h: 8px; }
+:root[data-theme] { --side-w: var(--rail-w, 48px); --status-bar-h: 8px; }
 :root:has(.settings-side) { --side-w: 244px; }  /* Settings keeps Linear's sidebar of names */
 
 /* The splash (index.html, app/splash.ts), Linear's, read from linear.app's own HTML on 25 Oct: the window's background
    and the panel's empty outline, drawn before any script runs, in the page's theme, beside the sidebar's rail. It covers the app until the page can draw whole, then fades out in 0.1s, as Linear's does.
    Linear's logo fades in at the panel's middle, in 0.4s, only once a load has taken 1s; desk's penguin does the same,
    greyed and faint as Linear's grey logo is. */
-#splash { position: fixed; inset: 0; z-index: 100; background: var(--app-fill); pointer-events: none; transition: opacity var(--duration-quick); }
+#splash { position: fixed; inset: 0; z-index: 100; background: var(--bg-app); pointer-events: none; transition: opacity var(--duration-quick); }
 .splash-panel { position: absolute; top: 8px; right: 8px; bottom: var(--status-bar-h); left: var(--side-w); display: grid; place-items: center;
-                background: var(--panel-fill); border: 0.5px solid var(--border-2); border-radius: var(--radius-panel); box-shadow: var(--shadow-panel); }
+                background: var(--bg-panel); border: 0.5px solid var(--border-2); border-radius: var(--radius-panel); box-shadow: var(--shadow-panel); }
 .splash-mark { opacity: 0; filter: grayscale(1); animation: splash-mark 0.4s ease-out 1s forwards; }
 @keyframes splash-mark { to { opacity: 0.4; } }
 .splashed #splash, :root:active-view-transition-type(app) #splash { opacity: 0; }

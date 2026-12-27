@@ -20,7 +20,7 @@ import { GLYPH } from "../ui/icons";
 import { openMenu, toggled } from "../ui/menu";
 import { Bar, BarCrumb, BarLink, BarSep, BarTitle, Scroll } from "../ui/Page";
 import { sx } from "../ui/sx";
-import { color, part, radius, space, type } from "../ui/tokens.stylex";
+import { color, radius, space, type } from "luic/tokens.stylex";
 
 interface Setting {
   key: string;
@@ -273,7 +273,7 @@ const x = stylex.create({
     borderWidth: 1,
     borderStyle: "solid",
     borderColor: color["--border-2"],
-    borderRadius: part["--ext-tile-radius"],
+    borderRadius: radius["--radius-field"],
     color: color["--text-2"],
     "--tile-icon": "16px",
   },

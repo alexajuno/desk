@@ -11,7 +11,7 @@ import { dock } from "../store/dock";
 import { issues, type IssueComment } from "../store/issues";
 import { GLYPH } from "../ui/icons";
 import { cls, join } from "../ui/sx";
-import { color, radius, space, type } from "../ui/tokens.stylex";
+import { color, radius, space, type } from "luic/tokens.stylex";
 import { showThread } from "./Changes";
 import { openSession } from "./Dock";
 import { answersIn, refused } from "../lib/answer";

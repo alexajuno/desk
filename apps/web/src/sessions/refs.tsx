@@ -5,7 +5,7 @@ import { KEY } from "../lib/desk";
 import { issues } from "../store/issues";
 import { GLYPH, StateIcon } from "../ui/icons";
 import { sx } from "../ui/sx";
-import { color, radius } from "../ui/tokens.stylex";
+import { color, radius } from "luic/tokens.stylex";
 
 export type RefKind = "issue" | "folder" | "file" | "agent";
 export interface Ref { kind: RefKind; text: string; name: string; under: string }
