@@ -1370,7 +1370,7 @@ function taskName(s: LiveSession, t: Task): string {
   return t.kind === "local_bash" ? "Shell" : t.kind.includes("workflow") ? "Workflow" : "Task";
 }
 
-const KINDS = { agent: GLYPH.agent, shell: GLYPH.shell, watch: GLYPH.watch, workflow: GLYPH.workflow, task: GLYPH.clock };
+const KINDS = { agent: GLYPH.agent, shell: GLYPH.shell, watch: GLYPH.watch, workflow: GLYPH.workflow, task: GLYPH.gears };
 type Kind = keyof typeof KINDS;
 
 function runs(s: LiveSession, t: Task): Kind {

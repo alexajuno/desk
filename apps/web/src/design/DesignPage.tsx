@@ -259,7 +259,7 @@ export const DesignPage = observer(function DesignPage() {
             <div {...stylex.props(s.row)}>
               <StripPart wide>3/5 tasks</StripPart>
               <StripPart after on>{small(GLYPH.mates)}2</StripPart>
-              <StripPart after>{small(GLYPH.shell)}1</StripPart>
+              <StripPart after>{small(GLYPH.agent)}3{small(GLYPH.shell)}1{small(GLYPH.watch)}1{small(GLYPH.gears)}1</StripPart>
               <StripPart after>{small(GLYPH.bell)}2{small(GLYPH.clock)}1</StripPart>
               <FoldButton open={false} caret={CARET}>2 earlier messages</FoldButton>
               <FoldButton open caret={CARET}>Fold the earlier messages</FoldButton>
