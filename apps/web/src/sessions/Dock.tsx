@@ -21,14 +21,14 @@ import { drawnBy, markdown } from "../lib/markdown";
 import { enterSends, typing } from "../lib/keys";
 import { phone } from "../lib/phone";
 import { prime, seenPage, usePage } from "../api/page";
-import { HeadStatus, Lands, Screens, StepButtons, Title, useStep, type IssuePageData } from "../issues/IssueView";
+import { hasDetails, HeadStatus, Lands, Screens, StepButtons, Title, useStep, type IssuePageData } from "../issues/IssueView";
 import { useLive as useIssueLive } from "../issues/useLive";
 import { threadsUrl } from "../issues/linked";
 import { folderMenu } from "../issues/menus";
 import { setField, toClipboard } from "../issues/actions";
 import { dock, type Layout, type Tab } from "../store/dock";
 import { issues } from "../store/issues";
-import { deskMark, GLYPH, ISSUES_ICON, RailIcon, small, StateIcon } from "../ui/icons";
+import { deskMark, GLYPH, RailIcon, small, StateIcon } from "../ui/icons";
 import { Folded, FromCard } from "../ui/FromCard";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "luic";
@@ -232,7 +232,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   const tabbed = (docked || own) && Boolean(m?.chat || m?.lead || !quiet(s));
   const kept = tabbed ? dock.tabs[id] : undefined;
   useCoded(id, tabbed && s.greeted > 0, s.results.size, s.working);
-  const tab = kept && tabsOf(Boolean(here), hasCode(id)).includes(kept) ? kept : undefined;
+  const tab = kept && tabsOf(Boolean(here && hasDetails(here)), hasCode(id)).includes(kept) ? kept : undefined;
   const mates = useTeammates(s);
   const lead = useLive(tab === "changes" && m?.lead ? m.lead : null, false);
   const teams = Boolean(mates?.list.length);
@@ -405,6 +405,7 @@ const ChatHead = observer(function ChatHead({ s, docked, tabbed, inInbox }: { s:
   const m = s.meta;
   const page = chatPage.get(), here = m?.issue && page?.issue.slug === m.issue.slug ? page : null;
   if (m?.lead) return <MateHead s={s} tabbed={tabbed} inInbox={inInbox} />;
+  const tabs = tabsOf(Boolean(here && hasDetails(here)), hasCode(s.id)), folder = startsIn(s);
   return (
     <header {...sx("dock-head", fr.head, inInbox && fr.gone)}>
       {here && <HeadStatus issue={here.issue} />}
@@ -415,11 +416,11 @@ const ChatHead = observer(function ChatHead({ s, docked, tabbed, inInbox }: { s:
         </>
           : m?.chat ? <Title line title={m.title} save={(t) => renameChat(s.id, t)} xstyle={fr.titleInput} />
           : <span {...stylex.props(fr.titleText)}>{m?.title ?? ""}</span>}
-        {!m?.issue && startsIn(s) && <span title={startsIn(s)} {...stylex.props(fr.folder)}>{startsIn(s)}</span>}
+        {folder && folder !== "~" && <span title={folder} {...stylex.props(fr.folder)}>{folder}</span>}
       </div>
       {tabbed && (
-        <span role="tablist" aria-label="Views" data-session={s.id} {...sx("head-tabs", fr.tabs)}>
-          {tabsOf(Boolean(here), hasCode(s.id)).map((tab, at) => <TabButton key={tab ?? "chat"} id={s.id} tab={tab} at={at + 1} />)}
+        <span role="tablist" aria-label="Views" data-session={s.id} {...sx("head-tabs", fr.tabs, tabs.length < 2 && fr.gone)}>
+          {tabs.map((tab, at) => <TabButton key={tab ?? "chat"} id={s.id} tab={tab} at={at + 1} />)}
         </span>
       )}
       {here && docked && <HeadStep data={here} />}
@@ -2080,7 +2081,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
 // shortcuts probably", "we don't clone linear for this one though", the user, 17 Nov, over Linear's pills under the head).
 const TAB_BUTTONS = {
   chat: { icon: GLYPH.chat, label: "Chat", also: " or Ctrl ⇧ L" },
-  issue: { icon: ISSUES_ICON, label: "Issue", also: "" },
+  issue: { icon: GLYPH.wholeFile, label: "Details", also: "" },
   changes: { icon: GLYPH.changes, label: "Changes", also: " or Ctrl ⇧ G" },
 } as const;
 

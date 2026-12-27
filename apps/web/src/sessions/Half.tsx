@@ -8,7 +8,7 @@ import { observer } from "mobx-react-lite";
 import { useEffect, type CSSProperties } from "react";
 import { dock, type Tab } from "../store/dock";
 import { issues } from "../store/issues";
-import { IssueView, type IssuePageData } from "../issues/IssueView";
+import { Details, type IssuePageData } from "../issues/IssueView";
 import { openSession } from "./Dock";
 import { toast } from "luic";
 import { Scroll } from "../ui/Page";
@@ -17,8 +17,8 @@ import { ChangesHalf } from "./Changes";
 // The tabs in their order in the head, which their number keys follow; null is the chat.
 export const TABS = [null, "issue", "changes"] as const satisfies readonly (Tab | null)[];
 
-// The tabs a chat has: the issue's where it has one, Changes once it has changed code.
-export const tabsOf = (issue: boolean, code: boolean) => TABS.filter((tab) => tab === null || (tab === "issue" ? issue : code));
+// The tabs a chat has: Details once it holds something, Changes once it has changed code.
+export const tabsOf = (details: boolean, code: boolean) => TABS.filter((tab) => tab === null || (tab === "issue" ? details : code));
 
 const coded = observable.map<string, boolean>();
 
@@ -42,9 +42,9 @@ export function useCoded(session: string, shown: boolean, taken: number, working
 
 export const Half = observer(function Half({ tab, session, taken, here }: { tab: Tab; session: string; taken: number; here: IssuePageData | null }) {
   return (
-    <section aria-label={tab[0].toUpperCase() + tab.slice(1)} style={FILL} {...stylex.props(hs.half)}>
+    <section aria-label={tab === "changes" ? "Changes" : "Details"} style={FILL} {...stylex.props(hs.half)}>
       {tab === "changes" ? <ChangesHalf session={session} taken={taken} />
-        : <Scroll><IssueView data={here!} inChat /></Scroll>}
+        : <Scroll><Details data={here!} /></Scroll>}
     </section>
   );
 });
