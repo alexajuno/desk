@@ -13,6 +13,8 @@
 //     PUT    /api/issues/<slug>/sections/<name>   write it, the Markdown as the request's body; empty takes it out
 //     POST   /api/sessions/<id>/move            the session's own move into another folder, {"folder": ...} (bin/move)
 //     POST   /api/sessions/<id>/compact         the session's own compaction, {"focus": ...}, as its turn ends (bin/compact)
+//     GET    /api/sessions/<id>                 the desk chat whose session this is, 404 when none (usher)
+//     POST   /api/sessions/<id>/say             a message into that chat, running or rested: message, from (usher)
 //     GET    /api/sessions/<id>/comments        the threads on its diff lines, each with its comments (comments.ts)
 //     POST   /api/sessions/<id>/comments/<thread>   the session's answer on a thread: body, and resolve with fixed_in once
 //                                                  a commit fixed it
@@ -61,6 +63,7 @@ import * as settings from "./settings.ts";
 import * as labels from "./labels.ts";
 import * as sudo from "./sudo.ts";
 import * as teammates from "./teammates.ts";
+import * as transcript from "./transcript.ts";
 import * as calendar from "./calendar.ts";
 
 const OPEN = store.STATES.filter((s) => s !== "done" && s !== "dropped");
@@ -385,6 +388,25 @@ export function routes(app: FastifyInstance) {
   });
 
   app.get("/api/sessions/:slug/step", async (req: Req) => ({ note: await harness.afterStep(req.params.slug) }));
+
+  app.get("/api/sessions/:slug", async (req: Req) => {
+    const chat = chats.agentChatOf(req.params.slug);
+    if (!chat) throw new HttpError(404, "desk runs no such session.");
+    return { chat: chat.id };
+  });
+  app.post("/api/sessions/:slug/say", async (req: Req) => {
+    const id = req.params.slug, body = (req.body ?? {}) as Record<string, unknown>, message = str(body.message);
+    const chat = chats.agentChatOf(id);
+    if (!chat || chat.deleted) throw new HttpError(404, chat ? "The user deleted this chat." : "desk runs no such session.");
+    if (!message.trim()) throw new HttpError(422, "message is required.");
+    const tagged = transcript.PUSH.test(message) ? message : fill(HANDED, { who: chats.senderOf(str(body.from)), note: message.trim() });
+    try {
+      await agents.tell(id, tagged);
+    } catch (error) {
+      throw new HttpError(502, `The message did not reach the chat: ${(error as Error).message}`);
+    }
+    return { delivered: true };
+  });
 
   app.post("/api/sessions/:slug/sudo", async (req: Req, reply) => {
     harness.mustBeOn("harness_sudo");

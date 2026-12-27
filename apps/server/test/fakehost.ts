@@ -14,7 +14,7 @@ export async function fakeHost(home: string, port: string) {
     const now = Date.now();
     socket.emit("message", JSON.stringify({ type: "session", id, open: true, working, prompted: 1, replied: working ? null : now, ended: working ? null : now, tasks: 0 }));
   };
-  const host = { started: [] as Started[], say, failing: false, close: () => {} };
+  const host = { started: [] as Started[], sent: [] as { id: string; content: string }[], say, failing: false, close: () => {} };
   const server = createServer((req, res) => {
     let text = "";
     req.on("data", (c) => (text += c)).on("end", () => {
@@ -28,6 +28,8 @@ export async function fakeHost(home: string, port: string) {
         say(o.id, true);
         return answer({ id: o.id });
       }
+      const sent = /^\/sessions\/([^/]+)\/send$/.exec(req.url ?? "");
+      if (sent) host.sent.push({ id: sent[1], content: (JSON.parse(text) as { content: string }).content });
       answer({});
     });
   });

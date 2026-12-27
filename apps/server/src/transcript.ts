@@ -421,7 +421,7 @@ function summary(name: string, input: Record<string, unknown>): string {
 
 // A script's message for the user, which desk gives an agent to pass on (chats.ts, push). The agent's reply is what the
 // user reads; the panel says only who sent it.
-export const PUSH = /^<desk-push from="([^"]*)"[^>]*>/;
+export const PUSH = /^<(?:desk-push|usher) from="([^"]*)"[^>]*>/;
 
 // What desk adds after the user's first words in a chat from a thread's Inbox row (threads.ts): the thread and what
 // Claude may do with it, which the panel leaves out, showing only the words. A wake's block stands alone (wakes.ts).
@@ -575,7 +575,8 @@ function pushed(key: string, content: string, at: number): Item[] | null {
   const mate = mateOf(content);
   if (mate) return [{ t: "mate", key, ...mate }];
   const run = runCame(content, at);
-  return [run ? { t: "came", key: `${key}:came`, came: run, at } : { t: "note", key, text: `Sent by ${push[1]}` }];
+  const who = decoded(push[1].replace(/&quot;/g, '"').replace(/&#x27;/g, "'")); // usher escapes its name as HTML
+  return [run ? { t: "came", key: `${key}:came`, came: run, at } : { t: "note", key, text: `Sent by ${who}` }];
 }
 
 // A slash command Claude Code ran itself, such as /model sonnet, with what it printed, from the transcript's

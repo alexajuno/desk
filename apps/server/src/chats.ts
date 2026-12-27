@@ -436,10 +436,12 @@ async function startAs(chat: Chat, became: Partial<Chat>, runs: models.Pick | nu
   await save(chat);
 }
 
+export const senderOf = (from: string) => from.replace(/["<>\n]/g, " ").trim().slice(0, 60) || "a script";
+
 // A script's message for the user (POST /api/agents/<name>/say): a new chat with the agent, on the message. The panel
 // shows it only as who sent it (transcript.ts, PUSH); the agent's reply is what the user reads.
 export async function push(agent: Agent, text: string, from: string): Promise<Chat> {
-  const who = from.replace(/["<>\n]/g, " ").trim().slice(0, 60) || "a script";
+  const who = senderOf(from);
   return agentChat(agent, fill(HANDED, { who, note: text.trim() }), { from: who });
 }
 
