@@ -54,14 +54,6 @@ def calendar(action, **keys):
     return {"source": "calendar", "kind": "event", "action": action, "at": "2026-12-11T15:00:00+07:00", **{**CLUB, **keys}}
 
 
-class Desk:
-    def __init__(self):
-        self.filed = []
-
-    def file(self, title, why, due):
-        self.filed.append((title, why, due))
-
-
 class Case(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -69,13 +61,12 @@ class Case(unittest.TestCase):
         root = Path(folder.name)
         (root / "plan.toml").write_text(PLAN)
         self.paths = hub.Paths(root / "plan.toml", root / "keeper.db")
-        self.desk = Desk()
-        self.slept = []
+        self.told, self.now = [], datetime.datetime(2026, 12, 11, 12, 15)
 
     def feed(self, *events):
         lines = [e if isinstance(e, str) else json.dumps(e) for e in events]
         with redirect_stderr(io.StringIO()) as err:
-            code = hub.run(lines, hub.Hub(self.paths, self.desk, self.slept.append))
+            code = hub.run(lines, hub.Hub(self.paths, lambda *said: self.told.append(said), lambda: self.now))
         self.err = err.getvalue()
         return code
 
@@ -120,50 +111,38 @@ class Notifications(Case):
         self.assertEqual([(e.say, e.portions) for e in entries], [(diaries.UNASKED, 1)])
         self.assertEqual(entries[0].at, "2026-12-11 11:40:05")
 
-    def test_food_here_files_an_issue_to_pay_the_driver(self):
-        self.feed(phone("11:40:05", "12:10 - 12:20"), phone("12:12:30", "Your order has arrived. Meet the rider", key="0|com.example.meals|0|null|1"))
-        self.assertEqual(len(self.desk.filed), 1)
-        self.assertEqual(self.desk.filed[0][0], "Pay the driver from the bank")
-        self.assertEqual(self.desk.filed[0][2], "2026-12-11T12:12")
+    ARRIVED = phone("12:12:30", "Your order has arrived. Meet the rider", key="0|com.example.meals|0|null|1")
 
-    def test_a_desk_back_after_a_restart_still_gets_the_issue(self):
-        desk = self.desk
-
-        class Restarting:
-            tries = 0
-
-            def file(self, title, why, due):
-                Restarting.tries += 1
-                if Restarting.tries <= 2:
-                    raise ValueError("desk did not answer")
-                desk.file(title, why, due)
-
+    def test_food_here_says_to_pay_the_driver_once(self):
         self.feed(phone("11:40:05", "12:10 - 12:20"))
-        self.desk = Restarting()
-        self.assertEqual(self.feed(phone("12:12:30", "Your order has arrived. Meet the rider", key="0|com.example.meals|0|null|1")), 0)
-        self.assertEqual(self.slept, [1, 2])
-        self.assertEqual(len(desk.filed), 1)
+        for _ in range(2):
+            self.assertEqual(self.feed(self.ARRIVED), 0)
+        self.assertEqual(self.told, [("Pay the driver from the bank", "MealBox says the food ordered at 11:40 is here. The keeper counts the week from the bank.")])
         self.assertEqual(len(self.kept()), 2)
 
-    def test_a_desk_that_stays_down_fails_the_run_and_the_event_again_files_the_issue(self):
-        class Down:
-            def file(self, title, why, due):
-                raise ValueError("desk did not answer")
+    def test_food_that_came_long_ago_is_kept_and_not_told(self):
+        self.now = datetime.datetime(2026, 12, 11, 12, 43)
+        self.assertEqual(self.feed(phone("11:40:05", "12:10 - 12:20"), self.ARRIVED), 0)
+        self.assertEqual((self.told, len(self.kept()), len(diaries.load(self.paths.db))), ([], 2, 1))
 
-        arrived = phone("12:12:30", "Your order has arrived. Meet the rider", key="0|com.example.meals|0|null|1")
-        self.feed(phone("11:40:05", "12:10 - 12:20"))
-        desk = self.desk
-        self.desk = Down()
-        self.assertEqual(self.feed(arrived), 1)
-        self.assertIn("desk did not answer", self.err)
-        self.assertEqual(self.slept, list(hub.PAUSES))
-        self.assertEqual(len(self.kept()), 1)
-        self.desk = desk
-        self.assertEqual(self.feed(arrived), 0)
-        self.assertEqual(len(desk.filed), 1)
-        self.assertEqual(self.feed(arrived), 0)
-        self.assertEqual(len(desk.filed), 1)
-        self.assertEqual(len(self.kept()), 2)
+
+class Notifying(unittest.TestCase):
+    def shown(self, script):
+        with tempfile.TemporaryDirectory() as folder:
+            stand_in, said = Path(folder) / "notify-send", Path(folder) / "said"
+            if script:
+                stand_in.write_text(f"#!/bin/sh\n{script}\n")
+                stand_in.chmod(0o755)
+            with mock.patch.dict(os.environ, {"PATH": f"{folder}:/usr/bin" if script else folder, "SAID": str(said)}), redirect_stderr(io.StringIO()) as err:
+                hub.notify("Pay the driver 96.500đ", "Cơm Rang & Cơm Gà <b>")
+            return said.read_text().splitlines() if said.exists() else [], err.getvalue()
+
+    def test_it_is_a_desktop_notification_with_its_text_kept_plain(self):
+        self.assertEqual(self.shown('printf "%s\\n" "$@" > "$SAID"'), (["-a", "keeper", "--", "Pay the driver 96.500đ", "Cơm Rang &amp; Cơm Gà &lt;b&gt;"], ""))
+
+    def test_one_that_cannot_be_shown_fails_nothing(self):
+        self.assertIn("could not show 'Pay the driver", self.shown(None)[1])
+        self.assertIn("notify-send ended with 1", self.shown("exit 1")[1])
 
 
 class Use(Case):

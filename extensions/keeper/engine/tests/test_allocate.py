@@ -43,13 +43,9 @@ def at(hour, minute=0, day=SATURDAY):
 
 class Desk:
     def __init__(self, found=()):
-        self.held = {}
         self.found = list(found)
         self.made = 0
         self.sent = []
-
-    def todos(self):
-        return [i for i in self.held.values() if i["state"] not in ("done", "dropped")]
 
     def day(self, on):
         return [e for e in self.found if e["start"][:10] == on.isoformat()]
@@ -237,9 +233,7 @@ class Long(unittest.TestCase):
         self.assertIn("Not in the calendar", text)
 
     def test_it_names_what_it_runs_into(self):
-        self.desk.held["DESK-1"] = {"id": "DESK-1", "title": "Call the bank", "why": "", "due": "2026-12-12T11:00", "state": "backlog"}
         text = self.long("14:55")
-        self.assertIn("Call the bank, due at 11:00", text)
         self.assertIn("you reach Book club #12: Rivers and maps at 15:10, 10 min late", text)
 
     def test_an_unknown_event_says_what_the_day_has(self):

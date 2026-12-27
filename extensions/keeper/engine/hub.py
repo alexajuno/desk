@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 import argparse
 import datetime
+import html
 import json
+import subprocess
 import sys
-import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -11,14 +12,13 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 from ledger import agenda
-from decisions import outings as allocate
 from ledger import bank
 from ledger import days
 from ledger import notifications
 from ledger import store
 from budget import plan as planner
 
-PAUSES = (1, 2, 4, 8, 16, 32)
+LATE = datetime.timedelta(minutes=30)
 
 
 @dataclass
@@ -28,10 +28,9 @@ class Paths:
 
 
 class Hub:
-    def __init__(self, paths=None, desk=None, sleep=time.sleep):
+    def __init__(self, paths=None, tell=None, clock=datetime.datetime.now):
         self.paths = paths or Paths()
-        self.desk = desk or allocate.Desk()
-        self.sleep = sleep
+        self.tell, self.clock = tell or notify, clock
         self.heard = None
         self.taken = None
         self.kinds = {("phone", "notification"): self.notification, ("phone", "use"): self.use, ("laptop", "use"): self.use,
@@ -56,14 +55,9 @@ class Hub:
         n = notifications.Notification(event["at"], event["app"], event["key"], event["title"], event["text"], bool(event["gone"]))
         if not notifications.changed(self.taken, n):
             return
-        for pause in (*PAUSES, None):
-            try:
-                notifications.heard(plan, [*self.heard, n], n, self.paths.db, self.desk, notifications.moment_of(n.at))
-                break
-            except ValueError:
-                if pause is None:
-                    raise
-                self.sleep(pause)
+        at = notifications.moment_of(n.at)
+        tell = self.tell if self.clock() - at < LATE else lambda title, why: None
+        notifications.heard(plan, [*self.heard, n], n, self.paths.db, tell, at)
         notifications.append(self.paths.db, n)
         self.heard.append(n)
         self.taken[n.key] = n
@@ -88,6 +82,16 @@ class Hub:
             agenda.keep(event, self.paths.db)
         else:
             raise ValueError(f"calendar event with action {event['action']!r}")
+
+
+def notify(title, why):
+    try:
+        ended = subprocess.run(["notify-send", "-a", "keeper", "--", title, html.escape(why, quote=False)], timeout=5).returncode
+        wrong = f"notify-send ended with {ended}" if ended else None
+    except (OSError, subprocess.TimeoutExpired) as error:
+        wrong = error
+    if wrong:
+        print(f"hub: could not show {title!r}: {wrong}", file=sys.stderr, flush=True)
 
 
 def flat(event):

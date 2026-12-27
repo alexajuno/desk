@@ -117,13 +117,6 @@ class Desk:
         except OSError as error:
             raise ValueError(f"desk did not answer: {error}") from None
 
-    def todos(self):
-        return self.call("GET", "/api/issues?label=kind:todo")
-
-    def file(self, title, why, due):
-        return self.call("POST", "/api/issues", {"title": title, "body": f"{why}\n\nFiled by the keeper.", "due": due,
-                                                 "labels": {"kind": "todo"}})
-
     def day(self, on):
         found, note = agenda.fetch(self.url, on, 1)
         if note:
@@ -456,14 +449,8 @@ def change_line(c, on):
     return f"  {c.title}: {when(agenda.moment(c.now['start']), on)}, was {when(agenda.moment(c.was['start']), on)}"
 
 
-def touches(desk, after, stop, found, low, high):
+def touches(after, stop, found, low, high):
     out = []
-    for t in desk.todos():
-        due = t.get("due")
-        if not due or "T" not in due:
-            continue
-        if low <= agenda.moment(due) < high:
-            out.append(f"  {t['title']}, due at {when(agenda.moment(due), after.on)}")
     for e in after.fixed:
         if low <= agenda.moment(e["start"]) < high:
             out.append(f"  {e['title']} at {agenda.moment(e['start']):%H:%M}, while you are still out")
@@ -492,7 +479,7 @@ def retell(desk, before, after, id, found):
         lines.append("Not in the calendar, so nothing there moved.")
     if new.until > old.until:
         low, high = old.until, max(free_after(after, new), free_after(before, old))
-        hit = touches(desk, after, new, found, low, high)
+        hit = touches(after, new, found, low, high)
         if hit:
             lines += ["It runs into:"] + hit
     lines.append(next_line(after, new))

@@ -83,7 +83,7 @@ def asked(o, found, diary):
     return fits[-1] if fits else None
 
 
-def heard(plan, seen, n, diary_path, desk, now):
+def heard(plan, seen, n, diary_path, tell, now):
     found = orders(plan.get("notifications", {}).get("order", {}), seen)
     diary = diaries.load(diary_path)
     for o in found:
@@ -96,7 +96,7 @@ def heard(plan, seen, n, diary_path, desk, now):
         if o.arrived == n:
             price = f" {answer.price:,}đ".replace(",", ".") if answer else ""
             why = f"{o.name} says the food ordered at {placed:%H:%M} is here. The keeper counts the week from {bank.feed(plan)}."
-            desk.file(f"Pay the driver{price} from {bank.feed(plan)}", why, now.strftime("%Y-%m-%dT%H:%M"))
+            tell(f"Pay the driver{price} from {bank.feed(plan)}", why)
 
 
 def changed(last, n):

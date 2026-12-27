@@ -34,6 +34,6 @@ It is resource allocation. A week is 168 hours, the scarce resource; the wage tu
 
 ## Trying a change
 
-- A test desk runs an engine of its own on a copy of the user's data, made as it starts, in its own data folder. It files into the test desk and writes nothing to the calendar.
+- A test desk runs an engine of its own on a copy of the user's data, made as it starts, in its own data folder. It writes nothing to the calendar.
 - `python3 -m unittest discover -s extensions/keeper/engine/tests` with `KEEPER_DATA=/nonexistent`, so that no test can lean on the user's data. The pages' few tests run with `pnpm --filter web test`.
 - By hand: `KEEPER_DATA=<a copy> extensions/keeper/engine/server.py --port <free>`, and `keeper.url` set to it.

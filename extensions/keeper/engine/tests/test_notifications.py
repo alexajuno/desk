@@ -27,14 +27,6 @@ def seen(at, text, key=FOOD, gone=False, title="MealBox"):
     return Notification(f"2026-12-11 {at}:00", "com.example.meals", key, title, text, gone)
 
 
-class Desk:
-    def __init__(self):
-        self.filed = []
-
-    def file(self, title, why, due):
-        self.filed.append((title, why, due))
-
-
 class Orders(unittest.TestCase):
     def found(self, *notes):
         return [(o.placed.at[11:16], o.arrived.at[11:16] if o.arrived else None) for o in notifications.orders(RULES, notes)]
@@ -77,8 +69,7 @@ class Heard(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.diary = Path(folder.name) / "keeper.db"
-        self.desk = Desk()
-        self.notes = []
+        self.told, self.notes = [], []
 
     def ask(self, at, price=96_500, say="yes"):
         diaries.record(self.diary, datetime.datetime.fromisoformat(f"2026-12-11 {at}:00"), what="cơm rang x2", price=price,
@@ -86,7 +77,7 @@ class Heard(unittest.TestCase):
 
     def hear(self, n):
         self.notes.append(n)
-        notifications.heard(PLAN, self.notes, n, self.diary, self.desk, datetime.datetime.fromisoformat(n.at))
+        notifications.heard(PLAN, self.notes, n, self.diary, lambda *said: self.told.append(said), datetime.datetime.fromisoformat(n.at))
 
     def test_an_order_after_a_yes_is_left_as_asked(self):
         self.ask("11:25")
@@ -115,38 +106,37 @@ class Heard(unittest.TestCase):
         self.hear(seen("18:10", "Your order is on its way to you soon.", title="Your order has been picked up!"))
         self.assertEqual([a.say for a in diaries.load(self.diary)], ["yes"])
 
-    def test_food_here_files_an_issue_to_pay_the_driver_what_was_asked(self):
+    def test_food_here_says_to_pay_the_driver_what_was_asked(self):
         self.ask("11:25")
         self.hear(seen("11:30", "12:20 - 12:30"))
         self.hear(seen("12:25", HERE, key=ARRIVAL, title=SHOP))
-        self.assertEqual(self.desk.filed, [("Pay the driver 96.500đ from Blue Bank",
-                                            "MealBox says the food ordered at 11:30 is here. The keeper counts the week from Blue Bank.",
-                                            "2026-12-11T12:25")])
+        self.assertEqual(self.told, [("Pay the driver 96.500đ from Blue Bank",
+                                      "MealBox says the food ordered at 11:30 is here. The keeper counts the week from Blue Bank.")])
 
-    def test_food_here_from_an_unasked_order_files_one_with_no_price(self):
+    def test_food_here_from_an_unasked_order_says_no_price(self):
         self.hear(seen("11:30", "12:20 - 12:30"))
         self.hear(seen("12:25", HERE, key=ARRIVAL, title=SHOP))
-        self.assertEqual([title for title, _, _ in self.desk.filed], ["Pay the driver from Blue Bank"])
+        self.assertEqual([title for title, _ in self.told], ["Pay the driver from Blue Bank"])
 
-    def test_the_window_saying_it_arrived_after_the_arrival_files_nothing_more(self):
+    def test_the_window_saying_it_arrived_after_the_arrival_says_nothing_more(self):
         self.ask("11:25")
         self.hear(seen("11:30", "12:20 - 12:30"))
         self.hear(seen("12:15", HERE, key=ARRIVAL, title=SHOP))
         self.hear(seen("12:20", "Your order has arrived! Tell us how it was.",
                        title="Time to eat"))
-        self.assertEqual(len(self.desk.filed), 1)
+        self.assertEqual(len(self.told), 1)
 
     def test_the_window_saying_it_arrived_is_enough_alone(self):
         self.ask("11:25")
         self.hear(seen("11:30", "12:20 - 12:30"))
         self.hear(seen("12:20", "Your order has arrived! Tell us how it was.", title="Time to eat"))
-        self.assertEqual([due for _, _, due in self.desk.filed], ["2026-12-11T12:20"])
+        self.assertEqual(len(self.told), 1)
 
-    def test_an_update_of_the_window_files_nothing(self):
+    def test_an_update_of_the_window_says_nothing(self):
         self.ask("11:25")
         self.hear(seen("11:30", "12:20 - 12:30"))
         self.hear(seen("11:45", "12:25 - 12:35"))
-        self.assertEqual((self.desk.filed, len(diaries.load(self.diary))), ([], 1))
+        self.assertEqual((self.told, len(diaries.load(self.diary))), ([], 1))
 
 
 if __name__ == "__main__":
