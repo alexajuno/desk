@@ -9,7 +9,7 @@ const r = new TestRepo(), home = r.root;
 Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test", XDG_RUNTIME_DIR: home, PORT: "8997", PATH: join(home, "bin") });
 const db = await import("../src/db.ts"), store = await import("../src/issues.ts"), chats = await import("../src/chats.ts");
 const { api } = await import("../src/extensions.ts");
-const desk = api("tickets");
+const desk = api("usher");
 let host: Awaited<ReturnType<typeof fakeHost>>;
 
 before(async () => {

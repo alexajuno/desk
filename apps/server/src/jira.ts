@@ -1,5 +1,4 @@
-// A Jira ticket whose link a chat holds, the thread jira:<KEY> (threads.ts, idOf): desk reads it, and searches for the
-// extensions.
+// A Jira ticket whose link a chat holds, the thread jira:<KEY> (threads.ts, idOf), which desk only reads.
 //
 // Nothing here logs the Atlassian API token or a ticket's text, or keeps either outside this process's memory.
 import { execFile } from "node:child_process";
@@ -72,16 +71,4 @@ export async function thread(id: string): Promise<{ who: string; at: number; tex
       text: `${key} ${f.summary} (${f.status?.name ?? "no status"})\n${clip(String(f.description ?? "(no description)").trim())}` },
     ...((f.comment?.comments ?? []) as Record<string, any>[]).map((c) => ({ who: c.author?.displayName ?? "someone", at: seconds(c.updated), text: clip(String(c.body ?? "").trim()) })),
   ];
-}
-
-export async function search(jql: string): Promise<{ key: string; title: string; link: string }[]> {
-  const found: { key: string; title: string; link: string }[] = [];
-  let page: string | undefined;
-  do {
-    const r = await call("search/jql", { jql, fields: "summary", maxResults: "100", ...(page && { nextPageToken: page }) });
-    if (!Array.isArray(r.issues)) throw new Error("Jira’s answer holds no tickets");
-    for (const t of r.issues as { key: string; fields?: { summary?: string } }[]) found.push({ key: t.key, title: String(t.fields?.summary ?? ""), link: linkOf(t.key) });
-    page = r.isLast ? undefined : r.nextPageToken;
-  } while (page);
-  return found;
 }

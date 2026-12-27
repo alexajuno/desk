@@ -27,7 +27,7 @@ await inbox.load();
 await db.write((tx) => tx.query("insert into extensions_off (name) values ('drawio')"));
 await extensions.start();
 
-const { window } = extensions.api("tickets");
+const { window } = extensions.api("usher");
 const provider = { answer: async ({ method, path, query, body }: { method: string; path: string; query: string; body?: unknown }) => ({ status: 200, body: { method, path, query, body } }) };
 let page = window.registerPageProvider("garden", provider);
 
@@ -43,12 +43,12 @@ async function row(): Promise<Row | undefined> {
 }
 
 test("an optional extension runs only once it is installed, and is there again as desk starts", async () => {
-  assert.deepEqual([extensions.one("tickets").optional, extensions.one("tickets").on, extensions.one("drawio").optional], [true, false, false]);
+  assert.deepEqual([extensions.one("usher").optional, extensions.one("usher").on, extensions.one("drawio").optional], [true, false, false]);
   const kept = async () => (await db.sql().query<{ name: string }>("select name from extensions_installed")).rows.map((r) => r.name);
-  await extensions.turn("tickets", true);
-  assert.equal(extensions.one("tickets").on, true);
-  assert.deepEqual(await kept(), ["tickets"]);
-  await extensions.turn("tickets", false);
+  await extensions.turn("usher", true);
+  assert.equal(extensions.one("usher").on, true);
+  assert.deepEqual(await kept(), ["usher"]);
+  await extensions.turn("usher", false);
   assert.deepEqual(await kept(), []);
   page = window.registerPageProvider("garden", provider);
 });

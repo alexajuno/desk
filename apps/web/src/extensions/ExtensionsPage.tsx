@@ -109,9 +109,11 @@ function List({ list, turn, harness, change }: { list: Extension[]; turn: Turn; 
       <Group title="Harness" about="What desk does around every Claude session">
         {HARNESS.map((h) => <HarnessRow key={h.id} {...h} on={harness[h.id]} change={(on) => void change({ [h.id]: on })} />)}
       </Group>
-      <Group title="Extensions" about="Connect desk to the rest of your tools">
-        {list.map((e) => <ExtensionRow key={e.name} e={e} turn={turn} />)}
-      </Group>
+      {list.length > 0 && (
+        <Group title="Extensions" about="Connect desk to the rest of your tools">
+          {list.map((e) => <ExtensionRow key={e.name} e={e} turn={turn} />)}
+        </Group>
+      )}
     </>
   );
 }

@@ -147,8 +147,6 @@ importers:
 
   extensions/drawio: {}
 
-  extensions/tickets: {}
-
   extensions/usher: {}
 
 packages:

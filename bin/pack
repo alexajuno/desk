@@ -5,9 +5,7 @@ bin/build
 rm -rf out
 out=out/package
 (cd apps/server && pnpm exec tsc --noEmit false --outDir ../../$out --rootDir ../.. --rewriteRelativeImportExtensions --allowImportingTsExtensions false --removeComments)
-find $out/extensions -mindepth 1 -maxdepth 1 ! -name tickets -exec rm -rf {} +
-cp extensions/tickets/icon.svg $out/extensions/tickets/
-jq '.main |= sub("\\.ts$"; ".js")' extensions/tickets/package.json >$out/extensions/tickets/package.json
+rm -rf $out/extensions
 mkdir -p $out/apps/web $out/bin
 cp -r apps/web/dist-next $out/apps/web/dist
 cp -r skills agents $out/

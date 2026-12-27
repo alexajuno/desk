@@ -436,6 +436,7 @@ export async function open(): Promise<Db> {
       where threads like '%"mail:%'`);
   opened.exec("delete from extensions_off where name = 'penpot'; delete from meta where name = 'mcp penpot'");
   opened.exec("delete from extensions_installed where name = 'keeper'; delete from meta where name = 'extension keeper seen'");
+  opened.exec("delete from extensions_installed where name = 'tickets'; delete from meta where name in ('extension tickets seen', 'extension tickets told')");
   opened.exec("drop table if exists changes_seen");
   opened.exec("delete from inbox where id like 'todo:%'");
   opened.exec(triggers(opened));

@@ -27,7 +27,6 @@ import { EXT, HOME, REPO, TEST } from "./config.ts";
 import { sql } from "./db.ts";
 import { HttpError } from "./httperror.ts";
 import * as inboxItems from "./inboxitems.ts";
-import * as jira from "./jira.ts";
 import * as lasting from "./lasting.ts";
 import * as settings from "./settings.ts";
 import * as sync from "./sync.ts";
@@ -542,13 +541,9 @@ export function api(owner: string) {
       },
       quietUntil: (until: number | null) => push.quietUntil(until),
     },
-    jira: {
-      search: jira.search,
-    },
     chats: {
       keepOneChat: (agent: string) => new Disposable(lasting.keep(agent)),
       start: startChat,
-      holds: (thread: string) => chatstore.holderOf(thread) !== null,
       registerWaitsProvider(provider: waits.WaitsProvider) {
         const drop = waits.register(owner, provider), changed = provider.onDidChangeWaits(barChanged);
         barChanged();
