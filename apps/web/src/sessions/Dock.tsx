@@ -56,6 +56,7 @@ import { standing, STOP_ICON } from "./Teammates";
 import { Countdown, Dictate } from "./Voice";
 import { canTalk } from "./mic";
 import { voice, type Ear } from "./voice";
+import { forget as forgetOnDevice, keep as keepOnDevice, kept as keptOnDevice, type Kept as OnDevice } from "../sync/kept";
 import { hold } from "../sync/newer";
 import { media } from "../ui/media.stylex";
 import { cls, join, sx } from "../ui/sx";
@@ -114,7 +115,8 @@ export async function makeSession(draft: string): Promise<string | null> {
   }
   const { id } = await res.json();
   made.add(id);
-  if (draft && !drafts()[id]) keepDraft(id, draft);
+  if (!draft) carryUnsent(id);
+  else if (!drafts()[id]) keepDraft(id, draft);
   runInAction(() => wantsFocus.set({ id, type: false }));
   return id;
 }
@@ -1640,7 +1642,7 @@ async function runsIn(text: string): Promise<{ set: { model?: string; effort?: s
 }
 
 // What is typed and not yet sent, by chat (localStorage.composerDrafts), so a closed or reloaded tab gives it back,
-// as claude.ai's composer does. Text only: attached files would soon fill the browser's few megabytes. The 50 chats typed in
+// as claude.ai's composer does. Its files are in IndexedDB (sync/kept.ts). The 50 chats typed in
 // last keep theirs. What Ctrl S put away is kept the same way (localStorage.composerStashes).
 type Kept = "composerDrafts" | "composerStashes";
 
@@ -1656,6 +1658,34 @@ function keep(store: Kept, id: string, text: string) {
 
 const keepDraft = (id: string, text: string) => keep("composerDrafts", id, text);
 
+const keeping = new Map<string, Promise<Attached[]>>();
+
+function keepFiles(id: string, files: Promise<Attached[]>) {
+  keeping.set(id, files);
+  void files.then(settle).then(async (list) => {
+    if (keeping.get(id) !== files) return;
+    await (list.length ? keepOnDevice<DraftFiles>("drafts", { key: id, at: Date.now(), files: list }) : forgetOnDevice("drafts", id));
+    if (keeping.get(id) === files) keeping.delete(id);
+  });
+}
+
+interface DraftFiles extends OnDevice { files: Attachment[] }
+
+const filesOf = (id: string): Promise<Attached[]> => keeping.get(id) ?? keptOnDevice<DraftFiles>("drafts", id).then((had) => had?.files ?? []);
+
+function carryUnsent(to: string) {
+  const from: string | undefined = localStorage.unsentChat;
+  localStorage.unsentChat = to;
+  if (!from) return;
+  for (const store of ["composerDrafts", "composerStashes"] as const) {
+    keep(store, to, kept(store)[from] ?? "");
+    keep(store, from, "");
+  }
+  const files = filesOf(from);
+  keepFiles(to, files);
+  keepFiles(from, files.then(() => []));
+}
+
 // What Ctrl S put away, one per chat, as Claude Code's stash: the text, its files while the page lasts, and where the
 // cursor was.
 interface Stash { text: string; attached: Attached[]; caret: number }
@@ -1665,6 +1695,19 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
   const [text, setText] = useState(() => drafts()[s.id] ?? "");
   useEffect(() => keepDraft(s.id, text), [s.id, text]);
   const [attached, setAttached] = useState<Attached[]>([]);
+  const untouched = useRef(attached);
+  useEffect(() => {
+    let here = true;
+    void filesOf(s.id).then((files) => {
+      if (!here || !files.length) return;
+      setAttached((now) => [...files, ...now]);
+      leaveUnread(files);
+    });
+    return () => { here = false; };
+  }, [s.id]);
+  useEffect(() => { if (attached !== untouched.current) keepFiles(s.id, Promise.resolve(attached)); }, [s.id, attached]);
+  const begun = s.items.length > 0;
+  useEffect(() => { if (begun && localStorage.unsentChat === s.id) delete localStorage.unsentChat; }, [s.id, begun]);
   const [stash, setStash] = useState<Stash | null>(() => {
     const t = kept("composerStashes")[s.id];
     return t ? { text: t, attached: [], caret: t.length } : null;
@@ -1695,7 +1738,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
   useEffect(() => { if (voice.session === s) voice.changed(box.current?.text() ?? ""); }, [text]);
   const touched = () => { if (voice.session === s) voice.touch(); };
   const heard = voice.session === s ? voice.heard : "", empty = !text.trim() && !attached.length && !heard;
-  const unkept = attached.length > 0 || Boolean(stash?.attached.length) || voice.listening || voice.session === s;
+  const unkept = attached.some((a) => a.ready) || Boolean(stash?.attached.length) || voice.listening || voice.session === s;
   useEffect(() => (unkept ? hold() : undefined), [unkept]);
   const commands = useRef<Promise<Pick[]> | null>(null);
   const hints = useRef(new Map<string, string | undefined>());
@@ -1905,6 +1948,10 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
     requestAnimationFrame(() => box.current?.setCaret(back.text.length));
   }
 
+  function leaveUnread(files: Attached[]) {
+    for (const a of files) void a.ready?.then((read) => read || setAttached((now) => now.filter((x) => x !== a)));
+  }
+
   function attach(files: Iterable<File>) {
     const list = [...files], has = attached.reduce((n, a) => n + a.size, 0), adds = list.reduce((n, f) => n + f.size, 0);
     if (!list.length) return;
@@ -1912,7 +1959,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
     if (has + adds > MAX_ATTACHED) return toast(`A message carries up to ${megabytes(MAX_ATTACHED)} of files${has ? `, and ${megabytes(has)} is attached already` : ""}.`);
     const adding = list.map(attaching);
     setAttached((now) => [...now, ...adding]);
-    for (const a of adding) void a.ready?.then((read) => read || setAttached((now) => now.filter((x) => x !== a)));
+    leaveUnread(adding);
   }
 
   return (

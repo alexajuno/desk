@@ -1,17 +1,18 @@
-type Kind = "chats" | "pages" | "rows";
+type Kind = "chats" | "pages" | "rows" | "drafts";
 
 export interface Kept { key: string; at: number }
 
-const MOST: Record<Kind, number> = { chats: 60, pages: 60, rows: 20 };
+const MOST: Record<Kind, number> = { chats: 60, pages: 60, rows: 20, drafts: 50 };
 
-const SHAPE = 2;
+const SHAPE = 3;
 
 const opened = new Promise<IDBDatabase | null>((done) => {
   try {
     const ask = indexedDB.open("desk", SHAPE);
     ask.onupgradeneeded = () => {
-      for (const old of [...ask.result.objectStoreNames]) ask.result.deleteObjectStore(old);
-      for (const kind of Object.keys(MOST)) ask.result.createObjectStore(kind, { keyPath: "key" }).createIndex("at", "at");
+      const had = [...ask.result.objectStoreNames];
+      for (const old of had) if (old !== "drafts") ask.result.deleteObjectStore(old);
+      for (const kind of Object.keys(MOST)) if (kind !== "drafts" || !had.includes(kind)) ask.result.createObjectStore(kind, { keyPath: "key" }).createIndex("at", "at");
     };
     ask.onsuccess = () => {
       ask.result.onversionchange = () => ask.result.close();
