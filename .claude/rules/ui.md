@@ -73,7 +73,7 @@ desk uses StyleX for both (13 Dec: "we need base token, assets and everything wi
 
 What the user saw or was offered and did not want, which the code cannot show. Don't build or propose one of these again unless they ask. Add a line only when they turn something down: what never to do, and why. What a screen does now is read in its code.
 
-- No welcome page or steps to click through for someone new: the `setup` agent greets them in a chat. "don't build welcome page", "we should launch an agent sets everything up" (25 Dec).
+- No welcome page or steps to click through for someone new: "don't build welcome page" (25 Dec).
 - No todo list, Todos page or due dates: reminders are in Todoist. "now that i'm switching to todoist, i think we'll have desk becomes a wrapper interface and agent sdk over claude only" (27 Dec).
 - No page, board or front door for the agents' running work: the list in the Ctrl K box and a lead chat's strip show it. "why do we need a new page again" (13 Dec).
 - No list of the agents in a column beside the chat: "how it's listed is kind of ugly. No linear spirit", "i really like a single zen chat interface in the middle" (25 Dec, DESK-1738).

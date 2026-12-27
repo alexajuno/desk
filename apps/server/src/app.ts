@@ -12,7 +12,7 @@ import * as apps from "./apps.ts";
 import * as chats from "./chats.ts";
 import * as conversation from "./conversation.ts";
 import * as customeditors from "./customeditors.ts";
-import { ADDRESS, expand, HOME, PORT, TEST } from "./config.ts";
+import { expand, HOME, PORT, TEST } from "./config.ts";
 import * as store from "./issues.ts";
 import { byRank, CLOSED } from "./issues.ts";
 import * as land from "./land.ts";
@@ -86,10 +86,10 @@ const hostname = (host: string) => {
   }
 };
 
-// Whether desk's own page sent the request: its Origin is the page's own address. The agent's curl sends none.
+// Whether desk's own page sent the request: its Origin is the page's own address, on a loopback name or, through
+// `tailscale serve`, over HTTPS on this machine's tailnet name (tailnet.ts). The agent's curl sends none.
 function fromPage(req: FastifyRequest): boolean {
   const host = req.headers.host ?? "", name = hostname(host);
-  if (ADDRESS && host === ADDRESS.host) return req.headers.origin === ADDRESS.origin;
   if (LOOPBACK.has(name)) return req.headers.origin === `http://${host}`;
   return name === tailnetName() && req.headers.origin === `https://${host}`;
 }

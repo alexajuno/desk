@@ -3,7 +3,3 @@ node_modules/
 apps/web/dist*/
 out/
 __pycache__/
-hosted/desk.tgz
-hosted/.env
-hosted/emails
-hosted/kit/

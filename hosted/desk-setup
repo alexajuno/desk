@@ -1,7 +1,0 @@
-#!/usr/bin/env bash
-set -euo pipefail
-[ "$(claude auth status 2>/dev/null | jq -r .loggedIn)" = true ] || claude auth login --claudeai
-who=${1:-the person this desk is for}
-language=${2:-English}
-curl -fsS http://127.0.0.1:8790/api/agents/setup/say --json "$(jq -n --arg m "This desk is new and $who opens it for the first time. Greet them in $language and get them started." '{message: $m, from: "desk-setup"}')" >/dev/null
-echo "Done. The setup agent's hello waits in the Inbox."
