@@ -83,6 +83,7 @@ export function Countdown() {
 
 const EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
 const PILL = 108;
+const BUTTONS = 52;
 
 const fill = stylex.keyframes({ from: { strokeDashoffset: 1 }, to: { strokeDashoffset: 0 } });
 const fade = stylex.keyframes({ from: { opacity: 0 }, to: { opacity: 1 } });
@@ -106,9 +107,10 @@ const styles = stylex.create({
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
-    flexShrink: 0,
+    flexShrink: 1,
     boxSizing: "border-box",
     width: PILL,
+    minWidth: BUTTONS,
     height: size["--control-md"],
     paddingInline: space["--space-2"],
     overflow: "hidden",
@@ -130,6 +132,8 @@ const styles = stylex.create({
   },
   cancel: { animationDelay: "60ms", animationFillMode: "backwards" },
   closing: {
+    flexShrink: 1,
+    minWidth: size["--control-md"],
     animationName: { default: close, [media.still]: fade },
     animationDuration: motion["--duration-move"],
     animationTimingFunction: EASE,
@@ -137,12 +141,13 @@ const styles = stylex.create({
   wave: {
     display: "flex",
     alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "flex-end",
     flexGrow: 1,
     gap: 2.5,
     minWidth: 0,
     height: 16,
     marginInlineStart: -6,
+    paddingInlineEnd: space["--space-4"],
     pointerEvents: "none",
     maskImage: "linear-gradient(to right, transparent, color-mix(in srgb, black 35%, transparent) 30%, black 75%)",
   },
