@@ -1,15 +1,10 @@
 # desk: the rest of its API
 
-## Settings and agents
+## Closing and agents
 
-Closing an issue (done or dropped) can close others with it, by the user's Settings › Workflows & automations, as Linear's do: `sub_issue_auto_close` (on unless the user turned it off) closes its open sub-issues the same way, and `parent_auto_close` closes its parent once its last sub-issue is closed. The reply then lists them as `closed`. Approve closes none: an approved issue with a sub-issue still open moves to Waiting on its sub-issues instead of Done, and its last sub-issue to close closes it. So an issue whose work was to split itself into sub-issues ends on its last step's report, as any other, and Approve is safe on it. Read the settings, or change one only when the user asks:
+Closing an issue (done or dropped) closes others with it, as Linear's automations do: its open sub-issues close the same way, and its parent closes once its last sub-issue is closed. The reply lists them as `closed`. Approve closes none: an approved issue with a sub-issue still open moves to Waiting on its sub-issues instead of Done, and its last sub-issue to close closes it. So an issue whose work was to split itself into sub-issues ends on its last step's report, as any other, and Approve is safe on it.
 
-```bash
-curl -s "http://127.0.0.1:8790/api/settings"
-curl -s "http://127.0.0.1:8790/api/settings" -X PATCH --json '{"parent_auto_close": true}'
-```
-
-desk has no setting for the model or effort a new chat starts on, and keeps none of its own. Switching the model in a chat writes it into the user's `~/.claude/settings.json` as `model`, as Claude Code's `/model` does, and the effort is saved there for the model by Claude Code itself; a new chat starts on what that file holds. An agent's chat starts on the model and effort its file names, if it names any.
+desk keeps no model or effort of its own for a new chat to start on. Switching the model in a chat writes it into the user's `~/.claude/settings.json` as `model`, as Claude Code's `/model` does, and the effort is saved there for the model by Claude Code itself; a new chat starts on what that file holds. An agent's chat starts on the model and effort its file names, if it names any.
 
 An agent's `desk-inbox: none` front matter keeps its turns out of the Inbox, whoever started them: they stay in its chat.
 

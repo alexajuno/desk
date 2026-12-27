@@ -154,4 +154,4 @@ The rest is in files beside this one: read the one you need before its first cal
 
 - [teammates.md](teammates.md): giving an issue's longer work to Sonnet teammates, and compacting after each step.
 - [threads.md](threads.md): the Jira tickets and pull requests whose links a chat holds, and how to attach or detach one.
-- [more.md](more.md): closing settings and the other settings, agents and automations and the Inbox.
+- [more.md](more.md): what closing an issue closes with it, agents, automations and the Inbox.
