@@ -37,7 +37,7 @@ const MENU: MenuItem[] = [
 
 const COMMANDS: MenuItem[] = [
   { group: 0, heading: "Navigation", icon: GLYPH.keys, label: "Go to inbox", keys: ["G", "I"] },
-  { group: 0, icon: GLYPH.sliders, label: "Go to design", keys: ["G", "D"] },
+  { group: 0, icon: GLYPH.sliders, label: "Search", keys: ["Ctrl", "K"] },
   { group: 1, heading: "Issues", icon: GLYPH.plus, label: "Create issue", keys: ["C"] },
 ];
 
