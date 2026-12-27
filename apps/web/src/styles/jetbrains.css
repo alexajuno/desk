@@ -219,8 +219,7 @@
   --label-chip-hover: initial;
 }
 
-/* A row’s due date and what it waits on as words, the wait in Waiting’s colour */
-:root[data-palette=jetbrains] { --due-chip-row-height: auto; --due-chip-row-padding: 0; }
+/* What a row waits on as words, in Waiting’s colour */
 :root[data-palette=jetbrains] { --row-waiting: var(--state-waiting); }
 
 /* Your message: a card across the column, one layer up, as the IDE's AI chat draws a prompt */

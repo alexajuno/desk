@@ -4,7 +4,7 @@ import { appAt } from "./define";
 
 // desk's pages, all drawn by the app. A link to anything else under desk (a screenshot an issue keeps, a raw file)
 // loads it as a plain link.
-const PORTED = [/^\/issue\/[\w-]+$/, /^\/issues(\/(active|backlog))?$/, /^\/backlog$/, /^\/teams$/, /^\/todos$/, /^\/agent\/[\w.-]+$/, /^\/team\/[\w-]+(\/(issues|all|active|backlog|projects))?$/, /^\/projects$/, /^\/project\/[\w-]+(\/issues|\/activity)?$/, /^\/$/,
+const PORTED = [/^\/issue\/[\w-]+$/, /^\/issues(\/(active|backlog))?$/, /^\/backlog$/, /^\/teams$/, /^\/agent\/[\w.-]+$/, /^\/team\/[\w-]+(\/(issues|all|active|backlog|projects))?$/, /^\/projects$/, /^\/project\/[\w-]+(\/issues|\/activity)?$/, /^\/$/,
   /^\/inbox$/, /^\/chats$/, /^\/search$/, /^\/sessions$/, /^\/sessions\/[0-9a-f-]{36}$/, /^\/settings(\/[\w-]+)?$/, /^\/extensions(\/[\w-]+)?$/, /^\/design$/, /^\/issue\/[\w-]+\/f\/[^/]+\.md$/];
 
 export function ported(path: string) {

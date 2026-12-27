@@ -113,7 +113,6 @@ export const color = stylex.defineVars({
                                                through; a theme gives a colour to draw it */
   "--prio": "var(--text-3)",
   "--urgent": "var(--danger)",
-  "--late": "var(--danger)",
   "--text-running": "var(--warning)",
   "--text-done": "var(--success)",
   "--text-blocked": "var(--danger)",
@@ -271,8 +270,6 @@ export const part = stylex.defineVars({
   "--label-chip-radius": "var(--radius-pill)",
   "--label-chip-weight": "initial",
   "--label-dot-display": "inline",
-  "--due-chip-row-height": "22px",
-  "--due-chip-row-padding": "0 8px 0 6px",
   "--row-height": "44px",
   "--row-radius": "var(--radius-control)",
   "--row-weight": "initial",

@@ -5,10 +5,9 @@ import {
   AgentMark, AskOption, AskOther, BarButton, BareButton, BarPill, Button, CardRow, ChatPill, Checkbox, CheckChip, composerArea, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, CountPill, FileButton, FilterChip, FilterField, FloatPill, FoldButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, LineButton, linkBar, LinkBarButton, LinkField, Mention, PanelSearch, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, PropButton, PropText, QuietButton, RailMark, ReplyField, RingButton, RoundButton, RunRow, Segment, SelectButton, SettingCard, SettingInput, SettingPick, SettingRow, Shimmer, ShowLinesButton, StatusItem, StatusName, StatusText, StatusWord, StepBusy, StepLine, StepName, StepState, StepWhat, StripPart, Switch, SwitchLabel, Thumb, ToggleButton, toolbar, ToolbarButton, TreeRow, ViewButton, ViewDot, WorkRing,
 } from "luic";
 import { PRIORITIES, STATES } from "../lib/desk";
-import { dayText } from "../lib/periods";
 import { look } from "../settings/choices";
 import { CodeBlock } from "../ui/CodeBlock";
-import { DueChip, FieldChip, LabelChip, LabelDot, Pill, type Hue } from "../ui/Chip";
+import { FieldChip, LabelChip, LabelDot, Pill, type Hue } from "../ui/Chip";
 import { FoldToggle, foldHead } from "../ui/FoldToggle";
 import { Folded, FromCard } from "../ui/FromCard";
 import { LiveDot } from "luic";
@@ -18,7 +17,6 @@ import { CommandInput } from "luic";
 import { NavCount, NavItem, NavLabel, NavTitle } from "../ui/Side";
 import { TextField } from "luic";
 import { Title } from "../ui/Title";
-import { DatePick } from "../ui/datepicker";
 import { MenuBox, MenuFoot, MenuFootButton, type MenuItem, MenuItems, MenuList } from "../ui/menu";
 import { Toast } from "luic";
 import { groupTip, tipSample } from "../ui/tooltip";
@@ -187,10 +185,6 @@ export const DesignPage = observer(function DesignPage() {
             </div>
             <div {...stylex.props(s.row)}>
               <Asset name="Pill"><Pill>3 open</Pill></Asset>
-              {(["row", "chips", "prop"] as const).map((at) => <Asset key={at} name={`DueChip ${at}`}><DueChip due={dayAfter(30)} closed={false} at={at} /></Asset>)}
-              <Asset name="DueChip with a time"><DueChip due={`${dayAfter(30)}T20:00`} closed={false} at="row" /></Asset>
-              <Asset name="DueChip soon"><DueChip due={dayAfter(3)} closed={false} at="row" /></Asset>
-              <Asset name="DueChip late"><DueChip due={dayAfter(-1)} closed={false} at="row" /></Asset>
             </div>
             <div {...stylex.props(s.row)}>
               {(["plain", "filled", "quiet", "search"] as const).map((look) => <Asset key={look} name={`FieldChip ${look}`}><FieldChip look={look}><StateIcon state="running" /><span>In Progress</span></FieldChip></Asset>)}
@@ -379,16 +373,6 @@ export const DesignPage = observer(function DesignPage() {
               <Toast text="Issue deleted" action={{ label: "Undo", kbd: "Ctrl Z", run: () => {} }} xstyle={s.still} />
             </div>
           </Section>
-          <Section title="Date picker">
-            <div {...stylex.props(s.row, s.top)}>
-              <MenuBox className="date-pick" xstyle={s.still}>
-                <DatePick focus={false} o={{ title: "Due date", current: `${dayText(new Date())}T20:00`, kinds: ["day"], time: true, set: () => {} }} />
-              </MenuBox>
-              <MenuBox className="date-pick" xstyle={s.still}>
-                <DatePick focus={false} o={{ title: "Target date", current: `${new Date().getFullYear() + 1}-Q2`, set: () => {} }} />
-              </MenuBox>
-            </div>
-          </Section>
           <Section title="BarPill">
             <div {...stylex.props(s.row)}>
               <BarPill title="Files" icon={GLYPH.files} count={10}>Files</BarPill>
@@ -564,11 +548,6 @@ const CARET = <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor
 const ROWS: [string, { focus?: boolean; selected?: boolean; context?: boolean; nested?: boolean; sub?: boolean }][] = [
   ["Row", {}], ["focus", { focus: true }], ["selected", { selected: true }], ["context", { context: true }], ["nested", { nested: true }], ["sub", { sub: true }],
 ];
-
-function dayAfter(days: number) {
-  const d = new Date(Date.now() + days * 86_400_000);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
 
 function SwitchDemo({ on: start = false, small, label }: { on?: boolean; small?: boolean; label?: string }) {
   const [on, set] = useState(start);

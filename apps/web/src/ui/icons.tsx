@@ -10,14 +10,14 @@ import { cls } from "./sx";
 
 const FILL: Record<string, number> = { backlog: 0, todo: 0, running: 0.5, review: 0.75, landing: 0.9 };
 
-export const StateIcon = observer(function StateIcon({ state, size = 14, xstyle }: { state: Status; size?: number; xstyle?: stylex.StyleXStyles }) {
+export const StateIcon = observer(function StateIcon({ state, size = 14, xstyle }: { state: Status | "todo"; size?: number; xstyle?: stylex.StyleXStyles }) {
   const className = xstyle ? cls(xstyle) : undefined;
   if (extras.icons === "noel") return <NoelStateIcon state={state === "review" ? "landing" : state === "todo" ? "backlog" : state} size={size} className={className} />;
   const svg = stateSvg(state, size);
   return className ? cloneElement(svg, { className }) : svg;
 });
 
-function stateSvg(state: Status, size: number): ReactElement<{ className?: string }> {
+function stateSvg(state: Status | "todo", size: number): ReactElement<{ className?: string }> {
   if (state === "done")
     return (
       <svg width={size} height={size} viewBox="0 0 14 14" style={{ color: "var(--state-done)" }}>

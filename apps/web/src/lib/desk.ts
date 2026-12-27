@@ -1,5 +1,5 @@
 // desk's vocabulary, as the server's issues.ts defines it.
-export type Status = State | "review" | "todo";
+export type Status = State | "review";
 export type State = "backlog" | "running" | "waiting" | "landing" | "done" | "dropped";
 export type Priority = "urgent" | "high" | "medium" | "low" | "none";
 
@@ -11,7 +11,7 @@ export const STATE_NAMES: Record<State, string> = {
   backlog: "Backlog", running: "In progress", waiting: "Waiting",
   landing: "Landing", done: "Done", dropped: "Dropped",
 };
-export const STATUS_NAMES: Record<Status, string> = { ...STATE_NAMES, review: "In review", todo: "Todo" };
+export const STATUS_NAMES: Record<Status, string> = { ...STATE_NAMES, review: "In review" };
 export const PRIORITY_NAMES: Record<Priority, string> = {
   urgent: "Urgent", high: "High", medium: "Medium", low: "Low", none: "No priority",
 };
@@ -42,7 +42,6 @@ export interface IssueRow {
   state: State;
   priority: Priority;
   parent: string | null;
-  due: string | null; // a day, 2026-11-08, or with a time, 2026-11-08T20:00
   labels: Record<string, string>; // key: value, as project: desk (the server's labels.ts)
   folder: string | null;
   link: string | null;

@@ -6,7 +6,7 @@ import { toast } from "luic";
 import { reloadPages, ui } from "../store/ui";
 import { issues } from "../store/issues";
 
-type Settable = Field | "title" | "body" | "waiting_on" | "due" | "parent" | "label";
+type Settable = Field | "title" | "body" | "waiting_on" | "parent" | "label";
 
 const saves = new Map<string, Promise<Response>>();
 

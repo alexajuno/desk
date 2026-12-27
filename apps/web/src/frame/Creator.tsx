@@ -15,8 +15,6 @@ import { FieldChip, LabelDot } from "../ui/Chip";
 import { folderMenu, linkMenu, parentPicker, valueMenu, waitingMenu } from "../issues/menus";
 import { nameOf, type Field } from "../lib/desk";
 import { keyOf } from "../lib/keys";
-import { label as dayLabel } from "../lib/periods";
-import { datePicker } from "../ui/datepicker";
 import { fieldIcon, GLYPH } from "../ui/icons";
 import { closedByPress, closeMenu, menuOpen, toggled } from "../ui/menu";
 import { toast } from "luic";
@@ -25,7 +23,7 @@ import { showChat } from "../sessions/Half";
 import { sx } from "../ui/sx";
 import { color, shadow, space, type } from "../ui/tokens.stylex";
 
-const BLANK = { title: "", body: "", state: "backlog", priority: "none", waiting_on: "", due: "", folder: "", parent: "", parentTitle: "",
+const BLANK = { title: "", body: "", state: "backlog", priority: "none", waiting_on: "", folder: "", parent: "", parentTitle: "",
   labels: {} as Record<string, string>, links: [] as string[] };
 type Draft = typeof BLANK;
 
@@ -35,7 +33,7 @@ const linkName = (link: string) => {
   return name.length > 40 ? `${name.slice(0, 39)}…` : name;
 };
 
-type Chip = Field | "waiting" | "labels" | "links" | "due" | "folder" | "parent";
+type Chip = Field | "waiting" | "labels" | "links" | "folder" | "parent";
 
 export const CreatorHost = observer(function CreatorHost() {
   const preset = ui.creator;
@@ -67,7 +65,7 @@ function Creator({ preset }: { preset: CreatorPreset }) {
     s.current.sending = true;
     const res = await postJson("/api/issues", {
       title: name, body: d.body, state: d.state, priority: d.priority, waiting_on: d.state === "waiting" ? d.waiting_on : null,
-      due: d.due || null, folder: d.folder || null, parent: d.parent || null, labels: d.labels, links: d.links ?? [],
+      folder: d.folder || null, parent: d.parent || null, labels: d.labels, links: d.links ?? [],
     });
     s.current.sending = false;
     if (!res.ok) { toast(await reason(res)); return; }
@@ -96,7 +94,6 @@ function Creator({ preset }: { preset: CreatorPreset }) {
       const links = s.current.draft.links ?? [];
       set({ links: [...new Set(current ? links.map((l) => (l === current ? link : l)) : [...links, link])].filter(Boolean) });
     });
-    else if (what === "due") datePicker({ anchor, title: "Due date", current: draft.due || null, kinds: ["day"], time: true, set: (day) => set({ due: day ?? "" }), onClose: back });
     else if (what === "folder") folderMenu(draft.folder, anchor, (folder) => set({ folder }), back);
     else if (what === "parent") parentPicker(draft.parent, "", where, (slug, name) => set({ parent: slug, parentTitle: name }));
     else valueMenu(what, draft[what], where, (value) => {
@@ -166,7 +163,6 @@ function Creator({ preset }: { preset: CreatorPreset }) {
           {!labels.length && chip("labels", "Add labels", <>{GLYPH.label}<span>Labels</span></>, true)}
           {(draft.links ?? []).map((link) => chip("links", link, <>{GLYPH.link}<span>{linkName(link)}</span></>, false, link, link))}
           {chip("links", "Add a Jira ticket or pull request", <>{GLYPH.link}<span>Thread</span></>, true)}
-          {chip("due", "Set due date", <>{GLYPH.calendar}<span>{draft.due ? dayLabel(draft.due) : "Due date"}</span></>, !draft.due)}
           {chip("folder", "Pick the folder the issue's session starts in; ~ until you pick one", <>{GLYPH.folder}<span>{draft.folder || "Folder"}</span></>, !draft.folder)}
           {chip("parent", "Set parent", <>{GLYPH.parent}<span>{unset.parent ? "Parent" : draft.parentTitle || draft.parent}</span></>, unset.parent)}
         </div>

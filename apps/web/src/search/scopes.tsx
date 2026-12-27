@@ -6,7 +6,7 @@ import { GLYPH, StateIcon } from "../ui/icons";
 export interface Scope { kind: "status" | "project"; value: string; name: string; also: string[] }
 
 const ALSO: Partial<Record<Status, string[]>> = {
-  review: ["review", "unread"], running: ["progress", "working", "running"], todo: ["to do", "to-do"], backlog: ["notes"], waiting: ["paused"], done: ["closed", "finished"], dropped: ["canceled", "cancelled"],
+  review: ["review", "unread"], running: ["progress", "working", "running"], backlog: ["notes"], waiting: ["paused"], done: ["closed", "finished"], dropped: ["canceled", "cancelled"],
 };
 
 const statusScopes: Scope[] = STATUSES.map((status) => ({ kind: "status", value: status, name: STATUS_NAMES[status], also: ALSO[status] ?? [] }));

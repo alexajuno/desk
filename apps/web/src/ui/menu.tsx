@@ -5,7 +5,7 @@ import { observer } from "mobx-react-lite";
 import { cloneElement, isValidElement, type ReactNode } from "react";
 import { ui } from "../store/ui";
 import { join } from "./sx";
-import { color, radius, shadow } from "./tokens.stylex";
+import { color } from "./tokens.stylex";
 
 export { closedByPress, closeMenu, MenuCap, MenuEmpty, MenuFoot, MenuFootButton, MenuHeading, MenuItems, MenuList, MenuName, menuOpen, MenuRow, MenuTick, toggled, type MenuItem } from "luic";
 
@@ -70,16 +70,6 @@ const looks = stylex.create({
   modelPanel: { width: 232, paddingBottom: 0 },
   contextCard: { width: 320 },
   options: { width: 160 },
-  datePick: {
-    width: 304,
-    paddingBottom: 0,
-    borderWidth: "0.5px",
-    borderStyle: "solid",
-    borderColor: color["--border-tip"],
-    borderRadius: radius["--radius-field"],
-    backgroundColor: color["--bg-tip"],
-    boxShadow: shadow["--shadow-keys"],
-  },
 });
 
 const listLooks = stylex.create({
@@ -89,7 +79,7 @@ const listLooks = stylex.create({
 
 const LOOKS: [string, keyof typeof looks][] = [
   ["folders", "folders"], ["actions", "actions"], ["help", "help"], ["wide", "wide"],
-  ["changes-filter", "changesFilter"], ["model-panel", "modelPanel"], ["context-card", "contextCard"], ["options", "options"], ["date-pick", "datePick"],
+  ["changes-filter", "changesFilter"], ["model-panel", "modelPanel"], ["context-card", "contextCard"], ["options", "options"],
 ];
 const words = (name?: string) => name?.split(" ") ?? [];
 const looksOf = (name?: string): stylex.StyleXStyles => LOOKS.filter(([word]) => words(name).includes(word)).map(([, key]) => looks[key]) as unknown as stylex.StyleXStyles;

@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { createPortal } from "react-dom";
 import { CommandInput, FieldChip, IconButton } from "luic";
 import { finish, finishWord } from "../agents/acts";
-import { agentRows, dueText, grouped, rowOf, rowOfSession, statusOf, type AgentRow } from "../agents/listing";
+import { agentRows, grouped, rowOf, rowOfSession, statusOf, type AgentRow } from "../agents/listing";
 import { prime, usePage } from "../api/page";
 import { suggested } from "../app/define";
 import { deskPath, go } from "../app/nav";
@@ -207,7 +207,7 @@ function icon(h: Hit): ReactNode {
 
 // What a row says at its right (step 1.5): where and when for a chat, an issue's project label and date, a setting's page.
 function where(h: Hit): string {
-  if (h.row) return h.row.due && !["done", "dropped"].includes(h.row.status) ? dueText(h.row.due) : h.row.status === "running" ? "now" : ago(h.row.at);
+  if (h.row) return h.row.status === "running" ? "now" : ago(h.row.at);
   switch (h.kind) {
     case "chat": return [h.folder, h.age].filter(Boolean).join(" · ");
     case "issue": return [h.issue && "labels" in h.issue ? h.issue.labels?.project : null, h.date].filter(Boolean).join(" · ");

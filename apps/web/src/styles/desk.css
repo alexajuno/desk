@@ -103,7 +103,6 @@
   --state-cross: lch(10% 0 0);
   --prio: lch(80% 1.2 272);
   --urgent: lch(66% 80 48);
-  --late: lch(65.2% 73 29);                /* a target or due date passed: Linear's red, its Off track's */
   --text-running: lch(80% 90 85);
   --text-done: #4cb782;
   --text-blocked: lch(66% 80 48);
@@ -201,7 +200,6 @@
   --border-link-bar: lch(86.5% 0 282);
   --rule-link-bar: lch(90.55% 0 282);
   --state-backlog: lch(67.969% 3.577 260.65); /* the status menu's icons */
-  --late: lch(50% 80 29);
   --state-review: lch(68% 64.37 141.95);
   --state-cross: lch(100% 0 282);          /* Linear cuts the cross out of the circle; white matches that */
   --prio: lch(39.176% 1.25 282);          /* a row's priority bars */

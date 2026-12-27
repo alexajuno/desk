@@ -13,7 +13,6 @@ export interface Issue {
   priority: Priority;
   state: State;
   parent: string | null;
-  due: string | null;
   labels: Record<string, string> | null; // the server's labels.ts
   links: string[] | null;
   folder: string | null;
@@ -47,7 +46,7 @@ export interface Chat {
   unsubscribed?: string[] | null;
 }
 
-// A row of the Inbox (the server's inbox.ts): what a session last did for you, or a deadline, and whether you read it. The sidebar's count, the Inbox's list and each dot all read these.
+// A row of the Inbox (the server's inbox.ts): what a session last did for you, and whether you read it. The sidebar's count, the Inbox's list and each dot all read these.
 export interface InboxRow {
   id: string; // the session's id, or a row's own key
   slug: string; // what the row opens: the issue's slug, or the id of a chat with no issue

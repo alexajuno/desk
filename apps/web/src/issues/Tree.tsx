@@ -6,7 +6,7 @@ import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import type { ReactNode } from "react";
 import { CLOSED, type IssueRow, type TreeRow } from "../lib/desk";
-import { DueChip, LabelChip, Pill } from "../ui/Chip";
+import { LabelChip, Pill } from "../ui/Chip";
 import { PrioIcon, StateIcon } from "../ui/icons";
 import { media } from "../ui/media.stylex";
 import { Row as ListRow, RowDate, RowIcon, RowTitle, Spacer, TreeList } from "../ui/Row";
@@ -85,7 +85,6 @@ export function Tree({ items, context = [], here = null, nested = false, sub = f
           <li key={p.slug}>
             <Row issue={p} context={dim} here={here} nested={nested} sub={sub}>
               {p.open > 0 && <Pill xstyle={dim && s.dim}>{`${p.open} open`}</Pill>}
-              {p.due && <DueChip due={p.due} closed={CLOSED.includes(p.state)} at="row" />}
               <Spacer /><LabelChips slug={p.slug} labels={p.labels} /><RowDate dim={dim}>{p.created_short}</RowDate>
             </Row>
             {p.kids.length > 0 && <Tree items={p.kids} context={context} here={here} nested sub={sub} />}

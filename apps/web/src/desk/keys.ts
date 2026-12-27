@@ -1,6 +1,6 @@
 import { go } from "../app/nav";
 import { chatHere, chatView, halfPage } from "../frame/chatKeys";
-import { remove, removeMany, setField, undo, undoList } from "../issues/actions";
+import { remove, removeMany, undo, undoList } from "../issues/actions";
 import { fieldMenu } from "../issues/menus";
 import { selectable, selectAll, selection, selectionField } from "../issues/selection";
 import { type Field } from "../lib/desk";
@@ -14,7 +14,6 @@ import { tabKey } from "../sessions/Half";
 import { openLinks } from "../sessions/links";
 import { issues } from "../store/issues";
 import { ui } from "../store/ui";
-import { datePicker } from "../ui/datepicker";
 import { openNearest } from "../ui/viewer";
 import { toast } from "luic";
 
@@ -93,12 +92,6 @@ export function onKey(e: KeyboardEvent) {
   else if (key === "v" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && openNearest()) e.preventDefault();
   else if (key === "i") {
     if (!focusComposer() && target()) openIssueSession(target()!);
-    e.preventDefault();
-  }
-  else if (key === "d" && e.shiftKey && target()) {
-    const slug = target()!, one = issues.bySlug.get(slug);
-    const anchor = focused?.querySelector(".icon") ?? [...document.querySelectorAll(".due-pick")].find((el) => el.checkVisibility()) ?? document.querySelector(".issue-acts");
-    if (anchor) datePicker({ anchor, title: "Due date", current: one?.due ?? null, kinds: ["day"], time: true, set: (t) => setField(slug, "due", t ?? "") });
     e.preventDefault();
   }
   else if ((key === "s" || key === "p") && ui.selected.size) {

@@ -4,7 +4,6 @@ import { setField } from "../issues/actions";
 import { fieldMenu } from "../issues/menus";
 import type { ChatRow } from "../store/frame";
 import { issues } from "../store/issues";
-import { datePicker } from "../ui/datepicker";
 import { openMenu, type MenuOptions } from "../ui/menu";
 import { deleteChat, pinChat, renameChat } from "./live";
 
@@ -24,9 +23,6 @@ export function chatActions(c: ChatRow, pinned: boolean) {
   return {
     values,
     change: slug ? (field: "state" | "priority", at: At) => fieldMenu(slug, field, values[field], at) : null,
-    due: slug ? (anchor: Element) => datePicker({
-      anchor, title: "Due date", current: issue?.due ?? null, kinds: ["day"], time: true, set: (t) => setField(slug, "due", t ?? ""),
-    }) : null,
     pin: () => void pinChat(c.session, !pinned),
     rename: (at: At) => openMenu({
       ...at, filter: "input", className: "folders", query: c.issue ? issues.bySlug.get(c.issue.slug)?.title ?? c.title : c.title,

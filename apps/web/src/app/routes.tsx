@@ -25,8 +25,8 @@ const Booting = () => null;
 const unlessAsked = (...names: string[]) => (args: LoaderFunctionArgs) =>
   !phone.matches || names.some((name) => args.params[name] ?? new URL(args.request.url).searchParams.get(name)) ? null : toLatest(args);
 
-function Listed({ words = "" }: { words?: string }) {
-  const { slug = "" } = useParams(), typed = new URLSearchParams(useLocation().search).get("q") ?? (slug || words);
+function Listed() {
+  const { slug = "" } = useParams(), typed = new URLSearchParams(useLocation().search).get("q") ?? slug;
   useEffect(() => openSearch(typed || undefined), [typed]);
   return <Navigate to="/" replace />;
 }
@@ -38,7 +38,6 @@ export const router = createBrowserRouter(
     { path: "/", element: <NoSession />, loader: toFirst },
     ...["/issues", "/backlog", "/issues/active", "/issues/backlog", "/projects", "/project/:slug", "/project/:slug/*", "/teams", "/team/:slug", "/team/:slug/*", "/chats", "/search", "/sessions"]
       .map((path) => ({ path, element: <Listed />, loader: unlessAsked("q", "slug") })),
-    { path: "/todos", element: <Listed words="todo" /> },
     { path: "/agent/:name", element: <AgentPage />, loader: at(({ params }) => `/api/page/agent/${params.name}`) },
     { path: "/issue/:slug", element: <IssuePage />, loader: at(({ params }) => `/api/page/issue/${params.slug}`) },
     { path: "/issue/:slug/f/:name", element: <FilePage />,

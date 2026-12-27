@@ -18,7 +18,6 @@ import { extensions, runCommand } from "../store/extensions";
 import { frame } from "../store/frame";
 import { issues } from "../store/issues";
 import { ui } from "../store/ui";
-import { datePicker } from "../ui/datepicker";
 import { BELL, BELL_OFF, EXTENSIONS_ICON, fieldIcon, GLYPH } from "../ui/icons";
 import { openApps } from "../frame/Apps";
 import { toast } from "luic";
@@ -42,16 +41,6 @@ export function subjectNow(): Subject | null {
 
 // A menu an action opens takes the box's place, as Linear's swaps its list (ui/menu.tsx, openMenu).
 const inBox = (icon: ReactNode) => ({ center: true, icon });
-// The date picker, a popover of its own, opens at the box's top left instead.
-function where() {
-  let at = document.getElementById("omni-anchor");
-  if (!at) {
-    at = Object.assign(document.createElement("div"), { id: "omni-anchor" });
-    document.body.append(at);
-  }
-  Object.assign(at.style, { position: "fixed", left: `${Math.max(16, innerWidth / 2 - 360)}px`, top: `${Math.round(innerHeight * 0.13)}px`, width: "0", height: "0" });
-  return { anchor: at };
-}
 
 function threadActions(slug: string): Action[] {
   const { on, muted, all } = issues.followed(slug);
@@ -83,8 +72,6 @@ function issueActions(slug: string): Action[] {
     { id: "status", icon: fieldIcon("state", i.state), label: "Change status…", also: "state move", hint: "S", run: () => fieldMenu(slug, "state", i.state, inBox(fieldIcon("state", i.state))) },
     { id: "priority", icon: fieldIcon("priority", i.priority), label: "Change priority…", hint: "P", run: () => fieldMenu(slug, "priority", i.priority, inBox(fieldIcon("priority", i.priority))) },
     { id: "labels", icon: GLYPH.label, label: "Change labels…", also: "tags", run: () => labelMenu([slug], inBox(GLYPH.label)) },
-    { id: "due", icon: GLYPH.calendar, label: "Set due date…", also: "deadline remind", hint: "⇧ D",
-      run: () => datePicker({ ...where(), title: "Due date", current: i.due, kinds: ["day"], time: true, set: (t) => setField(slug, "due", t ?? "") }) },
     { id: "parent", icon: GLYPH.parent, label: "Set parent…", run: () => parentPicker(i.parent, slug, inBox(GLYPH.parent), (to) => { if (to !== (i.parent || "")) setField(slug, "parent", to); }) },
     { id: "sub", icon: GLYPH.plus, label: "Add sub-issue", also: "create child", run: () => ui.openCreator({ parent: slug, parentTitle: i.title }) },
     ...threadActions(slug),

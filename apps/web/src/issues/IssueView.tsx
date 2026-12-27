@@ -23,9 +23,8 @@ import { issues, type IssueEvent } from "../store/issues";
 import { copyId, copyUrl, setField, setFolder } from "./actions";
 import { openSession } from "../sessions/Dock";
 import { fieldMenu, folderMenu, waitingMenu } from "./menus";
-import { datePicker } from "../ui/datepicker";
 import { hue, labelMenu } from "./labels";
-import { DueChip, FieldChip, LabelChip, LabelDot, Pill } from "../ui/Chip";
+import { FieldChip, LabelChip, LabelDot, Pill } from "../ui/Chip";
 import { sx } from "../ui/sx";
 import { color, radius, space, type } from "../ui/tokens.stylex";
 import { painted } from "./painted";
@@ -358,12 +357,6 @@ const Chips = observer(function Chips({ p }: { p: IssueRow }) {
           <span>Labels</span>
         </FieldChip>
       )}
-      {p.due && (
-        <FieldChip hook="due-pick" look="filled" data-slug={p.slug} title="Change due date  Shift D"
-          onClick={(e) => { if (!toggled(e.currentTarget)) datePicker({ anchor: e.currentTarget, title: "Due date", current: p.due, kinds: ["day"], time: true, set: (t) => setField(p.slug, "due", t ?? "") }); }}>
-          <DueChip due={p.due} closed={["done", "dropped"].includes(p.state)} at="chips" />
-        </FieldChip>
-      )}
       <FieldChip hook="folder-pick" look="filled" unset={!p.folder} data-slug={p.slug} data-value={p.folder ?? ""} title="Pick the folder the issue's session starts in; ~ until you pick one"
         onClick={(e) => { if (!toggled(e.currentTarget)) folderMenu(p.folder ?? "", e.currentTarget, (f) => setFolder(p.slug, f)); }}>
         <svg className="glyph" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M2 4.5c0-.83.67-1.5 1.5-1.5h3l1.5 1.5h4.5c.83 0 1.5.67 1.5 1.5v5.5c0 .83-.67 1.5-1.5 1.5h-9C2.67 13 2 12.33 2 11.5v-7z" /></svg>
@@ -415,11 +408,6 @@ function Properties({ data, p }: { data: IssuePageData; p: IssueRow }) {
           ? <span {...stylex.props(s.propLabels)}>{Object.entries(p.labels ?? {}).map(([k, v]) => (
               <LabelChip key={k} hue={hue(`${k}:${v}`)}>{k}:{v}</LabelChip>))}</span>
           : <><span {...stylex.props(s.mutedIcon)}>{GLYPH.label}</span><span {...stylex.props(s.muted)}>Add labels</span></>}
-      </PropButton>
-      <div {...stylex.props(s.label, s.labelNext)}>Due date</div>
-      <PropButton hook="due-pick" data-slug={p.slug} title="Set due date  Shift D"
-        onClick={(e) => { if (!toggled(e.currentTarget)) datePicker({ anchor: e.currentTarget, title: "Due date", current: p.due, kinds: ["day"], time: true, set: (t) => setField(p.slug, "due", t ?? "") }); }}>
-        {p.due ? <DueChip due={p.due} closed={["done", "dropped"].includes(p.state)} at="prop" /> : <><span {...stylex.props(s.mutedIcon)}>{GLYPH.calendar}</span><span {...stylex.props(s.muted)}>Set due date</span></>}
       </PropButton>
       <div {...stylex.props(s.label, s.labelNext)}>Works in</div>
       <PropButton hook="folder-pick" data-slug={p.slug} data-value={p.folder ?? ""} title="Pick the folder the issue's session starts in; ~ until you pick one"

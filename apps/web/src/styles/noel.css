@@ -188,7 +188,6 @@
   --row-height: 34px; --row-radius: 10px; --row-weight: 500; --row-hover: var(--bg-hover); --row-icon-radius: 8px; --row-waiting: var(--state-waiting);
   --group-height: 30px; --group-margin-top: 6px; --group-radius: 10px; --group-bg: var(--bg-hover);
 }
-:root[data-palette=noel] { --due-chip-row-height: auto; --due-chip-row-padding: 0; }
 
 /* Titles in Fraunces 600: the page's and the chat's at 18px, an issue's at 28px (--font-size-2xl) */
 :root[data-palette=noel] { --chat-title-size: 18px; --chat-title-weight: 600; --chat-title-height: 32px; }
