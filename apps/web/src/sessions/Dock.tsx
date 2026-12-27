@@ -734,7 +734,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     const idle = requestIdleCallback(() => setFrom(null), { timeout: 500 });
     return () => cancelIdleCallback(idle);
   }, [placed, from]);
-  useSplash(s.loaded && drawn.length > 0 && !placed);
+  useSplash(s.loaded && drawn.length > 0 && !placed && !dock.tabs[s.id]);
   useEffect(() => {
     if (placed || !view || !drawn.length) return;
     let was = "";
