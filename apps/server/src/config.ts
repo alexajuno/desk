@@ -26,7 +26,7 @@ export const ADDRESS = process.env.DESK_ADDRESS ? new URL(process.env.DESK_ADDRE
 export const LISTEN_FD = Number(process.env.LISTEN_FDS) > 0 ? 3 : null;
 for (const name of ["LISTEN_FDS", "LISTEN_PID", "LISTEN_FDNAMES"]) delete process.env[name];
 // Which desk this is: main, the one the user works in, or test, a test desk (testdesks.ts) that runs a branch on a copy
-// of the data and leaves the user's things alone: Approve runs no landing step, seat is read-only
+// of the data and leaves the user's things alone: Approve runs no landing step
 // (2 Nov: "usually people name it app environment = prod, local ... here probably we have main and test").
 export const ENV = process.env.DESK_ENV === "test" ? "test" : "main";
 export const TEST = ENV === "test";

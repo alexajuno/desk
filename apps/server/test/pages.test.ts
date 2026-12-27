@@ -24,7 +24,7 @@ const chats = await import("../src/chats.ts"), inbox = await import("../src/inbo
 await db.open();
 await chats.readIn();
 await inbox.load();
-for (const name of ["drawio", "seat"]) await db.write((tx) => tx.query("insert into extensions_off (name) values ($1)", [name]));
+await db.write((tx) => tx.query("insert into extensions_off (name) values ('drawio')"));
 await extensions.start();
 
 const { window } = extensions.api("tickets");

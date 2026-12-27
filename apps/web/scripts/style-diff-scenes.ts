@@ -63,7 +63,6 @@ export const SCENES: Scene[] = [
   { name: "menu-apps", path: "/extensions", steps: [["click", "[data-ui=app-switch]"]], widths: ["desk"] },
   { name: "extension-drawio", path: "/extensions/drawio", steps: [["wait", "1500"]] },
   { name: "extension-tickets", path: "/extensions/tickets", steps: [["wait", "1500"]] },
-  { name: "extension-seat", path: "/extensions/seat", steps: [["wait", "1500"]] },
   { name: "extensions-hover", path: "/extensions", widths: ["desk"], steps: [["hover", "a[data-key=drawio]"]] },
   { name: "crashed", path: "/issue/%E0%A4%A", steps: [["wait", "1500"]] },
   { name: "fold", path: "/issue/{plain}", steps: [["click", ".fold-head .sec-toggle"]] },

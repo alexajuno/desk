@@ -147,8 +147,6 @@ importers:
 
   extensions/drawio: {}
 
-  extensions/seat: {}
-
   extensions/tickets: {}
 
 packages:
