@@ -22,7 +22,7 @@ export const SCENES: Scene[] = [
   { name: "issue-fold-hover", path: "/issue/{parent}", widths: ["desk"], steps: [["click", "[role=tab][title^='Issue']"], ["hover", "[data-sec='sub-issues'] .sec-head:visible"]] },
   { name: "issue-folded", path: "/issue/{parent}", steps: [["click", "[role=tab][title^='Issue']"], ["click", "[data-sec='sub-issues'] .sec-toggle:visible"]] },
   { name: "issue-tab", path: "/issue/{issue}", steps: [["click", "[role=tab][title^='Issue']"]] },
-  { name: "issue-tab-thread-hover", path: "/issue/{issue}", widths: ["desk"], steps: [["click", "[role=tab][title^='Issue']"], ["hover", "[aria-label^='Subscribed to']"]] },
+  { name: "issue-tab-thread-hover", path: "/issue/{issue}", widths: ["desk"], steps: [["click", "[role=tab][title^='Issue']"], ["hover", "[aria-label^='Remove ']"]] },
   { name: "issue-tab-linked", path: "/issue/{linked}", steps: [["click", "[role=tab][title^='Issue']"]] },
   { name: "issue-review", path: "/issue/{review}" },
   { name: "issue-review-skip", path: "/issue/{review}", widths: ["desk"], steps: [["click", "input[type=checkbox]"]] },
