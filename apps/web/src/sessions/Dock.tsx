@@ -28,7 +28,7 @@ import { folderMenu } from "../issues/menus";
 import { setField, toClipboard } from "../issues/actions";
 import { dock, type Layout, type Tab } from "../store/dock";
 import { issues } from "../store/issues";
-import { deskMark, GLYPH, ISSUES_ICON, RailIcon, small, StateIcon } from "../ui/icons";
+import { CHEVRON, deskMark, GLYPH, ISSUES_ICON, RailIcon, small, StateIcon } from "../ui/icons";
 import { Folded, FromCard } from "../ui/FromCard";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "luic";
@@ -1763,10 +1763,9 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
     setPicks([]);
   }
 
-  function goIn() {
-    const into = picks[at]?.into;
-    if (!into || !token) return false;
-    box.current!.put(token.start, box.current!.caret(), into);
+  function goIn(p = picks[at]) {
+    if (!p?.into || !token) return false;
+    box.current!.put(token.start, box.current!.caret(), p.into);
     return true;
   }
 
@@ -1928,7 +1927,11 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
                     <RefIcon kind={p.ref} />
                     <PickTitle>{p.label}</PickTitle>
                     {p.hint && <PickHint>{p.hint}</PickHint>}
-                    {p.into && n === at && <span {...stylex.props(fr.goIn)}><PickHint>Go in</PickHint><Kbd>Tab</Kbd></span>}
+                    {p.into && (n === at || phone.matches) && (
+                      <span {...stylex.props(fr.goIn)} onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); goIn(p); }}>
+                        {phone.matches ? CHEVRON : <><PickHint>Go in</PickHint><Kbd>Tab</Kbd></>}
+                      </span>
+                    )}
                   </>
                 ) : (
                   <>
@@ -2615,7 +2618,19 @@ const fr = stylex.create({
     color: color["--text-1"],
   },
   pickState: { flex: "none" },
-  goIn: { display: "flex", flex: "none", alignItems: "center", gap: space["--space-6"], marginLeft: "auto" },
+  goIn: {
+    display: "flex",
+    flex: "none",
+    alignItems: "center",
+    alignSelf: "stretch",
+    justifyContent: "center",
+    gap: space["--space-6"],
+    width: { default: null, [media.phone]: 44 },
+    marginLeft: "auto",
+    marginRight: { default: 0, [media.phone]: -8 },
+    marginBlock: -4,
+    color: color["--text-3"],
+  },
   landStep: { marginLeft: "auto" },
   headStep: { flex: "none" },
   folder: {
