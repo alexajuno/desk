@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { type ReactNode, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
-  AgentMark, AskOption, AskOther, BarButton, BareButton, BarPill, Button, CardRow, ChatPill, Checkbox, CheckChip, composerArea, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, CountPill, FileButton, FilterChip, FilterField, FloatPill, FoldButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, LineButton, linkBar, LinkBarButton, LinkField, Mention, PanelSearch, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, PropButton, PropText, QuietButton, RailMark, ReplyField, RingButton, RoundButton, RunRow, Segment, SelectButton, SettingCard, SettingInput, SettingPick, SettingRow, Shimmer, ShowLinesButton, StatusItem, StatusName, StatusText, StatusWord, StepBusy, StepLine, StepName, StepState, StepWhat, StripPart, Switch, SwitchLabel, Thumb, ToggleButton, toolbar, ToolbarButton, TreeRow, ViewButton, ViewDot, WorkRing,
+  AgentMark, BarButton, BareButton, BarPill, Button, CardRow, ChatPill, Checkbox, CheckChip, composerArea, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, CountPill, FileButton, FilterChip, FilterField, FloatPill, FoldButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, LineButton, linkBar, LinkBarButton, LinkField, Mention, PanelSearch, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, PropButton, PropText, QuietButton, RailMark, ReplyField, RingButton, RoundButton, RunRow, Segment, SelectButton, Shimmer, ShowLinesButton, StatusItem, StatusName, StatusText, StatusWord, StepBusy, StepLine, StepName, StepState, StepWhat, StripPart, Switch, SwitchLabel, Thumb, ToggleButton, toolbar, ToolbarButton, TreeRow, ViewButton, ViewDot, WorkRing,
 } from "luic";
 import { PRIORITIES, STATES } from "../lib/desk";
 import { CodeBlock } from "../ui/CodeBlock";
@@ -240,8 +240,6 @@ export const DesignPage = observer(function DesignPage() {
             <div {...stylex.props(s.row)}>
               <Asset name="empty"><TextField placeholder="Search issues" aria-label="Empty field" /></Asset>
               <Asset name="filled"><TextField defaultValue="drawio" aria-label="Filled field" /></Asset>
-              <Asset name="password"><TextField password defaultValue="made up" aria-label="Password field" /></Asset>
-              <Asset name="terminal"><TextField terminal placeholder="▯" aria-label="Terminal field" /></Asset>
             </div>
           </Section>
           <Section title="ViewButton">
@@ -309,23 +307,10 @@ export const DesignPage = observer(function DesignPage() {
           </Section>
           <Section title="StatusItem">
             <div {...stylex.props(s.row)}>
-              <Asset name="StatusItem"><StatusItem><StatusName>Usher</StatusName><StatusText>3 new</StatusText></StatusItem></Asset>
+              <Asset name="StatusItem"><StatusItem><StatusName>draw.io</StatusName><StatusText>3 open</StatusText></StatusItem></Asset>
               <Asset name="StatusItem with a command"><StatusItem onClick={() => {}}><StatusName>draw.io</StatusName><StatusText><StatusWord>Port</StatusWord>3000</StatusText></StatusItem></Asset>
               <Asset name="StatusText warning"><StatusItem><StatusText tone="warning">waiting</StatusText></StatusItem></Asset>
               <Asset name="StatusText danger"><StatusItem><StatusText tone="danger">brake</StatusText></StatusItem></Asset>
-            </div>
-          </Section>
-          <Section title="Setting">
-            <div {...stylex.props(s.setting)}>
-              <SettingCard>
-                <SettingRow id="design-pick" title="SettingPick" about="A menu of choices"><SettingPick id="design-pick" menu>System</SettingPick></SettingRow>
-                <SettingRow id="design-input" title="SettingInput" about="Saved when it loses focus"><SettingInput id="design-input" defaultValue="drawio" /></SettingRow>
-                <SettingRow id="design-switch" title="Switch" about="On or off"><SwitchDemo on /></SettingRow>
-              </SettingCard>
-              <ul {...stylex.props(s.flat)}>
-                <SettingRow flat id="design-short" title="SettingRow flat" about="A row without its own card"><SettingInput id="design-short" short defaultValue="300" /></SettingRow>
-                <SettingRow flat id="design-run" title="SettingPick" about="A command"><SettingPick id="design-run">Run</SettingPick></SettingRow>
-              </ul>
             </div>
           </Section>
           <Section title="FilterChip">
@@ -504,13 +489,6 @@ export const DesignPage = observer(function DesignPage() {
               <RefChip text="DESK-1" />
             </div>
           </Section>
-          <Section title="Ask">
-            <div {...stylex.props(chat.column, chat.ask)}>
-              <AskOption on label="Keep both" description="The two stay side by side" onClick={() => {}} />
-              <AskOption on={false} label="Drop the old one" onClick={() => {}} />
-              <AskOther placeholder="Something else…" aria-label="Something else" />
-            </div>
-          </Section>
           <Section title="Chat head and foot">
             <div {...stylex.props(s.row)}>
               <HeadTab on icon={GLYPH.chat} title="Chat" />
@@ -667,8 +645,6 @@ const s = stylex.create({
   },
   tree: { display: "flex", flexDirection: "column", gap: 1, width: 236, marginBottom: space["--space-8"], fontSize: type["--font-size-xs"] },
   lines: { display: "block", width: 48 },
-  setting: { display: "flex", flexDirection: "column", gap: space["--space-16"], maxWidth: 640 },
-  flat: { margin: 0, padding: 0, listStyle: "none" },
 });
 
 const dyn = stylex.create({
@@ -682,7 +658,6 @@ const dyn = stylex.create({
 });
 
 const chat = stylex.create({
-  ask: { alignItems: "stretch", gap: 6 },
   foot: { position: "relative", height: 1, marginTop: 48, marginBottom: space["--space-8"] },
   composer: { paddingTop: 170, alignItems: "stretch", maxWidth: 480 },
   column: { display: "flex", flexDirection: "column", alignItems: "flex-start", gap: space["--space-4"], maxWidth: 360, marginBottom: space["--space-8"] },

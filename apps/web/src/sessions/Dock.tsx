@@ -11,17 +11,16 @@ import { cloneElement, createContext, Fragment, isValidElement, useCallback, use
 import { createPortal, flushSync } from "react-dom";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import {
-  AskOption, AskOther, Button, ChatPill, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, FileButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, Kbd, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, QuietButton, RoundButton, RunRow, Shimmer, StepBusy, StepLine, StepName, StepState, StepWhat, Thumb, ViewDot, createStore, useStore,
+  Button, ChatPill, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, FileButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, Kbd, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, QuietButton, RoundButton, RunRow, Shimmer, StepBusy, StepLine, StepName, StepState, StepWhat, Thumb, ViewDot, createStore, useStore,
 } from "luic";
 import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
 import { splashUp, useSplash } from "../app/splash";
-import { CLOSED, fold, KEY, type State } from "../lib/desk";
 import { drawnBy, markdown } from "../lib/markdown";
-import { enterSends, typing } from "../lib/keys";
+import { enterSends } from "../lib/keys";
 import { phone } from "../lib/phone";
 import { picks as searched } from "../search/picks";
-import { prime, seenPage, usePage } from "../api/page";
+import { usePage } from "../api/page";
 import { HeadStatus, Lands, Screens, StepButtons, Title, useStep, type IssuePageData } from "../issues/IssueView";
 import { useLive as useIssueLive } from "../issues/useLive";
 import { folderMenu } from "../issues/menus";
@@ -30,7 +29,7 @@ import { dock, type Layout, type Tab } from "../store/dock";
 import { issues } from "../store/issues";
 import { CHEVRON, deskMark, GLYPH, ISSUES_ICON, RailIcon, small, StateIcon } from "../ui/icons";
 import { Folded, FromCard } from "../ui/FromCard";
-import { openMenu, toggled } from "../ui/menu";
+import { toggled } from "../ui/menu";
 import { toast } from "luic";
 import { Answerer } from "./answering";
 import { CameCard } from "./Came";
@@ -47,12 +46,11 @@ import { EditDiff } from "./EditDiff";
 import { stepsOf, type PlanStep } from "../issues/Progress";
 import { answeredBy, ClaudeAnswers, commentedOf, saidOf, YourComment, YourComments } from "./ReviewCards";
 import * as opens from "./opening";
-import { cutOf, held as heldChats, live, renameChat, useLive, withRoots, type Ask, type Attachment, type Block, type Item, type LiveSession, type RootRun, type Status, type Task } from "./live";
+import { cutOf, held as heldChats, renameChat, useLive, type Attachment, type Block, type Item, type LiveSession, type Status, type Task } from "./live";
 import { openModels, slidingTo } from "./ModelPanel";
 import { EFFORTS, effortName, loadModels, type Runs as RunsShown } from "./models";
 import { stopMate, planOf, useTeammates, type Teammates } from "./mates";
 import { Strip, type Part } from "./Strip";
-import { SudoBlock } from "./Sudo";
 import { standing, STOP_ICON } from "./Teammates";
 import { Countdown, Dictate } from "./Voice";
 import { canTalk } from "./mic";
@@ -170,8 +168,8 @@ export const DockPill = observer(function DockPill() {
 });
 
 const Dot = observer(function Dot({ s }: { s: LiveSession }) {
-  const state = s.asks.some((a) => !a.input.ran && !a.input.looking) ? "asks" : s.working ? "working" : s.connected ? "idle" : "off";
-  return <LiveDot state={state} title={{ asks: "Waiting for you", working: "Working", idle: "Idle", off: "Connecting…" }[state]} />;
+  const state = s.working ? "working" : s.connected ? "idle" : "off";
+  return <LiveDot state={state} title={{ working: "Working", idle: "Idle", off: "Connecting…" }[state]} />;
 });
 
 // Nothing said in the chat yet, by either side.
@@ -283,7 +281,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
     el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
   }, [sentKey]);
   const streamed = s.partial.reduce((n, b) => n + b.text.length, 0);
-  useLayoutEffect(follow, [s.items.length, streamed, s.pending.length, s.asks.length, s.working, s.loaded]);
+  useLayoutEffect(follow, [s.items.length, streamed, s.pending.length, s.working, s.loaded]);
   useEffect(() => {
     if (!stuck.current) setAway((a) => a && "fresh");
   }, [s.items.length, streamed]);
@@ -355,8 +353,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
               </FootPill>
             )}
             {nav === "pill" && <NavPill view={scroller} marks={marks} />}
-            {s.asks.map((a) => <AskCard key={a.id} s={s} ask={a} />)}
-            {here && !s.asks.length && <LandsCard data={here} />}
+            {here && <LandsCard data={here} />}
             <Composer s={s} mates={teams ? mates : null} steps={planOn ? steps : []} live={s.working || Boolean(mates?.working)} inInbox={!docked && !own} begins={begins} />
           </div>
         </div>
@@ -623,8 +620,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
   const tail = s.working && !starts; // the last fold is the reply's own, and takes its tool calls streaming now
   // Only the rows that draw something, as the list wants every row to have a height.
   const [from, setFrom] = useState(() => (s.items.length > MANY ? s.items[cutOf(s.items)].key : null));
-  const items = useMemo(() => withRoots(from ? s.items.slice(Math.max(0, s.items.findIndex((i) => i.key === from))) : s.items, s.ran, !from && s.complete),
-    [s.items, s.ran, s.complete, from]);
+  const items = useMemo(() => (from ? s.items.slice(Math.max(0, s.items.findIndex((i) => i.key === from))) : s.items), [s.items, from]);
   const rows = useMemo(() => rowsOf(items, s.results, slug, s.id, tail).filter((r) => r.kind !== "came" || r.item.came),
     [items, sends, slug, tail]); // eslint-disable-line react-hooks/exhaustive-deps
   // Desk keeps only the latest plan and card, which show at their last send; an earlier send is a line.
@@ -671,7 +667,6 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     if (r.kind === "came") return <CameCard key={r.item.key} came={r.item.came!} at={r.item.at} />;
     if (r.kind === "sent") return <Sent key={r.key} at={r.key} page={page} section={r.section} latest={n === latest[r.section]} />;
     if (r.kind === "note") {
-      if (r.item.root) return <RootLine key={r.item.key} run={r.item.root} />;
       const stepped = Boolean(r.item.id) && s.items.some((i) => i.t === "tool" && i.id === r.item.id && (i.name === "Agent" || i.name === "Task"));
       return stepped || r.item.report ? <AgentNote key={r.item.key} s={s} note={r.item} stepped={stepped} /> : <p key={r.item.key} {...stylex.props(ms.note)}>{r.item.text}</p>;
     }
@@ -686,7 +681,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     ...(liveSteps.length > 0 && !(tail && last?.kind === "steps") ? [<Steps key="live-steps" s={s} items={[]} running={liveSteps} live />] : []),
     ...liveText.map((b) => <Reply key={`${b.msg}:${b.index}`} msg={b.msg} text={b.text} streaming />),
     ...s.pending.slice(starts).map(you),
-    ...(s.working && !liveText.length && !s.asks.some((a) => a.tool !== "sudo") ? [<Working key="working" since={s.since} status={s.status} />] : []),
+    ...(s.working && !liveText.length ? [<Working key="working" since={s.since} status={s.status} />] : []),
   ];
   const drawn: (Row | ReactElement)[] = [...rows, ...coming];
   const top = useRef<{ key: string; list: number } | null>(null);
@@ -726,16 +721,6 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
       increaseViewportBy={800} itemContent={(n, d) => (isValidElement(d) ? d : row(d, n - first))} />
   );
 });
-
-function RootLine({ run }: { run: RootRun }) {
-  const [whole, setWhole] = useState(false);
-  return (
-    <p {...stylex.props(ms.note, ms.root)} title={whole ? undefined : run.command} onClick={() => getSelection()?.isCollapsed && setWhole(!whole)}>
-      <span {...stylex.props(whole ? ms.rootWhole : ms.rootCut)}>Ran as {run.user}: {run.command.replace(/^\/usr\/s?bin\//, "")}</span>
-      {Boolean(run.exit) && <span {...stylex.props(ms.rootExit)}>exit {run.exit}</span>}
-    </p>
-  );
-}
 
 // The plan or the card a session sent, where it sent it: the latest drawn, its text folded under Details; an earlier one
 // a line ("A", the user, 1 Nov, drawing the latest plan as the card is). No chat writes a card since 4 Nov: an older
@@ -1359,66 +1344,6 @@ export function counted(s: LiveSession): string {
 }
 
 // --- what waits on the user: a permission, or Claude's questions --------------------------------------------------------
-
-interface Question {
-  question: string;
-  header?: string;
-  options: { label: string; description?: string }[];
-  multiSelect?: boolean;
-}
-
-const AskCard = observer(function AskCard({ s, ask }: { s: LiveSession; ask: Ask }) {
-  if (ask.tool === "AskUserQuestion") return <Questions s={s} ask={ask} />;
-  if (ask.tool === "sudo") return <SudoBlock s={s} ask={ask} />;
-  const input = JSON.stringify(ask.input, null, 1);
-  return (
-    <div {...stylex.props(ak.card)}>
-      <p {...stylex.props(ak.what)}>Claude wants to use <strong>{ask.tool}</strong></p>
-      <pre {...stylex.props(ak.input)}>{input.length > 1200 ? `${input.slice(0, 1200)}…` : input}</pre>
-      <div {...stylex.props(ak.buttons)}>
-        <Button variant="ghost" type="button" onClick={() => s.answer(ask.id, { behavior: "deny", message: "The user said no in desk's panel." })}>Deny</Button>
-        <Button variant="primary" type="button" onClick={() => s.answer(ask.id, { behavior: "allow", updatedInput: ask.input })}>Allow</Button>
-      </div>
-    </div>
-  );
-});
-
-const Questions = observer(function Questions({ s, ask }: { s: LiveSession; ask: Ask }) {
-  const questions = (ask.input.questions as Question[] | undefined) ?? [];
-  const [picked, setPicked] = useState<Record<string, string[]>>({});
-  const [other, setOther] = useState<Record<string, string>>({});
-  const answers = () => Object.fromEntries(questions.map((q) => [q.question, [...(picked[q.question] ?? []), ...(other[q.question]?.trim() ? [other[q.question].trim()] : [])].join(", ")]));
-  const submit = (a = answers()) => s.answer(ask.id, { behavior: "allow", updatedInput: { ...ask.input, answers: a } });
-  const done = questions.every((q) => (picked[q.question]?.length ?? 0) > 0 || other[q.question]?.trim());
-  const pick = (q: Question, label: string) => {
-    const now = picked[q.question] ?? [];
-    const next = q.multiSelect ? (now.includes(label) ? now.filter((x) => x !== label) : [...now, label]) : [label];
-    setPicked({ ...picked, [q.question]: next });
-    // One question with one answer: picking it is the answer, as in Claude Code's terminal.
-    if (questions.length === 1 && !q.multiSelect) submit({ [q.question]: label });
-  };
-  return (
-    <div {...stylex.props(ak.card)}>
-      {questions.map((q, n) => (
-        <div key={q.question} {...stylex.props(n > 0 && ak.next)}>
-          {q.header && <span {...stylex.props(ak.header)}>{q.header}</span>}
-          <p {...stylex.props(ak.what)}>{q.question}</p>
-          <div {...stylex.props(ak.options)}>
-            {q.options.map((o) => (
-              <AskOption key={o.label} on={Boolean(picked[q.question]?.includes(o.label))} label={o.label} description={o.description} onClick={() => pick(q, o.label)} />
-            ))}
-            <AskOther placeholder="Something else…" value={other[q.question] ?? ""}
-              onChange={(e) => setOther({ ...other, [q.question]: e.target.value })}
-              onKeyDown={(e) => { if (e.key === "Enter" && done) submit(); }} />
-          </div>
-        </div>
-      ))}
-      {(questions.length > 1 || questions.some((q) => q.multiSelect) || Object.values(other).some((v) => v.trim())) && (
-        <div {...stylex.props(ak.buttons)}><Button variant="primary" type="button" disabled={!done} onClick={() => submit()}>Answer</Button></div>
-      )}
-    </div>
-  );
-});
 
 // --- the composer ----------------------------------------------------------------------------------------------------
 
@@ -2374,10 +2299,6 @@ const ms = stylex.create({
   },
   timeMine: { order: 1 },
   note: { margin: 0, textAlign: "center", fontSize: type["--font-size-xs"], color: color["--text-3"] },
-  root: { display: "flex", justifyContent: "center", columnGap: space["--space-8"], minWidth: 0, cursor: "pointer" },
-  rootCut: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-  rootWhole: { minWidth: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
-  rootExit: { flex: "none" },
   sent: {
     paddingTop: 12,
     paddingRight: 16,
@@ -2424,57 +2345,6 @@ const cs = stylex.create({
   folderText: { direction: { default: null, [media.phone]: "rtl" } },
   effort: { color: color["--text-4"] },
   effortOpen: { color: color["--text-3"] },
-});
-
-const ak = stylex.create({
-  card: {
-    flex: "none",
-    boxSizing: "border-box",
-    width: `min(${size["--column"]}, calc(100% - 48px))`,
-    maxHeight: "45vh",
-    overflow: "auto",
-    marginTop: 0,
-    marginInline: "auto",
-    marginBottom: 8,
-    padding: 12,
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: color["--border-2"],
-    borderRadius: part["--ask-radius"],
-    backgroundColor: color["--bg-raised"],
-    animationName: { default: rise, [media.still]: "none" },
-    animationDuration: { default: "0.18s", [media.still]: "0s" },
-    animationTimingFunction: "ease",
-  },
-  next: { marginTop: 14 },
-  header: { display: "inline-block", marginBottom: 4, fontFamily: type["--font"], fontSize: 11, fontWeight: type["--weight-medium"], lineHeight: "normal", color: color["--text-3"] },
-  what: {
-    marginTop: 0,
-    marginInline: 0,
-    marginBottom: 8,
-    fontFamily: type["--font"],
-    fontSize: type["--font-size-sm"],
-    fontWeight: type["--weight-medium"],
-    lineHeight: 1.45,
-    color: color["--text-1"],
-  },
-  options: { display: "flex", flexDirection: "column", gap: 6 },
-  input: {
-    maxHeight: 160,
-    margin: 0,
-    padding: 8,
-    overflow: "auto",
-    borderRadius: radius["--radius-control"],
-    backgroundColor: color["--bg-panel"],
-    fontFamily: type["--mono"],
-    fontSize: "11.5px",
-    fontWeight: 400,
-    lineHeight: 1.5,
-    color: color["--text-2"],
-    whiteSpace: "pre-wrap",
-    overflowWrap: "anywhere",
-  },
-  buttons: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 10 },
 });
 
 const FILL: CSSProperties = { background: "var(--bg-panel)" };

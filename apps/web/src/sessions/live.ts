@@ -36,21 +36,6 @@ export interface Item {
   from?: string;
   report?: string;
   kind?: "finished" | "message" | "done";
-  root?: RootRun;
-}
-
-export interface RootRun { id: string; at: number; user: string; command: string; exit: number | null }
-
-export function withRoots(items: Item[], roots: RootRun[], fromStart: boolean): Item[] {
-  if (!roots.length) return items;
-  const since = items.find((i) => i.at)?.at ?? Infinity, all: Item[] = [];
-  const lines = roots.filter((r) => fromStart || r.at >= since).map((root): Item => ({ t: "note", key: `root:${root.id}`, at: root.at, root }));
-  let n = 0;
-  for (const item of items) {
-    while (n < lines.length && item.at && lines[n].at! < item.at) all.push(lines[n++]);
-    all.push(item);
-  }
-  return [...all, ...lines.slice(n)];
 }
 
 // An edit's lines (the server's transcript.ts): left is how many past them the chat is not sent.
@@ -66,12 +51,6 @@ export interface Came {
   link?: string; // the thread in Slack or Gmail, none on an automation's run
   said: { who: string; at: number; text: string }[]; // oldest first; at in seconds
   fresh?: boolean; // the new messages of a wake, not the thread as the chat started on it
-}
-
-export interface Ask {
-  id: string;
-  tool: string;
-  input: Record<string, unknown>;
 }
 
 export interface Block {
@@ -144,7 +123,7 @@ const words = (text: string) => text.replace(/\s+/g, " ").trim();
 
 const AT = "/api/live"; // where desk answers for a session
 
-export interface KeptChat extends Kept { meta: Meta; items: Item[]; plan: MateTask[]; ran?: RootRun[] }
+export interface KeptChat extends Kept { meta: Meta; items: Item[]; plan: MateTask[] }
 
 const SAID = 16;
 const FAR = 200;
@@ -167,7 +146,6 @@ export class LiveSession {
   meta: Meta | null = null;
   working = false;
   since = 0; // when the turn began, for the time it has run
-  asks: Ask[] = [];
   tasks: Task[] = []; // what runs beside the conversation now
   status: Status | null = null;
   partial: Block[] = [];
@@ -177,7 +155,6 @@ export class LiveSession {
   greeted = 0;
   complete = false;
   plan: MateTask[] = [];
-  ran: RootRun[] = [];
   private saving: { timer: number; at: number } | null = null;
   private ws: WebSocket | null = null;
   private users = 0;
@@ -193,9 +170,9 @@ export class LiveSession {
     this.id = id;
     this.at = `${AT}/${id}`;
     makeObservable(this, {
-      items: observableShallow, meta: observableRef, working: observable, since: observable, asks: observableRef, tasks: observableRef,
+      items: observableShallow, meta: observableRef, working: observable, since: observable, tasks: observableRef,
       status: observableRef, partial: observable,
-      pending: observable, connected: observable, loaded: observable, greeted: observable, complete: observable, plan: observableRef, ran: observableRef, apply: action, draw: action, before: action, sending: action, sent: action, took: action, shows: action,
+      pending: observable, connected: observable, loaded: observable, greeted: observable, complete: observable, plan: observableRef, apply: action, draw: action, before: action, sending: action, sent: action, took: action, shows: action,
       lose: action,
     });
   }
@@ -252,7 +229,6 @@ export class LiveSession {
     if (this.loaded) return;
     this.meta = had.meta;
     this.plan = had.plan;
-    this.ran = had.ran ?? [];
     this.take(had.items);
     this.loaded = true;
   }
@@ -306,7 +282,7 @@ export class LiveSession {
       this.saving = null;
       if (!this.meta || !this.greeted || !this.items.length) return;
       const items = this.items.slice(cutOf(this.items)).flatMap((i) => (i.id && this.results.has(i.id) ? [i, this.results.get(i.id)!] : [i]));
-      void keep<KeptChat>("chats", { key: this.id, at: Date.now(), meta: this.meta, items, plan: this.plan, ran: this.ran });
+      void keep<KeptChat>("chats", { key: this.id, at: Date.now(), meta: this.meta, items, plan: this.plan });
     }, wait) };
   }
 
@@ -315,10 +291,8 @@ export class LiveSession {
       case "hello": {
         this.meta = e.meta as Meta;
         this.plan = (e.plan as MateTask[]) ?? [];
-        this.ran = (e.ran as RootRun[]) ?? [];
         this.begin(e.items as Item[], e.whole !== false);
         this.setWorking(Boolean(e.working));
-        this.asks = (e.asks as Ask[]) ?? [];
         this.partial = (e.partial as Block[]) ?? [];
         this.tasks = []; // the host's own hello brings them, when it holds the session
         this.status = null;
@@ -351,21 +325,13 @@ export class LiveSession {
       }
       case "working":
         this.setWorking(Boolean(e.working), e.since as number | undefined);
-        if (e.asks) this.asks = e.asks as Ask[];
         if (e.tasks) this.tasks = e.tasks as Task[];
         if ("status" in e) this.status = e.status as Status | null;
         if (e.partial) this.partial = e.partial as Block[];
         if (!e.working) this.partial = [];
         break;
-      case "asks":
-        this.asks = e.asks as Ask[];
-        break;
       case "tasks":
         this.tasks = e.tasks as Task[];
-        break;
-      case "ran":
-        this.ran = e.ran as RootRun[];
-        this.save(1000);
         break;
       case "status":
         this.status = e.status as Status | null;
@@ -560,19 +526,6 @@ export class LiveSession {
 
   shows(meta: Meta) {
     this.meta = meta;
-  }
-
-  async answer(ask: string, result: Record<string, unknown>) {
-    this.asks = this.asks.filter((a) => a.id !== ask);
-    const res = await postJson(`${this.at}/answer`, { ask, result });
-    if (!res.ok) toast(await reason(res));
-  }
-
-  async sudo(ask: string, password?: string) {
-    const url = `${this.at}/sudo/${ask}`;
-    const res = await (password === undefined ? fetch(url, { method: "DELETE" }) : postJson(url, { password })).catch(() => null);
-    if (!res) return "desk does not answer. Try again once it does.";
-    return res.ok ? "" : reason(res);
   }
 }
 
