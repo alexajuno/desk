@@ -1,6 +1,6 @@
 ---
 name: move
-description: Moves the running Claude Code session into another folder and resumes the same conversation there, so that folder's CLAUDE.md, rules, skills, agents, hooks and settings load, which a Bash `cd` never does. Use whenever the user types /move with a folder or names a project to carry on in, such as "move to ~/projects/rein", "switch to the api repo", "go work in X", "continue this in X", "load X's instructions", "cd into X". Also use, without being asked, before the first edit in a project other than the one this session started in, as when a chat started in the home folder turns into work on a repo. Not for reading or searching files elsewhere, not for a git worktree of the project the session is already in, and never from a subagent.
+description: Moves the running Claude Code session into another folder and carries on there, so that folder's CLAUDE.md, rules, skills, agents, hooks and settings load, which a Bash `cd` never does. Use on /move, "move to ~/projects/broker", "switch to the api repo", "continue this in X", "load X's instructions", and without being asked before the first edit in a project other than the one the session started in. Not for reading files elsewhere or a worktree of the same project, and never from a subagent.
 ---
 
 # Move this session to another folder
