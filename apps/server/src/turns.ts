@@ -82,7 +82,7 @@ const COLUMNS = "id, open, working, asks, prompted, replied, ended, cost, tokens
 // whose turn ended, so that what they wrote beside their issue is read again.
 type Listener = (sessions: string[] | null, ended: string[], compacted: string[]) => void;
 
-// Each change, as the host says it: sync.ts sends the frame and the open chats again, and the test desks' line looks (pool.ts).
+// Each change, as the host says it: sync.ts sends the frame and the open chats again, and desk looks which test desks to take back (testdesks.ts).
 export const onChange = (fn: Listener) => { listeners.add(fn); };
 
 function changed(sessions: string[] | null, ended: string[] = [], compacted: string[] = []) {

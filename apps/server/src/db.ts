@@ -175,7 +175,6 @@ create table if not exists test_desks (
   desk integer not null,
   folder text not null,
   code text not null,
-  lease text,
   port integer,
   asked double precision not null,
   told double precision
@@ -386,7 +385,7 @@ const FILLED: Record<string, string> = {
 };
 // Columns renamed, each once: an issue's tags became its labels on 17 Nov (labels.ts), the values kept.
 const RENAMED: [table: string, from: string, to: string][] = [["issues", "tags", "labels"]];
-const DROPPED: [table: string, column: string][] = [["issues", "due"], ["chats", "unsubscribed"], ["inbox", "source"], ["inbox", "who"]];
+const DROPPED: [table: string, column: string][] = [["issues", "due"], ["chats", "unsubscribed"], ["inbox", "source"], ["inbox", "who"], ["test_desks", "lease"]];
 const REMADE: [table: string, has: string][] = [["reviewed", "change"], ["diff_threads", "change"]];
 const has = (d: DatabaseSync, table: string, column?: string) =>
   d.prepare(`select 1 from pragma_table_info('${table}')${column ? " where name = ?" : ""}`).get(...(column ? [column] : []));
@@ -533,7 +532,7 @@ export function sql(): Db {
   return outside;
 }
 
-// A whole copy of the database, consistent as of now, for a test desk's pool (pool.ts, copy).
+// A whole copy of the database, consistent as of now, for a test desk (testdesks.ts, copy).
 export async function copyTo(path: string) {
   await waited();
   rmSync(path, { force: true });

@@ -20,9 +20,9 @@
 //                                                  a commit fixed it
 //     POST   /api/issues/<slug>/chat    hand work on to its chat: message, from, and model for a chat this call starts
 //     POST   /api/issues/<slug>/start   start its own session in the background
-//     POST   /api/issues/<slug>/test    a test desk for its branch, {"branch": ...}: its address, or its place in line
-//                                       (pool.ts); 8790 keeps running main
-//     DELETE /api/issues/<slug>/test    give it back, or leave the line, handing the desk to the next in line
+//     POST   /api/sessions/<id>/test    a test desk for its folder, {"folder": ...}: its address (testdesks.ts); 8790
+//                                       keeps running main
+//     DELETE /api/sessions/<id>/test    give it back
 //     POST   /api/issues/<slug>/check   a check of its worktree on the repo's one stack, {"worktree": ...}: runs now
 //                                       or waits for a pod, and desk messages the session the result (stacks.ts)
 //     DELETE /api/issues/<slug>/check   leave the line, or stop the check that runs
@@ -50,7 +50,6 @@ import * as db from "./db.ts";
 import * as store from "./issues.ts";
 import { byRank, type Issue } from "./issues.ts";
 import { ofIssue } from "./owners.ts";
-import * as pool from "./pool.ts";
 import * as stacks from "./stacks.ts";
 import { Refused } from "./threads.ts";
 import { HttpError } from "./pages.ts";
@@ -62,6 +61,7 @@ import * as settings from "./settings.ts";
 import * as labels from "./labels.ts";
 import * as sudo from "./sudo.ts";
 import * as teammates from "./teammates.ts";
+import * as testdesks from "./testdesks.ts";
 import * as transcript from "./transcript.ts";
 import * as calendar from "./calendar.ts";
 
@@ -555,14 +555,14 @@ export function routes(app: FastifyInstance) {
     const folder = typed ? resolve(expand(typed)) : chats.runsIn(chat);
     if (!isDir(folder)) throw new HttpError(422, `No folder ${typed || folder}.`);
     try {
-      return await pool.ask(id, folder);
+      return await testdesks.ask(id, folder);
     } catch (error) {
-      if (error instanceof pool.Refused) throw new HttpError(409, error.message);
+      if (error instanceof testdesks.Refused) throw new HttpError(409, error.message);
       throw error;
     }
   });
 
-  app.delete("/api/sessions/:slug/test", async (req: Req) => ({ message: await pool.release(req.params.slug) }));
+  app.delete("/api/sessions/:slug/test", async (req: Req) => ({ message: await testdesks.release(req.params.slug) }));
 
   // A check of the issue's worktree in the pool, in line for a pod (stacks.ts): desk messages
   // the session the result.

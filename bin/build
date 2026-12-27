@@ -2,7 +2,7 @@
 # Build desk in the checkout this script sits in: its packages, then the app. desk only starts
 # (apps/server/src/main.ts), so a change of packages or of apps/web takes this first: Approve runs it after a landing
 # moves desk's own checkout and restarts desk only when it passes (land.ts), and a test desk runs it in its worktree
-# before it starts (pool.ts). By hand: bin/build && systemctl --user restart desk
+# before it starts (testdesks.ts). By hand: bin/build && systemctl --user restart desk
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.volta/bin:$PATH" # pnpm comes from volta, which desk.service's PATH may leave out

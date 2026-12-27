@@ -19,8 +19,8 @@ import * as store from "./issues.ts";
 import * as models from "./models.ts";
 import * as opened from "./opened.ts";
 import * as pins from "./pins.ts";
-import * as pool from "./pool.ts";
 import * as stacks from "./stacks.ts";
+import * as testdesks from "./testdesks.ts";
 import * as pages from "./pages.ts";
 import * as sessions from "./sessions.ts";
 import * as settings from "./settings.ts";
@@ -63,7 +63,7 @@ setInterval(keepCurrent, 10_000);
 // After the sync, which takes what the extensions show (extensions.ts).
 await extensions.start();
 await stacks.start(); // a check desk's restart cut short runs again; a test desk's line starts empty
-pool.start(); // the test desks' line moves on its own
+testdesks.start(); // takes back each test desk its session is done with
 
 const LAST_ANSWERS = 300;
 let stopping = false;

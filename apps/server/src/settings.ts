@@ -72,7 +72,7 @@ const FILE_NAMES: Record<keyof Settings, string> = {
 };
 
 // The user's file, as VS Code's sits in ~/.config/Code/User; a test desk keeps its own in its copy of the data, which
-// the pool of test desks fills from the user's (pool.ts, copy), so that a test never writes the user's.
+// desk fills from the user's for each test desk (testdesks.ts, copy), so that a test never writes the user's.
 export const USER_FILE = join(HOME, ".config", "desk", "settings.json");
 export const FILE = process.env.DESK_SETTINGS ?? (TEST ? join(DATA_DIR, "settings.json") : USER_FILE);
 const SETTLE = 200; // ms the file's events must stop for before it is read again, as a save comes as a few of them
