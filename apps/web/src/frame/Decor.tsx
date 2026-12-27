@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
-import { useEffect, useRef, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { useLocation } from "react-router";
 import { media } from "../ui/media.stylex";
 import { color } from "../ui/tokens.stylex";
@@ -22,7 +22,6 @@ function scatter(count: number, seed: number, across: (r: () => number) => [stri
 }
 
 const SIDE = scatter(11, 7, (r) => [`${Math.round(4 + r() * 32)}px`, `${Math.round(8 + r() * 84)}%`], [9, 17]);
-const BAR = scatter(8, 19, (r) => [`${Math.round(6 + r() * 76)}%`, `${Math.round(r() * 45)}%`], [7, 11]);
 
 const style = (f: Flake) => ({ "--x": f.x, "--y": f.y, "--s": `${f.s}px`, "--o": f.o, "--dx": `${f.dx}px`, "--dy": `${f.dy}px`, "--dur": `${f.dur}s`,
   "--delay": `${f.delay}s`, "--fdur": `${f.fdur}s`, "--fdelay": `${f.fdelay}s` }) as CSSProperties;
@@ -48,22 +47,8 @@ const NEEDLES = (() => {
 })();
 
 export const Decor = observer(function Decor() {
-  const bar = useRef<HTMLDivElement>(null);
   const on = extras.decor === "noel", fall = extras.dark;
   const settings = useLocation().pathname.startsWith("/settings");
-  useEffect(() => {
-    const gap = document.querySelector<HTMLElement>(".status-gap");
-    if (!on || !gap || !bar.current) return;
-    const place = () => {
-      const r = gap.getBoundingClientRect();
-      bar.current?.style.setProperty("--gap-x", `${r.left}px`);
-      bar.current?.style.setProperty("--gap-w", `${r.width}px`);
-    };
-    place();
-    const watch = new ResizeObserver(place);
-    watch.observe(gap);
-    return () => watch.disconnect();
-  }, [on]);
   if (!on) return null;
   return (
     <div {...stylex.props(s.decor)} aria-hidden="true">
@@ -79,7 +64,6 @@ export const Decor = observer(function Decor() {
           <circle {...stylex.props(s.gold)} cx="32" cy="49.2" r="1.4" />
         </svg>
       </div>
-      <div {...stylex.props(s.fixed, s.bar)} ref={bar}>{flakes(BAR, fall)}</div>
       <svg {...stylex.props(s.fixed, s.bough)} viewBox="0 0 56 104" width="56" height="104">
         <path {...stylex.props(s.needles)} d={NEEDLES} />
         <path {...stylex.props(s.twig)} d={`M${STEM[0]}C${STEM[1]} ${STEM[2]} ${STEM[3]}`} />
@@ -113,7 +97,6 @@ const s = stylex.create({
   fixed: { position: "fixed", zIndex: 0, pointerEvents: "none", overflow: "hidden" },
   side: { top: 0, left: 0, bottom: "var(--status-bar-h)", width: "var(--side-w)", "--fall": "calc(100vh - var(--status-bar-h) - 24px)" },
   gone: { display: "none" },
-  bar: { left: "var(--gap-x, 40px)", width: "var(--gap-w, 0px)", bottom: 0, height: "var(--status-bar-h)", "--fall": "var(--status-bar-h)" },
   bough: { left: 0, bottom: "var(--status-bar-h)", width: 56, height: 100, overflow: "visible" },
   sky: { position: "absolute", inset: 0, maskImage: SKY },
   trim: { position: "absolute", top: 18, left: "calc(50% - 21px)", width: 42, height: 58, overflow: "visible" },

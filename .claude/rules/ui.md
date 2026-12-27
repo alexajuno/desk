@@ -85,7 +85,8 @@ What the user saw or was offered and did not want, which the code cannot show. D
 - No mode or other choice to make before a chat's first message: "the less knobs user has to toggle the better" (20 Dec, on a Code and Chat switch).
 - No panel or card over the composer for tasks, teammates or background work: they took "even half of the screen" (8 Dec). They are the strip's parts, each opening on a click.
 - No issue, plan or changes in a panel beside a chat or a sheet over it: each is a tab of the chat. "all could be on a single screen" (28 Oct).
-- Nothing added to a chat's head without taking something out: it "looks kinda tight" (28 Oct). What holds for the whole account goes in the window's bar.
+- Nothing added to a chat's head without taking something out: it "looks kinda tight" (28 Oct). The one thing it gained since is how many agents wait and work, at its right end, when the window's bar went (27 Dec).
+- No bar along the window's bottom at rest, nor anything put in it to fill it: it shows only while an extension has an item in it. "status bar literally has nothing anymore", "is there a leaner design" (27 Dec).
 - No colour on a gauge or a number, save the warning and error tones of an item in the window's bar: "coloring is bad. usually we should use black and white" (1 Nov). No tick on the context ring and no list under the Context card's bar (14 Dec).
 - No context gauge in the composer, since a chat compacts itself: the count is the Context row of a chat's Ctrl K actions, and Enter there opens its card. "I don't think we need the current context window. In the chat anymore ... maybe we do, but very seldomly" (27 Dec).
 - No second, plainer drawing for a chat with no issue: "bare" is about what the session runs on (25 Nov).

@@ -23,7 +23,7 @@ export const StatusBar = observer(function StatusBar() {
   return (
     <div {...sx("status-bar", s.bar)}>
       {left.map((i) => <Item key={i.id} i={i} />)}
-      <span {...sx("status-gap", s.gap)} />
+      <span {...stylex.props(s.gap)} />
       {right.map((i) => <Item key={i.id} i={i} />)}
       <AsideItem />
     </div>

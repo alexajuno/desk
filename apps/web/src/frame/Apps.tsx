@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { AppSwitch, useStore } from "luic";
+import { AppMark, AppSwitch, useStore } from "luic";
 import { observer } from "mobx-react-lite";
 import { useLocation } from "react-router";
 import { go } from "../app/nav";
@@ -8,6 +8,7 @@ import { appHolding, apps } from "../store/apps";
 import { ui } from "../store/ui";
 import { GLYPH, RailIcon } from "../ui/icons";
 import { media } from "../ui/media.stylex";
+import { openMenu } from "../ui/menu";
 import { cls } from "../ui/sx";
 import { motion, space } from "../ui/tokens.stylex";
 import { rail } from "./rail";
@@ -32,7 +33,14 @@ export const BarApps = observer(function BarApps({ begins }: { begins?: boolean 
   return <Switch xstyle={[s.bar, begins && others && s.wider]} />;
 });
 
-export const openApps = () => [...document.querySelectorAll<HTMLElement>("[data-ui=app-switch]")].find((el) => el.offsetParent)?.click();
+export function openApps() {
+  const shown = [...document.querySelectorAll<HTMLElement>("[data-ui=app-switch]")].find((el) => el.offsetParent);
+  if (shown) return shown.click();
+  const here = appHolding(location.pathname);
+  openMenu({ center: true, items: () => apps.list.get().map((app, n) => (
+    { label: app.name, icon: <AppMark src={app.mark} />, current: app.href === here.href, num: n + 1, hint: n + 1, run: () => { if (app.href !== here.href) apps.go(app); } }
+  )) });
+}
 
 const s = stylex.create({
   rail: {
@@ -46,5 +54,5 @@ const s = stylex.create({
   wide: { top: 11, left: 25 },
   icon: { width: 16, height: 16 },
   bar: { display: { default: "none", [media.phone]: "flex" }, marginLeft: -4, marginRight: space["--space-4"] },
-  wider: { display: "flex" },
+  wider: { display: "flex", marginRight: { default: "auto", [media.phone]: space["--space-4"] } },
 });

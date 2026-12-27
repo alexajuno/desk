@@ -448,6 +448,7 @@ const MateHead = observer(function MateHead({ s, tabbed, inInbox }: { s: LiveSes
         </span>
       )}
       <QuietButton kind="head" title="Stop teammate" onClick={() => void stopMate(m.lead!, m.teammate!).then((ok) => ok && back())}>{STOP_ICON}<span {...stylex.props(fr.mateStopText)}>Stop teammate</span></QuietButton>
+      <FindButton wider />
     </header>
   );
 });
