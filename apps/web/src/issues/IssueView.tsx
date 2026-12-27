@@ -146,8 +146,7 @@ export const Details = observer(function Details({ data }: { data: IssuePageData
   );
 });
 
-// parents: the line of its parents over its title, where no top bar names them, as the issue's page does (IssuePage).
-export const IssueView = observer(function IssueView({ data, parents = true }: { data: IssuePageData; parents?: boolean }) {
+export const IssueView = observer(function IssueView({ data }: { data: IssuePageData }) {
   const { p, step, trust, act } = useStep(data);
 
   useLayoutEffect(() => showFolded());
@@ -155,7 +154,6 @@ export const IssueView = observer(function IssueView({ data, parents = true }: {
   return (
     <div {...sx("issue", s.issue)} data-slug={p.slug} data-state={p.state} data-priority={p.priority} data-parent={p.parent ?? ""}
       {...(p.session ? { "data-session": p.session.slice(0, 8) } : {})}>
-      {parents && data.trail.length > 0 && <Parents trail={data.trail} />}
       <Title title={p.title} save={(t) => setField(p.slug, "title", t)} />
       <Chips p={p} all><Start p={p} step={step} trust={trust} act={act} /></Chips>
       <Contents data={data} p={p} />
@@ -311,7 +309,7 @@ export const HeadStatus = observer(function HeadStatus({ issue }: { issue: Issue
 function Parents({ trail }: { trail: IssuePageData["trail"] }) {
   return (
     <div {...stylex.props(s.parents)}>
-      {trail.map((a) => (<Fragment key={a.slug}><Go to={`/issue/${a.slug}`} {...stylex.props(s.parent)}>{a.title}</Go><span {...stylex.props(s.parentSep)}>›</span></Fragment>))}
+      {trail.map((a, n) => (<Fragment key={a.slug}>{n > 0 && <span {...stylex.props(s.parentSep)}>›</span>}<Go to={`/issue/${a.slug}`} {...stylex.props(s.parent)}>{a.title}</Go></Fragment>))}
     </div>
   );
 }
@@ -384,7 +382,7 @@ const s = stylex.create({
     minWidth: 0,
     marginTop: 0,
     marginInline: 0,
-    marginBottom: 6,
+    marginBottom: space["--space-12"],
     fontFamily: type["--font"],
     fontSize: type["--font-size-sm"],
     fontWeight: type["--weight-regular"],

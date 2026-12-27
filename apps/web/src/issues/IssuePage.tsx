@@ -52,7 +52,7 @@ export const IssuePage = observer(function IssuePage() {
         }
       />
       <Scroll ref={scroll}>
-        {shown ? <IssueView data={shown} parents={false} /> : error ? <p {...stylex.props(s.error)}>{error}</p> : null}
+        {shown ? <IssueView data={shown} /> : error ? <p {...stylex.props(s.error)}>{error}</p> : null}
       </Scroll>
     </>
   );
