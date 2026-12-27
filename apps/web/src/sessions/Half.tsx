@@ -5,9 +5,7 @@ import * as stylex from "@stylexjs/stylex";
 import { observable, runInAction } from "mobx";
 import { useEffect, type CSSProperties } from "react";
 import { dock, type Tab } from "../store/dock";
-import { issues } from "../store/issues";
 import { openSession } from "./Dock";
-import { toast } from "luic";
 import { ChangesHalf } from "./Changes";
 
 // The tabs a chat has, in their order in the head: itself, null, and Changes once it has changed code.
@@ -74,9 +72,8 @@ export function toggleTab(tab: Tab): boolean {
   return true;
 }
 
-// Ctrl ⇧ L: the chat's own tab, the reply box taking the cursor. Where no chat is in the middle, as on a new issue's
-// page or the Issues list, it opens one: the open issue's chat, else the chat you left; an issue with neither says so.
-// False only where there is no chat to go to, so that the key goes on to your browser.
+// Ctrl ⇧ L: the chat's own tab, the reply box taking the cursor. Where no chat is in the middle, it opens the one you
+// left. False only where there is no chat to go to, so that the key goes on to your browser.
 export function showChat(): boolean {
   const here = tabbed(null) ?? (dock.center ? dock.session : null);
   if (here) {
@@ -84,12 +81,8 @@ export function showChat(): boolean {
     focusComposer();
     return true;
   }
-  const issue = /^\/issue\/([^/]+)$/.exec(location.pathname)?.[1];
-  const slug = issue ? decodeURIComponent(issue) : null;
-  const session = (slug && issues.sessionOf(slug)) || dock.session;
-  if (session) openSession(session, undefined, true);
-  else if (slug) toast("This issue has no session yet.");
-  else return false;
+  if (!dock.session) return false;
+  openSession(dock.session, undefined, true);
   return true;
 }
 

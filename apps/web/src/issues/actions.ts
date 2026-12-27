@@ -1,19 +1,18 @@
 // What the issue pages do to an issue, through the server's form routes (app.ts), as desk.js did.
-import { post, postJson, reason } from "../api/http";
+import { post, reason } from "../api/http";
 import { deskPath, go } from "../app/nav";
 import type { Field } from "../lib/desk";
 import { toast } from "luic";
 import { reloadPages, ui } from "../store/ui";
 import { issues } from "../store/issues";
 
-type Settable = Field | "title" | "body" | "waiting_on" | "parent" | "label";
+type Settable = Field | "title" | "waiting_on" | "label";
 
 const saves = new Map<string, Promise<Response>>();
 
-// base: for the body, the document the edit started from, so the server keeps what a session wrote meanwhile.
-export async function setField(slug: string, field: Settable, value: string, base?: string) {
+export async function setField(slug: string, field: Settable, value: string) {
   if (field === "state" || field === "priority" || field === "waiting_on") ui.paint(slug, field, value);
-  const send = () => post(`/issue/${slug}/set`, { field, value, ...(base === undefined ? {} : { base }) });
+  const send = () => post(`/issue/${slug}/set`, { field, value });
   const sent = saves.get(slug)?.then(send, send) ?? send();
   saves.set(slug, sent);
   try {
@@ -43,44 +42,11 @@ export function follow(from: string, to: string) {
   if (url.href !== location.href) go(url.pathname + url.search + url.hash, { replace: true });
 }
 
-// The same field on every issue of a list's selection, saved whole or not at all.
-export async function setFields(slugs: string[], field: Settable, value: string) {
-  if (field === "state" || field === "priority") for (const slug of slugs) ui.paint(slug, field, value);
-  const res = await postJson("/issues/set", { slugs, field, value });
-  if (!res.ok) toast(await reason(res));
-  else if (!autoClosed(await res.json())) toast(`${slugs.length} issues changed`);
-  await reloadPages();
-  for (const slug of slugs) ui.unpaint(slug);
-  // An issue the change took off the list, such as one dropped, leaves the selection.
-  ui.unselect(slugs.filter((slug) => !document.querySelector(`.tree .item[data-slug="${CSS.escape(slug)}"]`)));
-}
-
 // Says what Settings › Workflows & automations closed along with a change, if anything.
 function autoClosed({ closed }: { closed?: string[] }): boolean {
   if (!closed?.length) return false;
-  toast(`Auto-closed ${closed.length} more issue${closed.length > 1 ? "s" : ""}`);
+  toast(`Auto-closed ${closed.length} more chat${closed.length > 1 ? "s" : ""}`);
   return true;
-}
-
-export async function setFolder(slug: string, folder: string) {
-  await post(`/issue/${slug}/folder`, { folder });
-  await reloadPages();
-}
-
-export async function addLink(slug: string, link: string): Promise<boolean> {
-  const res = await postJson(`/api/issues/${slug}/links`, { link });
-  if (!res.ok) { toast(await reason(res)); return false; }
-  const { moved_from } = (await res.json()) as { moved_from: string | null };
-  toast(moved_from ? `Thread added, moved from ${moved_from}` : "Thread added");
-  await reloadPages();
-  return true;
-}
-
-export async function removeLink(slug: string, link: string, url: string) {
-  const res = await fetch(`/api/issues/${slug}/links`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link }) });
-  if (res.ok) toast("Thread removed", { label: "Undo", run: () => void addLink(slug, url) });
-  else toast(await reason(res));
-  await reloadPages();
 }
 
 export async function copy(text: string, done: string) {
@@ -125,41 +91,18 @@ export async function remove(slug: string, here: string | null) {
   sessionStorage.undo = JSON.stringify([...undoList(), { slug, back: left ? deskPath() : null, to }].slice(-20));
   if (ui.focused && deleted.includes(ui.focused)) ui.focus(null);
   const kids = deleted.length - 1;
-  toast(kids ? `Issue and ${kids} sub-issue${kids > 1 ? "s" : ""} deleted` : "Issue deleted", { label: "Undo", kbd: "Ctrl Z", run: undo });
+  toast(kids ? `Chat and ${kids} under it deleted` : "Chat deleted", { label: "Undo", kbd: "Ctrl Z", run: undo });
   if (to) go(to, { replace: true });
   else await reloadPages();
 }
 
-// A list's selection, each with its sub-issues; Undo brings them all back, Ctrl Z one at a time.
-export async function removeMany(slugs: string[]) {
-  const gone: string[] = [], undone: Undo[] = [];
-  for (const slug of slugs) {
-    if (gone.includes(slug)) continue; // went with a selected parent
-    const res = await post(`/issue/${slug}/delete`);
-    if (!res.ok) { toast(await reason(res)); break; }
-    gone.push(...((await res.json()) as { deleted: string[] }).deleted);
-    undone.push({ slug, back: null, to: null });
-  }
-  sessionStorage.undo = JSON.stringify([...undoList(), ...undone].slice(-20));
-  ui.clearSelection();
-  if (ui.focused && gone.includes(ui.focused)) ui.focus(null);
-  if (undone.length) toast(`${gone.length} issues deleted`, { label: "Undo", kbd: "Ctrl Z", run: () => undo(undone.length) });
-  await reloadPages();
-}
-
-export async function undo(times = 1) {
-  let restored = 0, last: Undo | undefined;
-  for (let n = 0; n < times; n++) {
-    const list = undoList();
-    last = list.pop();
-    if (!last) break;
-    sessionStorage.undo = JSON.stringify(list);
-    const res = await post(`/trash/${last.slug}/restore`);
-    if (!res.ok) return toast(await reason(res));
-    restored++;
-  }
-  if (!restored || !last) return;
-  toast(restored > 1 ? `${restored} issues restored` : "Issue restored");
+export async function undo() {
+  const list = undoList(), last = list.pop();
+  if (!last) return;
+  sessionStorage.undo = JSON.stringify(list);
+  const res = await post(`/trash/${last.slug}/restore`);
+  if (!res.ok) return toast(await reason(res));
+  toast("Chat restored");
   if (last.back && deskPath() === last.to) go(last.back, { replace: true });
   else await reloadPages();
 }

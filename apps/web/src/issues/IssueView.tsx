@@ -1,39 +1,27 @@
-// The page of a note no chat has started on, and what its chat draws of the issue.
+// What a chat draws of its issue: its status, its next step, the landing steps Approve runs, and its screens.
 import * as stylex from "@stylexjs/stylex";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
-import { useLayoutEffect, useState, type ReactNode } from "react";
-import { Link } from "react-router";
-import { Button, Checkbox, RingButton } from "luic";
+import { useState, type ReactNode } from "react";
+import { Button, Checkbox } from "luic";
 import { post, said } from "../api/http";
-import { Threads } from "./Threads";
-import { Activity } from "./Activity";
-import { sent, whole } from "../sessions/time";
 import { statusOf } from "../agents/listing";
-import { PRIORITY_NAMES, STATE_NAMES, STATUS_NAMES, type Field, type IssueRow, type Priority, type State, type TreeRow } from "../lib/desk";
-import { CHATS_ICON, GLYPH, PrioIcon, StateIcon } from "../ui/icons";
+import { STATE_NAMES, STATUS_NAMES, type Field, type IssueRow, type State, type TreeRow } from "../lib/desk";
+import { StateIcon } from "../ui/icons";
 import { toggled } from "../ui/menu";
-import { showFolded } from "../ui/folds";
 import { toast } from "luic";
 import { reloadPages, ui } from "../store/ui";
-import { issues, type IssueEvent } from "../store/issues";
-import { setField, setFolder } from "./actions";
-import { fieldMenu, folderMenu, waitingMenu } from "./menus";
-import { hue, labelMenu } from "./labels";
-import { FieldChip, LabelDot, Pill } from "../ui/Chip";
+import type { IssueEvent } from "../store/issues";
+import { fieldMenu } from "./menus";
+import { FieldChip, Pill } from "../ui/Chip";
 import { sx } from "../ui/sx";
-import { color, radius, size, space, type } from "../ui/tokens.stylex";
+import { color, radius, space, type } from "../ui/tokens.stylex";
 import { painted } from "./painted";
-import { Tree } from "./Tree";
-import { Description } from "../editor/Description";
-import { FoldToggle, foldHead } from "../ui/FoldToggle";
-import { Title } from "../ui/Title";
 
 export { useEditorKeys } from "luic";
 export { Title } from "../ui/Title";
 
 export interface Screen { key: string; before: string | null; after: string | null }
-interface Artifact { name: string; editor: string; mtime: number }
 
 export interface StepButton {
   label: string;
@@ -51,7 +39,6 @@ export interface IssuePageData {
   kids: TreeRow[];
   progress: [number, number];
   screens: Screen[]; // the screens a UI change touched, from the issue's screens/ folder
-  artifacts: Artifact[];
   events: IssueEvent[];
   plan: string; // the Plan, as Markdown, or ""
   plan_card: [string, string] | null; // the Plan drawn, above its "### Details" and under it, as its chat shows it
@@ -68,10 +55,6 @@ export interface IssuePageData {
 }
 
 type LandsData = { steps: string[]; landed?: string; state?: "running" | "waiting"; waiting_on?: string };
-
-const Html = ({ className, html }: { className: string; html: string }) => (
-  <div className={className} dangerouslySetInnerHTML={{ __html: html }} />
-);
 
 // The step's tooltip: its label and key, then where the issue stands when that says more than its status does.
 const stepTip = (head: string, text: string, state: State) => (text === STATE_NAMES[state] ? head : `${head}\n${text}`);
@@ -126,66 +109,6 @@ export function useStep(data: IssuePageData) {
   return { p, step, landing, steps, skip, setSkip, trust: trustFor === p.slug, act };
 }
 
-const hasThreads = (slug: string) => issues.linked(slug).length > 0;
-
-export const IssueView = observer(function IssueView({ data }: { data: IssuePageData }) {
-  const { p, step, trust, act } = useStep(data);
-
-  useLayoutEffect(() => showFolded());
-
-  return (
-    <div {...sx("issue", s.issue)} data-slug={p.slug} data-state={p.state} data-priority={p.priority} data-parent={p.parent ?? ""}
-      {...(p.session ? { "data-session": p.session.slice(0, 8) } : {})}>
-      <Title title={p.title} save={(t) => setField(p.slug, "title", t)} />
-      <Chips p={p} all><Start p={p} step={step} trust={trust} act={act} /></Chips>
-      <Contents data={data} p={p} />
-      <hr {...stylex.props(s.rule)} />
-      <Activity key={`activity ${p.slug}`} slug={p.slug} events={data.events} />
-    </div>
-  );
-});
-
-const Contents = observer(function Contents({ data, p }: { data: IssuePageData; p: IssueRow }) {
-  return (
-    <>
-      <Description key={p.slug} body={data.body} save={(t, base) => setField(p.slug, "body", t, base)} />
-      {data.artifacts.length > 0 && <Files slug={p.slug} artifacts={data.artifacts} />}
-      {data.screens.length > 0 && (
-        <section className="sec" data-sec="screens">
-          <SecHead>Screens</SecHead>
-          <div className="sec-body"><Screens slug={p.slug} screens={data.screens} /></div>
-        </section>
-      )}
-      {data.kids.length > 0 && (
-        <section className="sec" data-sec="sub-issues">
-          <SecHead>Sub-issues
-            {data.progress[1] > 0 && <Pill>{`${data.progress[0]}/${data.progress[1]} done`}</Pill>}
-          </SecHead>
-          <div className="sec-body"><Tree items={data.kids} sub /></div>
-        </section>
-      )}
-      {hasThreads(p.slug) && <Threads key={`links ${p.slug}`} slug={p.slug} />}
-    </>
-  );
-});
-
-function Files({ slug, artifacts }: { slug: string; artifacts: Artifact[] }) {
-  return (
-    <div {...stylex.props(s.files)}>
-      {artifacts.map((a) => {
-        const href = `/issue/${slug}/f/${encodeURIComponent(a.name)}`;
-        return (
-          <Link {...stylex.props(s.file)} to={href} key={a.name}>
-            <img {...stylex.props(s.fileThumb)} src={`${href}?raw&v=${a.mtime}`} alt="" />
-            <span {...stylex.props(s.fileName)}>{a.name}</span>
-            <span {...stylex.props(s.fileWhen)} title={whole(a.mtime)}>{sent(a.mtime)}</span>
-          </Link>
-        );
-      })}
-    </div>
-  );
-}
-
 // Each screen a UI change touched, its before beside its after; a screen with only an after is new, with only a before
 // removed, and shows alone. Each opens full size in a tab.
 export function Screens({ slug, screens, card = false }: { slug: string; screens: Screen[]; card?: boolean }) {
@@ -211,15 +134,6 @@ export function Screens({ slug, screens, card = false }: { slug: string; screens
         </div>
       ))}
     </div>
-  );
-}
-
-function Start({ p, step, trust, act }: { p: IssueRow; step: IssuePageData["step"]; trust: boolean; act: (action: string) => void }) {
-  const starting = step === STARTING;
-  if (trust || !(step.button?.action === "start" || starting)) return <StepButtons p={p} step={step} trust={trust} act={act} />;
-  return (
-    <RingButton className="step issue-agent" type="button" text="Start" label="Start the chat" disabled={starting}
-      title="Start the chat  Ctrl Enter" onClick={() => act("start")} icon={CHATS_ICON} />
   );
 }
 
@@ -281,83 +195,13 @@ export const HeadStatus = observer(function HeadStatus({ issue }: { issue: Issue
   const p = painted(issue), status = statusOf(p.slug) ?? p.state;
   return (
     <Pick look="quiet" slug={p.slug} field="state" value={p.state} title={`${STATUS_NAMES[status]}: change status  S`}>
-      <span {...sx("icon", chipIcon.icon)} data-field="state"><StateIcon state={status} /></span>
+      <span {...sx("icon", s.icon)} data-field="state"><StateIcon state={status} /></span>
     </Pick>
   );
 });
 
-const Chips = observer(function Chips({ p, all = false, children }: { p: IssueRow; all?: boolean; children?: ReactNode }) {
-  const labels = Object.entries(p.labels ?? {}), ranked = p.priority !== "none";
-  if (!all && !ranked && !labels.length && p.state !== "waiting") return null;
-  return (
-    <div {...stylex.props(chipIcon.chips)}>
-      {all && <Pick look="filled" slug={p.slug} field="state" value={p.state} title="Change status  S">
-        <span {...sx("icon", chipIcon.icon)} data-field="state"><StateIcon state={p.state} /></span><span className="field-label" data-field="state">{STATE_NAMES[p.state]}</span>
-      </Pick>}
-      {(all || ranked) && <Pick look="filled" unset={p.priority === "none"} slug={p.slug} field="priority" value={p.priority} title="Change priority  P">
-        <span {...sx("icon", chipIcon.icon)} data-field="priority"><PrioIcon level={p.priority} /></span><span className="field-label" data-field="priority">{p.priority === "none" ? "Priority" : PRIORITY_NAMES[p.priority]}</span>
-      </Pick>}
-      {p.state === "waiting" && (
-        <FieldChip hook="waiting-pick" look="filled" unset={!p.waiting_on} data-slug={p.slug} data-value={p.waiting_on ?? ""} title="Who or what it waits on"
-          onClick={(e) => { if (!toggled(e.currentTarget)) waitingMenu(p.waiting_on ?? "", { anchor: e.currentTarget }, (who) => setField(p.slug, "waiting_on", who)); }}>
-          {GLYPH.clock}
-          <span>{p.waiting_on || "Waiting on"}</span>
-        </FieldChip>
-      )}
-      {labels.map(([k, v]) => (
-        <FieldChip key={k} hook="label-pick" look="filled" data-slug={p.slug} title="Change labels"
-          onClick={(e) => { if (!toggled(e.currentTarget)) labelMenu([p.slug], { anchor: e.currentTarget }); }}>
-          <LabelDot hue={hue(`${k}:${v}`)} />
-          <span>{k}:{v}</span>
-        </FieldChip>
-      ))}
-      {all && !labels.length && (
-        <FieldChip hook="label-pick" look="filled" unset data-slug={p.slug} title="Add labels"
-          onClick={(e) => { if (!toggled(e.currentTarget)) labelMenu([p.slug], { anchor: e.currentTarget }); }}>
-          {GLYPH.label}
-          <span>Labels</span>
-        </FieldChip>
-      )}
-      {all && <FieldChip hook="folder-pick" look="filled" unset={!p.folder} data-slug={p.slug} data-value={p.folder ?? ""} title="Pick the folder the issue's session starts in; ~ until you pick one"
-        onClick={(e) => { if (!toggled(e.currentTarget)) folderMenu(p.folder ?? "", e.currentTarget, (f) => setFolder(p.slug, f)); }}>
-        <svg className="glyph" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M2 4.5c0-.83.67-1.5 1.5-1.5h3l1.5 1.5h4.5c.83 0 1.5.67 1.5 1.5v5.5c0 .83-.67 1.5-1.5 1.5h-9C2.67 13 2 12.33 2 11.5v-7z" /></svg>
-        <span>{p.folder || "Folder"}</span>
-      </FieldChip>}
-      {children && <div {...sx("issue-acts", chipIcon.end)}>{children}</div>}
-    </div>
-  );
-});
-
-function SecHead({ children }: { children: ReactNode }) {
-  return <div {...sx("sec-head", s.sectionLabel, foldHead.head, stylex.defaultMarker())}><FoldToggle />{children}</div>;
-}
-
-export function IssueId({ id }: { id: string }) {
-  return <span {...stylex.props(s.issueId)}>{id}</span>;
-}
-
-const chipIcon = stylex.create({
-  chips: {
-    display: "flex", flexWrap: "wrap", alignItems: "center", gap: space["--space-6"],
-    marginTop: 0, marginInline: 0, marginBottom: space["--space-24"],
-  },
-  icon: { display: "inline-flex" },
-  end: { display: { default: "flex", ":empty": "none" }, marginLeft: "auto" },
-});
-
 const s = stylex.create({
-  issue: { maxWidth: size["--column"], marginInline: "auto", paddingTop: 32, paddingInline: space["--space-24"] },
-  sectionLabel: {
-    display: "flex",
-    alignItems: "center",
-    gap: space["--space-8"],
-    marginTop: 32,
-    marginInline: 0,
-    marginBottom: space["--space-8"],
-    fontSize: type["--font-size-lg"],
-    fontWeight: type["--weight-semibold"],
-    color: color["--text-1"],
-  },
+  icon: { display: "inline-flex" },
   lands: { marginTop: 0, marginInline: 0, marginBottom: space["--space-12"], fontSize: type["--font-size-sm"] },
   landsNone: { color: color["--text-3"] },
   landsCard: { marginBottom: 0 },
@@ -400,33 +244,4 @@ const s = stylex.create({
     borderRadius: radius["--radius-control"],
   },
   shotImgCard: { height: 130, maxWidth: "none", maxHeight: "none" },
-  files: { display: "flex", flexDirection: "column", gap: space["--space-2"], marginBottom: space["--space-12"], marginInline: -8 },
-  file: {
-    display: "flex",
-    alignItems: "center",
-    gap: space["--space-12"],
-    paddingBlock: space["--space-6"],
-    paddingInline: space["--space-8"],
-    borderRadius: radius["--radius-field"],
-    backgroundColor: { default: "transparent", ":hover": color["--bg-hover"] },
-    textDecorationLine: "none",
-    color: "inherit",
-  },
-  fileThumb: {
-    flex: "none",
-    width: 56,
-    height: 40,
-    boxSizing: "border-box",
-    objectFit: "cover",
-    objectPosition: "top left",
-    borderWidth: "0.5px",
-    borderStyle: "solid",
-    borderColor: color["--border-shot"],
-    borderRadius: radius["--radius-control"],
-    backgroundColor: color["--bg-panel"],
-  },
-  fileName: { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: type["--font-size-sm"], fontWeight: type["--weight-medium"], color: color["--text-1"] },
-  fileWhen: { flex: "none", fontSize: type["--font-size-xs"], color: color["--text-4"] },
-  rule: { height: 0, marginBlock: space["--space-24"], marginInline: 0, borderWidth: 0, borderTopWidth: "0.5px", borderTopStyle: "solid", borderTopColor: color["--border-2"] },
-  issueId: { marginRight: space["--space-6"] },
 });

@@ -11,7 +11,7 @@ import { DesignPage } from "../design/DesignPage";
 import { phone } from "../lib/phone";
 import { openSearch } from "../search/SearchBox";
 import { SettingsPage } from "../settings/SettingsPage";
-import { NoSession, SessionPage, toFirst, toLatest, toNewSession } from "../harness/SessionPage";
+import { NoSession, SessionPage, toFirst, toIssue, toLatest, toNewSession } from "../harness/SessionPage";
 import { AppPage, moduleIn } from "./AppPage";
 import { Crashed } from "./Crashed";
 import { rowsIn } from "./splash";
@@ -39,7 +39,7 @@ export const router = createBrowserRouter(
     ...["/issues", "/backlog", "/issues/active", "/issues/backlog", "/projects", "/project/:slug", "/project/:slug/*", "/teams", "/team/:slug", "/team/:slug/*", "/chats", "/search", "/sessions"]
       .map((path) => ({ path, element: <Listed />, loader: unlessAsked("q", "slug") })),
     { path: "/agent/:name", element: <AgentPage />, loader: at(({ params }) => `/api/page/agent/${params.name}`) },
-    { path: "/issue/:slug", element: <IssuePage />, loader: at(({ params }) => `/api/page/issue/${params.slug}`) },
+    { path: "/issue/:slug", element: <IssuePage />, loader: toIssue },
     { path: "/issue/:slug/f/:name", element: <FilePage />,
       loader: at(({ params }) => `/api/page/file/${params.slug}/${encodeURIComponent(params.name ?? "")}`) },
     { path: "/inbox", element: <NotifiedPage />, loader: unlessAsked("i") },

@@ -23,7 +23,7 @@ import { pickSetting } from "../settings/choices";
 import { issues } from "../store/issues";
 import { coverPage, uncover } from "../ui/back";
 import { GLYPH, LEFT, StateIcon } from "../ui/icons";
-import { closeMenu, MenuBox, MenuEmpty, MenuFoot, MenuFootButton, MenuHeading, MenuCap, MenuList, raiseMenus, MenuRow, overCreator } from "../ui/menu";
+import { closeMenu, MenuBox, MenuEmpty, MenuFoot, MenuFootButton, MenuHeading, MenuCap, MenuList, raiseMenus, MenuRow } from "../ui/menu";
 import { media } from "../ui/media.stylex";
 import { sx } from "../ui/sx";
 import { color, radius, shadow, space, type } from "../ui/tokens.stylex";
@@ -88,10 +88,9 @@ function commandSections(needle: string, subject: Subject | null): Section[] {
     ].sort((a, b) => b.score - a.score);
     return [{ key: "commands", hits: found.map((f) => f.hit) }];
   }
-  const own = subject?.kind === "issue" ? "Issue" : "Chat";
   const grouped = new Map<string, Hit[]>();
   for (const a of actions) {
-    const group = a.group ?? own;
+    const group = a.group ?? "Chat";
     grouped.set(group, [...(grouped.get(group) ?? []), actionRow(a, a.short)]);
   }
   return [
@@ -485,7 +484,7 @@ const SearchView = observer(function SearchView() {
   if (!hits.length) list.push(<MenuEmpty key="empty">{asks && !answered ? "Searching…" : words ? "No results" : "Nothing here"}</MenuEmpty>);
 
   return (
-    <MenuBox ref={el} command className="search" xstyle={[st.box, overCreator()]} role="dialog" aria-label="Search" tabIndex={-1}
+    <MenuBox ref={el} command className="search" xstyle={st.box} role="dialog" aria-label="Search" tabIndex={-1}
       onMouseDown={(e) => { if (e.target !== input.current) e.preventDefault(); }}>
       {(target || (commands && subject)) && <About of={target ?? subject!} />}
       <div {...stylex.props(st.head)}>

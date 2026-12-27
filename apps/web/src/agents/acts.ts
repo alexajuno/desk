@@ -1,9 +1,7 @@
 import { toast } from "luic";
-import { post, postJson, reason, said } from "../api/http";
-import { go } from "../app/nav";
+import { postJson, reason } from "../api/http";
 import { setField } from "../issues/actions";
 import { issues } from "../store/issues";
-import { reloadPages, ui } from "../store/ui";
 import type { AgentRow } from "./listing";
 
 const ENDED = ["done", "dropped"];
@@ -25,16 +23,4 @@ export function finish(r: AgentRow) {
   if (!slug || !was) return;
   void setField(slug, "state", "done");
   toast(`Done: ${r.title}`, { label: "Undo", run: () => void setField(slug, "state", was) });
-}
-
-export async function startAgent(slug: string) {
-  go(`/issue/${slug}`);
-  ui.paint(slug, "state", "running");
-  try {
-    const { msg } = said(await post(`/issue/${slug}/start`));
-    if (msg) toast(msg);
-    await reloadPages();
-  } finally {
-    ui.unpaint(slug);
-  }
 }

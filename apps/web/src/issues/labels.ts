@@ -1,22 +1,11 @@
-// An issue's labels (the server's labels.ts), tags until 17 Nov: their colours and their menu, Linear's label picker,
-// as a chat's labels have it (sessions/labels.ts).
+// A chat's labels (the server's labels.ts) and their menu, Linear's label picker.
 import { issues } from "../store/issues";
-import type { Hue } from "../ui/Chip";
 import { GLYPH } from "../ui/icons";
 import { openMenu, type MenuItem, type MenuOptions } from "../ui/menu";
 import { toast } from "luic";
-import { setField, setFields } from "./actions";
+import { setField } from "./actions";
 
 const text = ([k, v]: [string, string]) => `${k}:${v}`;
-
-// A label's colour, one of Linear's 8 label colours, picked by its text, so that a label is the
-// same colour on every row and page. desk keeps no colour of its own for a label.
-const HUES = 8;
-export function hue(label: string): Hue {
-  let h = 0;
-  for (const c of label) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return (h % HUES) as Hue;
-}
 
 // key:value as typed, or null.
 function typedLabel(query: string): [string, string] | null {
@@ -33,18 +22,8 @@ function inUse(): [string, string][] {
 
 type Where = Pick<MenuOptions, "anchor" | "x" | "y" | "center" | "icon" | "onClose">;
 
-// The menu, for an issue or a list's selection, the labels every one of them has ticked.
-export function labelMenu(slugs: string[], where: Where) {
-  const labelsOf = (slug: string) => Object.entries(issues.bySlug.get(slug)?.labels ?? {});
-  const change = (value: string) => (slugs.length === 1 ? setField(slugs[0], "label", value) : setFields(slugs, "label", value));
-  picker(() => labelsOf(slugs[0]).filter(([k, v]) => slugs.every((slug) => issues.bySlug.get(slug)?.labels?.[k] === v)),
-    (k, v) => change(`${k}:${v}`), (k) => change(`${k}:`), where);
-}
-
-// The same menu for labels not saved yet, as the new issue panel's.
-export function draftLabelMenu(read: () => Record<string, string>, write: (labels: Record<string, string>) => void, where: Where) {
-  picker(() => Object.entries(read()), (k, v) => write({ ...read(), [k]: v }),
-    (k) => write(Object.fromEntries(Object.entries(read()).filter(([x]) => x !== k))), where);
+export function labelMenu(slug: string, where: Where) {
+  picker(() => Object.entries(issues.bySlug.get(slug)?.labels ?? {}), (k, v) => setField(slug, "label", `${k}:${v}`), (k) => setField(slug, "label", `${k}:`), where);
 }
 
 // A filter on top, the labels it has ticked, each unticked to take it away, then the others in use; typing key:value

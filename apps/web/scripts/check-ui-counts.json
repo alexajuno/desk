@@ -18,7 +18,7 @@
     "rules": 2
   },
   "styles/prose.css": {
-    "rules": 100,
+    "rules": 80,
     "values": 5
   }
 }
