@@ -11,7 +11,6 @@ import { inMessage } from "../sessions/inMessage";
 import { sent, whole } from "../sessions/time";
 import { ask, AnswerItem, toSession } from "../sessions/Threads";
 import { answeringOf } from "../sessions/answering";
-import { showIssueThread } from "../sessions/ReviewCards";
 import { Words } from "../sessions/Words";
 import { confirm } from "../ui/confirm";
 import { toast } from "luic";
@@ -37,7 +36,6 @@ type Sent = { thread: IssueThread; message: string | null; to: string | null; fa
 async function handOn(r: Sent) {
   if (r.failed) toast(`Saved, but Claude was not reached: ${r.failed}`);
   else if (r.to && r.message) await toSession(r.to, r.message);
-  else if (r.to) showIssueThread(r.to, r.thread.id);
 }
 
 const commentsOf = (thread: string): IssueComment[] =>

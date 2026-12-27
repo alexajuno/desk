@@ -8,18 +8,14 @@
 //
 // The chat you left is remembered in this browser.
 //
-// An issue's chat has tabs, icons at its head's right with a key each: the chat, the issue itself, and
-// its Changes once it has changed code, one at a time in the chat's place (sessions/Half.tsx). They took the place of a right
-// half beside the chat, and of the issue's details dropped open under its head: "tab switching between chat and steps
-// and changes and i also wanna move issue detail there to be a tab", "a single header bar is enough already" (the user,
-// 17 Nov). Which tab each chat shows is remembered in this browser.
+// A chat's Changes, once it has changed code, takes the chat's place on its tab (sessions/Half.tsx): "tab switching
+// between chat and steps and changes", "a single header bar is enough already" (the user, 17 Nov). Which tab each chat
+// shows is remembered in this browser.
 import { action, computed, makeObservable, observable } from "mobx";
 
 export type Layout = "page" | "chat";
-// A tab of an issue's chat other than the chat itself: its changes, each step's diff (sessions/Changes.tsx), or the
-// issue's page (issues/IssueView.tsx). The Progress tab went on 3 Dec ("remove progress page in desk's chat, since it's
-// no use anymore", the user): the task list stays above the composer.
-export type Tab = "changes" | "issue";
+// A chat's tab other than the chat itself: its changes, each step's diff (sessions/Changes.tsx).
+export type Tab = "changes";
 
 const saved = (() => {
   try {
@@ -33,7 +29,7 @@ class Dock {
   session: string | null = saved.session ?? null; // the chat in the middle, or the one you left
   center = false; // a chat holds the middle now
   pill = saved.pill ?? false; // the chat you left, at the bottom right
-  tabs: Record<string, Tab> = saved.tabs ?? {}; // the chats on a tab other than the chat, and which
+  tabs: Record<string, Tab> = Object.fromEntries(Object.entries(saved.tabs ?? {}).filter(([, tab]) => tab === "changes")); // the chats on a tab other than the chat, and which
 
   constructor() {
     makeObservable(this, {

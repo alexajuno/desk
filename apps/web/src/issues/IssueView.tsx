@@ -1,12 +1,11 @@
-// What a session holds beside its conversation: its chat's Details tab, and the page of a note no chat has started on.
+// The page of a note no chat has started on, and what its chat draws of the issue.
 import * as stylex from "@stylexjs/stylex";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
-import { Fragment, useLayoutEffect, useState, type ReactNode } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Button, Checkbox, RingButton } from "luic";
 import { post, said } from "../api/http";
-import { Go } from "../app/nav";
 import { Threads } from "./Threads";
 import { Activity } from "./Activity";
 import { sent, whole } from "../sessions/time";
@@ -128,23 +127,6 @@ export function useStep(data: IssuePageData) {
 }
 
 const hasThreads = (slug: string) => issues.linked(slug).length > 0;
-
-export const hasDetails = (data: IssuePageData) =>
-  Boolean(data.trail.length || data.body.trim() || data.artifacts.length || data.screens.length || data.kids.length || data.issue.waiting_on || hasThreads(data.issue.slug));
-
-export const Details = observer(function Details({ data }: { data: IssuePageData }) {
-  const p = painted(data.issue);
-
-  useLayoutEffect(() => showFolded());
-
-  return (
-    <div {...stylex.props(s.issue)}>
-      {data.trail.length > 0 && <Parents trail={data.trail} />}
-      <Chips p={p} />
-      <Contents data={data} p={p} />
-    </div>
-  );
-});
 
 export const IssueView = observer(function IssueView({ data }: { data: IssuePageData }) {
   const { p, step, trust, act } = useStep(data);
@@ -304,16 +286,6 @@ export const HeadStatus = observer(function HeadStatus({ issue }: { issue: Issue
   );
 });
 
-// Its parents, the farthest first, each a link, as the issue page's crumb has them without its title: the
-// user's pick from three mockups, on 29 Oct ("yep A").
-function Parents({ trail }: { trail: IssuePageData["trail"] }) {
-  return (
-    <div {...stylex.props(s.parents)}>
-      {trail.map((a, n) => (<Fragment key={a.slug}>{n > 0 && <span {...stylex.props(s.parentSep)}>›</span>}<Go to={`/issue/${a.slug}`} {...stylex.props(s.parent)}>{a.title}</Go></Fragment>))}
-    </div>
-  );
-}
-
 const Chips = observer(function Chips({ p, all = false, children }: { p: IssueRow; all?: boolean; children?: ReactNode }) {
   const labels = Object.entries(p.labels ?? {}), ranked = p.priority !== "none";
   if (!all && !ranked && !labels.length && p.state !== "waiting") return null;
@@ -375,29 +347,6 @@ const chipIcon = stylex.create({
 
 const s = stylex.create({
   issue: { maxWidth: size["--column"], marginInline: "auto", paddingTop: 32, paddingInline: space["--space-24"] },
-  parents: {
-    display: "flex",
-    alignItems: "center",
-    gap: space["--space-6"],
-    minWidth: 0,
-    marginTop: 0,
-    marginInline: 0,
-    marginBottom: space["--space-12"],
-    fontFamily: type["--font"],
-    fontSize: type["--font-size-sm"],
-    fontWeight: type["--weight-regular"],
-    lineHeight: "20px",
-    color: color["--text-3"],
-  },
-  parent: {
-    minWidth: 0,
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-    textDecorationLine: "none",
-    color: { default: color["--text-3"], ":hover": color["--text-1"] },
-  },
-  parentSep: { flex: "none", color: color["--text-4"] },
   sectionLabel: {
     display: "flex",
     alignItems: "center",
