@@ -357,10 +357,10 @@ const agentRuns = (agent: Agent): models.Pick => ({ ...(agent.model && { model: 
 
 // A new chat with the agent, or a bare one with none, its session started in the host, with a first message when given
 // one.
-export async function agentChat(agent: Agent | null, message?: hosted.Content, more: Partial<Chat> = {}): Promise<Chat> {
+export async function agentChat(agent: Agent | null, message?: hosted.Content, more: Partial<Chat> = {}, pick: models.Pick = {}): Promise<Chat> {
   const chat: Chat = { id: newId(), kind: "panel", ...(agent ? { agent: agent.name, title: agent.name } : { bare: true, title: "Chat" }), created: now(),
     session: randomUUID(), cwd: HOME, ...more };
-  if (agent) await models.keep(chat.session, agentRuns(agent));
+  if (agent) await models.keep(chat.session, { ...agentRuns(agent), ...pick });
   await hosted.start({ ...(hostOptions(chat)), ...(message ? { message } : {}) });
   await save(chat);
   return chat;
@@ -428,11 +428,12 @@ export async function push(agent: Agent, text: string, from: string): Promise<Ch
   return agentChat(agent, fill(HANDED, { who, note: text.trim() }), { from: who });
 }
 
-export async function start(message: string, title: string, folder = HOME, threads: string[] = []): Promise<Chat> {
-  const chat: Chat = { id: newId(), kind: "panel", bare: true, title: "Chat", named: title, created: now(), session: randomUUID(),
-    cwd: resolve(expand(folder)), ...(threads.length && { threads }) };
+export async function start(message: string, title: string, folder = HOME, threads: string[] = [], more: Partial<Chat> = {}, pick: models.Pick = {}, words = title): Promise<Chat> {
+  const chat: Chat = { id: newId(), kind: "panel", bare: true, title: "Chat", ...(title && { named: title }), created: now(), session: randomUUID(),
+    cwd: resolve(expand(folder)), ...(threads.length && { threads }), ...more };
+  if (pick.model) await models.keep(chat.session, pick);
   await hosted.start({ ...(hostOptions(chat)), message });
-  if (!(await filed(chat, title))) await save(chat, (tx) => takeFrom(tx, chat));
+  if (!(await filed(chat, words))) await save(chat, (tx) => takeFrom(tx, chat));
   return chat;
 }
 

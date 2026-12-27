@@ -1,0 +1,80 @@
+import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { TestRepo } from "./repo.ts";
+import { fakeHost } from "./fakehost.ts";
+
+const r = new TestRepo(), home = r.root;
+Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test", XDG_RUNTIME_DIR: home, PORT: "8992", PATH: join(home, "bin") });
+const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), store = await import("../src/issues.ts");
+let host: Awaited<ReturnType<typeof fakeHost>>, app: Awaited<ReturnType<typeof import("../src/app.ts").create>>;
+const work = join(home, "work");
+
+before(async () => {
+  mkdirSync(join(home, ".claude", "agents"), { recursive: true });
+  writeFileSync(join(home, ".claude", "agents", "coach.md"), "---\nname: coach\ndescription: Coaches.\nmodel: opus\n---\nhi\n");
+  mkdirSync(join(work, ".claude", "agents"), { recursive: true });
+  writeFileSync(join(work, ".claude", "agents", "local.md"), "---\nname: local\ndescription: Here only.\n---\nhi\n");
+  await db.open();
+  await chats.readIn();
+  host = await fakeHost(home, "8992");
+  app = await (await import("../src/app.ts")).create();
+  await app.ready();
+});
+after(async () => {
+  await app.close();
+  host.close();
+  await db.close();
+  r.drop();
+});
+
+const start = (payload: object) => app.inject({ method: "POST", url: "/api/chats", payload });
+const started = () => host.started.at(-1) as unknown as { id: string; message: string; cwd: string; agent?: string; model?: string };
+
+test("a chat starts on the message, in the folder, on the model, and files its issue", async () => {
+  const res = await start({ message: "Look at the build.\nIt failed.", folder: work, model: "haiku", from: "a timer", title: "Build check" });
+  assert.equal(res.statusCode, 200, res.body);
+  const { session } = res.json(), chat = chats.chatOfSession(session)!;
+  assert.deepEqual([started().id, started().message, started().cwd, started().model], [session, '<desk-push from="a timer">\nLook at the build.\nIt failed.\n</desk-push>', work, "haiku"]);
+  assert.deepEqual([chat.named, chat.from, (await store.load(chat.issue!)).title], ["Build check", "a timer", "Build check"]);
+});
+
+test("with no title or folder, it runs at home and its issue takes the message's first line", async () => {
+  const { session } = (await start({ message: "Tidy the notes\nnow" })).json();
+  const chat = chats.chatOfSession(session)!;
+  assert.deepEqual([chat.named, started().cwd, started().message.split("\n")[0]], [undefined, home, '<desk-push from="a script">']);
+  assert.equal((await store.load(chat.issue!)).title, "Tidy the notes");
+});
+
+test("an agent's chat runs as the agent, a folder's own included, and files no issue", async () => {
+  const { session } = (await start({ message: "plan my week", agent: "coach" })).json();
+  assert.deepEqual([started().agent, started().model, chats.chatOfSession(session)!.issue], ["coach", "opus", undefined]);
+  await start({ message: "go", agent: "local", folder: work, model: "haiku" });
+  assert.deepEqual([started().agent, started().model, started().cwd], ["local", "haiku", work]);
+});
+
+test("check only says whether it could start", async () => {
+  const before = host.started.length;
+  assert.equal((await start({ check: true, agent: "coach", folder: work })).statusCode, 200);
+  assert.equal((await start({ check: true })).statusCode, 200);
+  for (const [payload, why] of [[{ check: true, agent: "nobody" }, "No agent nobody."], [{ check: true, agent: "local" }, "No agent local."], [{ check: true, folder: join(home, "nowhere") }, `No folder ${join(home, "nowhere")}.`]] as const) {
+    const res = await start(payload);
+    assert.equal(res.statusCode, 422);
+    assert.equal(res.json().detail, why);
+  }
+  assert.equal(host.started.length, before);
+});
+
+test("a chat with no message, a model that is no name, or a form is refused", async () => {
+  assert.equal((await start({ message: " " })).statusCode, 422);
+  assert.equal((await start({ message: "x", model: "a b" })).statusCode, 422);
+  assert.equal((await app.inject({ method: "POST", url: "/api/chats", headers: { "content-type": "application/x-www-form-urlencoded" }, payload: "message=x" })).statusCode, 415);
+});
+
+test("a host that will not start it is said so", async () => {
+  host.failing = true;
+  const res = await start({ message: "x" });
+  host.failing = false;
+  assert.equal(res.statusCode, 502);
+});

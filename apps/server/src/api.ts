@@ -19,6 +19,8 @@
 //     POST   /api/sessions/<id>/follows         follow one, taking it from the chat that had it: link
 //     DELETE /api/sessions/<id>/follows         stop following one: link
 //     GET    /api/follows                       every follow
+//     POST   /api/chats                         a script's new chat on {message, agent?, title?, folder?, model?, from?}; check
+//                                               only says whether it could start (desk chat)
 //     POST   /api/news                          one event of broker's, as JSON (desk news)
 //     GET    /api/sessions/<id>/comments        the threads on its diff lines, each with its comments (comments.ts)
 //     POST   /api/sessions/<id>/comments/<thread>   the session's answer on a thread: body, and resolve with fixed_in once
@@ -225,6 +227,8 @@ async function holds(chat: chats.Chat, other = ""): Promise<boolean> {
   if (!chat.issue || chat.issue === other || !(await store.exists(chat.issue))) return false;
   return (await store.load(chat.issue)).state !== "dropped";
 }
+
+const MODEL = /^[\w.\[\]-]{1,80}$/;
 
 export function routes(app: FastifyInstance) {
   calendar.routes(app);
@@ -453,6 +457,29 @@ export function routes(app: FastifyInstance) {
     return { ok: true };
   });
 
+  app.post("/api/chats", async (req: Req) => {
+    jsonOnly(req);
+    const body = (req.body ?? {}) as Record<string, unknown>, message = str(body.message).trim();
+    const typed = str(body.folder).trim(), folder = typed ? resolve(expand(typed)) : HOME;
+    const name = str(body.agent).trim(), title = str(body.title).trim(), model = str(body.model).trim();
+    if (!isDir(folder)) throw new HttpError(422, `No folder ${typed}.`);
+    const agent = name ? roster.find(name) ?? (/^[\w.-]+$/.test(name) && existsSync(join(folder, ".claude", "agents", `${name}.md`)) ? { name, description: "" } : null) : null;
+    if (name && !agent) throw new HttpError(422, `No agent ${name}.`);
+    if (model && !MODEL.test(model)) throw new HttpError(422, "model is a model's name, such as sonnet or opus");
+    if (body.check) return { ok: true };
+    if (!message) throw new HttpError(422, "message is required.");
+    const who = chats.senderOf(str(body.from)), pick = model ? { model } : {};
+    const tagged = transcript.PUSH.test(message) ? message : fill(HANDED, { who, note: message });
+    try {
+      const chat = agent
+        ? await chats.agentChat(agent, tagged, { from: who, cwd: folder, ...(title && { named: title }) }, pick)
+        : await chats.start(tagged, title, folder, [], { from: who }, pick, title || message);
+      return { chat: chat.id, session: chat.session };
+    } catch (error) {
+      throw new HttpError(502, (error as Error).message);
+    }
+  });
+
   app.post("/api/sessions/:slug/sudo", async (req: Req, reply) => {
     harness.mustBeOn("harness_sudo");
     const body = (req.body ?? {}) as Record<string, unknown>, name = str(body.name), folder = str(body.folder), argv = body.argv;
@@ -478,7 +505,7 @@ export function routes(app: FastifyInstance) {
     const problem = teammates.nameProblem(name);
     if (problem) throw new HttpError(422, problem);
     if (!message) throw new HttpError(422, "message is required: the teammate's brief.");
-    if (!/^[\w.\[\]-]{1,80}$/.test(model)) throw new HttpError(422, "model is a model's name, such as sonnet or opus");
+    if (!MODEL.test(model)) throw new HttpError(422, "model is a model's name, such as sonnet or opus");
     if (effort && !EFFORTS.includes(effort as Effort)) throw new HttpError(422, `effort is one of ${EFFORTS.join(", ")}.`);
     const typed = str(body.folder).trim(), folder = typed ? resolve(expand(typed)) : chats.runsIn(lead);
     if (!isDir(folder)) throw new HttpError(422, `No folder ${typed || folder}. Find one with GET /api/folders?q=<name>.`);
