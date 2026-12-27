@@ -64,6 +64,12 @@ Read one issue, with its body (the document) and the names of its files:
 curl -s "http://127.0.0.1:8790/api/issues/<slug>"
 ```
 
+When the user points at another issue in a message (`DESK-12`), read the issue and, when what was said or decided there matters, its chat. This gives the latest turns, each a message and the last reply to it, and `?before=<earlier>` the ones before:
+
+```bash
+curl -s "http://127.0.0.1:8790/api/issues/<slug>/chat"
+```
+
 Create one. Only the title is required; a new issue waits in the backlog with no priority. The reply holds its ID and slug:
 
 ```bash

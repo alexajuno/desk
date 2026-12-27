@@ -37,6 +37,7 @@ import * as agents from "./agents.ts";
 import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
 import * as comments from "./comments.ts";
+import * as conversation from "./conversation.ts";
 import * as harness from "./harness.ts";
 import * as held from "./held.ts";
 import * as hosted from "./hosted.ts";
@@ -533,6 +534,17 @@ export function routes(app: FastifyInstance) {
       await store.save(i);
     }
     return { chat: handed.chat.id, session: handed.chat.session, started: handed.started, url: `/issue/${slug}` };
+  });
+
+  app.get("/api/issues/:slug/chat", async (req: Req) => {
+    const i = await loadIssue(req.params.slug), id = store.idOf(i), { before } = req.query;
+    if (before !== undefined && !/^[1-9]\d*$/.test(before)) throw new HttpError(422, "before is the number of a turn, such as 41.");
+    const session = chats.sessionOfIssue(i.slug);
+    if (!session) throw new HttpError(404, `${id} has no chat.`);
+    const path = transcript.pathOf(session);
+    if (!path) throw new HttpError(404, `The transcript of ${id}’s chat is gone.`);
+    const all = await conversation.exchangesIn(path);
+    return { id, title: i.title, chat: session, ...conversation.latest(all, Number(before ?? Infinity)) };
   });
 
   app.get("/api/issues/:slug/comments", async (req: Req) => ({ threads: await issuecomments.list(req.params.slug) }));
