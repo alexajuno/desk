@@ -66,7 +66,7 @@ import { type About, guideOf } from "./guides";
 
 // The chat that takes the cursor: the one openSession opened. It takes it as it comes on screen, which a view transition
 // can make a frame or more after the address changes, or at once when it is there already (SessionView says where).
-const wantsFocus = observable.box<{ id: string; type: boolean } | null>(null);
+const wantsFocus = observable.box<{ id: string; type: boolean; note?: boolean } | null>(null);
 
 // Open a session's chat in the middle: its issue's page when it has one, which shows the chat with the issue in its
 // head. It opens to read, unless nothing is said in it yet ("unless i open an empty chat, don't focus on composer", the user,
@@ -115,7 +115,7 @@ export async function makeSession(draft: string, note?: string): Promise<string 
   made.add(id);
   if (!unsent) carryUnsent(id);
   else if (!drafts()[id]) keepDraft(id, unsent);
-  runInAction(() => wantsFocus.set({ id, type: false }));
+  runInAction(() => wantsFocus.set({ id, type: false, note: Boolean(words) }));
   return id;
 }
 
@@ -343,10 +343,19 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
     if (!take || !el.closest(".dock, .harness")) return;
     const done = () => runInAction(() => wantsFocus.set(null));
     if (take === "read") { (el.querySelector<HTMLElement>(".dock-foot input[type=password]") ?? el).focus({ preventScroll: true }); return done(); }
-    const box = () => el.querySelector<HTMLElement>(".composer-input");
-    if (box()) { box()!.focus(); return done(); }
+    const note = wants?.note, enter = () => {
+      const box = el.querySelector<HTMLElement>(".composer-input");
+      // A parked note is read from its title, with the caret at its end.
+      if (box && note) {
+        box.dataset.still = "";
+        box.addEventListener("keydown", () => delete box.dataset.still, { once: true, capture: true });
+      }
+      box?.focus();
+      return box;
+    };
+    if (enter()) return done();
     // The composer's editor may be drawn a frame later.
-    const frame = requestAnimationFrame(() => { box()?.focus(); done(); });
+    const frame = requestAnimationFrame(() => { enter(); done(); });
     return () => cancelAnimationFrame(frame);
   }, [take]);
 
@@ -2672,7 +2681,14 @@ const fr = stylex.create({
     lineHeight: "16px",
     color: color["--text-3"],
   },
-  fact: { flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  fact: {
+    flexShrink: { default: 1, ":first-child": 0 },
+    minWidth: 0,
+    maxWidth: "100%",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
   tabs: { flex: "none", display: "flex", gap: 2 },
   acts: { flex: "none", display: { default: "flex", ":empty": "none" }, gap: 6 },
   scroll: {

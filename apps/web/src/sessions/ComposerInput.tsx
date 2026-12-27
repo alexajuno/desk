@@ -294,6 +294,7 @@ export function ComposerInput({ value, onChange, known, heard, placeholder, onKe
     content: toDoc(value),
     shouldRerenderOnTransaction: false,
     editorProps: {
+      handleScrollToSelection: (view) => "still" in view.dom.dataset,
       attributes: { class: `composer-input ${cls(ci.input)}`, spellcheck: "false", role: "textbox", "aria-multiline": "true" },
       handleDOMEvents: {
         compositionupdate: () => (waiting.current.words.length && composed.current(STILL), false),
