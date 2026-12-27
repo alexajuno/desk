@@ -10,3 +10,4 @@ export {
 export { type App } from "./apps.ts";
 export { type InboxAction, type InboxItem } from "./inboxitems.ts";
 export { type CancellationToken, type CustomTextEditorProvider, type TextDocument, type Webview, type WebviewPanel } from "./customeditors.ts";
+export { type Follow, type Waits, type WaitsProvider, type Wake } from "./waits.ts";

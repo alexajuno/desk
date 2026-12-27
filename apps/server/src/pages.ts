@@ -28,6 +28,7 @@ import { findScored, markRanges } from "./search.ts";
 import * as sessions from "./sessions.ts";
 import * as threads from "./threads.ts";
 import * as turns from "./turns.ts";
+import * as waits from "./waits.ts";
 import { nearDay, parseLocal, shortDate, shortDateTime, waited } from "./when.ts";
 
 import { HttpError } from "./httperror.ts";
@@ -300,6 +301,16 @@ export async function issueThreads(slug: string) {
   const kept = ((await store.load(slug)).links ?? []).filter((id) => !held.some((h) => h.id === id));
   const threads = await Promise.all([...held.map(({ id, chat }) => threadRow(id, chat)), ...kept.map((id) => threadRow(id, null))]);
   return { threads: threads.sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) || natural.compare(a.name, b.name)) };
+}
+
+async function followRow({ link, name }: waits.Follow) {
+  const id = await threads.idOf(link, false).catch(() => null);
+  return id ? threadRow(id, null) : { id: link, chat: null, source: "slack", name, group: GROUP_OF.slack, url: link };
+}
+
+export async function waitsOf(session: string) {
+  const { follows, wakes } = waits.of(session);
+  return { follows: await Promise.all(follows.map(followRow)), wakes };
 }
 
 // The sidebar's Pinned and Chats, each session with its issue's state and whether it works now; the app adds whether it

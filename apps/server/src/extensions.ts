@@ -32,6 +32,7 @@ import * as lasting from "./lasting.ts";
 import * as settings from "./settings.ts";
 import * as sync from "./sync.ts";
 import * as chatstore from "./chats.ts";
+import * as waits from "./waits.ts";
 
 export const DIR = join(REPO, "extensions");
 
@@ -328,6 +329,7 @@ export function drawn() {
     bar: items.map((i) => i.drawn()),
     pages: [...pages].map(([id, p]) => ({ id, title: p.title })),
     apps: apps.list(),
+    waits: waits.counted(),
     commands: [...all.values()].filter((e) => e.running).flatMap((e) => (e.manifest.contributes?.commands ?? [])
       .filter((c) => commands.has(c.command))
       .map((c) => ({ command: c.command, title: `${c.category ?? e.manifest.displayName ?? e.name}: ${c.title}` }))),
@@ -547,6 +549,15 @@ export function api(owner: string) {
       keepOneChat: (agent: string) => new Disposable(lasting.keep(agent)),
       start: startChat,
       holds: (thread: string) => chatstore.holderOf(thread) !== null,
+      registerWaitsProvider(provider: waits.WaitsProvider) {
+        const drop = waits.register(owner, provider), changed = provider.onDidChangeWaits(barChanged);
+        barChanged();
+        return new Disposable(() => {
+          changed.dispose();
+          drop();
+          barChanged();
+        });
+      },
     },
     commands: {
       registerCommand(id: string, run: (...args: unknown[]) => unknown) {
@@ -658,6 +669,7 @@ async function deactivate(e: Extension) {
   for (const l of configListeners) if (l.owner === e.name) configListeners.delete(l);
   for (const [id, p] of pages) if (p.owner === e.name) pages.delete(id);
   apps.drop(e.name);
+  waits.drop(e.name);
   customeditors.drop(e.name);
   await inboxItems.drop(e.name);
   for (const [id, p] of mcp) if (p.owner === e.name) {

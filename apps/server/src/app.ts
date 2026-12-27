@@ -41,6 +41,7 @@ import * as labels from "./labels.ts";
 import * as transcript from "./transcript.ts";
 import * as turns from "./turns.ts";
 import * as voice from "./voice.ts";
+import * as waits from "./waits.ts";
 import * as web from "./web.ts";
 import * as window from "./window.ts";
 
@@ -329,6 +330,8 @@ export async function create(): Promise<FastifyInstance> {
   app.delete("/api/page/issue-comments/:id", async (req: Req) => { page(req, "deletes an issue's comment"); await issuecomments.drop(req.params.id); return { ok: true }; });
   app.get("/api/page/session/:id/changes/any", async (req: Req) => pages.anyChangePage(req.params.id));
   app.get("/api/page/session/:id/changes/file", async (req: Req) => pages.changedFilePage(req.params.id, req.query.change ?? "", req.query.blob ?? ""));
+  app.get("/api/page/session/:id/waits", async (req: Req) => pages.waitsOf(req.params.id));
+  app.post("/api/page/session/:id/waits/stop", async (req: Req) => { page(req, "stops what a chat waits for"); await waits.stop(req.params.id, body(req)); return { ok: true }; });
   app.get("/api/page/agent/:name", async (req: Req) => pages.agentPage(req.params.name));
   app.post("/api/page/search/log", async (req: Req) => { await searchlog.add(req.body ?? {}); return { ok: true }; });
   app.get("/api/page/search/picks", async () => ({ picks: await searchlog.picks() }));
