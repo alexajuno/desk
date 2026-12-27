@@ -20,6 +20,7 @@ import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, s
 import { open } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import { AGY_PROJECTS, HOME, UPLOADS_DIR } from "./config.ts";
+import { sleep } from "./proc.ts";
 import * as uploads from "./uploads.ts";
 import type { Hunk } from "./diff.ts";
 
@@ -819,6 +820,7 @@ export interface Turn {
   steps: number;
   step: string | null;
   text: string | null;
+  answered: boolean;
 }
 
 const TAIL = 128 * 1024;
@@ -835,7 +837,8 @@ export function turnIn(entries: Entry[]): Turn | null {
   const last = tools.at(-1);
   const text = items.filter((i) => i.t === "text").at(-1)?.text?.trim();
   return { began: Date.parse(entries[start].timestamp ?? "") || null, steps: tools.length,
-    step: last ? cut(`${last.name} ${last.summary ?? ""}`.trim(), 100) : null, text: text || null };
+    step: last ? cut(`${last.name} ${last.summary ?? ""}`.trim(), 100) : null, text: text || null,
+    answered: items.findLastIndex((i) => i.t === "text") > items.findLastIndex((i) => i.t === "tool") };
 }
 
 export function turnOf(session: string): Turn | null {
@@ -851,6 +854,20 @@ export function turnOf(session: string): Turn | null {
   }
   tails.set(session, [path, size, found]);
   return found;
+}
+
+const WRITING = 1500;
+
+export async function lastReply(session: string): Promise<string | null> {
+  const read = () => {
+    try {
+      return turnOf(session);
+    } catch {
+      return null;
+    }
+  };
+  if (!read()?.answered) await sleep(WRITING);
+  return read()?.text ?? null;
 }
 
 // The entries of the conversation as it stands. A session resumed at an earlier entry, as for an edited message

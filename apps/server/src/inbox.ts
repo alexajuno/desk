@@ -141,7 +141,7 @@ export async function take(wanted: Want[]): Promise<void> {
     for (const [id, r] of next) rows.set(id, r);
     filled = true;
   });
-  void push.send(news);
+  void push.send(news, (row) => rows.get(row.id)?.at === row.at && rows.get(row.id)?.read === null);
 }
 
 // You read the session's row: now, unless already read.

@@ -109,11 +109,7 @@ async function finished(session: string) {
   const ended = turns.ended(session);
   if (ended !== null && told.get(session) === ended) return;
   if (ended !== null) told.set(session, ended);
-  let text = turnOf(session)?.text ?? null;
-  if (!text) {
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    text = turnOf(session)?.text ?? null;
-  }
+  const text = await transcript.lastReply(session);
   if (chats.chatOfSession(session)?.deleted) return;
   await agents.tell(lead.session, finishedNote(mate.teammate, text));
 }

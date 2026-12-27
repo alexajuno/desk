@@ -1,8 +1,11 @@
 import { generateVAPIDKeys, sendNotification, WebPushError } from "web-push";
 import { TEST } from "./config.ts";
 import { sql } from "./db.ts";
+import { headline } from "./headline.ts";
 import type { Row } from "./inbox.ts";
 import * as inboxItems from "./inboxitems.ts";
+import * as sudo from "./sudo.ts";
+import * as transcript from "./transcript.ts";
 
 export interface Subscription { endpoint: string; keys: { p256dh: string; auth: string } }
 
@@ -53,9 +56,17 @@ export async function passing(rows: Row[]) {
 
 const cut = (text: string, n: number) => [...text].slice(0, n).join("");
 
-export const message = (row: Row) => JSON.stringify({
+export async function bodyOf(row: Row): Promise<string> {
+  if (row.source || BARE.has(row.why)) return row.says;
+  const ask = row.waits && row.session ? sudo.asksOf(row.session)[0]?.input : undefined;
+  if (ask) return `Asks to run as root: ${ask.command}${ask.why ? `\n${ask.why}` : ""}`;
+  const reply = row.session && (await transcript.lastReply(row.session));
+  return (reply && (await headline(row.title, reply))) || `${row.issue ? "Session" : row.agent ?? "Chat"} ${row.says}`;
+}
+
+export const message = (row: Row, body: string) => JSON.stringify({
   title: cut(row.title, TITLE),
-  body: cut(row.source || BARE.has(row.why) ? row.says : `${row.issue ? "Session" : row.agent ?? "Chat"} ${row.says}`, BODY),
+  body: cut(body, BODY),
   tag: row.slug,
   url: `/inbox?i=${encodeURIComponent(row.slug)}`,
   actions: inboxItems.ofRow(row.id)?.actions.map(({ title, path, body, done }, n) => ({ action: String(n), title, url: `/api/pages/${row.slug}/${path}`, body, done })),
@@ -66,16 +77,20 @@ export const ttl = (row: Row, now = Date.now() / 1000) => {
   return ends ? Math.max(0, Math.min(TTL, Math.round(ends - now))) : TTL;
 };
 
-export async function send(rows: Row[]) {
+export async function send(rows: Row[], stands: (row: Row) => boolean) {
   if (!rows.length) return;
   try {
     const to = await subscriptions();
     if (!to.length) return;
     const options = { vapidDetails: { subject: SUBJECT, ...(await vapid()) }, urgency: "high" as const };
-    await Promise.all((await passing(rows)).flatMap((row) => to.map((s) => sendNotification(s, message(row), { ...options, TTL: ttl(row) }).catch(async (error) => {
-      if (error instanceof WebPushError && (error.statusCode === 404 || error.statusCode === 410)) await unsubscribe(s.endpoint);
-      else console.error("sending a push notification", error);
-    }))));
+    await Promise.all((await passing(rows)).map(async (row) => {
+      const body = await bodyOf(row);
+      if (!stands(row)) return;
+      await Promise.all(to.map((s) => sendNotification(s, message(row, body), { ...options, TTL: ttl(row) }).catch(async (error) => {
+        if (error instanceof WebPushError && (error.statusCode === 404 || error.statusCode === 410)) await unsubscribe(s.endpoint);
+        else console.error("sending a push notification", error);
+      })));
+    }));
   } catch (error) {
     console.error("sending push notifications", error);
   }

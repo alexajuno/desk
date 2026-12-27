@@ -86,7 +86,7 @@ test("the Inbox row turns unread again at the due time, and the phone shows its 
   assert.equal(got!.says, `Due at ${due.slice(11)}`);
   assert.equal(got!.at, at);
   assert.equal(got!.read, null);
-  assert.equal(JSON.parse(push.message(got!)).body, `Due at ${due.slice(11)}`);
+  assert.equal(await push.bodyOf(got!), `Due at ${due.slice(11)}`);
 });
 
 test("a closed issue has no alarm", async () => {

@@ -108,7 +108,7 @@ test("a decision waits unread in the Inbox with an answer on each button, and is
   await until(() => inboxItems.all().length);
   const waiting = (await row())!;
   assert.deepEqual([waiting.slug, waiting.title, waiting.says, waiting.read, waiting.waits], ["keeper", TONIGHT.title, TONIGHT.why, null, true]);
-  const { url, tag, actions } = JSON.parse(push.message(waiting));
+  const { url, tag, actions } = JSON.parse(push.message(waiting, waiting.says));
   assert.deepEqual([url, tag], ["/inbox?i=keeper", "keeper"]);
   assert.deepEqual(actions, [
     { action: "0", title: "Park for tonight", url: "/api/pages/keeper/answer", body: { id: 4, said: "accept" }, done: { title: "Parked until 7:00", body: "desk stays quiet." } },
