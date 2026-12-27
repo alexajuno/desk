@@ -602,12 +602,7 @@ export async function create(): Promise<FastifyInstance> {
 
   // --- sessions: the corner's history, and New session
   // New session: a new chat, opened in the panel, whose session starts with its first message.
-  app.post("/sessions/new", async (req: Req) => {
-    const note = field(req, "note");
-    if (!note || chats.sessionOfIssue(note)) return { id: (await chats.newChat()).session };
-    const i = await store.load(note);
-    return { id: (await chats.noteChat(i)).session, words: [i.title, i.body.trim()].filter(Boolean).join("\n\n") };
-  });
+  app.post("/sessions/new", async () => ({ id: (await chats.newChat()).session }));
 
   // --- the session panel (live.ts): its socket, and what it sends.
   const sessionOf = (req: Req) => {

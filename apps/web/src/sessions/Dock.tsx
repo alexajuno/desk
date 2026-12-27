@@ -20,14 +20,15 @@ import { CLOSED, fold, KEY, type State } from "../lib/desk";
 import { drawnBy, markdown } from "../lib/markdown";
 import { enterSends, typing } from "../lib/keys";
 import { phone } from "../lib/phone";
-import { seenPage, usePage } from "../api/page";
+import { prime, seenPage, usePage } from "../api/page";
 import { HeadStatus, Lands, Screens, StepButtons, Title, useStep, type IssuePageData } from "../issues/IssueView";
 import { useLive as useIssueLive } from "../issues/useLive";
+import { threadsUrl } from "../issues/linked";
 import { folderMenu } from "../issues/menus";
 import { setField, toClipboard } from "../issues/actions";
 import { dock, type Layout, type Tab } from "../store/dock";
 import { issues } from "../store/issues";
-import { deskMark, GLYPH, RailIcon, small, StateIcon } from "../ui/icons";
+import { deskMark, GLYPH, ISSUES_ICON, RailIcon, small, StateIcon } from "../ui/icons";
 import { Folded, FromCard } from "../ui/FromCard";
 import { openMenu, toggled } from "../ui/menu";
 import { toast } from "luic";
@@ -66,7 +67,7 @@ import { type About, guideOf } from "./guides";
 
 // The chat that takes the cursor: the one openSession opened. It takes it as it comes on screen, which a view transition
 // can make a frame or more after the address changes, or at once when it is there already (SessionView says where).
-const wantsFocus = observable.box<{ id: string; type: boolean; note?: boolean } | null>(null);
+const wantsFocus = observable.box<{ id: string; type: boolean } | null>(null);
 
 // Open a session's chat in the middle: its issue's page when it has one, which shows the chat with the issue in its
 // head. It opens to read, unless nothing is said in it yet ("unless i open an empty chat, don't focus on composer", the user,
@@ -105,17 +106,17 @@ export async function newSession(draft = "") {
   if (id) go(`/sessions/${id}`);
 }
 
-export async function makeSession(draft: string, note?: string): Promise<string | null> {
-  const res = await postJson("/sessions/new", { note });
+export async function makeSession(draft: string): Promise<string | null> {
+  const res = await postJson("/sessions/new");
   if (!res.ok) {
     toast(await reason(res));
     return null;
   }
-  const { id, words = "" } = (await res.json()) as { id: string; words?: string }, unsent = draft || words;
+  const { id } = await res.json();
   made.add(id);
-  if (!unsent) carryUnsent(id);
-  else if (!drafts()[id]) keepDraft(id, unsent);
-  runInAction(() => wantsFocus.set({ id, type: false, note: Boolean(words) }));
+  if (!draft) carryUnsent(id);
+  else if (!drafts()[id]) keepDraft(id, draft);
+  runInAction(() => wantsFocus.set({ id, type: false }));
   return id;
 }
 
@@ -231,7 +232,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   const tabbed = (docked || own) && Boolean(m?.chat || m?.lead || !quiet(s));
   const kept = tabbed ? dock.tabs[id] : undefined;
   useCoded(id, tabbed && s.greeted > 0, s.results.size, s.working);
-  const tab = kept && tabsOf(hasCode(id)).includes(kept) ? kept : undefined;
+  const tab = kept && tabsOf(Boolean(here), hasCode(id)).includes(kept) ? kept : undefined;
   const mates = useTeammates(s);
   const lead = useLive(tab === "changes" && m?.lead ? m.lead : null, false);
   const teams = Boolean(mates?.list.length);
@@ -343,19 +344,10 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
     if (!take || !el.closest(".dock, .harness")) return;
     const done = () => runInAction(() => wantsFocus.set(null));
     if (take === "read") { (el.querySelector<HTMLElement>(".dock-foot input[type=password]") ?? el).focus({ preventScroll: true }); return done(); }
-    const note = wants?.note, enter = () => {
-      const box = el.querySelector<HTMLElement>(".composer-input");
-      // A parked note is read from its title, with the caret at its end.
-      if (box && note) {
-        box.dataset.still = "";
-        box.addEventListener("keydown", () => delete box.dataset.still, { once: true, capture: true });
-      }
-      box?.focus();
-      return box;
-    };
-    if (enter()) return done();
+    const box = () => el.querySelector<HTMLElement>(".composer-input");
+    if (box()) { box()!.focus(); return done(); }
     // The composer's editor may be drawn a frame later.
-    const frame = requestAnimationFrame(() => { enter(); done(); });
+    const frame = requestAnimationFrame(() => { box()?.focus(); done(); });
     return () => cancelAnimationFrame(frame);
   }, [take]);
 
@@ -398,32 +390,36 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
         </div>
         {nav === "rail" && <ChatRail view={scroller} marks={marks} covered={Boolean(tab)} />}
       </div>
-      {tab && <Answerer value={lead ?? s}><Half session={id} taken={s.results.size} /></Answerer>}
+      {tab && <Answerer value={lead ?? s}><Half tab={tab} session={id} taken={s.results.size} here={here} /></Answerer>}
     </div>
   );
 });
 
 
-// The chat's head: its status and title, and under the title its number, its folder and what it waits on.
+// The chat's head: its issue's status and title, and at its right the issue's tabs (TabButton), then the issue's next
+// step, Go or Approve (1 Nov: "the approve button is not there, but i have to tab to issue"); the Inbox, which shows a
+// chat without its head, has its own. Where its work stands is in its task list, in the strip on its composer (Strip.tsx). A chat with no issue shows its folder, which only an issue's Properties would
+// show otherwise. Whether the chat works shows in the chat itself, its Working… line and its stop button (28 Oct: "the
+// header in chat interface looks kinda tight").
 const ChatHead = observer(function ChatHead({ s, docked, tabbed, inInbox }: { s: LiveSession; docked: boolean; tabbed: boolean; inInbox: boolean }) {
   const m = s.meta;
   const page = chatPage.get(), here = m?.issue && page?.issue.slug === m.issue.slug ? page : null;
   if (m?.lead) return <MateHead s={s} tabbed={tabbed} inInbox={inInbox} />;
-  const tabs = tabsOf(hasCode(s.id)), facts = headFacts(s), line = [fr.titleInput, facts.length > 0 && fr.titleOver];
   return (
     <header {...sx("dock-head", fr.head, inInbox && fr.gone)}>
       {here && <HeadStatus issue={here.issue} />}
       <div {...sx("dock-title", fr.title)}>
-        <div {...stylex.props(fr.titleLine)}>
-          {m?.issue ? <Title line title={m.issue.title} save={(t) => setField(m.issue!.slug, "title", t)} xstyle={line} />
-            : m?.chat ? <Title line title={m.title} save={(t) => renameChat(s.id, t)} xstyle={line} />
-            : <span {...stylex.props(fr.titleText)}>{m?.title ?? ""}</span>}
-        </div>
-        {facts.length > 0 && <div {...stylex.props(fr.facts)}>{facts.map((fact) => <span key={fact} title={fact} {...stylex.props(fr.fact)}>{fact}</span>)}</div>}
+        {m?.issue ? <>
+          {issues.idOf(m.issue.slug) && <span {...stylex.props(fr.headId)}>{issues.idOf(m.issue.slug)}</span>}
+          <Title line title={m.issue.title} save={(t) => setField(m.issue!.slug, "title", t)} xstyle={[fr.titleInput, fr.afterId]} />
+        </>
+          : m?.chat ? <Title line title={m.title} save={(t) => renameChat(s.id, t)} xstyle={fr.titleInput} />
+          : <span {...stylex.props(fr.titleText)}>{m?.title ?? ""}</span>}
+        {!m?.issue && startsIn(s) && <span title={startsIn(s)} {...stylex.props(fr.folder)}>{startsIn(s)}</span>}
       </div>
       {tabbed && (
-        <span role="tablist" aria-label="Views" data-session={s.id} {...sx("head-tabs", fr.tabs, tabs.length < 2 && fr.gone)}>
-          {tabs.map((tab, at) => <TabButton key={tab ?? "chat"} id={s.id} tab={tab} at={at + 1} />)}
+        <span role="tablist" aria-label="Views" data-session={s.id} {...sx("head-tabs", fr.tabs)}>
+          {tabsOf(Boolean(here), hasCode(s.id)).map((tab, at) => <TabButton key={tab ?? "chat"} id={s.id} tab={tab} at={at + 1} />)}
         </span>
       )}
       {here && docked && <HeadStep data={here} />}
@@ -431,15 +427,6 @@ const ChatHead = observer(function ChatHead({ s, docked, tabbed, inInbox }: { s:
     </header>
   );
 });
-
-function headFacts(s: LiveSession): string[] {
-  const slug = s.meta?.issue?.slug, issue = slug ? issues.bySlug.get(slug) : undefined, folder = startsIn(s);
-  return [
-    slug && issues.idOf(slug),
-    folder !== "~" && folder,
-    issue?.state === "waiting" && issue.waiting_on && `Waiting on ${issue.waiting_on}`,
-  ].flatMap((fact) => fact || []);
-}
 
 const BACK = (
   <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 4L6 8l4 4" /></svg>
@@ -458,7 +445,7 @@ const MateHead = observer(function MateHead({ s, tabbed, inInbox }: { s: LiveSes
       </div>
       {tabbed && (
         <span role="tablist" aria-label="Views" data-session={s.id} {...sx("head-tabs", fr.tabs)}>
-          {tabsOf(hasCode(s.id)).map((tab, at) => <TabButton key={tab ?? "chat"} id={s.id} tab={tab} at={at + 1} />)}
+          {tabsOf(false, hasCode(s.id)).map((tab, at) => <TabButton key={tab ?? "chat"} id={s.id} tab={tab} at={at + 1} />)}
         </span>
       )}
       <QuietButton kind="head" title="Stop teammate" onClick={() => void stopMate(m.lead!, m.teammate!).then((ok) => ok && back())}>{STOP_ICON}<span {...stylex.props(fr.mateStopText)}>Stop teammate</span></QuietButton>
@@ -624,6 +611,7 @@ function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, 
 const IssueConversation = observer(function IssueConversation({ s, slug }: { s: LiveSession; slug: string }) {
   const { data, reload } = usePage<IssuePageData>(`/api/page/issue/${slug}`, `${issues.files.get(slug) ?? 0}`);
   useIssueLive(data, reload);
+  useEffect(() => { void prime(threadsUrl(slug)); }, [slug]);
   const page = data?.issue.slug === slug ? data : null;
   useEffect(() => {
     runInAction(() => chatPage.set(page));
@@ -701,7 +689,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     if ((r.kind === "you" || r.kind === "mate") && r.item.key === brief) return <AgentCard key={r.item.key} name="Lead" kind="brief" text={r.item.text ?? ""} session={s.id} />;
     if (r.kind === "mate") return <AgentCard key={r.item.key} name={r.item.from === "lead" ? "Lead" : r.item.from ?? ""} kind={r.item.kind ?? ""} text={r.item.text ?? ""} session={s.id} />;
     // One typed mid-turn is in the transcript once Claude takes it in, at its next step: by then it's sent, not queued.
-    if (r.kind === "you" && commentedOf(r.item.text ?? "")) return <div key={r.item.key} {...sx("you", ms.you, stylex.defaultMarker())} data-at={r.item.key}><YourComment said={commentedOf(r.item.text ?? "")!} /></div>;
+    if (r.kind === "you" && commentedOf(r.item.text ?? "")) return <div key={r.item.key} {...sx("you", ms.you, stylex.defaultMarker())} data-at={r.item.key}><YourComment said={commentedOf(r.item.text ?? "")!} session={s.id} /></div>;
     if (r.kind === "you" && saidOf(r.item.text ?? "")) return <div key={r.item.key} {...sx("you", ms.you, stylex.defaultMarker())} data-at={r.item.key}><YourComments said={saidOf(r.item.text ?? "")!} session={s.id} /></div>;
     if (r.kind === "answers") return <ClaudeAnswers key={r.key} threads={r.threads} at={r.at} session={s.id} />;
     if (r.kind === "you") return <You key={r.item.key} at={r.item.key} {...saidTo(s, r.item.text ?? "")} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at}
@@ -2087,11 +2075,12 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
   );
 });
 
-// A chat's tabs, icons in its head with their keys in their tooltips, the one shown lit ("icons like curently only, and
-// give it shortcuts probably", "we don't clone linear for this one though", the user, 17 Nov, over Linear's pills under
-// the head).
+// A chat's tabs, icons in its head with their keys in their tooltips, the one shown lit: its own icon in the
+// chat, the Changes', and the sidebar's Issues icon for the issue ("icons like curently only, and give it
+// shortcuts probably", "we don't clone linear for this one though", the user, 17 Nov, over Linear's pills under the head).
 const TAB_BUTTONS = {
   chat: { icon: GLYPH.chat, label: "Chat", also: " or Ctrl ⇧ L" },
+  issue: { icon: ISSUES_ICON, label: "Issue", also: "" },
   changes: { icon: GLYPH.changes, label: "Changes", also: " or Ctrl ⇧ G" },
 } as const;
 
@@ -2628,11 +2617,12 @@ const fr = stylex.create({
     borderBottomStyle: "solid",
     borderBottomColor: color["--border-1"],
   },
-  title: { flex: 1, minWidth: 0, display: "flex", flexDirection: "column" },
-  titleLine: {
+  title: {
+    flex: 1,
     minWidth: 0,
     display: "flex",
     alignItems: "center",
+    gap: 8,
     fontFamily: type["--font-title"],
     fontSize: part["--chat-title-size"],
     fontWeight: part["--chat-title-weight"],
@@ -2640,6 +2630,8 @@ const fr = stylex.create({
   },
   titleText: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: color["--text-1"], textDecoration: "none" },
   headBegins: { display: { default: "none", [media.phone]: "flex" }, justifyContent: "space-between", borderBottomWidth: 0 },
+  headId: { flex: "none", display: { default: null, [media.phone]: "none" }, whiteSpace: "nowrap", color: color["--text-1"] },
+  afterId: { marginLeft: { default: -6, [media.phone]: -8 } },
   titleInput: {
     display: "inline-block",
     boxSizing: "content-box",
@@ -2672,22 +2664,18 @@ const fr = stylex.create({
   pickState: { flex: "none" },
   landStep: { marginLeft: "auto" },
   headStep: { flex: "none" },
-  titleOver: { height: 22, lineHeight: "22px" },
-  facts: {
-    minWidth: 0,
-    display: "flex",
-    gap: space["--space-10"],
-    fontSize: type["--font-size-xs"],
-    lineHeight: "16px",
-    color: color["--text-3"],
-  },
-  fact: {
-    flexShrink: { default: 1, ":first-child": 0 },
-    minWidth: 0,
-    maxWidth: "100%",
+  folder: {
+    flex: "none",
+    display: { default: null, [media.phone]: "none" },
+    maxWidth: "40%",
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    fontWeight: type["--weight-regular"],
+    lineHeight: "normal",
+    color: color["--text-3"],
   },
   tabs: { flex: "none", display: "flex", gap: 2 },
   acts: { flex: "none", display: { default: "flex", ":empty": "none" }, gap: 6 },

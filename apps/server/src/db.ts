@@ -360,7 +360,6 @@ const ADDED: [table: string, column: string, kind: string][] = [
   ["chats", "labels", "json"],
   ["chats", "lead", "text"],
   ["chats", "teammate", "text"],
-  ["chats", "note", "text"],
   ["issues", "labels", "json"],
   ["issues", "links", "json"],
   ["issues", "num", "integer"],

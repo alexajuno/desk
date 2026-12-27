@@ -47,7 +47,6 @@ export interface Chat {
   deleted?: string; // when the user deleted it (remove)
   lead?: string;
   teammate?: string;
-  note?: string; // the parked issue its first message starts, by slug (noteChat)
 }
 
 export class NoChat extends Error {}
@@ -142,7 +141,7 @@ const now = () => store.now();
 
 // --- the table -------------------------------------------------------------------------------------------------------
 
-const COLUMNS = ["id", "kind", "title", "created", "updated", "session", "issue", "folder", "cwd", "agent", "bare", "named", "from", "automation", "threads", "seen", "deleted", "lead", "teammate", "note"] as const;
+const COLUMNS = ["id", "kind", "title", "created", "updated", "session", "issue", "folder", "cwd", "agent", "bare", "named", "from", "automation", "threads", "seen", "deleted", "lead", "teammate"] as const;
 
 const UPSERT = `insert into chats (${COLUMNS.map((c) => `"${c}"`).join(", ")})
   values (${COLUMNS.map((_, n) => `$${n + 1}`).join(", ")})
@@ -165,8 +164,8 @@ function chatOf(row: Record<string, unknown>): Chat {
 // An issue's new slug, which a new title gave it (issues.ts, follow): its chat follows, in the same write.
 store.onRename(async (tx, from, to) => {
   const chats = all();
-  for (const chat of [...chats.values()].filter((c) => c.issue === from || c.note === from)) {
-    const copy = { ...structuredClone(chat), ...(chat.issue === from && { issue: to }), ...(chat.note === from && { note: to }) };
+  for (const chat of [...chats.values()].filter((c) => c.issue === from)) {
+    const copy = { ...structuredClone(chat), issue: to };
     await put(tx, copy);
     keep(chats, copy);
   }
@@ -255,17 +254,6 @@ const taskListOf = (chat: Chat): string | undefined => (chat.lead ? kept?.get(ch
 export async function newChat(): Promise<Chat> {
   const chat: Chat = { id: newId(), kind: "panel", title: "New chat", created: now(), session: randomUUID() };
   await save(chat);
-  return chat;
-}
-
-// A parked issue opens as a new chat in its folder, the same one until something is said in it.
-export async function noteChat(i: Issue): Promise<Chat> {
-  const waiting = [...all().values()].find((c) => c.note === i.slug && !c.deleted && empty(c));
-  if (waiting) return structuredClone(waiting);
-  const chat = await newChat();
-  chat.note = i.slug;
-  if (i.folder) await startIn(chat, agents.workdir(i));
-  else await save(chat);
   return chat;
 }
 
@@ -386,17 +374,7 @@ export const becomeAgent = (chat: Chat, agent: Agent, message: hosted.Content, c
 // Any other first message of a new chat: the chat becomes bare, in the folder picked for it, or the home folder.
 export async function becomeBare(chat: Chat, message: hosted.Content) {
   await startAs(chat, { bare: true, cwd: chat.cwd ?? HOME }, null, message);
-  if (!(await tookNote(chat))) await filed(chat, wordsOf(message));
-}
-
-async function tookNote(chat: Chat): Promise<boolean> {
-  const { note } = chat;
-  if (!note || sessionOfIssue(note) || !(await store.exists(note))) return false;
-  const i = await store.load(note);
-  Object.assign(i, { state: "running", folder: tilde(runsIn(chat)) });
-  delete chat.note;
-  await bind(chat, i);
-  return true;
+  await filed(chat, wordsOf(message));
 }
 
 async function filed(chat: Chat, words: string): Promise<boolean> {

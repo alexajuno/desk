@@ -9,9 +9,11 @@ import { useEffect, useLayoutEffect, type CSSProperties, type ReactNode } from "
 import { Outlet, useLocation } from "react-router";
 import { appAt } from "../app/define";
 import { deskPath, go } from "../app/nav";
+import { page } from "../desk/keys";
 import { chatView } from "./chatKeys";
 import { firstDrawn } from "../app/splash";
 import { follow } from "../issues/actions";
+import { selection, SelectionBar } from "../issues/selection";
 import { noteAppPath, SettingsNav } from "../settings/SettingsPage";
 import { typing } from "../lib/keys";
 import { ui } from "../store/ui";
@@ -32,7 +34,9 @@ import { ChordHost, chordNow, endChord, startChord } from "./Chord";
 import { Corner } from "./Corner";
 import { Decor } from "./Decor";
 import { StatusBar } from "./StatusBar";
+import { CreatorHost } from "./Creator";
 import { KeysPanel } from "./KeysPanel";
+import { noteVisit } from "./open";
 import { Sidebar } from "./Sidebar";
 import { Tabs } from "./Tabs";
 import { dock } from "../store/dock";
@@ -81,7 +85,7 @@ function onKeyDown(e: KeyboardEvent) {
   // ← and →, or vim's h and l, walk the viewer's pictures.
   const by = ({ ArrowLeft: -1, ArrowRight: 1, h: -1, l: 1, k: -1, j: 1 } as Record<string, number>)[e.key];
   if (by && viewerOpen() && !e.ctrlKey && !e.metaKey && !e.altKey) { stepViewer(by); e.preventDefault(); return; }
-  if (menuOpen() || search.open || viewerOpen() || ui.editing) return;
+  if (menuOpen() || search.open || viewerOpen() || ui.editing || ui.creator) return;
   // Ctrl+/ works from a text box too, and Esc closes the shortcuts from their own search box.
   if ((e.ctrlKey || e.metaKey) && e.key === "/") { ui.setKeys(!ui.keysOpen); e.preventDefault(); return; }
   // Linear's Cmd K, from a text box too: the search, with what you can do.
@@ -97,6 +101,7 @@ function onKeyDown(e: KeyboardEvent) {
   const view = e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && (e.key === "End" || e.key === "Home") && chatView();
   if (view) { jump(view, e.key === "End" ? view.scrollHeight : 0); e.preventDefault(); return; }
   if (e.key === "Escape" && ui.keysOpen) { ui.setKeys(false); return; }
+  if (e.key === "Escape" && ui.selected.size && !typing(e.target)) { ui.clearSelection(); return; } // before Esc goes back
   if (e.key === "Escape" && !typing(e.target) && dropPick()) return; // lines picked in a diff, before Esc goes back
   if (typing(e.target)) { if (e.key === "Escape") (e.target as HTMLElement).blur(); return; }
   const key = e.key.toLowerCase();
@@ -145,11 +150,19 @@ function onClick(e: MouseEvent) {
   }
 }
 
+// On an issue page a sub-issue keeps the focus only while the mouse is on it, so S and P off the list act on the issue.
+function onMouseMove(e: MouseEvent) {
+  if (menuOpen()) return;
+  if (!(e.target as Element).closest?.(".item") && ui.byMouse && page()) ui.focus(null);
+}
+
 export const Frame = observer(function Frame() {
   const { pathname, search } = useLocation();
   useEffect(() => noteAppPath(pathname + search), [pathname, search]);
   useEffect(() => noteLeft(pathname + search), [pathname, search]);
   useMark(pathname);
+  useEffect(() => noteVisit(pathname), [pathname]); // Recent, in O then P and O then I
+  useEffect(() => ui.clearSelection(), [pathname]); // a selection belongs to its page's list
   const chat = chatOf(pathname), { over: Over } = appAt(pathname);
   useLayoutEffect(() => arrange(chat.session), [chat.session]);
   // MobX runs it as the change lands, before React draws the frame again with the chat's issue changed.
@@ -160,11 +173,13 @@ export const Frame = observer(function Frame() {
     document.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onBlur);
     document.addEventListener("click", onClick);
+    document.addEventListener("mousemove", onMouseMove);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("click", onClick);
+      document.removeEventListener("mousemove", onMouseMove);
     };
   }, []);
   return (
@@ -181,7 +196,9 @@ export const Frame = observer(function Frame() {
       <Tabs />
       <KeysPanel />
       <ChordHost />
+      <SelectionBar />
       {Over && <Over />}
+      <CreatorHost />
       <SearchHost />
       <MenuHost />
       <ToastHost />

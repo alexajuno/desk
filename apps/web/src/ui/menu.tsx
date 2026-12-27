@@ -3,6 +3,7 @@ import { closeMenu, MenuBox as PlainBox, MenuHost as PlainHost, menuOpen, openMe
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { cloneElement, isValidElement, type ReactNode } from "react";
+import { ui } from "../store/ui";
 import { join } from "./sx";
 import { color } from "./tokens.stylex";
 
@@ -45,15 +46,18 @@ const overSearch = observable.box(false);
 export const raiseMenus = (on: boolean) => runInAction(() => overSearch.set(on));
 
 export const MenuHost = observer(function MenuHost() {
-  return <PlainHost xstyle={overSearch.get() ? s.overSearch : null} />;
+  return <PlainHost xstyle={overSearch.get() ? s.overSearch : ui.creator ? s.overCreator : null} />;
 });
 
 export function MenuBox({ className, xstyle, children, ...rest }: Omit<PlainBoxProps, "hook"> & { className?: string; children?: ReactNode }) {
   return <PlainBox {...rest} hook={join("menu", className)} xstyle={[looksOf(className), xstyle]}>{children}</PlainBox>;
 }
 
+export const overCreator = () => (ui.creator ? s.overCreator : null);
+
 const s = stylex.create({
   untinted: { display: "contents", color: color["--text-1"] },
+  overCreator: { zIndex: 26 },
   overSearch: { zIndex: 31 },
 });
 
