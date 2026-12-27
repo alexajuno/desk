@@ -23,11 +23,8 @@
 //     POST   /api/sessions/<id>/test    a test desk for its folder, {"folder": ...}: its address (testdesks.ts); 8790
 //                                       keeps running main
 //     DELETE /api/sessions/<id>/test    give it back
-//     POST   /api/issues/<slug>/check   a check of its worktree on the repo's one stack, {"worktree": ...}: runs now
-//                                       or waits for a pod, and desk messages the session the result (stacks.ts)
-//     DELETE /api/issues/<slug>/check   leave the line, or stop the check that runs
-//     POST   /api/issues/<slug>/packages  composer require, remove or update in the worktree's lock, in the stack's container (stacks.ts)
-//     GET    /api/stacks                the pool's line of checks, and each repo's pods
+//     POST   /api/issues/<slug>/packages  composer require, remove or update in the worktree's lock, in the stack's container
+//                                       (packages.ts)
 //     GET    /api/settings              desk's settings (settings.ts)
 //     PATCH  /api/settings              set any of them
 //     GET    /api/agents                the user's own agents, whom a chat can be with (roster.ts)
@@ -50,7 +47,7 @@ import * as db from "./db.ts";
 import * as store from "./issues.ts";
 import { byRank, type Issue } from "./issues.ts";
 import { ofIssue } from "./owners.ts";
-import * as stacks from "./stacks.ts";
+import * as packages from "./packages.ts";
 import { Refused } from "./threads.ts";
 import { HttpError } from "./pages.ts";
 import { fill, HANDED } from "./prompts.ts";
@@ -564,44 +561,19 @@ export function routes(app: FastifyInstance) {
 
   app.delete("/api/sessions/:slug/test", async (req: Req) => ({ message: await testdesks.release(req.params.slug) }));
 
-  // A check of the issue's worktree in the pool, in line for a pod (stacks.ts): desk messages
-  // the session the result.
-  app.post("/api/issues/:slug/check", async (req: Req) => {
-    const worktree = ((req.body ?? {}) as Record<string, unknown>).worktree;
-    if (typeof worktree !== "string" || !worktree) throw new HttpError(400, 'Name the worktree to check: {"worktree": "<its folder>"}.');
-    try {
-      return await stacks.ask(await loadIssue(req.params.slug), worktree);
-    } catch (error) {
-      if (error instanceof stacks.Refused) throw new HttpError(409, error.message);
-      throw error;
-    }
-  });
-
-  // The pool tells desk a check ended: its whole body is the check, with its result (stacks.ts).
-  app.post("/api/issues/:slug/check/result", async (req: Req) => {
-    await stacks.heard(req.body as stacks.Pooled);
-    return { told: true };
-  });
-
   // A package added, changed or removed in the issue's worktree: composer runs in its stack's container and writes only
-  // composer.json and composer.lock there (stacks.ts).
+  // composer.json and composer.lock there (packages.ts).
   app.post("/api/issues/:slug/packages", async (req: Req) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     if (typeof body.worktree !== "string" || !body.worktree) throw new HttpError(400, 'Name the worktree: {"worktree": "<its folder>", "command": "require", "packages": ["vendor/name:^1.0"]}.');
     await loadIssue(req.params.slug);
     try {
-      return { output: await stacks.packages(body.worktree, body.command, body.packages) };
+      return { output: await packages.change(body.worktree, body.command, body.packages) };
     } catch (error) {
-      if (error instanceof stacks.Refused) throw new HttpError(409, error.message);
+      if (error instanceof packages.Refused) throw new HttpError(409, error.message);
       throw error;
     }
   });
 
-  // The issue leaves the line, or stops its checks that run.
-  app.delete("/api/issues/:slug/check", async (req: Req) => ({ message: await stacks.release(req.params.slug) }));
-
   app.post("/api/held/wake", async () => ({ woken: await held.wake() }));
-
-  // The pool's line, and each repo's pods.
-  app.get("/api/stacks", async () => stacks.lines());
 }

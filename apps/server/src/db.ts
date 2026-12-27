@@ -179,17 +179,8 @@ create table if not exists test_desks (
   asked double precision not null,
   told double precision
 );
--- The pool's checks (stacks.ts): each one an issue's session asked for, by the pool's id for it, so that the result the pool
--- brings finds its session, with the port of the desk it asked, so that a test desk drops the rows its copy brought from
--- 8790's and keeps its own across a restart.
-drop table if exists checks; -- desk's own line of checks, which the pool took over on 11 Nov
-create table if not exists pool_checks (
-  id text primary key,
-  slug text not null,
-  desk integer not null,
-  worktree text not null,
-  asked double precision not null -- seconds
-);
+drop table if exists checks; -- desk's own line of checks, which left on 11 Nov
+drop table if exists pool_checks; -- the checks desk asked of a runner outside it, which left on 27 Dec
 create table if not exists root_runs (
   id text primary key,
   session text not null,

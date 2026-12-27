@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # Add, change or remove a package of a repo with a stack, for an agent that codes in a worktree with nothing installed:
-# what desk's POST /api/issues/<slug>/packages runs (apps/server/src/stacks.ts). The host has no php or composer, and
-# desk refuses them to agents (guard.ts), so the one command runs in the stack's container, on the worktree's path
-# there, and writes only composer.json and composer.lock in the worktree ("it should be able to add packages", "it's just
-# that don't install the vendor dir in worktree i suppose", the user, 11 Nov). The check installs what the lock lists, in
-# the pool's pod, as it installs for every check (pool's run.ts, install).
+# what desk's POST /api/issues/<slug>/packages runs (apps/server/src/packages.ts). The host has no php or composer, so
+# the one command runs in the stack's container, on the worktree's path there, and writes only composer.json and
+# composer.lock in the worktree ("it should be able to add packages", "it's just that don't install the vendor dir in
+# worktree i suppose", the user, 11 Nov).
 #
 #   stack-composer <main> <worktree> require|remove|update <package or option>...
 #
@@ -37,7 +36,7 @@ worktree=$(realpath "$worktree") MAIN=$(realpath "$MAIN")
 [[ $worktree == "$MAIN"/* ]] || { say "$worktree is not inside $MAIN: ask from a worktree of the repo, under its .claude/worktrees."; exit 64; }
 [[ -f $worktree/composer.json && -e $worktree/.git ]] || { say "$worktree is no worktree of a composer project."; exit 64; }
 mount=$(docker inspect -f '{{range .Mounts}}{{if eq .Source "'"$MAIN"'"}}{{.Destination}}{{end}}{{end}}' "$CONTAINER" 2>/dev/null)
-[[ -n $mount ]] || { say "$CONTAINER is not running with $MAIN mounted: ask for a check, which starts the stack."; exit 1; }
+[[ -n $mount ]] || { say "$CONTAINER is not running with $MAIN mounted: start the repo's stack, then ask again."; exit 1; }
 
 docker exec -i -w "$mount${worktree#"$MAIN"}" "$CONTAINER" composer "$sub" "$@" --no-install --no-scripts --no-plugins --no-interaction --no-ansi </dev/null 2>&1
 code=$?

@@ -157,8 +157,6 @@ async function chatOf(i: Issue): Promise<string> {
 export const go = async (i: Issue) => tell(await chatOf(i), "go");
 // Approve ran the steps the chat gave, and one failed: the chat gets how each went.
 export const landFailed = async (i: Issue, ran: string) => tell(await chatOf(i), fill(STEPS_FAILED, { ran }));
-// Give the issue's chat one message, as the user would.
-export const say = async (i: Issue, message: string) => tell(await chatOf(i), message);
 
 // A chat idle a while compacts before your next message, so that your message and every reply after it re-read a short
 // context rather than the whole conversation: "i still want auto compaction from desk. just that if the session is idle
