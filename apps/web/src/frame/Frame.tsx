@@ -150,7 +150,7 @@ function onClick(e: MouseEvent) {
   }
 }
 
-// On an issue page a sub-issue keeps the focus only while the mouse is on it, so I and Shift D off the list act on the issue.
+// On an issue page a sub-issue keeps the focus only while the mouse is on it, so I off the list acts on the issue.
 function onMouseMove(e: MouseEvent) {
   if (menuOpen()) return;
   if (!(e.target as Element).closest?.(".item") && ui.byMouse && page()) ui.focus(null);
