@@ -84,7 +84,7 @@ export function parse(given: string): Parsed {
 
 export function allowed({ kind, origin }: Parsed, given: string) {
   const missing = NEEDS[kind].filter((name) => !setting(name));
-  if (missing.length) throw new Refused(`Not followed: set ${missing.join(", ")} in desk’s settings.json.`);
+  if (missing.length) throw new Refused(`Not followed: set ${missing.join(", ")} in rein’s settings.json.`);
   const site = kind === "jira" ? "jira.site" : kind === "slack" ? "slack.site" : null;
   if (site && setting(site) !== origin) throw new Refused(`Not followed: ${given} is not on ${site}, ${setting(site)}.`);
 }
@@ -184,7 +184,7 @@ export function slackItem(r: Reply): Item {
 }
 
 const plain = (text: string) => text.replace(/\r\n?/g, "\n").replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "").replaceAll("\t", "    ")
-  .replaceAll("</desk-push", "<\\/desk-push");
+  .replaceAll(/<\/(?=(?:rein|desk)-push)/g, "<\\/");
 
 export function message(f: Follow): string {
   const pushes = f.items.filter((i) => i.push);

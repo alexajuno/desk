@@ -5,7 +5,7 @@ import { after, before, test } from "node:test";
 import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), home = r.root;
-Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test", XDG_RUNTIME_DIR: home, PORT: "8995" });
+Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test", XDG_RUNTIME_DIR: home, PORT: "8995" });
 const db = await import("../src/db.ts"), store = await import("../src/issues.ts"), chats = await import("../src/chats.ts");
 let app: Awaited<ReturnType<typeof import("../src/app.ts").create>>;
 const folder = join(home, ".claude", "projects", "p");
@@ -84,31 +84,43 @@ test("what no person typed starts no turn", async () => {
   const c = await chatOn("Watch the build", () => [
     you("open the pull request\n\nAttached file: /tmp/x/plan.pdf"),
     says("Opened."),
-    you('<desk-push from="teammate tess finished">\nall green\n</desk-push>'),
+    you('<rein-push from="teammate tess finished">\nall green\n</rein-push>'),
     says("Tess is done."),
     you('<usher from="github">\nchecks failed\n</usher>'),
     says("A check failed."),
-    entry({ type: "attachment", attachment: { type: "queued_command", prompt: '<desk-push from="bin/move">\nmoved\n</desk-push>' } }),
+    entry({ type: "attachment", attachment: { type: "queued_command", prompt: '<rein-push from="bin/move">\nmoved\n</rein-push>' } }),
     entry({ type: "system", subtype: "compact_boundary", content: "Conversation compacted" }),
     you("This session is being continued.", { isCompactSummary: true }),
     you("<command-name>/compact</command-name>\n<command-args>keep the plan</command-args>"),
     you("<local-command-stdout>Compacted</local-command-stdout>"),
     you("<task-notification><summary>Agent finished</summary></task-notification>"),
     says("Rerun passed."),
-    you('thanks\n\n<desk-thread id="slack:C1:1">\nbo: hi\n</desk-thread>'),
+    you('thanks\n\n<rein-thread id="slack:C1:1">\nbo: hi\n</rein-thread>'),
     says("Sure."),
   ]);
   assert.deepEqual(pairs(await read(c.id)), [[1, "open the pull request\n\nAttached: plan.pdf", "Rerun passed."], [2, "thanks", "Sure."]]);
 });
 
+test("a transcript and an id from when rein was desk still read", async () => {
+  const c = await chatOn("From before", () => [
+    you("look\n\n<desk-thread id=\"slack:C1:1\">\nbo: hi\n</desk-thread>"),
+    says("Looking."),
+    you('<desk-push from="bin/move">\nmoved\n</desk-push>'),
+    says("Moved."),
+  ]);
+  const body = await read(c.id.replace("REIN", "DESK"));
+  assert.equal(body.id, c.id);
+  assert.deepEqual(pairs(body), [[1, "look", "Moved."]]);
+});
+
 test("a chat that begins with a script's message keeps it as its first turn", async () => {
   const c = await chatOn("Handed on", () => [
-    you('<desk-push from="the chat on “Site”">\nfix the footer\n</desk-push>\n\nDESK-9: Fix the footer'),
+    you('<rein-push from="the chat on “Site”">\nfix the footer\n</rein-push>\n\nREIN-9: Fix the footer'),
     says("Looking."),
     you("go on"),
     says("Done."),
   ]);
-  assert.deepEqual(pairs(await read(c.id)), [[1, "fix the footer\n\n\nDESK-9: Fix the footer", "Looking."], [2, "go on", "Done."]]);
+  assert.deepEqual(pairs(await read(c.id)), [[1, "fix the footer\n\n\nREIN-9: Fix the footer", "Looking."], [2, "go on", "Done."]]);
 });
 
 test("an edited message takes the turns it replaced out", async () => {
@@ -156,5 +168,5 @@ test("no issue, no chat or no transcript is a 404 that says which", async () => 
   const gone = await get(`/api/issues/${c.id}/chat`);
   assert.equal(gone.statusCode, 404);
   assert.deepEqual(gone.json(), { detail: `The transcript of ${c.id}’s chat is gone.` });
-  assert.equal((await get("/api/issues/DESK-999/chat")).statusCode, 404);
+  assert.equal((await get("/api/issues/REIN-999/chat")).statusCode, 404);
 });

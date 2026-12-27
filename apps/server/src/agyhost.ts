@@ -12,8 +12,8 @@ import { encodeProjectDir, fetchModels, fileChange, findAgyBinary, knownModels, 
 const option = (name: string) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] ?? "" : "");
 const SOCKET = option("--socket");
 const DATA_DIR = option("--data");
-const DESK = option("--desk");
-if (!SOCKET || !DATA_DIR) throw new Error("usage: node agyhost.ts --socket <path> --data <dataDir> [--desk <desk's address>]");
+const REIN = option("--rein");
+if (!SOCKET || !DATA_DIR) throw new Error("usage: node agyhost.ts --socket <path> --data <dataDir> [--rein <rein's address>]");
 
 const EXT = extname(fileURLToPath(import.meta.url));
 const VERSION = ["./agyhost", "./agy"].reduce((h, f) => h.update(readFileSync(fileURLToPath(new URL(f + EXT, import.meta.url)))), createHash("sha1"))
@@ -151,7 +151,7 @@ function appendEntry(s: Session, entry: Record<string, unknown>) {
     mkdirSync(dirname(s.transcriptPath), { recursive: true });
     appendFileSync(s.transcriptPath, `${JSON.stringify(entry)}\n`, "utf8");
   } catch (error) {
-    console.error(`desk agyhost: ${s.id}: failed to write transcript: ${(error as Error).message}`);
+    console.error(`rein agyhost: ${s.id}: failed to write transcript: ${(error as Error).message}`);
   }
 }
 
@@ -174,7 +174,7 @@ function setWorking(s: Session, working: boolean) {
   tell(s);
 }
 
-let desk: WebSocket | null = null;
+let rein: WebSocket | null = null;
 const changed = new Set<Session>();
 
 const stateOf = (s: Session) => ({
@@ -199,19 +199,19 @@ function tell(s: Session) {
 function flush() {
   const now = [...changed];
   changed.clear();
-  if (desk?.readyState !== WebSocket.OPEN) return;
-  for (const s of now) desk.send(JSON.stringify({ type: "session", ...stateOf(s) }));
+  if (rein?.readyState !== WebSocket.OPEN) return;
+  for (const s of now) rein.send(JSON.stringify({ type: "session", ...stateOf(s) }));
 }
 
 function reach() {
-  if (!DESK) return;
-  const ws = new WebSocket(`${DESK.replace(/^http/, "ws")}/api/host`, { origin: DESK });
+  if (!REIN) return;
+  const ws = new WebSocket(`${REIN.replace(/^http/, "ws")}/api/host`, { origin: REIN });
   ws.on("open", () => {
-    desk = ws;
+    rein = ws;
     ws.send(JSON.stringify({ type: "hello", version: VERSION, sessions: [...sessions.values()].filter((s) => !s.closed).map(stateOf) }));
   });
   ws.on("close", () => {
-    if (desk === ws) desk = null;
+    if (rein === ws) rein = null;
     setTimeout(reach, 1000);
   });
   ws.on("error", () => {});
@@ -301,7 +301,7 @@ function ensureProcess(s: Session): ChildProcessWithoutNullStreams {
     try {
       event = JSON.parse(trimmed);
     } catch {
-      console.error(`desk agyhost: ${s.id}: non-json stdout: ${trimmed.slice(0, 200)}`);
+      console.error(`rein agyhost: ${s.id}: non-json stdout: ${trimmed.slice(0, 200)}`);
       return;
     }
     handleEvent(s, event);
@@ -311,7 +311,7 @@ function ensureProcess(s: Session): ChildProcessWithoutNullStreams {
     const text = chunk.toString("utf8").trim();
     if (!text) return;
     s.lastStderr = text.split("\n").at(-1)!.slice(0, 500);
-    console.error(`desk agyhost: ${s.id}: stderr: ${text.slice(0, 500)}`);
+    console.error(`rein agyhost: ${s.id}: stderr: ${text.slice(0, 500)}`);
   });
 
   let gone = false;
@@ -322,13 +322,13 @@ function ensureProcess(s: Session): ChildProcessWithoutNullStreams {
     s.proc = null;
     handleProcExit(s, why);
   };
-  proc.stdin.on("error", (err) => console.error(`desk agyhost: ${s.id}: stdin: ${err.message}`));
+  proc.stdin.on("error", (err) => console.error(`rein agyhost: ${s.id}: stdin: ${err.message}`));
   proc.on("close", (code, signal) => {
     rl.close();
     exited(`agy stopped before it finished this turn (${signal ?? `exit code ${code}`}).${s.lastStderr ? ` ${s.lastStderr}` : ""}`);
   });
   proc.on("error", (err) => {
-    console.error(`desk agyhost: ${s.id}: spawn error: ${err.message}`);
+    console.error(`rein agyhost: ${s.id}: spawn error: ${err.message}`);
     if (proc.pid === undefined) exited(`agy could not start: ${err.message}`);
   });
 
@@ -947,5 +947,5 @@ void fetchModels();
 
 if (existsSync(SOCKET)) unlinkSync(SOCKET);
 await app.listen({ path: SOCKET });
-console.log(`desk agyhost ${VERSION} on ${SOCKET}`);
+console.log(`rein agyhost ${VERSION} on ${SOCKET}`);
 reach();

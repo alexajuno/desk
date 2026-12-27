@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 
-const home = mkdtempSync(join(tmpdir(), "desk-since-"));
+const home = mkdtempSync(join(tmpdir(), "rein-since-"));
 process.env.HOME = home;
-process.env.DESK_DATA = join(home, "data");
+process.env.REIN_DATA = join(home, "data");
 const db = await import("../src/db.ts");
 await db.open();
 after(async () => {

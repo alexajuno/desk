@@ -1,5 +1,5 @@
 [Unit]
-Description=127.0.0.1:8790, kept open while desk restarts
+Description=127.0.0.1:8790, kept open while rein restarts
 
 [Socket]
 ListenStream=127.0.0.1:8790

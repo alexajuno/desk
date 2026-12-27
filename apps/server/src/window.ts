@@ -1,5 +1,5 @@
-// Hyprland, for what desk does with windows: bring forward the browser window showing a page, when one of desk's
-// desktop notifications is clicked. Sessions open in desk's panel; until 17 Oct they opened in floating kitty windows
+// Hyprland, for what rein does with windows: bring forward the browser window showing a page, when one of rein's
+// desktop notifications is clicked. Sessions open in rein's panel; until 17 Oct they opened in floating kitty windows
 // this module made.
 import * as agents from "./agents.ts";
 import { run, sleep, which } from "./proc.ts";
@@ -20,7 +20,7 @@ async function dispatch(lua: string) {
 interface Client { class: string; title: string; address: string; pid: number; workspace: { id: number; name: string } }
 const clients = async (): Promise<Client[]> => JSON.parse(await hyprctl("clients", "-j"));
 
-// Go to the window whose title starts with the page's ("Inbox · desk - Google Chrome"), on its own workspace, and focus
+// Go to the window whose title starts with the page's ("Inbox · rein - Google Chrome"), on its own workspace, and focus
 // it; false when there is none. The browser renames its window a moment after the tab changes, so this looks again for
 // up to a second.
 export async function raiseTitled(title: string): Promise<boolean> {

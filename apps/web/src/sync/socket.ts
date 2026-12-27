@@ -9,9 +9,9 @@ import { drawn, lastKept } from "./early";
 import { served } from "./newer";
 import { shown } from "./shown";
 
-// The one connection to desk (the server's sync.ts): every row and the frame on connect, then each change as it is
-// written. On a drop, such as desk restarting, try again each second, naming the last change applied. The pages fetch themselves again,
-// since what they show besides the rows may have moved meanwhile, and desk is told again which issue the app shows
+// The one connection to rein (the server's sync.ts): every row and the frame on connect, then each change as it is
+// written. On a drop, such as rein restarting, try again each second, naming the last change applied. The pages fetch themselves again,
+// since what they show besides the rows may have moved meanwhile, and rein is told again which issue the app shows
 // (sync/shown.ts), whose page it pushes.
 export function connect(store: IssueStore, again = false) {
   const since = store.log ? `log=${encodeURIComponent(store.log)}&since=${store.seq}` : (!again && lastKept()) || "log=&since=";
@@ -36,7 +36,7 @@ export function connect(store: IssueStore, again = false) {
     if (message.type === "extensions") return extensions.take(message);
     if (message.type === "page") return shown.take(message.slug, message.page);
     if ("app" in message && message.app !== undefined) served(message.app, message.version);
-    if (message.type === "snapshot" && !message.rows) older = olderDesk();
+    if (message.type === "snapshot" && !message.rows) older = olderRein();
     if (!older && !store.apply(message)) socket.close(); // a change missed: connect again, asking for it
   };
   socket.onclose = () => {
@@ -46,11 +46,11 @@ export function connect(store: IssueStore, again = false) {
   };
 }
 
-// A desk from before the log (19 Oct), such as a branch tried that began before it, sends its rows another way, which
+// A rein from before the log (19 Oct), such as a branch tried that began before it, sends its rows another way, which
 // the app it serves reads: so reload to that app, once a minute at most.
-function olderDesk(): true {
-  if (Date.now() - Number(sessionStorage.olderDeskAt ?? 0) > 60_000) {
-    sessionStorage.olderDeskAt = Date.now();
+function olderRein(): true {
+  if (Date.now() - Number(sessionStorage.olderReinAt ?? 0) > 60_000) {
+    sessionStorage.olderReinAt = Date.now();
     location.reload();
   }
   return true;

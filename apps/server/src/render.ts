@@ -1,6 +1,6 @@
-// Markdown to HTML (ported from desk/render.py), with each ## and ###
+// Markdown to HTML (ported from rein/render.py), with each ## and ###
 // section wrapped so the page can fold it. render.py used Python-Markdown with its tables, fenced_code, sane_lists and
-// toc extensions; this follows that dialect where it differs from CommonMark, as the documents desk holds use it.
+// toc extensions; this follows that dialect where it differs from CommonMark, as the documents rein holds use it.
 import MarkdownIt, { type Token } from "markdown-it";
 import { KEY } from "./config.ts";
 
@@ -145,7 +145,7 @@ function pythonLooseness(tokens: Token[], lines: string[]) {
   }
 }
 
-const MENTION = new RegExp(`\\b${KEY}-\\d+\\b`, "g");
+const MENTION = new RegExp(`\\b(?:${KEY}|DESK)-\\d+\\b`, "g");
 
 function mentions(state: { tokens: Token[]; Token: new (type: string, tag: string, nesting: -1 | 0 | 1) => Token }) {
   for (const block of state.tokens) {

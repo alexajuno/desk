@@ -26,7 +26,7 @@ function env() {
 
 function claudeBin() {
   const bin = which("claude");
-  if (!bin) throw new Error("no claude on desk's PATH");
+  if (!bin) throw new Error("no claude on rein's PATH");
   if (DIR) mkdirSync(DIR, { recursive: true });
   return bin;
 }
@@ -52,7 +52,7 @@ export const put = (name: string, server: McpServer, owner: string) => serial(as
   const now = servers()[name];
   if (isDeepStrictEqual(now, server)) return void (await own(name, owner));
   if (now !== undefined) {
-    if ((await ownerOf(name)) !== owner) throw new Error(`Claude Code already has an MCP server named ${name} that desk did not add for ${owner}, so desk left it as it is.`);
+    if ((await ownerOf(name)) !== owner) throw new Error(`Claude Code already has an MCP server named ${name} that rein did not add for ${owner}, so rein left it as it is.`);
     await claude(["remove", name]);
   }
   await claude(["add-json", name, "-"], JSON.stringify(server));

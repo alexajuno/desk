@@ -1,10 +1,10 @@
-// The one Claude Code session bound to an issue, from its plan to its landing (ported from desk/agents.py, which said
+// The one Claude Code session bound to an issue, from its plan to its landing (ported from rein/agents.py, which said
 // how each step works and what was checked on Claude Code 2.1.285 and 2.1.300).
 //
 //   Start      a session in the session host (host.ts), in the issue's folder, on the issue's text.
 //   "go"       said in its panel, or by a call to /start once it has a chat.
 //   Report     its last report hands the work over, with the steps that land it.
-//   Approve    desk runs those steps; one that fails goes to the session, as its output.
+//   Approve    rein runs those steps; one that fails goes to the session, as its output.
 import { existsSync, readFileSync, renameSync, statSync, chmodSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import * as agy from "./agy.ts";
@@ -24,8 +24,8 @@ export async function git(cwd: string, ...args: string[]): Promise<string | null
   }
 }
 
-// Hyprland's start hook imports these into the user manager at login; desk.service starts at boot, before that, and
-// the signature changes with each Hyprland start, so desk asks the manager each time it spawns something for the session.
+// Hyprland's start hook imports these into the user manager at login; rein.service starts at boot, before that, and
+// the signature changes with each Hyprland start, so rein asks the manager each time it spawns something for the session.
 const SESSION_VARS = ["HYPRLAND_INSTANCE_SIGNATURE", "WAYLAND_DISPLAY", "DISPLAY"];
 
 export async function sessionEnv(env: NodeJS.ProcessEnv = process.env): Promise<NodeJS.ProcessEnv> {
@@ -124,7 +124,7 @@ export function trust(folder: string) {
   state.projects ??= {};
   state.projects[path] ??= {};
   state.projects[path].hasTrustDialogAccepted = true;
-  const temp = join(HOME, `.claude.json.desk-${process.pid}`);
+  const temp = join(HOME, `.claude.json.rein-${process.pid}`);
   writeFileSync(temp, JSON.stringify(state, null, 2), "utf8");
   chmodSync(temp, statSync(CLAUDE_JSON).mode & 0o777);
   renameSync(temp, CLAUDE_JSON);
@@ -132,7 +132,7 @@ export function trust(folder: string) {
     throw new Error("Claude Code rewrote its settings at the same moment and dropped the change. Press Trust folder again.");
 }
 
-// Start the issue's chat: a desk chat on it, in its folder, which works on the message at once (chats.ts, onIssue); its
+// Start the issue's chat: a rein chat on it, in its folder, which works on the message at once (chats.ts, onIssue); its
 // session id. Plan and Start started a session of their own until 29 Oct, which no chat held and only the issue pointed
 // at.
 async function newSession(i: Issue, message: string): Promise<string> {
@@ -158,9 +158,9 @@ export const go = async (i: Issue) => tell(await chatOf(i), "go");
 export const landFailed = async (i: Issue, ran: string) => tell(await chatOf(i), fill(STEPS_FAILED, { ran }));
 
 // A chat idle a while compacts before your next message, so that your message and every reply after it re-read a short
-// context rather than the whole conversation: "i still want auto compaction from desk. just that if the session is idle
+// context rather than the whole conversation: "i still want auto compaction from rein. just that if the session is idle
 // after a while. that's the simplified rule" (the user, 15 Nov); a session may also ask for its own (api.ts).
-// After an hour away the prompt cache, which desk's sessions keep for an hour, has expired, and the whole context would be
+// After an hour away the prompt cache, which rein's sessions keep for an hour, has expired, and the whole context would be
 // written to it again anyway. Until 30 Oct any message to a chat over 300k compacted it too, which put a
 // compaction of about 76 s in front of a message just typed: "300k is kinda a hard cap without caring what's going on".
 export const AWAY = 3600; // seconds since the chat's last turn ended
@@ -242,7 +242,7 @@ export async function resumeFrom(session: string, at: string, message: hosted.Co
   }
 }
 
-// How the host brings a session back: in the folder it runs in, and a desk agent chat with its own prompt and flags.
+// How the host brings a session back: in the folder it runs in, and a rein agent chat with its own prompt and flags.
 export async function resumeOptions(session: string): Promise<hosted.StartOptions> {
   const chats = await import("./chats.ts");
   const chat = chats.agentChatOf(session);

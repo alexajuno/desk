@@ -42,7 +42,7 @@ follows.onChange(() => listener());
 export async function open() {
   close();
   const own = join(HOME, ".local/share"), data = process.env.XDG_DATA_HOME || own;
-  // A test desk's × would remove the user's own jobs, unless later keeps its jobs elsewhere.
+  // A test copy's × would remove the user's own jobs, unless later keeps its jobs elsewhere.
   if (TEST && resolve(data) === own) return;
   later = new Listing({
     command: join(HOME, ".claude/skills/later/later"),
@@ -82,7 +82,7 @@ export function counted(): Record<string, Counted> {
 export function problems() {
   const problem = later?.problem;
   return problem && !problem.missing
-    ? [{ id: "desk.later", left: false, name: "later", text: "later: no answer", tooltip: problem.said, tone: "warning", command: null }]
+    ? [{ id: "rein.later", left: false, name: "later", text: "later: no answer", tooltip: problem.said, tone: "warning", command: null }]
     : [];
 }
 

@@ -1,4 +1,4 @@
-// The screenshot viewer, as desk.js's: click to open full screen, wheel to zoom, drag to move,
+// The screenshot viewer, as rein.js's: click to open full screen, wheel to zoom, drag to move,
 // double-click to fit, Esc to close (the shortcuts close it). V opens the picture on screen, and ← and →, or vim's h and
 // l, walk every one in the chat or page it sits in, as Telegram's viewer walks a chat's media, round from the last to
 // the first; Esc leaves the chat at the last one seen (27 Oct: "i like the v and arrows"; "vim motion h/l for moving

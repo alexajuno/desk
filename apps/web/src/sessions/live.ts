@@ -1,6 +1,6 @@
 // One session as the panel draws it, kept current over its socket (the server's live.ts): the conversation's items,
 // the reply streaming now, whether a turn runs, the questions waiting on the user, and what runs beside it. A dropped socket, such as
-// desk restarting, connects again each second, and the server's hello brings back whatever was missed.
+// rein restarting, connects again each second, and the server's hello brings back whatever was missed.
 import { action, makeObservable, observable, observableRef, observableShallow, runInAction } from "mobx";
 import { useEffect } from "react";
 import { postJson, reason } from "../api/http";
@@ -31,7 +31,7 @@ export interface Item {
   queued?: boolean; // a message of yours Claude read in the middle of a turn
   compact?: boolean; // a compaction's note, which the rail marks (ChatNav.tsx)
   sends?: string[]; // a message's: the other messages Claude Code read with it, as one, by the uuids they were sent with
-  came?: Came; // what came in, which a chat desk started from it opens on
+  came?: Came; // what came in, which a chat rein started from it opens on
   patch?: Patch; // an edit's result: the lines it changed
   from?: string;
   report?: string;
@@ -41,7 +41,7 @@ export interface Item {
 // An edit's lines (the server's transcript.ts): left is how many past them the chat is not sent.
 export interface Patch { added: number; deleted: number; hunks: { lines: [kind: " " | "+" | "-", old: number | null, now: number | null, text: string][] }[]; left?: number }
 
-// A Slack or mail thread, or an automation's run, as the chat desk started from it read it (the server's transcript.ts,
+// A Slack or mail thread, or an automation's run, as the chat rein started from it read it (the server's transcript.ts,
 // Came), drawn as a card at the chat's top (Came.tsx); or a past wake's new messages, drawn where they came in its
 // talk.
 export interface Came {
@@ -87,7 +87,7 @@ export interface Meta {
   issue: { slug: string; title: string; state: string } | null;
   chat: boolean;
   agent: string | null; // the agent a chat is with
-  bare: boolean; // a chat with no agent and no desk prompt
+  bare: boolean; // a chat with no agent and no rein prompt
   picked: boolean; // a new chat's folder, picked in its composer
   runs: { model: string; name: string; effort: string; efforts?: string[] }; // for the composer's chip
   usage?: { context: Context | null };
@@ -97,7 +97,7 @@ export interface Meta {
 }
 
 // A file attached in the composer. An image Claude takes inline (PNG, JPEG, GIF, WebP) has a thumbnail and goes in the
-// message itself; any other file desk keeps on disk, and the message names it by its path (the server's uploads.ts).
+// message itself; any other file rein keeps on disk, and the message names it by its path (the server's uploads.ts).
 export interface Attachment {
   name: string;
   media_type: string;
@@ -121,7 +121,7 @@ const LOST_AFTER = 8000;
 
 const words = (text: string) => text.replace(/\s+/g, " ").trim();
 
-const AT = "/api/live"; // where desk answers for a session
+const AT = "/api/live"; // where rein answers for a session
 
 export interface KeptChat extends Kept { meta: Meta; items: Item[]; plan: MateTask[] }
 
@@ -219,7 +219,7 @@ export class LiveSession {
     };
   }
 
-  // Whether the user can see this session's conversation now: desk's Inbox leaves out a reply read as it came. The
+  // Whether the user can see this session's conversation now: rein's Inbox leaves out a reply read as it came. The
   // pill of a chat you left is not reading it, so its reply waits in the Inbox.
   visible() {
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ type: "visible", visible: this.readers > 0 && !document.hidden }));
@@ -357,7 +357,7 @@ export class LiveSession {
   }
 
   // A message still out of the transcript well after its turn ended was never read, and never will be: lost on the way,
-  // such as with desk's restart while it waited for a turn in Claude Code's daemon. It says so, for the user to send
+  // such as with rein's restart while it waited for a turn in Claude Code's daemon. It says so, for the user to send
   // again. One starting with < shows in no transcript (transcript.ts, typed), so its absence says nothing.
   lose() {
     if (this.working) return;
@@ -507,7 +507,7 @@ export class LiveSession {
       return true;
     }
     if (!this.picking && this.meta && this.settled) this.shows({ ...this.meta, runs: this.settled });
-    toast(res ? await reason(res) : "desk did not answer");
+    toast(res ? await reason(res) : "rein did not answer");
     return false;
   }
 
@@ -551,7 +551,7 @@ export function live(id: string, harness = false): LiveSession {
 
 // A chat's own title, from its head or the sidebar's menu: an open chat shows it at once, and the server's next meta
 // confirms it. An empty one gives the chat back Claude Code's title.
-// A sidebar row's Pin and Unpin. The frame desk sends back moves the row.
+// A sidebar row's Pin and Unpin. The frame rein sends back moves the row.
 export async function pinChat(id: string, pinned: boolean) {
   const res = await postJson(`/api/live/${id}/pin`, { pinned });
   if (!res.ok) toast(await reason(res));
@@ -568,7 +568,7 @@ export async function renameChat(id: string, title: string) {
 }
 
 // A chat's Delete, which takes it out of sight and keeps its files (the server's chats.ts, remove), and its toast's Undo,
-// which hands back the backlog issue the delete dropped, for desk to put back.
+// which hands back the backlog issue the delete dropped, for rein to put back.
 export async function deleteChat(id: string, deleted = true, dropped?: string): Promise<boolean> {
   const res = await postJson(`/api/live/${id}/delete`, { deleted, dropped });
   if (!res.ok) toast(await reason(res));

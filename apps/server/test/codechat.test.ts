@@ -5,7 +5,7 @@ import { after, test } from "node:test";
 import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), home = r.root;
-Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test" });
+Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test" });
 const db = await import("../src/db.ts"), store = await import("../src/issues.ts"), chats = await import("../src/chats.ts"), activity = await import("../src/activity.ts");
 await db.open();
 await chats.readIn();
@@ -46,9 +46,9 @@ test("a Code chat's first link files its issue, In progress in its folder, with 
   assert.equal(now.cwd, api);
   const kept = await store.load(filed.slug);
   assert.equal(kept.state, "running");
-  assert.deepEqual([...new Set((await activity.eventsOf(kept.num!)).map((e) => e.who))], ["desk"]);
+  assert.deepEqual([...new Set((await activity.eventsOf(kept.num!)).map((e) => e.who))], ["rein"]);
   assert.equal(chats.issueOfSession(chat.session), filed.slug);
-  assert.match(chats.filedNote(kept, "github:qikify:genai-api:1030"), new RegExp(`^desk filed DESK-${kept.num}, “Upgrade the API”, as this chat’s issue when github:qikify:genai-api:1030 was attached to it: http://127.0.0.1:\\d+/issue/DESK-${kept.num}$`));
+  assert.match(chats.filedNote(kept, "github:qikify:genai-api:1030"), new RegExp(`^rein filed REIN-${kept.num}, “Upgrade the API”, as this chat’s issue when github:qikify:genai-api:1030 was attached to it: http://127.0.0.1:\\d+/issue/REIN-${kept.num}$`));
 });
 
 test("its next link files no second issue", async () => {
@@ -90,7 +90,7 @@ test("a Code chat's first message files its issue, titled by its first line", as
   assert.equal(filed.folder, "~/projects/api");
   assert.deepEqual(filed.labels, { project: "acme" });
   assert.equal(chats.issueOfSession(chat.session), filed.slug);
-  assert.deepEqual([...new Set((await activity.eventsOf((await store.load(filed.slug)).num!)).map((e) => e.who))], ["desk"]);
+  assert.deepEqual([...new Set((await activity.eventsOf((await store.load(filed.slug)).num!)).map((e) => e.who))], ["rein"]);
 });
 
 test("a Code chat in the home folder takes no project, whatever the issues there carry", async () => {

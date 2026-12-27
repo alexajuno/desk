@@ -9,7 +9,7 @@ import { TestRepo } from "./repo.ts";
 import { edit } from "./settingsfile.ts";
 
 const r = new TestRepo(), home = r.root;
-Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test" });
+Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test" });
 const voice = await import("../src/voice.ts");
 
 const app = Fastify();

@@ -1,4 +1,4 @@
-// Search (ported from desk/search.py): the issues whose title or description holds every word of the query, in any
+// Search (ported from rein/search.py): the issues whose title or description holds every word of the query, in any
 // state.
 // A word matches where a word starts, so "sear" finds "search" as you type but "arch" does not. Best match first: a
 // word in the title outweighs any number of words in the description, and the query as typed, in the title, outweighs

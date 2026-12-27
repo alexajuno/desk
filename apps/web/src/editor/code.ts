@@ -2,7 +2,7 @@
 // its code mark's input rule, its codeConvert and codeTripleClick plugins, and its fakeCursor plugin, which is
 // curvenote's prosemirror-codemark (MIT, https://github.com/curvenote/editor) as Linear has grown it. Each edge of a
 // code box is two caret places at one place in the document, inside the box and outside it, told apart by the code
-// mark the caret carries; ← and → step through both, and a caret drawn by the plugin shows which one it is in. Desk's
+// mark the caret carries; ← and → step through both, and a caret drawn by the plugin shows which one it is in. Rein's
 // own attempts at those edges kept breaking ("left arrow, type a letter, then cursor is out of the box again ... can we
 // just clone linear's?", the user, 17 Nov).
 import { markInputRule } from "@tiptap/core";
@@ -216,7 +216,7 @@ function onArrowLeft(view: EditorView, e: KeyboardEvent, code: MarkType) {
   return selection.empty && $from.parentOffset === 0 ? stepOutsideNextTrAndPass(view) : false;
 }
 
-// Linear also deletes the character itself in Firefox when the caret is drawn inside the box at its end; desk runs in
+// Linear also deletes the character itself in Firefox when the caret is drawn inside the box at its end; rein runs in
 // Chrome.
 function onBackspace(view: EditorView, e: KeyboardEvent, code: MarkType) {
   if (e.metaKey || e.shiftKey || e.altKey || e.ctrlKey) return false;
@@ -260,7 +260,7 @@ function fakeCursor() {
       const code = newState.schema.marks.code;
       if (cursor.getState(oldState)?.next || trs[0]?.getMeta(cursor)?.action === "click") return stepOutside(newState, code);
       const edge = cursor.getState(newState);
-      // Linear also carries a link the code sits in; desk's code holds no other mark.
+      // Linear also carries a link the code sits in; rein's code holds no other mark.
       return edge?.active && newState.selection.empty && !edge.isInside ? dropCode(newState, edge, code) : null;
     },
     state: {

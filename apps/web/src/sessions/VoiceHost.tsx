@@ -12,7 +12,7 @@ export const VoiceHost = observer(function VoiceHost() {
     <div {...stylex.props(styles.pill)} role="status">
       <IconButton className="voice-btn" label="Stop dictating" title="Stop dictating  Ctrl M" icon={GLYPH.mic} on round
         onClick={() => voice.stop()} />
-      <span>Listening for “desk, …”</span>
+      <span>Listening for “rein, …”</span>
     </div>
   );
 });

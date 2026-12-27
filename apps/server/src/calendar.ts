@@ -35,7 +35,8 @@ const REMIND_COUNT = 5;
 const WHEN = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const ZONE = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-const OWN = "this is the user's own event, so desk leaves it alone";
+const added = (event: { extendedProperties?: { private?: Record<string, string> } }) => ["rein", "desk"].some((name) => event.extendedProperties?.private?.[name] === "1");
+const OWN = "this is the user's own event, so rein leaves it alone";
 
 const MONEY: RegExp[] = [
   /[$€£¥₫]\s?\d/u,
@@ -86,11 +87,10 @@ export function mapEvent(g: G, calendar: string): CalendarEvent | null {
   if (allDay) end = addDays(g.end.date, -1) < start ? start : addDays(g.end.date, -1);
   else end = stampOf(new Date(g.end.dateTime));
   const description = plain(String(g.description ?? "")).slice(0, DESCRIPTION_MAX);
-  const mine = g.extendedProperties?.private ?? {};
   return {
     id: g.id, calendar, title: g.summary ?? "", start, end, allDay, busy: g.transparency !== "transparent",
     location: g.location || null, description: description || null, link: g.htmlLink ?? "",
-    added: mine.desk === "1", by: mine.desk === "1" ? mine.from ?? null : null,
+    added: added(g), by: added(g) ? g.extendedProperties.private.from ?? null : null,
   };
 }
 
@@ -113,7 +113,7 @@ async function output(name: string): Promise<string> {
 async function credentials() {
   if (creds) return creds;
   if (typeof settings.value("calendar.clientCommand") !== "string" || typeof settings.value("calendar.tokenCommand") !== "string")
-    throw new HttpError(503, "The calendar is not set up: set calendar.clientCommand (prints Google's OAuth client JSON) and calendar.tokenCommand (prints the refresh token) in desk's settings.json.");
+    throw new HttpError(503, "The calendar is not set up: set calendar.clientCommand (prints Google's OAuth client JSON) and calendar.tokenCommand (prints the refresh token) in rein's settings.json.");
   let client: G;
   try {
     const parsed = JSON.parse(await output("calendar.clientCommand"));
@@ -187,7 +187,7 @@ export async function events(from: string, days: number): Promise<{ from: string
   return { from, to: addDays(from, days - 1), events: found };
 }
 
-const dry = () => TEST && process.env.DESK_CALENDAR_WRITES !== "1";
+const dry = () => TEST && process.env.REIN_CALENDAR_WRITES !== "1";
 
 function text(body: G, name: string, required: boolean): string | null | undefined {
   if (!(name in body)) return undefined;
@@ -249,7 +249,7 @@ async function onPrimary(id: string): Promise<{ raw: G; event: CalendarEvent }> 
   const raw = await call("GET", `/calendars/primary/events/${encodeURIComponent(id)}`, { missing: true });
   const event = raw && mapEvent({ ...raw, attendees: undefined }, "primary");
   if (!raw || !event) throw new HttpError(404, `No event ${id} on the primary calendar. List events with GET /api/calendar/events.`);
-  if (raw.extendedProperties?.private?.desk !== "1") throw new HttpError(403, OWN);
+  if (!added(raw)) throw new HttpError(403, OWN);
   return { raw, event };
 }
 
@@ -281,7 +281,7 @@ export function routes(app: FastifyInstance) {
       summary: title, start: gtime(when.start, false, false), end: gtime(when.end, true, false),
       ...(location && { location }), ...(description && { description }),
       ...(remind !== undefined && { reminders: greminders(remind) }),
-      extendedProperties: { private: { desk: "1", ...(from && { from }) } },
+      extendedProperties: { private: { rein: "1", ...(from && { from }) } },
     };
     if (dry()) {
       const event = mapEvent({ ...sent, id: null, htmlLink: "" }, "primary")!;

@@ -9,7 +9,7 @@ const r = new TestRepo(), home = r.root, bin = join(home, "bin"), log = join(hom
 mkdirSync(bin);
 writeFileSync(join(bin, "claude"), `#!/bin/sh\necho "$@" >>${log}\n`);
 chmodSync(join(bin, "claude"), 0o755);
-Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test", XDG_RUNTIME_DIR: home, PATH: `${bin}:/usr/bin:/bin` });
+Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test", XDG_RUNTIME_DIR: home, PATH: `${bin}:/usr/bin:/bin` });
 const db = await import("../src/db.ts"), extensions = await import("../src/extensions.ts"), editors = await import("../src/customeditors.ts");
 await db.open();
 after(async () => {

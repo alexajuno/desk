@@ -2,7 +2,7 @@
 // open issue's own come first (its parent and sub-issues), then those opened lately, as Linear's Related and Recent,
 // then the rest; typing keeps the rows holding every word.
 import { go } from "../app/nav";
-import { fold } from "../lib/desk";
+import { fold } from "../lib/rein";
 import { issues, type Issue } from "../store/issues";
 import { GLYPH, StateIcon } from "../ui/icons";
 import { openMenu, type MenuItem } from "../ui/menu";

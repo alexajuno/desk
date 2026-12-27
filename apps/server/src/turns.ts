@@ -1,7 +1,7 @@
-// What each session does now, as the session host tells desk: whether the host holds its process, whether a turn runs,
+// What each session does now, as the session host tells rein: whether the host holds its process, whether a turn runs,
 // how many questions wait on the user, when the user last wrote to it and when it last replied. "when agent changes
 // sth, it calls api, not edit file and desk fetches from file later" (the user, 19 Oct): the host (host.ts) keeps a
-// WebSocket open to desk's /api/host and says each change on it the moment it happens, and desk keeps it in the
+// WebSocket open to rein's /api/host and says each change on it the moment it happens, and rein keeps it in the
 // sessions table, which the Inbox, the sidebar and the issues' moves read (pages.ts), rather than Claude Code's
 // transcripts and `claude agents`, asked again every 5 s.
 //
@@ -13,14 +13,14 @@
 // A <state> is {id, open, working, prompted, replied, ended, cost, tokens}, its times in ms, null while the host
 // has seen none; cost and tokens are what the session has spent so far, Claude Code's running totals from its last
 // turn's result (host.ts, spentOf), null too until a turn of its process ended, and absent from a host before 3 Nov.
-// More than one host runs while one of older code drains beside the newest (hosted.ts), each on its own socket, and desk
+// More than one host runs while one of older code drains beside the newest (hosted.ts), each on its own socket, and rein
 // keeps the sessions each holds, from its hello and its words since. A socket closing says that host is gone, and every
 // process it held with it. A session moving to the newest says closed on one socket and open on the other, in either
-// order: the closed is skipped while another host holds it. A desk that restarts, as on every landing, misses nothing:
+// order: the closed is skipped while another host holds it. A rein that restarts, as on every landing, misses nothing:
 // each host connects again within a second and says everything anew.
 //
-// A host of code from before 19 Oct said nothing. While one ran, and in the moment after desk starts, before the hosts'
-// hellos, desk reads as it did before, from the transcripts (sessions.ts) and the hosts' lists, and looks again every
+// A host of code from before 19 Oct said nothing. While one ran, and in the moment after rein starts, before the hosts'
+// hellos, rein reads as it did before, from the transcripts (sessions.ts) and the hosts' lists, and looks again every
 // few seconds, since nothing tells it (lookWhileOlder). On 19 Oct 8790's host had run since the night before.
 import { statSync } from "node:fs";
 import type { WebSocket } from "ws";
@@ -58,10 +58,10 @@ interface State {
   compacting?: boolean;
 }
 
-// The table, as desk last wrote it: desk is its one writer, so the copy here is what the table holds.
+// The table, as rein last wrote it: rein is its one writer, so the copy here is what the table holds.
 const rows = new Map<string, Row>();
 const tasks = new Map<string, number | null>();
-// A host of this code tells desk: the table is current. False while an older host runs, until a host says hello.
+// A host of this code tells rein: the table is current. False while an older host runs, until a host says hello.
 let reporting = false;
 // Each host's socket, with what it said: the version of its code (null from a host before 2 Nov), and the sessions
 // it holds now.
@@ -81,7 +81,7 @@ const COLUMNS = "id, open, working, asks, prompted, replied, ended, cost, tokens
 // whose turn ended, so that what they wrote beside their issue is read again.
 type Listener = (sessions: string[] | null, ended: string[], compacted: string[]) => void;
 
-// Each change, as the host says it: sync.ts sends the frame and the open chats again, and desk looks which test desks to take back (testdesks.ts).
+// Each change, as the host says it: sync.ts sends the frame and the open chats again, and rein looks which test copies to take back (testcopies.ts).
 export const onChange = (fn: Listener) => { listeners.add(fn); };
 
 function changed(sessions: string[] | null, ended: string[] = [], compacted: string[] = []) {
@@ -207,7 +207,7 @@ function kept(written: Row[], compacted: string[] = []) {
   if (written.length) changed(written.map((r) => r.id), ended, compacted);
 }
 
-// The sessions desk keeps, issues' and chats', that ran where no host of this code told desk, such as an older host
+// The sessions rein keeps, issues' and chats', that ran where no host of this code told rein, such as an older host
 // before it gave way, or a terminal: their prompts and replies are read in from their transcripts, which changed since
 // the table last heard of them. On a fresh table, that is every one, once.
 async function catchUp() {
@@ -233,7 +233,7 @@ async function catchUp() {
   if (behind.length) kept(await db.write((tx) => upsertAll(tx, behind)));
 }
 
-// Until a host says hello, desk looks again at every session every few seconds, as it did before the host told it: the
+// Until a host says hello, rein looks again at every session every few seconds, as it did before the host told it: the
 // listeners read the transcripts then (sessions.ts). The first hello ends it.
 const OLDER_LOOK = 5000; // ms
 let older: NodeJS.Timeout | null = null;
@@ -247,7 +247,7 @@ const lookWhileOlder = () => {
 
 async function hello(ws: WebSocket, version: string | undefined, states: State[]) {
   links.set(ws, { version: version ?? null, holds: new Set(states.map((s) => s.id)) });
-  // Those no host holds now ended while desk was away. Every host's, not this one's alone: when desk starts, each host
+  // Those no host holds now ended while rein was away. Every host's, not this one's alone: when rein starts, each host
   // says hello on its own, and the others' sessions would show closed for a moment, as a turn's end.
   const held = new Set([...[...links.values()].flatMap((l) => [...l.holds]), ...(await hosted.sessions(true)).map((r) => r.id)]);
   heardTasks(states);
@@ -278,7 +278,7 @@ async function attach(session: string, links: unknown[]) {
   try {
     let chat = chats.found(session);
     if (chat?.lead) chat = chats.found(chat.lead);
-    if (!chat) return console.error(`desk: ${session} opened ${links.join(" ")} and has no chat to attach it to`);
+    if (!chat) return console.error(`rein: ${session} opened ${links.join(" ")} and has no chat to attach it to`);
     for (const link of links) {
       try {
         const thread = await threads.idOf(String(link), true);
@@ -286,11 +286,11 @@ async function attach(session: string, links: unknown[]) {
         chat = (await chats.attach(chat.id, thread)).chat;
       } catch (error) {
         if (!(error instanceof threads.Refused)) throw error;
-        console.error(`desk: not attaching ${link} to chat ${chat.id}: ${error.message}`);
+        console.error(`rein: not attaching ${link} to chat ${chat.id}: ${error.message}`);
       }
     }
   } catch (error) {
-    console.error("desk: attaching an opened pull request", error);
+    console.error("rein: attaching an opened pull request", error);
   }
 }
 
@@ -308,9 +308,9 @@ export function connect(ws: WebSocket) {
         await hello(ws, e.version, e.sessions ?? []);
       } else if (e.type === "session" && e.id) await word(ws, e as State);
       else if (e.type === "opened" && e.id && Array.isArray(e.prs)) void attach(e.id, e.prs);
-    }).catch((error) => console.error("desk: the host's word", error));
+    }).catch((error) => console.error("rein: the host's word", error));
   });
-  // That host is gone, and every process it held, unless desk is the one stopping: its sessions show closed, but for
+  // That host is gone, and every process it held, unless rein is the one stopping: its sessions show closed, but for
   // one another host holds now.
   ws.on("close", () => {
     heard = heard.then(async () => {
@@ -319,7 +319,7 @@ export function connect(ws: WebSocket) {
       if (!link || stopping) return;
       const gone = [...link.holds].filter((id) => !elsewhere(ws, id));
       if (gone.length) kept((await db.write((tx) => closeOnly(tx, gone))).rows);
-    }).catch((error) => console.error("desk: the host left", error));
+    }).catch((error) => console.error("rein: the host left", error));
   });
 }
 
@@ -333,5 +333,5 @@ export async function load() {
   reporting = true;
 }
 
-// desk is stopping: its socket to the host closes, but the host and its sessions go on.
+// rein is stopping: its socket to the host closes, but the host and its sessions go on.
 export const stop = () => { stopping = true; };

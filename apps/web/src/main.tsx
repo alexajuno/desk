@@ -7,7 +7,7 @@ import { define } from "./app/define";
 import { watchModules } from "./app/modules";
 import { AppLink, setNavigate } from "./app/nav";
 import { router } from "./app/routes";
-import { desk } from "./desk/app";
+import { rein } from "./rein/app";
 import { startPush } from "./lib/push";
 import { startFrame } from "./store/frame";
 import { startInbox } from "./store/inbox";
@@ -20,14 +20,14 @@ import { CHEVRON, CROSS, GLYPH, LEFT, MORE_ICON, RIGHT, SELECT_CARET, TICK, TRIA
 import { installTooltips } from "./ui/tooltip";
 import "./ui/tokens.stylex";
 import "luic/luic.css";
-import "./styles/desk.css";
+import "./styles/rein.css";
 import "./styles/dock.css";
 import "./styles/prose.css";
 import "./styles/phone.css";
 import "./index.css";
 
 setIcons({ ...GLYPH, chevron: CHEVRON, left: LEFT, right: RIGHT, more: MORE_ICON, remove: CROSS, selectCaret: SELECT_CARET, tick: TICK, triangle: TRIANGLE });
-define(desk);
+define(rein);
 watchTheme();
 installTooltips();
 watchApp(router);

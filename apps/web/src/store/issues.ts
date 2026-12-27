@@ -1,7 +1,7 @@
 import { makeAutoObservable, observable } from "mobx";
-import { ID, KEY, type Priority, type State } from "../lib/desk";
+import { ID, KEY, type Priority, type State } from "../lib/rein";
 
-// The rows desk syncs (the server's sync.ts and db.ts): every issue, chat and Inbox row, each as its table
+// The rows rein syncs (the server's sync.ts and db.ts): every issue, chat and Inbox row, each as its table
 // holds it, less what the app is not sent. The app works out what it shows from these, as a list and its count from the same rows, so the
 // two cannot disagree.
 
@@ -25,7 +25,7 @@ export interface Issue {
   updated: string | null;
 }
 
-// A chat (the server's chats.ts): a session desk keeps, desk's own, an agent's or a bare one, with the issue it works.
+// A chat (the server's chats.ts): a session rein keeps, rein's own, an agent's or a bare one, with the issue it works.
 export interface Chat {
   id: string;
   kind: string | null; // "panel", or "window" for one from before the panel
@@ -35,10 +35,10 @@ export interface Chat {
   session: string;
   issue: string | null;
   agent: string | null; // the agent it is with
-  bare: boolean; // no agent and no desk prompt
+  bare: boolean; // no agent and no rein prompt
   named: string | null; // the title the user gave it
   from: string | null; // the script whose message started it
-  automation: string | null; // the automation whose run it was, while desk ran automations (until 11 Nov)
+  automation: string | null; // the automation whose run it was, while rein ran automations (until 11 Nov)
   deleted: string | null; // when the user deleted it: out of sight
   lead?: string | null;
   teammate?: string | null;
@@ -111,13 +111,13 @@ export interface IssueEvent {
   id: number;
   issue: number;
   at: number;
-  who: "you" | "claude" | "desk" | null;
+  who: "you" | "claude" | "rein" | null;
   kind: "created" | "state" | "priority" | "title" | "due" | "parent" | "label" | "file";
   was: string | null;
   now: string | null;
 }
 
-// One change from desk's log: the row as it is now, or null once deleted. kind is its table.
+// One change from rein's log: the row as it is now, or null once deleted. kind is its table.
 interface Change { seq: number; kind: string; key: string; row: Record<string, unknown> | null }
 
 export type SyncMessage =
@@ -140,7 +140,7 @@ export class IssueStore {
   issueComments = observable.map<string, IssueComment>([], ROWS);
   files = observable.map<string, number>(); // slug: how many times its other files changed (a plan, a result)
   connected = false;
-  log = ""; // the name of desk's log these rows follow
+  log = ""; // the name of rein's log these rows follow
   seq = -1; // the last change of it applied
 
   constructor() {
@@ -149,7 +149,7 @@ export class IssueStore {
 
   private hold(rows: Rows) {
     this.bySlug.replace(rows.issues.map((i) => [i.slug, i]));
-    this.chats.replace((rows.chats ?? []).map((c) => [c.id, c])); // none from a desk before the table
+    this.chats.replace((rows.chats ?? []).map((c) => [c.id, c])); // none from a rein before the table
     this.inbox.replace((rows.inbox ?? []).map((r) => [r.id, r]));
     this.diffThreads.replace((rows.diff_threads ?? []).map((t) => [t.id, t]));
     this.diffComments.replace((rows.diff_comments ?? []).map((c) => [c.id, c]));
@@ -169,7 +169,7 @@ export class IssueStore {
       diff_comments: [...this.diffComments.values()], issue_threads: [...this.issueThreads.values()], issue_comments: [...this.issueComments.values()] };
   }
 
-  // Apply what desk sent; false when it does not follow on from the last change applied, so one was missed and the
+  // Apply what rein sent; false when it does not follow on from the last change applied, so one was missed and the
   // socket must ask again.
   apply(message: SyncMessage): boolean {
     if (message.type === "files") {
@@ -186,7 +186,7 @@ export class IssueStore {
     const tables: Record<string, Map<string, unknown>> = { issues: this.bySlug, chats: this.chats, inbox: this.inbox,
       diff_threads: this.diffThreads, diff_comments: this.diffComments, issue_threads: this.issueThreads, issue_comments: this.issueComments };
     for (const c of message.changes) {
-      const table = tables[c.kind]; // a table this app does not hold yet is a newer desk's
+      const table = tables[c.kind]; // a table this app does not hold yet is a newer rein's
       if (table && c.row) table.set(c.key, c.row);
       else table?.delete(c.key);
       this.seq = c.seq;

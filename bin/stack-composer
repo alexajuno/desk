@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Add, change or remove a package of a repo with a stack, for an agent that codes in a worktree with nothing installed:
-# what desk's POST /api/issues/<slug>/packages runs (apps/server/src/packages.ts). The host has no php or composer, so
+# what rein's POST /api/issues/<slug>/packages runs (apps/server/src/packages.ts). The host has no php or composer, so
 # the one command runs in the stack's container, on the worktree's path there, and writes only composer.json and
 # composer.lock in the worktree ("it should be able to add packages", "it's just that don't install the vendor dir in
 # worktree i suppose", the user, 11 Nov).
@@ -17,7 +17,7 @@ say() { echo "stack-composer: $*" >&2; }
 [[ $# -ge 4 ]] || { say "usage: stack-composer <main> <worktree> require|remove|update <package>..."; exit 64; }
 MAIN=$1 worktree=$2 sub=$3
 shift 3
-STACK="$MAIN/.claude/desk-stack.json"
+STACK="$MAIN/.claude/rein-stack.json"
 [[ -f $STACK ]] || { say "no $STACK"; exit 64; }
 CONTAINER=$(jq -r '.container // empty' "$STACK")
 [[ -n $CONTAINER ]] || { say "$STACK names no container"; exit 64; }

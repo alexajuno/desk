@@ -14,7 +14,7 @@
 //     {"t": "note", "key": …, "text": "Stopped"}                                 the user stopped the turn, or it compacted,
 //                                                                                or a script sent the agent a message for the user,
 //                                                                                or a task ended, or a command printed a line
-//     {"t": "came", "key": "<uuid>:came", "came": {…}, "at": …}                 what a chat desk started from something that
+//     {"t": "came", "key": "<uuid>:came", "came": {…}, "at": …}                 what a chat rein started from something that
 //                                                                                came in opens on: the thread or the run (Came)
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { open } from "node:fs/promises";
@@ -60,8 +60,8 @@ export interface Patch { added: number; deleted: number; hunks: Hunk[]; left?: n
 // What an edit's chat row holds of its patch, so a generated file written whole can't swamp the chat.
 const PATCH_LINES = 400;
 
-// What came in, for a chat desk started from it: a Slack or mail thread, read from the <desk-thread>
-// block behind the user's first words (threads.ts), or a run of an automation with no agent, from its <desk-push> block
+// What came in, for a chat rein started from it: a Slack or mail thread, read from the <rein-thread>
+// block behind the user's first words (threads.ts), or a run of an automation with no agent, from its <rein-push> block
 // (automations.ts, runMessage). The chat draws it as a card above the first words, so it says what "this" is wherever
 // the chat opens. It is what Claude read, and it lasts as the chat does.
 export interface Came {
@@ -81,7 +81,7 @@ interface Said {
 
 // Every transcript by its session, listed again once it is a second old, or at once for a session it lacks. Listing
 // the ~120 folders costs a few ms; looking for each session in every folder, as each chat did in every frame, cost
-// desk a third of a second per list of chats (18 Oct).
+// rein a third of a second per list of chats (18 Oct).
 let index = new Map<string, string[]>(), indexed = 0;
 
 function reindex() {
@@ -138,7 +138,7 @@ export function allOf(session: string): string[] {
   });
 }
 
-// The session's transcript, the newest when it ran in several folders (a chat desk moved resumes in the next). One the
+// The session's transcript, the newest when it ran in several folders (a chat rein moved resumes in the next). One the
 // list lacks is looked for again at once, as one Claude Code began a moment ago.
 export function pathOf(session: string): string | null {
   let paths: string[];
@@ -207,7 +207,7 @@ function tail(session: string): [string, number] | null {
 
 // The model of the session's last reply, which Claude Code resumes it on; null when none is in the transcript's last MB.
 // Claude Code writes an API error as a reply of its own, from no model. Kept by the transcript's size, since a panel asks
-// at each change desk hears of.
+// at each change rein hears of.
 const lastModels = new Map<string, [number, string | null]>();
 
 export function lastModel(session: string): string | null {
@@ -399,16 +399,16 @@ function summary(name: string, input: Record<string, unknown>): string {
   return cut(pick("description", "prompt", "query", "name", "url") ?? "", 100);
 }
 
-// A script's message for the user, which desk gives an agent to pass on (chats.ts, push). The agent's reply is what the
+// A script's message for the user, which rein gives an agent to pass on (chats.ts, push). The agent's reply is what the
 // user reads; the panel says only who sent it.
-export const PUSH = /^<(?:desk-push|usher) from="([^"]*)"[^>]*>/;
+export const PUSH = /^<(?:rein-push|desk-push|usher) from="([^"]*)"[^>]*>/;
 
-// What desk added after the user's first words in a chat from a thread's Inbox row: the thread and what Claude may do
+// What rein added after the user's first words in a chat from a thread's Inbox row: the thread and what Claude may do
 // with it, which the panel leaves out, showing only the words. A past wake's block stands alone.
-export const THREAD = /\s*<desk-thread id="[^"]*"[^>]*>[\s\S]*<\/desk-thread>\s*$/;
+export const THREAD = /\s*<(?:rein|desk)-thread id="[^"]*"[^>]*>[\s\S]*<\/(?:rein|desk)-thread>\s*$/;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const BLOCK = /<desk-thread id="((slack|mail|jira|github):[^"]*)"( wake="[^"]*")?>\n([\s\S]*)\n<\/desk-thread>\s*$/;
+const BLOCK = /<(?:rein|desk)-thread id="((slack|mail|jira|github):[^"]*)"( wake="[^"]*")?>\n([\s\S]*)\n<\/(?:rein|desk)-thread>\s*$/;
 // Each message of the thread as threads.ts' asText writes it: "minhnt, Nov 3 08:40:" on a line, then its text.
 const SAID = new RegExp(`(?:^|\\n\\n)([^\\n]+), (${MONTHS.join("|")}) (\\d{1,2}) (\\d\\d):(\\d\\d):\\n`, "g");
 
@@ -454,10 +454,10 @@ function namedBy(what: string, source: Came["source"]): [string, string] {
   return [source === "mail" ? "Mail thread" : source === "jira" ? "Jira ticket" : source === "github" ? "Pull request" : "Slack", what];
 }
 
-// A run of an automation with no agent, which started desk's agent chat while desk ran automations (until 11 Nov; its
+// A run of an automation with no agent, which started rein's agent chat while rein ran automations (until 11 Nov; its
 // message named its slug only then), or null for any other push: an agent's run, or a script's message, which keeps its line. What gave
 // it its work is the call's message, else what its check printed, else what it does.
-const RUN = /^<desk-push from="automation ([^"]*)" automation="([^"]*)">\n([\s\S]*?)\n<\/desk-push>/;
+const RUN = /^<(?:rein|desk)-push from="automation ([^"]*)" automation="([^"]*)">\n([\s\S]*?)\n<\/(?:rein|desk)-push>/;
 const CALLED = "\n\nThe call that started it said:\n\n";
 function runCame(content: string, sent: number): Came | null {
   const run = RUN.exec(content);
@@ -480,7 +480,7 @@ const resultText = (content: unknown): string =>
 
 // What the user typed, or nothing for what Claude Code itself put in a user message: a slash command's own lines, a
 // reminder. A slash command reads as itself.
-// A chat's closing words when desk held its turn's end and it had nothing to add to its list (host.ts, LIST_BEHIND): it
+// A chat's closing words when rein held its turn's end and it had nothing to add to its list (host.ts, LIST_BEHIND): it
 // has to say something, as it repeats its reply when told to end with no words, and the user has no use for them.
 const NOTHING_ADDED = "List unchanged.";
 
@@ -542,13 +542,13 @@ export function mateOf(content: string): Mate | null {
   const push = PUSH.exec(content);
   const who = push && MATE.exec(push[1]);
   if (!push || !who) return null;
-  const text = content.slice(push[0].length).replace(/^\n/, "").replace(/\n<\/desk-push>\s*$/, "");
+  const text = content.slice(push[0].length).replace(/^\n/, "").replace(/\n<\/(?:rein|desk)-push>\s*$/, "");
   return { from: who[1] ? "lead" : who[2], kind: who[3] ? "finished" : "message", text };
 }
 
 // A script's message (PUSH), sent at once or while a turn ran: an automation's run as the card of what came in, any
 // other as who sent it. Null for anything else. Until 15 Nov one sent while a turn ran was drawn as the user's message,
-// its <desk-push> tag and all.
+// its <rein-push> tag and all.
 function pushed(key: string, content: string, at: number): Item[] | null {
   const push = PUSH.exec(content);
   if (!push) return null;
@@ -703,7 +703,7 @@ export const IMAGE_TYPES: Record<string, string> = { png: "image/png", jpg: "ima
 const named = new Set<string>();
 
 // Whether one of the chat's replies, or a subagent's words, names this path as written: the chat draws a picture for a
-// local image path in a reply (markdown.ts), and desk serves only a file so named, so that the route browses no disk.
+// local image path in a reply (markdown.ts), and rein serves only a file so named, so that the route browses no disk.
 export async function names(session: string, path: string): Promise<boolean> {
   const known = `${session} ${path}`;
   if (named.has(known)) return true;
@@ -787,7 +787,7 @@ export async function resultOf(session: string, tool: string): Promise<string | 
   return null;
 }
 
-// What the user or desk sent, as an entry of its own: not a tool's result, nor what Claude Code adds itself.
+// What the user or rein sent, as an entry of its own: not a tool's result, nor what Claude Code adds itself.
 function prompt(e: Entry): boolean {
   if (e.type !== "user" || e.isSidechain || e.isMeta || e.isCompactSummary) return false;
   const content = e.message?.content;

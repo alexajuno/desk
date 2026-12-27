@@ -1,10 +1,10 @@
-// Landing approved work (ported from desk/land.py, whose docstring, in git history, tells the whole story).
+// Landing approved work (ported from rein/land.py, whose docstring, in git history, tells the whole story).
 //
 // Approve runs the steps the issue's session gave with its last report (runSteps); a step that fails goes to the session,
-// with its output. Until 15 Nov desk also merged for the sessions it started in a
+// with its output. Until 15 Nov rein also merged for the sessions it started in a
 // worktree of its own (`claude -w`, before 15 Oct), and woke a session that gave no steps to land it: Approve now shows
-// only once the steps came (approvable). A branch is tested on a test desk of its own (testdesks.ts), never in the checkout
-// desk runs from, so nothing here switches a checkout off main.
+// only once the steps came (approvable). A branch is tested on a test copy of its own (testcopies.ts), never in the checkout
+// rein runs from, so nothing here switches a checkout off main.
 import { join, resolve } from "node:path";
 import * as agents from "./agents.ts";
 import { REPO } from "./config.ts";
@@ -25,8 +25,8 @@ function parsed(text: string | null): Record<string, unknown> | null {
   }
 }
 
-// The checkout desk runs from, which a landing in it moves.
-const isDesk = (top: string | null) => top !== null && resolve(top) === REPO;
+// The checkout rein runs from, which a landing in it moves.
+const isRein = (top: string | null) => top !== null && resolve(top) === REPO;
 
 // --- Approve's steps ---------------------------------------------------------------------------------------------
 
@@ -55,11 +55,11 @@ const STEP_TIMEOUT = 300;
 export interface Step { step: string; skipped: boolean; code: number | null; output: string } // code null: not run
 
 // Run the steps one after another in the issue's folder, but those the user unticked (skip, by their place), stopping
-// at the first that fails. Returns what each did, and whether the commit desk runs moved, which restart then acts on:
-// once the caller saved the issue, since desk exits on it.
+// at the first that fails. Returns what each did, and whether the commit rein runs moved, which restart then acts on:
+// once the caller saved the issue, since rein exits on it.
 export async function runSteps(i: Issue, steps: string[], skip: Set<number>): Promise<{ ran: Step[]; ok: boolean; restart: () => string }> {
   const top = await repo(i);
-  const head = top && isDesk(top) ? await git(top, "rev-parse", "HEAD") : null;
+  const head = top && isRein(top) ? await git(top, "rev-parse", "HEAD") : null;
   const ran: Step[] = steps.map((step, n) => ({ step, skipped: skip.has(n), code: null, output: "" }));
   for (const r of ran.filter((r) => !r.skipped)) {
     try {
@@ -71,8 +71,8 @@ export async function runSteps(i: Issue, steps: string[], skip: Set<number>): Pr
     if (r.code) break;
   }
   const moved = top !== null && head !== null && (await git(top, "rev-parse", "HEAD")) !== head;
-  // desk only starts, so the code a landing brought gets its packages and its app built first, and desk restarts on it
-  // only when that passed: otherwise desk keeps running what it ran, and the failure goes to the session as a step's.
+  // rein only starts, so the code a landing brought gets its packages and its app built first, and rein restarts on it
+  // only when that passed: otherwise rein keeps running what it ran, and the failure goes to the session as a step's.
   let built = moved;
   if (moved) {
     const b: Step = { step: "bin/build", skipped: false, code: null, output: "" };
@@ -85,7 +85,7 @@ export async function runSteps(i: Issue, steps: string[], skip: Set<number>): Pr
     ran.push(b);
     built = b.code === 0;
   }
-  return { ran, ok: ran.every((r) => r.skipped || r.code === 0), restart: () => (built ? restartIfDesk(top!) : "") };
+  return { ran, ok: ran.every((r) => r.skipped || r.code === 0), restart: () => (built ? restartIfRein(top!) : "") };
 }
 
 // The steps as a session's message shows them: each with how it went, and the failed one's last lines.
@@ -99,13 +99,13 @@ export function told(ran: Step[]): string {
   }).join("\n");
 }
 
-// Merging desk's own repo changes the code this process runs. Under systemd (Restart=always) exit after the response and
+// Merging rein's own repo changes the code this process runs. Under systemd (Restart=always) exit after the response and
 // come back on it; otherwise say so.
-export function restartIfDesk(top: string): string {
-  if (!isDesk(top)) return "";
+export function restartIfRein(top: string): string {
+  if (!isRein(top)) return "";
   if (process.env.INVOCATION_ID) {
     setTimeout(() => process.kill(process.pid, "SIGTERM"), 1500);
-    return " desk restarts now.";
+    return " rein restarts now.";
   }
-  return " Restart desk on 8790 to run it.";
+  return " Restart rein on 8790 to run it.";
 }

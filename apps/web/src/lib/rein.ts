@@ -1,4 +1,4 @@
-// desk's vocabulary, as the server's issues.ts defines it.
+// rein's vocabulary, as the server's issues.ts defines it.
 export type Status = State | "review";
 export type State = "backlog" | "running" | "waiting" | "landing" | "done" | "dropped";
 export type Priority = "urgent" | "high" | "medium" | "low" | "none";
@@ -21,13 +21,13 @@ export const nameOf = (field: Field, value: string): string =>
   (field === "priority" ? PRIORITY_NAMES : STATE_NAMES)[value as never] ?? value;
 
 // Vietnamese titles match without their marks: "viec" finds "việc".
-export const KEY = "DESK";
-export const ID = new RegExp(`^${KEY}-(\\d+)$`, "i");
-export const MENTION = new RegExp(`\\b${KEY}-\\d+\\b`, "g");
+export const KEY = "REIN";
+export const ID = new RegExp(`^(?:${KEY}|DESK)-(\\d+)$`, "i");
+export const MENTION = new RegExp(`\\b(?:${KEY}|DESK)-\\d+\\b`, "g");
 
 export const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").toLowerCase();
 
-// "Oct 16" for "2026-10-16T19:26:20", read as local time, as desk writes a short date (the server's when.ts, shortDate).
+// "Oct 16" for "2026-10-16T19:26:20", read as local time, as rein writes a short date (the server's when.ts, shortDate).
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export function shortDate(iso: string | null): string {
   if (!iso) return "";
@@ -42,7 +42,7 @@ export interface IssueRow {
   state: State;
   priority: Priority;
   parent: string | null;
-  labels: Record<string, string>; // key: value, as project: desk (the server's labels.ts)
+  labels: Record<string, string>; // key: value, as project: rein (the server's labels.ts)
   folder: string | null;
   link: string | null;
   session: string | null;

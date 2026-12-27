@@ -6,10 +6,10 @@ import { TestRepo } from "./repo.ts";
 import { fakeHost } from "./fakehost.ts";
 
 const r = new TestRepo(), home = r.root;
-Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test", XDG_RUNTIME_DIR: home, PORT: "8997", PATH: join(home, "bin") });
+Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test", XDG_RUNTIME_DIR: home, PORT: "8997", PATH: join(home, "bin") });
 const db = await import("../src/db.ts"), store = await import("../src/issues.ts"), chats = await import("../src/chats.ts");
 const { api } = await import("../src/extensions.ts");
-const desk = api("garden");
+const rein = api("garden");
 let host: Awaited<ReturnType<typeof fakeHost>>;
 
 before(async () => {
@@ -24,7 +24,7 @@ after(async () => {
 });
 
 test("a started chat begins on the message, files its issue under the title and holds its threads from its first save", async () => {
-  const started = await desk.chats.start({ message: "https://acme.atlassian.net/browse/QA-1", title: "QA-1 The export is empty", threads: ["jira:QA-1"] });
+  const started = await rein.chats.start({ message: "https://acme.atlassian.net/browse/QA-1", title: "QA-1 The export is empty", threads: ["jira:QA-1"] });
   assert.equal(host.started.at(-1)!.message, "https://acme.atlassian.net/browse/QA-1");
   const chat = chats.holderOf("jira:QA-1")!;
   assert.equal(chat.session, started.session);
@@ -39,7 +39,7 @@ test("it runs in the folder given and takes the threads from a chat that had the
   const folder = join(home, "projects", "app");
   mkdirSync(folder, { recursive: true });
   const before = chats.holderOf("jira:QA-1")!;
-  const started = await desk.chats.start({ message: "go", title: "Again", folder: "~/projects/app", threads: ["jira:QA-1"] });
+  const started = await rein.chats.start({ message: "go", title: "Again", folder: "~/projects/app", threads: ["jira:QA-1"] });
   assert.equal(host.started.at(-1)!.cwd, folder);
   assert.equal(chats.holderOf("jira:QA-1")!.session, started.session);
   assert.deepEqual(chats.load(before.id).threads ?? [], []);
@@ -48,7 +48,7 @@ test("it runs in the folder given and takes the threads from a chat that had the
 test("a session that will not start leaves no chat behind", async () => {
   const count = chats.all().size;
   host.failing = true;
-  await assert.rejects(desk.chats.start({ message: "go", title: "No", threads: ["jira:QA-3"] }));
+  await assert.rejects(rein.chats.start({ message: "go", title: "No", threads: ["jira:QA-3"] }));
   host.failing = false;
   assert.equal(chats.all().size, count);
   assert.equal(chats.holderOf("jira:QA-3"), null);

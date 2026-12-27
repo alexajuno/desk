@@ -7,7 +7,7 @@ import type { WebSocket } from "ws";
 import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), home = r.root;
-Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test", XDG_RUNTIME_DIR: home });
+Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test", XDG_RUNTIME_DIR: home });
 const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), store = await import("../src/issues.ts"), turns = await import("../src/turns.ts");
 const silence = await import("../src/silence.ts"), activity = await import("../src/activity.ts"), inbox = await import("../src/inbox.ts");
 await db.open();
@@ -56,13 +56,13 @@ test("a reply asks when its last paragraph holds a question", () => {
   assert.equal(silence.asks(null), false);
 });
 
-test("a day of silence closes the issue, as desk, and a fresh one stays", async () => {
+test("a day of silence closes the issue, as rein, and a fresh one stays", async () => {
   const old = await quietIssue("Old", 2), fresh = await quietIssue("Fresh", 0.5);
   assert.deepEqual(await silence.round(never), [old.slug]);
   assert.equal(await stateOf(old.slug), "done");
   assert.equal(await stateOf(fresh.slug), "running");
   const last = (await activity.eventsOf((await store.load(old.slug)).num!)).at(-1)!;
-  assert.deepEqual([last.kind, last.who, last.now], ["state", "desk", "done"]);
+  assert.deepEqual([last.kind, last.who, last.now], ["state", "rein", "done"]);
 });
 
 test("an open pull request or ticket, and an open sub-issue, hold it", async () => {

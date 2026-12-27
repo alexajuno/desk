@@ -6,8 +6,8 @@ import { TestRepo } from "./repo.ts";
 import { edit } from "./settingsfile.ts";
 
 const r = new TestRepo(), home = r.root;
-Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test" });
-delete process.env.DESK_CALENDAR_WRITES;
+Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test" });
+delete process.env.REIN_CALENDAR_WRITES;
 const calendar = await import("../src/calendar.ts"), { HttpError } = await import("../src/httperror.ts");
 
 const app = Fastify();
@@ -93,7 +93,7 @@ beforeEach(() => {
   sent = [];
   queries = [];
   signInFails = null;
-  delete process.env.DESK_CALENDAR_WRITES;
+  delete process.env.REIN_CALENDAR_WRITES;
 });
 
 const call = async (method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: unknown) => {
@@ -183,7 +183,7 @@ test("the forms of start and end are checked", async () => {
   ]) assert.equal((await call("POST", "/api/calendar/events", body)).status, 422, JSON.stringify(body));
 });
 
-test("a test desk answers a dry run and writes nothing", async () => {
+test("a test copy answers a dry run and writes nothing", async () => {
   const dry = await call("POST", "/api/calendar/events", { title: "Dinner", start: "2026-12-20T19:00", end: "2026-12-20T21:00", location: "Home", from: "keeper", remind: [30] });
   assert.equal(dry.status, 200);
   assert.equal(dry.body.dryRun, true);
@@ -194,8 +194,8 @@ test("a test desk answers a dry run and writes nothing", async () => {
   assert.deepEqual(sent, []);
 });
 
-test("a write with DESK_CALENDAR_WRITES goes to the primary calendar as desk's own event", async () => {
-  process.env.DESK_CALENDAR_WRITES = "1";
+test("a write with REIN_CALENDAR_WRITES goes to the primary calendar as rein's own event", async () => {
+  process.env.REIN_CALENDAR_WRITES = "1";
   const made = await call("POST", "/api/calendar/events", { title: "Dinner", start: "2026-12-20T19:00", end: "2026-12-20T21:00", remind: [30, 10], from: "keeper" });
   assert.equal(made.status, 201);
   assert.equal(made.body.title, "Dinner");
@@ -204,7 +204,7 @@ test("a write with DESK_CALENDAR_WRITES goes to the primary calendar as desk's o
   assert.equal(made.body.by, "keeper");
   const post = sent.find((s) => s.method === "POST")!;
   assert.equal(post.path, "/calendars/primary/events");
-  assert.deepEqual(post.body!.extendedProperties, { private: { desk: "1", from: "keeper" } });
+  assert.deepEqual(post.body!.extendedProperties, { private: { rein: "1", from: "keeper" } });
   assert.deepEqual(post.body!.reminders, { useDefault: false, overrides: [{ method: "popup", minutes: 30 }, { method: "popup", minutes: 10 }] });
   assert.equal(post.body!.start.dateTime, "2026-12-20T19:00:00");
   assert.ok(post.body!.start.timeZone);
@@ -215,7 +215,7 @@ test("a write with DESK_CALENDAR_WRITES goes to the primary calendar as desk's o
 });
 
 test("the same title at the same start is a 409 with the event that is there", async () => {
-  process.env.DESK_CALENDAR_WRITES = "1";
+  process.env.REIN_CALENDAR_WRITES = "1";
   const body = { title: "Dinner", start: "2026-12-20T19:00", end: "2026-12-20T21:00" };
   assert.equal((await call("POST", "/api/calendar/events", body)).status, 201);
   const again = await call("POST", "/api/calendar/events", { ...body, title: " dinner " });
@@ -227,7 +227,7 @@ test("the same title at the same start is a 409 with the event that is there", a
 });
 
 test("PATCH with start alone moves the block and keeps its length, end alone keeps the start", async () => {
-  process.env.DESK_CALENDAR_WRITES = "1";
+  process.env.REIN_CALENDAR_WRITES = "1";
   const made = (await call("POST", "/api/calendar/events", { title: "Travel", start: "2026-12-20T10:00", end: "2026-12-20T10:45" })).body;
   const moved = await call("PATCH", `/api/calendar/events/${made.id}`, { start: "2026-12-20T11:30" });
   assert.equal(moved.status, 200);
@@ -261,15 +261,15 @@ test("PATCH and DELETE of the user's own event, or of none, are a 403 and a 404"
   assert.equal(sent.filter((s) => s.method !== "GET").length, 0);
 });
 
-test("a test desk's PATCH and DELETE of desk's own event are dry runs", async () => {
-  store[PRIMARY].push(timed("ours", "Block", at(2026, 12, 19, 14), at(2026, 12, 19, 15), { extendedProperties: { private: { desk: "1" } } }));
+test("a test copy's PATCH and DELETE of rein's own event are dry runs", async () => {
+  store[PRIMARY].push(timed("ours", "Block", at(2026, 12, 19, 14), at(2026, 12, 19, 15), { extendedProperties: { private: { rein: "1" } } }));
   const patch = await call("PATCH", "/api/calendar/events/ours", { start: "2026-12-19T16:00" });
   assert.equal(patch.body.dryRun, true);
   assert.equal(patch.body.event.start, "2026-12-19T16:00");
   assert.equal(patch.body.event.end, "2026-12-19T17:00");
   assert.deepEqual(await call("DELETE", "/api/calendar/events/ours").then((x) => x.body), { dryRun: true, deleted: "ours" });
   assert.equal(store[PRIMARY].length, 1);
-  process.env.DESK_CALENDAR_WRITES = "1";
+  process.env.REIN_CALENDAR_WRITES = "1";
   assert.deepEqual((await call("DELETE", "/api/calendar/events/ours")).body, { deleted: "ours" });
   assert.equal(store[PRIMARY].length, 0);
 });

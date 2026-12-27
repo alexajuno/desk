@@ -1,5 +1,5 @@
 import { agentRows } from "../agents/listing";
-import { fold, KEY, type State } from "../lib/desk";
+import { fold, KEY, type State } from "../lib/rein";
 import { picks } from "../search/picks";
 import { issues, type Issue } from "../store/issues";
 import { mentionOf, pathRef, placeOf, type RefKind } from "./refs";
@@ -54,7 +54,7 @@ const newness = (at: number) => 1 / (1 + Math.max(0, Date.now() / 1000 - at) / (
 function issuePicks(typed: string): Ranked[] {
   const phrase = fold(typed).trim(), words = phrase.split(/\s+/).filter(Boolean);
   if (!words.length || typed.includes("/")) return [];
-  const num = new RegExp(`^(?:${KEY.toLowerCase()}-?)?(\\d+)$`).exec(phrase)?.[1];
+  const num = new RegExp(`^(?:(?:${KEY.toLowerCase()}|desk)-?)?(\\d+)$`).exec(phrase)?.[1];
   const moved = new Map(agentRows().map((r) => [r.slug, r.at])), found: Ranked[] = [];
   for (const i of issues.bySlug.values()) {
     if (!i.num) continue;

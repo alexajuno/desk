@@ -17,7 +17,7 @@ const short = (why: string) => {
 export function connect(socket: WebSocket) {
   const command = settings.value("voice.command");
   if (typeof command !== "string" || !command.trim())
-    return socket.close(UNSET, "Dictation is not set up: set voice.command in desk’s settings.json.");
+    return socket.close(UNSET, "Dictation is not set up: set voice.command in rein’s settings.json.");
   const child = spawn("sh", ["-c", command], { detached: true, stdio: "pipe" });
   let said = "", gone = false, killing: NodeJS.Timeout | undefined;
   child.stdin.on("error", () => {});

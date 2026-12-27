@@ -11,7 +11,7 @@ import { useLive } from "../sessions/live";
 import { issues } from "../store/issues";
 import { GLYPH } from "../ui/icons";
 import { media } from "luic/media.stylex";
-import { deskMedia } from "../ui/media.stylex";
+import { reinMedia } from "../ui/media.stylex";
 import { sx } from "../ui/sx";
 import { color, part, radius, shadow, size, space, type } from "luic/tokens.stylex";
 
@@ -96,7 +96,7 @@ const a = stylex.create({
     right: { default: 8, [media.phone]: 0 },
     bottom: { default: "var(--status-bar-h)", [media.phone]: part["--floor"] },
     width: { default: 400, [media.phone]: "100%" },
-    zIndex: { default: null, [deskMedia.narrow]: 12 },
+    zIndex: { default: null, [reinMedia.narrow]: 12 },
     display: "flex",
     flexDirection: "column",
     boxSizing: "border-box",
@@ -104,7 +104,7 @@ const a = stylex.create({
     borderStyle: { default: "solid", [media.phone]: "none" },
     borderColor: { default: color["--border-2"], [media.phone]: "currentcolor" },
     borderRadius: { default: radius["--radius-panel"], [media.phone]: 0 },
-    boxShadow: { default: shadow["--shadow-panel"], [deskMedia.narrow]: shadow["--shadow-modal"], [media.phone]: "none" },
+    boxShadow: { default: shadow["--shadow-panel"], [reinMedia.narrow]: shadow["--shadow-modal"], [media.phone]: "none" },
     overflow: "hidden",
     containerType: "inline-size",
   },

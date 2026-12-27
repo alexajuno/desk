@@ -1,6 +1,6 @@
 // How long a chat took to open, from the click or key that asked for it to its conversation drawn, and where that time
-// went. An open slower than SLOW is sent to desk, which writes it to its log (the server's app.ts, slow-open): coming
-// back to a chat took about 10 s on the laptop and the phone alike, which no test desk showed ("it happens on returning
+// went. An open slower than SLOW is sent to rein, which writes it to its log (the server's app.ts, slow-open): coming
+// back to a chat took about 10 s on the laptop and the phone alike, which no test copy showed ("it happens on returning
 // a session", the user, 19 Nov).
 import { postJson } from "../api/http";
 import { phone } from "../lib/phone";

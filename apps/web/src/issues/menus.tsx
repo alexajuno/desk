@@ -1,6 +1,6 @@
-// The issue menus (desk.js): status and priority pickers, who a wait is on, an issue's actions, and the parent and
-// folder pickers. Each opens desk's one menu (ui/menu.tsx).
-import { CLOSED, STATES, fold, nameOf, type Field, type State } from "../lib/desk";
+// The issue menus (rein.js): status and priority pickers, who a wait is on, an issue's actions, and the parent and
+// folder pickers. Each opens rein's one menu (ui/menu.tsx).
+import { CLOSED, STATES, fold, nameOf, type Field, type State } from "../lib/rein";
 import { GLYPH, StateIcon, fieldIcon } from "../ui/icons";
 import { issues } from "../store/issues";
 import { openMenu, type MenuItem, type MenuOptions } from "../ui/menu";

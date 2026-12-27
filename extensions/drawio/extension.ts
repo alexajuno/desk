@@ -2,11 +2,11 @@ import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, delimiter, dirname, join } from "node:path";
-import * as desk from "desk";
+import * as rein from "rein";
 
 const UNIT = "drawio-mcp.service";
 const UNIT_FILE = join(homedir(), ".config", "systemd", "user", UNIT);
-const MARK = "# Written by desk's draw.io extension from its settings in desk's settings.json; desk rewrites it as they change.";
+const MARK = "# Written by rein's draw.io extension from its settings in rein's settings.json; rein rewrites it as they change.";
 
 let test = false;
 
@@ -19,7 +19,7 @@ interface Settings {
 const expand = (path: string) => (path.startsWith("~") ? join(homedir(), path.slice(1)) : path);
 
 function settings(): Settings {
-  const c = desk.workspace.getConfiguration("drawio");
+  const c = rein.workspace.getConfiguration("drawio");
   return { port: c.get<number>("port")!, folder: expand(c.get<string>("exportFolder")!), version: c.get<string>("version")! };
 }
 
@@ -35,7 +35,7 @@ function systemctl(...args: string[]): Promise<string> {
 function unit(s: Settings) {
   const path = process.env.PATH ?? "";
   const npx = path.split(delimiter).map((d) => join(d, "npx")).find((f) => existsSync(f));
-  if (!npx) throw new Error("no npx on desk's PATH, which draw.io's server runs with");
+  if (!npx) throw new Error("no npx on rein's PATH, which draw.io's server runs with");
   return `${MARK}
 [Unit]
 Description=draw.io MCP server and editor on 127.0.0.1:${s.port}
@@ -130,15 +130,15 @@ const page = (port: number) => `<!DOCTYPE html>
 const unmarked = (svg: string) => svg.replace(/ge-svg-[\w-]+/g, "");
 const whole = (svg: string) => svg.trimEnd().endsWith("</svg>");
 
-function editor(): desk.CustomTextEditorProvider {
-  const open = new Map<string, Set<desk.WebviewPanel>>();
+function editor(): rein.CustomTextEditorProvider {
+  const open = new Map<string, Set<rein.WebviewPanel>>();
   let saving = Promise.resolve();
   return {
     resolveCustomTextEditor(document, panel) {
-      const show = (p: desk.WebviewPanel) => void p.webview.postMessage({ type: "load", title: basename(document.fileName), text: document.getText() });
+      const show = (p: rein.WebviewPanel) => void p.webview.postMessage({ type: "load", title: basename(document.fileName), text: document.getText() });
       const panels = open.get(document.fileName) ?? new Set();
       open.set(document.fileName, panels.add(panel));
-      const changed = desk.workspace.onDidChangeTextDocument((e) => {
+      const changed = rein.workspace.onDidChangeTextDocument((e) => {
         if (e.document.fileName === document.fileName && whole(e.document.getText())) show(panel);
       });
       panel.onDidDispose(() => {
@@ -154,32 +154,32 @@ function editor(): desk.CustomTextEditorProvider {
         if (m.type !== "save" || !text || !whole(text)) return;
         saving = saving.then(async () => {
           if (unmarked(text) === unmarked(document.getText())) return;
-          await desk.workspace.fs.writeFile(document.uri, Buffer.from(text));
+          await rein.workspace.fs.writeFile(document.uri, Buffer.from(text));
           for (const other of panels) if (other !== panel) show(other);
-        }).catch((error) => console.error("desk: drawio", error));
+        }).catch((error) => console.error("rein: drawio", error));
       });
     },
   };
 }
 
-export async function activate(context: desk.ExtensionContext) {
-  test = context.extensionMode === desk.ExtensionMode.Test;
+export async function activate(context: rein.ExtensionContext) {
+  test = context.extensionMode === rein.ExtensionMode.Test;
   const start = async () => {
     if (test) return;
     try {
       await serve(settings());
     } catch (error) {
-      console.error("desk: drawio", error);
+      console.error("rein: drawio", error);
     }
   };
 
-  const changed = new desk.EventEmitter<void>();
-  context.subscriptions.push(changed, desk.lm.registerMcpServerDefinitionProvider("drawio", {
+  const changed = new rein.EventEmitter<void>();
+  context.subscriptions.push(changed, rein.lm.registerMcpServerDefinitionProvider("drawio", {
     onDidChangeMcpServerDefinitions: changed.event,
-    provideMcpServerDefinitions: () => [new desk.McpHttpServerDefinition("draw.io", desk.Uri.parse(url(settings())))],
+    provideMcpServerDefinitions: () => [new rein.McpHttpServerDefinition("draw.io", rein.Uri.parse(url(settings())))],
   }));
-  context.subscriptions.push(desk.window.registerCustomEditorProvider("drawio.editor", editor()));
-  context.subscriptions.push(desk.workspace.onDidChangeConfiguration(async (e) => {
+  context.subscriptions.push(rein.window.registerCustomEditorProvider("drawio.editor", editor()));
+  context.subscriptions.push(rein.workspace.onDidChangeConfiguration(async (e) => {
     if (!e.affectsConfiguration("drawio")) return;
     changed.fire();
     await start();
@@ -189,5 +189,5 @@ export async function activate(context: desk.ExtensionContext) {
 }
 
 export async function deactivate() {
-  if (!test) await systemctl("disable", "--now", UNIT).catch((error) => console.error("desk: drawio", error));
+  if (!test) await systemctl("disable", "--now", UNIT).catch((error) => console.error("rein: drawio", error));
 }

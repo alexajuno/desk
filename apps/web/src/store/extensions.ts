@@ -1,4 +1,4 @@
-// What the extensions show in the window, as desk's server sends it over the sync (the server's extensions.ts): their
+// What the extensions show in the window, as rein's server sends it over the sync (the server's extensions.ts): their
 // status bar items, which the bar draws (frame/StatusBar.tsx), and the commands the running ones contribute, which the
 // command menu lists (search/actions.tsx). A command runs on the server, step by step: each quick pick it opens comes
 // back as an answer, which the command menu shows, and the pick goes back to run it on.
@@ -77,7 +77,7 @@ export const statuses = (text: string) => text.split(/\s{2,}/).filter(Boolean);
 export async function runCommand(command: string) {
   let res = await postJson(`/api/commands/${encodeURIComponent(command)}`).catch(() => null);
   for (;;) {
-    if (!res?.ok) return void toast(res ? await reason(res) : "desk did not answer");
+    if (!res?.ok) return void toast(res ? await reason(res) : "rein did not answer");
     const step = (await res.json()) as Step;
     for (const text of step.toasts) toast(text);
     if (step.error) toast(step.error);
@@ -87,7 +87,7 @@ export async function runCommand(command: string) {
   }
 }
 
-// VS Code's quick pick as desk's command menu: centred, with a filter, a separator a heading over the items after it,
+// VS Code's quick pick as rein's command menu: centred, with a filter, a separator a heading over the items after it,
 // the picked one ticked. Gives the place of the item picked in the list, or null when it closed with none.
 function quickPick(placeholder: string | null, items: QuickPickItem[]): Promise<number | null> {
   return new Promise((resolve) => {

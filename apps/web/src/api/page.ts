@@ -1,4 +1,4 @@
-// A page's JSON from desk (pages.ts, /api/page/...), fetched again whenever an issue changes (the sync socket's seq),
+// A page's JSON from rein (pages.ts, /api/page/...), fetched again whenever an issue changes (the sync socket's seq),
 // whenever what the page also follows changes (also: an issue's files, say), and when an action registered with
 // onReload asks. The last answer stays on screen while the next one comes, so a
 // change redraws only what differs: no blank frame, no lost scroll or open fold.
@@ -20,7 +20,7 @@ interface Seen { data: unknown; at: number; seq: number }
 const seen = new Map<string, Seen>();
 const KEEP = 40; // pages kept; the oldest goes first
 const FRESH = 2000; // ms a primed answer counts as the page's own first fetch, while no issue changed since
-const WAIT = 3000; // ms a loader waits for a slow desk before the page draws without its data
+const WAIT = 3000; // ms a loader waits for a slow rein before the page draws without its data
 const GONE = 600; // ms the page stays on an address that answered 404 before it takes the copy on screen down
 
 interface KeptPage extends Kept { data: unknown }
@@ -52,7 +52,7 @@ async function fetchPage(url: string): Promise<Response | null> {
   try {
     return await fetch(url, { cache: "no-store" });
   } catch {
-    return null; // desk restarting: the sync socket's snapshot on reconnect asks again
+    return null; // rein restarting: the sync socket's snapshot on reconnect asks again
   }
 }
 

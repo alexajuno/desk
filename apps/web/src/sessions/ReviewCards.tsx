@@ -1,4 +1,4 @@
-// Comments on a diff's lines as the chat shows them (desk issue "Comments stay on their diff lines, as GitHub's
+// Comments on a diff's lines as the chat shows them (rein issue "Comments stay on their diff lines, as GitHub's
 // threads", steps 2 and 3, 16 Nov): your review, or a comment sent at once, or a reply on a thread, as one card, each
 // comment under where it sits; and the session's answers on threads, the same answers its Changes shows under your
 // comments, as one card where it made the calls: "for now, i want it to be in both" (the user, 16 Nov). A click on a
@@ -45,7 +45,7 @@ export function saidOf(text: string): Said | null {
   return items.length ? { head, overall, items } : null;
 }
 
-const ISSUE_HEAD = /^(Comment|Reply) on (DESK-\d+), thread (t-[0-9a-f]{6})$/;
+const ISSUE_HEAD = /^(Comment|Reply) on ((?:REIN|DESK)-\d+), thread (t-[0-9a-f]{6})$/;
 const ISSUE_HOW = "\n\nAnswer it there:";
 const ISSUE_CALL = /\/api\/issues\/[^\s"']+\/comments\/t-[0-9a-f]{6}/;
 
@@ -104,7 +104,7 @@ export function YourComments({ said, session }: { said: Said; session: string })
   );
 }
 
-// The session's answer calls (POST /api/sessions/<id>/comments/<thread>, api.ts), once desk took them.
+// The session's answer calls (POST /api/sessions/<id>/comments/<thread>, api.ts), once rein took them.
 export const answeredBy = (tool: Item, result: Item | undefined, session: string): string[] =>
   result && !refused(result) && tool.command && (tool.command.includes(`/api/sessions/${session}/comments`) || ISSUE_CALL.test(tool.command)) ? [...answersIn(tool.command).keys()] : [];
 

@@ -6,7 +6,7 @@ import { finish, finishWord, startAgent } from "../agents/acts";
 import { rowOf } from "../agents/listing";
 import { type Action, appAt, everywhere } from "../app/define";
 import { go } from "../app/nav";
-import { fold } from "../lib/desk";
+import { fold } from "../lib/rein";
 import { copyId, copyUrl, remove, setField } from "../issues/actions";
 import { fieldMenu, parentPicker } from "../issues/menus";
 import { labelMenu } from "../issues/labels";

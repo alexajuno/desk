@@ -1,15 +1,15 @@
-// What desk needs that a public repo cannot hold, such as the user's sites, logins and the commands that print their
-// tokens: ~/.config/desk/settings.json, edited by hand, under dotted names (jira.*, slack.*, github.login, calendar.*,
-// voice.command, folders.roots, drawio.*). desk reads it as it starts and again each time it changes, which the kernel
-// tells desk (fs.watch), and never writes it. Nothing in it switches a behaviour: "no setting at all", "now that we'll
+// What rein needs that a public repo cannot hold, such as the user's sites, logins and the commands that print their
+// tokens: ~/.config/rein/settings.json, edited by hand, under dotted names (jira.*, slack.*, github.login, calendar.*,
+// voice.command, folders.roots, drawio.*). rein reads it as it starts and again each time it changes, which the kernel
+// tells rein (fs.watch), and never writes it. Nothing in it switches a behaviour: "no setting at all", "now that we'll
 // serve personal use only" (the user, 27 Dec).
 import { readFileSync, watch } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { DATA_DIR, expand, HOME, TEST } from "./config.ts";
 
-// A test desk keeps its own in its copy of the data, which desk fills from the user's for each one (testdesks.ts, copy).
-export const FILE = process.env.DESK_SETTINGS ?? (TEST ? join(DATA_DIR, "settings.json") : join(HOME, ".config", "desk", "settings.json"));
+// A test copy keeps its own in its copy of the data, which rein fills from the user's for each one (testcopies.ts, copy).
+export const FILE = process.env.REIN_SETTINGS ?? (TEST ? join(DATA_DIR, "settings.json") : join(HOME, ".config", "rein", "settings.json"));
 const SETTLE = 200; // ms the file's events must stop for before it is read again, as a save comes as a few of them
 
 let whole: Record<string, unknown> = {}; // the file as it last read, every name in it
@@ -49,7 +49,7 @@ export function read() {
     broken = "";
   } catch (error) {
     const why = (error as Error).message;
-    if (why !== broken) console.error(`desk: ${FILE} does not read, keeping the last values: ${why}`);
+    if (why !== broken) console.error(`rein: ${FILE} does not read, keeping the last values: ${why}`);
     broken = why;
     return;
   }
@@ -58,7 +58,7 @@ export function read() {
   if (names.length) for (const listener of listeners) listener(names);
 }
 
-// Read the file as desk starts, and watch it from then on.
+// Read the file as rein starts, and watch it from then on.
 export async function open() {
   read();
   await mkdir(dirname(FILE), { recursive: true });

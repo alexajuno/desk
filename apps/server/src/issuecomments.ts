@@ -88,7 +88,7 @@ async function numOf(slug: string, q: Db = sql()): Promise<number> {
 
 async function slugFor(num: number, q: Db = sql()): Promise<string> {
   const row = (await q.query<{ slug: string }>("select slug from issues where num = $1", [num])).rows[0];
-  if (!row) throw new HttpError(404, `No issue DESK-${num}.`);
+  if (!row) throw new HttpError(404, `No issue REIN-${num}.`);
   return row.slug;
 }
 
@@ -132,7 +132,7 @@ export async function start(slug: string, body: unknown, route: Route = chatRout
       "insert into issue_threads (id, issue, created, asked) values ($1, $2, $3, $4) returning *", [newId("t"), issue, at, asked ? at : null])).rows[0]);
     const c = asComment((await tx.query<Record<string, unknown>>(
       "insert into issue_comments (id, thread, author, body, at) values ($1, $2, 'you', $3, $4) returning *", [newId("c"), t.id, text, at])).rows[0]);
-    return { thread: t, comment: c, sent: asked ? message("Comment", `DESK-${issue}`, t, [], text) : null };
+    return { thread: t, comment: c, sent: asked ? message("Comment", `REIN-${issue}`, t, [], text) : null };
   });
   return { comment: made.comment, ...(await deliver(slug, made.thread, at, made.sent, route)) };
 }
@@ -147,7 +147,7 @@ export async function reply(id: string, body: unknown, route: Route = chatRoute)
       "insert into issue_comments (id, thread, author, body, at) values ($1, $2, 'you', $3, $4) returning *", [newId("c"), id, text, at])).rows[0]);
     const t = asThread((await tx.query<Record<string, unknown>>(
       "update issue_threads set resolved = null, resolved_by = null, asked = $2 where id = $1 returning *", [id, goes ? was.asked ?? at : was.asked])).rows[0]);
-    return { thread: t, comment: c, slug: await slugFor(t.issue, tx), sent: goes ? message("Reply", `DESK-${t.issue}`, t, earlier, text) : null };
+    return { thread: t, comment: c, slug: await slugFor(t.issue, tx), sent: goes ? message("Reply", `REIN-${t.issue}`, t, earlier, text) : null };
   });
   return { comment: made.comment, ...(await deliver(made.slug, made.thread, at, made.sent, route)) };
 }
@@ -190,7 +190,7 @@ export async function answer(slug: string, id: string, b: Record<string, unknown
   const text = b.body == null && resolving ? null : words(b.body);
   return db.write(async (tx) => {
     const issue = await numOf(slug, tx);
-    if ((await threadIn(tx, id)).issue !== issue) throw new HttpError(404, `No thread ${id} on DESK-${issue}: list them with GET /api/issues/DESK-${issue}/comments.`);
+    if ((await threadIn(tx, id)).issue !== issue) throw new HttpError(404, `No thread ${id} on REIN-${issue}: list them with GET /api/issues/REIN-${issue}/comments.`);
     const at = clock.now();
     if (text) await tx.query("insert into issue_comments (id, thread, author, body, at) values ($1, $2, 'claude', $3, $4)", [newId("c"), id, text, at]);
     if (resolving) await tx.query("update issue_threads set resolved = $2, resolved_by = 'claude' where id = $1", [id, at]);

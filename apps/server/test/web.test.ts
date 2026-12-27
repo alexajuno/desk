@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { takeBuild } from "../src/web.ts";
 
-const app = mkdtempSync(join(tmpdir(), "desk-web-"));
+const app = mkdtempSync(join(tmpdir(), "rein-web-"));
 after(() => rmSync(app, { recursive: true, force: true }));
 
 function build(folder: string, text: string) {

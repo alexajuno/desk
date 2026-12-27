@@ -4,7 +4,7 @@ import { after, test } from "node:test";
 import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), home = r.root;
-Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test", XDG_RUNTIME_DIR: home });
+Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test", XDG_RUNTIME_DIR: home });
 const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), store = await import("../src/issues.ts");
 const inbox = await import("../src/inbox.ts"), links = await import("../src/issuelinks.ts"), pages = await import("../src/pages.ts");
 const agents = await import("../src/agents.ts"), { idOf, Refused } = await import("../src/threads.ts"), silence = await import("../src/silence.ts");

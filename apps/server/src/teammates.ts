@@ -27,7 +27,7 @@ export const finishedNote = (name: string, text: string | null) =>
 
 export async function send(session: string, to: string, message: string): Promise<void> {
   const me = chats.agentChatOf(session);
-  if (!me || me.deleted) throw new NoMate("desk runs no such session.");
+  if (!me || me.deleted) throw new NoMate("rein runs no such session.");
   const lead = me.lead ? chats.all().get(me.lead) : me;
   const mates = lead ? chats.teammatesOf(lead.id) : [];
   const target = to === "lead" ? (me.lead ? lead?.session : undefined) : mates.find((c) => c.teammate === to && c.id !== me.id)?.session;
@@ -116,6 +116,6 @@ async function finished(session: string) {
 
 export function start() {
   turns.onChange((_sessions, ended) => {
-    for (const session of ended) void finished(session).catch((error) => console.error(`desk: telling the lead of ${session}: ${error.message}`));
+    for (const session of ended) void finished(session).catch((error) => console.error(`rein: telling the lead of ${session}: ${error.message}`));
   });
 }

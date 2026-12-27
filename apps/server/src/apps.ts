@@ -37,9 +37,9 @@ export function drop(owner: string) {
   for (const [id, app] of apps) if (app.owner === owner) apps.delete(id);
 }
 
-const desk = (): Listed => ({ name: "desk", href: "/", mark: marked("/favicon.svg", web.FAVICON) });
+const rein = (): Listed => ({ name: "rein", href: "/", mark: marked("/favicon.svg", web.FAVICON) });
 
-export const list = (): Listed[] => [desk(), ...[...apps].map(([id, app]) => ({ name: app.title, href: `/${id}/`, mark: marked(`/${id}/icon.svg`, resolve(app.files, "icon.svg")) }))];
+export const list = (): Listed[] => [rein(), ...[...apps].map(([id, app]) => ({ name: app.title, href: `/${id}/`, mark: marked(`/${id}/icon.svg`, resolve(app.files, "icon.svg")) }))];
 
 const passed = (headers: IncomingHttpHeaders) => Object.fromEntries(Object.entries(headers).filter(([name, value]) => value !== undefined && !HOPS.includes(name)));
 

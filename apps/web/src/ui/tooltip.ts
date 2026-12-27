@@ -1,5 +1,5 @@
 import { installTooltips as install } from "luic";
-import { ID } from "../lib/desk";
+import { ID } from "../lib/rein";
 import { issues } from "../store/issues";
 
 export { showTip, tipSample, tipShownFor } from "luic";

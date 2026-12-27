@@ -25,7 +25,7 @@ const gh = (...args: string[]) => ghIn(undefined, ...args);
 
 const idFor = (owner: string, repo: string, number: number | string) => `github:${owner.toLowerCase()}:${repo.toLowerCase()}:${number}`;
 
-// desk's id for a pull request given by its link, as owner/repo#N, or by the id itself; null for anything else.
+// rein's id for a pull request given by its link, as owner/repo#N, or by the id itself; null for anything else.
 export function idOf(text: string): string | null {
   const m = LINK.exec(text) ?? REF.exec(text) ?? ID.exec(text);
   return m ? idFor(m[1], m[2], m[3]) : null;

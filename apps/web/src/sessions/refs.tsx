@@ -1,7 +1,7 @@
 import { observer } from "mobx-react-lite";
 import { cloneElement } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { KEY } from "../lib/desk";
+import { ID, KEY } from "../lib/rein";
 import { issues } from "../store/issues";
 import { GLYPH, StateIcon } from "../ui/icons";
 import { sx } from "../ui/sx";
@@ -10,7 +10,7 @@ import { color, radius } from "luic/tokens.stylex";
 export type RefKind = "issue" | "folder" | "file" | "agent";
 export interface Ref { kind: RefKind; text: string; name: string; under: string }
 
-const REF = new RegExp(`(?<!\\S)@(?:"[~/][^"\\n]*"|[~/][^\\s"]*|agent-[\\w:.-]*\\w)(?=\\s|$)|\\b${KEY}-\\d+\\b`, "g");
+const REF = new RegExp(`(?<!\\S)@(?:"[~/][^"\\n]*"|[~/][^\\s"]*|agent-[\\w:.-]*\\w)(?=\\s|$)|\\b(?:${KEY}|DESK)-\\d+\\b`, "g");
 
 const LONG = 36;
 
@@ -23,7 +23,7 @@ export function placeOf(path: string): { name: string; under: string } {
 }
 
 export function refOf(text: string): Ref | null {
-  if (text.startsWith(`${KEY}-`)) return issues.slugOfId(text) ? { kind: "issue", text, name: text, under: "" } : null;
+  if (ID.test(text)) return issues.slugOfId(text) ? { kind: "issue", text, name: text, under: "" } : null;
   if (!/^@"?[~/]/.test(text)) return { kind: "agent", text, name: text.replace(/^@(?:agent-)?/, ""), under: "" };
   const path = text.slice(1).replace(/^"|"$/g, "");
   return { kind: path.endsWith("/") ? "folder" : "file", text, ...placeOf(path) };

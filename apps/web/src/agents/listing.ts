@@ -1,5 +1,5 @@
 import { computed } from "mobx";
-import type { State, Status } from "../lib/desk";
+import type { State, Status } from "../lib/rein";
 import { catalog } from "../search/chats";
 import { frame } from "../store/frame";
 import { issues, type Chat, type InboxRow, type Issue } from "../store/issues";

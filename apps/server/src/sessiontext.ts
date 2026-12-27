@@ -47,7 +47,7 @@ async function reindex(q: Db, sessions: string[]) {
   }
 }
 
-// The index, made once from what session_text holds, as when desk moved to SQLite on 8 Nov.
+// The index, made once from what session_text holds, as when rein moved to SQLite on 8 Nov.
 async function built() {
   if ((await sql().query("select 1 from session_find limit 1")).rows.length) return;
   await db.quietly(async (tx) => {

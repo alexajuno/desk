@@ -41,7 +41,7 @@ const BareLink = Link.extend({
 });
 
 export const extensions: AnyExtension[] = [
-  StarterKit.configure({ code: false, link: false, underline: false }), // underline has no Markdown but ++x++, which desk does not draw
+  StarterKit.configure({ code: false, link: false, underline: false }), // underline has no Markdown but ++x++, which rein does not draw
   Code,
   BareLink.configure({ openOnClick: false, autolink: true, HTMLAttributes: { target: null, rel: null } }),
   Image,

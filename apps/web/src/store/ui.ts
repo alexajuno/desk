@@ -2,7 +2,7 @@
 // (a checkbox or Shift-click), an open editor, the shortcuts panel, the new issue panel, and
 // changes shown before the server has them.
 import { action, makeObservable, observable, observableRef } from "mobx";
-import type { Field } from "../lib/desk";
+import type { Field } from "../lib/rein";
 
 export interface CreatorPreset {
   state?: string;
@@ -72,7 +72,7 @@ class UI {
     this.creator = null;
   }
 
-  // A change shows at once, then is saved, then the page draws what the server holds (desk.js paint).
+  // A change shows at once, then is saved, then the page draws what the server holds (rein.js paint).
   paint(slug: string, field: Painted, value: string) {
     this.overrides.set(slug, { ...this.overrides.get(slug), [field]: value });
   }

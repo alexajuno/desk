@@ -5,7 +5,7 @@ import { escape } from "./fuzzy";
 // case and accents folded, as the server's search does (sessiontext.ts); what a title does not hold, a typo, a stem or
 // what was typed in the chat, the server finds after (SearchBox.tsx).
 import { computed, makeObservable, observableRef, runInAction } from "mobx";
-import { KEY, type IssueRow } from "../lib/desk";
+import { KEY, type IssueRow } from "../lib/rein";
 import { ago } from "../lib/when";
 import { issues } from "../store/issues";
 

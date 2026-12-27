@@ -8,7 +8,7 @@ import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), home = r.root, projects = join(home, ".claude", "projects");
 fs.mkdirSync(join(projects, "chat"), { recursive: true });
-Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test", XDG_RUNTIME_DIR: home, PORT: "8790" });
+Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test", XDG_RUNTIME_DIR: home, PORT: "8790" });
 const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), turns = await import("../src/turns.ts");
 const transcript = await import("../src/transcript.ts");
 await db.open();
@@ -18,7 +18,7 @@ const host = createServer((req, res) => {
   res.setHeader("content-type", "application/json");
   res.end(JSON.stringify(req.url === "/version" ? { version: "0123456789ab" } : []));
 });
-await new Promise<void>((done) => host.listen(join(home, "desk-host-8790-0123456789ab.sock"), done));
+await new Promise<void>((done) => host.listen(join(home, "rein-host-8790-0123456789ab.sock"), done));
 
 after(async () => {
   host.close();
@@ -51,7 +51,7 @@ test("a transcript written since the last listing is found at once", () => {
   assert.equal(transcript.pathOf("late"), join(projects, "chat", "late.jsonl"));
 });
 
-test("until a host says hello, desk answers from what the hosts said before it restarted", async () => {
+test("until a host says hello, rein answers from what the hosts said before it restarted", async () => {
   mock.timers.enable({ apis: ["setInterval"] });
   try {
     await db.write((tx) => tx.query("insert into sessions (id, open, working, asks, prompted, replied, ended, updated) values ('s1', true, true, 0, 100, 90, 90, 100)"));

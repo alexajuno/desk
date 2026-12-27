@@ -33,7 +33,7 @@ export function AgentPage() {
 
 const Agent = observer(function Agent({ name }: { name: string }) {
   const { data } = usePage<AgentData>(`/api/page/agent/${name}`);
-  useEffect(() => { document.title = `${name} · desk`; }, [name]);
+  useEffect(() => { document.title = `${name} · rein`; }, [name]);
   return (
     <>
       <Bar crumb={<BarTitle xstyle={s.crumb}>{cloneElement(GLYPH.chat, sx("glyph", s.glyph))}{name}</BarTitle>} />

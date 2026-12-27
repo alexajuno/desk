@@ -1,4 +1,4 @@
-// The threads on diff lines in Changes, as GitHub's review threads (the server's comments.ts; desk issue
+// The threads on diff lines in Changes, as GitHub's review threads (the server's comments.ts; rein issue
 // "Comments stay on their diff lines, as GitHub's threads", whose four mockups, 16 Nov, these follow): a comment waits on
 // its lines, Pending, until Submit review sends all of them to the session as one message; the session's answers come
 // under them; a resolved thread folds into one line, and opens again with a click.
@@ -26,7 +26,7 @@ export async function toSession(session: string, message: string | null | undefi
   return live(session, own).send(message, []);
 }
 
-// Ask desk, and say why when it refuses.
+// Ask rein, and say why when it refuses.
 export async function ask<T>(url: string, body: unknown, method = "POST"): Promise<T | null> {
   const res = method === "POST" ? await postJson(url, body)
     : await fetch(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });

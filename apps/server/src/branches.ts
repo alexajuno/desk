@@ -202,7 +202,7 @@ export async function commitsOf(cwd: string, shas: string[]): Promise<Commit[]> 
 type Entry = { mode: string; blob: string };
 
 async function withIndex<T>(fn: (env: NodeJS.ProcessEnv) => Promise<T>): Promise<T> {
-  const dir = mkdtempSync(join(tmpdir(), "desk-index-"));
+  const dir = mkdtempSync(join(tmpdir(), "rein-index-"));
   try {
     return await fn({ ...process.env, GIT_INDEX_FILE: join(dir, "index") });
   } finally {

@@ -7,7 +7,7 @@ import type { WebSocket } from "ws";
 import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), home = r.root;
-Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test", XDG_RUNTIME_DIR: home });
+Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test", XDG_RUNTIME_DIR: home });
 const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), turns = await import("../src/turns.ts");
 const lasting = await import("../src/lasting.ts"), idle = await import("../src/idle.ts"), { OVER } = await import("../src/agents.ts");
 await db.open();
@@ -49,7 +49,7 @@ test("a chat a program keeps comes back, and compacts from a shorter context", (
   assert.equal(idle.comesBack({ agent: "accountant" }, null), false);
 });
 
-test("desk shows a chat at rest while it compacts, and hears when that is over", async () => {
+test("rein shows a chat at rest while it compacts, and hears when that is over", async () => {
   const ws = Object.assign(new EventEmitter(), { OPEN: 1, readyState: 1 }), id = crypto.randomUUID(), ended = Date.now() - 55 * 60_000;
   const heard: { ended: string[]; compacted: string[] }[] = [];
   turns.onChange((_sessions, ended, compacted) => heard.push({ ended, compacted }));

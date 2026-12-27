@@ -1,22 +1,22 @@
-// desk's database: SQLite, built into Node (node:sqlite), in one file beside the data it holds, DB_FILE. Until 8 Nov it
+// rein's database: SQLite, built into Node (node:sqlite), in one file beside the data it holds, DB_FILE. Until 8 Nov it
 // was Postgres, run in this process by PGlite (Postgres compiled to WebAssembly), which kept 128 MB of its own and took
-// 210–390 MB more as it opened; SQLite, on the same reads, about 270 MB less (desk issue "Cut the desk server’s memory:
+// 210–390 MB more as it opened; SQLite, on the same reads, about 270 MB less (rein issue "Cut the desk server’s memory:
 // PGlite alone takes about 470 MB", the user, 8 Nov: "proced").
 //
 // The code queries as it did on Postgres: query(text, params) with $1, $2, a list given for = any($1), true and false,
 // and rows back with their lists and true or false. Here each is put as SQLite has it: $1 as ?1, = any($1) as in a JSON
 // list's values, a list or an object as JSON text, true as 1; and a row's column declared json or boolean, back again.
 //
-// The center of desk's data ("what to be the center of data. which should be api and db", the user, 19 Oct): every
+// The center of rein's data ("what to be the center of data. which should be api and db", the user, 19 Oct): every
 // write to a table the app holds goes through write() here, one at a time and in one transaction, and a trigger notes
-// each row it changes in changed, in that same transaction, whoever writes: the API or desk itself. The write takes
+// each row it changes in changed, in that same transaction, whoever writes: the API or rein itself. The write takes
 // those rows as they stand before it commits, and sync.ts sends them to every open app once it has. Reads go through
 // sql().
 //
-// The tables are the record of desk's state ("you should find whatever represent state, should be in db", the user, 19
-// Oct): issues, the Inbox, the trash, pins, each session's model and the test desks. An issue lives in its row
+// The tables are the record of rein's state ("you should find whatever represent state, should be in db", the user, 19
+// Oct): issues, the Inbox, the trash, pins, each session's model and the test copies. An issue lives in its row
 // alone: no file holds a copy of it ("issue.md and team.md and whatever markdown files. to db", the user, 8 Nov). Teams,
-// projects, their milestones and updates left desk for an issue's labels on 17 Nov (labels.ts): their tables, and an issue's
+// projects, their milestones and updates left rein for an issue's labels on 17 Nov (labels.ts): their tables, and an issue's
 // team, project and milestone, stay as they were then, read by nothing.
 import { randomUUID } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
@@ -59,7 +59,7 @@ create table if not exists issues (
   team text,
   project text, -- Linear's, from 20 Oct to 17 Nov, as its team is what its project was before
   milestone text,
-  labels json, -- {key: value}, as {"project": "desk"} (labels.ts)
+  labels json, -- {key: value}, as {"project": "rein"} (labels.ts)
   links json,
   folder text,
   link text,
@@ -88,7 +88,7 @@ create table if not exists steps ( -- an issue's steps, one row each, as its ses
   body text -- what its session drew on it, its diagram and words, as Markdown
 );
 create index if not exists steps_issue on steps (issue);
-create table if not exists teams ( -- desk's projects until 20 Oct, then Linear's teams until 17 Nov
+create table if not exists teams ( -- rein's projects until 20 Oct, then Linear's teams until 17 Nov
   slug text primary key,
   title text not null,
   state text not null default 'active',
@@ -127,7 +127,7 @@ create table if not exists activity ( -- each project's updates, its draft, and 
   progress integer,
   at text not null
 );
-create table if not exists chats ( -- desk's chats (chats.ts): each a session, and the issue it works, if any
+create table if not exists chats ( -- rein's chats (chats.ts): each a session, and the issue it works, if any
   id text primary key,
   kind text,
   title text not null,
@@ -147,12 +147,12 @@ create table if not exists chats ( -- desk's chats (chats.ts): each a session, a
   seen double precision,
   deleted text, -- when the user deleted it: out of sight, its row and transcript kept
   noted double precision, -- when its agent said its last turn needs nothing of the user (chats.ts, noted)
-  labels json -- labels the user or its agent put on it, from when desk's sessions ran in a line that read them; read by nothing since
+  labels json -- labels the user or its agent put on it, from when rein's sessions ran in a line that read them; read by nothing since
 );
 -- The events table, an event log nothing writes or reads now: a copy of it that exists is left as it is.
-drop table if exists event_cursors; -- each topic's last event its owner was woken with, which left with desk's gate on 12 Nov
-drop table if exists tabs; -- the tabs desk's Chrome held for each session, which left desk on 8 Nov
-drop table if exists automations; -- what desk's automations last did, which left desk on 11 Nov for systemd's timers
+drop table if exists event_cursors; -- each topic's last event its owner was woken with, which left with rein's gate on 12 Nov
+drop table if exists tabs; -- the tabs rein's Chrome held for each session, which left rein on 8 Nov
+drop table if exists automations; -- what rein's automations last did, which left rein on 11 Nov for systemd's timers
 create table if not exists pins ( -- the sessions pinned to the sidebar's Pinned (pins.ts)
   session text primary key,
   seq integer not null -- the order they were pinned in
@@ -162,38 +162,39 @@ create table if not exists session_models ( -- the model and effort picked for a
   model text,
   effort text
 );
-create table if not exists session_folders ( -- the folder a chat of desk's own harness moved to, until the host ran its chats too; its chat's row holds it since (open), and nothing reads it
+create table if not exists session_folders ( -- the folder a chat of rein's own harness moved to, until the host ran its chats too; its chat's row holds it since (open), and nothing reads it
   session text primary key,
   folder text not null
 );
 drop table if exists tests;
-create table if not exists test_desks (
+drop table if exists test_desks;
+create table if not exists test_copies (
   session text primary key,
-  desk integer not null,
+  rein integer not null,
   folder text not null,
   code text not null,
   port integer,
   asked double precision not null,
   told double precision
 );
-drop table if exists checks; -- desk's own line of checks, which left on 11 Nov
-drop table if exists pool_checks; -- the checks desk asked of a runner outside it, which left on 27 Dec
+drop table if exists checks; -- rein's own line of checks, which left on 11 Nov
+drop table if exists pool_checks; -- the checks rein asked of a runner outside it, which left on 27 Dec
 create table if not exists follows ( -- the links chats follow (follows.ts), each held by one chat
   link text primary key,
   kind text not null,
   session text not null,
-  made double precision not null, -- in ms: a test desk acts only on those made since it started
+  made double precision not null, -- in ms: a test copy acts only on those made since it started
   about json not null,
   items json not null -- news not yet told to the chat
 );
 create table if not exists follow_seen (mark text primary key, at double precision not null);
 create table if not exists follow_events (id text primary key, event json not null, queued double precision not null); -- news still being read
-create table if not exists sessions ( -- what each session does, as the session host tells desk (turns.ts)
+create table if not exists sessions ( -- what each session does, as the session host tells rein (turns.ts)
   id text primary key,
   open boolean not null default false, -- the host holds its process
   working boolean not null default false, -- a turn runs
   asks integer not null default 0, -- the questions waiting on the user: a tool to allow, AskUserQuestion's
-  prompted double precision, -- when the user last wrote to it, or desk for them, in seconds
+  prompted double precision, -- when the user last wrote to it, or rein for them, in seconds
   replied double precision, -- when its last turn ended with its reply
   ended double precision, -- when its last turn ended, however: its reply, Stop, an error, or its process going
   cost double precision, -- the dollars it has spent so far, as Claude Code counts them on each turn's result
@@ -202,7 +203,7 @@ create table if not exists sessions ( -- what each session does, as the session 
   context_max double precision, -- out of how many
   context_parts json,
   context_at double precision, -- when it counted, in seconds
-  updated double precision not null -- when desk last wrote it
+  updated double precision not null -- when rein last wrote it
 );
 create table if not exists session_text ( -- what a search finds a session by: what the menu shows of it, and every prompt
   id integer primary key, -- its row in session_find
@@ -228,7 +229,7 @@ create table if not exists search_log ( -- each time the search's box opened: wh
   keys integer not null default 0, -- changes to what was typed
   server_ms integer -- how long the server took on the last search it answered
 );
-create table if not exists chat_picks ( -- what Haiku picked as each chat started, until desk stopped asking it; read by nothing since
+create table if not exists chat_picks ( -- what Haiku picked as each chat started, until rein stopped asking it; read by nothing since
   session text primary key,
   at double precision not null, -- in seconds
   rule text, -- A to D, null when it failed or timed out and the chat started on Preferences
@@ -310,7 +311,7 @@ create table if not exists inbox ( -- the Inbox's rows (inbox.ts): what each ses
   gone double precision, -- when you deleted it
   marked double precision -- when you marked it unread
 );
-create table if not exists meta (name text primary key, value text not null); -- what desk notes of itself, by name
+create table if not exists meta (name text primary key, value text not null); -- what rein notes of itself, by name
 create table if not exists push_subscriptions (endpoint text primary key, keys json, made real, agent text);
 create table if not exists changes (
   id text primary key,
@@ -373,7 +374,7 @@ const FILLED: Record<string, string> = {
 };
 // Columns renamed, each once: an issue's tags became its labels on 17 Nov (labels.ts), the values kept.
 const RENAMED: [table: string, from: string, to: string][] = [["issues", "tags", "labels"]];
-const DROPPED: [table: string, column: string][] = [["issues", "due"], ["chats", "unsubscribed"], ["inbox", "source"], ["inbox", "who"], ["test_desks", "lease"]];
+const DROPPED: [table: string, column: string][] = [["issues", "due"], ["chats", "unsubscribed"], ["inbox", "source"], ["inbox", "who"]];
 const REMADE: [table: string, has: string][] = [["reviewed", "change"], ["diff_threads", "change"]];
 const has = (d: DatabaseSync, table: string, column?: string) =>
   d.prepare(`select 1 from pragma_table_info('${table}')${column ? " where name = ?" : ""}`).get(...(column ? [column] : []));
@@ -411,7 +412,7 @@ function dropWakes(d: DatabaseSync) {
 export async function open(): Promise<Db> {
   if (db) return outside;
   mkdirSync(dirname(DB_FILE), { recursive: true });
-  if (process.env.DESK_DB_FROM && !existsSync(DB_FILE)) copyFileSync(process.env.DESK_DB_FROM, DB_FILE);
+  if (process.env.REIN_DB_FROM && !existsSync(DB_FILE)) copyFileSync(process.env.REIN_DB_FROM, DB_FILE);
   const opened = new DatabaseSync(DB_FILE);
   // A write waits on the disk only at checkpoints, and a read never waits on a write; like matches case, as Postgres's.
   opened.exec("pragma journal_mode = wal; pragma synchronous = normal; pragma busy_timeout = 5000; pragma case_sensitive_like = true;");
@@ -426,7 +427,7 @@ export async function open(): Promise<Db> {
   opened.exec("update issues set state = 'backlog' where state = 'triage'"); // and Triage on 16 Nov
   opened.exec(`update chats set cwd = (select folder from session_folders f where f.session = chats.session)
     where cwd is null and session in (select session from session_folders)`); // where its chat runs (chats.ts, runsIn)
-  // Mail left desk on 2 Dec: its login and threads go with it.
+  // Mail left rein on 2 Dec: its login and threads go with it.
   opened.exec(`delete from meta where name = 'login ended mail';
     delete from inbox where id like 'mail:%' or id = 'login:mail';
     update chats set threads = (select json_group_array(value) from json_each(chats.threads) where value not like 'mail:%')
@@ -452,7 +453,7 @@ function bind(v: unknown): null | number | bigint | string | NodeJS.ArrayBufferV
   return JSON.stringify(v);
 }
 
-// A statement as desk wrote it for Postgres, put as SQLite reads it, prepared once: $1 as ?1, and = any($1), which
+// A statement as rein wrote it for Postgres, put as SQLite reads it, prepared once: $1 as ?1, and = any($1), which
 // Postgres reads with a list, as in that list's values, which come as JSON text.
 interface Prepared { statement: StatementSync; reads: boolean; kinds: [string, "json" | "boolean"][] }
 const prepared = new Map<string, Prepared>();
@@ -519,7 +520,7 @@ export function sql(): Db {
   return outside;
 }
 
-// A whole copy of the database, consistent as of now, for a test desk (testdesks.ts, copy).
+// A whole copy of the database, consistent as of now, for a test copy (testcopies.ts, copy).
 export async function copyTo(path: string) {
   await waited();
   rmSync(path, { force: true });
@@ -602,7 +603,7 @@ const changes = (d: DatabaseSync) => Number((d.prepare("select total_changes() a
 // sync.ts hears here of each write's changes, with the change told before them.
 export const onWrite = (fn: typeof tell) => { tell = fn; };
 
-// And here of each write that changed a row, of a table the app holds or not, such as the test desks' or a session's: what
+// And here of each write that changed a row, of a table the app holds or not, such as the test copies' or a session's: what
 // the frame and the open chats show may have moved.
 export const onCommit = (fn: () => void) => { wrote = fn; };
 

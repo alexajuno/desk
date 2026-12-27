@@ -1,13 +1,13 @@
-// desk's side of the session hosts (host.ts): starting one of the code checked out now when a session needs it, and at
-// once beside one of older code, which drains; and asking each its things over its unix socket. Each desk port keeps
-// its own, so a test desk's never meet the user's.
+// rein's side of the session hosts (host.ts): starting one of the code checked out now when a session needs it, and at
+// once beside one of older code, which drains; and asking each its things over its unix socket. Each rein port keeps
+// its own, so a test copy's never meet the user's.
 //
-// Each host listens on a socket named by its version, desk-host-<port>-<version>.sock, so that one of new code starts
+// Each host listens on a socket named by its version, rein-host-<port>-<version>.sock, so that one of new code starts
 // beside one still running a turn. A new session starts on the host of the code checked out now; anything for a session
 // goes to the host that holds it, and one idle on a host of older code moves to the newest on its next message (send).
-// A host of older code takes no new session, closes each of its own once idle for IDLE_CLOSE (host.ts), and desk asks it
+// A host of older code takes no new session, closes each of its own once idle for IDLE_CLOSE (host.ts), and rein asks it
 // to quit once it lists none (keepCurrent). Until 2 Nov one host ran on
-// desk-host-<port>.sock, swapped only once every session had been quiet for 10 minutes, and on 2 Nov that took 46 ("i
+// rein-host-<port>.sock, swapped only once every session had been quiet for 10 minutes, and on 2 Nov that took 46 ("i
 // can't create new session for 10min. which is kinda suck", the user).
 import { createHash } from "node:crypto";
 import { mkdirSync, openSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -24,21 +24,21 @@ import { isAgy, pathOf } from "./transcript.ts";
 type Provider = "claude" | "agy";
 
 const RUN = process.env.XDG_RUNTIME_DIR || "/tmp";
-const NAMED = new RegExp(`^desk-host-${PORT}-([0-9a-f]{12})\\.sock$`);
-const AGY_NAMED = new RegExp(`^desk-agyhost-${PORT}-([0-9a-f]{12})\\.sock$`);
+const NAMED = new RegExp(`^rein-host-${PORT}-([0-9a-f]{12})\\.sock$`);
+const AGY_NAMED = new RegExp(`^rein-agyhost-${PORT}-([0-9a-f]{12})\\.sock$`);
 const socketOf = (version: string, provider: Provider = "claude") =>
-  join(RUN, `desk-${provider === "agy" ? "agyhost" : "host"}-${PORT}-${version}.sock`);
+  join(RUN, `rein-${provider === "agy" ? "agyhost" : "host"}-${PORT}-${version}.sock`);
 const providerOfSocket = (socket: string): Provider => (AGY_NAMED.test(basename(socket)) ? "agy" : "claude");
 const HOST = join(REPO, "apps", "server", "src", "host.ts");
 const AGY_HOST = join(REPO, "apps", "server", "src", "agyhost.ts");
-// The files a host runs, whose content is its version: the same list as host.ts's VERSION, or desk takes every host for
+// The files a host runs, whose content is its version: the same list as host.ts's VERSION, or rein takes every host for
 // an older one and starts another beside it, on the same socket, each time one says hello.
 const CODE = ["host", "streamed"].map((f) => join(dirname(HOST), `${f}.ts`));
 const AGY_CODE = ["agyhost", "agy"].map((f) => join(dirname(AGY_HOST), `${f}.ts`));
-const LOG = join(HOME, ".cache", "desk", `host-${PORT}.log`);
-const AGY_LOG = join(HOME, ".cache", "desk", `agyhost-${PORT}.log`);
-const UNIT = `desk-host-${PORT}`;
-const AGY_UNIT = `desk-agyhost-${PORT}`;
+const LOG = join(HOME, ".cache", "rein", `host-${PORT}.log`);
+const AGY_LOG = join(HOME, ".cache", "rein", `agyhost-${PORT}.log`);
+const UNIT = `rein-host-${PORT}`;
+const AGY_UNIT = `rein-agyhost-${PORT}`;
 
 export interface HostRow {
   id: string;
@@ -118,7 +118,7 @@ function call<T>(socket: string, method: string, path: string, body?: unknown, t
 
 const versionAt = async (socket: string) => (await call<{ version: string }>(socket, "GET", "/version", undefined, 2000)).version;
 
-// The sockets a host of this desk may listen on: one per version that ran.
+// The sockets a host of this rein may listen on: one per version that ran.
 function sockets(): string[] {
   let names: string[] = [];
   try {
@@ -151,8 +151,8 @@ async function look(): Promise<Host[]> {
 }
 
 // Start a host of the code checked out now, on the socket of its version, in a systemd scope of its own, so that
-// desk.service's restart, which stops everything in its cgroup, leaves it and its sessions running (on 15 Oct one
-// restart of desk killed every session it had started); its output goes to LOG.
+// rein.service's restart, which stops everything in its cgroup, leaves it and its sessions running (on 15 Oct one
+// restart of rein killed every session it had started); its output goes to LOG.
 async function launch(version: string, provider: Provider): Promise<Host> {
   const socket = socketOf(version, provider);
   const log = provider === "agy" ? AGY_LOG : LOG;
@@ -162,8 +162,8 @@ async function launch(version: string, provider: Provider): Promise<Host> {
   const out = openSync(log, "a");
   const node = process.execPath;
   const args = provider === "agy"
-    ? ["--socket", socket, "--data", DATA_DIR, "--desk", `http://127.0.0.1:${PORT}`]
-    : ["--socket", socket, "--desk", `http://127.0.0.1:${PORT}`]; // the host tells desk what each session does (turns.ts)
+    ? ["--socket", socket, "--data", DATA_DIR, "--rein", `http://127.0.0.1:${PORT}`]
+    : ["--socket", socket, "--rein", `http://127.0.0.1:${PORT}`]; // the host tells rein what each session does (turns.ts)
   const argv = which("systemd-run")
     ? ["systemd-run", "--user", "--scope", "--slice=agents.slice", `--unit=${unit}-${Date.now()}`, "--collect", "--quiet", "--", node, entry, ...args]
     : [node, entry, ...args];
@@ -179,7 +179,7 @@ async function launch(version: string, provider: Provider): Promise<Host> {
   throw new Error(`The ${provider === "agy" ? "agy " : ""}session host did not start; see ${log}`);
 }
 
-// A start under way, one at a time: a session's and desk's tick could otherwise start two hosts on the same socket, and
+// A start under way, one at a time: a session's and rein's tick could otherwise start two hosts on the same socket, and
 // the second would leave the first running with no way in.
 const launching: Record<Provider, Promise<Host> | null> = { claude: null, agy: null };
 
@@ -203,7 +203,7 @@ export async function standing(): Promise<"none" | "current" | "older"> {
   return !hosts.length ? "none" : hosts.some((h) => h.version === current(h.provider)) ? "current" : "older";
 }
 
-// desk's tick: each host of older code is asked to quit once it lists no session, and refuses while one works, so a
+// rein's tick: each host of older code is asked to quit once it lists no session, and refuses while one works, so a
 // later tick asks again. Once code lands, a host of it starts at once, beside the older ones, which take no new session.
 export async function keepCurrent(): Promise<void> {
   const hosts = await look();
@@ -225,7 +225,7 @@ const listed = new Map<string, HostRow[]>(); // what each host last listed, by i
 const where = new Map<string, string>(); // each session, by the socket of the host that holds it
 let cached: [number, HostRow[]] = [0, []];
 
-// The sessions every host holds now; none when no host runs (desk starts one only when a session needs it). A host too
+// The sessions every host holds now; none when no host runs (rein starts one only when a session needs it). A host too
 // busy to answer in time still holds what it last listed: read as none, every working session would be your turn.
 export async function sessions(fresh = false): Promise<HostRow[]> {
   if (!fresh && performance.now() - cached[0] < 300) return cached[1];

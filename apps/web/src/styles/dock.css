@@ -1,6 +1,6 @@
 /* A session's chat (sessions/Dock.tsx), in the middle of the screen, drawn the way claude.ai draws a chat, with its
    page and Changes on tabs in its head, in its place. Opening it, the issue page gives way as the chat
-   rises in the middle. Colours are desk's variables. */
+   rises in the middle. Colours are rein's variables. */
 
 :root { --dock-ease: cubic-bezier(0.2, 0.8, 0.2, 1); }
 
@@ -60,7 +60,7 @@
 .composer-input p { margin: 0; }
 .composer-input p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--text-4); pointer-events: none; }
 /* Linear's Workbench Chat and Code toggle, measured on linear.app on 12 Dec in dark and light: round 24px tabs 3px
-   apart on no tray, the current one a raised pill with a ring and Linear's panel shadow, 14px icons. desk keeps them
+   apart on no tray, the current one a raised pill with a ring and Linear's panel shadow, 14px icons. rein keeps them
    icons only, with the name in the tooltip. */
 
 @media (prefers-reduced-motion: reduce) {

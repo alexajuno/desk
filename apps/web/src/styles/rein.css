@@ -1,4 +1,4 @@
-/* desk's look is Linear's dark theme, measured from linear.app on 2026-10-14 (getComputedStyle on
+/* rein's look is Linear's dark theme, measured from linear.app on 2026-10-14 (getComputedStyle on
    the issue list, an issue page and the status menu): Inter Variable at weight 450 and 500, 13px for
    lists and the sidebar, 28px sidebar rows, 44px list rows, an inset panel with 12px corners, and
    Linear's own lch() colours. Documents opened from an issue (.doc) open at the app's
@@ -7,7 +7,7 @@
    80), line spacing of at least 1.5, left-aligned, big text. */
 
 /* Linear serves its own "Inter Variable" web font (document.fonts showed it loaded, 2026-10-14) with
-   -webkit-font-smoothing: antialiased and text-rendering: optimizeLegibility. desk serves Inter too, so
+   -webkit-font-smoothing: antialiased and text-rendering: optimizeLegibility. rein serves Inter too, so
    no browser falls back to another font. InterVariable.ttf is from Arch's inter-font, under the SIL OFL, whose
    text ships beside it as fonts/LICENSE.txt, as the OFL asks of every copy. */
 @font-face { font-family: "Inter Variable"; src: url("/fonts/InterVariable.ttf") format("truetype");
@@ -21,7 +21,7 @@
 @font-face { font-family: "JetBrains Mono"; src: url("/fonts/JetBrainsMono-Bold.ttf") format("truetype");
              font-weight: 700; font-style: normal; font-display: block; }
 
-/* The tokens, Linear's dark and light, are luic's (luic/tokens.stylex and luic.css). desk's own are in
+/* The tokens, Linear's dark and light, are luic's (luic/tokens.stylex and luic.css). rein's own are in
    ui/tokens.stylex.ts, their dark values as defaults, with light's here. html[data-theme] picks. */
 :root[data-theme=light] {
   --text-error: lch(50% 80 48);
@@ -42,7 +42,7 @@ kbd { font: var(--weight-medium) 11px var(--font); color: var(--text-3); border:
 
 /* The splash (index.html, app/splash.ts), Linear's, read from linear.app's own HTML on 25 Oct: the window's background
    and the panel's empty outline, drawn before any script runs, in the page's theme, beside the sidebar's rail. It covers the app until the page can draw whole, then fades out in 0.1s, as Linear's does.
-   Linear's logo fades in at the panel's middle, in 0.4s, only once a load has taken 1s; desk's penguin does the same,
+   Linear's logo fades in at the panel's middle, in 0.4s, only once a load has taken 1s; rein's penguin does the same,
    greyed and faint as Linear's grey logo is. */
 #splash { position: fixed; inset: 0; z-index: 100; background: var(--bg-app); pointer-events: none; transition: opacity var(--duration-quick); }
 .splash-panel { position: absolute; top: 8px; right: 8px; bottom: var(--status-bar-h); left: var(--side-w); display: grid; place-items: center;

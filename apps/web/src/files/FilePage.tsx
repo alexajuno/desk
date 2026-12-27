@@ -31,7 +31,7 @@ function ReadToggle({ on, set }: { on: boolean; set: (on: boolean) => void }) {
 export const FilePage = observer(function FilePage() {
   const { slug = "", name = "" } = useParams();
   const { data, error } = usePage<FileData>(`/api/page/file/${slug}/${encodeURIComponent(name)}`, issues.files.get(slug) ?? 0);
-  useEffect(() => { if (data) document.title = `${data.name} · ${data.issue.title} · desk`; }, [data]);
+  useEffect(() => { if (data) document.title = `${data.name} · ${data.issue.title} · rein`; }, [data]);
   const [read, setRead] = useState(() => document.documentElement.classList.contains("read-mode"));
   const at = useRef<number | null>(null);
   const toggle = (now: boolean) => {

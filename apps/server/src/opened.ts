@@ -40,7 +40,7 @@ export function start() {
     for (const session of ended) {
       const since = looked.get(session) ?? turns.prompted(session) ?? Date.now() / 1000 - WAIT;
       looked.set(session, Date.now() / 1000);
-      void attachOpened(session, since).catch((error) => console.error(`desk: attaching the pull requests ${session} opened: ${error.message}`));
+      void attachOpened(session, since).catch((error) => console.error(`rein: attaching the pull requests ${session} opened: ${error.message}`));
     }
   });
 }

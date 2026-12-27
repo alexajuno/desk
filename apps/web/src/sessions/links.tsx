@@ -1,6 +1,6 @@
 import { ported } from "../app/nav";
 import { openLink } from "../editor/links";
-import { fold, KEY } from "../lib/desk";
+import { fold, KEY } from "../lib/rein";
 import { linksIn, linksOf } from "../lib/markdown";
 import { issues } from "../store/issues";
 import { GLYPH, githubMark, jiraMark, slackMark, StateIcon } from "../ui/icons";

@@ -1,4 +1,4 @@
-// What each of desk's pages shows, as data for the app (apps/web), from the same rules the Python's app.py kept: the
+// What each of rein's pages shows, as data for the app (apps/web), from the same rules the Python's app.py kept: the
 // Inbox and what moves an issue on its own, the sidebar, an issue's next step, and every page's JSON.
 // Dates come formatted as the old pages formatted them.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -90,13 +90,13 @@ export async function nextMove(all: Map<string, Issue>): Promise<number | null> 
   return at.length ? Math.min(...at) : null;
 }
 
-// desk moves an issue's state here, from its session's turns. In progress stays while the session works and while it
+// rein moves an issue's state here, from its session's turns. In progress stays while the session works and while it
 // waits on you, whose turn its chat's unread dot shows: In review left on 15 Nov ("currently the `in review` status is
-// doing that job redundantly imo", the user). Waiting is for something outside desk, and your next message to
+// doing that job redundantly imo", the user). Waiting is for something outside rein, and your next message to
 // the session moves the issue back to In progress. Landing moves on only by Approve, or its session's call,
 // to Done or back to In progress. Whether a process still holds the chat never counts (18 Oct: "we should write code in
 // the way we don't care"): its next message resumes it.
-// Returns the issues as they stand after: those given, which may be the ones desk keeps for every reader (issues.ts,
+// Returns the issues as they stand after: those given, which may be the ones rein keeps for every reader (issues.ts,
 // shown) and so are never changed here, or read again when it moved one.
 export async function advance(all: Map<string, Issue>): Promise<Map<string, Issue>> {
   let moved = false;
@@ -113,11 +113,11 @@ export async function advance(all: Map<string, Issue>): Promise<Map<string, Issu
 
 // --- the sessions, for the Inbox and the sidebar's Chats ------------------------------------------------------------------
 
-// A session desk keeps, with the issue it works, if any.
+// A session rein keeps, with the issue it works, if any.
 interface Held { session: string; issue: Issue | null; chat: chats.Chat | null }
 
-// Every chat desk keeps, each once: desk's own, an agent's, a bare one, an automation's run, the one that moved last
-// first, each with the issue it works. Until 29 Oct the issues' sessions desk started in the background, which had no
+// Every chat rein keeps, each once: rein's own, an agent's, a bare one, an automation's run, the one that moved last
+// first, each with the issue it works. Until 29 Oct the issues' sessions rein started in the background, which had no
 // chat, came after them. A chat the user deleted is left out, unless its issue is being worked (chats.ts, remove).
 function held(all: Map<string, Issue>): Held[] {
   const found: Held[] = [], had = new Set<string>();
@@ -198,7 +198,7 @@ export async function notifications(given: Map<string, Issue>, keep = ""): Promi
       // A turn a script's message started, of an agent whose news goes up its chain, stays in its chat under Agents: "i can't afford to take a look at all agents" (the user, 12 Nov).
       if (why === "agent wrote" && h.chat && unasked(h.chat)) why = "";
     }
-    // A chat of an agent whose front matter says `desk-inbox: none` never makes a row, whoever started its turn, you
+    // A chat of an agent whose front matter says `rein-inbox: none` never makes a row, whoever started its turn, you
     // included: it stays in its chat.
     if (!i && h.chat?.agent && roster.find(h.chat.agent)?.inbox === "none") continue;
     if (!why) continue;
@@ -245,7 +245,7 @@ async function stored(id: string): Promise<Looked | undefined> {
 async function summaryOf(id: string, source: string, name: string) {
   if (source === "jira") return jira.summaryOf(name);
   if (source === "github") return github.summaryOf(id);
-  throw new Error(`desk cannot read ${source}'s threads`);
+  throw new Error(`rein cannot read ${source}'s threads`);
 }
 
 function refresh(id: string, source: string, name: string): Promise<Summary | null> {
@@ -414,7 +414,7 @@ export function step(i: Issue, asks: Set<string>): { text: string; button: Butto
   if (i.state === "running") {
     if (working(i)) return { text: "Working", button: chat };
     if (land.approvable(i)) return { text: `${land.landsOf(i)!.state ? "This step is done" : "Done"}: press Approve`, button: { label: "Approve", action: "approve" } };
-    if (!sessionOf(i)) return { text: "In progress, outside desk", button: null };
+    if (!sessionOf(i)) return { text: "In progress, outside rein", button: null };
     return { text: "Your turn", button: chat };
   }
   if (i.state === "waiting") {

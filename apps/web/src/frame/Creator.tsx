@@ -1,4 +1,4 @@
-// The new issue panel: Linear's create panel, measured on linear.app on 2026-10-14 (desk.js openCreator). A title, a
+// The new issue panel: Linear's create panel, measured on linear.app on 2026-10-14 (rein.js openCreator). A title, a
 // description, chips that open the same menus as an issue's own, a list group's + presetting what the group says,
 // and a Create more switch beside the Create issue button. C, the sidebar's pencil and Add sub-issue open it. Enter in
 // the title moves to the description, Ctrl+Enter creates, Esc closes, and what you typed waits in localStorage as a
@@ -13,7 +13,7 @@ import { go } from "../app/nav";
 import { draftLabelMenu, hue } from "../issues/labels";
 import { FieldChip, LabelDot } from "../ui/Chip";
 import { folderMenu, parentPicker, valueMenu, waitingMenu } from "../issues/menus";
-import { nameOf, type Field } from "../lib/desk";
+import { nameOf, type Field } from "../lib/rein";
 import { keyOf } from "../lib/keys";
 import { fieldIcon, GLYPH } from "../ui/icons";
 import { closedByPress, closeMenu, menuOpen, toggled } from "../ui/menu";
@@ -73,7 +73,7 @@ function Creator({ preset }: { preset: CreatorPreset }) {
     await reloadPages();
   }
 
-  // A chip's menu is desk's own; when it closes, the caret goes back to the box it left.
+  // A chip's menu is rein's own; when it closes, the caret goes back to the box it left.
   function choose(what: Chip, anchor: Element) {
     // x and y keep a menu in place when its chip goes, as the unset Labels chip does at the first tick.
     const { left, bottom } = anchor.getBoundingClientRect();

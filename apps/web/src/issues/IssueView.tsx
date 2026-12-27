@@ -12,7 +12,7 @@ import { Go } from "../app/nav";
 import { Activity } from "./Activity";
 import { sent, whole } from "../sessions/time";
 import { statusOf } from "../agents/listing";
-import { PRIORITY_NAMES, STATE_NAMES, STATUS_NAMES, type Field, type IssueRow, type Priority, type State, type TreeRow } from "../lib/desk";
+import { PRIORITY_NAMES, STATE_NAMES, STATUS_NAMES, type Field, type IssueRow, type Priority, type State, type TreeRow } from "../lib/rein";
 import { CHATS_ICON, fieldIcon, GLYPH, PrioIcon, StateIcon } from "../ui/icons";
 import { toggled } from "../ui/menu";
 import { showFolded } from "../ui/folds";
@@ -26,7 +26,7 @@ import { hue, labelMenu } from "./labels";
 import { FieldChip, LabelChip, LabelDot, Pill } from "../ui/Chip";
 import { sx } from "../ui/sx";
 import { color, radius, space, type } from "luic/tokens.stylex";
-import { deskColor } from "../ui/tokens.stylex";
+import { reinColor } from "../ui/tokens.stylex";
 import { painted } from "./painted";
 import { Tree } from "./Tree";
 import { Description } from "../editor/Description";
@@ -542,7 +542,7 @@ const s = stylex.create({
     objectPosition: "top left",
     borderWidth: 1,
     borderStyle: "solid",
-    borderColor: deskColor["--border-shot"],
+    borderColor: reinColor["--border-shot"],
     borderRadius: radius["--radius-control"],
   },
   shotImgCard: { height: 130, maxWidth: "none", maxHeight: "none" },
@@ -567,7 +567,7 @@ const s = stylex.create({
     objectPosition: "top left",
     borderWidth: "0.5px",
     borderStyle: "solid",
-    borderColor: deskColor["--border-shot"],
+    borderColor: reinColor["--border-shot"],
     borderRadius: radius["--radius-control"],
     backgroundColor: color["--bg-panel"],
   },

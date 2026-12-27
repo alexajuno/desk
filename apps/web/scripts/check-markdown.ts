@@ -1,5 +1,5 @@
-// Runs every issue's description through the editor's Markdown, from the data folder (DESK_DATA, or
-// ~/.local/share/desk): read and written back untouched, it must come out as it was; and each block written fresh, as
+// Runs every issue's description through the editor's Markdown, from the data folder (REIN_DATA, or
+// ~/.local/share/rein): read and written back untouched, it must come out as it was; and each block written fresh, as
 // after an edit, must read back as the same block. Run it with `node apps/web/scripts/check-markdown.ts`.
 import { readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -13,7 +13,7 @@ for (const missing of [undefined, null, ""]) {
   if (doc.content?.length || blocks.length) { console.log(`a missing body (${missing}) read as blocks`); process.exit(1); }
 }
 
-const root = `${process.env.DESK_DATA ?? `${homedir()}/.local/share/desk`}/issues`;
+const root = `${process.env.REIN_DATA ?? `${homedir()}/.local/share/rein`}/issues`;
 let bodies = 0, changed = 0, blocks = 0, drifted = 0;
 for (const slug of readdirSync(root).sort()) {
   let text: string;

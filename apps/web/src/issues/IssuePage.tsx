@@ -7,7 +7,7 @@ import { usePage } from "../api/page";
 import { BarApps } from "../frame/Apps";
 import { useRead } from "../inbox/NotifiedPage";
 import { Bar, BarCrumb, BarLink, BarMore, BarSep, Scroll } from "../ui/Page";
-import { ID } from "../lib/desk";
+import { ID } from "../lib/rein";
 import { issues } from "../store/issues";
 import { toggled } from "../ui/menu";
 import { MORE_ICON } from "../ui/icons";
@@ -28,7 +28,7 @@ export const IssuePage = observer(function IssuePage() {
   const shownSlug = shown?.issue.slug;
 
   useEffect(() => { scroll.current?.scrollTo(0, 0); }, [shownSlug]);
-  useEffect(() => { if (shown) document.title = `${shown.issue.title} · desk`; }, [shown]);
+  useEffect(() => { if (shown) document.title = `${shown.issue.title} · rein`; }, [shown]);
   useLive(shown, reload);
   useRead(shownSlug ?? "");
 

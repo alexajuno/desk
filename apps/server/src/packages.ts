@@ -1,5 +1,5 @@
 // A package added, changed or removed in a worktree of a repo with a stack, whose main checkout holds
-// .claude/desk-stack.json: composer runs in the stack's container (bin/stack-composer).
+// .claude/rein-stack.json: composer runs in the stack's container (bin/stack-composer).
 import { dirname, join, resolve } from "node:path";
 import { REPO } from "./config.ts";
 import { run } from "./proc.ts";

@@ -18,7 +18,7 @@ const TONIGHT: InboxItem = {
 
 const r = new TestRepo(), data = join(r.root, "data");
 mkdirSync(data, { recursive: true });
-Object.assign(process.env, { HOME: r.root, DESK_DATA: data, DESK_ENV: "test" });
+Object.assign(process.env, { HOME: r.root, REIN_DATA: data, REIN_ENV: "test" });
 const db = await import("../src/db.ts"), extensions = await import("../src/extensions.ts");
 const chats = await import("../src/chats.ts"), inbox = await import("../src/inbox.ts"), inboxItems = await import("../src/inboxitems.ts"), pages = await import("../src/pages.ts"), push = await import("../src/push.ts");
 await db.open();
@@ -70,7 +70,7 @@ test("an item waits unread in the Inbox with an answer on each button, and is re
   assert.ok(settled.read);
 });
 
-test("while an extension keeps desk quiet nothing reaches the phone", async () => {
+test("while an extension keeps rein quiet nothing reaches the phone", async () => {
   const rows = [{ why: "chat replied" }, { why: "waiting for you" }] as Row[];
   await window.quietUntil(NOW + 3600);
   assert.deepEqual(await push.passing(rows), []);

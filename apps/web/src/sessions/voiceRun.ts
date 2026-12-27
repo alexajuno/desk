@@ -1,5 +1,5 @@
 import { go } from "../app/nav";
-import { CLOSED } from "../lib/desk";
+import { CLOSED } from "../lib/rein";
 import { appActions } from "../search/actions";
 import { catalog, findChats, fold } from "../search/chats";
 import { closeSearch } from "../search/SearchBox";
@@ -79,8 +79,8 @@ async function run(command: string, said: string) {
       ear.clear();
       return toast("Cleared the box");
     case "number": {
-      const slug = issues.slugOfId(`DESK-${intent.num}`);
-      return slug ? openIssue(slug) : toast(`No DESK-${intent.num}. Heard “${said}”`);
+      const slug = issues.slugOfId(`REIN-${intent.num}`);
+      return slug ? openIssue(slug) : toast(`No REIN-${intent.num}. Heard “${said}”`);
     }
     case "name": {
       const actions = appActions();
@@ -96,4 +96,4 @@ async function run(command: string, said: string) {
   }
 }
 
-voice.onCommand = (command, said) => void run(command, said).catch(() => toast(`desk couldn't run “${said}”`));
+voice.onCommand = (command, said) => void run(command, said).catch(() => toast(`rein couldn't run “${said}”`));

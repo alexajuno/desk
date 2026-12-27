@@ -14,9 +14,9 @@ const commands = (): Action[] => [
   { id: "open-issue", icon: GLYPH.circle, label: "Open issue…", also: "find jump", group: "Go to", short: "Open issue…", run: openIssue },
 ];
 
-export const desk: AppDef = {
-  id: "desk",
-  name: "desk",
+export const rein: AppDef = {
+  id: "rein",
+  name: "rein",
   home: "/",
   pages: [],
   create,

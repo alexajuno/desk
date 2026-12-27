@@ -1,7 +1,7 @@
-// desk on the user's tailnet: `tailscale serve` hands desk's page to the user's own devices over HTTPS, at this
-// machine's name there, such as myarch.tail348f25.ts.net, so the phone runs desk as an app (25 Oct). Its requests
-// reach desk from 127.0.0.1, with that name as their Host and https://<name> as their Origin (checked on 25 Oct).
-// desk reads the name from tailscale when it starts, and every few minutes after, since tailscale may come up later.
+// rein on the user's tailnet: `tailscale serve` hands rein's page to the user's own devices over HTTPS, at this
+// machine's name there, such as myarch.tail348f25.ts.net, so the phone runs rein as an app (25 Oct). Its requests
+// reach rein from 127.0.0.1, with that name as their Host and https://<name> as their Origin (checked on 25 Oct).
+// rein reads the name from tailscale when it starts, and every few minutes after, since tailscale may come up later.
 import { run } from "./proc.ts";
 
 let name: string | null = null;

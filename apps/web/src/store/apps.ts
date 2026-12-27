@@ -12,13 +12,13 @@ function kept<T>(store: Storage, key: string): T[] {
   }
 }
 
-const DESK: SwitchApp = { name: "desk", href: "/", mark: "/favicon.svg" };
+const REIN: SwitchApp = { name: "rein", href: "/", mark: "/favicon.svg" };
 const known = kept<SwitchApp>(localStorage, LIST);
-const list = createStore<SwitchApp[]>(known.length ? known : [DESK]);
+const list = createStore<SwitchApp[]>(known.length ? known : [REIN]);
 let trail = kept<{ href: string; path: string }>(sessionStorage, LEFT).filter((l) => typeof l.path === "string");
 
 export const appOf = (id: string) => list.get().find((app) => app.href === `/${id}/`);
-export const appHolding = (path: string) => list.get().find((app) => app.href !== "/" && (path === app.href.slice(0, -1) || path.startsWith(app.href))) ?? list.get().find((app) => app.href === "/") ?? DESK;
+export const appHolding = (path: string) => list.get().find((app) => app.href !== "/" && (path === app.href.slice(0, -1) || path.startsWith(app.href))) ?? list.get().find((app) => app.href === "/") ?? REIN;
 
 export function noteLeft(path: string) {
   const { href } = appHolding(path.split("?")[0]);

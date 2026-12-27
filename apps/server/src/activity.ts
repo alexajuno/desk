@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { sql, type Db } from "./db.ts";
 import type { Issue } from "./issues.ts";
 
-export type Who = "you" | "claude" | "desk";
+export type Who = "you" | "claude" | "rein";
 
 export interface Event {
   id: number;
@@ -18,7 +18,7 @@ const FOLD = 300;
 const asking = new AsyncLocalStorage<{ who: Who }>();
 
 export const clock = { now: () => Date.now() / 1000 };
-export const who = (): Who => asking.getStore()?.who ?? "desk";
+export const who = (): Who => asking.getStore()?.who ?? "rein";
 export const as = <T>(by: Who, run: () => T): T => asking.run({ who: by }, run);
 export const within = (by: Who, done: () => void) => asking.run({ who: by }, done);
 
@@ -27,7 +27,7 @@ const asEvent = (r: Record<string, unknown>): Event => ({ ...(r as unknown as Ev
 async function idOf(tx: Db, slug: string | null): Promise<string | null> {
   if (!slug) return null;
   const num = (await tx.query<{ num: number }>("select num from issues where slug = $1", [slug])).rows[0]?.num;
-  return num ? `DESK-${num}` : slug;
+  return num ? `REIN-${num}` : slug;
 }
 
 const insert = (tx: Db, issue: number, kind: string, was: string | null, now: string | null) =>

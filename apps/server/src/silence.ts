@@ -66,7 +66,7 @@ export async function round(open = threadOpen): Promise<string[]> {
     for (const thread of threads) if ((held = await open(thread))) break;
     if (held) continue;
     const now = await store.load(i.slug), again = standingOf(now, await store.loadAll(), inbox.unreadSessions(), busy);
-    if (settled(again.standing) && (await activity.as("desk", () => store.move(now, { state: "done" })))) closed.push(i.slug);
+    if (settled(again.standing) && (await activity.as("rein", () => store.move(now, { state: "done" })))) closed.push(i.slug);
   }
   return closed;
 }
@@ -75,7 +75,7 @@ export async function reopen(session: string): Promise<boolean> {
   const chat = chats.agentChatOf(session);
   if (!chat?.issue || chat.lead || !(await store.exists(chat.issue))) return false;
   const i = await store.load(chat.issue);
-  return i.state === "done" && activity.as("desk", () => store.move(i, { state: "running" }));
+  return i.state === "done" && activity.as("rein", () => store.move(i, { state: "running" }));
 }
 
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -84,7 +84,7 @@ let busy = false;
 function look() {
   if (busy) return;
   busy = true;
-  void round().then((closed) => { if (closed.length) console.log(`desk closed ${closed.length} issues quiet for a day: ${closed.join(", ")}`); })
+  void round().then((closed) => { if (closed.length) console.log(`rein closed ${closed.length} issues quiet for a day: ${closed.join(", ")}`); })
     .catch((error) => console.error(`silence: ${(error as Error).message}`)).finally(() => { busy = false; });
 }
 

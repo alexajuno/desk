@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "$(realpath "$0")")/.." && pwd)
+main=$root/apps/server/src/main.ts
+
+usage() {
+  cat <<EOF
+rein, a small layer over Claude Code
+
+  rein                   run rein on http://127.0.0.1:${PORT:-8790}
+  rein move <folder>     move the Claude Code session this runs in to another folder
+  rein compact "<keep>"  compact the Claude Code session this runs in
+  rein follow [<link>]   wake the Claude Code session this runs in on news of a pull request, ticket or thread
+  rein unfollow <link>   stop following it
+  rein news              give rein one event, as JSON on stdin
+  rein say <session> <message>  give a chat a message
+  rein chat <message>    start a chat on a message
+EOF
+}
+
+case ${1:-} in
+  "" | start) exec node "$main" ;;
+  move) shift; exec "$root/bin/move" "$@" ;;
+  compact) shift; exec "$root/bin/compact" "$@" ;;
+  follow | unfollow | news | say | chat) exec "$root/bin/talk" "$@" ;;
+  -h | --help | help) usage ;;
+  *) usage >&2; exit 1 ;;
+esac

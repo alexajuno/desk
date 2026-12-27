@@ -21,7 +21,7 @@ test("a background command that failed says what it was for", () => {
 });
 
 test("a failed command with no description is its script's start on one line, without the entities or the way there", () => {
-  const script = `cd ~/projects/desk &amp;&amp; sleep 20; python3 - &lt;&lt;'E'\ns = open("a&amp;lt;b").read()\n${"print(s)\n".repeat(40)}E`;
+  const script = `cd ~/projects/rein &amp;&amp; sleep 20; python3 - &lt;&lt;'E'\ns = open("a&amp;lt;b").read()\n${"print(s)\n".repeat(40)}E`;
   const [note] = ended(`Background command "${script}" was stopped after reaching its background time limit`, "killed");
   assert.equal(note.text, `Background command "python3 - <<'E' s = open("a&lt;b").read() print(s) print(s) print(s) print(s) pr…" was stopped after reaching its background time limit`);
 });

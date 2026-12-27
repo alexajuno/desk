@@ -6,7 +6,7 @@ import { after, test } from "node:test";
 import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), home = r.root;
-Object.assign(process.env, { GIT_CONFIG_GLOBAL: process.env.GIT_CONFIG_GLOBAL ?? join(homedir(), ".gitconfig"), HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test" });
+Object.assign(process.env, { GIT_CONFIG_GLOBAL: process.env.GIT_CONFIG_GLOBAL ?? join(homedir(), ".gitconfig"), HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test" });
 const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), changes = await import("../src/changes.ts"), { ofSession } = await import("../src/owners.ts");
 const transcripts = join(home, ".claude", "projects", "chat");
 mkdirSync(transcripts, { recursive: true });

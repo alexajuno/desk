@@ -18,7 +18,7 @@ import { openMenu, toggled, type MenuItem } from "../ui/menu";
 import { cls, join, sx } from "../ui/sx";
 import { toast } from "luic";
 import { color, motion, part, radius, shadow, space, type } from "luic/tokens.stylex";
-import { deskColor } from "../ui/tokens.stylex";
+import { reinColor } from "../ui/tokens.stylex";
 import { line as lineMarker } from "./diff.stylex";
 import { openSession } from "./Dock";
 import { ago } from "../lib/when";
@@ -37,7 +37,7 @@ const UNCOMMITTED = "uncommitted";
 const OPEN_LINES = 400;
 // How many hidden lines an arrow opens, as GitHub's do: the hunk you read stays in view.
 const MORE_LINES = 20;
-// Whole file draws a file at once only up to this many lines; a longer one opens 20 at a time. desk's longest file,
+// Whole file draws a file at once only up to this many lines; a longer one opens 20 at a time. rein's longest file,
 // pnpm-lock.yaml, has 3,799 (step 1.3, 4 Nov).
 const WHOLE_LINES = 5000;
 
@@ -109,7 +109,7 @@ const besides = (row: HTMLTableRowElement, from: string) =>
 
 // Where the mouse went down to pick. The box under the old pick goes as it does, and the rows under the mouse move up
 // with it: the browser says the mouse is over another row though it has not moved, which grew a click into a pick of
-// six lines (found on the test desk, 4 Nov). Only a mouse that moved drags.
+// six lines (found on the test copy, 4 Nov). Only a mouse that moved drags.
 let downAt = "";
 
 function pickDown(e: React.MouseEvent, path: string) {
@@ -553,7 +553,7 @@ function readFile(at: FileAt): Promise<string[] | null> {
     got = fetch(`/api/page/session/${at.session}/changes/file?${new URLSearchParams({ change: at.change, blob: at.blob ?? "" })}`, { cache: "no-store" })
       .then(async (r) => {
         const body = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(body.detail ?? `desk answered ${r.status}`);
+        if (!r.ok) throw new Error(body.detail ?? `rein answered ${r.status}`);
         return (body as { lines: string[] }).lines;
       })
       .then((lines) => { runInAction(() => read.set(key, lines)); return lines; },
@@ -673,9 +673,9 @@ function LineRow({ r: { key, line: [kind, old, now, text], stretch }, picked }: 
   );
 }
 
-// The box under the picked lines: desk's own reply box, where GitHub opens its comment box (the user's pick of three
+// The box under the picked lines: rein's own reply box, where GitHub opens its comment box (the user's pick of three
 // mockups, 28 Oct). Enter adds the comment to your review, where it waits on its lines, Pending, until Submit review
-// sends them all as one message; Ctrl Enter sends it to the session at once, as the box did before threads (desk issue
+// sends them all as one message; Ctrl Enter sends it to the session at once, as the box did before threads (rein issue
 // "Comments stay on their diff lines, as GitHub's threads", step 2, 16 Nov). Either way it stays on its lines.
 const CommentBox = observer(function CommentBox({ at, lines }: { at: FileAt; lines: Line[] }) {
   const box = useRef<HTMLTextAreaElement>(null);
@@ -762,7 +762,7 @@ export const diff = stylex.create({
   code: { paddingRight: space["--space-12"], whiteSpace: "pre-wrap", overflowWrap: "anywhere", color: color["--text-2"] },
   add: { backgroundColor: color["--diff-add-bg"] },
   del: { backgroundColor: color["--diff-del-bg"] },
-  picked: { backgroundImage: `linear-gradient(${deskColor["--diff-pick-bg"]}, ${deskColor["--diff-pick-bg"]})` },
+  picked: { backgroundImage: `linear-gradient(${reinColor["--diff-pick-bg"]}, ${reinColor["--diff-pick-bg"]})` },
 });
 
 const s = stylex.create({

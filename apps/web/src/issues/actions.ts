@@ -1,7 +1,7 @@
-// What the issue pages do to an issue, through the server's form routes (app.ts), as desk.js did.
+// What the issue pages do to an issue, through the server's form routes (app.ts), as rein.js did.
 import { post, postJson, reason } from "../api/http";
-import { deskPath, go } from "../app/nav";
-import type { Field } from "../lib/desk";
+import { reinPath, go } from "../app/nav";
+import type { Field } from "../lib/rein";
 import { toast } from "luic";
 import { reloadPages, ui } from "../store/ui";
 import { issues } from "../store/issues";
@@ -91,8 +91,8 @@ export async function toClipboard(text: string) {
   }
 }
 
-// Deleted issues wait in desk's trash; the undo list lives in sessionStorage, so Ctrl+Z still works after you move
-// to another page (desk.js keeps the same list, so either undoes the other's delete).
+// Deleted issues wait in rein's trash; the undo list lives in sessionStorage, so Ctrl+Z still works after you move
+// to another page (rein.js keeps the same list, so either undoes the other's delete).
 interface Undo {
   slug: string;
   back: string | null;
@@ -106,7 +106,7 @@ export async function remove(slug: string, here: string | null) {
   const { deleted, parent } = (await res.json()) as { deleted: string[]; parent: string | null };
   const left = here !== null && deleted.includes(here);
   const to = left ? (parent && !deleted.includes(parent) ? `/issue/${parent}` : "/") : null;
-  sessionStorage.undo = JSON.stringify([...undoList(), { slug, back: left ? deskPath() : null, to }].slice(-20));
+  sessionStorage.undo = JSON.stringify([...undoList(), { slug, back: left ? reinPath() : null, to }].slice(-20));
   if (ui.focused && deleted.includes(ui.focused)) ui.focus(null);
   const kids = deleted.length - 1;
   toast(kids ? `Issue and ${kids} sub-issue${kids > 1 ? "s" : ""} deleted` : "Issue deleted", { label: "Undo", kbd: "Ctrl Z", run: undo });
@@ -144,6 +144,6 @@ export async function undo(times = 1) {
   }
   if (!restored || !last) return;
   toast(restored > 1 ? `${restored} issues restored` : "Issue restored");
-  if (last.back && deskPath() === last.to) go(last.back, { replace: true });
+  if (last.back && reinPath() === last.to) go(last.back, { replace: true });
   else await reloadPages();
 }

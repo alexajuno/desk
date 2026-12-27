@@ -1,4 +1,4 @@
-// Issues (ported from desk/issues.py). Postgres is the record of every issue, its document included: no issue.md holds a
+// Issues (ported from rein/issues.py). Postgres is the record of every issue, its document included: no issue.md holds a
 // copy ("issue.md and team.md and whatever markdown files. to db", the user, 8 Nov). Each issue keeps a folder in
 // ISSUES_DIR only for its real files: screenshots, mockups, a session's attachments. Every write here goes through
 // db.write, which sends it to the apps.
@@ -17,13 +17,13 @@ import { slugify } from "./slug.ts";
 import type { Labels } from "./labels.ts";
 
 // Where a session keeps its drafts of the document's sections, which it sends through the API: scratch, not the record.
-export const drafts = (slug: string) => join(tmpdir(), "desk-drafts", slug);
+export const drafts = (slug: string) => join(tmpdir(), "rein-drafts", slug);
 
 // Linear's priority levels, most urgent first.
 export const PRIORITIES = ["urgent", "high", "medium", "low", "none"];
-// The states (desk/issues.py, in git history, said why each exists).
+// The states (rein/issues.py, in git history, said why each exists).
 // In review left on 15 Nov: an issue stays In progress while its chat talks with you, whose unread dot says it is your
-// turn, and Waiting is only for something outside desk ("maybe we don't have in review status anymore. in progress
+// turn, and Waiting is only for something outside rein ("maybe we don't have in review status anymore. in progress
 // only. because no one reviews this change", "always in in progress status", the user, 15 Nov).
 export const STATES = ["backlog", "running", "waiting", "landing", "done", "dropped"];
 export const STATE_NAMES: Record<string, string> = {
@@ -241,7 +241,7 @@ export async function exists(slug: string, q: Db = sql()): Promise<boolean> {
 const taken = async (slug: string, q: Db) => (await q.query("select 1 from issues where slug = $1", [slug])).rows.length > 0;
 
 export const idOf = (i: Pick<Issue, "num">) => `${KEY}-${i.num}`;
-const ID = new RegExp(`^${KEY}-(\\d+)$`, "i");
+const ID = new RegExp(`^(?:${KEY}|DESK)-(\\d+)$`, "i");
 export const isId = (ref: string) => ID.test(ref);
 
 export async function slugOf(ref: string, q: Db = sql()): Promise<string> {
@@ -421,7 +421,7 @@ export const onRename = (told: (tx: Db, from: string, to: string) => Promise<voi
 // A new title gives the issue the slug a new issue of that title would get, as Linear's address follows its title:
 // "can't we have a better way to generate slug?" (the user, 28 Oct). No alias keeps the old one: "i'm the only user
 // here. no one is using it. we don't over engineer here right?". So in the write that saves it, all that names the
-// issue follows it: its row, its folder, its sub-issues, its chat, its test desk, the trash, and the links to it in every
+// issue follows it: its row, its folder, its sub-issues, its chat, its test copy, the trash, and the links to it in every
 // issue's and project's document, its own screenshots' among them. The Inbox's rows follow on its next take. Whether
 // it moved; the caller saves the issue.
 async function follow(tx: Db, i: Issue): Promise<boolean> {
@@ -505,7 +505,7 @@ export async function restore(slug: string): Promise<string[]> {
   });
 }
 
-// Until 8 Nov desk wrote each issue, team and project out as issue.md, team.md and project.md, and an issue from before
+// Until 8 Nov rein wrote each issue, team and project out as issue.md, team.md and project.md, and an issue from before
 // 19 Oct kept its plan and its result in plan.md and result.md. The database is the only record now ("issue.md and
 // team.md and whatever markdown files. to db", the user, 8 Nov): at the first start that knows it, a plan.md or
 // result.md the document lacks goes into it as that section, its own headings pushed down to ###, and those files and

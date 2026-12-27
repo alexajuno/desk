@@ -6,9 +6,9 @@ import { run, sleep, which } from "./proc.ts";
 import * as window from "./window.ts";
 
 const RUN = process.env.XDG_RUNTIME_DIR || "/tmp";
-const CLASS = TEST ? "agent-watch" : "desk-run";
-const socketOf = (session: string) => join(RUN, `desk-run-${PORT}-${session}.sock`);
-const unitOf = (session: string) => `desk-run-${PORT}-${session}`;
+const CLASS = TEST ? "agent-watch" : "rein-run";
+const socketOf = (session: string) => join(RUN, `rein-run-${PORT}-${session}.sock`);
+const unitOf = (session: string) => `rein-run-${PORT}-${session}`;
 
 const WRAPPER = `cmd=$1; login=$2; shell=$3
 printf '\\033[2m'
@@ -63,7 +63,7 @@ async function start(session: string, command: string, folder: string, title: st
   const first = command.split("\n").find((l) => l.trim()) ?? command;
   const tabTitle = first.trim().slice(0, 40);
   if (await alive(session)) {
-    const r = await kitty(session, "launch", "--type=tab", "--cwd", folder, "--tab-title", tabTitle, "bash", "-c", WRAPPER, "desk", command, login, shell);
+    const r = await kitty(session, "launch", "--type=tab", "--cwd", folder, "--tab-title", tabTitle, "bash", "-c", WRAPPER, "rein", command, login, shell);
     if (r.code) throw new RunError(`kitty said: ${say(r)}`);
     await raise(session);
     return { tab: true };
@@ -72,7 +72,7 @@ async function start(session: string, command: string, folder: string, title: st
   const argv = [
     "systemd-run", "--user", "--collect", "--quiet", `--unit=${unitOf(session)}`,
     "kitty", "--class", CLASS, "--title", title.slice(0, 80), "--listen-on", `unix:${socketOf(session)}`, "--directory", folder,
-    "bash", "-c", WRAPPER, "desk", command, login, shell,
+    "bash", "-c", WRAPPER, "rein", command, login, shell,
   ];
   let r = await run(argv, { timeout: 10 });
   if (r.code && /already|exists|loaded/i.test(r.stderr)) {

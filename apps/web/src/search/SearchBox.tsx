@@ -1,5 +1,5 @@
 // The search, one box for everything over the page you are on, and Linear's Cmd K: what you can do beside what you can
-// find (actions.tsx), opened by / or Ctrl K. The O menus' box (frame/open.tsx, desk.css's .menu.command), 720px wide,
+// find (actions.tsx), opened by / or Ctrl K. The O menus' box (frame/open.tsx, rein.css's .menu.command), 720px wide,
 // 13% down the window, with no dimming. One list, with no tab per kind ("omnibox should be leaner: it has no tab to
 // select", the user, 17 Nov). The server finds every kind (pages.ts, searchPage). A chat's title is found here, on each key, and what the server finds besides
 // joins below it, never moving the row in focus (chats.ts).
@@ -13,8 +13,8 @@ import { CommandInput, FieldChip, IconButton } from "luic";
 import { finish, finishWord } from "../agents/acts";
 import { agentRows, rowOf, rowOfSession, statusOf, type AgentRow } from "../agents/listing";
 import { suggested } from "../app/define";
-import { deskPath, go } from "../app/nav";
-import { type IssueRow } from "../lib/desk";
+import { reinPath, go } from "../app/nav";
+import { type IssueRow } from "../lib/rein";
 import { keyOf, touch } from "../lib/keys";
 import { ago } from "../lib/when";
 import { newSession, openSession } from "../sessions/Dock";
@@ -491,7 +491,7 @@ const SearchView = observer(function SearchView() {
   );
 });
 
-const isHere = (h: Hit) => deskPath() === `/sessions/${h.session}` || deskPath() === `/issue/${h.issue?.slug}`;
+const isHere = (h: Hit) => reinPath() === `/sessions/${h.session}` || reinPath() === `/issue/${h.issue?.slug}`;
 
 const About = observer(function About({ of }: { of: Subject }) {
   return (

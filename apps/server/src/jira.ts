@@ -1,4 +1,4 @@
-// A Jira ticket whose link a chat holds, the thread jira:<KEY> (threads.ts, idOf), which desk only reads.
+// A Jira ticket whose link a chat holds, the thread jira:<KEY> (threads.ts, idOf), which rein only reads.
 //
 // Nothing here logs the Atlassian API token or a ticket's text, or keeps either outside this process's memory.
 import { execFile } from "node:child_process";
@@ -15,7 +15,7 @@ let auth: string | null = null;
 async function login(): Promise<string> {
   if (auth) return auth;
   const email = settings.value("jira.email"), command = settings.value("jira.tokenCommand");
-  if (!site() || typeof email !== "string" || typeof command !== "string") throw new Error("Jira is not set up: set jira.site, jira.email and jira.tokenCommand in desk’s settings.json.");
+  if (!site() || typeof email !== "string" || typeof command !== "string") throw new Error("Jira is not set up: set jira.site, jira.email and jira.tokenCommand in rein’s settings.json.");
   const { stdout } = await promisify(execFile)("sh", ["-c", command], { timeout: 30_000 });
   auth = `Basic ${Buffer.from(`${email}:${stdout.trim()}`).toString("base64")}`;
   return auth;

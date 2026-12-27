@@ -5,7 +5,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import type { ReactNode } from "react";
-import { CLOSED, type IssueRow, type TreeRow } from "../lib/desk";
+import { CLOSED, type IssueRow, type TreeRow } from "../lib/rein";
 import { LabelChip, Pill } from "../ui/Chip";
 import { PrioIcon, StateIcon } from "../ui/icons";
 import { media } from "luic/media.stylex";
@@ -55,7 +55,7 @@ export const Row = observer(function Row({ issue, context = false, here = null, 
   );
 });
 
-// Linear's labels on a row: a pill each, a coloured dot (labels.ts, hue) and the value, project:desk showing as desk with
+// Linear's labels on a row: a pill each, a coloured dot (labels.ts, hue) and the value, project:rein showing as rein with
 // its key in the tooltip, so that issues tell apart at a glance ("tags are necessary on issue display, allowing me to
 // quickly separate issues to each other", the user, 17 Nov). A click opens the label menu, as Linear's does.
 export function LabelChips({ slug, labels }: { slug: string; labels: Record<string, string> }) {

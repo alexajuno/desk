@@ -146,7 +146,7 @@ function heard([e, items]: Kept): Item[] {
   if (!said.length) return said;
   const content = e.message?.content ?? e.attachment?.prompt;
   if (typeof content === "string" && (PUSH.test(content) || said.every((i) => i.t === "came")))
-    said[0].text = content.replace(PUSH, "").replace(/<\/(?:desk-push|usher)>/, "").trim();
+    said[0].text = content.replace(PUSH, "").replace(/<\/(?:rein-push|desk-push|usher)>/, "").trim();
   said[0].at ??= Date.parse(e.timestamp) || Date.now();
   return said;
 }

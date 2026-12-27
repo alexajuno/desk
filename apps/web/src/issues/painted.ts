@@ -1,4 +1,4 @@
-import type { IssueRow } from "../lib/desk";
+import type { IssueRow } from "../lib/rein";
 import { ui } from "../store/ui";
 
 // The issue's fields with any change shown before the server has it (ui.paint).

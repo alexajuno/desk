@@ -85,9 +85,9 @@ function reread(path: string) {
   filesChanged(path);
   for (const { owner, listener } of listeners) {
     try {
-      void Promise.resolve(listener({ document: d.document })).catch((error) => console.error(`desk: ${owner}`, error));
+      void Promise.resolve(listener({ document: d.document })).catch((error) => console.error(`rein: ${owner}`, error));
     } catch (error) {
-      console.error(`desk: ${owner}`, error);
+      console.error(`rein: ${owner}`, error);
     }
   }
 }
@@ -107,7 +107,7 @@ function hold(path: string): TextDocument {
         opened.timer = setTimeout(() => reread(path), SETTLE);
       }),
     };
-    opened.watcher.on("error", (error) => console.error(`desk: watching ${path}`, error));
+    opened.watcher.on("error", (error) => console.error(`rein: watching ${path}`, error));
     documents.set(path, (d = opened));
   }
   d.panels++;
@@ -165,7 +165,7 @@ class Panel implements WebviewPanel {
       try {
         this.#received.fire(JSON.parse(String(data)));
       } catch (error) {
-        console.error(`desk: ${this.owner}`, error);
+        console.error(`rein: ${this.owner}`, error);
       }
     });
     for (const { message, sent } of this.#queue.splice(0)) {
@@ -184,7 +184,7 @@ class Panel implements WebviewPanel {
     try {
       this.#disposing.fire();
     } catch (error) {
-      console.error(`desk: ${this.owner}`, error);
+      console.error(`rein: ${this.owner}`, error);
     }
     this.#disposing.dispose();
     this.#received.dispose();

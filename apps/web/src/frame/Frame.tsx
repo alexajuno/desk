@@ -1,15 +1,15 @@
 // Every page's frame (templates/base.html): the sidebar, the panel the page draws into, the chat that takes the middle
 // on a page that is one (an issue with a chat, its issue on its tabs, or /sessions/<id>), the corner's session buttons,
-// the shortcuts panel, the new issue panel, and the menus and toasts over them. desk's keys and the clicks that act
-// across the page live here, as desk.js read them on the document.
+// the shortcuts panel, the new issue panel, and the menus and toasts over them. rein's keys and the clicks that act
+// across the page live here, as rein.js read them on the document.
 import * as stylex from "@stylexjs/stylex";
 import { compareStructural, reaction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { useEffect, useLayoutEffect, type CSSProperties, type ReactNode } from "react";
 import { Outlet, useLocation } from "react-router";
 import { appAt } from "../app/define";
-import { deskPath, go } from "../app/nav";
-import { page } from "../desk/keys";
+import { reinPath, go } from "../app/nav";
+import { page } from "../rein/keys";
 import { chatView } from "./chatKeys";
 import { firstDrawn } from "../app/splash";
 import { follow } from "../issues/actions";
@@ -40,7 +40,7 @@ import { dock } from "../store/dock";
 import { issues } from "../store/issues";
 import { appHolding, apps, noteLeft } from "../store/apps";
 import { media } from "luic/media.stylex";
-import { deskMedia } from "../ui/media.stylex";
+import { reinMedia } from "../ui/media.stylex";
 import { sx } from "../ui/sx";
 import { color, motion, part, radius, shadow, space } from "luic/tokens.stylex";
 
@@ -208,7 +208,7 @@ function useMark(pathname: string) {
   }, [href, mark]);
 }
 
-export const here = () => deskPath();
+export const here = () => reinPath();
 
 const FILL: CSSProperties = { background: "var(--bg-panel)" };
 
@@ -239,5 +239,5 @@ const f = stylex.create({
     viewTransitionName: "page",
   },
   hidden: { display: "none" },
-  beside: { right: { default: 416, [deskMedia.narrow]: 8, [media.phone]: 0 } },
+  beside: { right: { default: 416, [reinMedia.narrow]: 8, [media.phone]: 0 } },
 });

@@ -1,5 +1,5 @@
-import { deskPath, go } from "../app/nav";
-import type { State } from "../lib/desk";
+import { reinPath, go } from "../app/nav";
+import type { State } from "../lib/rein";
 import { setField } from "../issues/actions";
 import { fieldMenu } from "../issues/menus";
 import type { ChatRow } from "../store/frame";
@@ -35,8 +35,8 @@ export function chatActions(c: ChatRow, pinned: boolean) {
       },
     }),
     remove: isChat && !working ? async () => {
-      if ((await deleteChat(c.session)) && deskPath() === `/sessions/${c.session}`) go("/", { replace: true });
+      if ((await deleteChat(c.session)) && reinPath() === `/sessions/${c.session}`) go("/", { replace: true });
     } : null,
-    why: working ? "Its issue is being worked: delete the chat once that ends." : "Only a desk chat can be deleted, not an issue's own session.",
+    why: working ? "Its issue is being worked: delete the chat once that ends." : "Only a rein chat can be deleted, not an issue's own session.",
   };
 }

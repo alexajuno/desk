@@ -36,7 +36,7 @@ const ends = (reply: string) => (reply.length > READ ? `${reply.slice(0, READ / 
 
 async function written(title: string, reply: string): Promise<string> {
   const claude = which("claude");
-  if (!claude) throw new Error("no claude on desk's PATH");
+  if (!claude) throw new Error("no claude on rein's PATH");
   const { stdout, stderr } = await run([claude, "-p", "--model", MODEL, "--effort", "low", "--safe-mode", "--tools", "", "--no-session-persistence", "--strict-mcp-config",
     "--disable-slash-commands", "--output-format", "json", "--system-prompt", ASK],
   { cwd: "/tmp", timeout: TIMEOUT, input: `<title>${title}</title>\n\n<reply>\n${ends(reply)}\n</reply>` });
@@ -52,7 +52,7 @@ export async function headline(title: string, reply: string): Promise<string> {
   try {
     return await written(title, reply);
   } catch (error) {
-    console.error(`desk: writing a notification's line: ${(error as Error).message}`);
+    console.error(`rein: writing a notification's line: ${(error as Error).message}`);
     return said[0] ?? "";
   }
 }

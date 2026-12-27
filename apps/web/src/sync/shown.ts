@@ -1,12 +1,12 @@
-// The issue the app shows, as desk pushes it over the sync socket (the server's sync.ts): the app names it, and desk
+// The issue the app shows, as rein pushes it over the sync socket (the server's sync.ts): the app names it, and rein
 // sends its page at once, then each time it changed, so the page that shows it fetches nothing. The Inbox's right pane
 // shows its issue this way.
 import { makeAutoObservable, observableRef } from "mobx";
 import type { IssuePageData } from "../issues/IssueView";
 
 class Shown {
-  slug: string | null = null; // the issue named to desk
-  // Its page as desk last pushed it, and whose page that is: the one before stays on screen until the next one comes,
+  slug: string | null = null; // the issue named to rein
+  // Its page as rein last pushed it, and whose page that is: the one before stays on screen until the next one comes,
   // so moving from one issue to another draws no empty pane between them. null for a page that is gone.
   page: IssuePageData | null = null;
   of: string | null = null;
@@ -23,7 +23,7 @@ class Shown {
     this.tell();
   }
 
-  // A socket just connected, or connected again: desk is told afresh.
+  // A socket just connected, or connected again: rein is told afresh.
   attach(socket: WebSocket) {
     this.socket = socket;
     this.tell();

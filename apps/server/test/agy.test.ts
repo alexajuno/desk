@@ -70,7 +70,7 @@ rl.on("line", (line) => {
 `, "utf8");
 chmodSync(fakeAgy, 0o755);
 
-Object.assign(process.env, { HOME: home, DESK_DATA: dataDir, DESK_ENV: "test", XDG_RUNTIME_DIR: home, PATH: `${fakeBin}:${process.env.PATH}` });
+Object.assign(process.env, { HOME: home, REIN_DATA: dataDir, REIN_ENV: "test", XDG_RUNTIME_DIR: home, PATH: `${fakeBin}:${process.env.PATH}` });
 const agy = await import("../src/agy.ts");
 const transcript = await import("../src/transcript.ts");
 const { endOf } = await import("../src/conversation.ts");
@@ -105,7 +105,7 @@ test("parseAgyModels strips spinner escapes and groups families by effort", () =
   assert.equal(piped[1].value, "agy:gemini-4-hydrogen");
 });
 
-test("mapToolCall maps agy tools to desk-compatible tool names", () => {
+test("mapToolCall maps agy tools to rein-compatible tool names", () => {
   assert.deepEqual(agy.mapToolCall("run_command", { CommandLine: "ls -la", toolSummary: "List files" }), {
     name: "Bash",
     input: { command: "ls -la", description: "List files" },
@@ -311,29 +311,29 @@ test("agyhost keeps a session whole through errors, deaths, moves and messages s
 test("a move an agy session asks for in its turn goes on in the new folder as one turn", async () => {
   const socket = join(home, "agyhost-moves.sock"), id = "dddddddd-bbbb-cccc-dddd-eeeeeeeeeeee", moved = join(home, "moved-on");
   const states: { id: string; open: boolean; working: boolean; replied: number | null }[] = [];
-  const desk = new WebSocketServer({ port: 0 });
-  desk.on("connection", (ws) => ws.on("message", (d) => {
+  const rein = new WebSocketServer({ port: 0 });
+  rein.on("connection", (ws) => ws.on("message", (d) => {
     const m = JSON.parse(String(d));
     if (m.type === "session") states.push(m);
   }));
-  const proc = spawn(process.execPath, [join(import.meta.dirname, "../src/agyhost.ts"), "--socket", socket, "--data", dataDir, "--desk", `http://127.0.0.1:${(desk.address() as { port: number }).port}`],
+  const proc = spawn(process.execPath, [join(import.meta.dirname, "../src/agyhost.ts"), "--socket", socket, "--data", dataDir, "--rein", `http://127.0.0.1:${(rein.address() as { port: number }).port}`],
     { env: process.env, stdio: "ignore" });
   try {
-    await until(() => desk.clients.size, "the host");
+    await until(() => rein.clients.size, "the host");
     mkdirSync(moved);
     await callSocket(socket, "POST", "/sessions", { id, cwd: home, model: "agy:gemini-helium", effort: "low", message: "slow" });
     await callSocket(socket, "POST", `/sessions/${id}/move`, { cwd: moved });
-    await callSocket(socket, "POST", `/sessions/${id}/send`, { content: "<desk-push>moved</desk-push>" });
+    await callSocket(socket, "POST", `/sessions/${id}/send`, { content: "<rein-push>moved</rein-push>" });
     await until(() => states.at(-1)?.working === false && states.at(-1)?.replied, "the turn's end");
     const [row] = await callSocket<{ cwd: string }[]>(socket, "GET", "/sessions");
     assert.equal(row.cwd, moved);
     assert.deepEqual(states.map((s) => s.working).filter((w, i, all) => w !== (all[i - 1] ?? false)), [true, false]);
     assert.equal(states.some((s) => !s.open || (s.working && s.replied !== null)), false);
     const { items } = endOf(id);
-    assert.ok(items.some((i) => i.t === "text" && i.text?.includes("moved</desk-push>")));
+    assert.ok(items.some((i) => i.t === "text" && i.text?.includes("moved</rein-push>")));
     assert.equal(items.some((i) => i.t === "text" && i.text?.includes("stopped before it finished")), false);
   } finally {
     proc.kill("SIGTERM");
-    desk.close();
+    rein.close();
   }
 });

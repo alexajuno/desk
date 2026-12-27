@@ -21,7 +21,7 @@ export const AppPage = observer(function AppPage() {
 function Missing({ id }: { id: string }) {
   useStore(apps.list);
   const name = appOf(id)?.name;
-  useEffect(() => { document.title = `${name ?? "Nothing here"} · desk`; }, [name]);
+  useEffect(() => { document.title = `${name ?? "Nothing here"} · rein`; }, [name]);
   return (
     <>
       <Bar crumb={<><BarApps /><BarTitle>{name ?? "Nothing here"}</BarTitle></>} />

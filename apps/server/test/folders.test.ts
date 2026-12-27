@@ -5,7 +5,7 @@ import { after, test } from "node:test";
 import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), home = r.root;
-Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "", DESK_CONNECT: "0", XDG_RUNTIME_DIR: home, PORT: "8790" });
+Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "", REIN_CONNECT: "0", XDG_RUNTIME_DIR: home, PORT: "8790" });
 delete process.env.INVOCATION_ID;
 const many = Array.from({ length: 40 }, (_, n) => `many/f${String(n).padStart(2, "0")}`);
 const worktree = "projects/site/.claude/worktrees/site-header";

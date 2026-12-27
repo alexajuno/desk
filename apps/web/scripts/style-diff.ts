@@ -4,17 +4,17 @@ import { extname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { SCENES, type Scene, type Step } from "./style-diff-scenes.ts";
 
-const HELP = `Draws desk's screens with two builds of the web app on one desk's data, and lists every element whose computed style differs.
+const HELP = `Draws rein's screens with two builds of the web app on one rein's data, and lists every element whose computed style differs.
 
-  node scripts/style-diff.ts --server http://127.0.0.1:8799 --base ~/.cache/desk/stylex-base [--head dist]
-      [--scenes inbox,issues] [--themes dark,light] [--widths desk,phone] [--out file] [--shots dir]
+  node scripts/style-diff.ts --server http://127.0.0.1:8799 --base ~/.cache/rein/stylex-base [--head dist]
+      [--scenes inbox,issues] [--themes dark,light] [--widths wide,phone] [--out file] [--shots dir]
 
---server  a running desk: its API and data serve both builds
+--server  a running rein: its API and data serve both builds
 --base    the build to compare against, a dist folder
 --head    the build under test, apps/web/dist by default
 --scenes  names from scripts/style-diff-scenes.ts, all by default; a name ending in * matches its prefix
 --themes  dark, light, or both by default
---widths  desk (1436x862), phone (390x844), both by default
+--widths  wide (1436x862), phone (390x844), both by default
 --out     also write the report to this file
 --shots   save a screenshot of each side where they differ
 --every   with --shots, save one of every drawing, to see what each scene draws
@@ -39,7 +39,7 @@ for (const dir of Object.values(builds)) if (!existsSync(join(dir, "index.html")
 
 const themes = args.themes?.split(",") ?? ["dark", "light"];
 const WIDTHS = {
-  desk: { viewport: { width: 1436, height: 862 } },
+  wide: { viewport: { width: 1436, height: 862 } },
   phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 },
 } as const;
 const widths = (args.widths?.split(",") ?? Object.keys(WIDTHS)) as (keyof typeof WIDTHS)[];

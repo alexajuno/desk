@@ -6,7 +6,7 @@ import { TestRepo } from "./repo.ts";
 import { fakeHost } from "./fakehost.ts";
 
 const r = new TestRepo(), home = r.root;
-Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test", XDG_RUNTIME_DIR: home, PORT: "8992", PATH: join(home, "bin") });
+Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test", XDG_RUNTIME_DIR: home, PORT: "8992", PATH: join(home, "bin") });
 const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), store = await import("../src/issues.ts");
 let host: Awaited<ReturnType<typeof fakeHost>>, app: Awaited<ReturnType<typeof import("../src/app.ts").create>>;
 const work = join(home, "work");
@@ -36,14 +36,14 @@ test("a chat starts on the message, in the folder, on the model, and files its i
   const res = await start({ message: "Look at the build.\nIt failed.", folder: work, model: "haiku", from: "a timer", title: "Build check" });
   assert.equal(res.statusCode, 200, res.body);
   const { session } = res.json(), chat = chats.chatOfSession(session)!;
-  assert.deepEqual([started().id, started().message, started().cwd, started().model], [session, '<desk-push from="a timer">\nLook at the build.\nIt failed.\n</desk-push>', work, "haiku"]);
+  assert.deepEqual([started().id, started().message, started().cwd, started().model], [session, '<rein-push from="a timer">\nLook at the build.\nIt failed.\n</rein-push>', work, "haiku"]);
   assert.deepEqual([chat.named, chat.from, (await store.load(chat.issue!)).title], ["Build check", "a timer", "Build check"]);
 });
 
 test("with no title or folder, it runs at home and its issue takes the message's first line", async () => {
   const { session } = (await start({ message: "Tidy the notes\nnow" })).json();
   const chat = chats.chatOfSession(session)!;
-  assert.deepEqual([chat.named, started().cwd, started().message.split("\n")[0]], [undefined, home, '<desk-push from="a script">']);
+  assert.deepEqual([chat.named, started().cwd, started().message.split("\n")[0]], [undefined, home, '<rein-push from="a script">']);
   assert.equal((await store.load(chat.issue!)).title, "Tidy the notes");
 });
 

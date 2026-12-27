@@ -4,7 +4,7 @@ import { after, beforeEach, test } from "node:test";
 import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), home = r.root;
-Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test" });
+Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test" });
 const db = await import("../src/db.ts"), store = await import("../src/issues.ts"), ic = await import("../src/issuecomments.ts"), activity = await import("../src/activity.ts");
 const chats = await import("../src/chats.ts");
 await db.open();
@@ -26,7 +26,7 @@ const open = {
 };
 const chatted = { ...open, find: () => "sess" as string | null };
 let n = 0;
-const make = async (title = `Issue ${++n}`, as: "you" | "claude" | "desk" = "you") => {
+const make = async (title = `Issue ${++n}`, as: "you" | "claude" | "rein" = "you") => {
   const i = store.blank(await store.newSlug(title), title);
   await activity.as(as, () => store.save(i));
   return i;
@@ -53,14 +53,14 @@ test("@claude in any case sends the message, and later comments before it are qu
   const i = await make();
   const a = await ic.start(i.slug, "first thought", chatted);
   const b = await ic.reply(a.thread.id, "ask @Claude to look", chatted);
-  assert.match(b.message!, new RegExp(`^Reply on DESK-${i.num}, thread ${a.thread.id}\n> The user: first thought\n\nask @Claude to look\n\nAnswer it there: curl -s "http://127.0.0.1:\\d+/api/issues/DESK-${i.num}/comments/${a.thread.id}" --json '\\{"body": "\\.\\.\\."\\}', with "resolve": true only once you did what it asks, never for an answer alone$`));
+  assert.match(b.message!, new RegExp(`^Reply on REIN-${i.num}, thread ${a.thread.id}\n> The user: first thought\n\nask @Claude to look\n\nAnswer it there: curl -s "http://127.0.0.1:\\d+/api/issues/REIN-${i.num}/comments/${a.thread.id}" --json '\\{"body": "\\.\\.\\."\\}', with "resolve": true only once you did what it asks, never for an answer alone$`));
   assert.equal(b.to, "sess");
 });
 
 test("a first comment with @claude gives the Comment message", async () => {
   const i = await make();
   const got = await ic.start(i.slug, "hey @claude fix this", chatted);
-  assert.match(got.message ?? "", new RegExp(`^Comment on DESK-${i.num}, thread ${got.thread.id}\nhey @claude fix this\n\nAnswer it there: curl`));
+  assert.match(got.message ?? "", new RegExp(`^Comment on REIN-${i.num}, thread ${got.thread.id}\nhey @claude fix this\n\nAnswer it there: curl`));
   assert.notEqual(got.thread.asked, null);
 });
 
@@ -85,7 +85,7 @@ test("an issue with no chat gets one, started with the message and the issue's t
   assert.equal(got.message, null);
   assert.equal(got.to, "new-session");
   assert.equal(stubbed.started.length, 1);
-  assert.match(stubbed.started[0], /^Comment on DESK-\d+, thread t-/);
+  assert.match(stubbed.started[0], /^Comment on REIN-\d+, thread t-/);
 });
 
 test("a chat that could not start keeps the comment, says why, and the next ask quotes it", async () => {
@@ -157,49 +157,49 @@ test("a thread survives its issue's rename", async () => {
 test("events carry who, and the page's data holds a created one for an issue from before", async () => {
   const i = await make("Eventful", "claude");
   i.state = "running";
-  await activity.as("desk", () => store.save(i));
+  await activity.as("rein", () => store.save(i));
   i.priority = "high";
   i.title = "Eventful again";
-  i.labels = { project: "desk" };
+  i.labels = { project: "rein" };
   await activity.as("you", () => store.save(i));
   i.labels = { epic: "x" };
   await activity.as("you", () => store.save(i));
   const got = await kinds(i.num!);
-  assert.deepEqual(got.slice(0, 3), ["claude:created:>", "desk:state:backlog>running", "you:priority:none>high"]);
+  assert.deepEqual(got.slice(0, 3), ["claude:created:>", "rein:state:backlog>running", "you:priority:none>high"]);
   assert.ok(got.includes("you:title:Eventful>Eventful again"));
-  assert.ok(got.includes("you:label:>project:desk"));
-  assert.ok(got.includes("you:label:project:desk>"));
+  assert.ok(got.includes("you:label:>project:rein"));
+  assert.ok(got.includes("you:label:project:rein>"));
   assert.ok(got.includes("you:label:>epic:x"));
 });
 
-test("a parent's events hold DESK ids", async () => {
+test("a parent's events hold REIN ids", async () => {
   const p = await make(), c = await make();
   c.parent = p.slug;
   await activity.as("you", () => store.save(c));
-  assert.ok((await kinds(c.num!)).includes(`you:parent:>DESK-${p.num}`));
+  assert.ok((await kinds(c.num!)).includes(`you:parent:>REIN-${p.num}`));
 });
 
 test("a state that flips within 5 minutes by the same who updates one event, and deletes it on its return", async () => {
   const i = await make();
   i.state = "running";
-  await activity.as("desk", () => store.save(i));
+  await activity.as("rein", () => store.save(i));
   time += 60;
   i.state = "waiting";
-  await activity.as("desk", () => store.save(i));
-  assert.deepEqual((await kinds(i.num!)).filter((k) => k.includes("state")), ["desk:state:backlog>waiting"]);
+  await activity.as("rein", () => store.save(i));
+  assert.deepEqual((await kinds(i.num!)).filter((k) => k.includes("state")), ["rein:state:backlog>waiting"]);
   time += 60;
   i.state = "backlog";
-  await activity.as("desk", () => store.save(i));
+  await activity.as("rein", () => store.save(i));
   assert.deepEqual((await kinds(i.num!)).filter((k) => k.includes("state")), []);
 });
 
 test("a change later than 5 minutes, by another who, or after a comment is a new event", async () => {
   const i = await make();
   i.state = "running";
-  await activity.as("desk", () => store.save(i));
+  await activity.as("rein", () => store.save(i));
   time += 400;
   i.state = "waiting";
-  await activity.as("desk", () => store.save(i));
+  await activity.as("rein", () => store.save(i));
   time += 10;
   i.state = "running";
   await activity.as("you", () => store.save(i));
@@ -209,7 +209,7 @@ test("a change later than 5 minutes, by another who, or after a comment is a new
   i.state = "done";
   await activity.as("you", () => store.save(i));
   assert.deepEqual((await kinds(i.num!)).filter((k) => k.includes("state")),
-    ["desk:state:backlog>running", "desk:state:running>waiting", "you:state:waiting>running", "you:state:running>done"]);
+    ["rein:state:backlog>running", "rein:state:running>waiting", "you:state:waiting>running", "you:state:running>done"]);
 });
 
 test("events of an issue before this table get a created one in the page data", async () => {

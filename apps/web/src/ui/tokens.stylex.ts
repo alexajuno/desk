@@ -1,9 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
 
-export const deskColor = stylex.defineVars({
+export const reinColor = stylex.defineVars({
   "--text-error": "#f2994a",
   "--skill-text": "#6da7ec", /* a skill named in the composer: claude.ai's --cds-text-accent, measured on its composer's skill chip, 19 Oct, at 2x */
-  "--diff-pick-bg": "rgb(94 105 209 / 0.22)", /* lines picked to comment on: the accent over the line's own tint, desk's own */
+  "--diff-pick-bg": "rgb(94 105 209 / 0.22)", /* lines picked to comment on: the accent over the line's own tint, rein's own */
   "--border-shot": "rgba(127,127,127,0.25)",
   /* Slack's mark (ui/icons.tsx, slackMark), in Slack's own brand colours, the same in light and dark as Slack's is */
   "--slack-red": "#e01e5a",
@@ -13,6 +13,6 @@ export const deskColor = stylex.defineVars({
   "--jira-blue": "#2684ff", /* Jira's mark (ui/icons.tsx, jiraMark), Atlassian's blue */
 });
 
-export const deskPart = stylex.defineVars({
+export const reinPart = stylex.defineVars({
   "--tabs-h": "calc(56px + env(safe-area-inset-bottom))",
 });

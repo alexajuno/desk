@@ -10,7 +10,7 @@ import { setField, setFields } from "./actions";
 const text = ([k, v]: [string, string]) => `${k}:${v}`;
 
 // A label's colour, one of Linear's 8 label colours, picked by its text, so that a label is the
-// same colour on every row and page. desk keeps no colour of its own for a label.
+// same colour on every row and page. rein keeps no colour of its own for a label.
 const HUES = 8;
 export function hue(label: string): Hue {
   let h = 0;
@@ -52,7 +52,7 @@ export function draftLabelMenu(read: () => Record<string, string>, write: (label
 // it has replaces it.
 function picker(now: () => [string, string][], set: (k: string, v: string) => unknown, unset: (k: string) => unknown, where: Where) {
   openMenu({
-    ...where, className: "labels-menu", filter: "input", placeholder: "Add a label, as project:desk…",
+    ...where, className: "labels-menu", filter: "input", placeholder: "Add a label, as project:rein…",
     empty: "Type key:value to add a label",
     items: (query) => {
       const q = query.trim().toLowerCase(), typed = typedLabel(query), mine = now();
@@ -69,7 +69,7 @@ function picker(now: () => [string, string][], set: (k: string, v: string) => un
     onEnter: (typed) => {
       const label = typedLabel(typed);
       if (label) void set(...label);
-      else if (typed.trim()) toast("A label is a key and a value, as project:desk");
+      else if (typed.trim()) toast("A label is a key and a value, as project:rein");
     },
   });
 }

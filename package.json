@@ -1,12 +1,12 @@
 {
-  "name": "desk",
+  "name": "rein",
   "version": "0.2.1",
   "description": "A workspace for working with Claude Code: issues, their documents and the chats that work them, in one place",
   "private": true,
   "packageManager": "pnpm@10.32.1",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/alexajuno/desk.git"
+    "url": "git+https://github.com/alexajuno/rein.git"
   },
   "scripts": {
     "build": "pnpm --filter web build",

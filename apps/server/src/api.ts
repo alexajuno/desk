@@ -1,9 +1,9 @@
-// desk's JSON API, for the desk agent and for any Claude Code session (ported from desk/api.py; the desk skill, skills/desk,
+// rein's JSON API, for the rein agent and for any Claude Code session (ported from rein/api.py; the rein skill, skills/rein,
 // documents it for them).
 //
 //     GET    /api/issues?q=&state=      list and search issues
 //     GET    /api/issues/<slug>         one issue, with its body and files
-//     POST   /api/issues                create one: title, body, priority, state, parent, folder, labels ({"project": "desk"},
+//     POST   /api/issues                create one: title, body, priority, state, parent, folder, labels ({"project": "rein"},
 //                                       a value null taking one away; tags, as they were named until 17 Nov, too); team
 //                                       and project, as they were before labels, set the labels project and epic
 //     PATCH  /api/issues/<slug>         set any of those fields; its session also says where its work landed (landed),
@@ -13,21 +13,21 @@
 //     PUT    /api/issues/<slug>/sections/<name>   write it, the Markdown as the request's body; empty takes it out
 //     POST   /api/sessions/<id>/move            the session's own move into another folder, {"folder": ...} (bin/move)
 //     POST   /api/sessions/<id>/compact         the session's own compaction, {"focus": ...}, as its turn ends (bin/compact)
-//     GET    /api/sessions/<id>                 the desk chat whose session this is, 404 when none
-//     POST   /api/sessions/<id>/say             a message into that chat, running or rested: message, from (desk say)
-//     GET    /api/sessions/<id>/follows         the links the chat follows (follows.ts; desk follow)
+//     GET    /api/sessions/<id>                 the rein chat whose session this is, 404 when none
+//     POST   /api/sessions/<id>/say             a message into that chat, running or rested: message, from (rein say)
+//     GET    /api/sessions/<id>/follows         the links the chat follows (follows.ts; rein follow)
 //     POST   /api/sessions/<id>/follows         follow one, taking it from the chat that had it: link
 //     DELETE /api/sessions/<id>/follows         stop following one: link
 //     GET    /api/follows                       every follow
 //     POST   /api/chats                         a script's new chat on {message, agent?, title?, folder?, model?, from?}; check
-//                                               only says whether it could start (desk chat)
-//     POST   /api/news                          one event of broker's, as JSON (desk news)
+//                                               only says whether it could start (rein chat)
+//     POST   /api/news                          one event of broker's, as JSON (rein news)
 //     GET    /api/sessions/<id>/comments        the threads on its diff lines, each with its comments (comments.ts)
 //     POST   /api/sessions/<id>/comments/<thread>   the session's answer on a thread: body, and resolve with fixed_in once
 //                                                  a commit fixed it
 //     POST   /api/issues/<slug>/chat    hand work on to its chat: message, from, and model for a chat this call starts
 //     POST   /api/issues/<slug>/start   start its own session in the background
-//     POST   /api/sessions/<id>/test    a test desk for its folder, {"folder": ...}: its address (testdesks.ts); 8790
+//     POST   /api/sessions/<id>/test    a test copy for its folder, {"folder": ...}: its address (testcopies.ts); 8790
 //                                       keeps running main
 //     DELETE /api/sessions/<id>/test    give it back
 //     POST   /api/issues/<slug>/packages  composer require, remove or update in the worktree's lock, in the stack's container
@@ -62,7 +62,7 @@ import * as roster from "./roster.ts";
 import { find } from "./search.ts";
 import * as labels from "./labels.ts";
 import * as teammates from "./teammates.ts";
-import * as testdesks from "./testdesks.ts";
+import * as testcopies from "./testcopies.ts";
 import * as transcript from "./transcript.ts";
 import * as calendar from "./calendar.ts";
 
@@ -109,7 +109,7 @@ async function apply(i: Issue, fields: Record<string, string | null>) {
   if (fields.state === "triage") fields.state = "backlog"; // Triage left on 16 Nov, for a chat still sending it
   for (const [name, allowed] of [["priority", store.PRIORITIES], ["state", store.STATES]] as const)
     if (name in fields && !allowed.includes(fields[name] as string)) throw new HttpError(422, `${name} must be one of: ${allowed.join(", ")}`);
-  if (fields.state === "landing" && i.state !== "landing") throw new HttpError(422, "Only Approve lands an issue: the user presses it in desk.");
+  if (fields.state === "landing" && i.state !== "landing") throw new HttpError(422, "Only Approve lands an issue: the user presses it in rein.");
   if (fields.waiting_on && (fields.state ?? i.state) !== "waiting")
     throw new HttpError(422, 'waiting_on is for an issue in waiting: send "state": "waiting" with it');
   if (fields.landed && (fields.state ?? i.state) !== "done")
@@ -197,7 +197,7 @@ async function applyLands(i: Issue, body: unknown) {
   if (pr && !i.link) i.link = pr[0];
 }
 
-// desk's own address as the request reached it, for the links desk writes into a chat.
+// rein's own address as the request reached it, for the links rein writes into a chat.
 export const baseOf = (req: FastifyRequest) => `${req.protocol}://${req.headers.host ?? "127.0.0.1"}`;
 
 type Req = FastifyRequest<{ Params: { slug: string }; Querystring: Record<string, string> }>;
@@ -229,14 +229,14 @@ export function routes(app: FastifyInstance) {
   calendar.routes(app);
 
   // Open issues unless state says otherwise (state=all, or a list such as state=running,waiting), in the backlog's
-  // order; with q, the ones desk's search finds, best match first; label=key:value keeps those with the label (tag=, its
+  // order; with q, the ones rein's search finds, best match first; label=key:value keeps those with the label (tag=, its
   // name until 17 Nov, too), and team= and project=, as they were before labels, the labels project and epic.
   app.get("/api/issues", async (req: Req) => {
     const { q = "", state = "", tag = "", team = "", project = "" } = req.query, label = req.query.label || tag;
     const wanted: Record<string, string> = { ...(team && { project: team }), ...(project && { epic: project }) };
     if (label) {
       const t = labels.parse(label);
-      if (!t) throw new HttpError(422, `label is key:value, as project:desk; "${label}" is none.`);
+      if (!t) throw new HttpError(422, `label is key:value, as project:rein; "${label}" is none.`);
       wanted[t[0]] = t[1];
     }
     const states = state === "all" ? store.STATES : state ? state.split(",") : OPEN;
@@ -251,12 +251,12 @@ export function routes(app: FastifyInstance) {
   app.post("/api/issues", async (req, reply) => {
     const fields = given(req.body, FIELDS);
     if (!(fields.title ?? "").trim()) throw new HttpError(422, "title is required");
-    // A chat files its own issue, sending its id or its session's ($CLAUDE_CODE_SESSION_ID), and desk binds the two in that one
+    // A chat files its own issue, sending its id or its session's ($CLAUDE_CODE_SESSION_ID), and rein binds the two in that one
     // call rather than trusting the chat with a second (17 Oct: one filed "Teammates in desk" and never bound it, so
     // the issue had no chat to settle it with): in the backlog, where the chat runs, or In progress in its folder, which
     // the chat moves into. Triage, where a chat's issue waited until 16 Nov, is the backlog now ("there is nothing really
-    // special about the triage status", the user). Since 16 Nov this is the only way a chat takes an issue: POST /work left, and /desk in any chat
-    // files and attaches as desk's agent did ("replace whatever desk needs to set things up with /desk skill").
+    // special about the triage status", the user). Since 16 Nov this is the only way a chat takes an issue: POST /work left, and /rein in any chat
+    // files and attaches as rein's agent did ("replace whatever desk needs to set things up with /desk skill").
     const sent = str(((req.body ?? {}) as Record<string, unknown>).chat);
     if ((req.body as Record<string, unknown> | null)?.state === "triage") fields.state = "backlog"; // an older chat's
     if (sent && fields.state && fields.state !== "backlog" && fields.state !== "running")
@@ -360,12 +360,12 @@ export function routes(app: FastifyInstance) {
     const folder = resolve(expand(typed));
     if (!typed || !isDir(folder)) throw new HttpError(422, `No folder ${typed}. Find one with GET /api/folders?q=<name>.`);
     const chat = chats.agentChatOf(id);
-    if (!chat) throw new HttpError(404, "desk runs no such session.");
+    if (!chat) throw new HttpError(404, "rein runs no such session.");
     if (chats.same(folder, chats.runsIn(chat))) return { says: `This chat runs in ${folder} already.` };
     if ((await hosted.holds(id))?.tasks) throw new HttpError(409, "A task still runs in the background.");
     await chats.moveTo(chat, typed);
     if (await hosted.holds(id)) await hosted.send(id, fill(HANDED, { who: "bin/move", note: `This chat runs in ${folder} now.` }));
-    return { says: `desk moves this chat into ${folder} once this turn ends, then resumes it there.` };
+    return { says: `rein moves this chat into ${folder} once this turn ends, then resumes it there.` };
   });
 
   // A session asks to compact itself, as Claude Code gives it no way to run /compact (bin/compact, which prints says).
@@ -374,24 +374,24 @@ export function routes(app: FastifyInstance) {
   app.post("/api/sessions/:slug/compact", async (req: Req) => {
     const id = req.params.slug, focus = str(((req.body ?? {}) as Record<string, unknown>).focus).trim();
     if (!focus) throw new HttpError(422, "Say what the summary must keep: focus.");
-    if (!(await hosted.holds(id))) throw new HttpError(404, "desk runs no such session.");
+    if (!(await hosted.holds(id))) throw new HttpError(404, "rein runs no such session.");
     const { tokens } = await hosted.context(id);
     if (tokens <= agents.OVER) return { says: `Not compacting: the context holds ${tokens} tokens, and under ${agents.OVER} it is not worth it. Carry on.` };
     await hosted.compact(id, focus, fill(HANDED, { who: "bin/compact", note: "The conversation was compacted." }));
-    return { says: "desk compacts this chat once this turn ends, then resumes it. End the turn now." };
+    return { says: "rein compacts this chat once this turn ends, then resumes it. End the turn now." };
   });
 
   app.get("/api/sessions/:slug/step", async (req: Req) => ({ note: await harness.afterStep(req.params.slug) }));
 
   app.get("/api/sessions/:slug", async (req: Req) => {
     const chat = chats.agentChatOf(req.params.slug);
-    if (!chat) throw new HttpError(404, "desk runs no such session.");
+    if (!chat) throw new HttpError(404, "rein runs no such session.");
     return { chat: chat.id };
   });
   app.post("/api/sessions/:slug/say", async (req: Req) => {
     const id = req.params.slug, body = (req.body ?? {}) as Record<string, unknown>, message = str(body.message);
     const chat = chats.agentChatOf(id);
-    if (!chat || chat.deleted) throw new HttpError(404, chat ? "The user deleted this chat." : "desk runs no such session.");
+    if (!chat || chat.deleted) throw new HttpError(404, chat ? "The user deleted this chat." : "rein runs no such session.");
     if (!message.trim()) throw new HttpError(422, "message is required.");
     const tagged = transcript.PUSH.test(message) ? message : fill(HANDED, { who: chats.senderOf(str(body.from)), note: message.trim() });
     try {
@@ -413,7 +413,7 @@ export function routes(app: FastifyInstance) {
 
   const followChat = (id: string) => {
     const chat = chats.agentChatOf(id);
-    if (!chat || chat.deleted) throw new HttpError(404, chat ? "The user deleted this chat." : "desk runs no such session.");
+    if (!chat || chat.deleted) throw new HttpError(404, chat ? "The user deleted this chat." : "rein runs no such session.");
   };
 
   const linkIn = (req: Req) => {
@@ -438,7 +438,7 @@ export function routes(app: FastifyInstance) {
 
   app.get("/api/follows", async () => follows.all());
 
-  // A web page can post a form to desk with no preflight, but not JSON.
+  // A web page can post a form to rein with no preflight, but not JSON.
   const jsonOnly = (req: FastifyRequest) => {
     if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) throw new HttpError(415, "Send JSON, as application/json.");
   };
@@ -478,7 +478,7 @@ export function routes(app: FastifyInstance) {
     const id = req.params.slug, body = (req.body ?? {}) as Record<string, unknown>;
     const name = str(body.name).trim(), message = str(body.message).trim(), model = str(body.model).trim() || "sonnet", effort = str(body.effort).trim();
     const lead = chats.agentChatOf(id);
-    if (!lead) throw new HttpError(404, "desk runs no such session.");
+    if (!lead) throw new HttpError(404, "rein runs no such session.");
     if (!lead.issue || lead.lead) throw new HttpError(409, "Only a chat that works an issue, and is no teammate itself, starts teammates: file its issue first.");
     const problem = teammates.nameProblem(name);
     if (problem) throw new HttpError(422, problem);
@@ -511,7 +511,7 @@ export function routes(app: FastifyInstance) {
 
   app.delete("/api/sessions/:slug/teammates/:name", async (req: FastifyRequest<{ Params: { slug: string; name: string } }>) => {
     const lead = chats.agentChatOf(req.params.slug);
-    if (!lead) throw new HttpError(404, "desk runs no such session.");
+    if (!lead) throw new HttpError(404, "rein runs no such session.");
     const mate = chats.teammatesOf(lead.id).find((c) => c.teammate === req.params.name);
     if (!mate) throw new HttpError(404, `No teammate ${req.params.name}.`);
     await chats.stopTeammate(mate);
@@ -600,7 +600,7 @@ export function routes(app: FastifyInstance) {
     issuecomments.answer(req.params.slug, req.params.thread, (req.body ?? {}) as Record<string, unknown>));
 
   const moved = (slug: string) => {
-    throw new HttpError(410, `A test desk is a session's since 12 Dec, from the folder it works in: curl -s -X POST http://127.0.0.1:${PORT}/api/sessions/$CLAUDE_CODE_SESSION_ID/test --json '{"folder": "<the folder you work in>"}', and DELETE the same address to give it back (${slug}).`);
+    throw new HttpError(410, `A test copy is a session's since 12 Dec, from the folder it works in: curl -s -X POST http://127.0.0.1:${PORT}/api/sessions/$CLAUDE_CODE_SESSION_ID/test --json '{"folder": "<the folder you work in>"}', and DELETE the same address to give it back (${slug}).`);
   };
   app.post("/api/issues/:slug/test", async (req: Req) => moved(req.params.slug));
   app.delete("/api/issues/:slug/test", async (req: Req) => moved(req.params.slug));
@@ -608,18 +608,18 @@ export function routes(app: FastifyInstance) {
   app.post("/api/sessions/:slug/test", async (req: Req) => {
     const id = req.params.slug, typed = str(((req.body ?? {}) as Record<string, unknown>).folder).trim();
     const chat = chats.agentChatOf(id);
-    if (!chat) throw new HttpError(404, "desk runs no such session.");
+    if (!chat) throw new HttpError(404, "rein runs no such session.");
     const folder = typed ? resolve(expand(typed)) : chats.runsIn(chat);
     if (!isDir(folder)) throw new HttpError(422, `No folder ${typed || folder}.`);
     try {
-      return await testdesks.ask(id, folder);
+      return await testcopies.ask(id, folder);
     } catch (error) {
-      if (error instanceof testdesks.Refused) throw new HttpError(409, error.message);
+      if (error instanceof testcopies.Refused) throw new HttpError(409, error.message);
       throw error;
     }
   });
 
-  app.delete("/api/sessions/:slug/test", async (req: Req) => ({ message: await testdesks.release(req.params.slug) }));
+  app.delete("/api/sessions/:slug/test", async (req: Req) => ({ message: await testcopies.release(req.params.slug) }));
 
   // A package added, changed or removed in the issue's worktree: composer runs in its stack's container and writes only
   // composer.json and composer.lock there (packages.ts).

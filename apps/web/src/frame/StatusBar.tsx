@@ -38,7 +38,7 @@ function Item({ i }: { i: BarItem }) {
   );
 }
 
-// A status as VS Code draws an item's text, $(name) an icon in it, of which desk has one, $(ring-<percent>), a ring of
+// A status as VS Code draws an item's text, $(name) an icon in it, of which rein has one, $(ring-<percent>), a ring of
 // what is used; the words before an icon are its word, drawn grey, as "Week" before its ring.
 function Status({ text, tone }: { text: string; tone: BarItem["tone"] }) {
   const parts = text.split(/(\$\([\w-]+\))/), icon = parts.findIndex((p) => p.startsWith("$("));

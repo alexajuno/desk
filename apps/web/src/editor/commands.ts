@@ -1,7 +1,7 @@
 // How the description editor takes keys and paste, as Linear's (https://linear.app/docs/editor): / opens the blocks,
 // Ctrl+K links the selection, Ctrl+Shift+7 makes a checklist and Ctrl+Shift+9 a numbered list (TipTap has them the
 // other way), Ctrl+Shift+\ a code block, Ctrl+Enter ticks a checklist item, and Markdown pasted as plain text turns
-// into what it says. Esc leaves the editor, so desk's own shortcuts work again.
+// into what it says. Esc leaves the editor, so rein's own shortcuts work again.
 import { Extension, type Editor, type JSONContent } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { openMenu, type MenuItem } from "../ui/menu";
@@ -42,7 +42,7 @@ function slashMenu(editor: Editor, at: number) {
   });
 }
 
-// Ctrl+K: the link under the caret, or a new one on the selection, typed in desk's menu.
+// Ctrl+K: the link under the caret, or a new one on the selection, typed in rein's menu.
 export function linkMenu(editor: Editor) {
   const { from, empty } = editor.state.selection;
   const { left, bottom } = editor.view.coordsAtPos(from);
@@ -74,7 +74,7 @@ function toggleChecked(editor: Editor) {
 const URL_ONLY = /^\s*\S+:\/\/\S+\s*$/;
 
 export const Commands = Extension.create({
-  name: "deskCommands",
+  name: "reinCommands",
   priority: 1000, // ahead of the lists' own Ctrl+Shift+7 and 9
 
   addKeyboardShortcuts() {
@@ -93,7 +93,7 @@ export const Commands = Extension.create({
     let escDown = false;
     return [
       new Plugin({
-        key: new PluginKey("deskCommands"),
+        key: new PluginKey("reinCommands"),
         props: {
           handleTextInput(view, from, _to, text) {
             const { $from } = view.state.selection;

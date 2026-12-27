@@ -21,7 +21,7 @@ export const NotifiedPage = observer(function NotifiedPage() {
   const session = row?.session ?? issues.chats.get(slug)?.session, asker = askedBy(slug), Pane = asker?.inbox?.pane;
   useRead(slug);
   useEffect(() => { if (!slug) openSearch(); }, [slug]);
-  useEffect(() => { document.title = `${asker?.name ?? "Agents"} · desk`; }, [asker]);
+  useEffect(() => { document.title = `${asker?.name ?? "Agents"} · rein`; }, [asker]);
   if (issues.bySlug.has(slug)) return <Navigate to={`/issue/${slug}`} replace />;
   if (session) return <Navigate to={`/sessions/${session}`} replace />;
   if (!slug) return <Navigate to="/" replace />;

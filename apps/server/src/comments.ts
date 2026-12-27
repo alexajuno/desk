@@ -1,4 +1,4 @@
-// Comments on a session's diff lines that stay on their lines, as GitHub's review threads (desk issue "Comments stay on
+// Comments on a session's diff lines that stay on their lines, as GitHub's review threads (rein issue "Comments stay on
 // their diff lines, as GitHub's threads", the user, 28 Oct: "we need to clone github's comment system").
 //
 // The user's comment waits on its lines, pending, until Submit review sends every pending one of the session as one
@@ -145,7 +145,7 @@ const told = (t: Thread, body: string, repo?: string) => `Thread ${t.id}, ${wher
 // The head line the chat knows a review by (Said.tsx draws it as one card), and the line that says how to answer.
 const HOW = (session: string) => `Answer each thread on its lines: curl -s "http://127.0.0.1:${PORT}/api/sessions/${session}/comments/<thread>" --json '{"body": "..."}', with "resolve": true and "fixed_in": "<commit>" once a commit fixed it.`;
 
-// --- the user's, from desk's page ------------------------------------------------------------------------------------
+// --- the user's, from rein's page ------------------------------------------------------------------------------------
 
 type Pick = Omit<Thread, "id" | "created" | "resolved" | "resolved_by" | "fixed_in">;
 
@@ -244,7 +244,7 @@ export async function yours(id: string, body: unknown): Promise<{ comment: Comme
   });
 }
 
-// Resolve or reopen, from desk's page. A reopen tells the session nothing: a reply does.
+// Resolve or reopen, from rein's page. A reopen tells the session nothing: a reply does.
 export async function resolve(id: string, on: boolean, by: Author = "you", fixedIn: string | null = null): Promise<Thread> {
   return db.write(async (tx) => {
     await threadIn(tx, id);

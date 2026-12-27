@@ -7,7 +7,7 @@ import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { deskPath } from "../app/nav";
+import { reinPath } from "../app/nav";
 
 const key = new PluginKey<Set<string>>("folds");
 const TRIANGLE = '<svg height="16" viewBox="0 0 16 16" width="16"><path d="M6.75194 10.6239C6.41861 10.8183 6 10.5779 6 10.192V5.80802C6 5.42212 6.41861 5.18169 6.75194 5.37613L10.5096 7.56811C10.8404 7.76105 10.8404 8.23895 10.5096 8.43189L6.75194 10.6239Z"></path></svg>';
@@ -28,7 +28,7 @@ function unique(id: string, ids: Set<string>) {
 const remembered = (): Record<string, string[]> => JSON.parse(localStorage.folded ?? "{}");
 
 function remember(id: string, folded: boolean) {
-  const memory = remembered(), here = deskPath(), shut = new Set(memory[here]);
+  const memory = remembered(), here = reinPath(), shut = new Set(memory[here]);
   if (folded) shut.add(`d:${id}`);
   else shut.delete(`d:${id}`);
   if (shut.size) memory[here] = [...shut];
@@ -100,7 +100,7 @@ export const Folds = Extension.create({
       new Plugin<Set<string>>({
         key,
         state: {
-          init: () => new Set((remembered()[deskPath()] ?? []).filter((k) => k.startsWith("d:")).map((k) => k.slice(2))),
+          init: () => new Set((remembered()[reinPath()] ?? []).filter((k) => k.startsWith("d:")).map((k) => k.slice(2))),
           apply(tr, folded) {
             const id = tr.getMeta(key) as string | undefined;
             if (id === undefined) return folded;

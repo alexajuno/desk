@@ -15,7 +15,7 @@ import { Crashed } from "./Crashed";
 import { rowsIn } from "./splash";
 
 // Each page's loader fetches its JSON before the router moves to it, so the page on screen stays until the next one can
-// draw whole (api/page.ts, prime). The first page desk opens on waits the same way, under the splash (app/splash.ts).
+// draw whole (api/page.ts, prime). The first page rein opens on waits the same way, under the splash (app/splash.ts).
 const at = (url: (args: LoaderFunctionArgs) => string) => (args: LoaderFunctionArgs) => prime(url(args));
 // Under the splash nothing draws until the first page can (react-router's own fallback warns when a route has none).
 const Booting = () => null;
@@ -29,7 +29,7 @@ function Listed() {
   return <Navigate to="/" replace />;
 }
 
-// desk's pages, at the addresses they always had. The frame waits for desk's rows once, as desk opens; after that it
+// rein's pages, at the addresses they always had. The frame waits for rein's rows once, as rein opens; after that it
 // has them, kept current over the sync socket.
 export const router = createBrowserRouter(
   [{ element: <Frame />, errorElement: <Crashed />, HydrateFallback: Booting, loader: rowsIn, shouldRevalidate: () => false, children: [

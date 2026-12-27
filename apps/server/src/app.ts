@@ -1,4 +1,4 @@
-// desk's server: every address desk answers (ported from desk/app.py and its routers). The pages are the app's (apps/web), which
+// rein's server: every address rein answers (ported from rein/app.py and its routers). The pages are the app's (apps/web), which
 // asks /api/page/... for their data (pages.ts); the forms the pages post answer with a redirect that may carry ?msg=
 // for the issue's page; the agents' JSON API is api.ts; the app's live sync is sync.ts.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -85,7 +85,7 @@ const hostname = (host: string) => {
   }
 };
 
-// Whether desk's own page sent the request: its Origin is the page's own address, on a loopback name or, through
+// Whether rein's own page sent the request: its Origin is the page's own address, on a loopback name or, through
 // `tailscale serve`, over HTTPS on this machine's tailnet name (tailnet.ts). The agent's curl sends none.
 function fromPage(req: FastifyRequest): boolean {
   const host = req.headers.host ?? "", name = hostname(host);
@@ -95,7 +95,7 @@ function fromPage(req: FastifyRequest): boolean {
 
 // The same for a WebSocket, whose peer must be loopback too, so neither another site nor a name rebound to 127.0.0.1
 // gets in: a WebSocket is not bound by CORS.
-function fromDesk(req: FastifyRequest): boolean {
+function fromRein(req: FastifyRequest): boolean {
   const peer = (req.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
   return fromPage(req) && LOOPBACK.has(peer);
 }
@@ -132,7 +132,7 @@ async function mustExist(slug: string, detail = "That issue is gone.") {
   if (!(await store.exists(slug))) throw new HttpError(404, detail);
 }
 
-// The value a page asked to set, as desk keeps it, or why it cannot be.
+// The value a page asked to set, as rein keeps it, or why it cannot be.
 async function checked(i: store.Issue, name: string, given: string): Promise<string | null> {
   let value: string | null = given;
   if (name === "priority" || name === "state") {
@@ -211,7 +211,7 @@ export async function create(): Promise<FastifyInstance> {
     if (params?.slug && store.isId(params.slug)) params.slug = await store.slugOf(params.slug);
   });
   app.addHook("onRequest", (req, _reply, done) =>
-    activity.within(req.url.startsWith("/api/host") ? "desk" : fromPage(req) || !req.url.startsWith("/api/") ? "you" : "claude", done));
+    activity.within(req.url.startsWith("/api/host") ? "rein" : fromPage(req) || !req.url.startsWith("/api/") ? "you" : "claude", done));
   app.addHook("onRequest", (req, _reply, done) => {
     if (LOOPBACK.has(hostname(req.headers.host ?? ""))) delete req.raw.headers["sec-websocket-extensions"];
     done();
@@ -242,14 +242,14 @@ export async function create(): Promise<FastifyInstance> {
   // Changes whenever an issue's file is added, removed or edited.
   app.get("/version", async (_req, reply) => reply.type("text/plain; charset=utf-8").send(pages.version()));
 
-  // desk's pages are the app's: each address answers with it, and the app asks /api/page/... for the data. A team's or
+  // rein's pages are the app's: each address answers with it, and the app asks /api/page/... for the data. A team's or
   // a project's old address, from a link in an issue, is the app's too, which lists the issues of its label (routes.tsx).
   for (const path of ["/issues", "/agent/:name", "/teams", "/team/:slug", "/team/:slug/*", "/projects", "/project/:slug", "/project/:slug/*", "/inbox", "/chats", "/search", "/issue/:slug", "/sessions/:id", "/design",
     "/", "/backlog", "/issues/active", "/issues/backlog", "/sessions"])
     app.get(path, async (_req, reply) => web.index(reply));
   app.get("/p/*", async (req: Req, reply) => reply.redirect(`/issue/${req.params["*"]}`, 307)); // pages were /p/<slug> before issues were called issues
   for (const path of ["/park", "/agent"]) app.get(path, async (_req, reply) => reply.redirect("/issues", 301));
-  // The app lived at /app beside the old pages while they were ported (16 Oct); its addresses are desk's own now.
+  // The app lived at /app beside the old pages while they were ported (16 Oct); its addresses are rein's own now.
   for (const path of ["/app", "/app/*"]) {
     app.get(path, async (req: Req, reply) => {
       const query = rawQuery(req);
@@ -260,7 +260,7 @@ export async function create(): Promise<FastifyInstance> {
   app.get("/assets/*", async (req: Req, reply) => web.asset(reply, `assets/${req.params["*"]}`, "public, max-age=31536000, immutable"));
   app.get("/fonts/*", async (req: Req, reply) => web.asset(reply, `fonts/${req.params["*"]}`, "public, max-age=31536000, immutable"));
   app.get("/favicon.svg", async (_req, reply) => web.asset(reply, "favicon.svg", "no-cache"));
-  // What Chrome on the phone needs to install desk as an app: its manifest and its icons.
+  // What Chrome on the phone needs to install rein as an app: its manifest and its icons.
   app.get("/manifest.webmanifest", async (_req, reply) => web.asset(reply, "manifest.webmanifest", "no-cache"));
   app.get("/sw.js", async (_req, reply) => web.asset(reply, "sw.js", "no-cache"));
   app.get("/icons/*", async (req: Req, reply) => web.asset(reply, `icons/${req.params["*"]}`, "no-cache"));
@@ -278,7 +278,7 @@ export async function create(): Promise<FastifyInstance> {
   app.get("/api/page/issue/:slug", async (req: Req) => pages.issuePage(req.params.slug));
   app.get("/api/page/session/:id/changes", async (req: Req) => pages.changesPage(req.params.id, req.query));
   app.post("/api/page/session/:id/reviewed", async (req: Req) => {
-    if (!fromPage(req)) throw new HttpError(403, "Only desk’s page ticks a file Reviewed.");
+    if (!fromPage(req)) throw new HttpError(403, "Only rein’s page ticks a file Reviewed.");
     const b = (req.body ?? {}) as { change?: unknown; path?: unknown; old?: unknown; blob?: unknown; on?: unknown };
     if (typeof b.change !== "string" || typeof b.path !== "string" || !b.path) throw new HttpError(422, "Send the file’s change and path.");
     await changes.tick(req.params.id, b.change, { path: b.path, old: typeof b.old === "string" ? b.old : null, blob: typeof b.blob === "string" ? b.blob : null }, b.on !== false);
@@ -286,7 +286,7 @@ export async function create(): Promise<FastifyInstance> {
   });
   // The user's comments on a session's diff lines (comments.ts): a new thread, its words while pending, Submit review, a
   // reply, resolve. What goes to the session comes back as message, which the page sends into the chat as the user's.
-  const page = (req: FastifyRequest, what: string) => { if (!fromPage(req)) throw new HttpError(403, `Only desk’s page ${what}.`); };
+  const page = (req: FastifyRequest, what: string) => { if (!fromPage(req)) throw new HttpError(403, `Only rein’s page ${what}.`); };
   const body = (req: FastifyRequest) => (req.body ?? {}) as Record<string, unknown>;
   app.post("/api/page/session/:id/comments", async (req: Req) => { page(req, "comments on a diff"); return comments.start(req.params.id, body(req)); });
   app.post("/api/page/session/:id/review", async (req: Req) => { page(req, "sends a review"); return comments.submit(req.params.id, body(req).body); });
@@ -323,7 +323,7 @@ export async function create(): Promise<FastifyInstance> {
     if (!threads.IS.test(id) || !chats.holderOf(id)) throw new HttpError(404, "No such thread.");
     return reply.type("text/plain; charset=utf-8").send(threads.asText(await threads.whole(id)));
   });
-  // A thread the chat follows, attached by its model on the user's word, by the thread's link or desk's id for it, and
+  // A thread the chat follows, attached by its model on the user's word, by the thread's link or rein's id for it, and
   // let go of (chats.ts, attach). The attach answers with the thread whole, for the model to read.
   const threadOf = async (req: Req, attaching: boolean) => {
     const chat = chats.found(req.params.id);
@@ -364,19 +364,19 @@ export async function create(): Promise<FastifyInstance> {
   // The Inbox's ⋯ menu, U and Backspace (Linear's): rows read, or unread again, or deleted, by their ids; with none,
   // every row, and with read, only the rows already read, as Linear's Delete all read. The app hears it as any write.
   app.post("/api/inbox/read", async (req: Req) => {
-    if (!fromPage(req)) throw new HttpError(403, "Only desk’s page changes the Inbox.");
+    if (!fromPage(req)) throw new HttpError(403, "Only rein’s page changes the Inbox.");
     const { keys, unread } = (req.body ?? {}) as unknown as { keys?: string[]; unread?: boolean };
     return { changed: await pages.markRows(unread ? "unread" : "read", Array.isArray(keys) ? keys : null) };
   });
   app.post("/api/inbox/delete", async (req: Req) => {
-    if (!fromPage(req)) throw new HttpError(403, "Only desk’s page changes the Inbox.");
+    if (!fromPage(req)) throw new HttpError(403, "Only rein’s page changes the Inbox.");
     const { keys, read } = (req.body ?? {}) as unknown as { keys?: string[]; read?: boolean };
     return { changed: await pages.markRows("delete", Array.isArray(keys) ? keys : null, read === true) };
   });
 
   app.get("/api/push/key", async () => ({ key: (await push.vapid()).publicKey }));
   app.post("/api/push/subscribe", async (req: Req) => {
-    if (!fromPage(req)) throw new HttpError(403, "Only desk’s page subscribes a browser.");
+    if (!fromPage(req)) throw new HttpError(403, "Only rein’s page subscribes a browser.");
     const { endpoint, keys } = (req.body ?? {}) as unknown as Partial<push.Subscription>;
     if (typeof endpoint !== "string" || !endpoint.startsWith("https://") || typeof keys?.p256dh !== "string" || typeof keys.auth !== "string")
       throw new HttpError(422, "Send the browser’s PushSubscription.");
@@ -384,7 +384,7 @@ export async function create(): Promise<FastifyInstance> {
     return { ok: true };
   });
   app.post("/api/push/unsubscribe", async (req: Req) => {
-    if (!fromPage(req)) throw new HttpError(403, "Only desk’s page unsubscribes a browser.");
+    if (!fromPage(req)) throw new HttpError(403, "Only rein’s page unsubscribes a browser.");
     const { endpoint } = (req.body ?? {}) as unknown as { endpoint?: unknown };
     if (typeof endpoint !== "string" || !endpoint) throw new HttpError(422, "Send the subscription’s endpoint.");
     await push.unsubscribe(endpoint);
@@ -410,7 +410,7 @@ export async function create(): Promise<FastifyInstance> {
   app.get("/api/webviews/:id", {
     websocket: true,
     preValidation: async (req, reply) => {
-      if (!fromDesk(req)) await reply.code(403).send();
+      if (!fromRein(req)) await reply.code(403).send();
     },
   }, (socket, req) => customeditors.connect(socket, (req.params as { id: string }).id));
 
@@ -492,7 +492,7 @@ export async function create(): Promise<FastifyInstance> {
   // --- the issue's one session
 
   // Start: a chat starts on the issue, in its folder. Pressed on
-  // desk's page in a folder Claude Code does not trust yet, desk trusts it and starts again, so one press does it.
+  // rein's page in a folder Claude Code does not trust yet, rein trusts it and starts again, so one press does it.
   app.post("/issue/:slug/start", async (req: Req, reply) => {
     const slug = req.params.slug, i = await store.load(slug);
     if (chats.sessionOfIssue(slug)) return back(reply, slug);
@@ -516,9 +516,9 @@ export async function create(): Promise<FastifyInstance> {
     return back(reply, slug);
   });
 
-  // Trust the issue's folder in Claude Code. Only desk's own page may ask, so the agent's curl cannot trust a folder.
+  // Trust the issue's folder in Claude Code. Only rein's own page may ask, so the agent's curl cannot trust a folder.
   app.post("/issue/:slug/trust", async (req: Req, reply) => {
-    if (!fromPage(req)) throw new HttpError(403, "Trust a folder from its issue page in desk.");
+    if (!fromPage(req)) throw new HttpError(403, "Trust a folder from its issue page in rein.");
     const i = await store.load(req.params.slug);
     try {
       agents.trust(agents.workdir(i));
@@ -529,7 +529,7 @@ export async function create(): Promise<FastifyInstance> {
   });
 
   // Approve, the gate, which shows once the issue's session said how the work lands (land.ts,
-  // approvable): desk runs those steps itself, the ones you left ticked, with no turn of the
+  // approvable): rein runs those steps itself, the ones you left ticked, with no turn of the
   // session's: "approve means just mark the issue done instead of another round of agent" (the user, 22 Oct). A step
   // that fails goes to the session, with its output. With nothing to land it is done at once. Either way, an issue with a sub-issue still open waits on it
   // instead of Done (issues.ts, landedState).
@@ -539,11 +539,11 @@ export async function create(): Promise<FastifyInstance> {
     const leave = (message: string) => (i.state === "running" ? stay(message) : back(reply, slug));
     if (!land.approvable(i)) return stay("Approve waits until the session said how the work lands.");
     const lands = land.landsOf(i)!;
-    // A test desk runs no landing step and wakes no session to land it: either would land the work in the user's real
+    // A test copy runs no landing step and wakes no session to land it: either would land the work in the user's real
     // repos. The issue moves as Approve would move it, so the button can be tested.
     if (TEST) {
-      await store.move(i, { ...(await land.leaves(i, lands)), landed: "nothing ran, on a test desk" });
-      return leave(`Approved on a test desk: ${i.title}`);
+      await store.move(i, { ...(await land.leaves(i, lands)), landed: "nothing ran, on a test copy" });
+      return leave(`Approved on a test copy: ${i.title}`);
     }
     let message = `Approved: ${i.title}`;
     // The steps you unticked, by their place: "1,3".
@@ -581,13 +581,13 @@ export async function create(): Promise<FastifyInstance> {
     return req.params.id;
   };
   const mustBePage = (req: Req) => {
-    if (!fromPage(req)) throw new HttpError(403, "Only desk's page writes into a session.");
+    if (!fromPage(req)) throw new HttpError(403, "Only rein's page writes into a session.");
   };
   app.get("/api/live/:id", {
     websocket: true,
     preValidation: async (req, reply) => {
       const { id } = req.params as { id: string };
-      if (!live.SESSION_ID.test(id) || !fromDesk(req)) await reply.code(403).send();
+      if (!live.SESSION_ID.test(id) || !fromRein(req)) await reply.code(403).send();
     },
   }, (socket, req) => void live.connect(socket, (req.params as { id: string }).id));
   app.post("/api/live/:id/send", async (req: Req) => {
@@ -695,37 +695,37 @@ export async function create(): Promise<FastifyInstance> {
   });
   // What the extensions (extensions.ts) answer: their pages, and a command the app runs, which answers with its first
   // step, then with the next each time the app answers a quick pick it opened.
-  const mustBeDesk = (req: Req) => {
-    if (!fromPage(req)) throw new HttpError(403, "Only desk's page asks an extension to change anything or runs its commands.");
+  const mustBeRein = (req: Req) => {
+    if (!fromPage(req)) throw new HttpError(403, "Only rein's page asks an extension to change anything or runs its commands.");
   };
   const askPage = async (req: Req, reply: FastifyReply) => {
-    if (req.method !== "GET") mustBeDesk(req);
-    const said = await extensions.askPage(req.params.id, { method: req.method, path: req.params["*"], query: new URL(req.url, "http://desk").search.slice(1), body: req.body });
+    if (req.method !== "GET") mustBeRein(req);
+    const said = await extensions.askPage(req.params.id, { method: req.method, path: req.params["*"], query: new URL(req.url, "http://rein").search.slice(1), body: req.body });
     return reply.code(said.status).send(said.body);
   };
   app.get("/api/pages/:id/*", askPage);
   app.post("/api/pages/:id/*", askPage);
   app.post("/api/commands/:id", async (req: Req) => {
-    mustBeDesk(req);
+    mustBeRein(req);
     const { args } = (req.body ?? {}) as unknown as { args?: unknown[] };
     return extensions.run(req.params.id, Array.isArray(args) ? args : []);
   });
   app.post("/api/commands/asks/:id", async (req: Req) => {
-    mustBeDesk(req);
+    mustBeRein(req);
     const { pick } = (req.body ?? {}) as unknown as { pick?: number | null };
     if (pick !== null && !Number.isInteger(pick)) throw new HttpError(422, "Send the item picked, by its place in the list, or null.");
     return extensions.answer(req.params.id, pick ?? null);
   });
-  // Ends the process of a session desk's host holds, for the bar's Sessions list, from desk's page alone: its next message
+  // Ends the process of a session rein's host holds, for the bar's Sessions list, from rein's page alone: its next message
   // starts it again.
   app.post("/api/sessions/:id/close", async (req: Req) => {
     mustBePage(req);
-    if (!(await hosted.holds(req.params.id))) throw new HttpError(404, "desk's host holds no such session.");
+    if (!(await hosted.holds(req.params.id))) throw new HttpError(404, "rein's host holds no such session.");
     await hosted.close(req.params.id);
     return { ok: true };
   });
   app.post("/api/live/:id/run", async (req: Req) => {
-    if (!fromThisLaptop(req)) throw new HttpError(403, "Only desk's page on this laptop runs a command here.");
+    if (!fromThisLaptop(req)) throw new HttpError(403, "Only rein's page on this laptop runs a command here.");
     const session = sessionOf(req), { command, shell = "bash" } = (req.body ?? {}) as { command?: unknown; shell?: unknown };
     if (typeof command !== "string" || !command.trim()) throw new HttpError(422, "Send the command to run.");
     if (typeof shell !== "string" || !runner.SHELLS.includes(shell)) throw new HttpError(422, `Only ${runner.SHELLS.join(" and ")} blocks run here.`);
@@ -796,22 +796,22 @@ export async function create(): Promise<FastifyInstance> {
   app.get("/api/sync", {
     websocket: true,
     preValidation: async (req, reply) => {
-      if (!fromDesk(req)) await reply.code(403).send();
+      if (!fromRein(req)) await reply.code(403).send();
     },
   }, (socket, req) => void sync.connect(socket, req.query as Record<string, string | undefined>));
 
   app.get("/api/voice", {
     websocket: true,
     preValidation: async (req, reply) => {
-      if (!fromDesk(req)) await reply.code(403).send();
+      if (!fromRein(req)) await reply.code(403).send();
     },
   }, (socket) => voice.connect(socket));
 
-  // --- the session host (host.ts), which tells desk here what each session does (turns.ts)
+  // --- the session host (host.ts), which tells rein here what each session does (turns.ts)
   app.get("/api/host", {
     websocket: true,
     preValidation: async (req, reply) => {
-      if (!fromDesk(req)) await reply.code(403).send();
+      if (!fromRein(req)) await reply.code(403).send();
     },
   }, (socket) => turns.connect(socket));
 

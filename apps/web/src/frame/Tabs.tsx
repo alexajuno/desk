@@ -11,7 +11,7 @@ import { asideOpen, toggleAside } from "./Aside";
 import { GLYPH } from "../ui/icons";
 import { media } from "luic/media.stylex";
 import { color, radius, space, type } from "luic/tokens.stylex";
-import { deskPart } from "../ui/tokens.stylex";
+import { reinPart } from "../ui/tokens.stylex";
 
 const FILL: CSSProperties = { background: "var(--tabs-fill)" };
 
@@ -51,7 +51,7 @@ const s = stylex.create({
     bottom: { default: null, [media.phone]: 0 },
     zIndex: { default: null, [media.phone]: 7 },
     boxSizing: { default: null, [media.phone]: "border-box" },
-    height: { default: null, [media.phone]: deskPart["--tabs-h"] },
+    height: { default: null, [media.phone]: reinPart["--tabs-h"] },
     paddingBottom: { default: null, [media.phone]: "env(safe-area-inset-bottom)" },
     borderTopWidth: { default: null, [media.phone]: 1 },
     borderTopStyle: { default: null, [media.phone]: "solid" },

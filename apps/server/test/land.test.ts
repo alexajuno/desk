@@ -4,7 +4,7 @@ import { after, test } from "node:test";
 import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), home = r.root;
-Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "", DESK_CONNECT: "0", XDG_RUNTIME_DIR: home, PORT: "8790" });
+Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "", REIN_CONNECT: "0", XDG_RUNTIME_DIR: home, PORT: "8790" });
 delete process.env.INVOCATION_ID;
 const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), inbox = await import("../src/inbox.ts"), store = await import("../src/issues.ts");
 await db.open();
@@ -55,7 +55,7 @@ test("Approve goes back to the issue, saying what landed while the issue goes on
   const slug = await running("Back to it");
   const to = async () => (await approve(slug)).headers.location!;
   await patch(slug, { lands: { steps: ["true"], state: "running" } });
-  assert.equal(new URL(await to(), "http://desk").searchParams.get("msg"), "Landed: Back to it");
+  assert.equal(new URL(await to(), "http://rein").searchParams.get("msg"), "Landed: Back to it");
   await patch(slug, { lands: { steps: ["true"] } });
   assert.equal(await to(), `/issue/${slug}`);
 });

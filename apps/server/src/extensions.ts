@@ -1,13 +1,13 @@
-// desk's extensions, cloned from VS Code's: "i feel like we need an unified format of extensions similar to vscode",
+// rein's extensions, cloned from VS Code's: "i feel like we need an unified format of extensions similar to vscode",
 // "we should clone vscode just clone their design" (the user, 29 Nov). Each is a folder in the repo's extensions/, as VS
 // Code's built-in ones sit in its repo's extensions/: a package.json, VS Code's manifest (its name, displayName,
 // description, icon, main, and contributes.configuration and contributes.commands), and the module main names, whose
-// activate(context) desk calls as it starts and whose deactivate() it calls when activating fails. The module imports
-// desk's API as `import * as desk from "desk"`, as one of VS Code's imports "vscode" (deskapi.ts): the window's status
-// bar items, quick picks and messages, commands, and the settings, read from desk's settings.json under the names the
-// manifest contributes (settings.ts). desk runs every one of them ("a toggle for all extension that desk connects to it
+// activate(context) rein calls as it starts and whose deactivate() it calls when activating fails. The module imports
+// rein's API as `import * as rein from "rein"`, as one of VS Code's imports "vscode" (reinapi.ts): the window's status
+// bar items, quick picks and messages, commands, and the settings, read from rein's settings.json under the names the
+// manifest contributes (settings.ts). rein runs every one of them ("a toggle for all extension that desk connects to it
 // or not similar to vscode's" was the user's on 29 Nov, until 27 Dec's "no setting at all"). An extension runs inside
-// desk's process, as VS Code's extension host runs all of them in one.
+// rein's process, as VS Code's extension host runs all of them in one.
 //
 // What the window draws comes to the app over the sync (sync.ts, extensions): the status bar items shown, and the
 // commands the running extensions contribute, which the app's command menu lists. A command the app runs answers over
@@ -34,7 +34,7 @@ import * as waits from "./waits.ts";
 
 export const DIR = join(REPO, "extensions");
 
-// --- VS Code's manifest, the parts desk reads -------------------------------------------------------------------------
+// --- VS Code's manifest, the parts rein reads -------------------------------------------------------------------------
 
 export interface Property {
   type?: string | string[];
@@ -74,7 +74,7 @@ interface Extension {
 
 const all = new Map<string, Extension>(); // by name, as the folders give them
 
-// --- VS Code's classes, as the API module gives them (deskapi.ts) ------------------------------------------------------
+// --- VS Code's classes, as the API module gives them (reinapi.ts) ------------------------------------------------------
 
 export class Disposable {
   #dispose: () => unknown;
@@ -203,7 +203,7 @@ const pages = new Map<string, { owner: string; title: string; provider: PageProv
 
 export const StatusBarAlignment = { Left: 1, Right: 2 } as const;
 export type StatusBarAlignment = (typeof StatusBarAlignment)[keyof typeof StatusBarAlignment];
-// On a test desk an extension runs in Test, so that it leaves the user's things alone, as desk's own code does there
+// On a test copy an extension runs in Test, so that it leaves the user's things alone, as rein's own code does there
 // (config.ts, TEST).
 export const ExtensionMode = { Production: 1, Development: 2, Test: 3 } as const;
 export type ExtensionMode = (typeof ExtensionMode)[keyof typeof ExtensionMode];
@@ -230,7 +230,7 @@ export interface QuickPickItem {
   picked?: boolean;
 }
 
-// The two of VS Code's colours a status bar item takes, as desk's roles; any other is left out, since a colour comes
+// The two of VS Code's colours a status bar item takes, as rein's roles; any other is left out, since a colour comes
 // from the theme.
 const TONES: Record<string, string> = { "statusBarItem.warningForeground": "warning", "statusBarItem.errorForeground": "danger" };
 
@@ -299,7 +299,7 @@ async function provide(id: string, p: Provided) {
     if (server) await claudemcp.put(id, toClaude(server), p.owner);
     else await claudemcp.drop(id, p.owner);
   } catch (error) {
-    console.error(`desk: ${p.owner}'s MCP server ${id}`, error);
+    console.error(`rein: ${p.owner}'s MCP server ${id}`, error);
   }
 }
 
@@ -364,7 +364,7 @@ export function run(id: string, args: unknown[]): Promise<Step> {
   runs.set(r.id, r);
   void running.run(r, async () => command.run(...args)).then(
     () => undefined,
-    (error: Error) => (console.error(`desk: ${id}`, error), error.message || String(error)),
+    (error: Error) => (console.error(`rein: ${id}`, error), error.message || String(error)),
   ).then((error) => {
     runs.delete(r.id);
     r.next.resolve({ toasts: r.toasts.splice(0), ...(error ? { error } : {}) });
@@ -405,11 +405,11 @@ function showQuickPick<T extends string | QuickPickItem>(items: T[] | Promise<T[
   }));
 }
 
-// A message for the app that ran the command, as a toast; one said with no app to show it goes to desk's log.
+// A message for the app that ran the command, as a toast; one said with no app to show it goes to rein's log.
 function message(owner: string, text: string): Promise<undefined> {
   const r = running.getStore();
   if (r) r.toasts.push(text);
-  else console.log(`desk: ${owner}: ${text}`);
+  else console.log(`rein: ${owner}: ${text}`);
   return Promise.resolve(undefined);
 }
 
@@ -453,21 +453,21 @@ function configuration(section = "") {
   };
 }
 
-// A hand edit that does not fit its setting is said once, as desk's own are (settings.ts, read); then the change goes
+// A hand edit that does not fit its setting is said once, as rein's own are (settings.ts, read); then the change goes
 // to each running extension that listens.
 settings.onChange((names) => {
   const props = properties();
   for (const name of names) {
     const p = props.get(name), v = settings.value(name);
     const why = p && v !== undefined ? wrong(p, v) : "";
-    if (why) console.error(`desk: ${settings.FILE}: ${name} is left at its default, since ${why}`);
+    if (why) console.error(`rein: ${settings.FILE}: ${name} is left at its default, since ${why}`);
   }
   const e = { affectsConfiguration: (s: string) => names.some((n) => n === s || n.startsWith(`${s}.`)) };
   for (const { owner, listener } of configListeners) {
     try {
-      void Promise.resolve(listener(e)).catch((error) => console.error(`desk: ${owner}`, error));
+      void Promise.resolve(listener(e)).catch((error) => console.error(`rein: ${owner}`, error));
     } catch (error) {
-      console.error(`desk: ${owner}`, error);
+      console.error(`rein: ${owner}`, error);
     }
   }
 });
@@ -486,7 +486,7 @@ async function memento(owner: string): Promise<Memento> {
   };
 }
 
-// --- the API, one for each extension, as VS Code makes one for each (deskapi.ts) ---------------------------------------
+// --- the API, one for each extension, as VS Code makes one for each (reinapi.ts) ---------------------------------------
 
 export function api(owner: string) {
   return {
@@ -576,20 +576,20 @@ export function api(owner: string) {
 
 // --- loading -----------------------------------------------------------------------------------------------------------
 
-// `import ... from "desk"` in an extension is deskapi.ts, bound to the extension by its folder, as VS Code's loader
+// `import ... from "rein"` in an extension is reinapi.ts, bound to the extension by its folder, as VS Code's loader
 // answers "vscode" with that extension's API.
-const API = pathToFileURL(fileURLToPath(new URL("./deskapi.ts", import.meta.url))).href;
+const API = pathToFileURL(fileURLToPath(new URL("./reinapi.ts", import.meta.url))).href;
 registerHooks({
   resolve(specifier, context, next) {
     const path = context.parentURL?.startsWith("file:") ? relative(DIR, fileURLToPath(context.parentURL)) : "";
     const owner = path && !path.startsWith("..") ? path.split(sep)[0]! : "";
-    if (specifier === "desk") return { url: `${API}?extension=${encodeURIComponent(owner)}`, shortCircuit: true };
+    if (specifier === "rein") return { url: `${API}?extension=${encodeURIComponent(owner)}`, shortCircuit: true };
     if (owner && /^(@|[^./#])/.test(specifier) && !/^[a-z][a-z0-9+.-]*:/i.test(specifier)) return next(specifier, { ...context, parentURL: import.meta.url });
     return next(specifier, context);
   },
 });
 
-// Each folder of extensions/ with a manifest; read as desk starts, as VS Code reads its extensions as it starts.
+// Each folder of extensions/ with a manifest; read as rein starts, as VS Code reads its extensions as it starts.
 function readAll() {
   for (const name of existsSync(DIR) ? readdirSync(DIR).sort() : []) {
     const dir = join(DIR, name), file = join(dir, "package.json");
@@ -597,7 +597,7 @@ function readAll() {
     try {
       all.set(name, { name, dir, manifest: JSON.parse(readFileSync(file, "utf8")) as Manifest, running: null });
     } catch (error) {
-      console.error(`desk: extensions/${name}/package.json does not read`, error);
+      console.error(`rein: extensions/${name}/package.json does not read`, error);
     }
   }
 }
@@ -612,14 +612,14 @@ async function activate(e: Extension) {
     e.running.deactivate = module.deactivate;
     await module.activate?.(context);
   } catch (error) {
-    console.error(`desk: extension ${e.name} did not activate`, error);
+    console.error(`rein: extension ${e.name} did not activate`, error);
     await deactivate(e);
   } finally {
     barChanged();
   }
 }
 
-// deactivate(), then what it holds in its subscriptions, then whatever else it made and left out of them, so that desk
+// deactivate(), then what it holds in its subscriptions, then whatever else it made and left out of them, so that rein
 // shows nothing of an extension that did not activate.
 async function deactivate(e: Extension) {
   const r = e.running;
@@ -629,7 +629,7 @@ async function deactivate(e: Extension) {
     try {
       await f();
     } catch (error) {
-      console.error(`desk: extension ${e.name}'s ${what}`, error);
+      console.error(`rein: extension ${e.name}'s ${what}`, error);
     }
   };
   await quietly("deactivate", () => r.deactivate?.());

@@ -3,7 +3,7 @@ import { observer } from "mobx-react-lite";
 import { observable, runInAction } from "mobx";
 import { Fragment, useContext, useEffect, useState, type ReactNode } from "react";
 import { LineButton, Mention, QuietButton, ReplyField } from "luic";
-import { PRIORITY_NAMES, shortDate, STATE_NAMES, type Priority, type State } from "../lib/desk";
+import { PRIORITY_NAMES, shortDate, STATE_NAMES, type Priority, type State } from "../lib/rein";
 import { issues, type IssueComment, type IssueEvent, type IssueThread } from "../store/issues";
 import { Answerer } from "../sessions/answering";
 import { useLive } from "../sessions/live";
@@ -58,7 +58,7 @@ function Said({ c }: { c: IssueComment }) {
   );
 }
 
-const WHO = { you: "You", claude: "Claude", desk: "desk" } as const;
+const WHO = { you: "You", claude: "Claude", rein: "rein" } as const;
 
 function Event({ e }: { e: IssueEvent }) {
   const at = e.at * 1000;
@@ -88,7 +88,7 @@ function Event({ e }: { e: IssueEvent }) {
       break;
   }
   if (e.who === "you" || e.who === "claude") mark = <Face by={e.who} />;
-  else if (e.who === "desk") mark = <span {...stylex.props(s.icon)}>{GLYPH.system}</span>;
+  else if (e.who === "rein") mark = <span {...stylex.props(s.icon)}>{GLYPH.system}</span>;
   return (
     <div {...stylex.props(s.event)}>
       <span {...stylex.props(s.mark)}>{mark}</span>

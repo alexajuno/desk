@@ -3,7 +3,7 @@ import { Bar as PlainBar, BarLink as PlainBarLink, BarTitle as PlainBarTitle, Ic
 import { observer } from "mobx-react-lite";
 import type { ReactNode } from "react";
 import { countOf } from "../agents/listing";
-import { STATUS_NAMES } from "../lib/desk";
+import { STATUS_NAMES } from "../lib/rein";
 import { openSearch } from "../search/SearchBox";
 import { GLYPH, StateIcon } from "./icons";
 import { media } from "luic/media.stylex";

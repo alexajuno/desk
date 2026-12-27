@@ -16,8 +16,8 @@
       "node"
     ],
     "paths": {
-      "desk": [
-        "./src/deskapi.ts"
+      "rein": [
+        "./src/reinapi.ts"
       ],
       "@modelcontextprotocol/sdk/*": [
         "./node_modules/@modelcontextprotocol/sdk/dist/esm/*"

@@ -4,22 +4,23 @@ import MarkdownIt from "markdown-it";
 import { postJson, reason } from "../api/http";
 import { toClipboard } from "../issues/actions";
 import { toast } from "luic";
-import { KEY } from "./desk";
+import { KEY } from "./rein";
 import { shellCommand, shellOf } from "./shellblock";
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: false });
 
-md.linkify.add(`${KEY.toLowerCase()}-`, {
-  validate: (text, pos) => (text.slice(pos - KEY.length - 1, pos) === `${KEY}-` ? /^\d+\b/.exec(text.slice(pos))?.[0].length ?? 0 : 0),
-  normalize: (match) => { match.url = `/issue/${match.raw}`; },
-});
+for (const key of [KEY, "DESK"])
+  md.linkify.add(`${key.toLowerCase()}-`, {
+    validate: (text, pos) => (text.slice(pos - key.length - 1, pos) === `${key}-` ? /^\d+\b/.exec(text.slice(pos))?.[0].length ?? 0 : 0),
+    normalize: (match) => { match.url = `/issue/${match.raw}`; },
+  });
 
-// A link an agent writes to desk on its own machine, http://localhost:8790/issue/x as desk's prompts give it: this
-// desk's own page, so it opens here, as the phone reaches desk at another address (tailscale serve onto 8790).
-const DESK_HERE = /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):(\d+)(\/[^]*)$/;
+// A link an agent writes to rein on its own machine, http://localhost:8790/issue/x as rein's prompts give it: this
+// rein's own page, so it opens here, as the phone reaches rein at another address (tailscale serve onto 8790).
+const REIN_HERE = /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):(\d+)(\/[^]*)$/;
 
 function place(url: string) {
-  const here = DESK_HERE.exec(url);
+  const here = REIN_HERE.exec(url);
   const href = here && (here[1] === "8790" || here[1] === location.port) ? here[2] : url;
   return { href, outside: /^https?:\/\//.test(href) && !href.startsWith(location.origin) };
 }
@@ -45,9 +46,9 @@ export function linksIn(text: string): Linked[] {
 }
 
 // A local image a reply names, as a full path ending in an image's extension, written as plain text, code, a link or
-// ![](…): desk draws it, from the file, under the paragraph or list item naming it, the path staying as written ("how
+// ![](…): rein draws it, from the file, under the paragraph or list item naming it, the path staying as written ("how
 // about desk's code deterministically convert the local path to image within desk?", the user, 27 Nov). A path starts at
-// ~/ or at one of Linux's own top folders, so that desk's own addresses, as /issue/<slug>/f/review-1.png, stay links.
+// ~/ or at one of Linux's own top folders, so that rein's own addresses, as /issue/<slug>/f/review-1.png, stay links.
 // The server serves only a path the chat's replies name (app.ts, /api/live/:id/file); a code block draws none.
 const LOCAL = /(?<![\w.~/:-])(?:~|\/(?:home|tmp|mnt|media|opt|srv|var|usr|root|run|etc|data))\/[^\s`'"<>()[\]{}|*]*?\.(?:png|jpe?g|gif|webp)(?![\w/])/gi;
 const isLocal = (path: string) => { LOCAL.lastIndex = 0; const m = LOCAL.exec(path); return m?.[0] === path; };
@@ -150,7 +151,7 @@ document.addEventListener("click", (e) => {
     sending.add(run);
     void postJson(`/api/live/${session}/run`, { command, shell: shellOf(label) })
       .then(async (res) => { if (!res.ok) toast(await reason(res)); })
-      .catch(() => toast("desk did not answer."))
+      .catch(() => toast("rein did not answer."))
       .finally(() => sending.delete(run));
     return;
   }

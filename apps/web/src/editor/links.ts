@@ -1,11 +1,11 @@
 // A link in a description, as Linear's (measured on linear.app on 2026-10-19): while you are not typing in the
-// description, a click opens it, in a new tab when it leads out of desk, and puts no caret there. While you are, a
+// description, a click opens it, in a new tab when it leads out of rein, and puts no caret there. While you are, a
 // click selects the whole link and brings up the link bar over it (Description.tsx), to change its address, open it or
 // remove it. Ctrl+click opens it either way. Its address shows in a tooltip (ui/tooltip.ts), from content.ts's data-tip.
 import { Extension, getMarkRange } from "@tiptap/core";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
-import { MENTION } from "../lib/desk";
+import { MENTION } from "../lib/rein";
 import { issues } from "../store/issues";
 import { go } from "../app/nav";
 import { unfoldTo } from "../ui/folds";
@@ -38,7 +38,7 @@ const linkAt = (view: EditorView, e: MouseEvent) => {
 };
 
 export const Links = Extension.create({
-  name: "deskLinks",
+  name: "reinLinks",
 
   addProseMirrorPlugins() {
     let opening: HTMLAnchorElement | null = null; // the link a press began on, opened if the press ends on it

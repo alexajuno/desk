@@ -1,4 +1,4 @@
-// The files attached in a composer that Claude does not take inline as an image, such as a PDF, a CSV or a zip: desk
+// The files attached in a composer that Claude does not take inline as an image, such as a PDF, a CSV or a zip: rein
 // keeps each in UPLOADS_DIR/<session>/, and the message names it by its path on a line of its own, which Claude reads
 // with its tools, as it reads a file dragged into Claude Code's terminal. The chat shows those lines as the files' names.
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";

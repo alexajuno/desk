@@ -1,20 +1,20 @@
-# desk as a user service, so Approve on an issue in desk's own repo can restart it on the merged code: land.ts exits the
+# rein as a user service, so Approve on an issue in rein's own repo can restart it on the merged code: land.ts exits the
 # process after the merge and Restart=always brings it back. Node runs the server's TypeScript as it is; land.ts runs
-# bin/build, which installs the packages and builds the app, before it exits. By hand: bin/build && systemctl --user restart desk
+# bin/build, which installs the packages and builds the app, before it exits. By hand: bin/build && systemctl --user restart rein
 #
 # Installed as a link to this file, so the unit systemd runs is the one on main (until 16 Nov it was a copy):
 #
-#   ln -sf ~/projects/desk/desk.service ~/.config/systemd/user/desk.service
-#   systemctl --user daemon-reload && systemctl --user enable --now desk
+#   ln -sf ~/projects/rein/rein.service ~/.config/systemd/user/rein.service
+#   systemctl --user daemon-reload && systemctl --user enable --now rein
 [Unit]
-Description=desk, the issue workspace on 127.0.0.1:8790
-Wants=desk.socket
-After=desk.socket
+Description=rein, a small layer over Claude Code, on 127.0.0.1:8790
+Wants=rein.socket
+After=rein.socket
 StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-WorkingDirectory=%h/projects/desk
+WorkingDirectory=%h/projects/rein
 # claude, kitty, hyprctl and git live outside systemd's default PATH, and node and pnpm in volta's
 Environment=PATH=%h/.local/bin:%h/.cargo/bin:%h/.volta/bin:/usr/local/bin:/usr/bin
 ExecStart=%h/.volta/bin/node apps/server/src/main.ts
