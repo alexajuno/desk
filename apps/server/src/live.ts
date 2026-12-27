@@ -392,7 +392,7 @@ export async function interrupt(id: string) {
 
 const INDEX_CAP = 200_000;
 const WALK_MS = 3_000;
-const SEARCH_ROWS = 15;
+export const SEARCH_ROWS = 15;
 const PATH_ROWS = 10;
 const KEPT_LISTS = 8;
 
@@ -410,12 +410,14 @@ function respectsGitignore(cwd: string): boolean {
   return true;
 }
 
-const git = (cwd: string, args: string[]) => new Promise<string | null>((done) =>
+export const git = (cwd: string, args: string[]) => new Promise<string | null>((done) =>
   execFile("git", args, { cwd, maxBuffer: 64 * 1024 * 1024 }, (error, stdout) => done(error ? null : stdout)));
 
-const inFolder = (dir: string) => readdir(dir, { withFileTypes: true }).catch(() => []);
+export const inFolder = (dir: string) => readdir(dir, { withFileTypes: true }).catch(() => []);
 
-async function walk(root: string, found: Set<string>) {
+type Skips = (name: string, path: string) => boolean;
+
+async function walk(root: string, found: Set<string>, skips: Skips) {
   const until = Date.now() + WALK_MS;
   const room = () => found.size < INDEX_CAP && Date.now() < until;
   for (let level = [""], next: string[] = []; level.length && room(); level = next, next = []) {
@@ -425,25 +427,30 @@ async function walk(root: string, found: Set<string>) {
           const path = dir ? `${dir}/${entry.name}` : entry.name;
           if (!entry.isDirectory()) {
             if (found.size < INDEX_CAP) found.add(path);
-          } else if (entry.name !== ".git") next.push(path);
+          } else if (entry.name !== ".git" && !skips(entry.name, join(root, path))) next.push(path);
         }
       }));
     }
   }
 }
 
-async function index(cwd: string, respect: boolean): Promise<string[]> {
+export function withFolders(paths: Iterable<string>): Set<string> {
+  const all = new Set<string>();
+  for (const path of paths) {
+    for (let at = path.indexOf("/"); at >= 0; at = path.indexOf("/", at + 1)) all.add(path.slice(0, at + 1));
+    if (!path.endsWith("/")) all.add(path);
+  }
+  return all;
+}
+
+async function index(cwd: string, respect: boolean, skips: Skips): Promise<string[]> {
   const place = await git(cwd, ["rev-parse", "--show-cdup", "--show-prefix"]);
   const [up, inside] = place?.split("\n") ?? ["", ""];
   const root = resolve(cwd, up);
   const listed = place === null ? null : await git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]);
   const found = new Set(listed?.split("\0").filter(Boolean));
-  if (listed === null || !respect) await walk(listed === null ? cwd : root, found);
-  const all = new Set<string>();
-  for (const path of found) {
-    for (let at = path.indexOf("/"); at >= 0; at = path.indexOf("/", at + 1)) all.add(path.slice(0, at + 1));
-    if (!path.endsWith("/")) all.add(path);
-  }
+  if (listed === null || !respect) await walk(listed === null ? cwd : root, found, skips);
+  const all = withFolders(found);
   if (listed === null || !inside) return [...all];
   return [...all].flatMap((path) => {
     if (path.startsWith(inside)) return path.slice(inside.length) || [];
@@ -452,12 +459,12 @@ async function index(cwd: string, respect: boolean): Promise<string[]> {
   });
 }
 
-function filesIn(cwd: string): Promise<string[]> {
-  const respect = respectsGitignore(cwd), key = `${respect} ${cwd}`;
+export function filesIn(cwd: string, skips?: Skips): Promise<string[]> {
+  const respect = respectsGitignore(cwd), key = `${respect} ${Boolean(skips)} ${cwd}`, skip = skips ?? (() => false);
   let known = lists.get(key);
-  if (!known) known = { at: Date.now(), list: index(cwd, respect) };
+  if (!known) known = { at: Date.now(), list: index(cwd, respect, skip) };
   else if (Date.now() - known.at >= 30_000) {
-    const stale = known, next = index(cwd, respect);
+    const stale = known, next = index(cwd, respect, skip);
     stale.at = Date.now();
     void next.then(() => (stale.list = next));
   }
@@ -469,7 +476,7 @@ function filesIn(cwd: string): Promise<string[]> {
 
 const BOUNDARY = "/_-. ";
 
-function scoreOf(path: string, hay: string, q: string): number | null {
+export function scoreOf(path: string, hay: string, q: string): number | null {
   let best: number | null = null;
   for (let start = hay.indexOf(q[0]); start >= 0; start = hay.indexOf(q[0], start + 1)) {
     let score = 0;
@@ -505,7 +512,7 @@ function search(paths: string[], q: string): string[] {
   return top.map((row) => row.path);
 }
 
-const named = (entry: { name: string; isDirectory: () => boolean }) => (entry.isDirectory() ? `${entry.name}/` : entry.name);
+export const named = (entry: { name: string; isDirectory: () => boolean }) => (entry.isDirectory() ? `${entry.name}/` : entry.name);
 
 export async function files(id: string, q: string): Promise<string[]> {
   const cwd = (await meta(id)).cwd;
@@ -520,7 +527,7 @@ export async function entries(id: string, q: string): Promise<string[]> {
   const cut = q.lastIndexOf("/") + 1, folder = q.slice(0, cut), start = q.slice(cut).toLowerCase();
   const found = await inFolder(folder.startsWith("~/") ? join(HOME, folder.slice(2)) : resolve(cwd, folder));
   const shown = folder.replace(/^(\.\/+)+/, "");
-  return found.filter((e) => !e.name.startsWith(".") && e.name.toLowerCase().startsWith(start))
+  return found.filter((e) => (start.startsWith(".") || !e.name.startsWith(".")) && e.name.toLowerCase().startsWith(start))
     .sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }))
     .slice(0, PATH_ROWS).map((e) => shown + named(e));
 }

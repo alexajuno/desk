@@ -21,6 +21,7 @@ import * as models from "./models.ts";
 import * as pages from "./pages.ts";
 import * as pins from "./pins.ts";
 import * as push from "./push.ts";
+import { isDir, refs, repos } from "./refs.ts";
 import * as runner from "./runner.ts";
 import * as changes from "./changes.ts";
 import * as activity from "./activity.ts";
@@ -176,39 +177,13 @@ async function setFields(slugs: string[], name: string, given: string): Promise<
 
 // --- Works in: your repos, and path completion ---------------------------------------------------------------------
 
-const SKIP = new Set(["node_modules", "vendor", ".venv", "venv", "__pycache__", "dist", "build", ".git"]);
-let reposCache: [number, string[]] = [0, []];
-
-const isDir = (path: string) => {
-  try {
-    return statSync(path).isDirectory();
-  } catch {
-    return false;
-  }
-};
-
-function repos(): string[] {
-  if (Date.now() / 1000 - reposCache[0] < 60) return reposCache[1];
-  const found: string[] = [], stack: [string, number][] = settings.roots().map((root) => [root, 0]);
-  while (stack.length) {
-    const [folder, depth] = stack.pop()!;
-    let entries: string[];
-    try {
-      entries = readdirSync(folder).filter((name) => !SKIP.has(name) && !name.startsWith(".") && isDir(join(folder, name))).sort();
-    } catch {
-      continue;
-    }
-    for (const name of entries) {
-      const entry = join(folder, name);
-      if (existsSync(join(entry, ".git"))) found.push(entry);
-      else if (depth < 2) stack.push([entry, depth + 1]);
-    }
-  }
-  reposCache = [Date.now() / 1000, found.sort()];
-  return reposCache[1];
-}
-
 const tilde = (path: string) => (path.startsWith(HOME) ? `~${path.slice(HOME.length)}` : path);
+
+// Used: the issues' folders, and the folders chats ran in, such as one picked for a new chat.
+async function used(): Promise<string[]> {
+  const kept = [...[...(await store.shown()).values()].map((i) => i.folder), ...chats.agentChats().map((c) => c.cwd)];
+  return [...new Set(kept)].filter((f): f is string => Boolean(f)).filter((f) => !f.includes("/worktrees/") && isDir(expand(f))).map(tilde);
+}
 
 async function folders(q: string): Promise<string[]> {
   if (q.startsWith("~") || q.startsWith("/")) {
@@ -222,10 +197,7 @@ async function folders(q: string): Promise<string[]> {
     const inside = names.map((n) => tilde(join(parent, n)));
     return partial ? inside : [tilde(resolve(parent)), ...inside];
   }
-  // Used: the issues' folders, and the folders chats ran in, such as one picked for a new chat.
-  const used = [...[...(await store.loadAll()).values()].map((i) => i.folder), ...chats.agentChats().map((c) => c.cwd)]
-    .filter((f): f is string => Boolean(f)).filter((f) => !f.includes("/worktrees/") && isDir(expand(f))).map(tilde);
-  const paths = [...new Set([...repos().map(tilde), ...used])].sort();
+  const paths = [...new Set([...repos().map(tilde), ...(await used())])].sort();
   const want = q.toLowerCase().split(/\s+/).filter(Boolean);
   return paths.filter((p) => want.every((w) => p.toLowerCase().includes(w))).slice(0, 30);
 }
@@ -815,6 +787,7 @@ export async function create(): Promise<FastifyInstance> {
   });
   app.get("/api/live/:id/files", async (req: Req) => live.files(sessionOf(req), req.query.q ?? ""));
   app.get("/api/live/:id/entries", async (req: Req) => live.entries(sessionOf(req), req.query.q ?? ""));
+  app.get("/api/live/:id/refs", async (req: Req) => refs((await live.meta(sessionOf(req))).cwd, req.query.q ?? "", await used()));
   app.get("/api/live/:id/commands", async (req: Req) => live.commands(sessionOf(req)));
   app.get("/api/live/:id/end", async (req: Req, reply) => web.packed(reply, await live.glance(sessionOf(req))));
   app.get("/api/live/:id/older/:n/:name", async (req: Req, reply) => {
