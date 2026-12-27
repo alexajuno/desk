@@ -43,13 +43,14 @@ An issue's fields:
 - `priority`: urgent, high, medium, low or none
 - `state`: backlog (parked work), running (shown as In progress), waiting (on someone or something outside desk, such as QA or CI; a chat's next turn moves it back to In progress), landing (only the user's Approve sets it), done or dropped
 - `waiting_on`: for a waiting issue, who or what it waits on, such as `QA on #570`, sent with `"state": "waiting"` or on its own after; desk notes since when, and drops both when the issue leaves waiting
-- desk moves an issue's state itself: In progress as its chat starts, Done after a day of silence (never with a reply unread or ending on a question, a due date, an open pull request, ticket or sub-issue, or Approve to press), and In progress again when the user writes in a done one. Set one only when the user asks; the exceptions are `running` on the issue a chat files for itself, `waiting` above, and a bound Jira ticket's status (threads.md)
+- desk moves an issue's state itself: In progress as its chat starts, Done after a day of silence (never with a reply unread or ending on a question, an open pull request, ticket or sub-issue, or Approve to press), and In progress again when the user writes in a done one. Set one only when the user asks; the exceptions are `running` on the issue a chat files for itself, `waiting` above, and a bound Jira ticket's status (threads.md)
 - `landed`: for a done issue, where its work landed: the commit and its branch, or the pull request's link (which becomes the issue's `link`)
 - `lands`: bash commands the issue page's Approve button runs, for an issue in progress, as `{"steps": ["<a bash command>", ...], "landed": "<where the work will have landed>"}`. desk shows Approve once it came, runs the steps the user left ticked, in order, in the issue's folder, and marks the issue done; a step that fails messages the issue's chat with its output. `"steps": []` moves the issue to Done at once. You decide whether Approve finishes the issue: when more of its work follows this landing, such as the next step of a long plan, add `"state": "running"` inside `lands` and it stays In progress, or `"state": "waiting", "waiting_on": "QA on #570"` when it then waits outside desk; the card says which. Leave `state` out on the last landing only. Approve sends the chat nothing when its steps pass, so say in the report what comes next. After a failed step that you landed yourself, send the issue's own `state`, which takes the steps back ("approve doesn't mean the issue's done ... we should let the agent decides if approve changes the issue's status or not", the user, 25 Dec)
 - `parent`: the ID or slug of the issue it belongs under, or null
 - `labels`: what the issue is about, as `key:value` pairs, one value a key, such as `{"project": "desk", "kind": "ui"}`; a key is lowercase letters, digits, `-` and `_`, a value one word with no comma or colon. A body's `labels` sets each key it names, a value `null` taking that key away, or one label as `"project:muse"` (`"project:"` takes it away); the others stay. `project` is the user's own projects, as `desk` or `imagenhub`. Labels replaced Linear's teams and projects on 17 Nov ("for a personal workspace, i don't think teams and projects are a good idea", the user): `team` and `project`, sent as before, set the labels `project` and `epic`. They were named tags until that evening ("label is a more standardize name in development", the user), and desk still takes `tags` and `tag=`. The list in Ctrl K filters by `project`
-- `due`: its due date, a day, such as `2026-11-08`, or a day and a local time, `2026-11-08T20:00` (desk also reads `Nov 8`, `Nov 8 8pm` or `20/05/2027`), or null. The list and the phone tell the user at 09:00 the day before, at that time when it has one, and at 09:00 the day after
 - `folder`: where its chat works, usually a repo, such as `~/projects/desk`
+
+desk keeps no due dates or reminders: the user keeps those in Todoist.
 
 List the open issues, or search them by the words in their title or body, best match first. Add `&state=all` to include done and dropped ones, or pick states with a list such as `state=running,waiting`, and `&label=project:desk` to keep one label's:
 
@@ -110,18 +111,6 @@ curl -s "http://127.0.0.1:8790/api/issues/<slug>/comments"
 ```
 
 The page's activity is desk's own record of what changed on the issue and who changed it, so write no comment or line of your own to say so.
-
-## Something the user must do
-
-One action for the user to do, such as "call the bank", is an issue too, labelled `kind:todo`, with a `due` that holds the time they can do it. desk had a todo list of its own until 20 Dec: "building the to-do app is kind of useless. i think we should reuse the issue tab" (the user).
-
-```bash
-curl -s "http://127.0.0.1:8790/api/issues" --json '{"title": "Call the bank", "body": "The card expires Friday.\n\nFiled by <your name>.", "due": "2026-12-18T20:00", "labels": {"kind": "todo"}}'
-curl -s "http://127.0.0.1:8790/api/issues?label=kind:todo"                                        # the open ones
-curl -s "http://127.0.0.1:8790/api/issues/<slug>" -X PATCH --json '{"due": "2026-12-19T20:00"}'   # moves it; {"state": "done"} once it is done
-```
-
-It reaches the Inbox and the phone at that time, and again at 09:00 the day after if it is still open, without the alarm the day before that other issues get. With a day and no time it alarms as any issue does, and with no `due` never. Say in the body, in one line, why it matters now.
 
 ## Calendar
 
