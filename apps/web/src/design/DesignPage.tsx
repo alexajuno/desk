@@ -20,6 +20,7 @@ import { Title } from "../ui/Title";
 import { MenuBox, MenuFoot, MenuFootButton, type MenuItem, MenuItems, MenuList } from "../ui/menu";
 import { Toast } from "luic";
 import { groupTip, tipSample } from "../ui/tooltip";
+import { RefChip, RefIcon } from "../sessions/refs";
 import { CHATS_ICON, RailIcon, small, CHEVRON, EXTENSIONS_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring, StateIcon, TICK, TRIANGLE, deskMark, githubMark, jiraMark, prGlyph, slackMark } from "../ui/icons";
 import { color, motion, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
 import { Comment, CommentEdit, CommentSettled, CommentTools, CommentWhen, CommentWho, commentText, MoreButton, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
@@ -461,8 +462,13 @@ export const DesignPage = observer(function DesignPage() {
             <div {...stylex.props(chat.column, chat.composer)}>
               <ComposerFrame inline>
                 <PickList>
+                  <PickHead>Folders and files</PickHead>
+                  <PickRow on issue><RefIcon kind="folder" /><PickTitle>desk</PickTitle><PickHint>~/projects</PickHint></PickRow>
+                  <PickRow on={false} issue><RefIcon kind="file" /><PickTitle>Dock.tsx</PickTitle><PickHint>~/projects/desk/apps/web/src/sessions</PickHint></PickRow>
+                  <PickHead>Agents</PickHead>
+                  <PickRow on={false} issue><RefIcon kind="agent" /><PickTitle>scout</PickTitle><PickHint>What the agent is for</PickHint></PickRow>
                   <PickHead>Issues</PickHead>
-                  <PickRow on issue><StateIcon state="running" /><PickId>DESK-1</PickId><PickTitle>An issue's title</PickTitle></PickRow>
+                  <PickRow on={false} issue><StateIcon state="running" /><PickId>DESK-1</PickId><PickTitle>An issue's title</PickTitle></PickRow>
                   <PickHead>Commands</PickHead>
                   <PickRow on={false}><PickLabel><bdi dir="ltr">/compact</bdi></PickLabel><PickHint>Clear the conversation but keep a summary</PickHint></PickRow>
                   <PickRow on={false}><PickLabel only><bdi dir="ltr">apps/web/src/ui/Picks.tsx</bdi></PickLabel></PickRow>
@@ -484,6 +490,12 @@ export const DesignPage = observer(function DesignPage() {
               <FootChip raised>en</FootChip>
               <Thumb name="notes.txt" kind="TXT" reading={false} fileIcon={GLYPH.file} onRemove={() => {}} />
               <Thumb name="reading.txt" kind="TXT" reading fileIcon={GLYPH.file} onRemove={() => {}} />
+            </div>
+            <div {...stylex.props(s.row)}>
+              <RefChip text="@~/projects/desk/" />
+              <RefChip text="@~/projects/desk/apps/web/src/sessions/Dock.tsx" />
+              <RefChip text="@agent-scout" />
+              <RefChip text="DESK-1" />
             </div>
           </Section>
           <Section title="Ask">

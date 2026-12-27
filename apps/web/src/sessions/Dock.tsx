@@ -20,6 +20,7 @@ import { CLOSED, fold, KEY, type State } from "../lib/desk";
 import { drawnBy, markdown } from "../lib/markdown";
 import { enterSends, typing } from "../lib/keys";
 import { phone } from "../lib/phone";
+import { picks as searched } from "../search/picks";
 import { prime, seenPage, usePage } from "../api/page";
 import { HeadStatus, Lands, Screens, StepButtons, Title, useStep, type IssuePageData } from "../issues/IssueView";
 import { useLive as useIssueLive } from "../issues/useLive";
@@ -37,7 +38,7 @@ import { ChatRail, FROM, listed, marksOf, NavPill, reveal, yoursIn } from "./Cha
 import { ComposerInput, type ComposerBox } from "./ComposerInput";
 import { halt, rising } from "./glide";
 import { inMessage } from "./inMessage";
-import { issuePicks, mentions, type MentionPick } from "./mentions";
+import { agents, issuesNamed, mentions, type MentionPick } from "./mentions";
 import { RefIcon, refsIn } from "./refs";
 import { useEvenPace, useFadeIn } from "./pace";
 import { clock, sent, whole, weekday } from "./time";
@@ -681,7 +682,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     });
   });
   const you = (p: (typeof s.pending)[number]) => (
-    <You key={p.key} {...saidTo(s, p.text)} thumbs={p.attached.filter((a) => a.url).map((a) => a.url!)} files={p.attached.filter((a) => !a.url).map((a) => a.name)} queued={s.working && p.mid && !p.lost} lost={p.lost} onSend={() => void s.resend(p)}
+    <You key={p.key} {...saidTo(s, p.text)} agent={s.meta?.agent} thumbs={p.attached.filter((a) => a.url).map((a) => a.url!)} files={p.attached.filter((a) => !a.url).map((a) => a.name)} queued={s.working && p.mid && !p.lost} lost={p.lost} onSend={() => void s.resend(p)}
       onSendNow={p === lastQueued ? () => void s.sendNow("", []) : undefined} />
   );
   const editable = useMemo(() => editableIn(s.items), [s.items]);
@@ -693,7 +694,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     if (r.kind === "you" && commentedOf(r.item.text ?? "")) return <div key={r.item.key} {...sx("you", ms.you, stylex.defaultMarker())} data-at={r.item.key}><YourComment said={commentedOf(r.item.text ?? "")!} session={s.id} /></div>;
     if (r.kind === "you" && saidOf(r.item.text ?? "")) return <div key={r.item.key} {...sx("you", ms.you, stylex.defaultMarker())} data-at={r.item.key}><YourComments said={saidOf(r.item.text ?? "")!} session={s.id} /></div>;
     if (r.kind === "answers") return <ClaudeAnswers key={r.key} threads={r.threads} at={r.at} session={s.id} />;
-    if (r.kind === "you") return <You key={r.item.key} at={r.item.key} {...saidTo(s, r.item.text ?? "")} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at}
+    if (r.kind === "you") return <You key={r.item.key} at={r.item.key} {...saidTo(s, r.item.text ?? "")} agent={s.meta?.agent} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at}
       onEdit={editable.has(r.item.key) ? (text) => s.edit(r.item.key, text) : undefined} />;
     if (r.kind === "text") return <Reply key={r.item.key} at={r.item.key} msg={r.item.msg} text={r.item.text ?? ""} when={r.item.at} session={s.id} shots={r.shots} />;
     if (r.kind === "shots") return <Shots key={r.key} shots={r.shots} />;
@@ -838,7 +839,7 @@ function Chips({ s }: { s: LiveSession }) {
   return <AboutList about={about} onDrop={(one) => held.set(about.filter((a) => a !== one))} />;
 }
 
-function You({ at, text, about = [], thumbs, files, when, queued, lost, onSend, onSendNow, onEdit }: { at?: string; text: string; about?: About[]; thumbs?: string[]; files?: string[]; when?: number;
+function You({ at, text, agent, about = [], thumbs, files, when, queued, lost, onSend, onSendNow, onEdit }: { at?: string; text: string; agent?: string | null; about?: About[]; thumbs?: string[]; files?: string[]; when?: number;
   queued?: boolean; lost?: boolean; onSend?: () => void; onSendNow?: () => void; onEdit?: (text: string) => Promise<boolean> }) {
   const [all, setAll] = useState(false);
   const [big, setBig] = useState<string | null>(null);
@@ -861,7 +862,7 @@ function You({ at, text, about = [], thumbs, files, when, queued, lost, onSend, 
         ) : null}
         <AboutList about={about} />
         {files?.length ? <span {...stylex.props(ms.files, (queued || lost) && ms.filesQueued)}>{files.join(" · ")}</span> : null}
-        {long ? <span {...stylex.props(ms.folded)}>{inMessage(text)}</span> : inMessage(text)}
+        {long ? <span {...stylex.props(ms.folded)}>{inMessage(text, agent)}</span> : inMessage(text, agent)}
       </div>
       {big && createPortal(
         <div {...stylex.props(ms.lightbox)} role="dialog" onClick={() => setBig(null)} onKeyDown={(e) => e.key === "Escape" && setBig(null)} tabIndex={-1} ref={(el) => el?.focus()}>
@@ -1656,6 +1657,10 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
   }, [s.id]);
   useEffect(() => { if (attached !== untouched.current) keepFiles(s.id, Promise.resolve(attached)); }, [s.id, attached]);
   const begun = s.items.length > 0;
+  useEffect(() => {
+    const first = begins && /^@([\w.-]+) /.exec(text)?.[1];
+    if (first) void agents().then((all) => all.some((a) => a.name === first) && box.current?.opensWith(`@${first}`));
+  }, [s.id]);
   useEffect(() => { if (begun && localStorage.unsentChat === s.id) delete localStorage.unsentChat; }, [s.id, begun]);
   const [stash, setStash] = useState<Stash | null>(() => {
     const t = kept("composerStashes")[s.id];
@@ -1725,7 +1730,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
     setToken(t);
     const n = ++asked.current;
     if (!t) return setPicks([]);
-    let list: Pick[];
+    let list: Pick[], early: Pick[] = [];
     if (t.kind === "value") {
       await commandList();
       const w = t.word.toLowerCase(), all = hints.current.has(t.command!) ? await valuePicks(t.command!, hints.current.get(t.command!)) : [];
@@ -1736,16 +1741,21 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
       list = (await commandList()).filter((c) => c.label.slice(1).toLowerCase().includes(w))
         .sort((a, b) => Number(!a.label.slice(1).toLowerCase().startsWith(w)) - Number(!b.label.slice(1).toLowerCase().startsWith(w))).slice(0, 12);
     } else if (t.kind === "issue") {
-      list = issuePicks(t.word).map((f) => f.pick);
+      list = await issuesNamed(t.word);
     } else {
       // A chat still connecting, as right after New session, is a new one too: desk switches only a new desk chat.
       const opening = (!s.meta || (s.meta.chat && !s.meta.agent)) && t.start === 0 && !s.items.length && !s.pending.length;
-      list = await mentions(t.word, { session: s.id, cwd: s.meta?.cwd, opening });
+      list = await mentions(t.word, { session: s.id, cwd: s.meta?.cwd, opening }, (some) => {
+        if (n !== asked.current || !some.length) return;
+        early = some;
+        setPicks(some);
+        setAt(0);
+      });
     }
     if (n !== asked.current) return; // a later keystroke asked again
     setPicks(list);
     // A / mid-message runs only if Claude takes it up, so, as in Claude Code, no row is picked: Enter still sends.
-    setAt(t.kind === "/" && t.start > 0 ? -1 : 0);
+    setAt((now) => (t.kind === "/" && t.start > 0 ? -1 : now > 0 && early[now] ? Math.max(0, list.findIndex((p) => p.insert === early[now].insert)) : 0));
   }
 
   function close() {
@@ -1763,6 +1773,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
   function choose(p: Pick) {
     if (!token) return;
     close();
+    if (p.ref) searched.add(token.word, p.ref === "issue" || p.ref === "agent" ? p.ref : "path", p.key);
     box.current!.put(token.start, box.current!.caret(), p.insert, Boolean(p.ref));
   }
 

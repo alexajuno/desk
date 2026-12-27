@@ -12,6 +12,8 @@ export interface Ref { kind: RefKind; text: string; name: string; under: string 
 
 const REF = new RegExp(`(?<!\\S)@(?:"[~/][^"\\n]*"|[~/][^\\s"]*|agent-[\\w:.-]*\\w)(?=\\s|$)|\\b${KEY}-\\d+\\b`, "g");
 
+const LONG = 36;
+
 export const mentionOf = (agent: string) => `@agent-${agent}`;
 export const pathRef = (path: string) => (/\s/.test(path) ? `@"${path}"` : `@${path}`);
 
@@ -27,11 +29,12 @@ export function refOf(text: string): Ref | null {
   return { kind: path.endsWith("/") ? "folder" : "file", text, ...placeOf(path) };
 }
 
-export function refsIn(text: string): { at: number; ref: Ref }[] {
-  return [...text.matchAll(REF)].flatMap((m) => {
+export function refsIn(text: string, opener?: string | null): { at: number; ref: Ref }[] {
+  const first = opener && text.startsWith(`@${opener}`) && !/^\S/.test(text.slice(opener.length + 1)) ? [{ at: 0, ref: refOf(`@${opener}`)! }] : [];
+  return [...first, ...[...text.matchAll(REF)].flatMap((m) => {
     const ref = refOf(m[0]);
     return ref ? [{ at: m.index, ref }] : [];
-  });
+  })];
 }
 
 export const RefIcon = ({ kind, xstyle }: { kind: Exclude<RefKind, "issue">; xstyle?: stylex.StyleXStyles }) => cloneElement(GLYPH[kind], stylex.props(s.icon, xstyle));
@@ -53,7 +56,7 @@ export const RefChip = observer(function RefChip({ text }: { text: string }) {
   }
   const near = placeOf(ref.under).name;
   return (
-    <span {...sx("ref-chip", s.chip, s.whole)} title={ref.kind === "agent" ? undefined : text.slice(1).replace(/"/g, "")}>
+    <span {...sx("ref-chip", s.chip, near.length + ref.name.length > LONG ? s.breaks : s.whole)} title={ref.kind === "agent" ? undefined : text.slice(1).replace(/"/g, "")}>
       <RefIcon kind={ref.kind} xstyle={s.mark} />
       {near && near !== "~" && <span {...stylex.props(s.quiet)}>{near}/</span>}
       <span>{ref.name}</span>
@@ -78,6 +81,7 @@ const s = stylex.create({
     color: color["--text-1"],
   },
   whole: { whiteSpace: "nowrap" },
+  breaks: { overflowWrap: "anywhere" },
   quiet: { color: color["--text-3"] },
   after: { marginLeft: 4 },
 });

@@ -11,8 +11,15 @@ export const needleOf = (query: string) => fold(query.replace(/^>/, "")).trim().
 
 const keyOf = (p: Pick) => (p.kind === "action" ? `action:${p.picked}` : p.picked);
 
+function frecencies(all: Pick[]) {
+  const now = Date.now() / 1000, by = new Map<string, number>();
+  for (const p of all) by.set(keyOf(p), (by.get(keyOf(p)) ?? 0) + Math.exp((-Math.LN2 * (now - p.at)) / (DAY * HALF_LIFE_DAYS)));
+  return by;
+}
+
 class Picks {
   all: Pick[] = [];
+  private weighed = { all: this.all, by: new Map<string, number>() };
   constructor() {
     makeObservable(this, { all: observableRef });
   }
@@ -20,6 +27,12 @@ class Picks {
     return fetch("/api/page/search/picks").then((res) => res.json())
       .then(({ picks = [] }: { picks?: Pick[] }) => runInAction(() => { this.all = picks; }))
       .catch(() => {});
+  }
+
+  add(query: string, kind: string, picked: string) {
+    runInAction(() => { this.all = [...this.all, { query, kind, picked, at: Date.now() / 1000 }]; });
+    void fetch("/api/page/search/log", { method: "POST", keepalive: true, headers: { "content-type": "application/json" },
+      body: JSON.stringify({ tab: "mention", query, picked_kind: kind, picked }) }).catch(() => {});
   }
 
   last(query: string, commands: boolean): string[] {
@@ -30,10 +43,8 @@ class Picks {
   }
 
   bonus(key: string): number {
-    const now = Date.now() / 1000;
-    const times = this.all.filter((p) => keyOf(p) === key).map((p) => p.at);
-    const frecency = times.reduce((sum, at) => sum + Math.exp((-Math.LN2 * (now - at)) / (DAY * HALF_LIFE_DAYS)), 0);
-    return HISTORY_WEIGHT * Math.log2(1 + frecency);
+    if (this.weighed.all !== this.all) this.weighed = { all: this.all, by: frecencies(this.all) };
+    return HISTORY_WEIGHT * Math.log2(1 + (this.weighed.by.get(key) ?? 0));
   }
 }
 export const picks = new Picks();

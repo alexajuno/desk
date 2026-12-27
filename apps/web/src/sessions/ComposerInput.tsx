@@ -55,10 +55,11 @@ const RefNode = Node.create({
   addNodeView: () => ReactNodeViewRenderer(Chip, { as: "span" }),
 });
 
-function plain(text: string): object[] {
+function plain(text: string, typing: boolean): object[] {
   const content: object[] = [];
   let from = 0;
   for (const { at, ref } of refsIn(text)) {
+    if (typing && ref.kind !== "issue" && at + ref.text.length === text.length) continue;
     if (at > from) content.push({ type: "text", text: text.slice(from, at) });
     content.push({ type: "ref", attrs: { text: ref.text } });
     from = at + ref.text.length;
@@ -67,24 +68,24 @@ function plain(text: string): object[] {
   return content;
 }
 
-function paragraph(line: string) {
+function paragraph(line: string, typing: boolean) {
   const content: object[] = [];
   let from = 0;
   for (const m of line.matchAll(CODE)) {
-    if (m.index > from) content.push(...plain(line.slice(from, m.index)));
+    if (m.index > from) content.push(...plain(line.slice(from, m.index), false));
     content.push({ type: "text", text: m[1], marks: [{ type: "code" }] });
     from = m.index + m[0].length;
   }
-  if (from < line.length) content.push(...plain(line.slice(from)));
+  if (from < line.length) content.push(...plain(line.slice(from), typing));
   return content.length ? { type: "paragraph", content } : { type: "paragraph" };
 }
 
-export function toDoc(text: string) {
+export function toDoc(text: string, typing = false) {
   return {
     type: "doc",
-    content: fenced(text).flatMap((part) => ("code" in part
+    content: fenced(text).flatMap((part, n, parts) => ("code" in part
       ? [{ type: "codeBlock", attrs: { language: part.label || null }, ...(part.code && { content: [{ type: "text", text: part.code }] }) }]
-      : part.text.split("\n").map(paragraph))),
+      : part.text.split("\n").map((line, k, lines) => paragraph(line, typing && n === parts.length - 1 && k === lines.length - 1)))),
   };
 }
 
@@ -244,6 +245,7 @@ export interface ComposerBox {
   caret: () => number;
   setCaret: (at: number) => void;
   put: (from: number, to: number, text: string, ref?: boolean) => void;
+  opensWith: (mention: string) => void;
   focus: () => void;
   blur: () => void;
   onFirstLine: () => boolean;
@@ -279,7 +281,7 @@ export function ComposerInput({ value, onChange, known, heard, placeholder, onKe
 
   const editor = useEditor({
     extensions: [kit, Code, Fence, RefNode, Placeholder.configure({ placeholder: () => (now.current.heard ? "" : now.current.placeholder) }), Lines.configure({ known: () => now.current.known, heard: () => now.current.heard })],
-    content: toDoc(value),
+    content: toDoc(value, true),
     shouldRerenderOnTransaction: false,
     editorProps: {
       attributes: { class: `composer-input ${cls(ci.input)}`, spellcheck: "false", role: "textbox", "aria-multiline": "true" },
@@ -321,7 +323,7 @@ export function ComposerInput({ value, onChange, known, heard, placeholder, onKe
   // layout effect, so that the caret the composer sets a frame later lands in the new text.
   useLayoutEffect(() => {
     if (!editor || toText(editor.state.doc.content) === value) return;
-    editor.chain().setContent(toDoc(value), { emitUpdate: false }).command(({ tr }) => (tr.setSelection(Selection.atEnd(tr.doc)), true)).run();
+    editor.chain().setContent(toDoc(value, true), { emitUpdate: false }).command(({ tr }) => (tr.setSelection(Selection.atEnd(tr.doc)), true)).run();
   }, [editor, value]);
 
   // The names known, or the placeholder, changed: draw again.
@@ -350,6 +352,10 @@ export function ComposerInput({ value, onChange, known, heard, placeholder, onKe
       if (ref && spaced) tr.setSelection(TextSelection.create(tr.doc, tr.selection.head + 1));
       view.dispatch(tr.scrollIntoView());
       view.focus();
+    },
+    opensWith: (mention) => {
+      if (!editor || editor.isDestroyed || !editor.state.doc.firstChild?.firstChild?.text?.startsWith(`${mention} `)) return;
+      editor.view.dispatch(editor.state.tr.replaceWith(1, 1 + mention.length, editor.schema.nodes.ref.create({ text: mention })));
     },
     focus: () => void editor?.commands.focus(),
     blur: () => {

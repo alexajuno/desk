@@ -16,10 +16,10 @@ function linked(text: string, key: number): ReactNode[] {
   return parts;
 }
 
-function named(text: string, key: number): ReactNode[] {
+function named(text: string, key: number, opener?: string | null): ReactNode[] {
   const parts: ReactNode[] = [];
   let from = 0;
-  for (const { at, ref } of refsIn(text)) {
+  for (const { at, ref } of refsIn(text, opener)) {
     const chip = <RefChip text={ref.text} />;
     parts.push(...linked(text.slice(from, at), key + from));
     parts.push(ref.kind === "issue" ? <a key={`${key}-ref-${at}`} href={`/issue/${ref.text}`}>{chip}</a> : <Fragment key={`${key}-ref-${at}`}>{chip}</Fragment>);
@@ -28,10 +28,10 @@ function named(text: string, key: number): ReactNode[] {
   return [...parts, ...linked(text.slice(from), key + from)];
 }
 
-function inLine(text: string) {
-  return text.split(/(`[^`\n]+`)/g).flatMap((p, i): ReactNode[] => (i % 2 ? [<code key={i}>{p.slice(1, -1)}</code>] : named(p, i * 10_000)));
+function inLine(text: string, opener?: string | null) {
+  return text.split(/(`[^`\n]+`)/g).flatMap((p, i): ReactNode[] => (i % 2 ? [<code key={i}>{p.slice(1, -1)}</code>] : named(p, i * 10_000, i ? null : opener)));
 }
 
-export function inMessage(text: string) {
-  return fenced(text).map((part, n) => ("code" in part ? <CodeBlock key={n} code={part.code} /> : <Fragment key={n}>{inLine(part.text)}</Fragment>));
+export function inMessage(text: string, opener?: string | null) {
+  return fenced(text).map((part, n) => ("code" in part ? <CodeBlock key={n} code={part.code} /> : <Fragment key={n}>{inLine(part.text, n ? null : opener)}</Fragment>));
 }
