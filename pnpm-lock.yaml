@@ -147,8 +147,6 @@ importers:
 
   extensions/drawio: {}
 
-  extensions/usher: {}
-
 packages:
 
   '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.301':

@@ -555,7 +555,7 @@ function pushed(key: string, content: string, at: number): Item[] | null {
   const mate = mateOf(content);
   if (mate) return [{ t: "mate", key, ...mate }];
   const run = runCame(content, at);
-  const who = decoded(push[1].replace(/&quot;/g, '"').replace(/&#x27;/g, "'")); // usher escapes its name as HTML
+  const who = decoded(push[1].replace(/&quot;/g, '"').replace(/&#x27;/g, "'")); // a sender's name may be escaped as HTML
   return [run ? { t: "came", key: `${key}:came`, came: run, at } : { t: "note", key, text: `Sent by ${who}` }];
 }
 

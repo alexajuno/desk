@@ -159,7 +159,7 @@ export async function follow(session: string, given: string): Promise<string> {
 }
 
 export async function unfollow(given: string): Promise<string> {
-  const { link } = kinds.parse(given);
+  const link = held.has(given) ? given : kinds.parse(given).link;
   const f = held.get(link);
   if (!f) return `Nothing follows ${link}.`;
   await drop(link);
@@ -171,7 +171,7 @@ export interface Shown { link: string; kind: string; name: string; session: stri
 
 const shown = (f: Follow): Shown => ({ link: f.link, kind: f.kind, name: kinds.shortName(f), session: f.session, chat: chats.agentChatOf(f.session)!.id, waiting: f.items.length });
 
-export const of = (session: string): Shown[] => (gone(session) ? [] : mine(session).map(shown));
+export const of = (session: string): Shown[] => (mine(session).length && !gone(session) ? mine(session).map(shown) : []);
 
 export const sessions = (): string[] => [...new Set([...held.values()].map((f) => f.session))].filter((s) => !gone(s));
 
@@ -186,7 +186,7 @@ export async function news(event: NewsEvent) {
   const data = event.data ?? {};
   if (![...held.values()].some((f) => live(f.made) && kinds.matches(f, event.type, data))) return;
   await db.sql().query("insert or ignore into follow_events (id, event, queued) values ($1, $2, $3)", [event.id, event, Date.now()]);
-  await process(event.id);
+  await handle(event.id);
 }
 
 async function mark(key: string) {
@@ -200,7 +200,7 @@ async function forget() {
   await db.sql().query("delete from follow_seen where at < $1", [before]);
 }
 
-async function process(id: string) {
+async function handle(id: string) {
   if (processing.has(id)) return;
   processing.add(id);
   try {
@@ -254,7 +254,7 @@ async function again() {
   const rows = (await db.sql().query<{ id: string; queued: number }>("select id, queued from follow_events order by queued")).rows;
   for (const { id, queued } of rows) {
     if (!live(queued)) continue;
-    if (Date.now() - queued <= timing.day) await process(id);
+    if (Date.now() - queued <= timing.day) await handle(id);
     else {
       await db.sql().query("delete from follow_events where id = $1", [id]);
       console.error(`desk: gave up on event ${id} after a day: gh never read its pull request`);

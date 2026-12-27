@@ -41,7 +41,7 @@ test("a long reply is told in the line written from it", async () => {
 });
 
 test("a short reply is told in its own words, without its markdown", async () => {
-  assert.equal(await push.bodyOf(row(chat(said(text("Moved: it runs in `~/projects/usher` now, see [the log](https://x.y/z)."))))), "Moved: it runs in ~/projects/usher now, see the log.");
+  assert.equal(await push.bodyOf(row(chat(said(text("Moved: it runs in `~/projects/widgets` now, see [the log](https://x.y/z)."))))), "Moved: it runs in ~/projects/widgets now, see the log.");
 });
 
 test("a reply no line could be written from is told by its opening", async () => {

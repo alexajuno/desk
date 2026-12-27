@@ -27,7 +27,7 @@ await inbox.load();
 await db.write((tx) => tx.query("insert into extensions_off (name) values ('drawio')"));
 await extensions.start();
 
-const { window } = extensions.api("usher");
+const { window } = extensions.api("garden");
 const provider = { answer: async ({ method, path, query, body }: { method: string; path: string; query: string; body?: unknown }) => ({ status: 200, body: { method, path, query, body } }) };
 let page = window.registerPageProvider("garden", provider);
 
@@ -41,17 +41,6 @@ async function row(): Promise<Row | undefined> {
   await pages.notifications(new Map());
   return inbox.shown().find((n) => n.why === "decision");
 }
-
-test("an optional extension runs only once it is installed, and is there again as desk starts", async () => {
-  assert.deepEqual([extensions.one("usher").optional, extensions.one("usher").on, extensions.one("drawio").optional], [true, false, false]);
-  const kept = async () => (await db.sql().query<{ name: string }>("select name from extensions_installed")).rows.map((r) => r.name);
-  await extensions.turn("usher", true);
-  assert.equal(extensions.one("usher").on, true);
-  assert.deepEqual(await kept(), ["usher"]);
-  await extensions.turn("usher", false);
-  assert.deepEqual(await kept(), []);
-  page = window.registerPageProvider("garden", provider);
-});
 
 test("what the app asks an extension's page reaches its provider while the page is there", async () => {
   const asked = { method: "POST", path: "answer", query: "at=2026-12-22", body: { id: 4 } };

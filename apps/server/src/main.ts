@@ -29,6 +29,7 @@ import * as journal from "./journal.ts";
 import * as sudo from "./sudo.ts";
 import * as teammates from "./teammates.ts";
 import * as turns from "./turns.ts";
+import * as waits from "./waits.ts";
 import * as web from "./web.ts";
 
 await db.open();
@@ -48,6 +49,7 @@ await inboxItems.load();
 const app = await create();
 await sync.start();
 await follows.open();
+void waits.open();
 teammates.start();
 chats.watchTitles();
 changes.start();
@@ -81,6 +83,7 @@ async function stop() {
   idle.stop();
   silence.stop();
   follows.close();
+  waits.close();
   const late = setTimeout(() => process.exit(0), 2000);
   try {
     await app.close();

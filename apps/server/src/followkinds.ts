@@ -184,7 +184,7 @@ export function slackItem(r: Reply): Item {
 }
 
 const plain = (text: string) => text.replace(/\r\n?/g, "\n").replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "").replaceAll("\t", "    ")
-  .replace(/<\/(desk-push|usher)/g, "<\\/$1");
+  .replaceAll("</desk-push", "<\\/desk-push");
 
 export function message(f: Follow): string {
   const pushes = f.items.filter((i) => i.push);

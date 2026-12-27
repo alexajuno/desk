@@ -1,7 +1,5 @@
 import { execFile } from "node:child_process";
 import { type FSWatcher, watch } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import { promisify } from "node:util";
 
 const exec = promisify(execFile);
@@ -15,7 +13,7 @@ export interface Problem {
 }
 
 export interface Program<T> {
-  command(): string;
+  command: string;
   list: string[];
   read(row: Record<string, unknown>): T[];
   folder: string;
@@ -23,8 +21,6 @@ export interface Program<T> {
   again?(rows: T[]): number;
   changed(): void;
 }
-
-const pathOf = (command: string) => (command.startsWith("~/") ? join(homedir(), command.slice(2)) : command);
 
 export class Listing<T> {
   rows: T[] = [];
@@ -49,11 +45,11 @@ export class Listing<T> {
 
   async run(...args: string[]) {
     try {
-      return (await exec(pathOf(this.#program.command()), args, { timeout: ANSWERS, maxBuffer: 16 * 1024 ** 2 })).stdout;
+      return (await exec(this.#program.command, args, { timeout: ANSWERS, maxBuffer: 16 * 1024 ** 2 })).stdout;
     } catch (error) {
       const { code, stderr, message } = error as { code?: unknown; stderr?: string; message: string };
       const missing = code === "ENOENT";
-      throw Object.assign(new Error(missing ? `There is no program ${this.#program.command()}` : stderr?.trim().split("\n").at(-1) || message), { missing });
+      throw Object.assign(new Error(missing ? `There is no program ${this.#program.command}` : stderr?.trim().split("\n").at(-1) || message), { missing });
     }
   }
 
@@ -81,7 +77,7 @@ export class Listing<T> {
     } catch (error) {
       const { message, missing = false } = error as Error & { missing?: boolean };
       if (missing) this.rows = [];
-      if (this.problem?.said !== message) console.error(`desk: usher's extension, ${message}`);
+      if (this.problem?.said !== message) console.error(`desk: later, ${message}`);
       this.problem = { missing, said: message };
     }
     if (!this.#stopped) this.#program.changed();

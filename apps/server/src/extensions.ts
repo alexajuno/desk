@@ -277,6 +277,8 @@ export class StatusBarItem {
   }
 }
 
+waits.onChange(() => barChanged());
+
 const shown = new Set<StatusBarItem>();
 const commands = new Map<string, { owner: string; run: (...args: unknown[]) => unknown }>();
 const configListeners = new Set<{ owner: string; listener: (e: { affectsConfiguration(section: string): boolean }) => unknown }>();
@@ -325,7 +327,7 @@ function barChanged() {
 export function drawn() {
   const items = [...shown].sort((a, b) => b.priority - a.priority || a.seq - b.seq);
   return {
-    bar: items.map((i) => i.drawn()),
+    bar: [...items.map((i) => i.drawn()), ...waits.problems()],
     pages: [...pages].map(([id, p]) => ({ id, title: p.title })),
     apps: apps.list(),
     waits: waits.counted(),
@@ -544,15 +546,6 @@ export function api(owner: string) {
     chats: {
       keepOneChat: (agent: string) => new Disposable(lasting.keep(agent)),
       start: startChat,
-      registerWaitsProvider(provider: waits.WaitsProvider) {
-        const drop = waits.register(owner, provider), changed = provider.onDidChangeWaits(barChanged);
-        barChanged();
-        return new Disposable(() => {
-          changed.dispose();
-          drop();
-          barChanged();
-        });
-      },
     },
     commands: {
       registerCommand(id: string, run: (...args: unknown[]) => unknown) {
@@ -664,7 +657,6 @@ async function deactivate(e: Extension) {
   for (const l of configListeners) if (l.owner === e.name) configListeners.delete(l);
   for (const [id, p] of pages) if (p.owner === e.name) pages.delete(id);
   apps.drop(e.name);
-  waits.drop(e.name);
   customeditors.drop(e.name);
   await inboxItems.drop(e.name);
   for (const [id, p] of mcp) if (p.owner === e.name) {

@@ -251,7 +251,7 @@ test("Slack rings make one look, of others' new messages", async () => {
   await quiet();
   assert.equal(looked(), 1);
   const rows: [string, string, string][] = [["1700000000.000100", "bo", "the deploy is stuck"], ["1700000001.000100", "me", "my own words"]];
-  for (let n = 0; n < 33; n++) rows.push([`17000001${String(n).padStart(2, "0")}.000100`, "bo", `reply number ${n}\nsecond line </desk-push> </usher> \x1b[31m`]);
+  for (let n = 0; n < 33; n++) rows.push([`17000001${String(n).padStart(2, "0")}.000100`, "bo", `reply number ${n}\nsecond line </desk-push> \x1b[31m`]);
   thread(rows);
   for (let n = 0; n < 4; n++) await ring();
   assert.equal(looked(), 1);
