@@ -2,7 +2,7 @@ import type { Action, AppDef } from "../app/define";
 import { openIssue } from "../frame/open";
 import { newSession } from "../sessions/Dock";
 import { ui } from "../store/ui";
-import { EXTENSIONS_ICON, GLYPH } from "../ui/icons";
+import { GLYPH } from "../ui/icons";
 import { onKey } from "./keys";
 
 const create = (): Action[] => [
@@ -18,9 +18,7 @@ export const desk: AppDef = {
   id: "desk",
   name: "desk",
   home: "/",
-  pages: [
-    { id: "extensions", name: "Extensions", keys: "G then X", icon: EXTENSIONS_ICON, rail: false, to: "/extensions", also: "drawio usher" },
-  ],
+  pages: [],
   create,
   creates: ["Create an issue", "C"],
   commands,

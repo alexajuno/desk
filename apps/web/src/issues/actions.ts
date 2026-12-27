@@ -55,7 +55,7 @@ export async function setFields(slugs: string[], field: Settable, value: string)
   ui.unselect(slugs.filter((slug) => !document.querySelector(`.tree .item[data-slug="${CSS.escape(slug)}"]`)));
 }
 
-// Says what Settings › Workflows & automations closed along with a change, if anything.
+// Says what was auto-closed along with a change, if anything.
 function autoClosed({ closed }: { closed?: string[] }): boolean {
   if (!closed?.length) return false;
   toast(`Auto-closed ${closed.length} more issue${closed.length > 1 ? "s" : ""}`);

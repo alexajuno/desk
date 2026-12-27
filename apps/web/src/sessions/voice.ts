@@ -16,7 +16,6 @@ export type Ear = {
   send: () => void;
   clear: () => void;
   put: (text: string) => void;
-  auto: () => boolean;
 };
 
 class Voice {
@@ -183,7 +182,7 @@ class Voice {
   }
 
   private sendable() {
-    return Boolean(this.auto && this.ear?.auto() && this.ear.text() === this.left);
+    return Boolean(this.auto && this.ear?.text() === this.left);
   }
 
   private arm() {

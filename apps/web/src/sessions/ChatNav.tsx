@@ -12,7 +12,7 @@ import type { VirtuosoHandle } from "react-virtuoso";
 import { FilterField, FloatPill, RailMark } from "luic";
 import { keyOf } from "../lib/keys";
 import { fold } from "../search/chats";
-import { escapeRe } from "../search/settings";
+import { escapeRe } from "../search/fuzzy";
 import { GLYPH } from "../ui/icons";
 import { media } from "luic/media.stylex";
 import { MenuBox, MenuEmpty, MenuList, MenuName, MenuRow } from "../ui/menu";

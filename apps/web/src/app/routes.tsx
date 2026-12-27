@@ -6,11 +6,9 @@ import { Frame } from "../frame/Frame";
 import { IssuePage } from "../issues/IssuePage";
 import { FilePage } from "../files/FilePage";
 import { NotifiedPage } from "../inbox/NotifiedPage";
-import { ExtensionsPage } from "../extensions/ExtensionsPage";
 import { DesignPage } from "../design/DesignPage";
 import { phone } from "../lib/phone";
 import { openSearch } from "../search/SearchBox";
-import { SettingsPage } from "../settings/SettingsPage";
 import { NoSession, SessionPage, toFirst, toLatest, toNewSession } from "../harness/SessionPage";
 import { AppPage, moduleIn } from "./AppPage";
 import { Crashed } from "./Crashed";
@@ -45,11 +43,7 @@ export const router = createBrowserRouter(
     { path: "/inbox", element: <NotifiedPage />, loader: unlessAsked("i") },
     { path: "/sessions/new", element: <NoSession />, loader: toNewSession },
     { path: "/sessions/:id", element: <SessionPage /> },
-    { path: "/extensions", element: <ExtensionsPage /> },
-    { path: "/extensions/:id", element: <ExtensionsPage /> },
     { path: "/design", element: <DesignPage /> },
-    { path: "/settings", element: <Navigate to="/settings/preferences" replace /> },
-    { path: "/settings/:section", element: <SettingsPage />, loader: at(() => "/api/settings") },
     { path: "/:app/*", element: <AppPage />, loader: moduleIn, shouldRevalidate: () => false },
   ] }],
 );

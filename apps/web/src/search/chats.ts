@@ -1,4 +1,5 @@
 // The chats' titles, which the browser searches itself so that a row answers each key at once ("search for title first
+import { escape } from "./fuzzy";
 // then body later", the user, 5 Nov): every chat as the server's sessions.catalog lists it, asked for as the app starts
 // and again as the box opens, while the box draws the list it already has. A word matches where a word starts, with its
 // case and accents folded, as the server's search does (sessiontext.ts); what a title does not hold, a typo, a stem or
@@ -7,7 +8,6 @@ import { computed, makeObservable, observableRef, runInAction } from "mobx";
 import { KEY, type IssueRow } from "../lib/desk";
 import { ago } from "../lib/when";
 import { issues } from "../store/issues";
-import { escape } from "./settings";
 
 interface Row {
   id: string;

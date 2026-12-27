@@ -37,7 +37,7 @@ const MENU: MenuItem[] = [
 
 const COMMANDS: MenuItem[] = [
   { group: 0, heading: "Navigation", icon: GLYPH.keys, label: "Go to inbox", keys: ["G", "I"] },
-  { group: 0, icon: GLYPH.sliders, label: "Open settings", keys: ["Ctrl", ","] },
+  { group: 0, icon: GLYPH.sliders, label: "Go to design", keys: ["G", "D"] },
   { group: 1, heading: "Issues", icon: GLYPH.plus, label: "Create issue", keys: ["C"] },
 ];
 
@@ -289,7 +289,7 @@ export const DesignPage = observer(function DesignPage() {
           </Section>
           <Section title="Bar">
             <Bar crumb={<BarTitle>Issues</BarTitle>} tools={<IconButton type="button" round label="Display options" icon={GLYPH.pencil} />} />
-            <Bar crumb={<BarTitle page>Settings</BarTitle>} />
+            <Bar crumb={<BarTitle page>Design</BarTitle>} />
             <Bar crumb={<><BarLink crumb to="/design">Issues</BarLink><BarSep /><BarCrumb>An issue's title</BarCrumb></>} tools={<BarMore title="Actions" />} />
           </Section>
           <Section title="Side">
@@ -323,7 +323,7 @@ export const DesignPage = observer(function DesignPage() {
                 <SettingRow id="design-switch" title="Switch" about="On or off"><SwitchDemo on /></SettingRow>
               </SettingCard>
               <ul {...stylex.props(s.flat)}>
-                <SettingRow flat id="design-short" title="SettingRow flat" about="A row in an extension's settings"><SettingInput id="design-short" short defaultValue="300" /></SettingRow>
+                <SettingRow flat id="design-short" title="SettingRow flat" about="A row without its own card"><SettingInput id="design-short" short defaultValue="300" /></SettingRow>
                 <SettingRow flat id="design-run" title="SettingPick" about="A command"><SettingPick id="design-run">Run</SettingPick></SettingRow>
               </ul>
             </div>

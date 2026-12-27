@@ -12,7 +12,6 @@ export function keyOf(e: KeyboardEvent | React.KeyboardEvent): string {
 
 export const touch = matchMedia("(pointer: coarse)").matches;
 
-export const vimKeys = (settings: { vim_keys?: boolean } | null) => !touch && Boolean(settings?.vim_keys);
 
 export const enterSends = (e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) =>
   !e.shiftKey && (e.ctrlKey || e.metaKey || !matchMedia("(pointer: coarse)").matches);

@@ -149,7 +149,6 @@ export interface KeptChat extends Kept { meta: Meta; items: Item[]; plan: MateTa
 const SAID = 16;
 const FAR = 200;
 const says = (i: Item) => i.t === "you" || i.t === "text" || i.t === "came" || i.t === "mate";
-export const asks = (i: Item) => i.t === "you" || (i.t === "came" && Boolean(i.came));
 
 export function cutOf(items: Item[]): number {
   let said = 0, at = items.length;
@@ -176,7 +175,6 @@ export class LiveSession {
   connected = false;
   loaded = false;
   greeted = 0;
-  askedOlder = 0;
   complete = false;
   plan: MateTask[] = [];
   ran: RootRun[] = [];
@@ -263,7 +261,6 @@ export class LiveSession {
     const first = items.find((i) => i.t !== "result")?.key, at = whole ? -1 : this.items.findIndex((i) => i.key === first);
     if (at < 0) {
       this.results.clear();
-      this.askedOlder = 0;
       this.complete = whole;
     }
     this.items = at < 0 ? [] : this.items.slice(0, at);
@@ -298,7 +295,6 @@ export class LiveSession {
     if (!said.length || this.items.some((i) => i.key === said[0].key)) return;
     for (const i of older) if (i.t === "result" && !this.results.has(i.id!)) this.results.set(i.id!, i);
     const added = at < 0 ? said : said.slice(0, at);
-    this.askedOlder += added.filter(asks).length;
     this.items = [...added, ...this.items];
   }
 

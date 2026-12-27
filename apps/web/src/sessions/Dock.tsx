@@ -47,7 +47,7 @@ import { EditDiff } from "./EditDiff";
 import { stepsOf, type PlanStep } from "../issues/Progress";
 import { answeredBy, ClaudeAnswers, commentedOf, saidOf, YourComment, YourComments } from "./ReviewCards";
 import * as opens from "./opening";
-import { asks, cutOf, held as heldChats, live, renameChat, useLive, withRoots, type Ask, type Attachment, type Block, type Item, type LiveSession, type RootRun, type Status, type Task } from "./live";
+import { cutOf, held as heldChats, live, renameChat, useLive, withRoots, type Ask, type Attachment, type Block, type Item, type LiveSession, type RootRun, type Status, type Task } from "./live";
 import { openModels, slidingTo } from "./ModelPanel";
 import { EFFORTS, effortName, loadModels, type Runs as RunsShown } from "./models";
 import { stopMate, planOf, useTeammates, type Teammates } from "./mates";
@@ -175,11 +175,6 @@ const Dot = observer(function Dot({ s }: { s: LiveSession }) {
 });
 
 // Nothing said in the chat yet, by either side.
-// The messages that asked something, yours and those that came from a thread: as drawn, which the rows far from the view
-// are not (Conversation), and as counted, which they all are; a queued one has asked nothing yet.
-const asked = (view: HTMLElement) => [...view.querySelectorAll<HTMLElement>(".convo .you:not(.queued), .convo .came")];
-const askedIn = (s: LiveSession) =>
-  s.items.filter(asks).length - s.askedOlder + s.pending.filter((p) => !p.lost && !(s.working && p.mid)).length;
 // The chat's scroller, which its rows' list scrolls (Conversation).
 const ScrollParent = createContext<HTMLElement | null>(null);
 // What the scroller holds under the conversation's rows: the conversation's own padding, and the foot.
@@ -187,7 +182,6 @@ const below = (view: HTMLElement) =>
   parseFloat(getComputedStyle(view.firstElementChild!).paddingBottom) + (view.lastElementChild as HTMLElement).offsetHeight;
 const SETTLE = 500; // ms after you send in which the view moving up is the composer emptying, not you (SessionView)
 const CLIMB = 150;
-const SAID_MARGIN = 16; // where a jump leaves your message, under the view's top (dock.css, scroll-margin-top)
 const quiet = (s: LiveSession) => !s.items.length && !s.pending.length && !s.working;
 
 // A chat as the middle shows it; the Inbox draws one in its right pane too.
@@ -204,9 +198,6 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
   const scrollRef = useCallback((el: HTMLDivElement | null) => { scroller.current = el; setScrollEl(el); }, []);
   const stuck = useRef(true); // following the bottom, as new words come
-  const follows = usePage<{ follow_replies: boolean }>("/api/settings").data?.follow_replies ?? false;
-  const toLatest = useRef(follows);
-  toLatest.current = follows;
   // Not following it, which the Jump to latest pill says, "fresh" once words came below, which its dot says.
   const [away, setAway] = useState<false | "quiet" | "fresh">(false);
   const m = s.meta;
@@ -252,7 +243,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   const sentAt = useRef(0); // when a message you sent from the end took the view down to it
   const onScroll = () => {
     const el = scroller.current!;
-    const gap = el.scrollHeight - el.scrollTop - el.clientHeight, end = gap < 80, short = toLatest.current && gap > 1;
+    const gap = el.scrollHeight - el.scrollTop - el.clientHeight, end = gap < 80, short = gap > 1;
     if (rising(el) || (short && performance.now() - climbed.current < CLIMB)) stuck.current = false; // J, K and the rest, up (glide.ts)
     else if (end) stuck.current ||= !short || el.scrollTop >= lastTop.current;
     // The composer emptying as you send a message that wrapped shrinks the foot, which pulls the view up a few px as the
@@ -262,43 +253,22 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
     atEnd.current = end;
     setAway((a) => (stuck.current && end ? false : a || "quiet"));
   };
-  // The pill takes the chat to its end. It jumps there, and leaves the keys on the conversation as the pill goes. The messages sent so far count as
-  // read from then on, so follow keeps to the end: holding at the last one, it would call the pill back at once, as
-  // the pill's going shrinks the foot.
+  // The pill takes the chat to its end. It jumps there, and leaves the keys on the conversation as the pill goes.
   const toEnd = () => {
     const el = scroller.current!;
-    heldAtOpen.current = askedIn(s);
     stuck.current = true;
     setAway(false);
     el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
     el.focus({ preventScroll: true });
   };
-  // A reply is read from its top, from the message that asked for it ("we gotta read the response msg from where we last
-  // seen it right? which is the msg user just typed", the user, 16 Nov): the view follows the words coming only until
-  // the last message you sent, or that came from a thread, since the chat opened reaches its top, and leaves the rest
-  // below, which the pill, Ctrl End and Shift G go to. What the chat held as it opened it follows to the end, its
-  // pictures loading included.
-  const heldAtOpen = useRef<number | null>(null); // how many such messages the chat held as it loaded
-  const early = useRef(!s.open);
-  useLayoutEffect(() => {
-    if (!s.loaded || (heldAtOpen.current !== null && !early.current)) return;
-    heldAtOpen.current = askedIn(s);
-    if (s.open) early.current = false;
-  }, [s.loaded, s.greeted]);
   const follow = () => {
     const el = scroller.current!;
     if (!stuck.current || rising(el)) return;
-    const end = el.scrollHeight - el.clientHeight;
-    // The newest such message is drawn while the view is near it; once it is not, the view has passed it, and stays.
-    const fresh = !toLatest.current && heldAtOpen.current !== null && askedIn(s) > heldAtOpen.current, from = fresh ? asked(el).at(-1) : undefined;
-    const top = !fresh ? end : from ? from.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - SAID_MARGIN : el.scrollTop;
-    if (top < end) setAway("fresh");
-    el.scrollTo({ top: Math.max(el.scrollTop, Math.min(end, top)) });
+    el.scrollTo({ top: Math.max(el.scrollTop, el.scrollHeight - el.clientHeight) });
   };
   // A message you send from the end takes the view down to it, since what Claude does first is read next; sent while
   // reading further up, it leaves you there ("i only wanna jump if i read at the bottom already and i just typed the
-  // msg", the user, 17 Nov). Follow then holds it at your message as the reply comes. The list may not have drawn it
-  // yet, so the jump is to the end.
+  // msg", the user, 17 Nov). The list may not have drawn it yet, so the jump is to the end.
   const sentKey = s.pending.at(-1)?.key;
   const seen = useRef(new Set(s.pending.map((p) => p.key)));
   useLayoutEffect(() => {
@@ -313,12 +283,12 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
     el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
   }, [sentKey]);
   const streamed = s.partial.reduce((n, b) => n + b.text.length, 0);
-  useLayoutEffect(follow, [s.items.length, streamed, s.pending.length, s.asks.length, s.working, s.loaded, follows]);
+  useLayoutEffect(follow, [s.items.length, streamed, s.pending.length, s.asks.length, s.working, s.loaded]);
   useEffect(() => {
     if (!stuck.current) setAway((a) => a && "fresh");
   }, [s.items.length, streamed]);
   // A reply that streams grows the conversation, and a composer that grows or a question card that comes grows the
-  // foot over its end: either way the view follows it while it was at the bottom, as far as follow goes. The view itself changes size only
+  // foot over its end: either way the view follows it while it was at the bottom. The view itself changes size only
   // with the window.
   useEffect(() => {
     const el = scroller.current!;
@@ -646,7 +616,6 @@ const ContextFold = observer(function ContextFold({ page }: { page: IssuePageDat
 });
 
 const Conversation = observer(function Conversation({ s, page, slug }: { s: LiveSession; page: IssuePageData | null; slug: string | null }) {
-  const details = usePage<{ command_details: boolean }>("/api/settings").data?.command_details ?? true;
   const sends = s.results.size; // a send shows as what it sent once desk's answer to it is in
   // One sent while Claude was idle started the reply streaming now, so it goes above it, with any sent before it; those
   // queued since go below.
@@ -707,14 +676,14 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
       return stepped || r.item.report ? <AgentNote key={r.item.key} s={s} note={r.item} stepped={stepped} /> : <p key={r.item.key} {...stylex.props(ms.note)}>{r.item.text}</p>;
     }
     const current = tail && n === rows.length - 1;
-    return <Steps key={r.key} s={s} items={r.items} running={current ? liveSteps : []} live={current} details={details} />;
+    return <Steps key={r.key} s={s} items={r.items} running={current ? liveSteps : []} live={current} />;
   };
   // What is still coming goes on as the list's last rows: the list keeps a row's height by its place, so a reply that
   // lands as a row takes its streamed words' place at their height. Drawn under the list, it shrank to the list's guess
   // for a frame as it landed, and the chat jumped up by the difference (302px, 17 Nov).
   const coming = [
     ...s.pending.slice(0, starts).map(you),
-    ...(liveSteps.length > 0 && !(tail && last?.kind === "steps") ? [<Steps key="live-steps" s={s} items={[]} running={liveSteps} live details={details} />] : []),
+    ...(liveSteps.length > 0 && !(tail && last?.kind === "steps") ? [<Steps key="live-steps" s={s} items={[]} running={liveSteps} live />] : []),
     ...liveText.map((b) => <Reply key={`${b.msg}:${b.index}`} msg={b.msg} text={b.text} streaming />),
     ...s.pending.slice(starts).map(you),
     ...(s.working && !liveText.length && !s.asks.some((a) => a.tool !== "sudo") ? [<Working key="working" since={s.since} status={s.status} />] : []),
@@ -1037,18 +1006,14 @@ function summed(items: (Item | Block)[]): string {
   return text ? text[0].toUpperCase() + text.slice(1) : "";
 }
 
-// Open from the start, one line per step, as Claude Code's terminal shows them (20 Oct: "just don't collapse by
-// default"); each step's input and output stay a click away.
-const Steps = observer(function Steps({ s, items, running, live: isLive, details }: { s: LiveSession; items: Item[]; running: Block[]; live: boolean; details: boolean }) {
-  // details: Settings > Preferences > Show command details. Off, a fold starts shut, on its one line.
+// Shut until clicked, on its one line.
+const Steps = observer(function Steps({ s, items, running, live: isLive }: { s: LiveSession; items: Item[]; running: Block[]; live: boolean }) {
   const mine = guideOf(s.meta?.agent);
-  const [opened, setOpened] = useState<boolean | null>(null); // what a click chose, which outlasts the setting
-  const open = opened ?? details;
-  const setOpen = (to: boolean) => setOpened(to);
+  const [open, setOpen] = useState(false);
   // A shut fold still shows its subagents and its edits, as Claude Code always shows an Agent block and a diff.
   const kept = items.filter((i) => i.t === "tool" && (i.name === "Agent" || i.name === "Task" || s.results.get(i.id!)?.patch));
   const want = opening.get(), asked = Boolean(want) && items.some((i) => i.id === want);
-  useEffect(() => { if (asked) setOpened(true); }, [asked]);
+  useEffect(() => { if (asked) setOpen(true); }, [asked]);
   const failed = items.some((i) => i.t === "tool" && s.results.get(i.id!)?.error);
   const now = running[running.length - 1];
   const lastTool = [...items].reverse().find((i) => i.t === "tool");
@@ -1667,8 +1632,6 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
     return t ? { text: t, attached: [], caret: t.length } : null;
   });
   useEffect(() => keep("composerStashes", s.id, stash?.text ?? ""), [s.id, stash]);
-  const settings = usePage<{ stash_back_on_send: boolean; voice_auto_send: boolean }>("/api/settings").data;
-  const stashBack = settings?.stash_back_on_send ?? true;
   const attachedNow = useRef(attached); // the box's files as they stand, for a send that fails after the stash came back
   attachedNow.current = attached;
   const textNow = useRef(text); // and its text
@@ -1678,8 +1641,6 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
   const [at, setAt] = useState(0);
   const [token, setToken] = useState<ReturnType<typeof tokenAt>>(null);
   const box = useRef<ComposerBox>(null);
-  const autoSend = useRef(true);
-  autoSend.current = settings?.voice_auto_send ?? true;
   const sendNewest = useRef(() => {});
   const ear = useMemo<Ear>(() => ({
     append: (words) => box.current?.append(words),
@@ -1687,7 +1648,6 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
     send: () => sendNewest.current(),
     clear: () => { setText(""); setAttached([]); },
     put: setText,
-    auto: () => autoSend.current,
   }), []);
   useEffect(() => { if (voice.session === s) voice.changed(box.current?.text() ?? ""); }, [text]);
   const touched = () => { if (voice.session === s) voice.touch(); };
@@ -1843,21 +1803,21 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
   });
 
   // Ctrl S, Claude Code's stash: what is typed goes away and the box empties, to write something else first. Ctrl S on
-  // an empty box brings it back, and so does the next message entered, unless Settings says to wait for Ctrl S; Ctrl S
+  // an empty box brings it back, and so does the next message entered; Ctrl S
   // over both swaps them, so neither is lost.
   function swapStash() {
     const now = text.trim() || attached.length ? { text, attached, caret: box.current!.caret() } : null;
-    if (!now && !stash) return toast(stashBack ? "Ctrl S puts away what is typed, until the next message is sent." : "Ctrl S puts away what is typed, until Ctrl S again.");
+    if (!now && !stash) return toast("Ctrl S puts away what is typed, until the next message is sent.");
     setStash(now);
     restore(stash ?? { text: "", attached: [], caret: 0 });
   }
 
   // A message entered leaves the box: the stash comes back into it at once, as Claude Code's does as the message is
-  // submitted, not once desk has it, unless Settings says to wait for Ctrl S, or the message is a slash command, which
+  // submitted, not once desk has it, unless the message is a slash command, which
   // Claude Code's skips. Otherwise the box empties. Gives back what puts a message that failed to go back in the box:
   // a stash that came back goes away again, as the box holds it then.
   function nextBox(typed: string) {
-    const back = stashBack && !typed.startsWith("/") ? stash : null;
+    const back = typed.startsWith("/") ? null : stash;
     if (back) {
       setStash(null);
       restore(back);

@@ -38,7 +38,7 @@ class Picks {
   last(query: string, commands: boolean): string[] {
     const needle = needleOf(query);
     if (!needle) return [];
-    return this.all.filter((p) => needleOf(p.query) === needle && (!commands || p.kind === "action" || p.kind === "setting"))
+    return this.all.filter((p) => needleOf(p.query) === needle && (!commands || p.kind === "action"))
       .reverse().map(keyOf);
   }
 

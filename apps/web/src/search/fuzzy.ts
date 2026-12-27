@@ -121,3 +121,6 @@ export function scoreWords(words: string[], name: string, also: (word: string) =
   }
   return { score, positions };
 }
+
+export const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&#34;").replace(/'/g, "&#39;");

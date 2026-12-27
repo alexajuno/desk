@@ -1,5 +1,4 @@
 import { toJS, when } from "mobx";
-import { holdKept } from "../api/page";
 import { frame, type FrameData } from "../store/frame";
 import { issues, type Rows } from "../store/issues";
 import { keep, kept, type Kept } from "./kept";
@@ -11,7 +10,7 @@ const SETTLE = 1000;
 const EACH = 5 * 60_000;
 
 async function draw() {
-  const [had] = await Promise.all([kept<KeptStart>("rows", START), holdKept("/api/settings")]);
+  const had = await kept<KeptStart>("rows", START);
   if (!had) return void localStorage.removeItem("start");
   issues.draw(had.rows, had.log, had.seq);
   if (had.frame && !frame.data) frame.take(had.frame);

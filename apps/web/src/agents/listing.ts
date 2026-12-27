@@ -23,10 +23,6 @@ export const STATUSES: Status[] = ["review", "running", "backlog", "waiting", "d
 
 const seconds = (at: string | null | undefined) => (at ? Date.parse(at) / 1000 || 0 : 0);
 
-const AFTER: Partial<Record<Status, (a: AgentRow, b: AgentRow) => number>> = {
-  review: (a, b) => Number(b.unread) - Number(a.unread),
-};
-
 function standing(i: Issue, session: string | null, unread: boolean, busy: Set<string>): Status {
   const painted = ui.overrides.get(i.slug)?.state as State | undefined;
   if (painted && painted !== i.state) return painted === "landing" ? "review" : painted;
@@ -79,12 +75,5 @@ export const agentRows = () => rows.get();
 export const rowOf = (slug: string): AgentRow | undefined => bySlug.get().get(slug);
 export const rowOfSession = (session: string): AgentRow | undefined => bySession.get().get(session);
 export const statusOf = (slug: string): Status | undefined => rowOf(slug)?.status;
-
-export function grouped(some: AgentRow[]): [Status, AgentRow[]][] {
-  return STATUSES.map((status): [Status, AgentRow[]] => {
-    const its = some.filter((r) => r.status === status), order = AFTER[status];
-    return [status, order ? its.sort(order) : its];
-  }).filter(([, its]) => its.length);
-}
 
 export const countOf = (status: Status) => rows.get().filter((r) => r.status === status).length;

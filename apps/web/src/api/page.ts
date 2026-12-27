@@ -24,7 +24,7 @@ const WAIT = 3000; // ms a loader waits for a slow desk before the page draws wi
 const GONE = 600; // ms the page stays on an address that answered 404 before it takes the copy on screen down
 
 interface KeptPage extends Kept { data: unknown }
-const KEEPS = /^\/api\/(?:settings|page\/issue\/[^/?]+)$/;
+const KEEPS = /^\/api\/page\/issue\/[^/?]+$/;
 
 export const keepPage = (url: string, data: unknown) => keepOnDevice<KeptPage>("pages", { key: url, at: Date.now(), data });
 

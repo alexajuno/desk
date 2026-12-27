@@ -39,7 +39,6 @@ kbd { font: var(--weight-medium) 11px var(--font); color: var(--text-3); border:
 
 /* sidebar */
 :root[data-theme] { --side-w: var(--rail-w, 48px); --status-bar-h: 8px; }
-:root:has(.settings-side) { --side-w: 244px; }  /* Settings keeps Linear's sidebar of names */
 
 /* The splash (index.html, app/splash.ts), Linear's, read from linear.app's own HTML on 25 Oct: the window's background
    and the panel's empty outline, drawn before any script runs, in the page's theme, beside the sidebar's rail. It covers the app until the page can draw whole, then fades out in 0.1s, as Linear's does.

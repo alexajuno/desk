@@ -1,7 +1,9 @@
+import { toast } from "luic";
+import { observable, runInAction } from "mobx";
 import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
 
-export type PushState = "unsupported" | "denied" | "off" | "on";
+type PushState = "unsupported" | "denied" | "off" | "on";
 
 const supported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 const register = () => navigator.serviceWorker.register("/sw.js");
@@ -20,15 +22,42 @@ export async function startPush() {
   await register();
   const subscription = await current();
   if (subscription) await keep(subscription);
+  await check();
 }
 
-export async function state(): Promise<PushState> {
+async function state(): Promise<PushState> {
   if (!supported()) return "unsupported";
   if (Notification.permission === "denied") return "denied";
   return Notification.permission === "granted" && (await current()) ? "on" : "off";
 }
 
-export async function turnOn() {
+const on = observable.box(false);
+export const notifying = () => on.get();
+
+async function check() {
+  const now = await state();
+  runInAction(() => on.set(now === "on"));
+  return now;
+}
+
+const REFUSED: Record<PushState, string> = {
+  denied: "Blocked in the browser’s site settings",
+  unsupported: "This browser cannot take push notifications",
+  off: "Notifications were not allowed",
+  on: "Notifications are still on for this device",
+};
+
+export async function notify(want: boolean) {
+  try {
+    await (want ? turnOn() : turnOff());
+    const now = await check();
+    toast(now === (want ? "on" : "off") ? `Notifications ${want ? "on" : "off"} for this device` : REFUSED[now]);
+  } catch (error) {
+    toast((error as Error).message);
+  }
+}
+
+async function turnOn() {
   if (!window.Notification || (await Notification.requestPermission()) !== "granted" || !supported()) return;
   await register();
   const { pushManager } = await navigator.serviceWorker.ready;
@@ -40,7 +69,7 @@ export async function turnOn() {
   });
 }
 
-export async function turnOff() {
+async function turnOff() {
   const subscription = await current();
   if (!subscription) return;
   await subscription.unsubscribe();

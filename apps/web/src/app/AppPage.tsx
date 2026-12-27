@@ -28,7 +28,7 @@ function Missing({ id }: { id: string }) {
       <Scroll>
         <div {...stylex.props(s.page)}>
           <h1 {...stylex.props(s.title)}>{name ? `${name} did not load` : "There is no page at this address"}</h1>
-          <p {...stylex.props(s.line)}>{name ? "Load the page again to try once more." : "If it was an extension's, switch it on in Extensions."}</p>
+          {name && <p {...stylex.props(s.line)}>Load the page again to try once more.</p>}
           <Button type="button" onClick={() => location.reload()}>Try again</Button>
         </div>
       </Scroll>

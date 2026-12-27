@@ -16,6 +16,7 @@ import { openSession, Ring } from "../sessions/Dock";
 import { opened } from "../sessions/live";
 import { scale, tokens } from "../sessions/models";
 import { apps } from "../store/apps";
+import * as push from "../lib/push";
 import { extensions, runCommand } from "../store/extensions";
 import { frame } from "../store/frame";
 import { issues } from "../store/issues";
@@ -107,7 +108,7 @@ export function appActions(): Action[] {
     ...pageActions(),
     ...switchActions(),
     ...appAt().commands(),
-    { id: "settings", icon: GLYPH.sliders, label: "Open settings", also: "preferences config", hint: "Ctrl ,", ...goTo("Settings"), run: () => go("/settings") },
+    { id: "notify", icon: GLYPH.bell, label: push.notifying() ? "Stop notifying this device" : "Notify this device", also: "push notifications", group: "Notifications", run: () => push.notify(!push.notifying()) },
     { id: "go-design", icon: GLYPH.sliders, label: "Go to design", also: "tokens components icons colours design system", ...goTo("Design"), run: () => go("/design") },
     { id: "keys", icon: GLYPH.keys, label: "Keyboard shortcuts", also: "keys hotkeys keybindings help", hint: "Ctrl /", ...goTo("Keyboard shortcuts"), run: () => ui.setKeys(true) },
     ...everywhere(),

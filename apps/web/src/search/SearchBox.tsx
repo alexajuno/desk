@@ -1,25 +1,23 @@
 // The search, one box for everything over the page you are on, and Linear's Cmd K: what you can do beside what you can
 // find (actions.tsx), opened by / or Ctrl K. The O menus' box (frame/open.tsx, desk.css's .menu.command), 720px wide,
 // 13% down the window, with no dimming. One list, with no tab per kind ("omnibox should be leaner: it has no tab to
-// select", the user, 17 Nov). The server finds every kind but the settings (pages.ts, searchPage), which the app
-// finds itself (settings.ts). A chat's title is found here, on each key, and what the server finds besides
+// select", the user, 17 Nov). The server finds every kind (pages.ts, searchPage). A chat's title is found here, on each key, and what the server finds besides
 // joins below it, never moving the row in focus (chats.ts).
 import * as stylex from "@stylexjs/stylex";
+import { escape } from "./fuzzy";
 import { action, makeObservable, observable } from "mobx";
 import { observer } from "mobx-react-lite";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CommandInput, FieldChip, IconButton } from "luic";
 import { finish, finishWord } from "../agents/acts";
-import { agentRows, grouped, rowOf, rowOfSession, statusOf, type AgentRow } from "../agents/listing";
-import { prime, usePage } from "../api/page";
+import { agentRows, rowOf, rowOfSession, statusOf, type AgentRow } from "../agents/listing";
 import { suggested } from "../app/define";
 import { deskPath, go } from "../app/nav";
-import { STATUS_NAMES, type IssueRow } from "../lib/desk";
-import { keyOf, touch, vimKeys } from "../lib/keys";
+import { type IssueRow } from "../lib/desk";
+import { keyOf, touch } from "../lib/keys";
 import { ago } from "../lib/when";
 import { newSession, openSession } from "../sessions/Dock";
-import { pickSetting } from "../settings/choices";
 import { issues } from "../store/issues";
 import { coverPage, uncover } from "../ui/back";
 import { GLYPH, LEFT, StateIcon } from "../ui/icons";
@@ -28,24 +26,23 @@ import { media } from "luic/media.stylex";
 import { sx } from "../ui/sx";
 import { color, radius, shadow, space, type } from "luic/tokens.stylex";
 import { appActions, matching, subjectActions, subjectNow, type Action, type Subject } from "./actions";
-import { catchKeys, takeCaught } from "./catcher";
 import { catalog, findChats, matcher } from "./chats";
 import { picks } from "./picks";
 import { inScopes, offerFor, scopeIcon, scopeKey, type Scope } from "./scopes";
-import { escape, findSettings } from "./settings";
 
-type Kind = "chats" | "issues" | "settings";
-const KINDS: Record<Kind, string> = { chats: "Agents", issues: "Issues", settings: "Settings" };
+type Kind = "chats" | "issues";
+const KINDS: Record<Kind, string> = { chats: "Agents", issues: "Issues" };
+const vim = !touch; // the box opens on its list, to be walked with J and K
 const BEST = 5; // each group's rows in All
 const ACTIONS = 8; // the actions shown over what was found
 const MOST = 100;
 const CHATS_WAIT = 300; // ms the keys must stop for before the server is asked
 
-// One row of the answer, as pages.ts's searchPage and settings.ts make them: its title and the line that matched are
+// One row of the answer, as pages.ts's searchPage makes them: its title and the line that matched are
 // HTML, the words found marked.
 interface Hit {
   found?: "browser"; // a chat's title found here, on the key
-  kind: "chat" | "issue" | "ask" | "setting" | "action";
+  kind: "chat" | "issue" | "ask" | "action";
   act?: Action; // an action's
   key: string;
   title: string;
@@ -55,7 +52,6 @@ interface Hit {
   age?: string;
   issue?: IssueRow | Pick<IssueRow, "slug" | "state"> | null; // an issue's, or a chat's issue: only these two from the browser's list
   date?: string;
-  section?: string; // a setting's page
   row?: AgentRow;
 }
 interface Group { kind: Kind; count: number; hits: Hit[] }
@@ -68,25 +64,15 @@ const rowHit = (r: AgentRow, m: Found = { title: escape(r.title), snippet: "" })
   kind: r.session ? "chat" : r.slug ? "issue" : "ask", key: r.session ?? r.key, ...m, row: r, session: r.session ?? undefined, issue: r.slug ? issues.bySlug.get(r.slug) as IssueRow | undefined : null,
 });
 
-function rowSections(rows: AgentRow[], { byStatus, most }: { byStatus: boolean; most: number }, found?: Map<string, Found>): Section[] {
-  let left = most;
-  const take = (its: AgentRow[]) => {
-    const some = its.slice(0, left);
-    left -= some.length;
-    return some.map((r) => rowHit(r, found?.get(r.key)));
-  };
-  return byStatus ? grouped(rows).map(([status, its]) => ({ key: status, heading: STATUS_NAMES[status], hits: take(its) })) : [{ key: "all", hits: take(rows) }];
+function rowSections(rows: AgentRow[], most: number, found?: Map<string, Found>): Section[] {
+  return [{ key: "all", hits: rows.slice(0, most).map((r) => rowHit(r, found?.get(r.key))) }];
 }
 
 function commandSections(needle: string, subject: Subject | null): Section[] {
   const actions = [...subjectActions(subject), ...appActions()];
-  const settings = findSettings(needle, false, true).hits;
   if (needle) {
-    const found = [
-      ...matching(actions, needle, true).map((m) => ({ score: m.score, hit: actionRow(m.action) })),
-      ...settings.map((hit) => ({ score: hit.score, hit: hit as Hit })),
-    ].sort((a, b) => b.score - a.score);
-    return [{ key: "commands", hits: found.map((f) => f.hit) }];
+    const found = matching(actions, needle, true).map((m) => actionRow(m.action));
+    return [{ key: "commands", hits: found }];
   }
   const own = subject?.kind === "issue" ? "Issue" : "Chat";
   const grouped = new Map<string, Hit[]>();
@@ -94,10 +80,7 @@ function commandSections(needle: string, subject: Subject | null): Section[] {
     const group = a.group ?? own;
     grouped.set(group, [...(grouped.get(group) ?? []), actionRow(a, a.short)]);
   }
-  return [
-    ...[...grouped].map(([heading, hits]) => ({ key: heading, heading, hits })),
-    { key: "settings", heading: "Settings", hits: settings },
-  ];
+  return [...grouped].map(([heading, hits]) => ({ key: heading, heading, hits }));
 }
 
 function remembered(needle: string, commands: boolean, subject: Subject | null, listed: Hit[]): Hit | undefined {
@@ -107,9 +90,6 @@ function remembered(needle: string, commands: boolean, subject: Subject | null, 
     if (key.startsWith("action:")) {
       const a = [...subjectActions(subject), ...appActions()].find((x) => `action:${x.id}` === key);
       if (a) return actionRow(a);
-    } else if (key.startsWith("setting/")) {
-      const hit = findSettings("", false).hits.find((h) => h.key === key);
-      if (hit) return hit;
     } else if (key.startsWith("chat/")) {
       const row = catalog.rows.find((c) => `chat/${c.id}` === key);
       if (row) return findChats([row], needle, 1).hits[0] ?? findChats([row], "", 1).hits[0];
@@ -131,7 +111,6 @@ class Search {
   show(query?: string) {
     const subject = query === undefined ? subjectNow() : null; // before a menu closing moves the focus
     closeMenu();
-    if (!touch) catchKeys(); // what is typed before the box draws (catcher.tsx)
     this.start = { query: query ?? "", subject };
     if (!this.open) coverPage(() => this.shut());
     this.open = true;
@@ -171,12 +150,11 @@ function openHit(h: Hit, rank: number) {
     return;
   }
   if (visit) visit.picked = { picked_kind: h.kind, picked: h.key, picked_title: h.title.replace(/<\/?mark>/g, ""),
-    picked_from: h.found ?? (h.kind === "setting" ? "browser" : "server"), rank, took_ms: performance.now() - visit.opened };
+    picked_from: h.found ?? "server", rank, took_ms: performance.now() - visit.opened };
   closeSearch(() => {
     if (h.kind === "chat") openSession(h.session!, h.issue?.slug);
     else if (h.kind === "issue") go(`/issue/${h.issue!.slug}`);
-    else if (h.kind === "ask") go(`/inbox?i=${encodeURIComponent(h.key)}`);
-    else pickSetting(h.key.slice("setting/".length), h.title.replace(/<\/?mark>/g, ""));
+    else go(`/inbox?i=${encodeURIComponent(h.key)}`);
   });
 }
 
@@ -186,7 +164,7 @@ const rowOfHit = (h: Hit | undefined): AgentRow | undefined => h && !h.act ? h.r
 const plain = (html: string) => new DOMParser().parseFromString(html, "text/html").body.textContent ?? "";
 
 function subjectOf(h: Hit | undefined): Subject | null {
-  if (!h || h.kind === "action" || h.kind === "setting") return null;
+  if (!h || h.kind === "action") return null;
   const slug = h.row?.slug ?? h.issue?.slug;
   if (slug) return { kind: "issue", slug, title: issues.bySlug.get(slug)?.title ?? plain(h.title) };
   return h.session ? { kind: "chat", session: h.session, title: plain(h.title) } : null;
@@ -200,18 +178,16 @@ function icon(h: Hit): ReactNode {
       return status ? <StateIcon state={status} /> : GLYPH.chat;
     }
     case "issue": return <StateIcon state={stateOf(h.issue!)} />;
-    case "setting": return GLYPH.sliders;
     case "action": return h.act!.icon;
   }
 }
 
-// What a row says at its right (step 1.5): where and when for a chat, an issue's project label and date, a setting's page.
+// What a row says at its right (step 1.5): where and when for a chat, an issue's project label and date.
 function where(h: Hit): string {
   if (h.row) return h.row.status === "running" ? "now" : ago(h.row.at);
   switch (h.kind) {
     case "chat": return [h.folder, h.age].filter(Boolean).join(" · ");
     case "issue": return [h.issue && "labels" in h.issue ? h.issue.labels?.project : null, h.date].filter(Boolean).join(" · ");
-    case "setting": return h.section!;
     case "action": return h.act!.says ?? "";
     case "ask": return "";
   }
@@ -224,9 +200,6 @@ const keysOf = (hint: string) => hint.split(" ").map((k, i) => (k === "then" ? <
 
 const SearchView = observer(function SearchView() {
   const start = search.start;
-  const settings = usePage<{ vim_keys: boolean; group_by_status: boolean }>("/api/settings", "", false).data;
-  const vim = vimKeys(settings);
-  const listFirst = vim || touch;
   const [query, setQuery] = useState(start.query);
   const [scopes, setScopes] = useState<Scope[]>([]);
   const [target, setTarget] = useState<Subject | null>(null);
@@ -276,7 +249,7 @@ const SearchView = observer(function SearchView() {
 
   const answered = answer?.q === words && answer.scoped === scoped;
   const titled = useMemo(() => (asks && !scoped ? findChats(catalog.rows, words, BEST) : null), [asks, scoped, catalog.rows, words]);
-  const rows = agentRows(), shape = { byStatus: Boolean(settings?.group_by_status), most };
+  const rows = agentRows();
 
   function typedSections(): Section[] {
     const acts = [
@@ -287,11 +260,9 @@ const SearchView = observer(function SearchView() {
     const kinds = answer && !answer.scoped ? answer.kinds : [], them = answered ? kinds.find((g) => g.kind === "chats") : undefined;
     const mine = new Set(titled!.hits.map((h) => h.key));
     const chats: Hit[] = [...titled!.hits, ...(them?.hits ?? []).filter((h) => !mine.has(h.key))].slice(0, BEST);
-    const settings = findSettings(words, false);
     const groups: Group[] = [
       { kind: "chats", count: Math.max(them?.count ?? 0, titled!.count, chats.length), hits: chats },
       ...kinds.filter((g) => g.kind !== "chats"),
-      { ...settings, hits: settings.hits.slice(0, BEST) },
     ];
     return [{ key: "actions", hits: acts }, ...groups.map((g) => ({
       key: g.kind, heading: KINDS[g.kind], count: g.count > g.hits.length ? `${many(g.hits.length)} of ${many(g.count)}` : many(g.count), hits: g.hits,
@@ -300,14 +271,14 @@ const SearchView = observer(function SearchView() {
 
   function scopedSections(): Section[] {
     const its = inScopes(rows, scopes);
-    if (!words) return rowSections(its, shape);
+    if (!words) return rowSections(its, most);
     const match = matcher(words), found = new Map<string, Found>();
     for (const h of answered ? answer.kinds.find((g) => g.kind === "chats")?.hits ?? [] : []) if (h.issue) found.set(h.issue.slug, h);
     for (const r of its) {
       const m = match(r.title, r.slug);
       if (m) found.set(r.key, m);
     }
-    return rowSections(its.filter((r) => found.has(r.key)).sort((a, b) => Number(!!found.get(a.key)!.snippet) - Number(!!found.get(b.key)!.snippet)), shape, found);
+    return rowSections(its.filter((r) => found.has(r.key)).sort((a, b) => Number(!!found.get(a.key)!.snippet) - Number(!!found.get(b.key)!.snippet)), most, found);
   }
 
   function listNow(): Section[] {
@@ -315,11 +286,8 @@ const SearchView = observer(function SearchView() {
       const acts = subjectActions(target);
       return [{ key: "target", hits: (words ? matching(acts, words, true).map((m) => m.action) : acts).map((a) => actionRow(a)) }];
     }
-    if (scoped) {
-      const its = scopedSections(), one = scopes.filter((s) => s.kind === "status").length === 1;
-      return one ? its.map((s) => ({ ...s, heading: undefined })) : its;
-    }
-    if (!query) return rowSections(rows, shape);
+    if (scoped) return scopedSections();
+    if (!query) return rowSections(rows, most);
     const found = commands ? commandSections(words, subject) : words ? typedSections() : [];
     const top = words ? remembered(words, commands, subject, found.flatMap((s) => s.hits)) : undefined;
     return top ? [{ key: "top", hits: [top] }, ...found.map((s) => ({ ...s, hits: s.hits.filter((h) => h.key !== top.key) }))] : found;
@@ -332,7 +300,7 @@ const SearchView = observer(function SearchView() {
   const ends = target ? null : finishWord(rowOfHit(focused)), about = target ? null : subjectOf(focused);
 
   // Text a chip or an offer leaves or puts back, with the caret where it belongs.
-  const retype = (text: string, focus = !listFirst || typing) => {
+  const retype = (text: string, focus = typing) => {
     setQuery(text);
     setAt(null);
     caretTo.current = text.length;
@@ -437,12 +405,10 @@ const SearchView = observer(function SearchView() {
   Object.assign(state.current, { press, restore });
 
   useEffect(() => {
-    if (vim || (touch && !start.query)) return el.current?.focus();
+    if (!touch || !start.query) return el.current?.focus();
     input.current?.focus();
-    const caught = takeCaught();
-    if (caught) retype(caught);
-    else input.current?.select(); // an old address's words: typing starts afresh, and Enter or an arrow carries on
-  }, [vim]); // eslint-disable-line react-hooks/exhaustive-deps
+    input.current?.select(); // an old address's words: typing starts afresh, and Enter or an arrow carries on
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -537,7 +503,7 @@ const About = observer(function About({ of }: { of: Subject }) {
 });
 
 export const SearchHost = observer(function SearchHost() {
-  useEffect(() => { void catalog.load(); void picks.load(); void prime("/api/settings"); }, []); // so that the first / finds its chats at once
+  useEffect(() => { void catalog.load(); void picks.load(); }, []); // so that the first / finds its chats at once
   return search.open ? createPortal(<SearchView />, document.body) : null;
 });
 

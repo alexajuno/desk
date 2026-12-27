@@ -14,7 +14,6 @@ import { chatView } from "./chatKeys";
 import { firstDrawn } from "../app/splash";
 import { follow } from "../issues/actions";
 import { selection, SelectionBar } from "../issues/selection";
-import { noteAppPath, SettingsNav } from "../settings/SettingsPage";
 import { typing } from "../lib/keys";
 import { ui } from "../store/ui";
 import { unfoldTo, toggleSection } from "../ui/folds";
@@ -27,7 +26,6 @@ import { dropPick } from "../sessions/Changes";
 import { arrange, Dock, newSession, pressMic } from "../sessions/Dock";
 import { ease, jump, letGo } from "../sessions/glide";
 import { showChat, toggleTab } from "../sessions/Half";
-import { Catcher } from "../search/catcher";
 import { openSearch, search, SearchHost } from "../search/SearchBox";
 import { Aside, asideOpen } from "./Aside";
 import { ChordHost, chordNow, endChord, startChord } from "./Chord";
@@ -106,7 +104,6 @@ function onKeyDown(e: KeyboardEvent) {
   if (typing(e.target)) { if (e.key === "Escape") (e.target as HTMLElement).blur(); return; }
   const key = e.key.toLowerCase();
 
-  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key === ",") { go("/settings"); e.preventDefault(); return; } // the usual key for an app's settings
   if (e.ctrlKey || e.metaKey || e.altKey) { appAt().onKey(e); return; }
 
   // Vim's Shift G: the chat to its end, as Ctrl End; G alone starts G then a key.
@@ -117,7 +114,7 @@ function onKeyDown(e: KeyboardEvent) {
     if (step) { step.run(); e.preventDefault(); }
     return;
   }
-  if (key === "g") {
+  if (key === "g" && (chatView() || appAt().pages.length)) {
     const chat = chatView();
     startChord("G", chat ? [{ key: "G", label: "Start of the chat", icon: GLYPH.up, run: () => jump(chat, 0) }] : []);
     return;
@@ -158,7 +155,6 @@ function onMouseMove(e: MouseEvent) {
 
 export const Frame = observer(function Frame() {
   const { pathname, search } = useLocation();
-  useEffect(() => noteAppPath(pathname + search), [pathname, search]);
   useEffect(() => noteLeft(pathname + search), [pathname, search]);
   useMark(pathname);
   useEffect(() => noteVisit(pathname), [pathname]); // Recent, in Open issue…
@@ -184,12 +180,10 @@ export const Frame = observer(function Frame() {
   }, []);
   return (
     <>
-      {/* Settings has its own sidebar, as Linear's. */}
-      {/^\/(settings|extensions)(\/|$)/.test(pathname) ? <SettingsNav /> : <Sidebar />}
+      <Sidebar />
       <Panel><Outlet /></Panel>
       <Aside />
       <Dock />
-      <Catcher />
       <Corner />
       <StatusBar />
       <Tabs />
