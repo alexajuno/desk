@@ -68,7 +68,7 @@ const refs = computed(() => {
 const holds = (p: RegExp, text: string) => { p.lastIndex = 0; return p.test(text); };
 
 export function matcher(words: string) {
-  const patterns = (fold(words).match(WORD) ?? []).map((w) => new RegExp(NOT_INSIDE + w, "gu"));
+  const patterns = (fold(words.replace(/\bdesk-(?=\d)/gi, `${KEY}-`)).match(WORD) ?? []).map((w) => new RegExp(NOT_INSIDE + w, "gu"));
   const numbered = /\d/.test(words);
   return (title: string, slug: string | null | undefined, folded = fold(title)): { title: string; snippet: string } | null => {
     if (patterns.every((p) => holds(p, folded))) return { title: marked(title, folded, patterns), snippet: "" };
