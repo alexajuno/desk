@@ -377,7 +377,8 @@ export function routes(app: FastifyInstance) {
     if (!(await hosted.holds(id))) throw new HttpError(404, "rein runs no such session.");
     const { tokens } = await hosted.context(id);
     if (tokens <= agents.OVER) return { says: `Not compacting: the context holds ${tokens} tokens, and under ${agents.OVER} it is not worth it. Carry on.` };
-    await hosted.compact(id, focus, fill(HANDED, { who: "bin/compact", note: "The conversation was compacted." }));
+    const note = (text: string) => fill(HANDED, { who: "bin/compact", note: text });
+    await hosted.compact(id, focus, note("The conversation was compacted."), note("The conversation was not compacted: {why}"));
     return { says: "rein compacts this chat once this turn ends, then resumes it. End the turn now." };
   });
 

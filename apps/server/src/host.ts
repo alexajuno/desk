@@ -85,6 +85,9 @@ interface Session extends Streamed {
   compact: string | null;
   compacting: boolean;
   held: SDKUserMessage[];
+  failed: string | null; // the note that goes in place of the first one held when the compaction failed
+  compacted: boolean;
+  why: string;
   wake: (() => void) | null;
   working: boolean;
   cut: boolean;
@@ -175,12 +178,12 @@ async function stepDone(id: string, input: HookInput): Promise<HookJSONOutput> {
   }
 }
 
-type Waiting = Pick<Session, "inbox" | "held" | "compacting" | "working" | "since">;
+type Waiting = Pick<Session, "inbox" | "held" | "failed" | "compacting" | "working" | "since">;
 
-function start(o: StartOptions, waiting: Waiting = { inbox: [], held: [], compacting: false, working: false, since: Date.now() }): Session {
+function start(o: StartOptions, waiting: Waiting = { inbox: [], held: [], failed: null, compacting: false, working: false, since: Date.now() }): Session {
   const id = o.id ?? randomUUID();
   // The message and where to resume at are for this start alone: a later one, as after a move, takes the session whole.
-  const s: Session = { id, o: { ...o, id, message: undefined, uuid: undefined, resumeAt: undefined, compact: undefined }, q: null as unknown as Query, ...waiting, compact: null, wake: null, cut: false,
+  const s: Session = { id, o: { ...o, id, message: undefined, uuid: undefined, resumeAt: undefined, compact: undefined }, q: null as unknown as Query, ...waiting, compact: null, compacted: false, why: "", wake: null, cut: false,
     heard: Date.now(), prompted: null, replied: null, finished: null, spent: null, windows: {}, watchers: new Set(), closing: false,
     moving: null, closed: false, opening: new Set(), ended: Promise.resolve(), ...streamed.nothing() };
   // The first message waits in the inbox before the SDK first reads it, which it does as query() starts.
@@ -238,8 +241,7 @@ async function read(s: Session) {
     if (sessions.get(s.id) === s) sessions.delete(s.id);
     const inTurn = s.working && !s.compacting;
     if (s.compacting && !s.inbox.length && (s.moving || !s.closing)) {
-      s.inbox = s.held;
-      s.held = [];
+      s.inbox = afterCompaction(s);
       s.compacting = false;
     }
     const goesOn = s.working && movesOn(s) && !stopping;
@@ -249,9 +251,18 @@ async function read(s: Session) {
     }
     send(s, { type: "closed", error, goesOn });
     for (const ws of s.watchers) ws.close();
-    if (s.inbox.length && !stopping) start({ ...s.o, resume: true, cwd: s.moving ?? s.o.cwd }, { inbox: s.inbox, held: s.compacting ? s.held : [], compacting: s.compacting,
+    if (s.inbox.length && !stopping) start({ ...s.o, resume: true, cwd: s.moving ?? s.o.cwd }, { inbox: s.inbox, held: s.compacting ? s.held : [], failed: s.compacting ? s.failed : null, compacting: s.compacting,
       working: goesOn, since: goesOn ? s.since : Date.now() });
   }
+}
+
+function afterCompaction(s: Session): SDKUserMessage[] {
+  const held = s.held.splice(0);
+  if (s.failed && !s.compacted) held[0] = userMessage(s.failed.replace("{why}", () => s.why || "Claude Code gave no reason."));
+  s.failed = null;
+  s.compacted = false;
+  s.why = "";
+  return held;
 }
 
 const movesOn = (s: Session) => Boolean(s.moving && s.inbox.length);
@@ -267,6 +278,8 @@ function take(s: Session, m: SDKMessage) {
   if ((m.type === "assistant" || m.type === "user") && !m.parent_tool_use_id) send(s, { type: "message", entry: m });
   // The model or effort can change at the start and end of any turn, which a typed /model or /effort is too.
   if (m.type === "result" || (m.type === "system" && m.subtype === "init")) send(s, { type: "runs" });
+  if (m.type === "system" && m.subtype === "compact_boundary") s.compacted = true;
+  if (m.type === "system" && m.subtype === "status" && m.compact_error) s.why = m.compact_error;
   if (m.type !== "result") return;
   const cut = s.cut && Boolean(m.terminal_reason?.startsWith("aborted"));
   s.cut = false;
@@ -279,11 +292,13 @@ function take(s: Session, m: SDKMessage) {
   tell(s);
   if (s.compacting) {
     s.compacting = false;
-    s.inbox.push(...s.held.splice(0));
+    s.inbox.push(...afterCompaction(s));
   } else if (s.compact) {
     s.inbox.push(userMessage(s.compact));
     s.compact = null;
     s.compacting = true;
+    s.compacted = false;
+    s.why = "";
   }
   if (s.inbox.length) s.wake?.();
   if (!movesOn(s) && ((!s.inbox.length && !cut) || s.closing || s.moving)) setWorking(s, false);
@@ -440,6 +455,7 @@ app.post<{ Params: { id: string } }>("/sessions/:id/interrupt", async (req) => {
   const s = find(req.params.id);
   s.inbox.length = 0; // Esc in the terminal drops what waits too
   s.held.length = 0;
+  s.failed = null;
   s.compact = null;
   s.compacting = false;
   s.cut = false;
@@ -460,12 +476,14 @@ app.post<{ Params: { id: string }; Body: { cwd: string } }>("/sessions/:id/move"
 });
 
 // A session cannot run /compact itself: Claude Code reads it as a message, between turns. So the session asks during a
-// turn, /compact goes in as that turn ends, and the note once the compaction has, which carries the session on. The note
-// waits for that end: read during the compaction, the host would say the turn ended with the note still to answer.
-app.post<{ Params: { id: string }; Body: { focus: string; note: string } }>("/sessions/:id/compact", async (req) => {
+// turn, /compact goes in as that turn ends, and the note once the compaction has, which carries the session on, saying
+// why when it failed. The note waits for that end: read during the compaction, the host would say the turn ended with
+// the note still to answer.
+app.post<{ Params: { id: string }; Body: { focus: string; note: string; failed?: string } }>("/sessions/:id/compact", async (req) => {
   const s = find(req.params.id);
   s.compact = `/compact ${req.body.focus}`;
   s.held = [userMessage(req.body.note)];
+  s.failed = req.body.failed ?? null;
   return row(s);
 });
 
