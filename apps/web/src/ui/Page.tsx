@@ -1,11 +1,14 @@
 import * as stylex from "@stylexjs/stylex";
-import { Bar as PlainBar, BarLink as PlainBarLink, BarTitle as PlainBarTitle, IconButton, Scroll as PlainScroll, type ScrollProps } from "luic";
+import { Bar as PlainBar, BarLink as PlainBarLink, BarTitle as PlainBarTitle, IconButton, QuietButton, Scroll as PlainScroll, type ScrollProps } from "luic";
+import { observer } from "mobx-react-lite";
 import type { ReactNode } from "react";
+import { countOf } from "../agents/listing";
+import { STATUS_NAMES } from "../lib/desk";
 import { openSearch } from "../search/SearchBox";
-import { GLYPH } from "./icons";
+import { GLYPH, StateIcon } from "./icons";
 import { media } from "./media.stylex";
 import { join } from "./sx";
-import { color } from "./tokens.stylex";
+import { color, space, type } from "./tokens.stylex";
 
 export { BarCrumb, BarMore, BarSep, Page } from "luic";
 
@@ -18,9 +21,21 @@ export function Bar({ crumb, tools, children, split }: { crumb?: ReactNode; tool
   );
 }
 
-export const FindButton = () => (
-  <IconButton label="Agents and search" icon={GLYPH.search} onMouseDown={(e) => e.preventDefault()} onClick={() => openSearch()} xstyle={s.find} />
-);
+// The way to the agents, at the right end of every head: how many wait for you and how many work, and the search's icon
+// when none do, or on a phone, whose head has no room for the numbers.
+export const FindButton = observer(function FindButton() {
+  const counts = (["review", "running"] as const).map((status) => ({ status, n: countOf(status) })).filter((c) => c.n);
+  return (
+    <>
+      <IconButton label="Agents and search" title="Agents and search  Ctrl K" icon={GLYPH.search} onMouseDown={(e) => e.preventDefault()} onClick={() => openSearch()} xstyle={counts.length ? s.find : null} />
+      {counts.length > 0 && (
+        <QuietButton kind="head" title="Agents  Ctrl K" onClick={() => openSearch()} xstyle={s.counts}>
+          {counts.map(({ status, n }) => <span key={status} aria-label={`${n} ${STATUS_NAMES[status]}`} {...stylex.props(s.count)}><StateIcon state={status} size={14} />{n}</span>)}
+        </QuietButton>
+      )}
+    </>
+  );
+});
 
 export function BarTitle({ page, xstyle, children }: { page?: boolean; xstyle?: stylex.StyleXStyles; children: ReactNode }) {
   return <PlainBarTitle xstyle={[page && s.pageTitle, xstyle]}>{children}</PlainBarTitle>;
@@ -48,6 +63,8 @@ const s = stylex.create({
     },
   },
   find: { display: { default: "none", [media.phone]: "inline-grid" } },
+  counts: { display: { default: "inline-flex", [media.phone]: "none" }, gap: space["--space-10"], fontSize: type["--font-size-xs"], fontVariantNumeric: "tabular-nums", color: { default: color["--text-3"], ":hover": color["--text-1"] } },
+  count: { display: "inline-flex", alignItems: "center", gap: space["--space-4"] },
   pageTitle: { flex: "0 1 auto", marginRight: 0, color: "inherit" },
   scroll: { minHeight: "auto", scrollbarWidth: "auto", scrollbarColor: "auto" },
   clip: { overflow: "hidden" },

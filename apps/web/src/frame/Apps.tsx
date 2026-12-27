@@ -26,8 +26,11 @@ function Switch({ size, xstyle }: { size?: number; xstyle: stylex.StyleXStyles }
 export const RailApps = observer(function RailApps() {
   return <Switch size={rail.wide ? 30 : 24} xstyle={[s.rail, rail.wide && s.wide]} />;
 });
-export const FootApps = () => <Switch size={16} xstyle={s.foot} />;
-export const BarApps = () => <Switch xstyle={s.bar} />;
+// On a phone, at the head of every page. A wider screen shows it on a new chat alone, and only with another app to go to.
+export const BarApps = observer(function BarApps({ begins }: { begins?: boolean }) {
+  const others = useStore(apps.list).length > 1;
+  return <Switch xstyle={[s.bar, begins && others && s.wider]} />;
+});
 
 export const openApps = () => [...document.querySelectorAll<HTMLElement>("[data-ui=app-switch]")].find((el) => el.offsetParent)?.click();
 
@@ -42,6 +45,6 @@ const s = stylex.create({
   },
   wide: { top: 11, left: 25 },
   icon: { width: 16, height: 16 },
-  foot: { marginLeft: -4, marginRight: -6 },
   bar: { display: { default: "none", [media.phone]: "flex" }, marginLeft: -4, marginRight: space["--space-4"] },
+  wider: { display: "flex" },
 });

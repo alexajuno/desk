@@ -2,8 +2,8 @@
 // right end, the extensions' status bar items (store/extensions.ts), as VS Code's extensions put theirs. Each item is
 // one chip, its name then its text ("for each integration, there should be a single component and just statuses in
 // it", the user, 15 Nov), and one with a command is a button that runs it, with no drop-down icon, which made the numbers
-// look like the choice ("there is no dropdown right?", the user, 15 Nov). The server sends the items as they change. A
-// phone has no bar.
+// look like the choice ("there is no dropdown right?", the user, 15 Nov). The server sends the items as they change.
+// It is there only while it holds one, and never on a phone; how many agents wait or work is in each head (ui/Page.tsx).
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { Fragment } from "react";
@@ -13,37 +13,20 @@ import { Ring } from "../sessions/Dock";
 import { extensions, runCommand, statuses, type BarItem } from "../store/extensions";
 import { media } from "../ui/media.stylex";
 import { sx } from "../ui/sx";
-import { openSearch } from "../search/SearchBox";
-import { appAt, railed } from "../app/define";
-import { STATUS_NAMES } from "../lib/desk";
-import { StateIcon } from "../ui/icons";
-import { FootApps } from "./Apps";
+import { appAt } from "../app/define";
 import { AsideItem } from "./Aside";
-import { countOf } from "../agents/listing";
 
 export const StatusBar = observer(function StatusBar() {
-  const bare = railed(appAt(useLocation().pathname)).length < 2;
+  const { chat } = appAt(useLocation().pathname);
   const left = extensions.bar.filter((i) => i.left), right = extensions.bar.filter((i) => !i.left);
+  if (!extensions.bar.length && !chat) return null;
   return (
-    <div {...stylex.props(s.bar)}>
-      {bare && <FootApps />}
-      <Agents />
+    <div {...sx("status-bar", s.bar)}>
       {left.map((i) => <Item key={i.id} i={i} />)}
       <span {...sx("status-gap", s.gap)} />
       {right.map((i) => <Item key={i.id} i={i} />)}
       <AsideItem />
     </div>
-  );
-});
-
-const Agents = observer(function Agents() {
-  return (
-    <StatusItem onClick={() => openSearch()}>
-      <StatusName>Agents</StatusName>
-      {(["review", "running"] as const).filter(countOf).map((status) => (
-        <span key={status} title={STATUS_NAMES[status]} {...stylex.props(s.count)}><StateIcon state={status} size={12} />{countOf(status)}</span>
-      ))}
-    </StatusItem>
   );
 });
 
@@ -86,5 +69,4 @@ const s = stylex.create({
     boxSizing: "border-box",
   },
   gap: { flex: 1 },
-  count: { display: "inline-flex", alignItems: "center", gap: 4, fontVariantNumeric: "tabular-nums" },
 });

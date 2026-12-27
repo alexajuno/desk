@@ -355,7 +355,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   return (
     <div {...stylex.props(fr.split)}>
       <div {...sx("session-view", fr.view, tab ? fr.viewCovered : fr.viewFull)}>
-        {begins ? own && <header {...stylex.props(fr.head, fr.headBegins)}><BarApps /><FindButton /></header> : <ChatHead s={s} docked={docked} tabbed={tabbed} inInbox={!docked && !own} />}
+        {begins ? own && <header {...stylex.props(fr.head, fr.headBegins)}><BarApps begins /><FindButton /></header> : <ChatHead s={s} docked={docked} tabbed={tabbed} inInbox={!docked && !own} />}
         <div {...sx("dock-scroll", fr.scroll, Boolean(tab) && fr.gone)} ref={scrollRef} onScroll={onScroll} tabIndex={-1}
           onWheel={(e) => climbs(e.deltaY < 0)} onKeyDown={(e) => climbs(e.key === "PageUp" || (e.key === " " && e.shiftKey))}
           onTouchStart={(e) => { finger.current = e.touches[0]!.clientY; }}
@@ -2627,7 +2627,7 @@ const fr = stylex.create({
     lineHeight: "normal",
   },
   titleText: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: color["--text-1"], textDecoration: "none" },
-  headBegins: { display: { default: "none", [media.phone]: "flex" }, justifyContent: "space-between", borderBottomWidth: 0 },
+  headBegins: { justifyContent: { default: "flex-end", [media.phone]: "space-between" }, borderBottomWidth: 0 },
   headId: { flex: "none", display: { default: null, [media.phone]: "none" }, whiteSpace: "nowrap", color: color["--text-1"] },
   afterId: { marginLeft: { default: -6, [media.phone]: -8 } },
   titleInput: {
