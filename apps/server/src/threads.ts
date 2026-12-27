@@ -1,10 +1,8 @@
-// The threads a chat follows: what each is for Claude, how it is read whole, and how
-// the id desk gives it is made from a link (idOf). A chat follows a thread with no end, and its news goes on the chat's
-// row (pages.ts, withNews). A desk that connects to nothing, a test desk, reads the notices.
+// The threads a chat holds the links of: how each is read whole, and how the id desk gives it is made from a link
+// (idOf). A desk that connects to nothing, a test desk, reads none.
 import * as github from "./github.ts";
 import * as jira from "./jira.ts";
 import { CONNECT } from "./config.ts";
-import * as notices from "./notices.ts";
 
 export interface Said {
   who: string;
@@ -16,18 +14,7 @@ export class Refused extends Error {}
 
 export const IS = /^(jira|github|slack):[\w.:-]+$/;
 
-// Where each kind of thread lives, as the chat's messages name it.
-export const WHERE: Record<notices.Notice["source"], string> = { jira: "Jira", github: "GitHub", slack: "Slack" };
-
-// What the thread is, for Claude: "the Jira ticket IGH-333", "the pull request qikify/genai-api#1".
-export function kindOf(n: notices.Notice): string {
-  if (n.source === "jira") return `the Jira ticket ${n.place}`;
-  if (n.source === "github") return `the pull request ${n.place}`;
-  if (n.thread.split(":").length > 2) return `the Slack thread in ${n.place}`;
-  return n.place.startsWith("#") ? `the Slack channel ${n.place}` : `the Slack ${n.place}`;
-}
-
-// The thread as it stands, oldest first: from where it lives, else from desk's notices.
+// The thread as it stands where it lives, oldest first; none when desk cannot read it.
 export async function whole(thread: string): Promise<Said[]> {
   if (CONNECT) {
     try {
@@ -37,7 +24,7 @@ export async function whole(thread: string): Promise<Said[]> {
       console.error(`threads: reading a ${thread.split(":")[0]} thread, ${(e as Error).message}`); // its name and text stay out of the log
     }
   }
-  return (await notices.ofThread(thread)).map(({ who, at, text }) => ({ who, at, text }));
+  return [];
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -51,7 +38,7 @@ const when = (at: number) => {
 export const asText = (said: Said[]) => said.map((s) => `${s.who}, ${when(s.at)}:\n${s.text.trim()}`).join("\n\n");
 
 // ---- A thread a chat attaches or lets go of (chats.ts, follow), by the chat's own call to desk's API on the user's
-// word, such as "minhnt opened another ticket about it, follow that too".
+// word, such as "minhnt opened another ticket about it, attach that too".
 
 const JIRA_LINK = /^https:\/\/[\w-]+\.atlassian\.net\/(?:jira\/)?browse\/([A-Za-z][A-Za-z0-9]+-\d+)(?:[?#]\S*)?$/; // a ticket's page
 

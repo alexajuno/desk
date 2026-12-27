@@ -33,8 +33,6 @@ export interface Row {
   read: number | null; // when you read it, in seconds
   gone: number | null; // when you deleted it: out of the Inbox until something newer comes
   marked: number | null; // when you marked it unread: it stays so, though you saw the session, until you read it
-  source: "jira" | "github" | "slack" | null; // where the news on a chat's row came from (pages.ts, withNews), or null for none
-  who: string | null; // who wrote the thread's newest message
 }
 
 // What a row should say now, as pages.ts works it out. at is when it happened, or null for a question or a landing
@@ -49,7 +47,7 @@ export interface Want extends Omit<Row, "at" | "read" | "gone" | "marked"> {
 
 const DAY = 86400; // seconds a deleted row is kept, and how old a row new to the table may be
 const KEEP = 2000; // read rows kept, the newest: Linear's Inbox keeps 2,000 notifications (linear.app/docs/inbox)
-const COLUMNS = ["id", "slug", "issue", "session", "title", "agent", "why", "says", "kind", "waits", "at", "read", "gone", "marked", "source", "who"] as const;
+const COLUMNS = ["id", "slug", "issue", "session", "title", "agent", "why", "says", "kind", "waits", "at", "read", "gone", "marked"] as const;
 
 // The table, as desk last wrote it: desk is its one writer.
 const rows = new Map<string, Row>();
@@ -75,8 +73,8 @@ export function listed(keep = ""): Row[] {
   return [...rows.values()].filter((r) => r.read === null || r.waits || r.slug === keep).sort((a, b) => b.at - a.at);
 }
 
-// The sessions that said something you have not read, or one of whose threads did, on its row: asked once a frame for
-// every chat, rather than once a chat, which looked through every row each time.
+// The sessions that said something you have not read: asked once a frame for every chat, rather than once a chat, which
+// looked through every row each time.
 export function unreadSessions(): Set<string> {
   const found = new Set<string>();
   for (const r of rows.values()) if (r.read === null && r.session) found.add(r.session);

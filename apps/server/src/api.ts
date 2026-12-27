@@ -271,7 +271,6 @@ export function routes(app: FastifyInstance) {
     if (chat) {
       await chats.bind(chat, i); // the issue and its chat, as one write
     } else await store.save(i);
-    for (const link of links) await issuelinks.watch(link);
     return reply.code(201).send(asJson(i, true));
   });
 

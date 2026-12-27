@@ -21,7 +21,6 @@ import * as jira from "./jira.ts";
 import * as land from "./land.ts";
 import { urlOf } from "./links.ts";
 import * as live_ from "./live.ts";
-import * as notices from "./notices.ts";
 import * as pins from "./pins.ts";
 import { toHtml, toHtmlWithToc } from "./render.ts";
 import * as roster from "./roster.ts";
@@ -29,7 +28,6 @@ import { findScored, markRanges } from "./search.ts";
 import * as sessions from "./sessions.ts";
 import * as threads from "./threads.ts";
 import * as turns from "./turns.ts";
-import * as wakes from "./wakes.ts";
 import { nearDay, parseLocal, shortDate, shortDateTime, waited } from "./when.ts";
 
 import { HttpError } from "./httperror.ts";
@@ -93,8 +91,8 @@ export async function nextMove(all: Map<string, Issue>): Promise<number | null> 
 
 // desk moves an issue's state here, from its session's turns. In progress stays while the session works and while it
 // waits on you, whose turn its chat's unread dot shows: In review left on 15 Nov ("currently the `in review` status is
-// doing that job redundantly imo", the user). Waiting is for something outside desk, and the session's next turn, on
-// your message or a wake, moves the issue back to In progress. Landing moves on only by Approve, or its session's call,
+// doing that job redundantly imo", the user). Waiting is for something outside desk, and your next message to
+// the session moves the issue back to In progress. Landing moves on only by Approve, or its session's call,
 // to Done or back to In progress. Whether a process still holds the chat never counts (18 Oct: "we should write code in
 // the way we don't care"): its next message resumes it.
 // Returns the issues as they stand after: those given, which may be the ones desk keeps for every reader (issues.ts,
@@ -187,11 +185,8 @@ export async function notifications(given: Map<string, Issue>, keep = ""): Promi
   const asks = await asking();
   const marks = inbox.filling() ? inbox.before() : null, now = Date.now() / 1000;
   const wanted: inbox.Want[] = [];
-  const shownThreads = new Map((await notices.threads()).map((n) => [n.thread, n]));
-  const answered = await wakes.answeredAt([...shownThreads.values()].flatMap((n) => (n.wake ? [n.wake] : [])));
   for (const h of held(all)) {
-    // Its own last word to you: a turn on a thread's new messages, which you did not ask for, leaves it (wakes.ts)
-    const i = h.issue, replied = wakes.own(h.session, turns.replied(h.session));
+    const i = h.issue, replied = turns.replied(h.session);
     let why = "", waits = true;
     if (i?.state === "landing") { // and no further: a landing session works, asks and replies on its way to Done
       if (landingStuck(i, asks)) why = "landing stuck";
@@ -202,44 +197,21 @@ export async function notifications(given: Map<string, Issue>, keep = ""): Promi
       // A turn a script's message started, of an agent whose news goes up its chain, stays in its chat under Agents: "i can't afford to take a look at all agents" (the user, 12 Nov).
       if (why === "agent wrote" && h.chat && unasked(h.chat)) why = "";
     }
-    const follows = h.chat ? chats.follows(h.chat) : [];
     // A chat of an agent whose front matter says `desk-inbox: none` never makes a row, whoever started its turn, you
     // included: it stays in its chat.
     if (!i && h.chat?.agent && roster.find(h.chat.agent)?.inbox === "none") continue;
-    // When each reached you: once the chat judged it, as one that came during a turn waited for its end (wakes.ts)
-    const reached = (n: notices.Notice) => Math.max(n.at, answered.get(n.wake ?? "") ?? 0);
-    const news = follows.map((t) => shownThreads.get(t)).filter((n) => n !== undefined).sort((a, b) => reached(b) - reached(a))[0];
-    if (!why && !news) continue;
-    const want: inbox.Want = {
+    if (!why) continue;
+    wanted.push({
       id: h.session, slug: i?.slug ?? h.chat!.id, issue: Boolean(i), session: h.session, title: i ? i.title : chatTitle(h.chat!),
       agent: i ? null : h.chat!.agent ?? null, why, says: saysOf(why, i), kind: why === "check it" ? "review" : "needs",
       waits, at: waits ? null : replied, looked: live_.watching(h.session) ? now : turns.prompted(h.session) ?? 0,
-      seed: marks && !waits ? readBefore(h, replied!, marks) : null, source: null, who: null,
-    };
-    wanted.push(news && (!why || (!waits && reached(news) > replied!)) ? withNews(want, news, reached(news)) : want);
+      seed: marks && !waits ? readBefore(h, replied!, marks) : null,
+    });
   }
   for (const item of inboxItems.all()) wanted.push({ id: inboxItems.rowOf(item), slug: item.page, issue: false, session: null, title: item.title, agent: item.agent, why: "decision",
-    says: item.says, kind: "needs", waits: !item.settled, at: item.at, looked: item.settled ? now : 0, seed: null, source: null, who: null });
+    says: item.says, kind: "needs", waits: !item.settled, at: item.at, looked: item.settled ? now : 0, seed: null });
   await inbox.take(wanted);
   return inbox.listed(keep);
-}
-
-// A thread a chat follows (chats.ts, follows) has no row of its own: its news is on the chat's row (withNews).
-// What a notice's row says of it: why the chat following its thread said it reaches you, else the message itself.
-function whatOf(n: notices.Notice) {
-  return n.why || n.text.split("\n")[0];
-}
-
-// A chat's row, which for desk's agent chat is its issue's, carrying the newest message of the threads it follows,
-// newer than its own last word: "minhnt in IGH-333: still failing on flux-dev", by the chat's verdict once the
-// message woke it (wakes.ts), now popping up and later waiting unread; one it noted
-// leaves the row as it was. It stays a review row while Approve waits, only its second line taking the news; a
-// question or a landing stuck it never covers (the desk issue "A chat from a Slack message or event starts with
-// its context", 3 Nov). The title and the read stay the chat's: you read the news by opening the chat. Its time is
-// when it reached you, once the chat judged it, as the message may have waited out a long turn: newer than the chat's
-// last word by then, and a now pops up only while fresh.
-function withNews(want: inbox.Want, n: notices.Notice, at: number): inbox.Want {
-  return { ...want, why: n.verdict!, says: `${n.who} in ${n.place}: ${whatOf(n)}`, at, waits: false, source: n.source, who: n.who };
 }
 
 // The Inbox's rows, newest first, as /api/inbox lists them, each named by who: a row from a chat with no issue names
@@ -314,14 +286,13 @@ async function lookup(id: string, source: string, name: string): Promise<Summary
 const natural = new Intl.Collator("en", { numeric: true });
 
 const GROUP_ORDER = ["issue", "pr", "slack"];
-const GROUP_OF: Record<notices.Notice["source"], string> = { jira: "issue", github: "pr", slack: "slack" };
+const GROUP_OF: Record<string, string> = { jira: "issue", github: "pr", slack: "slack" };
 
 async function threadRow(id: string, chat: chats.Chat | null) {
-  const source = id.slice(0, id.indexOf(":")) as notices.Notice["source"];
+  const source = id.slice(0, id.indexOf(":"));
   const name = source === "github" ? github.nameOf(id) : id.slice(source.length + 1);
-  const [said, info] = await Promise.all([notices.ofThread(id), lookup(id, source, name)]);
-  return { id, chat: chat?.id ?? null, source, name, group: GROUP_OF[source], ...info, url: urlOf(id),
-    on: Boolean(chat && !chat.unsubscribed?.includes(id)), waiting: chat ? said.filter((n) => n.chat === chat.id && !n.wake && !n.verdict && !n.mine).length : 0 };
+  const info = await lookup(id, source, name);
+  return { id, chat: chat?.id ?? null, source, name, group: GROUP_OF[source], ...info, url: urlOf(id) };
 }
 
 export async function issueThreads(slug: string) {

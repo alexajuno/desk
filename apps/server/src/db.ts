@@ -143,8 +143,7 @@ create table if not exists chats ( -- desk's chats (chats.ts): each a session, a
   named text,
   "from" text,
   automation text,
-  threads json, -- the Jira tickets and pull requests it follows (chats.ts, follow)
-  unsubscribed json, -- those whose new messages wait rather than wake it (chats.ts, setSubscribed)
+  threads json, -- the Jira tickets and pull requests whose links it holds (chats.ts, follow)
   seen double precision,
   deleted text, -- when the user deleted it: out of sight, its row and transcript kept
   noted double precision, -- when its agent said its last turn needs nothing of the user (chats.ts, noted)
@@ -242,21 +241,6 @@ create table if not exists search_log ( -- each time the search's box opened: wh
   keys integer not null default 0, -- changes to what was typed
   server_ms integer -- how long the server took on the last search it answered
 );
-create table if not exists notices ( -- each message that came in, and its verdict (notices.ts)
-  id text primary key,
-  source text not null,
-  thread text not null,
-  place text not null,
-  who text not null, -- who sent it
-  text text not null, -- the message
-  link text not null default '', -- opens it where it lives
-  at double precision not null, -- when it was sent, in seconds
-  verdict text, -- now, later or dropped, or noted by a chat; null until the chat following it judged it
-  why text not null default '', -- the chat's line
-  chat text, -- the chat it went to rather than the firewall
-  wake text -- the wake that carried it to the chat (wakes.ts)
-);
-create index if not exists notices_thread on notices (thread, at);
 create table if not exists chat_picks ( -- what Haiku picked as each chat started, until desk stopped asking it; read by nothing since
   session text primary key,
   at double precision not null, -- in seconds
@@ -267,28 +251,6 @@ create table if not exists chat_picks ( -- what Haiku picked as each chat starte
   ms integer not null, -- how long the first message waited on it
   cost double precision -- its dollars, at list price
 );
-create table if not exists wakes ( -- each time a thread's new messages woke the chat following it (wakes.ts)
-  id text primary key, -- wake-<random>
-  chat text not null, -- the chat it woke, by id
-  session text not null, -- that chat's session then
-  thread text not null, -- the thread its messages came in, as notices.thread
-  messages integer not null, -- how many it carried
-  at double precision not null, -- when desk gave them to the chat, in seconds
-  before double precision, -- the chat's own last word to the user then, which its row keeps through the wake's turn
-  verdict text, -- now, later or noted: the chat's call, later when its turn ended with none; null until then
-  why text not null default '', -- the chat's line for the row
-  answered double precision, -- when the verdict came, in seconds: the row's time for a now or a later
-  error text not null default '', -- why desk could not give it to the chat
-  spent double precision, -- the dollars the chat's session had spent before it, as Claude Code counts them
-  spent_tokens double precision, -- and the tokens it had read
-  cost double precision, -- the dollars its turn cost; null until its turn ended, or when no host heard what it cost
-  tokens double precision, -- the tokens its turn read, fresh or from the cache
-  gate text, -- the gate's answer on its messages, in the shadow: wake, skip, or failed (which wakes); null until it came (gate.ts)
-  gate_why text not null default '', -- the gate's why, in a few words
-  gate_cost double precision, -- the dollars its check cost
-  gate_ms double precision -- how long its check took, in milliseconds
-);
-create index if not exists wakes_session on wakes (session, at);
 create table if not exists diff_threads (
   id text primary key, -- t-<random>, which the review's message names, for the session to answer on
   change text not null,
@@ -359,9 +321,7 @@ create table if not exists inbox ( -- the Inbox's rows (inbox.ts): what each ses
   at double precision not null, -- when it happened, in seconds
   read double precision, -- when you read it, in seconds; null while unread
   gone double precision, -- when you deleted it
-  marked double precision, -- when you marked it unread
-  source text, -- where the news on a chat's row came from (pages.ts, withNews)
-  who text -- and who wrote last
+  marked double precision -- when you marked it unread
 );
 create table if not exists meta (name text primary key, value text not null); -- what desk notes of itself, by name
 create table if not exists push_subscriptions (endpoint text primary key, keys json, made real, agent text);
@@ -415,7 +375,6 @@ const ADDED: [table: string, column: string, kind: string][] = [
   ["issues", "num", "integer"],
   ["steps", "active", "text"],
   ["sessions", "context_parts", "json"],
-  ["notices", "mine", "integer not null default 0"],
 ];
 // Run once, as its column is added: what fills it from the columns it replaces.
 const FILLED: Record<string, string> = {
@@ -427,7 +386,7 @@ const FILLED: Record<string, string> = {
 };
 // Columns renamed, each once: an issue's tags became its labels on 17 Nov (labels.ts), the values kept.
 const RENAMED: [table: string, from: string, to: string][] = [["issues", "tags", "labels"]];
-const DROPPED: [table: string, column: string][] = [["issues", "due"]];
+const DROPPED: [table: string, column: string][] = [["issues", "due"], ["chats", "unsubscribed"], ["inbox", "source"], ["inbox", "who"]];
 const REMADE: [table: string, has: string][] = [["reviewed", "change"], ["diff_threads", "change"]];
 const has = (d: DatabaseSync, table: string, column?: string) =>
   d.prepare(`select 1 from pragma_table_info('${table}')${column ? " where name = ?" : ""}`).get(...(column ? [column] : []));
@@ -447,6 +406,21 @@ function added(d: DatabaseSync) {
     if (has(d, table, column)) d.exec(`drop trigger if exists ${table}_changed; alter table ${table} drop column ${column}`);
 }
 
+function dropWakes(d: DatabaseSync) {
+  if (!has(d, "wakes")) return;
+  const hidden = d.prepare(`select s.id, s.replied from sessions s
+    join wakes w on w.id = (select id from wakes where session = s.id order by at desc limit 1)
+    where w.error = '' and w.at > coalesce(s.prompted, 0) and s.replied >= w.at`).all() as { id: string; replied: number }[];
+  const moved = d.prepare("update inbox set at = ?2 where session = ?1 and at < ?2");
+  const added = d.prepare(`insert into inbox (id, slug, issue, session, title, why, says, kind, waits, at, read, gone)
+    select ?1, '', 0, ?1, '', '', '', 'needs', 0, ?2, ?2, ?2 where not exists (select 1 from inbox where session = ?1)`);
+  for (const { id, replied } of hidden) {
+    moved.run(id, replied);
+    added.run(id, replied);
+  }
+  d.exec("drop table wakes");
+}
+
 export async function open(): Promise<Db> {
   if (db) return outside;
   mkdirSync(dirname(DB_FILE), { recursive: true });
@@ -457,14 +431,16 @@ export async function open(): Promise<Db> {
   remade(opened);
   opened.exec(SCHEMA);
   added(opened);
+  dropWakes(opened);
+  opened.exec("drop table if exists notices; delete from meta where name like 'jira since %' or name in ('github events', 'closed issues unsubscribed')");
   opened.exec("create unique index if not exists issues_num on issues (num)");
   opened.exec("create index if not exists diff_threads_change on diff_threads (change)");
   opened.exec("update issues set state = 'running' where state = 'review'"); // In review left on 15 Nov (issues.ts, STATES)
   opened.exec("update issues set state = 'backlog' where state = 'triage'"); // and Triage on 16 Nov
   opened.exec(`update chats set cwd = (select folder from session_folders f where f.session = chats.session)
     where cwd is null and session in (select session from session_folders)`); // where its chat runs (chats.ts, runsIn)
-  // Mail left desk on 2 Dec: its notices, login and followed threads go with it.
-  opened.exec(`delete from notices where source = 'mail'; delete from meta where name = 'login ended mail';
+  // Mail left desk on 2 Dec: its login and threads go with it.
+  opened.exec(`delete from meta where name = 'login ended mail';
     delete from inbox where id like 'mail:%' or id = 'login:mail';
     update chats set threads = (select json_group_array(value) from json_each(chats.threads) where value not like 'mail:%')
       where threads like '%"mail:%'`);

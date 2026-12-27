@@ -43,7 +43,6 @@ export interface Chat {
   from?: string; // the script whose message started it (push)
   automation?: string; // the automation whose run it was, by slug, while desk ran automations (until 11 Nov)
   threads?: string[]; // the threads it follows (follow): the one it started on, and any attached since
-  unsubscribed?: string[]; // those of its threads whose new messages wait rather than wake it (setSubscribed)
   seen?: number; // when the user last opened it, in seconds; the sidebar's Chats sat in this order until 17 Nov. Until 19 Oct the Inbox's read, which its table keeps since (inbox.ts)
   deleted?: string; // when the user deleted it (remove)
   lead?: string;
@@ -142,14 +141,14 @@ const now = () => store.now();
 
 // --- the table -------------------------------------------------------------------------------------------------------
 
-const COLUMNS = ["id", "kind", "title", "created", "updated", "session", "issue", "folder", "cwd", "agent", "bare", "named", "from", "automation", "threads", "unsubscribed", "seen", "deleted", "lead", "teammate"] as const;
+const COLUMNS = ["id", "kind", "title", "created", "updated", "session", "issue", "folder", "cwd", "agent", "bare", "named", "from", "automation", "threads", "seen", "deleted", "lead", "teammate"] as const;
 
 const UPSERT = `insert into chats (${COLUMNS.map((c) => `"${c}"`).join(", ")})
   values (${COLUMNS.map((_, n) => `$${n + 1}`).join(", ")})
   on conflict (id) do update set ${COLUMNS.slice(1).map((c) => `"${c}" = excluded."${c}"`).join(", ")}`;
 
 async function put(tx: Db, chat: Chat) {
-  const value = (c: (typeof COLUMNS)[number]) => (c === "bare" ? Boolean(chat[c]) : c === "threads" || c === "unsubscribed" ? (chat[c]?.length ? chat[c] : null) : (chat[c] ?? null));
+  const value = (c: (typeof COLUMNS)[number]) => (c === "bare" ? Boolean(chat[c]) : c === "threads" ? (chat[c]?.length ? chat[c] : null) : (chat[c] ?? null));
   await tx.query(UPSERT, COLUMNS.map(value));
 }
 
@@ -209,9 +208,8 @@ export async function bind(chat: Chat, i: Issue) {
   delete chat.deleted; // a chat at work is in sight
   chat.folder = chat.cwd = i.folder ? resolve(agents.workdir(i)) : was;
   const earlier = [...all().values()].filter((c) => c.id !== chat.id && !c.lead && c.issue === i.slug);
-  const before = earlier.flatMap((c) => c.threads ?? []), off = earlier.flatMap((c) => c.unsubscribed ?? []);
+  const before = earlier.flatMap((c) => c.threads ?? []);
   if (before.length) chat.threads = [...new Set([...(chat.threads ?? []), ...before])];
-  if (off.length) chat.unsubscribed = [...new Set([...(chat.unsubscribed ?? []), ...off])];
   takeLinks(chat, i);
   await save(chat, async (tx) => {
     await store.saveIn(tx, i);
@@ -438,24 +436,19 @@ export async function start(message: string, title: string, folder = HOME, threa
   return chat;
 }
 
-// --- the threads a chat follows --------------------------------------------------------------------------------------
-// A chat follows the threads attached to it, with no end: "attach slack threads to a chat, and it'll follow that thread
-// forever" (the user, 3 Nov), the attachment living on the chat, not on desk's copy of the messages, which goes after 14
-// days (notices.ts). A thread is
-// one chat's, since its messages go somewhere: attaching it moves it. A deleted chat follows none.
+// --- the threads a chat holds ----------------------------------------------------------------------------------------
+// A chat holds the links of the threads attached to it, with no end. A thread is one chat's: attaching it moves it. A
+// deleted chat holds none.
 
-// The threads the chat follows now, of those attached to it.
+// The threads the chat holds now, of those attached to it.
 export const follows = (chat: Chat): string[] => (chat.deleted ? [] : chat.threads ?? []);
 
-// The chat following the thread, or null: the newest the thread is attached to, as one from before 3 Nov may share it.
+// The chat holding the thread, or null: the newest the thread is attached to, as one from before 3 Nov may share it.
 export function follower(thread: string): Chat | null {
   const found = [...all().values()].filter((c) => c.threads?.includes(thread)).sort((a, b) => b.created.localeCompare(a.created))
     .find((c) => follows(c).includes(thread));
   return found ? structuredClone(found) : null;
 }
-
-// Every thread attached to a chat not deleted.
-export const attached = (): Set<string> => new Set([...all().values()].filter((c) => !c.deleted).flatMap((c) => c.threads ?? []));
 
 // One thread, one chat: the chat's threads leave every other chat they were attached to, in the chat's write. Gives
 // those chats.
@@ -464,7 +457,6 @@ async function takeFrom(tx: Db, chat: Chat): Promise<Chat[]> {
   const others = [...all().values()].filter((c) => c.id !== chat.id && c.threads?.some((t) => mine.has(t))).map((c) => structuredClone(c));
   for (const other of others) {
     other.threads = other.threads!.filter((t) => !mine.has(t));
-    other.unsubscribed = other.unsubscribed?.filter((t) => !mine.has(t));
     other.updated = now();
     await put(tx, other);
     keep(all(), other);
@@ -475,7 +467,7 @@ async function takeFrom(tx: Db, chat: Chat): Promise<Chat[]> {
 export class NotFollowed extends Error {}
 
 // The thread attached to the chat, by its model's call (POST /api/chats/<id>/threads), from any chat it was attached to:
-// gives the one that followed it, if any, for the model to tell the user.
+// gives the one that held it, if any, for the model to tell the user.
 export async function follow(id: string, thread: string): Promise<{ chat: Chat; from: Chat | null; filed: Issue | null }> {
   const chat = load(id), had = await follower(thread);
   if (!chat.threads?.includes(thread)) chat.threads = [...(chat.threads ?? []), thread];
@@ -532,55 +524,15 @@ async function projectIn(folder: string): Promise<string | null> {
 }
 
 export const filedNote = (i: Issue, thread: string) =>
-  `desk filed ${store.idOf(i)}, “${i.title}”, as this chat’s issue when it followed ${thread}: http://127.0.0.1:${PORT}/issue/${store.idOf(i)}`;
+  `desk filed ${store.idOf(i)}, “${i.title}”, as this chat’s issue when ${thread} was attached to it: http://127.0.0.1:${PORT}/issue/${store.idOf(i)}`;
 
-// The thread let go of, by its model's call (DELETE /api/chats/<id>/threads), on the user's word: its next message goes
-// through the firewall to a row of its own again.
+// The thread let go of, by its model's call (DELETE /api/chats/<id>/threads), on the user's word.
 export async function letGo(id: string, thread: string): Promise<Chat> {
   const chat = load(id);
-  if (!chat.threads?.includes(thread)) throw new NotFollowed(`This chat does not follow ${thread}. It follows ${chat.threads?.join(", ") || "none"}.`);
+  if (!chat.threads?.includes(thread)) throw new NotFollowed(`${thread} is not on this chat. It holds ${chat.threads?.join(", ") || "none"}.`);
   chat.threads = chat.threads.filter((t) => t !== thread);
-  chat.unsubscribed = chat.unsubscribed?.filter((t) => t !== thread);
   await save(chat);
   return chat;
-}
-
-// The switch on a thread in its issue's details, the user's alone (issues/Threads.tsx): an unsubscribed thread stays attached, as it is
-// still that chat's thread, and its new messages wait, waking nothing (wakes.ts, round), until the user subscribes again,
-// when they wake the chat at once as one ("it's more like, toggle to unsubscribe", "if there are new messages that need
-// to be see later on, i can toggle back", the user, 5 Nov).
-export async function setSubscribed(id: string, thread: string, on: boolean): Promise<Chat> {
-  const chat = load(id);
-  if (!chat.threads?.includes(thread)) throw new NotFollowed(`This chat does not follow ${thread}. It follows ${chat.threads?.join(", ") || "none"}.`);
-  const rest = (chat.unsubscribed ?? []).filter((t) => t !== thread);
-  chat.unsubscribed = on ? rest : [...rest, thread];
-  await save(chat);
-  return chat;
-}
-
-// An issue coming to Done or Dropped switches off every thread its chats follow, since one still expecting messages
-// belongs in Waiting ("at done status, the issue also toggle all chat", "if we intended to take more msg, it should have
-// been in wait status", the user, 5 Nov); reopening it switches them on, which gives its chat what waited. Switching one
-// back on while the issue stays closed holds, since only the issue's move changes them.
-function subscribeAll(tx: Db, slugs: string[], closed: boolean) {
-  const mine = [...all().values()].filter((c) => c.issue && slugs.includes(c.issue) && c.threads?.length).map((c) => structuredClone(c));
-  return Promise.all(mine.map(async (chat) => {
-    chat.unsubscribed = closed ? [...chat.threads!] : [];
-    chat.updated = now();
-    await put(tx, chat);
-    keep(all(), chat);
-  }));
-}
-store.onTurn(async (tx, slugs, closed) => { await subscribeAll(tx, slugs, closed); });
-
-// Once: the issues closed before 5 Nov, so that their threads stop waking their chats too.
-export async function unsubscribeClosed(): Promise<void> {
-  await db.write(async (tx) => {
-    if ((await tx.query("select 1 from meta where name = 'closed issues unsubscribed'")).rows.length) return;
-    const closed = (await tx.query<{ slug: string }>("select slug from issues where state in ('done', 'dropped')")).rows.map((r) => r.slug);
-    await subscribeAll(tx, closed, true);
-    await tx.query("insert into meta values ('closed issues unsubscribed', $1)", [new Date().toISOString()]);
-  });
 }
 
 // The user's own title for the chat, or none to give it back Claude Code's. "Rename by hand" (the user, 18 Oct).

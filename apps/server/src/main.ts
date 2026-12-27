@@ -6,20 +6,17 @@ import type { FastifyListenOptions } from "fastify";
 import { create } from "./app.ts";
 import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
-import { CONNECT, LISTEN_FD, PORT, TEST } from "./config.ts";
+import { LISTEN_FD, PORT, TEST } from "./config.ts";
 import * as db from "./db.ts";
 import * as extensions from "./extensions.ts";
-import * as githubstream from "./githubstream.ts";
 import * as hosted from "./hosted.ts";
 import * as harness from "./harness.ts";
 import * as idle from "./idle.ts";
 import * as silence from "./silence.ts";
 import * as inbox from "./inbox.ts";
 import * as inboxItems from "./inboxitems.ts";
-import * as jira from "./jira.ts";
 import * as store from "./issues.ts";
 import * as models from "./models.ts";
-import * as notices from "./notices.ts";
 import * as opened from "./opened.ts";
 import * as pins from "./pins.ts";
 import * as pool from "./pool.ts";
@@ -32,7 +29,6 @@ import * as journal from "./journal.ts";
 import * as sudo from "./sudo.ts";
 import * as teammates from "./teammates.ts";
 import * as turns from "./turns.ts";
-import * as wakes from "./wakes.ts";
 import * as web from "./web.ts";
 
 await db.open();
@@ -40,7 +36,6 @@ await db.open();
 const gone = await store.leaveFiles();
 if (gone) console.log(`desk removed ${gone} files its database now holds`);
 await chats.readIn();
-await chats.unsubscribeClosed(); // once: the threads of the issues already closed stop waking their chats
 const renamed = await store.renameAll(); // once: after the chats, which follow their issues
 if (renamed) console.log(`desk gave ${renamed} issues the slug their title makes now`);
 await settings.open();
@@ -56,31 +51,19 @@ teammates.start();
 chats.watchTitles();
 changes.start();
 opened.start();
-await wakes.start(); // a followed thread's new messages wake its chat, on a test desk's made-up ones too
 if (!TEST) idle.start();
 if (!TEST) void journal.start().catch((error) => console.error("desk: following sudo in the journal", error));
 silence.start();
-await githubstream.start();
 // Once a host's code lands, a host of it starts beside the older one, at once, so that no new chat waits for its start
 // (1 Nov: "i start a new chat from ctrl shift o and there was a few seconds delay"); the older one quits once it holds
 // no session (hosted.ts).
 const keepCurrent = () => void hosted.keepCurrent().catch(() => {});
 keepCurrent();
 setInterval(keepCurrent, 10_000);
-notices.onJudged(sync.frameChanged); // a notice judged now or later moves its chat's Inbox row (pages.ts, withNews)
 // After the sync, which takes what the extensions show (extensions.ts).
 await extensions.start();
-setInterval(() => void notices.prune().catch((error) => console.error("pruning the notices", error)), 3600_000);
 await stacks.start(); // a check desk's restart cut short runs again; a test desk's line starts empty
 pool.start(); // the test desks' line moves on its own
-if (CONNECT) {
-  jira.followWith(async () => {
-    const ids: string[] = [];
-    for (const t of chats.attached()) if (t.startsWith("jira:") && (await chats.follower(t))) ids.push(t);
-    return ids;
-  });
-  void jira.start();
-}
 
 const LAST_ANSWERS = 300;
 let stopping = false;
@@ -95,8 +78,6 @@ async function stop() {
   sudo.letGo();
   journal.stop();
   turns.stop();
-  githubstream.stop();
-  wakes.stop();
   idle.stop();
   silence.stop();
   const late = setTimeout(() => process.exit(0), 2000);

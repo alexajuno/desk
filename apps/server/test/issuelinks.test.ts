@@ -7,7 +7,7 @@ const r = new TestRepo(), home = r.root;
 Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test", XDG_RUNTIME_DIR: home });
 const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), store = await import("../src/issues.ts");
 const inbox = await import("../src/inbox.ts"), links = await import("../src/issuelinks.ts"), pages = await import("../src/pages.ts");
-const agents = await import("../src/agents.ts"), { Refused } = await import("../src/threads.ts");
+const agents = await import("../src/agents.ts"), { idOf, Refused } = await import("../src/threads.ts"), silence = await import("../src/silence.ts");
 await db.open();
 await chats.readIn();
 await inbox.load();
@@ -61,10 +61,14 @@ test("an issue with a chat gives the chat its tickets and pull requests", async 
   assert.deepEqual(threadsOf(chat.id), []);
 });
 
-test("a thread added to a closed issue wakes nothing", async () => {
-  const slug = await issue("Closed", { state: "done" }), chat = await chatOn(slug);
-  await links.add(slug, "ABC-20");
-  assert.deepEqual(chats.found(chat.id)!.unsubscribed, ["jira:ABC-20"]);
+test("a Slack thread left on a chat is still listed and taken off by its id, and holds no issue open", async () => {
+  const slug = await issue("Old Slack thread"), chat = await chatOn(slug, ["slack:C1:1.2"]);
+  const { threads } = await pages.issueThreads(slug);
+  assert.deepEqual(threads.map((t) => [t.group, t.name, t.url, t.chat]), [["slack", "C1:1.2", "", chat.id]]);
+  assert.equal(await silence.threadOpen("slack:C1:1.2"), false);
+  assert.equal(await idOf("slack:C1:1.2", false), "slack:C1:1.2");
+  await links.remove(slug, "slack:C1:1.2");
+  assert.deepEqual(threadsOf(chat.id), []);
 });
 
 test("a chat taking the issue takes its threads, but none another issue's chat follows", async () => {

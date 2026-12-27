@@ -322,8 +322,8 @@ const stateOf = (s: Session) => ({ id: s.id, open: !s.closed, working: s.working
 
 // What the session has spent so far, as Claude Code counts it on each turn's result: its dollars, and the tokens its
 // model calls read, fresh or from the cache, subagents' and compactions' included. Both are running totals, which a
-// resumed session carries on from the total its transcript saved as its last process ended, so desk takes a turn's own
-// as the difference (wakes.ts). A crash's result, zeroed, says nothing.
+// resumed session carries on from the total its transcript saved as its last process ended. A crash's result, zeroed,
+// says nothing.
 interface Spent {
   cost: number;
   tokens: number;

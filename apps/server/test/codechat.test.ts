@@ -48,7 +48,7 @@ test("a Code chat's first link files its issue, In progress in its folder, with 
   assert.equal(kept.state, "running");
   assert.deepEqual([...new Set((await activity.eventsOf(kept.num!)).map((e) => e.who))], ["desk"]);
   assert.equal(chats.issueOfSession(chat.session), filed.slug);
-  assert.match(chats.filedNote(kept, "github:qikify:genai-api:1030"), new RegExp(`^desk filed DESK-${kept.num}, “Upgrade the API”, as this chat’s issue when it followed github:qikify:genai-api:1030: http://127.0.0.1:\\d+/issue/DESK-${kept.num}$`));
+  assert.match(chats.filedNote(kept, "github:qikify:genai-api:1030"), new RegExp(`^desk filed DESK-${kept.num}, “Upgrade the API”, as this chat’s issue when github:qikify:genai-api:1030 was attached to it: http://127.0.0.1:\\d+/issue/DESK-${kept.num}$`));
 });
 
 test("its next link files no second issue", async () => {

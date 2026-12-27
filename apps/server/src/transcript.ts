@@ -63,15 +63,14 @@ const PATCH_LINES = 400;
 // What came in, for a chat desk started from it: a Slack or mail thread, read from the <desk-thread>
 // block behind the user's first words (threads.ts), or a run of an automation with no agent, from its <desk-push> block
 // (automations.ts, runMessage). The chat draws it as a card above the first words, so it says what "this" is wherever
-// the chat opens. It is what Claude read, and it lasts as the chat does, where desk's own copy of a message goes after
-// 14 days (notices.ts, KEEP_DAYS).
+// the chat opens. It is what Claude read, and it lasts as the chat does.
 export interface Came {
   source: "slack" | "mail" | "jira" | "github" | "automation";
   name: string; // a channel, a DM's sender, a group DM's people, a mail's subject, an automation's title
   kind: string; // Slack thread, Slack DM, Slack group DM, Mail thread, Automation
   link?: string; // the thread in Slack or Gmail, none on a thread's chat from before 3 Nov or an automation's run
   said: Said[]; // oldest first: a thread's messages, or what gave a run its work, its who saying which
-  fresh?: boolean; // a followed thread's new messages, which woke the chat later in its talk (wakes.ts)
+  fresh?: boolean; // the new messages of a past wake, later in the chat's talk
 }
 
 interface Said {
@@ -189,9 +188,6 @@ export function cwdOf(session: string): string | null {
 
 export type Entry = Record<string, any>;
 
-// What the session had spent as its last process ended: Claude Code writes its running totals into the transcript then,
-// a "cost-state" line, and a resumed session carries on from them (host.ts, spentOf). Its dollars and the tokens its
-// model calls read, fresh or from the cache; null when no process of it has ended, or none in the transcript's last MB.
 const SAVED_TAIL = 1 << 20;
 
 // The transcript's last MB as text, and its size; null when it has none.
@@ -207,23 +203,6 @@ function tail(session: string): [string, number] | null {
   } catch {
     return null;
   }
-}
-
-export function saved(session: string): { cost: number; tokens: number } | null {
-  const text = tail(session)?.[0];
-  if (!text) return null;
-  for (const line of text.split("\n").reverse()) {
-    if (!line.startsWith('{"type":"cost-state"')) continue;
-    try {
-      const e = JSON.parse(line) as { totalCostUSD?: unknown; modelUsage?: Record<string, Record<string, number>> };
-      if (typeof e.totalCostUSD !== "number") return null;
-      const tokens = Object.values(e.modelUsage ?? {}).reduce((n, u) => n + (u.inputTokens ?? 0) + (u.cacheReadInputTokens ?? 0) + (u.cacheCreationInputTokens ?? 0), 0);
-      return { cost: e.totalCostUSD, tokens };
-    } catch {
-      return null; // cut short
-    }
-  }
-  return null;
 }
 
 // The model of the session's last reply, which Claude Code resumes it on; null when none is in the transcript's last MB.
@@ -424,8 +403,8 @@ function summary(name: string, input: Record<string, unknown>): string {
 // user reads; the panel says only who sent it.
 export const PUSH = /^<(?:desk-push|usher) from="([^"]*)"[^>]*>/;
 
-// What desk adds after the user's first words in a chat from a thread's Inbox row (threads.ts): the thread and what
-// Claude may do with it, which the panel leaves out, showing only the words. A wake's block stands alone (wakes.ts).
+// What desk added after the user's first words in a chat from a thread's Inbox row: the thread and what Claude may do
+// with it, which the panel leaves out, showing only the words. A past wake's block stands alone.
 export const THREAD = /\s*<desk-thread id="[^"]*"[^>]*>[\s\S]*<\/desk-thread>\s*$/;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -433,7 +412,7 @@ const BLOCK = /<desk-thread id="((slack|mail|jira|github):[^"]*)"( wake="[^"]*")
 // Each message of the thread as threads.ts' asText writes it: "minhnt, Nov 3 08:40:" on a line, then its text.
 const SAID = new RegExp(`(?:^|\\n\\n)([^\\n]+), (${MONTHS.join("|")}) (\\d{1,2}) (\\d\\d):(\\d\\d):\\n`, "g");
 
-// The thread in a chat's first message, or a followed thread's new messages in a wake's (prompts.ts), or null
+// The thread in a chat's first message, or its new messages in a past wake's, or null
 // when it holds none. Its time has no year: it is the message's own, or the year before for a month still to come.
 function threadCame(content: string, sent: number): Came | null {
   const block = BLOCK.exec(content);
@@ -457,7 +436,7 @@ function threadCame(content: string, sent: number): Came | null {
   };
 }
 
-// What the thread is and its name, from how threads.ts' kindOf said it.
+// What the thread is and its name, from how the block said it.
 function namedBy(what: string, source: Came["source"]): [string, string] {
   const m = (re: RegExp) => re.exec(what)?.[1];
   const whole = m(/^the Slack channel (.+)$/);

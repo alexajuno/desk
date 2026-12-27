@@ -56,7 +56,7 @@ export async function passing(rows: Row[]) {
 const cut = (text: string, n: number) => [...text].slice(0, n).join("");
 
 export async function bodyOf(row: Row): Promise<string> {
-  if (row.source || row.why === DECISION) return row.says;
+  if (row.why === DECISION) return row.says;
   const ask = row.waits && row.session ? sudo.asksOf(row.session)[0]?.input : undefined;
   if (ask) return `Asks to run as root: ${ask.command}${ask.why ? `\n${ask.why}` : ""}`;
   const reply = row.session && (await transcript.lastReply(row.session));

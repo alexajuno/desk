@@ -140,13 +140,6 @@ export function lastTurn(session: string): number | null {
   return Math.max(r?.prompted ?? 0, r?.replied ?? 0, r?.ended ?? 0) || null;
 }
 
-// What the session has spent so far, as its host last heard it: dollars and tokens read, Claude Code's running totals.
-// Null while no turn of it ended on a host of this code since desk kept them.
-export function spent(session: string): { cost: number; tokens: number } | null {
-  const r = reporting ? rows.get(session) : undefined;
-  return r?.cost == null ? null : { cost: r.cost, tokens: r.tokens ?? 0 };
-}
-
 // The sessions waiting on the user now.
 export async function asking(): Promise<Set<string>> {
   return new Set([...sudo.sessions(), ...(knows() ? [...rows.values()].filter((r) => r.open && r.asks).map((r) => r.id) : [])]);

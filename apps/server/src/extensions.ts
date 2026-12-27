@@ -185,7 +185,6 @@ export interface ChatStart {
 
 async function startChat({ message, title, folder, threads }: ChatStart): Promise<{ session: string }> {
   const chat = await chatstore.start(message, title, folder, threads);
-  for (const thread of threads ?? []) if (thread.startsWith("jira:")) await jira.since(thread.slice("jira:".length));
   return { session: chat.session };
 }
 

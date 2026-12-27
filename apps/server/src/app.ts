@@ -13,9 +13,6 @@ import * as chats from "./chats.ts";
 import * as conversation from "./conversation.ts";
 import * as customeditors from "./customeditors.ts";
 import { ADDRESS, CONNECT, expand, HOME, PORT, TEST } from "./config.ts";
-import * as github from "./github.ts";
-import * as jira from "./jira.ts";
-import * as githubstream from "./githubstream.ts";
 import * as store from "./issues.ts";
 import { byRank, CLOSED } from "./issues.ts";
 import * as land from "./land.ts";
@@ -35,7 +32,6 @@ import { HttpError } from "./pages.ts";
 import * as searchlog from "./searchlog.ts";
 import * as sessions from "./sessions.ts";
 import * as settings from "./settings.ts";
-import * as notices from "./notices.ts";
 import * as sync from "./sync.ts";
 import * as sudo from "./sudo.ts";
 import * as teammates from "./teammates.ts";
@@ -44,7 +40,6 @@ import { tailnetName } from "./tailnet.ts";
 import * as labels from "./labels.ts";
 import * as transcript from "./transcript.ts";
 import * as turns from "./turns.ts";
-import * as wakes from "./wakes.ts";
 import * as voice from "./voice.ts";
 import * as web from "./web.ts";
 import * as window from "./window.ts";
@@ -350,10 +345,9 @@ export async function create(): Promise<FastifyInstance> {
   // The Inbox's rows, newest first, for an agent or a script: the app holds them itself (inbox.ts).
   app.get("/api/inbox", async () => pages.inboxRows());
   // The thread as it stands now, for its chat's Claude to read again.
-  // A thread a chat follows reads on after desk pruned its notices.
   app.get("/api/threads/:id", async (req: Req, reply: FastifyReply) => {
     const id = req.params.id;
-    if (!threads.IS.test(id) || (!(await notices.ofThread(id)).length && !(await chats.follower(id)))) throw new HttpError(404, "No such thread.");
+    if (!threads.IS.test(id) || !chats.follower(id)) throw new HttpError(404, "No such thread.");
     return reply.type("text/plain; charset=utf-8").send(threads.asText(await threads.whole(id)));
   });
   // A thread the chat follows, attached by its model on the user's word, by the thread's link or desk's id for it, and
@@ -372,91 +366,27 @@ export async function create(): Promise<FastifyInstance> {
   app.post("/api/chats/:id/threads", async (req: Req) => {
     const { id, thread } = await threadOf(req, true);
     const { chat, from, filed } = await chats.follow(id, thread);
-    if (CONNECT && thread.startsWith("jira:")) await jira.follow(thread.slice("jira:".length));
-    const moved = from ? ` It left the chat “${from.named || from.title}”, which followed it until now: a thread is one chat’s.` : "";
+    const moved = from ? ` It left the chat “${from.named || from.title}”, which held it until now: a thread is one chat’s.` : "";
     const issue = filed ? ` ${chats.filedNote(filed, thread)}.` : "";
     const said = await threads.whole(thread);
-    if (said.length) await notices.readUpTo(thread, Math.max(...said.map((s) => s.at)));
-    return { thread, follows: chat.threads, says: `This chat follows ${thread} now.${moved}${issue} The thread as it stands, oldest first, is under text.`,
+    return { thread, follows: chat.threads, says: `${thread} is on this chat now.${moved}${issue} The thread as it stands, oldest first, is under text.`,
       text: threads.asText(said) };
   });
   app.delete("/api/chats/:id/threads", async (req: Req) => {
     const { id, thread } = await threadOf(req, false);
     try {
       const chat = await chats.letGo(id, thread);
-      return { thread, follows: chat.threads ?? [], says: `This chat no longer follows ${thread}: its later messages are dropped.` };
+      return { thread, follows: chat.threads ?? [], says: `${thread} is off this chat.` };
     } catch (error) {
       if (error instanceof chats.NotFollowed) throw new HttpError(404, error.message);
       throw error;
     }
   });
-  // The threads in an issue's details, and the switch on each, from desk's page alone (chats.ts, setSubscribed).
+  // The threads in an issue's details.
   app.get("/api/page/issue-threads", async (req: Req) => {
     const { slug } = req.query as { slug?: string };
     if (!slug || !(await store.exists(slug))) throw new HttpError(404, "No such issue");
     return pages.issueThreads(slug);
-  });
-  app.put("/api/chats/:id/threads/subscribed", async (req: Req) => {
-    const { id, thread } = await threadOf(req, false);
-    try {
-      const chat = await chats.setSubscribed(id, thread, (req.body as { on?: unknown }).on !== false);
-      return { thread, unsubscribed: chat.unsubscribed ?? [] };
-    } catch (error) {
-      if (error instanceof chats.NotFollowed) throw new HttpError(404, error.message);
-      throw error;
-    }
-  });
-  app.register(async (raw) => {
-    raw.removeContentTypeParser("application/x-www-form-urlencoded");
-    raw.addContentTypeParser("*", { parseAs: "string" }, (_req, body, done) => done(null, body));
-    // mailhook's events, a JSON line each, from its subscriber in ~/projects/mailhook/subscribers.toml (github.ts,
-    // take). A body is read as text, whatever its content type says.
-    raw.post("/api/mailhook", async (req: Req) => {
-      let events: (github.Event | jira.Event)[];
-      try {
-        events = String(req.body ?? "").split("\n").filter((line) => line.trim()).map((line) => JSON.parse(line));
-      } catch {
-        throw new HttpError(400, "Each line is one of mailhook's events, as JSON.");
-      }
-      const followed = new Set<string>();
-      for (const t of chats.attached()) if (await chats.follower(t)) followed.add(t);
-      const isJira = (e: github.Event | jira.Event): e is jira.Event => e.source === "jira";
-      const pulls = await github.take(events.filter((e): e is github.Event => !isJira(e)), followed, githubstream.covers);
-      return { github: pulls, jira: await jira.take(events.filter(isJira), followed) };
-    });
-  });
-  // The verdict of the chat a thread's new messages woke, as its turn ends (wakes.ts): now, later or noted, with the
-  // line its row shows after who wrote where.
-  app.post("/api/wakes/:id", async (req: Req) => {
-    const { verdict, why } = (req.body ?? {}) as { verdict?: unknown; why?: unknown };
-    if (typeof verdict !== "string" || !wakes.VERDICTS.has(verdict)) throw new HttpError(400, "verdict is now, later or noted.");
-    try {
-      const w = await wakes.answer(req.params.id, verdict as wakes.Verdict, typeof why === "string" ? why : "");
-      const row = { now: "the issue's row comes up unread and pops up", later: "the issue's row comes up unread, with no pop-up", noted: "the issue's row stays as it was" }[w.verdict!];
-      return { wake: w.id, verdict: w.verdict, why: w.why, says: `${row}. Leave the issue's state as it is.` };
-    } catch (e) {
-      if (e instanceof wakes.NoWake) throw new HttpError(404, e.message);
-      throw e;
-    }
-  });
-  // The wakes of the last days and what they cost, summed by day, by chat and by verdict (wakes.ts, report).
-  app.get("/api/wakes", async (req: Req) => {
-    const days = Number((req.query as { days?: string }).days ?? 7);
-    if (!Number.isFinite(days) || days <= 0) throw new HttpError(400, "days is a number of days back, such as 7.");
-    return wakes.report(Math.min(days, wakes.DAYS));
-  });
-  // A made-up notice, on a test desk alone, which connects to nothing (config.ts, CONNECT): a test of
-  // the Inbox's rows and pop-ups writes its own. 8790's come only from its connectors.
-  app.post("/api/notices", async (req: Req) => {
-    if (!TEST) throw new HttpError(403, "Only a test desk takes made-up notices.");
-    const b = (req.body ?? {}) as Record<string, unknown>;
-    const text = (k: string) => (typeof b[k] === "string" ? (b[k] as string) : "");
-    const source = b.source === "github" || b.source === "slack" ? b.source : "jira";
-    const id = text("id") || `${source}:test:${Date.now()}`;
-    const verdict = ["now", "later", "dropped"].includes(text("verdict")) ? (text("verdict") as notices.Verdict) : null;
-    const n = { id, source, thread: text("thread") || id, place: text("place") || { jira: "IGH-333", github: "qikify/genai-api#1", slack: "#general" }[source], who: text("who") || "someone",
-      text: text("text"), link: text("link"), at: typeof b.at === "number" ? b.at : Date.now() / 1000, verdict, why: text("why"), mine: b.mine === true } as const;
-    return { added: await notices.add(n) };
   });
   // The Inbox's ⋯ menu, U and Backspace (Linear's): rows read, or unread again, or deleted, by their ids; with none,
   // every row, and with read, only the rows already read, as Linear's Delete all read. The app hears it as any write.

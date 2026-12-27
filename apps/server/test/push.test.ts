@@ -31,7 +31,7 @@ function chat(...entries: object[]): string {
   return id;
 }
 const row = (session: string | null, more: Partial<Row> = {}): Row => ({ id: session ?? "keeper:x", slug: "x", issue: true, session, title: "Gift plan", agent: null, why: "done",
-  says: "replied: the issue is done", kind: "needs", waits: false, at: 1, read: null, gone: null, marked: null, source: null, who: null, ...more });
+  says: "replied: the issue is done", kind: "needs", waits: false, at: 1, read: null, gone: null, marked: null, ...more });
 
 const LONG = `The studio does not pick up, and there are **five hours** left.\n\n1. Call \`033 792 8899\`.\n2. ${"Then write to them. ".repeat(12)}`;
 
@@ -62,9 +62,7 @@ test("a chat with no reply to read keeps the words of its Inbox row", async () =
   assert.equal(await push.bodyOf(row("gone", { issue: false, agent: "keeper", says: "replied" })), "keeper replied");
 });
 
-test("a thread's news and a decision keep their own words", async () => {
-  const session = chat(said(text("Something else.")));
-  assert.equal(await push.bodyOf(row(session, { source: "jira", says: "mai in IGH-1: still failing" })), "mai in IGH-1: still failing");
+test("a decision keeps its own words", async () => {
   assert.equal(await push.bodyOf(row(null, { why: "decision", says: "Stop at 23:00?" })), "Stop at 23:00?");
 });
 
