@@ -13,8 +13,13 @@
 //     PUT    /api/issues/<slug>/sections/<name>   write it, the Markdown as the request's body; empty takes it out
 //     POST   /api/sessions/<id>/move            the session's own move into another folder, {"folder": ...} (bin/move)
 //     POST   /api/sessions/<id>/compact         the session's own compaction, {"focus": ...}, as its turn ends (bin/compact)
-//     GET    /api/sessions/<id>                 the desk chat whose session this is, 404 when none (usher)
-//     POST   /api/sessions/<id>/say             a message into that chat, running or rested: message, from (usher)
+//     GET    /api/sessions/<id>                 the desk chat whose session this is, 404 when none
+//     POST   /api/sessions/<id>/say             a message into that chat, running or rested: message, from (desk say)
+//     GET    /api/sessions/<id>/follows         the links the chat follows (follows.ts; desk follow)
+//     POST   /api/sessions/<id>/follows         follow one, taking it from the chat that had it: link
+//     DELETE /api/sessions/<id>/follows         stop following one: link
+//     GET    /api/follows                       every follow
+//     POST   /api/news                          one event of broker's, as JSON (desk news)
 //     GET    /api/sessions/<id>/comments        the threads on its diff lines, each with its comments (comments.ts)
 //     POST   /api/sessions/<id>/comments/<thread>   the session's answer on a thread: body, and resolve with fixed_in once
 //                                                  a commit fixed it
@@ -38,6 +43,7 @@ import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
 import * as comments from "./comments.ts";
 import * as conversation from "./conversation.ts";
+import * as follows from "./follows.ts";
 import * as harness from "./harness.ts";
 import * as held from "./held.ts";
 import * as hosted from "./hosted.ts";
@@ -396,6 +402,55 @@ export function routes(app: FastifyInstance) {
       throw new HttpError(502, `The message did not reach the chat: ${(error as Error).message}`);
     }
     return { delivered: true };
+  });
+
+  async function following<T>(work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      if (error instanceof follows.Refused) throw new HttpError(422, error.message);
+      throw error;
+    }
+  }
+
+  const followChat = (id: string) => {
+    const chat = chats.agentChatOf(id);
+    if (!chat || chat.deleted) throw new HttpError(404, chat ? "The user deleted this chat." : "desk runs no such session.");
+  };
+
+  const linkIn = (req: Req) => {
+    const link = str(((req.body ?? {}) as Record<string, unknown>).link).trim();
+    if (!link) throw new HttpError(422, "link is required.");
+    return link;
+  };
+
+  app.get("/api/sessions/:slug/follows", async (req: Req) => {
+    followChat(req.params.slug);
+    const held = follows.of(req.params.slug);
+    const line = (f: follows.Shown) => (f.waiting ? `${f.link}  (${f.waiting} waiting)` : f.link);
+    return { follows: held, says: held.map(line).join("\n") || "This chat follows nothing." };
+  });
+
+  app.post("/api/sessions/:slug/follows", async (req: Req) => {
+    followChat(req.params.slug);
+    return { says: await following(() => follows.follow(req.params.slug, linkIn(req))) };
+  });
+
+  app.delete("/api/sessions/:slug/follows", async (req: Req) => ({ says: await following(() => follows.unfollow(linkIn(req))) }));
+
+  app.get("/api/follows", async () => follows.all());
+
+  // A web page can post a form to desk with no preflight, but not JSON.
+  const jsonOnly = (req: FastifyRequest) => {
+    if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) throw new HttpError(415, "Send JSON, as application/json.");
+  };
+
+  app.post("/api/news", async (req: Req) => {
+    jsonOnly(req);
+    const event = (req.body ?? {}) as unknown as follows.NewsEvent;
+    if (typeof event.type !== "string" || (/^(github|jira)\./.test(event.type) && typeof event.id !== "string")) throw new HttpError(422, "Send one event, with its type and id.");
+    await follows.news(event);
+    return { ok: true };
   });
 
   app.post("/api/sessions/:slug/sudo", async (req: Req, reply) => {

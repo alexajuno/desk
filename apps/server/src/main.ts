@@ -9,6 +9,7 @@ import * as chats from "./chats.ts";
 import { LISTEN_FD, PORT, TEST } from "./config.ts";
 import * as db from "./db.ts";
 import * as extensions from "./extensions.ts";
+import * as follows from "./follows.ts";
 import * as hosted from "./hosted.ts";
 import * as harness from "./harness.ts";
 import * as idle from "./idle.ts";
@@ -46,6 +47,7 @@ await inbox.load();
 await inboxItems.load();
 const app = await create();
 await sync.start();
+await follows.open();
 teammates.start();
 chats.watchTitles();
 changes.start();
@@ -78,6 +80,7 @@ async function stop() {
   turns.stop();
   idle.stop();
   silence.stop();
+  follows.close();
   const late = setTimeout(() => process.exit(0), 2000);
   try {
     await app.close();

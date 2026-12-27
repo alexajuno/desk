@@ -21,20 +21,23 @@ async function login(): Promise<string> {
   return auth;
 }
 
-async function call(path: string, params: Record<string, string> = {}): Promise<Record<string, any>> {
+async function call(path: string, params: Record<string, string> = {}, post = false): Promise<Record<string, any>> {
   for (let tries = 0; ; tries++) {
     const r = await fetch(`${site()}/rest/api/2/${path}?${new URLSearchParams(params)}`, {
-      headers: { authorization: await login(), accept: "application/json" },
-      signal: AbortSignal.timeout(60_000),
+      headers: { authorization: await login(), accept: "application/json", ...(post && { "content-type": "application/json" }) },
+      signal: AbortSignal.timeout(post ? 10_000 : 60_000),
+      ...(post && { method: "POST" }),
     });
     if (r.status === 401 && tries === 0) {
       auth = null; // the token may have been renewed: read it again once
       continue;
     }
     if (!r.ok) throw new Error(`Jira answered ${r.status} on ${path.split("/").slice(0, 2).join("/").replace(/-\d+$/, "-…")}`);
-    return (await r.json()) as Record<string, any>;
+    return r.status === 204 ? {} : (await r.json()) as Record<string, any>;
   }
 }
+
+export const watch = async (key: string) => void (await call(`issue/${key}/watchers`, {}, true));
 
 const seconds = (iso: string) => Math.floor(Date.parse(iso) / 1000);
 const clip = (s: string) => (s.length > LONG ? `${s.slice(0, LONG)}…` : s);

@@ -191,6 +191,16 @@ create table if not exists root_runs (
   exit integer
 );
 create index if not exists root_runs_session on root_runs (session, at);
+create table if not exists follows ( -- the links chats follow (follows.ts), each held by one chat
+  link text primary key,
+  kind text not null,
+  session text not null,
+  made double precision not null, -- in ms: a test desk acts only on those made since it started
+  about json not null,
+  items json not null -- news not yet told to the chat
+);
+create table if not exists follow_seen (mark text primary key, at double precision not null);
+create table if not exists follow_events (id text primary key, event json not null, queued double precision not null); -- news still being read
 create table if not exists sessions ( -- what each session does, as the session host tells desk (turns.ts)
   id text primary key,
   open boolean not null default false, -- the host holds its process
