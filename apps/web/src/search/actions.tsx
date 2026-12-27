@@ -11,7 +11,10 @@ import { copyId, copyUrl, remove, removeLink, setField } from "../issues/actions
 import { addLinkMenu, fieldMenu, parentPicker, threadMenu } from "../issues/menus";
 import { labelMenu } from "../issues/labels";
 import { chatActions } from "../sessions/chatActions";
-import { openSession } from "../sessions/Dock";
+import { openContext } from "../sessions/ContextCard";
+import { openSession, Ring } from "../sessions/Dock";
+import { opened } from "../sessions/live";
+import { scale, tokens } from "../sessions/models";
 import { apps } from "../store/apps";
 import { extensions, runCommand } from "../store/extensions";
 import { frame } from "../store/frame";
@@ -51,6 +54,13 @@ function threadActions(slug: string): Action[] {
   ];
 }
 
+function contextActions(session: string): Action[] {
+  const s = opened(session), context = s?.meta?.usage?.context;
+  if (!s || !context) return [];
+  const { window } = scale(context);
+  return [{ id: "context", icon: <Ring percent={(context.tokens / window) * 100} />, label: "Context", also: "tokens window compact usage", says: `${tokens(context.tokens)} of ${tokens(window)}`, run: () => openContext(s) }];
+}
+
 function issueActions(slug: string): Action[] {
   const i = issues.bySlug.get(slug);
   if (!i) return [];
@@ -66,7 +76,7 @@ function issueActions(slug: string): Action[] {
     { id: "parent", icon: GLYPH.parent, label: "Set parent…", run: () => parentPicker(i.parent, slug, inBox(GLYPH.parent), (to) => { if (to !== (i.parent || "")) setField(slug, "parent", to); }) },
     { id: "sub", icon: GLYPH.plus, label: "Add sub-issue", also: "create child", run: () => ui.openCreator({ parent: slug, parentTitle: i.title }) },
     ...threadActions(slug),
-    ...(session ? [{ id: "chat", icon: GLYPH.chat, label: "Open chat", also: "session", hint: "I", run: () => openSession(session, slug) }] : []),
+    ...(session ? [{ id: "chat", icon: GLYPH.chat, label: "Open chat", also: "session", hint: "I", run: () => openSession(session, slug) }, ...contextActions(session)] : []),
     { id: "link", icon: GLYPH.link, label: "Copy issue URL", also: "link share", run: () => copyUrl(slug) },
     { id: "id", icon: GLYPH.id, label: "Copy issue ID", run: () => copyId(slug) },
     { id: "delete", icon: GLYPH.trash, label: "Delete issue", also: "remove trash", hint: "Ctrl ⌫", run: () => remove(slug, here) },
@@ -82,6 +92,7 @@ function chatSubjectActions(session: string): Action[] {
     { id: "pin", icon: GLYPH.pin, label: pinned ? "Unpin chat" : "Pin chat", hint: "⇧ P", run: pin },
     { id: "rename", icon: GLYPH.pencil, label: c.issue ? "Rename issue…" : "Rename chat…", hint: "R", run: () => rename(inBox(GLYPH.pencil)) },
     ...(c.issue ? threadActions(c.issue.slug) : []),
+    ...contextActions(session),
     ...(drop ? [{ id: "delete", icon: GLYPH.trash, label: "Delete chat", also: "remove trash", hint: "Del", run: drop }] : []),
   ];
 }

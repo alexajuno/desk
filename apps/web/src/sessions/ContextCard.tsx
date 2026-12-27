@@ -1,15 +1,14 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useState } from "react";
-import { openMenu, toggled } from "../ui/menu";
+import { openMenu } from "../ui/menu";
 import { color, space, type } from "../ui/tokens.stylex";
 import type { LiveSession } from "./live";
 import { scale, tokens } from "./models";
 
-export function openContext(anchor: HTMLElement, s: LiveSession, onClose: () => void) {
-  if (toggled(anchor)) return false;
-  openMenu({ anchor, className: "context-card", items: () => [], render: () => <Card s={s} />, onClose });
-  return true;
+export function openContext(s: LiveSession) {
+  const anchor = [...document.querySelectorAll("[data-ui=composer]")].find((el) => el.checkVisibility());
+  openMenu({ anchor, className: "context-card", items: () => [], render: () => <Card s={s} /> });
 }
 
 const setupAndMessages = (parts: { name: string; tokens: number }[]) => {

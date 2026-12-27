@@ -76,7 +76,7 @@ interface Meta {
   lead_issue: string | null;
   teammate: string | null;
   runs: Runs; // the model and effort, for the composer's chip
-  usage: ReturnType<typeof models.outright>; // the context, the 5 hours and the week, shown outright in the composer
+  usage: ReturnType<typeof models.outright>;
 }
 
 type Runs = Awaited<ReturnType<typeof models.describe>>;

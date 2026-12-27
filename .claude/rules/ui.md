@@ -87,6 +87,7 @@ What the user saw or was offered and did not want, which the code cannot show. D
 - No issue, plan or changes in a panel beside a chat or a sheet over it: each is a tab of the chat. "all could be on a single screen" (28 Oct).
 - Nothing added to a chat's head without taking something out: it "looks kinda tight" (28 Oct). What holds for the whole account goes in the window's bar.
 - No colour on a gauge or a number, save the warning and error tones of an item in the window's bar: "coloring is bad. usually we should use black and white" (1 Nov). No tick on the context ring and no list under the Context card's bar (14 Dec).
+- No context gauge in the composer, since a chat compacts itself: the count is the Context row of a chat's Ctrl K actions, and Enter there opens its card. "I don't think we need the current context window. In the chat anymore ... maybe we do, but very seldomly" (27 Dec).
 - No second, plainer drawing for a chat with no issue: "bare" is about what the session runs on (25 Nov).
 - No voice screen: voice is dictation into the composer, which the user can edit before it goes (13 Dec).
 - No red on the mic or round the composer while dictating: the mic is Linear's quiet pill of Cancel, a waveform and Stop. "we don't need all the red anymore" (25 Dec).

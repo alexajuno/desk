@@ -36,7 +36,6 @@ import { Answerer } from "./answering";
 import { CameCard } from "./Came";
 import { ChatRail, FROM, listed, marksOf, NavPill, reveal, yoursIn } from "./ChatNav";
 import { ComposerInput, type ComposerBox } from "./ComposerInput";
-import { openContext } from "./ContextCard";
 import { halt, rising } from "./glide";
 import { inMessage } from "./inMessage";
 import { useEvenPace, useFadeIn } from "./pace";
@@ -48,7 +47,7 @@ import { answeredBy, ClaudeAnswers, commentedOf, saidOf, YourComment, YourCommen
 import * as opens from "./opening";
 import { asks, cutOf, held as heldChats, live, renameChat, useLive, withRoots, type Ask, type Attachment, type Block, type Item, type LiveSession, type RootRun, type Status, type Task } from "./live";
 import { openModels, slidingTo } from "./ModelPanel";
-import { EFFORTS, effortName, loadModels, scale, tokens, type Runs as RunsShown } from "./models";
+import { EFFORTS, effortName, loadModels, type Runs as RunsShown } from "./models";
 import { stopMate, planOf, useTeammates, type Teammates } from "./mates";
 import { Strip, type Part } from "./Strip";
 import { SudoBlock } from "./Sudo";
@@ -2063,7 +2062,6 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
           </FootChip>
         )}
         <ComposerSpacer />
-        <Used s={s} />
         <Runs s={s} />
         {s.working && (
           <RoundButton kind="stop" title="Stop  Ctrl C" onClick={() => void s.interrupt()}
@@ -2113,35 +2111,6 @@ const StartIn = observer(function StartIn({ s }: { s: LiveSession }) {
     </FootChip>
   );
 });
-
-// The 5 hours and the week hold for the whole
-// account, so they sit in the window's bar, as the live profile's (frame/StatusBar.tsx; 1 Nov: "so only 5hourly usage
-// and weekly usage move to global status bar").
-const Used = observer(function Used({ s }: { s: LiveSession }) {
-  const [open, setOpen] = useState(false);
-  const context = s.meta?.usage?.context;
-  if (!context) return null;
-  const { window, compactsAt } = scale(context);
-  return (
-    <QuietButton kind="bare" onClick={(e) => { if (openContext(e.currentTarget, s, () => setOpen(false))) setOpen(true); }}>
-      <Gauge word={phone.matches ? "" : "Context"} percent={(context.tokens / window) * 100}
-        text={phone.matches ? "" : tokens(context.tokens)} open={open}
-        title={`Context: ${tokens(context.tokens)} of ${tokens(window)}${compactsAt ? `, auto-compacts at ${tokens(compactsAt)}` : ""}`} />
-    </QuietButton>
-  );
-});
-
-// A number shown outright: a ring and its percent, after its grey word, named on hover (the composer's context, the
-// window bar's profile numbers). The text replaces the percent where it says more, as api's dollars left, or a dash
-// for a meter not read. No colour at any number: "i kinda hate the warning stuff. just gimme the number" (17 Oct), and
-// "coloring is bad. usually we should use black and white" (1 Nov).
-export function Gauge({ word, percent, text, open, title }: { word: string; percent?: number; text?: string; open: boolean; title: string }) {
-  return (
-    <span title={title} {...stylex.props(cs.gauge, open && cs.gaugeOpen)}>
-      {word && <span {...stylex.props(cs.gaugeWord)}>{word}</span>}{percent !== undefined && <Ring percent={percent} />}{text ?? `${percent}%`}
-    </span>
-  );
-}
 
 export function Ring({ percent }: { percent: number }) {
   const r = 5.25, round = 2 * Math.PI * r;
@@ -2539,22 +2508,6 @@ const cs = stylex.create({
   folderText: { direction: { default: null, [media.phone]: "rtl" } },
   effort: { color: color["--text-4"] },
   effortOpen: { color: color["--text-3"] },
-  gauge: {
-    display: "flex",
-    alignItems: "center",
-    gap: 5,
-    height: 28,
-    paddingBlock: 0,
-    paddingInline: 6,
-    borderRadius: radius["--radius-control"],
-    backgroundColor: { default: null, ":hover": color["--bg-icon-hover"] },
-    fontSize: type["--font-size-xs"],
-    color: { default: color["--text-3"], ":hover": color["--text-1"] },
-    fontVariantNumeric: "tabular-nums",
-    cursor: "default",
-  },
-  gaugeOpen: { backgroundColor: color["--bg-icon-hover"], color: color["--text-1"] },
-  gaugeWord: { display: { default: "inline", "@container (max-width: 480px)": "none" }, marginRight: 2, color: color["--text-4"] },
 });
 
 const ak = stylex.create({

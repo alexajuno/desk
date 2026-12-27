@@ -111,7 +111,7 @@ export interface Meta {
   bare: boolean; // a chat with no agent and no desk prompt
   picked: boolean; // a new chat's folder, picked in its composer
   runs: { model: string; name: string; effort: string; efforts?: string[] }; // for the composer's chip
-  usage?: { context: Context | null }; // shown outright in the composer; none from a desk before 31 Oct
+  usage?: { context: Context | null };
   lead?: string;
   lead_issue?: string | null;
   teammate?: string;
@@ -590,7 +590,8 @@ export function held() {
   return { chats: open.size, items };
 }
 
-export const isOpen = (id: string) => [true, false].some((harness) => open.get(keyOf(id, harness))?.open);
+export const opened = (id: string) => [true, false].map((harness) => open.get(keyOf(id, harness))).find((s) => s?.open);
+export const isOpen = (id: string) => Boolean(opened(id));
 
 export function live(id: string, harness = false): LiveSession {
   const key = keyOf(id, harness);

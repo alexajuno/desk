@@ -47,7 +47,7 @@ export const SCENES: Scene[] = [
   { name: "menu-open-issue", path: "/extensions", steps: [["press", "o"], ["press", "i"]] },
   { name: "menu-open-issue-typed", path: "/extensions", steps: [["press", "o"], ["press", "i"], ["type", ".menu input", "the"]] },
   { name: "menu-model", path: "/issue/{issue}", steps: [["click", "button[title='Model and effort']"]] },
-  { name: "menu-context-card", path: "/issue/{issue}", steps: [["click", "button:has(> span[title^='Context'])"]] },
+  { name: "menu-context-card", path: "/issue/{issue}", steps: [["press", "Control+k"], ["type", ".search input", "context"], ["wait", "300"], ["press", "Enter"]] },
   { name: "menu-chat-nav", path: "/issue/{issue}", steps: [["hover", "div[style*='--pitch']"], ["wait", "300"]], widths: ["desk"] },
   { name: "search-query", path: "/extensions", steps: [["press", "Control+k"], ["type", ".search input", "the"], ["wait", "900"]] },
   { name: "search-commands", path: "/extensions", steps: [["press", "Control+k"], ["type", ".search input", ">"], ["wait", "300"]] },
