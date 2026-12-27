@@ -409,7 +409,7 @@ export const THREAD = /\s*<(?:rein|desk)-thread id="[^"]*"[^>]*>[\s\S]*<\/(?:rei
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const BLOCK = /<(?:rein|desk)-thread id="((slack|mail|jira|github):[^"]*)"( wake="[^"]*")?>\n([\s\S]*)\n<\/(?:rein|desk)-thread>\s*$/;
-// Each message of the thread as threads.ts' asText writes it: "minhnt, Nov 3 08:40:" on a line, then its text.
+// Each message of the thread as threads.ts' asText writes it: "mai, Nov 3 08:40:" on a line, then its text.
 const SAID = new RegExp(`(?:^|\\n\\n)([^\\n]+), (${MONTHS.join("|")}) (\\d{1,2}) (\\d\\d):(\\d\\d):\\n`, "g");
 
 // The thread in a chat's first message, or its new messages in a past wake's, or null

@@ -219,10 +219,10 @@ export const DesignPage = observer(function DesignPage() {
           </Section>
           <Section title="FromCard">
             <div {...stylex.props(s.cards)}>
-              <FromCard icon={githubMark(12)} name="qikify/rein#12" kind="Pull request" action={<Button variant="ghost" size="sm" type="button">Open in GitHub</Button>}>
+              <FromCard icon={githubMark(12)} name="acme/api#12" kind="Pull request" action={<Button variant="ghost" size="sm" type="button">Open in GitHub</Button>}>
                 <Folded xstyle={commentText.text}>A review came in</Folded>
               </FromCard>
-              <FromCard icon={githubMark(12)} name="qikify/rein#13" kind="Pull request">
+              <FromCard icon={githubMark(12)} name="acme/api#13" kind="Pull request">
                 <Folded xstyle={commentText.text}>{"A message past four lines folds, with Show more under it. ".repeat(12)}</Folded>
               </FromCard>
             </div>

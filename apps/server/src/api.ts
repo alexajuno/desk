@@ -217,7 +217,7 @@ async function filer(id: string): Promise<chats.Chat> {
 
 // A chat works its one issue: it leaves that issue only once it is dropped, with nothing left in it ("each guy handles one thing and communicate and tell the others to handle the
 // rest", the user, 29 Oct). Until then one chat worked issue after issue, and each it left still named it (29 Oct:
-// IGH-314's portal issue, In review, showed the done cap issue in its chat's head).
+// an issue In review showed another, done one in its chat's head).
 async function holds(chat: chats.Chat, other = ""): Promise<boolean> {
   if (!chat.issue || chat.issue === other || !(await store.exists(chat.issue))) return false;
   return (await store.load(chat.issue)).state !== "dropped";

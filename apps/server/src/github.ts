@@ -9,7 +9,7 @@ import type { Opening } from "./touched.ts";
 const LONG = 3000; // characters of one message, as jira.ts's
 const ID = /^github:([\w.-]+):([\w.-]+):(\d+)$/;
 const LINK = /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)(?:[/?#]\S*)?$/;
-const REF = /^([\w.-]+)\/([\w.-]+)#(\d+)$/; // qikify/genai-api#886, as GitHub writes one in text
+const REF = /^([\w.-]+)\/([\w.-]+)#(\d+)$/; // acme/api#886, as GitHub writes one in text
 
 const clip = (s: string) => (s.length > LONG ? `${s.slice(0, LONG)}…` : s);
 const seconds = (iso: string) => Math.floor(Date.parse(iso) / 1000);
@@ -36,7 +36,7 @@ function partsOf(id: string) {
   return { repo: `${owner}/${repo}`, number: Number(number) };
 }
 
-// The pull request as people write it, qikify/genai-api#886.
+// The pull request as people write it, acme/api#886.
 export const nameOf = (id: string) => `${partsOf(id).repo}#${partsOf(id).number}`;
 
 export const linkOf = (id: string) => `https://github.com/${partsOf(id).repo}/pull/${partsOf(id).number}`;
