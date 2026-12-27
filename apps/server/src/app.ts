@@ -277,7 +277,6 @@ export async function create(): Promise<FastifyInstance> {
     app.get(path, async (_req, reply) => web.index(reply));
   app.get("/p/*", async (req: Req, reply) => reply.redirect(`/issue/${req.params["*"]}`, 307)); // pages were /p/<slug> before issues were called issues
   for (const path of ["/park", "/agent"]) app.get(path, async (_req, reply) => reply.redirect("/issues", 301));
-  for (const path of ["/life", "/life/*"]) app.get(path, async (_req, reply) => reply.redirect("/keeper/", 301));
   // The app lived at /app beside the old pages while they were ported (16 Oct); its addresses are desk's own now.
   for (const path of ["/app", "/app/*"]) {
     app.get(path, async (req: Req, reply) => {

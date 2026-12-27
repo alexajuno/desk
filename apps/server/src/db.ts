@@ -445,9 +445,7 @@ export async function open(): Promise<Db> {
     update chats set threads = (select json_group_array(value) from json_each(chats.threads) where value not like 'mail:%')
       where threads like '%"mail:%'`);
   opened.exec("delete from extensions_off where name = 'penpot'; delete from meta where name = 'mcp penpot'");
-  opened.exec(`insert into extensions_installed select 'keeper' where exists (select 1 from meta where name = 'extension keeper seen')
-    and not exists (select 1 from extensions_off where name = 'keeper') on conflict do nothing;
-    delete from meta where name = 'extension keeper seen'`);
+  opened.exec("delete from extensions_installed where name = 'keeper'; delete from meta where name = 'extension keeper seen'");
   opened.exec("drop table if exists changes_seen");
   opened.exec("delete from inbox where id like 'todo:%'");
   opened.exec(triggers(opened));
