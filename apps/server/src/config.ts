@@ -9,6 +9,8 @@ export const expand = (path: string) => (path.startsWith("~") ? join(homedir(), 
 export const HOME = homedir();
 export const tilde = (path: string) => (path.startsWith(HOME) ? `~${path.slice(HOME.length)}` : path);
 export const KEY = "DESK";
+export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+export type Effort = (typeof EFFORTS)[number];
 export const DATA_DIR = resolve(expand(process.env.DESK_DATA ?? "~/.local/share/desk"));
 export const ISSUES_DIR = join(DATA_DIR, "issues");
 export const TRASH_DIR = join(DATA_DIR, "trash");

@@ -6,13 +6,14 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { TestRepo } from "./repo.ts";
 import { fakeHost } from "./fakehost.ts";
+import { edit } from "./settingsfile.ts";
 
 const r = new TestRepo(), home = r.root, bin = join(home, "bin");
 Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), XDG_RUNTIME_DIR: home, PORT: "8991", PATH: `${bin}:/usr/bin:/bin` });
 delete process.env.DESK_ENV;
 delete process.env.DESK_CONNECT;
 process.env.DESK_SETTINGS = join(home, "settings.json");
-const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), settings = await import("../src/settings.ts"), follows = await import("../src/follows.ts");
+const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), follows = await import("../src/follows.ts");
 const DESK = resolve(fileURLToPath(new URL("../../../bin/desk", import.meta.url)));
 const PR = "https://github.com/acme/widgets/pull/7";
 let host: Awaited<ReturnType<typeof fakeHost>>, app: Awaited<ReturnType<typeof import("../src/app.ts").create>>;
@@ -23,7 +24,7 @@ before(async () => {
   mkdirSync(join(home, "work"));
   writeFileSync(join(bin, "gh"), `#!/bin/sh\necho '{"state":"OPEN","headRefName":"b","author":{"login":"ada"}}'\n`);
   chmodSync(join(bin, "gh"), 0o755);
-  await settings.put("github.login", "octocat");
+  await edit("github.login", "octocat");
   await db.open();
   await chats.readIn();
   host = await fakeHost(home, "8991");

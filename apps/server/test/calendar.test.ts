@@ -3,11 +3,12 @@ import { join } from "node:path";
 import { after, beforeEach, test } from "node:test";
 import Fastify from "fastify";
 import { TestRepo } from "./repo.ts";
+import { edit } from "./settingsfile.ts";
 
 const r = new TestRepo(), home = r.root;
 Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test" });
 delete process.env.DESK_CALENDAR_WRITES;
-const calendar = await import("../src/calendar.ts"), settings = await import("../src/settings.ts"), { HttpError } = await import("../src/httperror.ts");
+const calendar = await import("../src/calendar.ts"), { HttpError } = await import("../src/httperror.ts");
 
 const app = Fastify();
 app.setErrorHandler((error: Error, _req, reply) => {
@@ -84,8 +85,8 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   return json(200, found);
 }) as typeof fetch;
 
-await settings.put("calendar.clientCommand", `echo '{"installed": {"client_id": "client-1", "client_secret": "secret-1"}}'`);
-await settings.put("calendar.tokenCommand", "echo refresh-1");
+await edit("calendar.clientCommand", `echo '{"installed": {"client_id": "client-1", "client_secret": "secret-1"}}'`);
+await edit("calendar.tokenCommand", "echo refresh-1");
 
 beforeEach(() => {
   store = { [PRIMARY]: [], [HOLIDAYS]: [] };
@@ -281,14 +282,14 @@ test("the access token is kept, and a 401 gets a new one once", async () => {
 });
 
 test("Google refusing the sign-in is a 502 that says the refresh token must be made again, and unset settings are a 503", async () => {
-  await settings.put("calendar.tokenCommand", "echo refresh-1 ");
+  await edit("calendar.tokenCommand", "echo refresh-1 ");
   signInFails = { error: "invalid_grant", error_description: "Token has been expired or revoked." };
   const refused = await call("GET", "/api/calendar/events?days=1");
   assert.equal(refused.status, 502);
   assert.match(refused.body.detail, /refresh token no longer works and must be made again/);
-  await settings.put("calendar.tokenCommand", undefined);
+  await edit("calendar.tokenCommand", undefined);
   const unset = await call("GET", "/api/calendar/events?days=1");
   assert.equal(unset.status, 503);
   assert.match(unset.body.detail, /calendar\.clientCommand.*calendar\.tokenCommand/);
-  await settings.put("calendar.tokenCommand", "echo refresh-1");
+  await edit("calendar.tokenCommand", "echo refresh-1");
 });

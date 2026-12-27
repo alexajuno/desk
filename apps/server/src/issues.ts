@@ -13,7 +13,6 @@ import * as activity from "./activity.ts";
 import { ISSUES_DIR, KEY, PROJECTS_DIR, TEAMS_DIR } from "./config.ts";
 import * as db from "./db.ts";
 import { sql, type Db } from "./db.ts";
-import * as settings from "./settings.ts";
 import { slugify } from "./slug.ts";
 import type { Labels } from "./labels.ts";
 
@@ -283,13 +282,10 @@ async function put(tx: Db, i: Issue, before?: Issue | null) {
   await activity.record(tx, before, i);
 }
 
-// Linear's two Workflow automations (linear.app/docs/parent-and-sub-issues#status-automation), each a toggle in
-// Settings, run on every save that closes an open issue, whoever made it: a page, an agent's curl, a session landing.
+// Linear's two Workflow automations (linear.app/docs/parent-and-sub-issues#status-automation), run on every save that closes an open issue, whoever made it: a page, an agent's curl, a session landing.
 // Returns the slugs they closed besides the issue.
 async function autoClose(tx: Db, i: Issue, was: string | undefined): Promise<string[]> {
   if (was === undefined || CLOSED.has(was) || !CLOSED.has(i.state)) return [];
-  const on = settings.load();
-  if (!on.sub_issue_auto_close && !on.parent_auto_close) return [];
   const all = await loadAll(tx), closed: string[] = [];
   all.set(i.slug, i);
   const close = async (other: Issue, state: string) => {
@@ -298,19 +294,17 @@ async function autoClose(tx: Db, i: Issue, was: string | undefined): Promise<str
     closed.push(other.slug);
   };
   // Down: every open sub-issue, at any depth, closes as the parent did. One landing is left to finish its merge.
-  if (on.sub_issue_auto_close)
-    for (const slug of descendants(all, i.slug)) {
-      const kid = all.get(slug)!;
-      if (!CLOSED.has(kid.state) && kid.state !== "landing") await close(kid, i.state);
-    }
+  for (const slug of descendants(all, i.slug)) {
+    const kid = all.get(slug)!;
+    if (!CLOSED.has(kid.state) && kid.state !== "landing") await close(kid, i.state);
+  }
   // Up: a parent whose sub-issues are now all closed closes too, as Done if any of them is, else as Dropped, and so on up.
-  if (on.parent_auto_close)
-    for (let up = i.parent ? all.get(i.parent) : undefined; up && !CLOSED.has(up.state) && up.state !== "landing";
-      up = up.parent ? all.get(up.parent) : undefined) {
-      const kids = children(all, up.slug);
-      if (!kids.every((k) => CLOSED.has(k.state))) break;
-      await close(up, kids.some((k) => k.state === "done") ? "done" : "dropped");
-    }
+  for (let up = i.parent ? all.get(i.parent) : undefined; up && !CLOSED.has(up.state) && up.state !== "landing";
+    up = up.parent ? all.get(up.parent) : undefined) {
+    const kids = children(all, up.slug);
+    if (!kids.every((k) => CLOSED.has(k.state))) break;
+    await close(up, kids.some((k) => k.state === "done") ? "done" : "dropped");
+  }
   return closed;
 }
 

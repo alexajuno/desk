@@ -14,7 +14,7 @@
 // sql().
 //
 // The tables are the record of desk's state ("you should find whatever represent state, should be in db", the user, 19
-// Oct): issues, the Inbox, the trash, pins, each session's model, settings and the test desks. An issue lives in its row
+// Oct): issues, the Inbox, the trash, pins, each session's model and the test desks. An issue lives in its row
 // alone: no file holds a copy of it ("issue.md and team.md and whatever markdown files. to db", the user, 8 Nov). Teams,
 // projects, their milestones and updates left desk for an issue's labels on 17 Nov (labels.ts): their tables, and an issue's
 // team, project and milestone, stay as they were then, read by nothing.
@@ -166,7 +166,6 @@ create table if not exists session_folders ( -- the folder a chat of desk's own 
   session text primary key,
   folder text not null
 );
-create table if not exists settings (name text primary key, value json not null); -- each one set (settings.ts)
 drop table if exists tests;
 create table if not exists test_desks (
   session text primary key,

@@ -6,10 +6,11 @@ import websocket from "@fastify/websocket";
 import Fastify from "fastify";
 import { WebSocket } from "ws";
 import { TestRepo } from "./repo.ts";
+import { edit } from "./settingsfile.ts";
 
 const r = new TestRepo(), home = r.root;
 Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test" });
-const voice = await import("../src/voice.ts"), settings = await import("../src/settings.ts");
+const voice = await import("../src/voice.ts");
 
 const app = Fastify();
 await app.register(websocket);
@@ -22,7 +23,7 @@ after(async () => {
 });
 
 async function run(command: string | undefined, sound: string[] = []) {
-  await settings.put("voice.command", command);
+  await edit("voice.command", command);
   const ws = new WebSocket(`ws://127.0.0.1:${port}/api/voice`), lines: string[] = [];
   ws.on("message", (data) => lines.push(String(data)));
   ws.on("open", () => { for (const part of sound) ws.send(Buffer.from(part)); });

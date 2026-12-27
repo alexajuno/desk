@@ -32,8 +32,6 @@
 //     DELETE /api/sessions/<id>/test    give it back
 //     POST   /api/issues/<slug>/packages  composer require, remove or update in the worktree's lock, in the stack's container
 //                                       (packages.ts)
-//     GET    /api/settings              desk's settings (settings.ts)
-//     PATCH  /api/settings              set any of them
 //     GET    /api/agents                the user's own agents, whom a chat can be with (roster.ts)
 //     POST   /api/agents/<name>/say     a script's message for the user: message, from; a new chat with the agent passes it on,
 //                                        or, from "<role> · <subject>", that agent's chat on the subject
@@ -51,7 +49,7 @@ import * as held from "./held.ts";
 import * as hosted from "./hosted.ts";
 import * as issuelinks from "./issuelinks.ts";
 import * as issuecomments from "./issuecomments.ts";
-import { HOME, PORT } from "./config.ts";
+import { EFFORTS, type Effort, HOME, PORT } from "./config.ts";
 import * as db from "./db.ts";
 import * as store from "./issues.ts";
 import { byRank, type Issue } from "./issues.ts";
@@ -62,8 +60,6 @@ import { HttpError } from "./pages.ts";
 import { fill, HANDED } from "./prompts.ts";
 import * as roster from "./roster.ts";
 import { find } from "./search.ts";
-import { EFFORTS, type Effort } from "./settings.ts";
-import * as settings from "./settings.ts";
 import * as labels from "./labels.ts";
 import * as teammates from "./teammates.ts";
 import * as testdesks from "./testdesks.ts";
@@ -281,7 +277,7 @@ export function routes(app: FastifyInstance) {
     return reply.code(201).send(asJson(i, true));
   });
 
-  // closed: the issues Settings > Workflow's automations closed with it, when there are any.
+  // closed: the issues closed with it (issues.ts, autoClose), when there are any.
   app.patch("/api/issues/:slug", async (req: Req) => {
     const i = await loadIssue(req.params.slug), fields = given(req.body, FIELDS);
     const parked = i.state === "backlog" && !!chats.sessionOfIssue(i.slug);
@@ -360,7 +356,6 @@ export function routes(app: FastifyInstance) {
   // says). The note waits in the host while the turn ends, then starts the session in the folder, with no message of the
   // user's.
   app.post("/api/sessions/:slug/move", async (req: Req) => {
-    harness.mustBeOn("harness_move");
     const id = req.params.slug, typed = str(((req.body ?? {}) as Record<string, unknown>).folder).trim();
     const folder = resolve(expand(typed));
     if (!typed || !isDir(folder)) throw new HttpError(422, `No folder ${typed}. Find one with GET /api/folders?q=<name>.`);
@@ -537,18 +532,6 @@ export function routes(app: FastifyInstance) {
       return { chat: chat.id, session: chat.session, url: `/inbox?i=${chat.id}` };
     } catch (error) {
       throw new HttpError(502, (error as Error).message);
-    }
-  });
-
-  app.get("/api/settings", async () => settings.load());
-
-  app.patch("/api/settings", async (req) => {
-    const body = req.body;
-    if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError(422, 'Send the settings to change as JSON, such as {"parent_auto_close": true}.');
-    try {
-      return await settings.set(body as Record<string, unknown>);
-    } catch (error) {
-      throw new HttpError(422, (error as Error).message);
     }
   });
 

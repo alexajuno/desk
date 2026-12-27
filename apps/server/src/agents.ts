@@ -14,7 +14,6 @@ import * as hosted from "./hosted.ts";
 import { urlOf } from "./links.ts";
 import { run, which } from "./proc.ts";
 import { fill, ON_ISSUE, STEPS_FAILED } from "./prompts.ts";
-import * as settings from "./settings.ts";
 
 export async function git(cwd: string, ...args: string[]): Promise<string | null> {
   try {
@@ -189,7 +188,7 @@ export async function quiet(session: string): Promise<Quiet> {
 export async function tell(session: string, content: hosted.Content, uuid?: string, now = false) {
   const [models, transcript] = await Promise.all([import("./models.ts"), import("./transcript.ts")]);
   const onAgy = agy.isAgyModel(models.pickOf(session).model) || transcript.isAgy(session);
-  const compact = !now && !onAgy && settings.load().harness_compact_quiet && compactsFirst(content, await quiet(session));
+  const compact = !now && !onAgy && compactsFirst(content, await quiet(session));
   if (await hosted.holds(session)) {
     try {
       await hosted.send(session, content, uuid, now, compact);

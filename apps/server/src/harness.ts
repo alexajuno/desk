@@ -1,61 +1,10 @@
-import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, symlinkSync, unlinkSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as agents from "./agents.ts";
-import { DATA_DIR, HOME, REPO, TEST } from "./config.ts";
+import { HOME } from "./config.ts";
 import * as hosted from "./hosted.ts";
-import { HttpError } from "./httperror.ts";
-import * as settings from "./settings.ts";
 
-const CLAUDE = process.env.CLAUDE_CONFIG_DIR ?? join(HOME, ".claude");
-const SKILLS = join(TEST ? join(DATA_DIR, "claude") : CLAUDE, "skills");
-const TASKS = join(CLAUDE, "tasks");
-const OFF = {
-  harness_move: "Move is switched off on desk's Extensions page.",
-} as const;
-const SKILL = { harness_move: "move" } as const;
-type Piece = keyof typeof SKILL;
-
-const found = (path: string) => lstatSync(path, { throwIfNoEntry: false });
-
-function ours(skill: string): boolean {
-  const path = join(SKILLS, skill);
-  if (!found(path)?.isSymbolicLink()) return false;
-  try {
-    return realpathSync(path) === realpathSync(join(REPO, "skills", skill));
-  } catch {
-    return false;
-  }
-}
-
-export function link() {
-  const on = settings.load();
-  for (const [piece, skill] of Object.entries(SKILL) as [Piece, string][]) {
-    const path = join(SKILLS, skill);
-    if (!on[piece]) {
-      if (ours(skill)) unlinkSync(path);
-    } else if (ours("desk") && !found(path)) {
-      mkdirSync(SKILLS, { recursive: true });
-      symlinkSync(join(REPO, "skills", skill), path);
-    }
-  }
-}
-
-function quietly() {
-  try {
-    link();
-  } catch (error) {
-    console.error(`harness: ${(error as Error).message}`);
-  }
-}
-
-export function start() {
-  quietly();
-  settings.onChange((names) => { if (names.some((n) => n.startsWith("harness."))) quietly(); });
-}
-
-export function mustBeOn(piece: Piece) {
-  if (!settings.load()[piece]) throw new HttpError(409, OFF[piece]);
-}
+const TASKS = join(process.env.CLAUDE_CONFIG_DIR ?? join(HOME, ".claude"), "tasks");
 
 interface Task {
   subject?: string;
@@ -87,7 +36,6 @@ export function noteFor(left: string[], tokens: number): string | null {
 }
 
 export async function afterStep(session: string): Promise<string | null> {
-  if (!settings.load().harness_compact_steps) return null;
   const left = openTasks(session);
   if (!left.length || !(await hosted.holds(session))) return null;
   return noteFor(left, (await hosted.context(session)).tokens);

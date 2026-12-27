@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { HOME } from "./config.ts";
 import { split } from "./frontmatter.ts";
-import { EFFORTS, type Effort } from "./settings.ts";
+import { EFFORTS, type Effort } from "./config.ts";
 
 const DIR = join(HOME, ".claude", "agents");
 

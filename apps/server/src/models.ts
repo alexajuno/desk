@@ -14,14 +14,13 @@ import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { query, type ModelInfo, type Query, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import * as agy from "./agy.ts";
-import { HOME, TEST } from "./config.ts";
+import { type Effort, EFFORTS, HOME, TEST } from "./config.ts";
 import * as db from "./db.ts";
 import { sql } from "./db.ts";
 import * as hosted from "./hosted.ts";
 import { run, which } from "./proc.ts";
 import * as transcript from "./transcript.ts";
 import * as turns from "./turns.ts";
-import { EFFORTS, type Effort } from "./settings.ts";
 
 export interface Pick {
   model?: string;

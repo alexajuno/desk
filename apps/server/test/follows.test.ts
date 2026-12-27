@@ -5,12 +5,13 @@ import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
 import { TestRepo } from "./repo.ts";
 import { fakeHost } from "./fakehost.ts";
+import { edit } from "./settingsfile.ts";
 
 const r = new TestRepo(), home = r.root, bin = join(home, "bin");
 Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_SETTINGS: join(home, "settings.json"), XDG_RUNTIME_DIR: home, PORT: "8994", PATH: `${bin}:/usr/bin:/bin` });
 delete process.env.DESK_ENV;
 delete process.env.DESK_CONNECT;
-const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), settings = await import("../src/settings.ts");
+const db = await import("../src/db.ts"), chats = await import("../src/chats.ts");
 const follows = await import("../src/follows.ts"), transcript = await import("../src/transcript.ts");
 let host: Awaited<ReturnType<typeof fakeHost>>, app: Awaited<ReturnType<typeof import("../src/app.ts").create>>;
 let jiraSite: ReturnType<typeof createServer>;
@@ -42,7 +43,7 @@ before(async () => {
   const site = `http://127.0.0.1:${(jiraSite.address() as { port: number }).port}`;
   TICKET = `${site}/browse/ABC-12`;
   for (const [name, value] of Object.entries({ "github.login": ME, "jira.site": site, "jira.name": "me", "jira.email": "me@example.com", "jira.tokenCommand": "echo token",
-    "slack.site": SLACK_SITE, "slack.command": join(bin, "slack-cli"), "slack.name": "me" })) await settings.put(name, value);
+    "slack.site": SLACK_SITE, "slack.command": join(bin, "slack-cli"), "slack.name": "me" })) await edit(name, value);
   await db.open();
   await chats.readIn();
   host = await fakeHost(home, "8994");
@@ -139,12 +140,12 @@ test("links are followed, listed, taken over and dropped", async () => {
 
 test("a kind of link with a setting missing is refused, naming it", async () => {
   const a = await chat();
-  await settings.put("github.login", undefined);
-  await settings.put("slack.command", undefined);
+  await edit("github.login", undefined);
+  await edit("slack.command", undefined);
   assert.equal((await call("POST", `/api/sessions/${a}/follows`, { link: PR })).json().detail, "Not followed: set github.login in desk’s settings.json.");
   assert.equal((await call("POST", `/api/sessions/${a}/follows`, { link: SLACK })).json().detail, "Not followed: set slack.command in desk’s settings.json.");
-  await settings.put("github.login", ME);
-  await settings.put("slack.command", join(bin, "slack-cli"));
+  await edit("github.login", ME);
+  await edit("slack.command", join(bin, "slack-cli"));
 });
 
 test("only a followed ticket is watched, and it is followed though it cannot be", async () => {

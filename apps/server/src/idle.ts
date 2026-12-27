@@ -2,7 +2,6 @@ import * as agents from "./agents.ts";
 import * as chats from "./chats.ts";
 import * as store from "./issues.ts";
 import * as lasting from "./lasting.ts";
-import * as settings from "./settings.ts";
 import * as turns from "./turns.ts";
 
 const EVERY = 60_000;
@@ -27,10 +26,8 @@ export function restedAt(session: string): number | null {
 }
 
 export async function round() {
-  const on = settings.load().harness_compact_quiet;
   for (const chat of chats.agentChats()) {
     const { session, issue } = chat;
-    if (!on && !lasting.kept(chat.agent)) continue;
     if (!session || restedAt(session) !== null || !inWindow(turns.ended(session), Date.now() / 1000)) continue;
     if (!comesBack(chat, issue ? (await store.load(issue).catch(() => null))?.state ?? null : null)) continue;
     const quiet = await agents.quiet(session);

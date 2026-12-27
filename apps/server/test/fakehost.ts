@@ -14,7 +14,10 @@ export async function fakeHost(home: string, port: string) {
     const now = Date.now();
     socket.emit("message", JSON.stringify({ type: "session", id, open: true, working, prompted: 1, replied: working ? null : now, ended: working ? null : now, tasks: 0 }));
   };
-  const host = { started: [] as Started[], sent: [] as { id: string; content: string }[], say, failing: false, close: () => {} };
+  // A session whose last turn ended at `ended` (ms) and which no process holds.
+  const rested = (id: string, ended: number) =>
+    socket.emit("message", JSON.stringify({ type: "session", id, open: false, working: false, prompted: 1, replied: ended, ended, tasks: 0 }));
+  const host = { started: [] as Started[], sent: [] as { id: string; content: string }[], say, rested, tokens: 0, failing: false, close: () => {} };
   const server = createServer((req, res) => {
     let text = "";
     req.on("data", (c) => (text += c)).on("end", () => {
@@ -30,6 +33,7 @@ export async function fakeHost(home: string, port: string) {
       }
       const sent = /^\/sessions\/([^/]+)\/send$/.exec(req.url ?? "");
       if (sent) host.sent.push({ id: sent[1], content: (JSON.parse(text) as { content: string }).content });
+      if (req.url?.endsWith("/context")) return answer({ tokens: host.tokens, max: 200_000, percent: 0, parts: [], buffer: 0 });
       answer({});
     });
   });

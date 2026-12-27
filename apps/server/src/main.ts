@@ -11,7 +11,6 @@ import * as db from "./db.ts";
 import * as extensions from "./extensions.ts";
 import * as follows from "./follows.ts";
 import * as hosted from "./hosted.ts";
-import * as harness from "./harness.ts";
 import * as idle from "./idle.ts";
 import * as silence from "./silence.ts";
 import * as inbox from "./inbox.ts";
@@ -38,7 +37,6 @@ await chats.readIn();
 const renamed = await store.renameAll(); // once: after the chats, which follow their issues
 if (renamed) console.log(`desk gave ${renamed} issues the slug their title makes now`);
 await settings.open();
-harness.start();
 await pins.open();
 await models.open();
 await turns.load(); // what each session does, as the session host last told desk
