@@ -20,7 +20,6 @@ import * as inboxItems from "./inboxitems.ts";
 import * as jira from "./jira.ts";
 import * as land from "./land.ts";
 import { urlOf } from "./links.ts";
-import * as threadkinds from "./threadkinds.ts";
 import * as live_ from "./live.ts";
 import * as notices from "./notices.ts";
 import * as pins from "./pins.ts";
@@ -273,9 +272,7 @@ async function stored(id: string): Promise<Looked | undefined> {
 async function summaryOf(id: string, source: string, name: string) {
   if (source === "jira") return jira.summaryOf(name);
   if (source === "github") return github.summaryOf(id);
-  const provider = threadkinds.of(id);
-  if (!provider) throw new Error(`no extension supplies ${source}'s threads`);
-  return provider.summarize(id);
+  throw new Error(`desk cannot read ${source}'s threads`);
 }
 
 function refresh(id: string, source: string, name: string): Promise<Summary | null> {

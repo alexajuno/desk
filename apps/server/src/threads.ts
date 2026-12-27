@@ -1,16 +1,18 @@
 // The threads a chat follows: what each is for Claude, how it is read whole, and how
 // the id desk gives it is made from a link (idOf). A chat follows a thread with no end, and its news goes on the chat's
 // row (pages.ts, withNews). A desk that connects to nothing, a test desk, reads the notices.
-import * as chats from "./chats.ts";
-import * as store from "./issues.ts";
 import * as github from "./github.ts";
 import * as jira from "./jira.ts";
 import { CONNECT } from "./config.ts";
 import * as notices from "./notices.ts";
-import * as threadkinds from "./threadkinds.ts";
-import { Refused, type Said } from "./threadkinds.ts";
 
-export { Refused, type Said };
+export interface Said {
+  who: string;
+  at: number;
+  text: string;
+}
+
+export class Refused extends Error {}
 
 export const IS = /^(jira|github|slack):[\w.:-]+$/;
 
@@ -31,8 +33,6 @@ export async function whole(thread: string): Promise<Said[]> {
     try {
       if (thread.startsWith("github:")) return await github.thread(thread);
       if (thread.startsWith("jira:")) return await jira.thread(thread);
-      const provider = threadkinds.of(thread);
-      if (provider) return await provider.read(thread);
     } catch (e) {
       console.error(`threads: reading a ${thread.split(":")[0]} thread, ${(e as Error).message}`); // its name and text stay out of the log
     }
@@ -58,8 +58,6 @@ const JIRA_LINK = /^https:\/\/[\w-]+\.atlassian\.net\/(?:jira\/)?browse\/([A-Za-
 // desk's id for the thread given: its id as given, or read from its link: jira:<KEY> for a ticket, and
 // github:<owner>:<repo>:<number> for a pull request.
 export async function idOf(given: string, attaching: boolean): Promise<string> {
-  const kind = threadkinds.named(given.trim());
-  if (kind) return attaching && CONNECT ? kind.provider.attach(kind.id) : kind.id;
   if (!attaching && given.trim().startsWith("slack:") && IS.test(given.trim())) return given.trim();
   const pull = github.idOf(given.trim());
   if (pull) {
@@ -67,25 +65,7 @@ export async function idOf(given: string, attaching: boolean): Promise<string> {
     return pull;
   }
   const text = given.trim(), jiraKey = (text.match(JIRA_LINK)?.[1] ?? text.replace(/^jira:/, "")).toUpperCase();
-  if (!jira.KEY.test(jiraKey)) throw new Refused("Give a Jira ticket’s browse link or key, a GitHub pull request’s link, a Slack thread’s or channel’s link while the Slack extension is on, or desk’s id for it: jira:<KEY>, github:<owner>:<repo>:<number>, slack:<channel>:<ts>.");
+  if (!jira.KEY.test(jiraKey)) throw new Refused("Give a Jira ticket’s browse link or key, a GitHub pull request’s link, or desk’s id for it: jira:<KEY>, github:<owner>:<repo>:<number>.");
   if (attaching && CONNECT && !(await jira.exists(jiraKey))) throw new Refused(`Jira has no ticket ${jiraKey} that desk’s login can read: check the key.`);
   return `jira:${jiraKey}`;
-}
-
-export async function followed(source: string): Promise<threadkinds.FollowedThread[]> {
-  const out: threadkinds.FollowedThread[] = [];
-  for (const chat of [...chats.all().values()]) {
-    const mine = chats.follows(chat).filter((t) => threadkinds.sourceOf(t) === source);
-    if (!mine.length) continue;
-    const over = Boolean(chat.issue && (await store.exists(chat.issue)) && store.CLOSED.has((await store.load(chat.issue)).state));
-    for (const id of mine) {
-      const awake = !chat.unsubscribed?.includes(id);
-      out.push({ id, listen: awake || !over, awake });
-    }
-  }
-  return out;
-}
-
-export async function take(source: notices.Notice["source"], message: threadkinds.ThreadMessage): Promise<boolean> {
-  return chats.follower(message.thread) !== null && notices.add({ ...message, source });
 }

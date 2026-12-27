@@ -24,11 +24,7 @@ after(async () => {
 });
 
 test("a started chat begins on the message, files its issue under the title and follows its threads from its first save", async () => {
-  const writes: unknown[] = [];
-  const off = chats.onFollows(() => writes.push(chats.follower("jira:QA-1")?.issue));
   const started = await desk.chats.start({ message: "https://acme.atlassian.net/browse/QA-1", title: "QA-1 The export is empty", threads: ["jira:QA-1"] });
-  await new Promise((done) => setTimeout(done, 300));
-  off();
   assert.equal(host.started.at(-1)!.message, "https://acme.atlassian.net/browse/QA-1");
   const chat = chats.follower("jira:QA-1")!;
   assert.equal(chat.session, started.session);
@@ -37,7 +33,6 @@ test("a started chat begins on the message, files its issue under the title and 
   assert.equal(issue.title, "QA-1 The export is empty");
   assert.equal(issue.state, "running");
   assert.equal(issue.folder, "~");
-  assert.deepEqual(writes, [chat.issue]);
   const seen = await db.sql().query("select value from meta where name = 'jira since QA-1'");
   assert.equal(seen.rows.length, 1);
 });

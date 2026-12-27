@@ -31,10 +31,7 @@ import * as jira from "./jira.ts";
 import * as lasting from "./lasting.ts";
 import * as settings from "./settings.ts";
 import * as sync from "./sync.ts";
-import * as threadkinds from "./threadkinds.ts";
-import * as threads from "./threads.ts";
 import * as chatstore from "./chats.ts";
-import type { Notice } from "./notices.ts";
 
 export const DIR = join(REPO, "extensions");
 
@@ -188,7 +185,7 @@ export interface ChatStart {
 
 async function startChat({ message, title, folder, threads }: ChatStart): Promise<{ session: string }> {
   const chat = await chatstore.start(message, title, folder, threads);
-  for (const thread of threads ?? []) if (threadkinds.sourceOf(thread) === "jira") await jira.since(thread.slice("jira:".length));
+  for (const thread of threads ?? []) if (thread.startsWith("jira:")) await jira.since(thread.slice("jira:".length));
   return { session: chat.session };
 }
 
@@ -546,12 +543,6 @@ export function api(owner: string) {
     },
     jira: {
       search: jira.search,
-    },
-    threads: {
-      registerThreadProvider: (source: Notice["source"], provider: threadkinds.ThreadProvider) => new Disposable(threadkinds.register(source, provider)),
-      followed: (source: Notice["source"]) => threads.followed(source),
-      add: (source: Notice["source"], message: threadkinds.ThreadMessage) => threads.take(source, message),
-      onDidChangeFollowed: (listener: () => unknown) => new Disposable(chatstore.onFollows(listener)),
     },
     chats: {
       keepOneChat: (agent: string) => new Disposable(lasting.keep(agent)),

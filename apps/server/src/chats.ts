@@ -64,24 +64,9 @@ let kept: Map<string, Chat> | null = null; // by id
 const bySession = new Map<string, Chat>();
 const lastMoved = new Map<string, number>(); // by id, in ms
 
-const followListeners = new Set<() => void>();
-let followsChanged: ReturnType<typeof setTimeout> | null = null;
-const SETTLE = 200;
-
-export function onFollows(listener: () => void) {
-  followListeners.add(listener);
-  return () => void followListeners.delete(listener);
-}
-
-const followsAs = (c: Chat | undefined) => JSON.stringify([c?.threads ?? [], c?.unsubscribed ?? [], Boolean(c?.deleted)]);
-
 function keep(chats: Map<string, Chat>, chat: Chat) {
   byIssue = null;
   const was = chats.get(chat.id);
-  if (chats === kept && followsAs(was) !== followsAs(chat)) followsChanged ??= setTimeout(() => {
-    followsChanged = null;
-    for (const listener of followListeners) listener();
-  }, SETTLE);
   if (was && was.session !== chat.session) bySession.delete(was.session);
   chats.set(chat.id, chat);
   if (chat.session) bySession.set(chat.session, chat);
