@@ -3,7 +3,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect } from "react";
-import { type LoaderFunctionArgs, replace, useParams } from "react-router";
+import { type LoaderFunctionArgs, redirect, replace, useParams } from "react-router";
 import { prime } from "../api/page";
 import { rowsIn, splashUp } from "../app/splash";
 import { ID } from "../lib/desk";
@@ -15,19 +15,22 @@ import { BarApps } from "../frame/Apps";
 import { Bar } from "../ui/Page";
 import { sx } from "../ui/sx";
 
+// Until a link's page has loaded, the address bar holds the page being left, which Back has to find.
+const send = (request: Request, path: string) => (location.pathname === new URL(request.url).pathname ? replace(path) : redirect(path));
+
 export async function toNewSession({ request }: LoaderFunctionArgs) {
   const id = await makeSession(new URL(request.url).searchParams.get("say") ?? "");
-  return id ? replace(`/sessions/${id}`) : null;
+  return id ? send(request, `/sessions/${id}`) : null;
 }
 
-export async function toIssue({ params }: LoaderFunctionArgs) {
+export async function toIssue({ params, request }: LoaderFunctionArgs) {
   await rowsIn();
   const { slug: asked = "" } = params, slug = (ID.test(asked) && issues.slugOfId(asked)) || asked;
   if (issues.bySlug.has(slug) && !issues.sessionOf(slug)) {
     const id = await makeSession("", slug);
-    if (id) return replace(`/sessions/${id}`);
+    if (id) return send(request, `/sessions/${id}`);
   }
-  return slug === asked ? prime(`/api/page/issue/${slug}`) : replace(`/issue/${slug}`);
+  return slug === asked ? prime(`/api/page/issue/${slug}`) : send(request, `/issue/${slug}`);
 }
 
 async function latestChat(): Promise<string | null> {
@@ -41,7 +44,7 @@ async function latestChat(): Promise<string | null> {
 
 export async function toLatest(args: LoaderFunctionArgs) {
   const path = phone.matches && !new URL(args.request.url).searchParams.has("say") ? await latestChat() : null;
-  return path ? replace(path) : toNewSession(args);
+  return path ? send(args.request, path) : toNewSession(args);
 }
 
 export const toFirst = (args: LoaderFunctionArgs) => (splashUp() ? toLatest(args) : toNewSession(args));
