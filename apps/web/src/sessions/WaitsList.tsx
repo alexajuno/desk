@@ -2,20 +2,29 @@ import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useState, type ReactNode } from "react";
 import { IconButton, PickHead } from "luic";
+import { usePage } from "../api/page";
 import { refOf, threadIcon, type LinkedThread } from "../issues/linked";
+import { extensions } from "../store/extensions";
 import { GLYPH, jiraMark, small } from "../ui/icons";
 import { media } from "../ui/media.stylex";
 import { color, radius, space, type } from "../ui/tokens.stylex";
 import { due } from "./time";
-import type { Waits, Wake } from "./waits";
+import { stopWaiting, waitsUrl, type Waits, type Wake } from "./waits";
 
-export const WaitsList = observer(function WaitsList({ waits }: { waits: Waits }) {
+export const WaitsList = observer(function WaitsList({ session }: { session: string }) {
+  const { data } = usePage<Waits>(waitsUrl(session), JSON.stringify(extensions.waits[session]), false);
+  const [stopped, setStopped] = useState<string[]>([]);
+  const stop = async (key: string, what: Parameters<typeof stopWaiting>[1]) => {
+    setStopped((now) => [...now, key]);
+    if (!(await stopWaiting(session, what))) setStopped((now) => now.filter((x) => x !== key));
+  };
+  const follows = data?.follows.filter((t) => !stopped.includes(t.url)) ?? [], wakes = data?.wakes.filter((w) => !stopped.includes(w.name)) ?? [];
   return (
     <div {...stylex.props(s.list)}>
-      {waits.follows.length > 0 && <PickHead>Following</PickHead>}
-      {waits.follows.map((t) => <Follow key={t.id} t={t} stop={() => waits.unfollow(t)} />)}
-      {waits.wakes.length > 0 && <PickHead>Wakes</PickHead>}
-      {waits.wakes.map((w) => <Wakes key={w.name} w={w} stop={() => waits.cancel(w)} />)}
+      {follows.length > 0 && <PickHead>Following</PickHead>}
+      {follows.map((t) => <Follow key={t.id} t={t} stop={() => void stop(t.url, { follow: t.url })} />)}
+      {wakes.length > 0 && <PickHead>Wakes</PickHead>}
+      {wakes.map((w) => <Wakes key={w.name} w={w} stop={() => void stop(w.name, { wake: w.name })} />)}
     </div>
   );
 });
@@ -37,10 +46,10 @@ function Wakes({ w, stop }: { w: Wake; stop: () => void }) {
   const title = w.name.replaceAll("-", " ");
   return (
     <>
-      <Line stop={stop} label="Cancel this wake">
+      <Line stop={stop} label={w.repeats ? "Cancel every repeat" : "Cancel this wake"}>
         <div {...stylex.props(s.body)} role="button" tabIndex={0} aria-expanded={open} onClick={() => setOpen(!open)}>
           <span {...stylex.props(s.icon)}>{small(GLYPH.clock)}</span>
-          <span {...stylex.props(s.name)}>{due(w.next)}</span>
+          <span {...stylex.props(s.name)}>{w.next ? due(w.next) : w.sending ? "Now" : "Not sent"}</span>
           <span {...stylex.props(s.title)}>{title[0].toUpperCase() + title.slice(1)}</span>
         </div>
       </Line>

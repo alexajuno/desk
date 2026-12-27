@@ -39,20 +39,32 @@ interface Step {
 
 export interface ExtensionPage { id: string; title: string }
 
+export interface Waiting { follows: number; wakes: number; next: number | null }
+
+export interface Shown {
+  bar: BarItem[];
+  commands: Command[];
+  pages: ExtensionPage[];
+  apps?: SwitchApp[];
+  waits?: Record<string, Waiting>;
+}
+
 class Extensions {
   bar: BarItem[] = [];
   commands: Command[] = [];
   pages: ExtensionPage[] = [];
+  waits: Record<string, Waiting> = {};
 
   constructor() {
-    makeObservable(this, { bar: observableRef, commands: observableRef, pages: observableRef, take: action });
+    makeObservable(this, { bar: observableRef, commands: observableRef, pages: observableRef, waits: observableRef, take: action });
   }
 
-  take(message: { bar: BarItem[]; commands: Command[]; pages: ExtensionPage[]; apps?: SwitchApp[] }) {
+  take(message: Shown) {
     if (message.apps) apps.take(message.apps);
     this.bar = message.bar;
     this.commands = message.commands;
     this.pages = message.pages;
+    this.waits = message.waits ?? {};
   }
 }
 

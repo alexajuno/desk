@@ -7,7 +7,9 @@ import { observer } from "mobx-react-lite";
 import { useEffect, useRef, type ReactNode } from "react";
 import { StripPart } from "luic";
 import { frontOf, Mark, TaskList, type PlanStep } from "../issues/Progress";
+import { prime } from "../api/page";
 import { keyOf } from "../lib/keys";
+import { extensions } from "../store/extensions";
 import { GLYPH, small } from "../ui/icons";
 import { media } from "../ui/media.stylex";
 import { sx } from "../ui/sx";
@@ -17,7 +19,7 @@ import type { LiveSession } from "./live";
 import type { Teammates } from "./mates";
 import { TeammatesList } from "./Teammates";
 import { due } from "./time";
-import { waitsOf } from "./waits";
+import { waitsUrl } from "./waits";
 import { WaitsList } from "./WaitsList";
 
 export type Part = "tasks" | "mates" | "running" | "waits";
@@ -32,11 +34,12 @@ interface Props {
 }
 
 export const Strip = observer(function Strip({ s, steps, live, mates, open, setOpen }: Props) {
-  const waits = waitsOf(s.id);
-  const has = { tasks: steps.length > 0, mates: Boolean(mates?.list.length), running: s.tasks.length > 0, waits: waits.some };
+  const waits = extensions.waits[s.id];
+  const has = { tasks: steps.length > 0, mates: Boolean(mates?.list.length), running: s.tasks.length > 0, waits: Boolean(waits && waits.follows + waits.wakes > 0) };
   const on = open && has[open] ? open : null;
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => { if (open && !on) setOpen(null); }, [open, on]);
+  useEffect(() => { if (has.waits) void prime(waitsUrl(s.id)); }, [s.id, has.waits]);
   useEffect(() => (on === "mates" ? () => mates?.leave() : undefined), [on, mates]);
   useEffect(() => {
     if (!on) return;
@@ -82,12 +85,12 @@ export const Strip = observer(function Strip({ s, steps, live, mates, open, setO
   ));
 
   const waiting = () => {
-    const { follows, wakes } = waits, next = Math.min(...wakes.map((w) => w.next));
-    const said = [follows.length && `follows ${follows.length}`, wakes.length && `wakes ${due(next)}`].filter(Boolean).join(", ");
+    const { follows, wakes, next } = waits!;
+    const said = [follows && `follows ${follows}`, wakes && (next ? `wakes ${due(next)}` : "has a wake")].filter(Boolean).join(", ");
     return part("waits", `This chat ${said}`, (
       <span {...stylex.props(st.kinds)}>
-        {follows.length > 0 && <Kind icon={small(GLYPH.bell)} count={follows.length} />}
-        {wakes.length > 0 && <Kind icon={small(GLYPH.clock)} count={wakes.length} />}
+        {follows > 0 && <Kind icon={small(GLYPH.bell)} count={follows} />}
+        {wakes > 0 && <Kind icon={small(GLYPH.clock)} count={wakes} />}
       </span>
     ));
   };
@@ -102,7 +105,7 @@ export const Strip = observer(function Strip({ s, steps, live, mates, open, setO
         <div {...sx("strip-pop", st.pop, on === "tasks" && st.popTasks)}>
           {on === "tasks" ? <TaskList steps={steps} live={live} />
             : on === "mates" ? <TeammatesList mates={mates!} />
-            : on === "waits" ? <WaitsList waits={waits} />
+            : on === "waits" ? <WaitsList session={s.id} />
             : <RunningList s={s} picked={() => setOpen(null)} />}
         </div>
       )}

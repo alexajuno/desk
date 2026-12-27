@@ -1,7 +1,6 @@
-import type { SwitchApp } from "luic";
 import type { IssuePageData } from "../issues/IssueView";
 import { dock } from "../store/dock";
-import { extensions, type BarItem, type Command, type ExtensionPage } from "../store/extensions";
+import { extensions, type Shown } from "../store/extensions";
 import { frame, type FrameData } from "../store/frame";
 import type { IssueStore, SyncMessage } from "../store/issues";
 import { reloadPages } from "../store/ui";
@@ -32,7 +31,7 @@ export function connect(store: IssueStore, again = false) {
   };
   const take = (event: MessageEvent) => {
     const message = JSON.parse(event.data) as SyncMessage | { type: "frame"; frame: FrameData } | { type: "page"; slug: string; page: IssuePageData | null }
-      | { type: "extensions"; bar: BarItem[]; commands: Command[]; pages: ExtensionPage[]; apps?: SwitchApp[] };
+      | { type: "extensions" } & Shown;
     if (message.type === "frame") return frame.take(message.frame);
     if (message.type === "extensions") return extensions.take(message);
     if (message.type === "page") return shown.take(message.slug, message.page);

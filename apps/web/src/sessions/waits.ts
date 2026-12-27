@@ -1,25 +1,22 @@
-import { makeAutoObservable } from "mobx";
+import { runInAction } from "mobx";
+import { toast } from "luic";
+import { postJson, reason } from "../api/http";
 import type { LinkedThread } from "../issues/linked";
+import { extensions } from "../store/extensions";
 
-export interface Wake { name: string; next: number; message: string }
+export interface Wake { name: string; next: number | null; repeats: boolean; sending: boolean; failed: boolean; message: string }
+export interface Waits { follows: LinkedThread[]; wakes: Wake[] }
 
-export class Waits {
-  constructor(public follows: LinkedThread[], public wakes: Wake[]) { makeAutoObservable(this); }
+export const waitsUrl = (session: string) => `/api/page/session/${session}/waits`;
 
-  get some() { return this.follows.length + this.wakes.length > 0; }
-
-  unfollow(t: LinkedThread) { this.follows = this.follows.filter((x) => x !== t); }
-
-  cancel(w: Wake) { this.wakes = this.wakes.filter((x) => x !== w); }
+export async function stopWaiting(session: string, what: { follow: string } | { wake: string }): Promise<boolean> {
+  const before = extensions.waits, held = before[session];
+  const fewer = held && ("follow" in what ? { ...held, follows: held.follows - 1 } : { ...held, wakes: held.wakes - 1 });
+  if (fewer) runInAction(() => (extensions.waits = { ...before, [session]: fewer }));
+  const during = extensions.waits;
+  const res = await postJson(`${waitsUrl(session)}/stop`, what).catch(() => null);
+  if (res?.ok) return true;
+  if (extensions.waits === during) runInAction(() => (extensions.waits = before));
+  toast(res ? await reason(res) : "desk did not answer");
+  return false;
 }
-
-// The mock-up's one fixture, until an extension gives these lists.
-const inDays = (days: number, hour: number) => new Date(new Date().setHours(hour, 0, 0, 0) + days * 86400_000).getTime();
-const mock = new Waits(
-  [
-    { id: "jira:SHOP-12", chat: null, source: "jira", group: "issue", name: "SHOP-12", title: "Orders over 100 items time out", url: "https://example.com/SHOP-12" },
-    { id: "github:acme:shop:48", chat: null, source: "github", group: "pr", name: "acme/shop#48", title: "save large orders in batches", state: "draft", url: "https://example.com/48" },
-  ],
-  [{ name: "check-the-first-batch", next: inDays(1, 9), message: "Read the first night's batch and say how long it took." }],
-);
-export const waitsOf = (_session: string) => mock;

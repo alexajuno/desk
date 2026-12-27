@@ -305,7 +305,7 @@ export async function issueThreads(slug: string) {
 
 async function followRow({ link, name }: waits.Follow) {
   const id = await threads.idOf(link, false).catch(() => null);
-  return id ? threadRow(id, null) : { id: link, chat: null, source: "slack", name, group: GROUP_OF.slack, url: link };
+  return id ? { ...(await threadRow(id, null)), url: link } : { id: link, chat: null, source: "slack", name, group: GROUP_OF.slack, url: link };
 }
 
 export async function waitsOf(session: string) {
