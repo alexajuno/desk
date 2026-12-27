@@ -159,7 +159,6 @@ test("events carry who, and the page's data holds a created one for an issue fro
   i.state = "running";
   await activity.as("desk", () => store.save(i));
   i.priority = "high";
-  i.due = "2026-12-31";
   i.title = "Eventful again";
   i.labels = { project: "desk" };
   await activity.as("you", () => store.save(i));
@@ -167,7 +166,6 @@ test("events carry who, and the page's data holds a created one for an issue fro
   await activity.as("you", () => store.save(i));
   const got = await kinds(i.num!);
   assert.deepEqual(got.slice(0, 3), ["claude:created:>", "desk:state:backlog>running", "you:priority:none>high"]);
-  assert.ok(got.includes("you:due:>2026-12-31"));
   assert.ok(got.includes("you:title:Eventful>Eventful again"));
   assert.ok(got.includes("you:label:>project:desk"));
   assert.ok(got.includes("you:label:project:desk>"));

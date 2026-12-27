@@ -3,7 +3,7 @@
 //
 //     GET    /api/issues?q=&state=      list and search issues
 //     GET    /api/issues/<slug>         one issue, with its body and files
-//     POST   /api/issues                create one: title, body, priority, state, parent, due, folder, labels ({"project": "desk"},
+//     POST   /api/issues                create one: title, body, priority, state, parent, folder, labels ({"project": "desk"},
 //                                       a value null taking one away; tags, as they were named until 17 Nov, too); team
 //                                       and project, as they were before labels, set the labels project and epic
 //     PATCH  /api/issues/<slug>         set any of those fields; its session also says where its work landed (landed),
@@ -50,7 +50,6 @@ import * as db from "./db.ts";
 import * as store from "./issues.ts";
 import { byRank, type Issue } from "./issues.ts";
 import { ofIssue } from "./owners.ts";
-import * as periods from "./periods.ts";
 import * as pool from "./pool.ts";
 import * as stacks from "./stacks.ts";
 import { Refused } from "./threads.ts";
@@ -70,7 +69,7 @@ const OPEN = store.STATES.filter((s) => s !== "done" && s !== "dropped");
 
 export function asJson(i: Issue, full = false) {
   const data: Record<string, unknown> = {
-    id: store.idOf(i), slug: i.slug, title: i.title, state: i.state, priority: i.priority, parent: i.parent, due: i.due, labels: i.labels ?? {}, links: i.links ?? [], folder: i.folder,
+    id: store.idOf(i), slug: i.slug, title: i.title, state: i.state, priority: i.priority, parent: i.parent, labels: i.labels ?? {}, links: i.links ?? [], folder: i.folder,
     session: chats.sessionOfIssue(i.slug), created: i.created, updated: i.updated ? Number(i.updated) : null, url: `/issue/${i.slug}`, // its chat's session
   };
   if (i.state === "waiting") Object.assign(data, { waiting_on: i.waiting_on, waiting_since: i.waiting_since });
@@ -85,7 +84,7 @@ async function loadIssue(slug: string): Promise<Issue> {
   return store.load(slug);
 }
 
-const FIELDS = ["title", "body", "priority", "state", "parent", "team", "project", "due", "folder", "waiting_on", "landed"];
+const FIELDS = ["title", "body", "priority", "state", "parent", "team", "project", "folder", "waiting_on", "landed"];
 export const PULL = /https:\/\/github\.com\/\S+\/pull\/\d+/;
 
 // The fields the body sends, as pydantic read them: strings or null, the rest left out.
@@ -130,12 +129,6 @@ async function apply(i: Issue, fields: Record<string, string | null>) {
     if (!all.has(parent)) throw new HttpError(422, `No issue ${parent} to be the parent.`);
     if (parent === i.slug || store.descendants(all, i.slug).includes(parent)) throw new HttpError(422, `${parent} is ${i.slug} or under it, so it cannot be its parent.`);
   }
-  // A due date is a day, as Linear's, and may have a time, in any form the date picker takes: 2026-11-08, Nov 8 20:00, 20/05/2027.
-  if (fields.due) {
-    const day = periods.parse(fields.due);
-    if (!day || periods.period(day)!.kind !== "day") throw new HttpError(422, `due must be a day, with a time or without, such as 2026-11-08, 2026-11-08T20:00 or Nov 8; "${fields.due}" is none.`);
-    fields.due = day;
-  }
   if (fields.folder && !isDir(expand(fields.folder))) throw new HttpError(422, `No folder ${fields.folder}. Find one with GET /api/folders?q=<name>.`);
   if ("body" in fields) fields.body = store.withSections(i.body, fields.body || "");
   // A team or a project an agent still sends is the label that replaced it on 17 Nov (labels.ts).
@@ -143,7 +136,7 @@ async function apply(i: Issue, fields: Record<string, string | null>) {
   if ("team" in fields) i.labels = labels.changed(i.labels, { project: team });
   if ("project" in fields) i.labels = labels.changed(i.labels, { epic: project });
   const target = i as unknown as Record<string, string | null>;
-  for (const [name, value] of Object.entries(rest)) target[name] = ["parent", "due", "folder", "waiting_on", "landed"].includes(name) ? value || null : value;
+  for (const [name, value] of Object.entries(rest)) target[name] = ["parent", "folder", "waiting_on", "landed"].includes(name) ? value || null : value;
 }
 
 async function refusing<T>(work: () => Promise<T>): Promise<T> {

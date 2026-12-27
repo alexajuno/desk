@@ -30,7 +30,7 @@ function chat(...entries: object[]): string {
   writeFileSync(join(projects, `${id}.jsonl`), `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`);
   return id;
 }
-const row = (session: string | null, more: Partial<Row> = {}): Row => ({ id: session ?? "due:x", slug: "x", issue: true, session, title: "Gift plan", agent: null, why: "done",
+const row = (session: string | null, more: Partial<Row> = {}): Row => ({ id: session ?? "keeper:x", slug: "x", issue: true, session, title: "Gift plan", agent: null, why: "done",
   says: "replied: the issue is done", kind: "needs", waits: false, at: 1, read: null, gone: null, marked: null, source: null, who: null, ...more });
 
 const LONG = `The studio does not pick up, and there are **five hours** left.\n\n1. Call \`033 792 8899\`.\n2. ${"Then write to them. ".repeat(12)}`;
@@ -62,10 +62,10 @@ test("a chat with no reply to read keeps the words of its Inbox row", async () =
   assert.equal(await push.bodyOf(row("gone", { issue: false, agent: "keeper", says: "replied" })), "keeper replied");
 });
 
-test("a thread's news, an alarm and a decision keep their own words", async () => {
+test("a thread's news and a decision keep their own words", async () => {
   const session = chat(said(text("Something else.")));
   assert.equal(await push.bodyOf(row(session, { source: "jira", says: "mai in IGH-1: still failing" })), "mai in IGH-1: still failing");
-  assert.equal(await push.bodyOf(row(null, { why: "due now", says: "Due at 20:00" })), "Due at 20:00");
+  assert.equal(await push.bodyOf(row(null, { why: "decision", says: "Stop at 23:00?" })), "Stop at 23:00?");
 });
 
 test("a reply still on its way to the transcript is waited for", async () => {

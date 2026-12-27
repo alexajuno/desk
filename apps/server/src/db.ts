@@ -59,7 +59,6 @@ create table if not exists issues (
   team text,
   project text, -- Linear's, from 20 Oct to 17 Nov, as its team is what its project was before
   milestone text,
-  due text, -- a day, 2026-11-08, or with a local time, 2026-11-08T20:00: its due date, Linear's
   labels json, -- {key: value}, as {"project": "desk"} (labels.ts)
   links json,
   folder text,
@@ -112,7 +111,7 @@ create table if not exists milestones ( -- a project's stages, Linear's, in the 
   project text not null,
   title text not null,
   body text not null default '',
-  target text, -- a period (periods.ts)
+  target text,
   sort double precision not null,
   created text not null
 );
@@ -428,6 +427,7 @@ const FILLED: Record<string, string> = {
 };
 // Columns renamed, each once: an issue's tags became its labels on 17 Nov (labels.ts), the values kept.
 const RENAMED: [table: string, from: string, to: string][] = [["issues", "tags", "labels"]];
+const DROPPED: [table: string, column: string][] = [["issues", "due"]];
 const REMADE: [table: string, has: string][] = [["reviewed", "change"], ["diff_threads", "change"]];
 const has = (d: DatabaseSync, table: string, column?: string) =>
   d.prepare(`select 1 from pragma_table_info('${table}')${column ? " where name = ?" : ""}`).get(...(column ? [column] : []));
@@ -443,6 +443,8 @@ function added(d: DatabaseSync) {
     const fill = FILLED[`${table}.${column}`];
     if (fill) d.exec(fill);
   }
+  for (const [table, column] of DROPPED)
+    if (has(d, table, column)) d.exec(`drop trigger if exists ${table}_changed; alter table ${table} drop column ${column}`);
 }
 
 export async function open(): Promise<Db> {

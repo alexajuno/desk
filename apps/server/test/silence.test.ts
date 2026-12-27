@@ -42,13 +42,12 @@ const stateOf = async (slug: string) => (await store.load(slug)).state;
 const never = async () => false;
 
 test("only an issue In progress with nothing pending settles, a day after the last word", () => {
-  const now = 1_000_000, quiet = { state: "running", due: null, lands: false, subIssuesOpen: false, working: false, unread: false, asked: false, last: now - DAY };
+  const now = 1_000_000, quiet = { state: "running", lands: false, subIssuesOpen: false, working: false, unread: false, asked: false, last: now - DAY };
   assert.equal(silence.settled(quiet, now), true);
   assert.equal(silence.settled({ ...quiet, last: now - DAY + 1 }, now), false);
   assert.equal(silence.settled({ ...quiet, last: null }, now), false);
   for (const state of ["backlog", "waiting", "landing", "done", "dropped"]) assert.equal(silence.settled({ ...quiet, state }, now), false, state);
   for (const held of ["lands", "subIssuesOpen", "working", "unread", "asked"]) assert.equal(silence.settled({ ...quiet, [held]: true }, now), false, held);
-  assert.equal(silence.settled({ ...quiet, due: "2026-12-24" }, now), false);
 });
 
 test("a reply asks when its last paragraph holds a question", () => {

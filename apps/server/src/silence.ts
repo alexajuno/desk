@@ -14,7 +14,6 @@ export const SILENT = 24 * 3600;
 
 export interface Standing {
   state: string;
-  due: string | null;
   lands: boolean;
   subIssuesOpen: boolean;
   working: boolean;
@@ -24,7 +23,7 @@ export interface Standing {
 }
 
 export const settled = (s: Standing, now = Date.now() / 1000): boolean =>
-  s.state === "running" && !s.due && !s.lands && !s.subIssuesOpen && !s.working && !s.unread && !s.asked && s.last !== null && now - s.last >= SILENT;
+  s.state === "running" && !s.lands && !s.subIssuesOpen && !s.working && !s.unread && !s.asked && s.last !== null && now - s.last >= SILENT;
 
 export const asks = (text: string | null | undefined): boolean => /\?/.test((text ?? "").trim().split(/\n\s*\n/).at(-1) ?? "");
 
@@ -43,7 +42,7 @@ function standingOf(i: Issue, all: Map<string, Issue>, unread: Set<string>, busy
   const times = on.flatMap((c) => [turns.ended(c.session), turns.prompted(c.session), inbox.readAt(c.session)]).filter((t): t is number => t !== null);
   return {
     standing: {
-      state: i.state, due: i.due, lands: Boolean(i.lands),
+      state: i.state, lands: Boolean(i.lands),
       subIssuesOpen: store.descendants(all, i.slug).some((slug) => !store.CLOSED.has(all.get(slug)!.state)),
       working: on.some((c) => turns.working(c.session) || busy.has(c.session)),
       unread: mine.some((c) => unread.has(c.session)),

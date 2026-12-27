@@ -122,9 +122,9 @@ test("a decision waits unread in the Inbox with an answer on each button, and is
   assert.ok(answered.read);
 });
 
-test("parked, only an alarm set for that minute reaches the phone, until the answer is taken back", async () => {
-  const rows = [{ why: "chat replied" }, { why: "due now" }] as Row[];
-  assert.deepEqual(await push.passing(rows), [rows[1]]);
+test("parked, nothing reaches the phone until the answer is taken back", async () => {
+  const rows = [{ why: "chat replied" }, { why: "waiting for you" }] as Row[];
+  assert.deepEqual(await push.passing(rows), []);
   assert.equal((await ask("POST", "answer", { id: 4, said: null })).status, 200);
   assert.deepEqual(await push.passing(rows), rows);
   assert.ok((await row())!.read);

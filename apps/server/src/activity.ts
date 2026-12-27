@@ -51,7 +51,6 @@ export async function record(tx: Db, before: Issue | null, after: Issue): Promis
   if (before.state !== after.state) await change(tx, num, "state", before.state, after.state);
   if (before.priority !== after.priority) await change(tx, num, "priority", before.priority, after.priority);
   if (before.title !== after.title) await change(tx, num, "title", before.title, after.title);
-  if ((before.due ?? null) !== (after.due ?? null)) await change(tx, num, "due", before.due ?? null, after.due ?? null);
   if ((before.parent ?? null) !== (after.parent ?? null)) {
     await change(tx, num, "parent", await idOf(tx, before.parent), await idOf(tx, after.parent));
   }

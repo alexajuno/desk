@@ -9,7 +9,6 @@ import * as agents from "./agents.ts";
 import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
 import * as customeditors from "./customeditors.ts";
-import { alarms } from "./due.ts";
 import { ISSUES_DIR } from "./config.ts";
 import { sql } from "./db.ts";
 import * as github from "./github.ts";
@@ -86,15 +85,10 @@ function landingStuck(i: Issue, asks: Set<string>): boolean {
   return (!working(i) || asks.has(sessionOf(i)!)) && Date.now() > stuckFrom(i);
 }
 
-// The next moment time alone moves what the frame and the Inbox show, in ms, or null for none: a landing turning stuck
-// or an issue's due date alarm. Anything else moves with a write, or with the session host's word
-// (sync.ts).
+// The next moment time alone moves what the frame and the Inbox show, in ms, or null for none: a landing turning stuck.
+// Anything else moves with a write, or with the session host's word (sync.ts).
 export async function nextMove(all: Map<string, Issue>): Promise<number | null> {
   const at = [...all.values()].filter((i) => i.state === "landing" && i.landing).map(stuckFrom).filter((t) => t >= Date.now()).map((t) => t + 1);
-  for (const i of all.values()) {
-    const alarm = CLOSED.has(i.state) ? undefined : alarms(i.due, i.labels).find((a) => a.at * 1000 > Date.now());
-    if (alarm) at.push(alarm.at * 1000 + 1);
-  }
   return at.length ? Math.min(...at) : null;
 }
 
@@ -224,15 +218,6 @@ export async function notifications(given: Map<string, Issue>, keep = ""): Promi
       seed: marks && !waits ? readBefore(h, replied!, marks) : null, source: null, who: null,
     };
     wanted.push(news && (!why || (!waits && reached(news) > replied!)) ? withNews(want, news, reached(news)) : want);
-  }
-  // Linear's due date notifications: one the day before an open issue is due, and one the day after it passed, each
-  // from 09:00 (linear.app/docs/issue-property#due-date-notifications; the hour is desk's), and desk's own at the due
-  // time, when it has one (due.ts).
-  for (const i of all.values()) {
-    const alarm = CLOSED.has(i.state) ? undefined : alarms(i.due, i.labels).findLast((a) => a.at <= now);
-    if (!alarm) continue;
-    wanted.push({ id: `due:${i.slug}`, slug: i.slug, issue: true, session: null, title: i.title, agent: null, why: alarm.why,
-      says: alarm.says(new Date(now * 1000)), kind: "needs", waits: false, at: alarm.at, looked: 0, seed: null, source: null, who: null });
   }
   for (const item of inboxItems.all()) wanted.push({ id: inboxItems.rowOf(item), slug: item.page, issue: false, session: null, title: item.title, agent: item.agent, why: "decision",
     says: item.says, kind: "needs", waits: !item.settled, at: item.at, looked: item.settled ? now : 0, seed: null, source: null, who: null });
@@ -405,7 +390,7 @@ function workingNow(all: Map<string, Issue>) {
 
 export function issueJson(i: Issue) {
   return {
-    id: store.idOf(i), slug: i.slug, title: i.title, state: i.state, priority: i.priority, parent: i.parent, due: i.due, labels: i.labels ?? {}, folder: i.folder,
+    id: store.idOf(i), slug: i.slug, title: i.title, state: i.state, priority: i.priority, parent: i.parent, labels: i.labels ?? {}, folder: i.folder,
     link: i.link, session: sessionOf(i), waiting_on: i.waiting_on, waiting_since: i.waiting_since,
     waiting_since_short: shortDate(i.waiting_since), waited: i.state === "waiting" ? waited(i.waiting_since) : "",
     created: i.created, created_short: shortDate(i.created),

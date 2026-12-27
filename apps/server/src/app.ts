@@ -22,7 +22,6 @@ import * as land from "./land.ts";
 import * as live from "./live.ts";
 import * as models from "./models.ts";
 import * as pages from "./pages.ts";
-import * as periods from "./periods.ts";
 import * as pins from "./pins.ts";
 import * as push from "./push.ts";
 import * as runner from "./runner.ts";
@@ -151,9 +150,6 @@ async function checked(i: store.Issue, name: string, given: string): Promise<str
   else if (name === "waiting_on") {
     value = words(value) || null;
     if (i.state !== "waiting") throw new HttpError(422, "Only a waiting issue says who it waits on.");
-  } else if (name === "due") {
-    value = value ? periods.parse(value) : null;
-    if (given && (!value || periods.period(value)!.kind !== "day")) throw new HttpError(422, `“${given}” is no day: try 20/05/2027, Nov 8 or Nov 8 20:00.`);
   } else if (name === "parent") {
     value = value || null;
     if (value === i.slug || (value && store.descendants(await store.loadAll(), i.slug).includes(value)))
