@@ -1,34 +1,17 @@
 # rein
 
-**Work with AI agents without losing track of what they're doing.**
+**A small layer over Claude Code, made for one person.**
 
-rein keeps your work as issues. Each issue is one Markdown document, holding what you asked, the plan and the diagrams. It also has its own Claude Code chat, working in the issue's repo. You read the plan and follow the chat. When the work is done, you approve it from the issue.
+rein runs Claude Code through the Agent SDK and gives it the interface I want to look at all day. Claude works on my own settings, skills and rules, as it does in a terminal. rein adds no prompt of its own.
 
-![The issue list, grouped by priority, with sub-issues and labels](https://raw.githubusercontent.com/alexajuno/rein/main/docs/images/issues.png)
+![A chat in rein, where Claude has fixed a slow import and added a progress bar](docs/images/chat.png)
 
-## One document per issue
+- **One chat in the middle.** Everything else is behind <kbd>Ctrl</kbd> <kbd>K</kbd>: every chat and issue, in one list, with the latest on top.
+- **Chats keep going.** They run in a process of their own, so rein can restart in the middle of a reply.
+- **It works from my phone.** When a reply is in, the notification says what it said.
+- **`@` finds any folder or file**, in any of my repos.
+- **A chat looks after itself.** It can move to another folder, compact itself between two steps, and wake up when a pull request, ticket or thread it follows has news.
 
-What you asked goes in the Context, in your own words, and the agent writes the plan under it.
+There are no settings and there is no installer. Each thing works one way, the way I use it.
 
-![An issue's document, with its context and plan](https://raw.githubusercontent.com/alexajuno/rein/main/docs/images/issue.png)
-
-## A chat for every issue
-
-Press Start, and a Claude Code session works the issue in its folder, on your own Claude settings, skills and rules. Run several at once. Their turns keep going when rein restarts, and the Inbox shows which chats need you.
-
-## Approve, and it lands
-
-When a chat finishes, it leaves the steps that land its work, such as a merge or a deploy. Approve runs them and marks the issue done, or keeps it in progress when the chat says more steps follow.
-
-## Get started
-
-```sh
-npm install -g @alexajuno/rein
-rein install
-```
-
-Then open http://127.0.0.1:8790. rein needs Node 24 and [Claude Code](https://claude.com/claude-code), and runs on Linux, and on Windows in WSL.
-
-Or tell Claude Code, which sets up whatever is missing:
-
-> Install rein for me with the steps in https://unpkg.com/@alexajuno/rein/INSTALL.md
+Until December 2026 rein was called desk, and it was an issue tracker for agents.
