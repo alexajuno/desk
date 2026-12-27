@@ -9,7 +9,6 @@ import { Link } from "react-router";
 import { Button, Checkbox, PropButton, PropText, RingButton } from "luic";
 import { post, said } from "../api/http";
 import { Go } from "../app/nav";
-import { Threads } from "./Threads";
 import { Activity } from "./Activity";
 import { sent, whole } from "../sessions/time";
 import { statusOf } from "../agents/listing";
@@ -64,7 +63,6 @@ export interface IssuePageData {
   result_html: string;
   card: [string, string] | null; // that Result drawn, its card and its write-up, when it has a "### Details"
   reviewing: boolean; // its session said how the work lands: Approve shows
-  session_kind: string | null;
   live: string;
   step: { text: string; button: StepButton | null };
   landed: string | null; // in done, where its session said the work landed
@@ -174,7 +172,6 @@ export const IssueView = observer(function IssueView({ data, parents = true, inC
               <div className="sec-body"><Tree items={data.kids} sub /></div>
             </section>
           )}
-          <Threads key={`links ${p.slug}`} slug={p.slug} />
           <hr {...stylex.props(s.rule)} />
           <Activity key={`activity ${p.slug}`} slug={p.slug} events={data.events} />
         </div>
@@ -374,12 +371,7 @@ export function IssueId({ id }: { id: string }) {
   return <span {...stylex.props(s.issueId)}>{id}</span>;
 }
 
-// Where its session stands, after its id.
-const liveWord = (data: IssuePageData, p: IssueRow) => data.session_kind === "interactive" ? "open in a terminal"
-  : data.live === "working" ? "working" : ["done", "dropped", "waiting"].includes(p.state) ? "idle" : "your turn";
-
 function Properties({ data, p }: { data: IssuePageData; p: IssueRow }) {
-  const live = data.live;
   return (
     <aside {...stylex.props(s.props)}>
       <div {...stylex.props(s.label)}>Properties</div>
@@ -419,13 +411,6 @@ function Properties({ data, p }: { data: IssuePageData; p: IssueRow }) {
       {/* Where its session said the work landed, unless that is the pull request the Link above already is. */}
       {data.landed && !(p.link && data.landed.includes(p.link)) && (
         <><div {...stylex.props(s.label, s.labelNext)}>Landed</div><PropText wrap>{data.landed.replace(/`/g, "")}</PropText></>
-      )}
-      {p.session && (
-        <>
-          {/* Opening it in kitty instead is in the … menu. */}
-          <div {...stylex.props(s.label, s.labelNext)}>Session</div>
-          <PropText><code>{p.session.slice(0, 8)}</code> <span {...stylex.props(s.live, live === "working" && s.working, live === "idle" && s.idle)}>{liveWord(data, p)}</span></PropText>
-        </>
       )}
     </aside>
   );
@@ -603,15 +588,5 @@ const s = stylex.create({
     textDecorationLine: "none",
     color: { default: color["--text-1"], ":hover": color["--link"] },
   },
-  live: { fontSize: type["--font-size-xs"], color: color["--text-3"] },
-  working: {
-    display: "flex",
-    alignItems: "center",
-    gap: space["--space-8"],
-    margin: 0,
-    fontSize: type["--font-size-sm"],
-    color: color["--text-running"],
-  },
-  idle: { color: color["--text-done"] },
   issueId: { marginRight: space["--space-6"] },
 });

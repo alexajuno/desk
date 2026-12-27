@@ -5,9 +5,8 @@ import { GLYPH, StateIcon, fieldIcon } from "../ui/icons";
 import { issues } from "../store/issues";
 import { openMenu, type MenuItem, type MenuOptions } from "../ui/menu";
 import { ui } from "../store/ui";
-import { addLink, copyId, copyUrl, remove, setField } from "./actions";
+import { copyId, copyUrl, remove, setField } from "./actions";
 import { openSession } from "../sessions/Dock";
-import { refOf, threadIcon, threadsUrl, type LinkedThread } from "./linked";
 
 type Where = Pick<MenuOptions, "anchor" | "x" | "y" | "onClose" | "center" | "icon">;
 
@@ -27,32 +26,6 @@ export function waitingMenu(current: string, where: Where, set: (who: string) =>
     ...where, filter: "input", className: "folders", query: current, placeholder: "Waiting on whom, for what…",
     items: () => [], empty: "Enter saves it, such as QA on #570",
     onEnter: (typed) => set(typed.trim()),
-  });
-}
-
-export function linkMenu(current: string, where: Where, set: (link: string) => unknown) {
-  openMenu({
-    ...where, filter: "input", className: "folders", query: current, placeholder: "Paste a Jira or GitHub link…",
-    items: () => [], empty: "Enter adds a Jira ticket or pull request",
-    onEnter: (typed) => set(typed.trim()),
-  });
-}
-
-export function addLinkMenu(slug: string, where: Where, current = "") {
-  linkMenu(current, where, async (link) => {
-    if (link && !(await addLink(slug, link))) addLinkMenu(slug, where, link);
-  });
-}
-
-export function threadMenu(slug: string, placeholder: string, where: Where, which: (t: LinkedThread) => unknown, choose: (t: LinkedThread) => unknown) {
-  const threads: Promise<LinkedThread[]> = fetch(threadsUrl(slug)).then((res) => res.json()).then((page: { threads: LinkedThread[] }) => page.threads.filter(which));
-  openMenu({
-    ...where, filter: "input", className: "wide", placeholder, empty: "No thread matches",
-    items: async (q) => {
-      const words = fold(q).split(/\s+/).filter(Boolean);
-      return (await threads).filter((t) => words.every((w) => fold(`${t.title ?? ""} ${t.name}`).includes(w)))
-        .map((t) => ({ icon: threadIcon(t), label: t.title || t.name, hint: t.title ? refOf(t) : undefined, run: () => choose(t) }));
-    },
   });
 }
 
@@ -92,7 +65,6 @@ export function actionsMenu(issue: ActionTarget, where: Where, here: string | nu
       if (to !== (issue.parent || "")) setField(issue.slug, "parent", to);
     }) },
     { group: 0, icon: GLYPH.plus, label: "Add sub-issue", run: () => ui.openCreator({ parent: issue.slug, parentTitle: issue.title }) },
-    { group: 0, icon: GLYPH.link, label: "Add thread…", more: true, run: () => addLinkMenu(issue.slug, where) },
     // An issue's session: its chat, in the middle.
     ...(session ? [
       { group: 1, icon: GLYPH.chat, label: "Open chat", hint: "I", key: "i", run: () => openSession(session, issue.slug) },

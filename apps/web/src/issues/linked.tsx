@@ -15,8 +15,6 @@ export interface LinkedThread {
   typeIcon?: string;
 }
 
-export const threadsUrl = (slug: string) => `/api/page/issue-threads?slug=${encodeURIComponent(slug)}`;
-
 export const refOf = (t: LinkedThread) => (t.source === "github" ? t.name.replace(/^.*\//, "").replace("#", " #") : t.name);
 
 export const threadIcon = (t: LinkedThread) =>

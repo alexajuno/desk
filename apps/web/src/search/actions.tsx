@@ -7,8 +7,8 @@ import { rowOf } from "../agents/listing";
 import { type Action, appAt, everywhere } from "../app/define";
 import { go } from "../app/nav";
 import { fold } from "../lib/desk";
-import { copyId, copyUrl, remove, removeLink, setField } from "../issues/actions";
-import { addLinkMenu, fieldMenu, parentPicker, threadMenu } from "../issues/menus";
+import { copyId, copyUrl, remove, setField } from "../issues/actions";
+import { fieldMenu, parentPicker } from "../issues/menus";
 import { labelMenu } from "../issues/labels";
 import { chatActions } from "../sessions/chatActions";
 import { openContext } from "../sessions/ContextCard";
@@ -43,17 +43,6 @@ export function subjectNow(): Subject | null {
 // A menu an action opens takes the box's place, as Linear's swaps its list (ui/menu.tsx, openMenu).
 const inBox = (icon: ReactNode) => ({ center: true, icon });
 
-function threadActions(slug: string): Action[] {
-  const all = issues.linked(slug);
-  return [
-    { id: "addlink", icon: GLYPH.link, label: "Add thread…", also: "link jira github pull request ticket", run: () => addLinkMenu(slug, inBox(GLYPH.link)) },
-    ...(all.length ? [{ id: "open-thread", icon: GLYPH.messages, label: "Open thread…", also: "link jira github pull request ticket",
-      run: () => threadMenu(slug, "Open thread…", inBox(GLYPH.messages), (t) => t.url, (t) => window.open(t.url, "_blank", "noopener")) }] : []),
-    ...(all.length ? [{ id: "remove-thread", icon: GLYPH.close, label: "Remove thread…", also: "delete unlink detach",
-      run: () => threadMenu(slug, "Remove thread…", inBox(GLYPH.close), () => true, (t) => removeLink(slug, t.id, t.url || t.id)) }] : []),
-  ];
-}
-
 function contextActions(session: string): Action[] {
   const s = opened(session), context = s?.meta?.usage?.context;
   if (!s || !context) return [];
@@ -75,7 +64,6 @@ function issueActions(slug: string): Action[] {
     { id: "labels", icon: GLYPH.label, label: "Change labels…", also: "tags", run: () => labelMenu([slug], inBox(GLYPH.label)) },
     { id: "parent", icon: GLYPH.parent, label: "Set parent…", run: () => parentPicker(i.parent, slug, inBox(GLYPH.parent), (to) => { if (to !== (i.parent || "")) setField(slug, "parent", to); }) },
     { id: "sub", icon: GLYPH.plus, label: "Add sub-issue", also: "create child", run: () => ui.openCreator({ parent: slug, parentTitle: i.title }) },
-    ...threadActions(slug),
     ...(session ? [{ id: "chat", icon: GLYPH.chat, label: "Open chat", also: "session", hint: "I", run: () => openSession(session, slug) }, ...contextActions(session)] : []),
     { id: "link", icon: GLYPH.link, label: "Copy issue URL", also: "link share", run: () => copyUrl(slug) },
     { id: "id", icon: GLYPH.id, label: "Copy issue ID", run: () => copyId(slug) },
@@ -91,7 +79,6 @@ function chatSubjectActions(session: string): Action[] {
   return [
     { id: "pin", icon: GLYPH.pin, label: pinned ? "Unpin chat" : "Pin chat", hint: "⇧ P", run: pin },
     { id: "rename", icon: GLYPH.pencil, label: c.issue ? "Rename issue…" : "Rename chat…", hint: "R", run: () => rename(inBox(GLYPH.pencil)) },
-    ...(c.issue ? threadActions(c.issue.slug) : []),
     ...contextActions(session),
     ...(drop ? [{ id: "delete", icon: GLYPH.trash, label: "Delete chat", also: "remove trash", hint: "Del", run: drop }] : []),
   ];

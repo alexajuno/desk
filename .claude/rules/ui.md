@@ -95,6 +95,8 @@ What the user saw or was offered and did not want, which the code cannot show. D
 - No Changes view that opens on one commit or step: "it breaks the whole picture view" (15 Dec). Its files are a tree, never a flat list.
 - No box, mark or one-line summary for a thought: it reads as a reply does. "box looks kinda ugly" (5 Dec).
 - No dialog, floating window or boxed form for sudo: a block of terminal over the composer (21 and 22 Dec).
+- No line of an issue's facts under a chat's title, and no folder in the composer of a chat that has started: "this is not what i want", "i don't like the current dir in the composer", "just get back the properties page" (27 Dec, DESK-1767).
+- No list of threads on an issue's page, in its menus or in the New issue panel, and no session id in its Properties: "we just need to remove the threads", "i don't think i need session id" (27 Dec, DESK-1767). What a chat follows is the bell on its composer's strip.
 - No large blue Open chat or Start on an issue, "a bit more lowkey" (22 Dec), and no "7 / 187" walker (28 Oct).
 - No MCP servers on Extensions, neither Claude Code's own nor a registry's: "not relisting the mcp here" (25 Dec).
 - No text value in a box beside its label, which cut Slack's commands off: it goes under the label, full width, and grows to show all of it (`TextField`, `wide`). Only what is always short sits at the right: a number, a size, a menu, a switch (25 Dec).

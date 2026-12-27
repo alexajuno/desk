@@ -231,11 +231,6 @@ export class IssueStore {
     return this.chatOfIssue.get(slug)?.session ?? null;
   }
 
-  linked(slug: string): string[] {
-    const mine = [...this.chats.values()].filter((c) => c.issue === slug && !c.lead && !c.deleted && (c.kind === "panel" || c.kind === "window"));
-    return [...mine.flatMap((c) => c.threads ?? []), ...(this.bySlug.get(slug)?.links ?? [])];
-  }
-
   // The issue whose chat the session is, or null.
   issueOf(session: string): string | null {
     for (const [slug, chat] of this.chatOfIssue) if (chat.session === session) return slug;
