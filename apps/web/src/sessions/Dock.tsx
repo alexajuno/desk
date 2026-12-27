@@ -11,7 +11,7 @@ import { cloneElement, createContext, Fragment, isValidElement, useCallback, use
 import { createPortal, flushSync } from "react-dom";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import {
-  AskOption, AskOther, Button, ChatPill, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, FileButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, QuietButton, RoundButton, RunRow, Shimmer, StepBusy, StepLine, StepName, StepState, StepWhat, Thumb, ViewDot, createStore, useStore,
+  AskOption, AskOther, Button, ChatPill, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, FileButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, Kbd, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, QuietButton, RoundButton, RunRow, Shimmer, StepBusy, StepLine, StepName, StepState, StepWhat, Thumb, ViewDot, createStore, useStore,
 } from "luic";
 import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
@@ -37,6 +37,8 @@ import { ChatRail, FROM, listed, marksOf, NavPill, reveal, yoursIn } from "./Cha
 import { ComposerInput, type ComposerBox } from "./ComposerInput";
 import { halt, rising } from "./glide";
 import { inMessage } from "./inMessage";
+import { issuePicks, mentions, type MentionPick } from "./mentions";
+import { RefIcon, refsIn } from "./refs";
 import { useEvenPace, useFadeIn } from "./pace";
 import { clock, sent, whole, weekday } from "./time";
 import { Half, hasCode, tabsOf, useCoded } from "./Half";
@@ -1454,7 +1456,7 @@ const Questions = observer(function Questions({ s, ask }: { s: LiveSession; ask:
 
 // --- the composer ----------------------------------------------------------------------------------------------------
 
-interface Pick { label: string; hint?: string; insert: string; found?: string; group?: string; issue?: { id: string; state: State } }
+type Pick = { label: string; hint?: string; insert: string; group?: string; ref?: undefined; into?: undefined; issue?: undefined } | MentionPick;
 
 const valuesIn = (hint = "") => /^[[<]?\s*([\w.-]+(?:\s*\|\s*[\w.-]+)+)/.exec(hint)?.[1].split("|").map((v) => v.trim()) ?? [];
 
@@ -1463,57 +1465,6 @@ async function valuePicks(command: string, hint?: string): Promise<Pick[]> {
   if (command === "effort") return EFFORTS.map(([value, label]) => ({ label: value, hint: label, insert: `${value} ` }));
   return valuesIn(hint).map((v) => ({ label: v, insert: `${v} ` }));
 }
-
-// The user's agents (GET /api/agents), asked once a page: @ at the start of a new desk chat offers them.
-let agentList: Promise<Pick[]> | null = null;
-const agentPicks = () => (agentList ??= fetch("/api/agents").then((r) => r.json())
-  .then((list: { name: string; description: string }[]) => list.map((a) => ({ label: `@${a.name}`, hint: a.description, insert: `@${a.name} ` })))
-  .catch(() => (agentList = null, [])));
-
-const PATH_WORD = /^(~|\.\.?)?\//;
-
-function issuePicks(typed: string): Pick[] {
-  const phrase = fold(typed).trim(), words = phrase.split(/\s+/).filter(Boolean);
-  if (!words.length || typed.includes("/")) return [];
-  const num = new RegExp(`^(?:${KEY.toLowerCase()}-?)?(\\d+)$`).exec(phrase)?.[1];
-  const found: { pick: Pick; rank: number; created: string }[] = [];
-  for (const i of issues.bySlug.values()) {
-    if (!i.num) continue;
-    const id = `${KEY}-${i.num}`, title = fold(i.title), n = String(i.num);
-    const rank = n === num ? 0 : num && n.startsWith(num) ? 1 : title.includes(phrase) ? 2 : 3;
-    if (rank === 3 && !words.every((w) => `${fold(id)} ${title}`.includes(w))) continue;
-    found.push({
-      pick: { label: i.title, insert: `${id} `, group: "Issues", issue: { id, state: i.state } },
-      rank: rank + (CLOSED.includes(i.state) ? 4 : 0), created: i.created,
-    });
-  }
-  return found.sort((a, b) => a.rank - b.rank || b.created.localeCompare(a.created)).slice(0, 6).map((f) => f.pick);
-}
-
-async function filePicks(session: string, word: string, quoted?: boolean): Promise<{ list: Pick[]; at: number }> {
-  const ask = async (route: string): Promise<string[]> => (await fetch(`/api/live/${session}/${route}?q=${encodeURIComponent(word)}`)).json();
-  const paths = PATH_WORD.test(word) ? await ask("entries") : [];
-  if (paths.length) return {
-    at: 0,
-    list: paths.map((p) => {
-      const open = p.includes(" ") ? '"' : "";
-      return { label: p, insert: p.endsWith("/") ? `@${open}${p}` : `@${open}${p}${open} ` };
-    }),
-  };
-  return {
-    at: -1,
-    list: (await ask("files")).map((p) => {
-      const mark = quoted || p.includes(" ") ? '"' : "";
-      return { label: p, found: p, insert: `@${mark}${p}${mark} ` };
-    }),
-  };
-}
-
-const commonStart = (words: string[]) => words.reduce((all, word) => {
-  let n = 0;
-  while (n < all.length && all[n] === word[n]) n++;
-  return all.slice(0, n);
-});
 
 // A word being typed that the composer completes: a / at the start, or after a space once a letter follows it, as
 // Claude Code's terminal does; or an @ after a space.
@@ -1529,7 +1480,7 @@ function tokenAt(text: string, caret: number): { kind: "/" | "@" | "value" | "is
   const at = /(^|\s)@(?!")([^\s]*)$/.exec(before);
   if (at && ends) return { kind: "@", start: before.length - at[2].length - 1, word: at[2] };
   const words = /(^|\s)@([^\s@"][^@\n]*)$/.exec(before);
-  if (words && ends) return { kind: "issue", start: before.length - words[2].length - 1, word: words[2] };
+  if (words && ends && !refsIn(`@${words[2]}`).some((r) => !r.at)) return { kind: "issue", start: before.length - words[2].length - 1, word: words[2] };
   return null;
 }
 
@@ -1774,7 +1725,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
     setToken(t);
     const n = ++asked.current;
     if (!t) return setPicks([]);
-    let list: Pick[], first: number | undefined;
+    let list: Pick[];
     if (t.kind === "value") {
       await commandList();
       const w = t.word.toLowerCase(), all = hints.current.has(t.command!) ? await valuePicks(t.command!, hints.current.get(t.command!)) : [];
@@ -1785,24 +1736,16 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
       list = (await commandList()).filter((c) => c.label.slice(1).toLowerCase().includes(w))
         .sort((a, b) => Number(!a.label.slice(1).toLowerCase().startsWith(w)) - Number(!b.label.slice(1).toLowerCase().startsWith(w))).slice(0, 12);
     } else if (t.kind === "issue") {
-      list = issuePicks(t.word);
-      first = 0;
+      list = issuePicks(t.word).map((f) => f.pick);
     } else {
-      // A new desk chat's first @ names one of the user's agents, whom the chat is then with. A
-      // chat still connecting, as right after New session, offers them too: desk switches only a new desk chat.
+      // A chat still connecting, as right after New session, is a new one too: desk switches only a new desk chat.
       const opening = (!s.meta || (s.meta.chat && !s.meta.agent)) && t.start === 0 && !s.items.length && !s.pending.length;
-      const agents = opening ? (await agentPicks()).filter((a) => a.label.slice(1).toLowerCase().includes(t.word.toLowerCase())) : [];
-      if (agents.length) list = agents;
-      else {
-        const found = t.quoted || PATH_WORD.test(t.word) ? [] : issuePicks(t.word), files = await filePicks(s.id, t.word, t.quoted);
-        list = [...found, ...files.list.map((p) => (found.length ? { ...p, group: "Files" } : p))];
-        first = found.length ? 0 : files.at;
-      }
+      list = await mentions(t.word, { session: s.id, cwd: s.meta?.cwd, opening });
     }
     if (n !== asked.current) return; // a later keystroke asked again
     setPicks(list);
     // A / mid-message runs only if Claude takes it up, so, as in Claude Code, no row is picked: Enter still sends.
-    setAt(first ?? (t.kind === "/" && t.start > 0 ? -1 : 0));
+    setAt(t.kind === "/" && t.start > 0 ? -1 : 0);
   }
 
   function close() {
@@ -1810,24 +1753,17 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
     setPicks([]);
   }
 
-  function extend() {
-    if (!token || picks[0]?.found === undefined) return false;
-    const common = commonStart(picks.map((p) => p.found!));
-    const spaced = common.includes(" ");
-    if (common.length <= token.word.length || (spaced && picks.length === 1)) return false;
-    choose({ label: common, insert: `@${token.quoted || spaced ? '"' : ""}${common}` });
+  function goIn() {
+    const into = picks[at]?.into;
+    if (!into || !token) return false;
+    box.current!.put(token.start, box.current!.caret(), into);
     return true;
   }
 
   function choose(p: Pick) {
     if (!token) return;
-    const caret = box.current!.caret();
-    const next = text.slice(0, token.start) + p.insert + text.slice(caret);
-    setText(next);
-    setPicks([]);
-    setToken(null);
-    requestAnimationFrame(() => box.current?.setCaret(token.start + p.insert.length));
-    void complete(tokenAt(next, token.start + p.insert.length));
+    close();
+    box.current!.put(token.start, box.current!.caret(), p.insert, Boolean(p.ref));
   }
 
   async function setRuns(typed: string): Promise<string | null> {
@@ -1969,12 +1905,19 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
           {picks.map((p, n) => (
             <Fragment key={p.insert}>
               {p.group && p.group !== picks[n - 1]?.group && <PickHead>{p.group}</PickHead>}
-              <PickRow hook={p.issue ? "pick-issue" : undefined} issue={Boolean(p.issue)} on={n === at} onMouseDown={(e) => { e.preventDefault(); choose(p); }} onMouseEnter={() => setAt(n)}>
+              <PickRow hook={p.issue ? "pick-issue" : undefined} issue={Boolean(p.ref)} on={n === at} onMouseDown={(e) => { e.preventDefault(); choose(p); }} onMouseEnter={() => setAt(n)}>
                 {p.issue ? (
                   <>
                     <StateIcon state={p.issue.state} xstyle={fr.pickState} />
                     <PickId>{p.issue.id}</PickId>
                     <PickTitle>{p.label}</PickTitle>
+                  </>
+                ) : p.ref && p.ref !== "issue" ? (
+                  <>
+                    <RefIcon kind={p.ref} />
+                    <PickTitle>{p.label}</PickTitle>
+                    {p.hint && <PickHint>{p.hint}</PickHint>}
+                    {p.into && n === at && <span {...stylex.props(fr.goIn)}><PickHint>Go in</PickHint><Kbd>Tab</Kbd></span>}
                   </>
                 ) : (
                   <>
@@ -1997,7 +1940,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
       )}
       <ComposerText onPointerDownCapture={touched} onKeyDownCapture={touched} onPasteCapture={touched}>
         <ComposerInput box={box} value={text} known={known} heard={heard} onFiles={(files) => void attach(files)}
-          placeholder={s.meta?.teammate ? `Message ${s.meta.teammate}` : s.working ? "Queue a message for when it's ready…" : begins ? (s.meta?.agent ? `Message ${s.meta.agent}` : "Ask anything, or @ an agent") : "Reply…"}
+          placeholder={s.meta?.teammate ? `Message ${s.meta.teammate}` : s.working ? "Queue a message for when it's ready…" : begins ? (s.meta?.agent ? `Message ${s.meta.agent}` : "Ask anything, or @ a folder, file, issue or agent") : "Reply…"}
           onChange={(next, caret) => { setText(next); void complete(tokenAt(next, caret)); }}
           onKey={(e) => {
             const el = box.current!;
@@ -2013,7 +1956,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
               e.preventDefault();
               setAt(e.key === "ArrowDown" ? (at + 1) % picks.length : (at <= 0 ? picks.length : at) - 1);
               requestAnimationFrame(() => root.current?.querySelector("[role=option][aria-selected=true]")?.scrollIntoView({ block: "nearest" }));
-            } else if (picks.length && e.key === "Tab" && extend()) {
+            } else if (picks.length && e.key === "Tab" && goIn()) {
               e.preventDefault();
             } else if (picks.length && (e.key === "Tab" || (e.key === "Enter" && at >= 0 && !whole))) {
               e.preventDefault();
@@ -2661,6 +2604,7 @@ const fr = stylex.create({
     color: color["--text-1"],
   },
   pickState: { flex: "none" },
+  goIn: { display: "flex", flex: "none", alignItems: "center", gap: space["--space-6"], marginLeft: "auto" },
   landStep: { marginLeft: "auto" },
   headStep: { flex: "none" },
   folder: {

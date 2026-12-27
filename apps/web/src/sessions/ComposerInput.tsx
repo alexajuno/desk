@@ -7,21 +7,18 @@ import { Extension, Node, textblockTypeInputRule } from "@tiptap/core";
 import { CodeBlock } from "@tiptap/extension-code-block";
 import { Placeholder } from "@tiptap/extensions";
 import { Slice, type Fragment, type Node as PMNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey, Selection } from "@tiptap/pm/state";
+import { Plugin, PluginKey, Selection, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, type Editor, type ReactNodeViewProps } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { observer } from "mobx-react-lite";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Code, pasteInCode } from "../editor/code";
-import { MENTION } from "../lib/desk";
 import { fence, fenced } from "../lib/fences";
-import { issues } from "../store/issues";
 import { codeBoxClass } from "../ui/CodeBlock";
-import { StateIcon } from "../ui/icons";
-import { cls, sx } from "../ui/sx";
-import { color, radius, type } from "../ui/tokens.stylex";
+import { cls } from "../ui/sx";
+import { color, type } from "../ui/tokens.stylex";
+import { RefChip, refsIn } from "./refs";
 
 const kit = StarterKit.configure({
   blockquote: false, bold: false, bulletList: false, code: false, codeBlock: false, dropcursor: false, gapcursor: false, hardBreak: false,
@@ -40,41 +37,31 @@ const CODE = /`([^`\n]+)`/g;
 const isFence = (n: PMNode) => Boolean(n.type.spec.code);
 const fenceWidth = (n: PMNode) => 4 + String(n.attrs.language ?? "").length;
 const isCode = (n: PMNode) => n.marks.some((m) => m.type.name === "code");
-const isIssue = (n: PMNode) => n.type.name === "issueRef";
-const widthOf = (n: PMNode) => (isIssue(n) ? String(n.attrs.id).length : isCode(n) ? (n.text?.length ?? 0) + 2 : n.text?.length ?? 0);
+const isRef = (n: PMNode) => n.type.name === "ref";
+const widthOf = (n: PMNode) => (isRef(n) ? String(n.attrs.text).length : isCode(n) ? (n.text?.length ?? 0) + 2 : n.text?.length ?? 0);
 
-const IssueChip = observer(function IssueChip({ node }: ReactNodeViewProps) {
-  const id = String(node.attrs.id), issue = issues.bySlug.get(issues.slugOfId(id) ?? "");
-  return (
-    <NodeViewWrapper as="span" {...sx("issue-chip", ci.chip)} title={issue?.title}>
-      {issue && <StateIcon state={issue.state} xstyle={ci.state} />}
-      <span {...stylex.props(ci.chipId)}>{id}</span>
-      {issue && <span {...stylex.props(ci.chipTitle)}>{issue.title}</span>}
-    </NodeViewWrapper>
-  );
-});
+const Chip = ({ node }: ReactNodeViewProps) => <NodeViewWrapper as="span"><RefChip text={String(node.attrs.text)} /></NodeViewWrapper>;
 
-const IssueRef = Node.create({
-  name: "issueRef",
+const RefNode = Node.create({
+  name: "ref",
   group: "inline",
   inline: true,
   atom: true,
   selectable: false,
-  addAttributes: () => ({ id: { default: "" } }),
-  parseHTML: () => [{ tag: "span[data-issue]", getAttrs: (el) => ({ id: (el as HTMLElement).dataset.issue }) }],
-  renderHTML: ({ node }) => ["span", { "data-issue": node.attrs.id }, String(node.attrs.id)],
-  renderText: ({ node }) => String(node.attrs.id),
-  addNodeView: () => ReactNodeViewRenderer(IssueChip, { as: "span" }),
+  addAttributes: () => ({ text: { default: "" } }),
+  parseHTML: () => [{ tag: "span[data-ref]", getAttrs: (el) => ({ text: (el as HTMLElement).dataset.ref }) }],
+  renderHTML: ({ node }) => ["span", { "data-ref": node.attrs.text }, String(node.attrs.text)],
+  renderText: ({ node }) => String(node.attrs.text),
+  addNodeView: () => ReactNodeViewRenderer(Chip, { as: "span" }),
 });
 
 function plain(text: string): object[] {
   const content: object[] = [];
   let from = 0;
-  for (const m of text.matchAll(MENTION)) {
-    if (!issues.slugOfId(m[0])) continue;
-    if (m.index > from) content.push({ type: "text", text: text.slice(from, m.index) });
-    content.push({ type: "issueRef", attrs: { id: m[0] } });
-    from = m.index + m[0].length;
+  for (const { at, ref } of refsIn(text)) {
+    if (at > from) content.push({ type: "text", text: text.slice(from, at) });
+    content.push({ type: "ref", attrs: { text: ref.text } });
+    from = at + ref.text.length;
   }
   if (from < text.length) content.push({ type: "text", text: text.slice(from) });
   return content;
@@ -103,7 +90,7 @@ export function toDoc(text: string) {
 
 function lineOf(inline: PMNode | Fragment) {
   let line = "";
-  inline.forEach((c) => (line += isIssue(c) ? String(c.attrs.id) : isCode(c) ? `\`${c.text}\`` : c.text ?? ""));
+  inline.forEach((c) => (line += isRef(c) ? String(c.attrs.text) : isCode(c) ? `\`${c.text}\`` : c.text ?? ""));
   return line;
 }
 
@@ -133,7 +120,7 @@ function offsetOf(doc: PMNode, pos: number): number {
       const c = para.child(k), n = c.nodeSize;
       if (isCode(c)) {
         if (pos < p + n) return off + 1 + (pos - p);
-      } else if (!isIssue(c) && pos <= p + n) return off + (pos - p);
+      } else if (!isRef(c) && pos <= p + n) return off + (pos - p);
       off += widthOf(c);
       p += n;
       if (pos <= p) return off;
@@ -160,7 +147,7 @@ function posOf(doc: PMNode, at: number): number {
     if (at <= off) return p;
     for (let k = 0; k < para.childCount; k++) {
       const c = para.child(k), n = c.nodeSize, wide = widthOf(c);
-      if (at <= off + wide) return p + (isIssue(c) ? 1 : isCode(c) ? Math.min(Math.max(at - off - 1, 0), n) : at - off);
+      if (at <= off + wide) return p + (isRef(c) ? 1 : isCode(c) ? Math.min(Math.max(at - off - 1, 0), n) : at - off);
       off += wide;
       p += n;
     }
@@ -256,6 +243,7 @@ export interface ComposerBox {
   el: () => HTMLElement | null;
   caret: () => number;
   setCaret: (at: number) => void;
+  put: (from: number, to: number, text: string, ref?: boolean) => void;
   focus: () => void;
   blur: () => void;
   onFirstLine: () => boolean;
@@ -290,7 +278,7 @@ export function ComposerInput({ value, onChange, known, heard, placeholder, onKe
   composed.current = appendAfter;
 
   const editor = useEditor({
-    extensions: [kit, Code, Fence, IssueRef, Placeholder.configure({ placeholder: () => (now.current.heard ? "" : now.current.placeholder) }), Lines.configure({ known: () => now.current.known, heard: () => now.current.heard })],
+    extensions: [kit, Code, Fence, RefNode, Placeholder.configure({ placeholder: () => (now.current.heard ? "" : now.current.placeholder) }), Lines.configure({ known: () => now.current.known, heard: () => now.current.heard })],
     content: toDoc(value),
     shouldRerenderOnTransaction: false,
     editorProps: {
@@ -352,6 +340,17 @@ export function ComposerInput({ value, onChange, known, heard, placeholder, onKe
     el: () => (editor && !editor.isDestroyed ? editor.view.dom : null),
     caret: () => (editor ? offsetOf(editor.state.doc, editor.state.selection.head) : 0),
     setCaret: (at) => void editor?.chain().focus().setTextSelection(posOf(editor.state.doc, at)).run(),
+    put: (from, to, text, ref) => {
+      if (!editor) return;
+      const { state, view } = editor, start = posOf(state.doc, from), end = posOf(state.doc, to);
+      const spaced = /^\s/.test(state.doc.resolve(end).nodeAfter?.text ?? "");
+      const tr = state.tr.replaceWith(start, end, ref
+        ? [state.schema.nodes.ref.create({ text }), ...(spaced ? [] : [state.schema.text(" ")])]
+        : state.schema.text(text));
+      if (ref && spaced) tr.setSelection(TextSelection.create(tr.doc, tr.selection.head + 1));
+      view.dispatch(tr.scrollIntoView());
+      view.focus();
+    },
     focus: () => void editor?.commands.focus(),
     blur: () => {
       editor?.view.dom.blur();
@@ -383,7 +382,6 @@ const styles = stylex.create({
 });
 
 const ci = stylex.create({
-  state: { marginRight: 4, verticalAlign: -2 },
   input: {
     minHeight: "var(--composer-room, 21px)",
     maxHeight: 240,
@@ -405,18 +403,4 @@ const ci = stylex.create({
   },
   skill: { color: color["--skill-text"] },
   slash: { opacity: 0.5 },
-  chip: {
-    paddingTop: 1.5,
-    paddingRight: 4.5,
-    paddingBottom: 1.5,
-    paddingLeft: 3,
-    borderWidth: 0.5,
-    borderStyle: "solid",
-    borderColor: color["--border-3"],
-    borderRadius: radius["--radius-mark"],
-    backgroundColor: color["--bg-hover"],
-    cursor: "default",
-  },
-  chipId: { color: color["--text-3"] },
-  chipTitle: { marginLeft: 4 },
 });
