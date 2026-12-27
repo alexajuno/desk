@@ -16,16 +16,3 @@ test("a machine without systemd gives a chat desk's own environment", async () =
     process.env.PATH = path;
   }
 });
-
-test("a machine without systemd has no journal to follow, and desk goes on", { timeout: 5000 }, async () => {
-  const db = await import("../src/db.ts"), journal = await import("../src/journal.ts");
-  await db.open();
-  const path = process.env.PATH;
-  process.env.PATH = r.root;
-  try {
-    await journal.start();
-  } finally {
-    process.env.PATH = path;
-    await db.close();
-  }
-});

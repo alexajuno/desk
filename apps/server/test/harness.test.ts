@@ -20,19 +20,14 @@ test("a desk that never gave Claude its skills links none", async () => {
   assert.equal(existsSync(at("move")), false);
 });
 
-test("switching Move and Root commands off takes their skills from Claude, and on gives them back", async () => {
-  for (const name of ["desk", "move", "sudo"]) symlinkSync(shipped(name), at(name));
+test("switching Move off takes its skill from Claude, and on gives it back", async () => {
+  for (const name of ["desk", "move"]) symlinkSync(shipped(name), at(name));
   await settings.set({ harness_move: false });
   assert.equal(existsSync(at("move")), false);
-  assert.equal(existsSync(at("sudo")), true);
   assert.throws(() => harness.mustBeOn("harness_move"), /switched off/);
-  await settings.set({ harness_move: true, harness_sudo: false });
+  await settings.set({ harness_move: true });
+  harness.mustBeOn("harness_move");
   assert.equal(realpathSync(at("move")), realpathSync(shipped("move")));
-  assert.equal(existsSync(at("sudo")), false);
-  assert.throws(() => harness.mustBeOn("harness_sudo"), /switched off/);
-  await settings.set({ harness_sudo: true });
-  harness.mustBeOn("harness_sudo");
-  assert.equal(realpathSync(at("sudo")), realpathSync(shipped("sudo")));
 });
 
 test("a skill of the user's own under the same name stays", async () => {

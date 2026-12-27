@@ -34,7 +34,6 @@ import * as searchlog from "./searchlog.ts";
 import * as sessions from "./sessions.ts";
 import * as settings from "./settings.ts";
 import * as sync from "./sync.ts";
-import * as sudo from "./sudo.ts";
 import * as teammates from "./teammates.ts";
 import * as threads from "./threads.ts";
 import { tailnetName } from "./tailnet.ts";
@@ -755,25 +754,6 @@ export async function create(): Promise<FastifyInstance> {
       if (error instanceof runner.RunError) throw new HttpError(502, error.message);
       throw error;
     }
-  });
-  const answering = async (act: () => void) => {
-    try {
-      act();
-    } catch (error) {
-      if (error instanceof sudo.SudoError) throw new HttpError(error.status, error.message);
-      throw error;
-    }
-    return { ok: true };
-  };
-  app.post("/api/live/:id/sudo/:ask", async (req: FastifyRequest<{ Params: { id: string; ask: string } }>) => {
-    if (!fromThisLaptop(req)) throw new HttpError(403, "Only desk's page on this laptop takes the password.");
-    const { password } = (req.body ?? {}) as { password?: unknown };
-    if (typeof password !== "string") throw new HttpError(422, "Type the password.");
-    return answering(() => sudo.enter(req.params.id, req.params.ask, password));
-  });
-  app.delete("/api/live/:id/sudo/:ask", async (req: FastifyRequest<{ Params: { id: string; ask: string } }>) => {
-    if (!fromPage(req)) throw new HttpError(403, "Only desk's page refuses a command.");
-    return answering(() => sudo.refuse(req.params.id, req.params.ask));
   });
   app.get("/api/sessions/:id/window", async (req: Req) => {
     if (!namesThisMachine(req)) throw new HttpError(403, "Only this machine reads its windows.");

@@ -181,16 +181,6 @@ create table if not exists test_desks (
 );
 drop table if exists checks; -- desk's own line of checks, which left on 11 Nov
 drop table if exists pool_checks; -- the checks desk asked of a runner outside it, which left on 27 Dec
-create table if not exists root_runs (
-  id text primary key,
-  session text not null,
-  at double precision not null,
-  "user" text not null,
-  command text not null,
-  folder text,
-  exit integer
-);
-create index if not exists root_runs_session on root_runs (session, at);
 create table if not exists follows ( -- the links chats follow (follows.ts), each held by one chat
   link text primary key,
   kind text not null,

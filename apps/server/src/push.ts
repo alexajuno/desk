@@ -4,7 +4,6 @@ import { sql } from "./db.ts";
 import { headline } from "./headline.ts";
 import type { Row } from "./inbox.ts";
 import * as inboxItems from "./inboxitems.ts";
-import * as sudo from "./sudo.ts";
 import * as transcript from "./transcript.ts";
 
 export interface Subscription { endpoint: string; keys: { p256dh: string; auth: string } }
@@ -57,8 +56,6 @@ const cut = (text: string, n: number) => [...text].slice(0, n).join("");
 
 export async function bodyOf(row: Row): Promise<string> {
   if (row.why === DECISION) return row.says;
-  const ask = row.waits && row.session ? sudo.asksOf(row.session)[0]?.input : undefined;
-  if (ask) return `Asks to run as root: ${ask.command}${ask.why ? `\n${ask.why}` : ""}`;
   const reply = row.session && (await transcript.lastReply(row.session));
   return (reply && (await headline(row.title, reply))) || `${row.issue ? "Session" : row.agent ?? "Chat"} ${row.says}`;
 }

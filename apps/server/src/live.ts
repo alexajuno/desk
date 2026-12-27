@@ -1,7 +1,7 @@
 // The session panel's side on the server: one WebSocket per open panel, which tells the app the session's
 // conversation and keeps it current, and what the panel sends back (a message, Stop).
 //
-//     {"type": "hello", "meta": <meta>, "items": [<item>, ...], "working": false, "asks": [], "partial": [], "took": {...}}
+//     {"type": "hello", "meta": <meta>, "items": [<item>, ...], "working": false, "partial": [], "took": {...}}
 //     {"type": "items", "items": [<item>, ...]}                  new items, from the transcript or the host, each once
 //     {"type": "stream", "msg": …, "index": 0, "kind": "text", "text": "…"}   a piece of a reply (host.ts)
 //     {"type": "working", "working": true}
@@ -34,8 +34,6 @@ import * as store from "./issues.ts";
 import * as models from "./models.ts";
 import * as roster from "./roster.ts";
 import * as silence from "./silence.ts";
-import * as rootruns from "./rootruns.ts";
-import * as sudo from "./sudo.ts";
 import * as teammates from "./teammates.ts";
 import * as transcript from "./transcript.ts";
 import type { Item } from "./transcript.ts";
@@ -114,8 +112,8 @@ export async function meta(id: string, applied: Applied | null = null): Promise<
   };
 }
 
-export async function glance(id: string): Promise<{ meta: Meta; items: Item[]; plan: teammates.Task[]; ran: rootruns.RootRun[] }> {
-  return { meta: await meta(id), items: conversation.endOf(id).items, plan: teammates.tasks(id), ran: await rootruns.of(id) };
+export async function glance(id: string): Promise<{ meta: Meta; items: Item[]; plan: teammates.Task[] }> {
+  return { meta: await meta(id), items: conversation.endOf(id).items, plan: teammates.tasks(id) };
 }
 
 // --- the socket ------------------------------------------------------------------------------------------------------
@@ -162,10 +160,10 @@ export async function connect(ws: WebSocket, id: string) {
   let path = end.path, readTo = end.to;
   const read = performance.now();
   models.context(id); // counted again when a turn ran since the last count, which comes as a meta
-  let lastMeta = JSON.stringify(await meta(id)), lastRan = JSON.stringify(await rootruns.of(id)), lastAsks = JSON.stringify(sudo.asksOf(id));
+  let lastMeta = JSON.stringify(await meta(id));
   // took: what the hello cost here, for a slow open's log (the app's opening.ts)
   const hello = (items: Item[], whole: boolean) =>
-    say({ type: "hello", meta: JSON.parse(lastMeta), items, whole, plan: whole ? [] : teammates.tasks(id), working: turns.working(id), asks: JSON.parse(lastAsks), ran: JSON.parse(lastRan), partial: [],
+    say({ type: "hello", meta: JSON.parse(lastMeta), items, whole, plan: whole ? [] : teammates.tasks(id), working: turns.working(id), partial: [],
       took: { read: Math.round(read - began), meta: Math.round(performance.now() - read) } });
   hello(end.items, end.whole);
 
@@ -267,16 +265,6 @@ export async function connect(ws: WebSocket, id: string) {
         try {
           if (await turns.hosting(id)) join();
           gained();
-          const asks = JSON.stringify(sudo.asksOf(id));
-          if (asks !== lastAsks) {
-            lastAsks = asks;
-            say({ type: "asks", asks: JSON.parse(asks) });
-          }
-          const ran = JSON.stringify(await rootruns.of(id));
-          if (ran !== lastRan) {
-            lastRan = ran;
-            say({ type: "ran", ran: JSON.parse(ran) });
-          }
           const next = JSON.stringify(await meta(id, applied));
           if (next !== lastMeta) {
             lastMeta = next;

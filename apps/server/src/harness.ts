@@ -11,9 +11,8 @@ const SKILLS = join(TEST ? join(DATA_DIR, "claude") : CLAUDE, "skills");
 const TASKS = join(CLAUDE, "tasks");
 const OFF = {
   harness_move: "Move is switched off on desk's Extensions page.",
-  harness_sudo: "Root commands are switched off on desk's Extensions page. Give the user the command to run themselves.",
 } as const;
-const SKILL = { harness_move: "move", harness_sudo: "sudo" } as const;
+const SKILL = { harness_move: "move" } as const;
 type Piece = keyof typeof SKILL;
 
 const found = (path: string) => lstatSync(path, { throwIfNoEntry: false });

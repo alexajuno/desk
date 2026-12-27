@@ -35,8 +35,6 @@ import * as chats from "./chats.ts";
 import * as db from "./db.ts";
 import type { Change } from "./db.ts";
 import * as store from "./issues.ts";
-import * as rootruns from "./rootruns.ts";
-import * as sudo from "./sudo.ts";
 import type { Issue } from "./issues.ts";
 import * as live from "./live.ts";
 import * as pages from "./pages.ts";
@@ -211,11 +209,6 @@ export async function start() {
     live.moved(sessions);
     if (ended.length) void wroteIn(ended).then(filesChanged).catch((error) => console.error("sync files", error));
   });
-  sudo.onChange((session, change) => {
-    if (change === "ask") tellAgain();
-    live.moved([session]);
-  });
-  rootruns.onChange((session) => live.moved([session]));
 }
 
 // --- the extensions' part of the window: their status bar items and the commands the running ones contribute

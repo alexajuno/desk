@@ -29,7 +29,6 @@ import * as db from "./db.ts";
 import * as hosted from "./hosted.ts";
 import * as sessions from "./sessions.ts";
 import * as threads from "./threads.ts";
-import * as sudo from "./sudo.ts";
 import * as transcript from "./transcript.ts";
 
 interface Row {
@@ -142,7 +141,7 @@ export function lastTurn(session: string): number | null {
 
 // The sessions waiting on the user now.
 export async function asking(): Promise<Set<string>> {
-  return new Set([...sudo.sessions(), ...(knows() ? [...rows.values()].filter((r) => r.open && r.asks).map((r) => r.id) : [])]);
+  return new Set(knows() ? [...rows.values()].filter((r) => r.open && r.asks).map((r) => r.id) : []);
 }
 
 // The sessions a host holds now; none until a host has said hello.
