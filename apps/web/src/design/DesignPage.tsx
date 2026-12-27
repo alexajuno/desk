@@ -301,7 +301,7 @@ export const DesignPage = observer(function DesignPage() {
           </Section>
           <Section title="StatusItem">
             <div {...stylex.props(s.row)}>
-              <Asset name="StatusItem"><StatusItem><StatusName>Pool</StatusName><StatusText>5.2 GB</StatusText></StatusItem></Asset>
+              <Asset name="StatusItem"><StatusItem><StatusName>Tickets</StatusName><StatusText>3 new</StatusText></StatusItem></Asset>
               <Asset name="StatusItem with a command"><StatusItem onClick={() => {}}><StatusName>Seat</StatusName><StatusText><StatusWord>Week</StatusWord>54%</StatusText></StatusItem></Asset>
               <Asset name="StatusText warning"><StatusItem><StatusText tone="warning">waiting</StatusText></StatusItem></Asset>
               <Asset name="StatusText danger"><StatusItem><StatusText tone="danger">brake</StatusText></StatusItem></Asset>

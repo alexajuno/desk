@@ -736,7 +736,7 @@ export async function create(): Promise<FastifyInstance> {
   app.patch("/api/extensions/:name/settings", async (req: Req) => {
     mustBeDesk(req);
     const body = req.body as unknown;
-    if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError(422, "Send the settings by name, as {\"pool.floor\": \"3G\"}; null puts one back to its default.");
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError(422, "Send the settings by name, as {\"search.vimKeys\": true}; null puts one back to its default.");
     return extensions.configure(req.params.name, body as Record<string, unknown>);
   });
   const askPage = async (req: Req, reply: FastifyReply) => {

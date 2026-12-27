@@ -1,6 +1,6 @@
 // The bar along the window's bottom, as VS Code's status bar (1 Nov: "a bottom status bar like vs code"): at its
-// right end, the extensions' status bar items (store/extensions.ts), as VS Code's extensions put theirs: pool's room,
-// seat's live profile and its numbers. Each item is one chip, its name then its text ("for each integration, there
+// right end, the extensions' status bar items (store/extensions.ts), as VS Code's extensions put theirs: seat's live
+// profile and its numbers. Each item is one chip, its name then its text ("for each integration, there
 // should be a single component and just statuses in it", the user, 15 Nov), and one with a command is a button that runs
 // it, with no drop-down icon, which made the numbers look like the choice ("there is no dropdown right?", the user,
 // 15 Nov). The server sends the items as they change. A phone has no bar.

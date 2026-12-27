@@ -19,7 +19,7 @@ export const desk: AppDef = {
   name: "desk",
   home: "/",
   pages: [
-    { id: "extensions", name: "Extensions", keys: "G then X", icon: EXTENSIONS_ICON, rail: false, to: "/extensions", also: "pool seat" },
+    { id: "extensions", name: "Extensions", keys: "G then X", icon: EXTENSIONS_ICON, rail: false, to: "/extensions", also: "drawio tickets" },
   ],
   create,
   creates: ["Create an issue", "C"],

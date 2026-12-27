@@ -54,7 +54,7 @@ const HARNESS = [
   { id: "harness_sudo", icon: GLYPH.shell, title: "Root commands", about: "A command that needs root asks for your face or your password in the chat" },
 ] as const;
 
-// A setting's name as VS Code's Settings shows it, from its key's last part: "pool.idleStop" is "Idle stop".
+// A setting's name as VS Code's Settings shows it, from its key's last part: "jira.tokenCommand" is "Token command".
 const titleOf = (key: string) => {
   const words = key.split(".").pop()!.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);

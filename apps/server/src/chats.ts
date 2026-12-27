@@ -154,7 +154,7 @@ async function put(tx: Db, chat: Chat) {
 
 // The chat a row holds, with the fields it leaves empty left out.
 function chatOf(row: Record<string, unknown>): Chat {
-  const { bare, auto: _, noted: __, labels: ___, ...columns } = row; // auto: Auto in the composer, which left on 15 Nov; noted: an agent's word on its turn, and labels: the pool's, which nothing asks for
+  const { bare, auto: _, noted: __, labels: ___, ...columns } = row; // auto: Auto in the composer, which left on 15 Nov; noted: an agent's word on its turn, and labels: from when desk's sessions ran in a line that read them
   const chat = Object.fromEntries(Object.entries(columns).filter(([, v]) => v !== null)) as unknown as Chat;
   return { ...chat, ...(bare ? { bare: true } : {}) };
 }

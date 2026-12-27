@@ -24,7 +24,7 @@ const chats = await import("../src/chats.ts"), inbox = await import("../src/inbo
 await db.open();
 await chats.readIn();
 await inbox.load();
-for (const name of ["drawio", "pool", "seat"]) await db.write((tx) => tx.query("insert into extensions_off (name) values ($1)", [name]));
+for (const name of ["drawio", "seat"]) await db.write((tx) => tx.query("insert into extensions_off (name) values ($1)", [name]));
 await extensions.start();
 
 const { window } = extensions.api("tickets");
@@ -43,7 +43,7 @@ async function row(): Promise<Row | undefined> {
 }
 
 test("an optional extension runs only once it is installed, and is there again as desk starts", async () => {
-  assert.deepEqual([extensions.one("tickets").optional, extensions.one("tickets").on, extensions.one("pool").optional], [true, false, false]);
+  assert.deepEqual([extensions.one("tickets").optional, extensions.one("tickets").on, extensions.one("drawio").optional], [true, false, false]);
   const kept = async () => (await db.sql().query<{ name: string }>("select name from extensions_installed")).rows.map((r) => r.name);
   await extensions.turn("tickets", true);
   assert.equal(extensions.one("tickets").on, true);

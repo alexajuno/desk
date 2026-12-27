@@ -8,7 +8,7 @@ const actions = [
   { label: "Go to issues" },
   { label: "Go to chats" },
   { label: "Open sessions", also: "working replied waiting attention" },
-  { label: "Go to extensions", also: "pool seat" },
+  { label: "Go to extensions", also: "drawio tickets" },
   { label: "Open issue…", also: "find jump" },
   { label: "Open settings", also: "preferences config" },
   { label: "Go to design", also: "tokens components icons colours design system" },
