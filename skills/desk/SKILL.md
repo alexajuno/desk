@@ -1,6 +1,6 @@
 ---
 name: desk
-description: Files, finds, updates and starts issues in desk, the user's own workspace at http://127.0.0.1:8790, through its JSON API with curl, and says how a chat on an issue works - keeping its state and landing true, handing work to Sonnet teammates, following Jira tickets, pull requests and Slack threads, running a repo's stack (/check), setting up automations. Use when desk itself comes up, and only then - the user types /desk or names desk ("file a desk issue", "park this in desk", "what's running in desk", "a desk automation"), writes a DESK-n id, or a message holds a 127.0.0.1:8790/issue link, as the first message of a chat started from an issue's page does, or a desk-thread block. A session where desk has not come up is plain Claude, so never load this to track or split up its work, however many steps it has. Not for changing desk's own code, which that repo's CLAUDE.md covers.
+description: Files, finds, updates and starts issues in desk, the user's own workspace at http://127.0.0.1:8790, through its JSON API with curl, and says how a chat on an issue works - keeping its state and landing true, handing work to Sonnet teammates, attaching Jira tickets and pull requests, running a repo's stack (/check), setting up automations. Use when desk itself comes up, and only then - the user types /desk or names desk ("file a desk issue", "park this in desk", "what's running in desk", "a desk automation"), writes a DESK-n id, or a message holds a 127.0.0.1:8790/issue link, as the first message of a chat started from an issue's page does. A session where desk has not come up is plain Claude, so never load this to track or split up its work, however many steps it has. Not for changing desk's own code, which that repo's CLAUDE.md covers.
 ---
 
 
@@ -10,7 +10,7 @@ desk is the user's workspace at http://127.0.0.1:8790, and it adds metadata arou
 
 ## A chat on an issue
 
-A chat works on an issue when it started on one, whose title and link open its first message, when the user asks for one, or when desk filed one for it. desk files the issue of every new chat itself, unless it starts with one of the user's agents (`@chat` to only talk), as the chat's first message starts it, so the links the chat follows show in the issue's details ("in code mode, i always wanna create a desk issue to show the binded links", then "i thought we agreed that whenever there is a session in code mode, it'll create a desk issue", the user, 18 Dec): In progress, in the chat's folder, titled by the first line of the user's message, with the `project` label the folder's other issues carry, outside the home folder. desk says nothing of it to the chat, since a message of its own cost a turn ("that cost the agent another turn of response", the user, 20 Dec), so once you need it, ask which issue is this chat's:
+A chat works on an issue when it started on one, whose title and link open its first message, when the user asks for one, or when desk filed one for it. desk files the issue of every new chat itself, unless it starts with one of the user's agents (`@chat` to only talk), as the chat's first message starts it, so the links the chat holds show in the issue's details ("in code mode, i always wanna create a desk issue to show the binded links", then "i thought we agreed that whenever there is a session in code mode, it'll create a desk issue", the user, 18 Dec): In progress, in the chat's folder, titled by the first line of the user's message, with the `project` label the folder's other issues carry, outside the home folder. desk says nothing of it to the chat, since a message of its own cost a turn ("that cost the agent another turn of response", the user, 20 Dec), so once you need it, ask which issue is this chat's:
 
 ```bash
 curl -s "http://127.0.0.1:8790/api/sessions/$CLAUDE_CODE_SESSION_ID/issue"
@@ -127,7 +127,7 @@ An all-day event has `start` and `end` as days, the last day inclusive. `start` 
 
 ## An issue's changes
 
-The Changes tab of the issue's chat shows the issue's code as the user reviews it: one change for each branch of each repo its chats and their teammates worked on, compared with its pull request's base, or the nearest of dev, main and the issue's other branches, and one for each repo they committed straight to main in. desk finds the branches by itself, from the pull requests the chat follows, the worktrees its chats edited in and the commits they made, so a pull request attached is enough. List what it found, with each change's `id`:
+The Changes tab of the issue's chat shows the issue's code as the user reviews it: one change for each branch of each repo its chats and their teammates worked on, compared with its pull request's base, or the nearest of dev, main and the issue's other branches, and one for each repo they committed straight to main in. desk finds the branches by itself, from the pull requests the chat holds, the worktrees its chats edited in and the commits they made, so a pull request attached is enough. List what it found, with each change's `id`:
 
 ```bash
 curl -s "http://127.0.0.1:8790/api/issues/<slug>/changes"
@@ -147,6 +147,6 @@ The user runs a code block of a reply in a kitty window on their laptop, in the 
 The rest is in files beside this one: read the one you need before its first call.
 
 - [teammates.md](teammates.md): giving an issue's longer work to Sonnet teammates, and compacting after each step.
-- [threads.md](threads.md): the Jira tickets, pull requests and Slack threads or channels a chat follows, and the wakes a thread's new messages bring.
+- [threads.md](threads.md): the Jira tickets and pull requests whose links a chat holds, and how to attach or detach one.
 - [stack.md](stack.md): a repo's stack, where a repo with `.claude/desk-stack.json` runs its checks (`/check`).
-- [more.md](more.md): closing settings and the other settings, agents and automations and the Inbox, and what wakes cost.
+- [more.md](more.md): closing settings and the other settings, agents and automations and the Inbox.

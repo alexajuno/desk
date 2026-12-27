@@ -20,10 +20,6 @@ Press Start, and a Claude Code session works the issue in its folder, on your ow
 
 When a chat finishes, it leaves the steps that land its work, such as a merge or a deploy. Approve runs them and marks the issue done, or keeps it in progress when the chat says more steps follow.
 
-## Follows your tickets
-
-Attach a Jira ticket to a chat, and desk wakes the chat when someone comments or the ticket changes.
-
 ## Get started
 
 ```sh
