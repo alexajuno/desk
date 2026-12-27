@@ -20,7 +20,7 @@ import { Title } from "../ui/Title";
 import { MenuBox, MenuFoot, MenuFootButton, type MenuItem, MenuItems, MenuList } from "../ui/menu";
 import { Toast } from "luic";
 import { groupTip, tipSample } from "../ui/tooltip";
-import { BELL, BELL_OFF, CHATS_ICON, RailIcon, small, CHEVRON, EXTENSIONS_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring, StateIcon, TICK, TRIANGLE, deskMark, githubMark, jiraMark, prGlyph, slackMark } from "../ui/icons";
+import { CHATS_ICON, RailIcon, small, CHEVRON, EXTENSIONS_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring, StateIcon, TICK, TRIANGLE, deskMark, githubMark, jiraMark, prGlyph, slackMark } from "../ui/icons";
 import { color, motion, part, radius, shadow, size, space, type } from "../ui/tokens.stylex";
 import { Comment, CommentEdit, CommentSettled, CommentTools, CommentWhen, CommentWho, commentText, MoreButton, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
 
@@ -96,7 +96,7 @@ export const DesignPage = observer(function DesignPage() {
           <Section title="Icons">
             <div {...stylex.props(s.grid)}>
               {Object.entries(GLYPH).map(([n, g]) => <Asset key={n} name={`GLYPH.${n}`}>{g}</Asset>)}
-              {Object.entries({ TICK, CHEVRON, TRIANGLE, PLUS, MORE_ICON, BELL, BELL_OFF, INBOX_ICON, ISSUES_ICON, CHATS_ICON, EXTENSIONS_ICON })
+              {Object.entries({ TICK, CHEVRON, TRIANGLE, PLUS, MORE_ICON, INBOX_ICON, ISSUES_ICON, CHATS_ICON, EXTENSIONS_ICON })
                 .map(([n, g]) => <Asset key={n} name={n}>{g}</Asset>)}
               <Asset name="deskMark(64)">{deskMark(64)}</Asset>
               <Asset name="slackMark(16)">{slackMark(16)}</Asset>
@@ -211,7 +211,7 @@ export const DesignPage = observer(function DesignPage() {
             </div>
           </Section>
           <Section title="FromCard">
-            <div {...stylex.props(s.notices)}>
+            <div {...stylex.props(s.cards)}>
               <FromCard icon={githubMark(12)} name="qikify/desk#12" kind="Pull request" action={<Button variant="ghost" size="sm" type="button">Open in GitHub</Button>}>
                 <Folded xstyle={commentText.text}>A review came in</Folded>
               </FromCard>
@@ -610,7 +610,7 @@ const s = stylex.create({
   },
   grid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: `0 ${space["--space-16"]}` },
   row: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: space["--space-8"], marginBottom: space["--space-8"] },
-  notices: { display: "flex", flexDirection: "column", width: 400 },
+  cards: { display: "flex", flexDirection: "column", width: 400 },
   token: { display: "flex", alignItems: "center", gap: space["--space-8"], minWidth: 0, minHeight: size["--control-md"] },
   name: { flexShrink: 0, fontFamily: type["--mono"], fontSize: type["--font-size-xs"], color: color["--text-2"] },
   value: {

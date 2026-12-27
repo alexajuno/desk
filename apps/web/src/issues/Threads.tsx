@@ -2,10 +2,10 @@ import { observer } from "mobx-react-lite";
 import { useEffect, useState, type MouseEvent } from "react";
 import { IconButton } from "luic";
 import { usePage } from "../api/page";
-import { BELL, BELL_OFF, GLYPH } from "../ui/icons";
+import { GLYPH } from "../ui/icons";
 import { toggled } from "../ui/menu";
-import { removeLink, subscribe } from "./actions";
-import { refOf, threadIcon, threadsUrl, type FollowedThread } from "./followed";
+import { removeLink } from "./actions";
+import { refOf, threadIcon, threadsUrl, type LinkedThread } from "./linked";
 import { addLinkMenu } from "./menus";
 import * as stylex from "@stylexjs/stylex";
 import { sx } from "../ui/sx";
@@ -18,22 +18,18 @@ const GROUPS = [
 ] as const;
 
 export const Threads = observer(function Threads({ slug }: { slug: string }) {
-  const { data } = usePage<{ threads: FollowedThread[] }>(threadsUrl(slug), "", false);
-  const [list, setList] = useState<FollowedThread[]>(data?.threads ?? []);
+  const { data } = usePage<{ threads: LinkedThread[] }>(threadsUrl(slug), "", false);
+  const [list, setList] = useState<LinkedThread[]>(data?.threads ?? []);
   useEffect(() => { if (data) setList(data.threads); }, [data]);
-  const change = (t: FollowedThread, chat: string, on: boolean) => {
-    setList((now) => now.map((x) => (x.id === t.id ? { ...x, on, waiting: on ? 0 : x.waiting } : x)));
-    void subscribe(chat, t.id, on);
-  };
   const groups = GROUPS.map((g) => ({ ...g, rows: list.filter((t) => t.group === g.key) })).filter((g) => g.rows.length);
   const add = (e: MouseEvent<HTMLButtonElement>) => { if (!toggled(e.currentTarget)) addLinkMenu(slug, { anchor: e.currentTarget }); };
-  const drop = (t: FollowedThread) => {
+  const drop = (t: LinkedThread) => {
     setList((now) => now.filter((x) => x.id !== t.id));
     void removeLink(slug, t.id, t.url || t.id);
   };
   return (
     <section {...sx("sec", s.threads)}>
-      <div {...stylex.props(s.label)}>Threads<IconButton size="sm" type="button" label="Add thread" title="Add a Jira ticket, pull request or Slack thread" onClick={add} icon={GLYPH.plus} /></div>
+      <div {...stylex.props(s.label)}>Threads<IconButton size="sm" type="button" label="Add thread" title="Add a Jira ticket or pull request" onClick={add} icon={GLYPH.plus} /></div>
       {groups.map((g, n) => (
         <div {...stylex.props(n > 0 && s.groupNext)} key={g.key}>
           <div {...stylex.props(s.groupHead)}><span>{g.rows.length === 1 ? g.one : g.many}</span><span {...stylex.props(s.groupCount)}>{g.rows.length}</span></div>
@@ -47,10 +43,6 @@ export const Threads = observer(function Threads({ slug }: { slug: string }) {
                 <a {...stylex.props(s.title)} href={t.url || undefined} target="_blank" rel="noreferrer">{t.title || t.name}</a>
                 {lozenge && <span {...stylex.props(s.lozenge, t.category === "indeterminate" && s.lozengeDoing, t.category === "done" && s.lozengeDone)} data-category={t.category}>{t.status}</span>}
                 <span {...stylex.props(s.ref, lozenge && s.refAfter)}>{refOf(t)}</span>
-                {t.chat && <IconButton xstyle={[s.bell, !t.on && s.muted]} type="button" aria-pressed={t.on} label={`Subscribed to ${t.name}`}
-                  title={t.on ? "Subscribed: new messages wake this chat. Click to mute." : `Muted${t.waiting ? `: ${t.waiting} waiting` : ""}. Click to subscribe.`}
-                  onClick={() => change(t, t.chat!, !t.on)}
-                  icon={<>{t.on ? BELL : BELL_OFF}{!t.on && t.waiting > 0 && <span {...stylex.props(s.count)}>{t.waiting}</span>}</>} />}
                 <IconButton type="button" label={`Remove ${t.name}`} title="Remove thread" onClick={() => drop(t)} icon={GLYPH.close} />
               </div>
             );
@@ -135,22 +127,4 @@ const s = stylex.create({
   lozengeDone: { backgroundColor: color["--jira-done-bg"], color: color["--jira-done-text"] },
   ref: { flex: "none", marginLeft: "auto", width: 112, fontSize: type["--font-size-xs"], color: color["--text-3"], whiteSpace: "nowrap" },
   refAfter: { marginLeft: 0 },
-  bell: { position: "relative" },
-  muted: { color: { default: color["--text-4"], ":hover:not(:disabled)": color["--text-1"] } },
-  count: {
-    position: "absolute",
-    top: 1,
-    left: 16,
-    minWidth: 14,
-    height: 14,
-    paddingBlock: 0,
-    paddingInline: space["--space-4"],
-    borderRadius: 7,
-    backgroundColor: color["--accent"],
-    fontFamily: type["--font"],
-    fontSize: 10,
-    fontWeight: type["--weight-semibold"],
-    lineHeight: "14px",
-    color: color["--on-accent"],
-  },
 });

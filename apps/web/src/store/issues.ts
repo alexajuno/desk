@@ -43,7 +43,6 @@ export interface Chat {
   lead?: string | null;
   teammate?: string | null;
   threads?: string[] | null;
-  unsubscribed?: string[] | null;
 }
 
 // A row of the Inbox (the server's inbox.ts): what a session last did for you, and whether you read it. The sidebar's count, the Inbox's list and each dot all read these.
@@ -62,8 +61,6 @@ export interface InboxRow {
   read: number | null; // when you read it, in seconds; null while unread
   gone?: number | null; // when you deleted it: out of the Inbox until something newer comes
   marked?: number | null; // when you marked it unread
-  source?: "jira" | "github" | "slack" | null; // where the news on a chat's row came from (the server's pages.ts, withNews); its why is now or later
-  who?: string | null; // who wrote the thread's newest message
 }
 
 // A thread on diff lines and its comments (the server's comments.ts): the lines, by side
@@ -234,11 +231,9 @@ export class IssueStore {
     return this.chatOfIssue.get(slug)?.session ?? null;
   }
 
-  followed(slug: string): { on: string[]; muted: string[]; all: string[] } {
+  linked(slug: string): string[] {
     const mine = [...this.chats.values()].filter((c) => c.issue === slug && !c.lead && !c.deleted && (c.kind === "panel" || c.kind === "window"));
-    const muted = mine.flatMap((c) => (c.threads ?? []).filter((t) => c.unsubscribed?.includes(t)));
-    const on = mine.flatMap((c) => (c.threads ?? []).filter((t) => !c.unsubscribed?.includes(t)));
-    return { on, muted, all: [...on, ...muted, ...(this.bySlug.get(slug)?.links ?? [])] };
+    return [...mine.flatMap((c) => c.threads ?? []), ...(this.bySlug.get(slug)?.links ?? [])];
   }
 
   // The issue whose chat the session is, or null.

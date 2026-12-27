@@ -7,7 +7,7 @@ import { openMenu, type MenuItem, type MenuOptions } from "../ui/menu";
 import { ui } from "../store/ui";
 import { addLink, copyId, copyUrl, remove, setField } from "./actions";
 import { openSession } from "../sessions/Dock";
-import { refOf, threadIcon, threadsUrl, type FollowedThread } from "./followed";
+import { refOf, threadIcon, threadsUrl, type LinkedThread } from "./linked";
 
 type Where = Pick<MenuOptions, "anchor" | "x" | "y" | "onClose" | "center" | "icon">;
 
@@ -32,8 +32,8 @@ export function waitingMenu(current: string, where: Where, set: (who: string) =>
 
 export function linkMenu(current: string, where: Where, set: (link: string) => unknown) {
   openMenu({
-    ...where, filter: "input", className: "folders", query: current, placeholder: "Paste a Jira, GitHub or Slack link…",
-    items: () => [], empty: "Enter adds a Jira ticket, pull request or Slack thread",
+    ...where, filter: "input", className: "folders", query: current, placeholder: "Paste a Jira or GitHub link…",
+    items: () => [], empty: "Enter adds a Jira ticket or pull request",
     onEnter: (typed) => set(typed.trim()),
   });
 }
@@ -44,8 +44,8 @@ export function addLinkMenu(slug: string, where: Where, current = "") {
   });
 }
 
-export function threadMenu(slug: string, placeholder: string, where: Where, which: (t: FollowedThread) => unknown, choose: (t: FollowedThread) => unknown) {
-  const threads: Promise<FollowedThread[]> = fetch(threadsUrl(slug)).then((res) => res.json()).then((page: { threads: FollowedThread[] }) => page.threads.filter(which));
+export function threadMenu(slug: string, placeholder: string, where: Where, which: (t: LinkedThread) => unknown, choose: (t: LinkedThread) => unknown) {
+  const threads: Promise<LinkedThread[]> = fetch(threadsUrl(slug)).then((res) => res.json()).then((page: { threads: LinkedThread[] }) => page.threads.filter(which));
   openMenu({
     ...where, filter: "input", className: "wide", placeholder, empty: "No thread matches",
     items: async (q) => {

@@ -4,11 +4,10 @@
 // thread. It draws what Claude read, from the chat's first message: where it came from, the newest message with the
 // earlier ones folded above it, and Open in Slack or Gmail ("A", the user, 3 Nov, on three mockups, over
 // the whole thread and a quote on your first words; the desk issue "A chat from a Slack message, mail or event starts
-// with its context, then we file the issue"). A followed thread's new messages, which woke the chat (the server's
-// wakes.ts), are the same card where they came in its talk, "1 new message".
+// with its context, then we file the issue"). A past wake's new messages are the same card where they came in its
+// talk, "1 new message".
 //
-// A card of a chat that began from a Slack or mail thread before those left desk (2 Dec) still draws as it did; desk now
-// starts a chat only from a Jira ticket or a pull request it follows, or an automation's run.
+// desk puts no such block in a chat now: these are the cards of old transcripts.
 import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
 import { Button, FoldButton } from "luic";

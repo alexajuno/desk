@@ -57,8 +57,8 @@ export function withRoots(items: Item[], roots: RootRun[], fromStart: boolean): 
 export interface Patch { added: number; deleted: number; hunks: { lines: [kind: " " | "+" | "-", old: number | null, now: number | null, text: string][] }[]; left?: number }
 
 // A Slack or mail thread, or an automation's run, as the chat desk started from it read it (the server's transcript.ts,
-// Came), drawn as a card at the chat's top (Came.tsx); or a followed thread's new messages, which woke the chat later
-// in its talk, drawn where they came.
+// Came), drawn as a card at the chat's top (Came.tsx); or a past wake's new messages, drawn where they came in its
+// talk.
 export interface Came {
   source: "slack" | "mail" | "jira" | "github" | "automation";
   name: string;

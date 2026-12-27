@@ -7,8 +7,7 @@ import { rowOf } from "../agents/listing";
 import { type Action, appAt, everywhere } from "../app/define";
 import { go } from "../app/nav";
 import { fold } from "../lib/desk";
-import { copyId, copyUrl, remove, removeLink, setField, subscribe } from "../issues/actions";
-import { refOf, type FollowedThread } from "../issues/followed";
+import { copyId, copyUrl, remove, removeLink, setField } from "../issues/actions";
 import { addLinkMenu, fieldMenu, parentPicker, threadMenu } from "../issues/menus";
 import { labelMenu } from "../issues/labels";
 import { chatActions } from "../sessions/chatActions";
@@ -18,9 +17,8 @@ import { extensions, runCommand } from "../store/extensions";
 import { frame } from "../store/frame";
 import { issues } from "../store/issues";
 import { ui } from "../store/ui";
-import { BELL, BELL_OFF, EXTENSIONS_ICON, fieldIcon, GLYPH } from "../ui/icons";
+import { EXTENSIONS_ICON, fieldIcon, GLYPH } from "../ui/icons";
 import { openApps } from "../frame/Apps";
-import { toast } from "luic";
 import { scoreWords } from "./fuzzy";
 import { picks } from "./picks";
 
@@ -43,19 +41,12 @@ export function subjectNow(): Subject | null {
 const inBox = (icon: ReactNode) => ({ center: true, icon });
 
 function threadActions(slug: string): Action[] {
-  const { on, muted, all } = issues.followed(slug);
-  const turn = async (t: FollowedThread, to: boolean) => {
-    if (await subscribe(t.chat!, t.id, to)) toast(`${to ? "Subscribed to" : "Muted"} ${refOf(t)}`);
-  };
+  const all = issues.linked(slug);
   return [
-    { id: "addlink", icon: GLYPH.link, label: "Add thread…", also: "link jira github slack pull request ticket", run: () => addLinkMenu(slug, inBox(GLYPH.link)) },
-    ...(all.length ? [{ id: "open-thread", icon: GLYPH.messages, label: "Open thread…", also: "link jira github slack pull request ticket",
+    { id: "addlink", icon: GLYPH.link, label: "Add thread…", also: "link jira github pull request ticket", run: () => addLinkMenu(slug, inBox(GLYPH.link)) },
+    ...(all.length ? [{ id: "open-thread", icon: GLYPH.messages, label: "Open thread…", also: "link jira github pull request ticket",
       run: () => threadMenu(slug, "Open thread…", inBox(GLYPH.messages), (t) => t.url, (t) => window.open(t.url, "_blank", "noopener")) }] : []),
-    ...(on.length ? [{ id: "mute-thread", icon: BELL_OFF, label: "Mute thread…", also: "unsubscribe silence notifications bell",
-      run: () => threadMenu(slug, "Mute thread…", inBox(BELL_OFF), (t) => t.chat && t.on, (t) => turn(t, false)) }] : []),
-    ...(muted.length ? [{ id: "subscribe-thread", icon: BELL, label: "Subscribe to thread…", also: "unmute notifications bell",
-      run: () => threadMenu(slug, "Subscribe to thread…", inBox(BELL), (t) => t.chat && !t.on, (t) => turn(t, true)) }] : []),
-    ...(all.length ? [{ id: "remove-thread", icon: GLYPH.close, label: "Remove thread…", also: "delete unlink unfollow",
+    ...(all.length ? [{ id: "remove-thread", icon: GLYPH.close, label: "Remove thread…", also: "delete unlink detach",
       run: () => threadMenu(slug, "Remove thread…", inBox(GLYPH.close), () => true, (t) => removeLink(slug, t.id, t.url || t.id)) }] : []),
   ];
 }
