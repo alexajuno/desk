@@ -11,7 +11,7 @@ const create = (): Action[] => [
 ];
 
 const commands = (): Action[] => [
-  { id: "open-issue", icon: GLYPH.circle, label: "Open issue…", also: "find jump", hint: "O then I", group: "Go to", short: "Open issue…", run: openIssue },
+  { id: "open-issue", icon: GLYPH.circle, label: "Open issue…", also: "find jump", group: "Go to", short: "Open issue…", run: openIssue },
 ];
 
 export const desk: AppDef = {
@@ -24,10 +24,10 @@ export const desk: AppDef = {
   create,
   creates: ["Create an issue", "C"],
   commands,
-  navigation: [["Open issue", "O then I"], ["Open parent issue", "Ctrl ⇧ ↑"]],
+  navigation: [["Open parent issue", "Ctrl ⇧ ↑"]],
   keys: [
-    ["Sub-issues", [["Move down or up", "J K or ↓ ↑"], ["Open the issue", "Enter"], ["Select the issue", "X or Shift Click"], ["Select up or down", "Shift ↑ or Shift ↓"], ["Select all", "Ctrl A"], ["Change their status", "S"], ["Change their priority", "P"], ["Delete them", "Ctrl Delete"], ["Actions on them", "Right-click"], ["Clear the selection", "Esc"]]],
-    ["Issues", [["Next step: Plan, Approve", "Ctrl Enter"], ["Open chat", "I"], ["Change status", "S"], ["Change priority", "P"], ["Delete the issue", "Ctrl Delete"], ["Save the title", "Enter"], ["Save the description", "Ctrl Enter"]]],
+    ["Sub-issues", [["Move down or up", "J K or ↓ ↑"], ["Open the issue", "Enter"], ["Select the issue", "Shift Click"], ["Actions on them", "Right-click"], ["Clear the selection", "Esc"]]],
+    ["Issues", [["Next step: Plan, Approve", "Ctrl Enter"], ["Open chat", "I"], ["Save the title", "Enter"], ["Save the description", "Ctrl Enter"]]],
     ["New issue panel", [["From the title to the description", "Enter"], ["Create the issue", "Ctrl Enter"], ["Close, keeping a draft", "Esc"]]],
   ],
   onKey,

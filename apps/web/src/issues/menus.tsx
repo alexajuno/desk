@@ -36,7 +36,7 @@ export function valueMenu(field: Field, current: string, where: Where, choose: (
     : STATES.filter((s) => s !== "landing");
   const num = (v: string) => values.indexOf(v) + (field === "priority" ? 0 : 1);
   openMenu({
-    ...where, filter: "keys", kbd: field === "state" ? "S" : field === "priority" ? "P" : undefined,
+    ...where, filter: "keys",
     placeholder: `Change ${field === "state" ? "status" : field}…`,
     items: (q) => values.filter((v) => nameOf(field, v).toLowerCase().includes(q.toLowerCase())).map((v) => ({
       icon: fieldIcon(field, v), label: nameOf(field, v),
@@ -57,9 +57,9 @@ export interface ActionTarget {
 export function actionsMenu(issue: ActionTarget, where: Where, here: string | null) {
   const session = issues.sessionOf(issue.slug);
   const items: MenuItem[] = [
-    { group: 0, icon: fieldIcon("state", issue.state), label: "Status", hint: "S", key: "s", more: true,
+    { group: 0, icon: fieldIcon("state", issue.state), label: "Status", more: true,
       run: () => fieldMenu(issue.slug, "state", issue.state, where) },
-    { group: 0, icon: fieldIcon("priority", issue.priority), label: "Priority", hint: "P", key: "p", more: true,
+    { group: 0, icon: fieldIcon("priority", issue.priority), label: "Priority", more: true,
       run: () => fieldMenu(issue.slug, "priority", issue.priority, where) },
     { group: 0, icon: GLYPH.parent, label: "Set parent…", more: true, run: () => parentPicker(issue.parent, issue.slug, where, (to) => {
       if (to !== (issue.parent || "")) setField(issue.slug, "parent", to);
@@ -71,7 +71,7 @@ export function actionsMenu(issue: ActionTarget, where: Where, here: string | nu
     ] : []),
     { group: 1, icon: GLYPH.link, label: "Copy issue URL", run: () => copyUrl(issue.slug) },
     { group: 1, icon: GLYPH.id, label: "Copy issue ID", run: () => copyId(issue.slug) },
-    { group: 2, icon: GLYPH.trash, label: "Delete", hint: "Ctrl ⌫", run: () => remove(issue.slug, here) },
+    { group: 2, icon: GLYPH.trash, label: "Delete", run: () => remove(issue.slug, here) },
   ];
   openMenu({ ...where, className: "actions", items: () => items });
 }

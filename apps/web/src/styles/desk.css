@@ -73,7 +73,7 @@
   --text-tip-raised: lch(91.554% 1.65 272);
   --border-tip-key-raised: lch(23.992% 2.38 272);
   --text-tip-key-raised: lch(66.215% 1.65 272);
-  /* Linear's command menu (O then T, P, I) is in the tooltip's palette, with these: the row in focus, its text, the
+  /* Linear's command menu is in the tooltip's palette, with these: the row in focus, its text, the
      placeholder (the .command block below) */
   --bg-cmd-on: lch(20.82% 1.3 272);
   --text-cmd-on: lch(100% 0 272);

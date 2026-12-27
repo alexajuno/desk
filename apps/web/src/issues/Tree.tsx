@@ -1,6 +1,6 @@
 // An issue's row, and a tree of them (templates/macros.html, row and tree). The row's two icons open the priority and
 // status menus; right-click opens its actions; the mouse or J and K put it in focus, as in Linear. A row in a list is
-// selected with X, Shift-click or the checkbox its left edge shows under the mouse (selection.tsx); a selected row's
+// selected with Shift-click or the checkbox its left edge shows under the mouse (selection.tsx); a selected row's
 // right-click acts on the whole selection.
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
@@ -41,8 +41,8 @@ export const Row = observer(function Row({ issue, context = false, here = null, 
         else actionsMenu(p, { x: e.clientX, y: e.clientY }, here);
       }}>
       <SelectBox id={p.slug} selected={selected} nested={nested} sub={sub} />
-      <RowIcon field="priority" title="Change priority  P" dim={context} onClick={icon("priority")}><PrioIcon level={p.priority} /></RowIcon>
-      <RowIcon field="state" title="Change status  S" dim={context} onClick={icon("state")}><StateIcon state={p.state} /></RowIcon>
+      <RowIcon title="Change priority" dim={context} onClick={icon("priority")}><PrioIcon level={p.priority} /></RowIcon>
+      <RowIcon title="Change status" dim={context} onClick={icon("state")}><StateIcon state={p.state} /></RowIcon>
       <RowTitle>{p.title}</RowTitle>
       {p.state === "waiting" && (
         <>

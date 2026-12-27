@@ -1,6 +1,6 @@
-// Selecting many issues at once, as Linear's lists do (linear.app/docs/select-issues): X selects the row in focus,
-// Shift-click a range from the row last selected, Shift ↑ ↓ grows it a row at a time, Ctrl A takes the whole list, Esc
-// clears it. S, P, Ctrl Delete, a selected row's right-click and the bar at the bottom then act on every selected issue.
+// Selecting many issues at once, as Linear's lists do (linear.app/docs/select-issues): a row's checkbox selects it,
+// Shift-click a range from the row last selected, Esc clears it. A selected row's right-click and the bar at the bottom
+// then act on every selected issue.
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { Button, IconButton } from "luic";
@@ -20,8 +20,6 @@ const rows = () => [...document.querySelectorAll<HTMLElement>(".tree .item[data-
 const keyOf = (row: HTMLElement) => row.dataset.slug!;
 const slugsOf = (list: HTMLElement[]) => list.map(keyOf);
 
-export const selectable = (slug: string | null) => Boolean(slug && rows().some((row) => keyOf(row) === slug));
-
 // The selection as it stands on screen, in the list's order; a selected issue the list no longer shows is let go.
 export function selection(): string[] {
   const shown = slugsOf(rows()).filter((slug) => ui.selected.has(slug));
@@ -39,12 +37,10 @@ export function selectTo(slug: string) {
   ui.select(from < to ? all.slice(from, to + 1) : all.slice(to, from + 1).reverse());
 }
 
-export const selectAll = () => ui.select(slugsOf(rows()));
-
 // A row's checkbox, in its left gutter under the mouse, and on every row once one is selected.
 export const SelectBox = observer(function SelectBox({ id, selected, nested, sub }: { id: string; selected: boolean; nested?: boolean; sub?: boolean }) {
   return (
-    <span {...stylex.props(b.box, nested && b.nested, sub && b.sub, ui.selected.size > 0 && b.shown, selected && b.on)} role="checkbox" aria-checked={selected} aria-label="Select" title="Select  X"
+    <span {...stylex.props(b.box, nested && b.nested, sub && b.sub, ui.selected.size > 0 && b.shown, selected && b.on)} role="checkbox" aria-checked={selected} aria-label="Select" title="Select"
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (e.shiftKey) selectTo(id); else ui.toggleSelect(id); }}>
       <svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>
     </span>
@@ -111,7 +107,7 @@ function shared(slugs: string[], field: "state" | "priority"): string {
   return values.size === 1 ? [...values][0] : "";
 }
 
-export function selectionField(field: "state" | "priority", where: Where) {
+function selectionField(field: "state" | "priority", where: Where) {
   const slugs = selection();
   if (slugs.length) valueMenu(field, shared(slugs, field), where, (v) => setFields(slugs, field, v));
 }
@@ -121,12 +117,12 @@ export function selectionMenu(where: Where) {
   const slugs = selection();
   if (!slugs.length) return;
   const items: MenuItem[] = [
-    { group: 0, icon: fieldIcon("state", shared(slugs, "state") || "backlog"), label: "Status", hint: "S", key: "s", more: true, run: () => selectionField("state", where) },
-    { group: 0, icon: fieldIcon("priority", shared(slugs, "priority") || "none"), label: "Priority", hint: "P", key: "p", more: true, run: () => selectionField("priority", where) },
+    { group: 0, icon: fieldIcon("state", shared(slugs, "state") || "backlog"), label: "Status", more: true, run: () => selectionField("state", where) },
+    { group: 0, icon: fieldIcon("priority", shared(slugs, "priority") || "none"), label: "Priority", more: true, run: () => selectionField("priority", where) },
     { group: 0, icon: GLYPH.parent, label: "Set parent…", more: true, run: () => parentPicker(null, "", where, (to) => setFields(slugs, "parent", to)) },
     { group: 0, icon: GLYPH.label, label: "Labels…", more: true, run: () => labelMenu(slugs, where) },
     { group: 1, icon: GLYPH.close, label: "Clear selection", hint: "Esc", run: () => ui.clearSelection() },
-    { group: 2, icon: GLYPH.trash, label: `Delete ${slugs.length} issues`, hint: "Ctrl ⌫", run: () => removeMany(slugs) },
+    { group: 2, icon: GLYPH.trash, label: `Delete ${slugs.length} issues`, run: () => removeMany(slugs) },
   ];
   openMenu({ ...where, className: "actions", items: () => items });
 }
@@ -143,11 +139,11 @@ export const SelectionBar = observer(function SelectionBar() {
       <span {...stylex.props(b.count)}>{n} selected</span>
       <IconButton type="button" size="sm" round label="Clear selection" title="Clear selection  Esc" icon={GLYPH.close} onClick={() => ui.clearSelection()} />
       <span {...stylex.props(b.sep)} />
-      <Button type="button" size="sm" title="Change status  S" onClick={open((w) => selectionField("state", w))}>{fieldIcon("state", "backlog")}Status</Button>
-      <Button type="button" size="sm" title="Change priority  P" onClick={open((w) => selectionField("priority", w))}>{fieldIcon("priority", "none")}Priority</Button>
+      <Button type="button" size="sm" title="Change status" onClick={open((w) => selectionField("state", w))}>{fieldIcon("state", "backlog")}Status</Button>
+      <Button type="button" size="sm" title="Change priority" onClick={open((w) => selectionField("priority", w))}>{fieldIcon("priority", "none")}Priority</Button>
       <Button type="button" size="sm" title="Set parent" onClick={open((w) => parentPicker(null, "", w, (to) => setFields(selection(), "parent", to)))}>{GLYPH.parent}Parent</Button>
       <Button type="button" size="sm" title="Labels" onClick={open((w) => labelMenu(selection(), w))}>{GLYPH.label}Labels</Button>
-      <Button type="button" size="sm" title="Delete  Ctrl ⌫" onClick={() => removeMany(selection())}>{GLYPH.trash}Delete</Button>
+      <Button type="button" size="sm" title="Delete" onClick={() => removeMany(selection())}>{GLYPH.trash}Delete</Button>
     </div>
   );
 });

@@ -11,8 +11,8 @@ export function Row({ to, hook, ...rest }: RowProps) {
   return <PlainRow {...rest} href={to} hook={join("item", hook, rest.focus && "focus", rest.selected && "selected", rest.context && "context")} />;
 }
 
-export function RowIcon({ field, blank, ...rest }: Omit<ComponentProps<typeof PlainRowIcon>, "hook" | "onClick"> & { field?: string; onClick?: (e: MouseEvent<HTMLSpanElement>) => void }) {
-  return <PlainRowIcon {...rest} blank={blank} hook={join("icon", blank && "blank")} data-field={field} />;
+export function RowIcon({ blank, ...rest }: Omit<ComponentProps<typeof PlainRowIcon>, "hook" | "onClick"> & { onClick?: (e: MouseEvent<HTMLSpanElement>) => void }) {
+  return <PlainRowIcon {...rest} blank={blank} hook={join("icon", blank && "blank")} />;
 }
 
 export function RowTitle(props: Omit<ComponentProps<typeof PlainRowTitle>, "hook">) {

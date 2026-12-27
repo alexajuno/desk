@@ -297,19 +297,19 @@ export function Lands({ lands, skip, setSkip, action, card = false }: { lands: L
 
 // A pick button: opens the status or priority menu under itself.
 function Pick({ look, unset, slug, field, value, title, children }: { look?: "filled" | "quiet"; unset?: boolean; slug: string; field: Field; value: string; title: string; children: ReactNode }) {
-  const attrs = { "data-slug": slug, "data-field": field, [`data-${field}`]: value, title, onClick: (e: React.MouseEvent<HTMLButtonElement>) => { if (!toggled(e.currentTarget)) fieldMenu(slug, field, value, { anchor: e.currentTarget }); } };
-  if (look) return <FieldChip hook="pick" look={look} unset={unset} {...attrs}>{children}</FieldChip>;
-  return <PropButton hook="pick" {...attrs}>{children}</PropButton>;
+  const attrs = { title, onClick: (e: React.MouseEvent<HTMLButtonElement>) => { if (!toggled(e.currentTarget)) fieldMenu(slug, field, value, { anchor: e.currentTarget }); } };
+  if (look) return <FieldChip look={look} unset={unset} {...attrs}>{children}</FieldChip>;
+  return <PropButton {...attrs}>{children}</PropButton>;
 }
 
 // An issue's status at the head of its chat, before its title, as an issue's row in a list starts with it: its icon
 // alone, a quiet chip filled only under the mouse, that opens the menu it opens on the issue's page. Its priority and
-// labels live in the details under the head, with P ("looks valid", the user, 28 Oct).
+// labels live in the details under the head ("looks valid", the user, 28 Oct).
 export const HeadStatus = observer(function HeadStatus({ issue }: { issue: IssueRow }) {
   const p = painted(issue), status = statusOf(p.slug) ?? p.state;
   return (
-    <Pick look="quiet" slug={p.slug} field="state" value={p.state} title={`${STATUS_NAMES[status]}: change status  S`}>
-      <span {...sx("icon", chipIcon.icon)} data-field="state"><StateIcon state={status} /></span>
+    <Pick look="quiet" slug={p.slug} field="state" value={p.state} title={`${STATUS_NAMES[status]}: change status`}>
+      <span {...sx("icon", chipIcon.icon)}><StateIcon state={status} /></span>
     </Pick>
   );
 });
@@ -327,11 +327,11 @@ function Parents({ trail }: { trail: IssuePageData["trail"] }) {
 const Chips = observer(function Chips({ p }: { p: IssueRow }) {
   return (
     <div {...stylex.props(chipIcon.chips)}>
-      <Pick look="filled" slug={p.slug} field="state" value={p.state} title="Change status  S">
-        <span {...sx("icon", chipIcon.icon)} data-field="state"><StateIcon state={p.state} /></span><span className="field-label" data-field="state">{STATE_NAMES[p.state]}</span>
+      <Pick look="filled" slug={p.slug} field="state" value={p.state} title="Change status">
+        <span {...sx("icon", chipIcon.icon)}><StateIcon state={p.state} /></span><span className="field-label">{STATE_NAMES[p.state]}</span>
       </Pick>
-      <Pick look="filled" unset={p.priority === "none"} slug={p.slug} field="priority" value={p.priority} title="Change priority  P">
-        <span {...sx("icon", chipIcon.icon)} data-field="priority"><PrioIcon level={p.priority} /></span><span className="field-label" data-field="priority">{p.priority === "none" ? "Priority" : PRIORITY_NAMES[p.priority]}</span>
+      <Pick look="filled" unset={p.priority === "none"} slug={p.slug} field="priority" value={p.priority} title="Change priority">
+        <span {...sx("icon", chipIcon.icon)}><PrioIcon level={p.priority} /></span><span className="field-label">{p.priority === "none" ? "Priority" : PRIORITY_NAMES[p.priority]}</span>
       </Pick>
       {p.state === "waiting" && (
         <FieldChip hook="waiting-pick" look="filled" unset={!p.waiting_on} data-slug={p.slug} data-value={p.waiting_on ?? ""} title="Who or what it waits on"
@@ -375,11 +375,11 @@ function Properties({ data, p }: { data: IssuePageData; p: IssueRow }) {
   return (
     <aside {...stylex.props(s.props)}>
       <div {...stylex.props(s.label)}>Properties</div>
-      <Pick slug={p.slug} field="state" value={p.state} title="Change status  S">
-        <span {...stylex.props(s.propIcon)} data-field="state">{fieldIcon("state", p.state)}</span><span data-field="state">{STATE_NAMES[p.state as State]}</span>
+      <Pick slug={p.slug} field="state" value={p.state} title="Change status">
+        <span {...stylex.props(s.propIcon)}>{fieldIcon("state", p.state)}</span><span>{STATE_NAMES[p.state as State]}</span>
       </Pick>
-      <Pick slug={p.slug} field="priority" value={p.priority} title="Change priority  P">
-        <span {...stylex.props(s.propIcon)} data-field="priority">{fieldIcon("priority", p.priority)}</span><span data-field="priority">{PRIORITY_NAMES[p.priority as Priority]}</span>
+      <Pick slug={p.slug} field="priority" value={p.priority} title="Change priority">
+        <span {...stylex.props(s.propIcon)}>{fieldIcon("priority", p.priority)}</span><span>{PRIORITY_NAMES[p.priority as Priority]}</span>
       </Pick>
       {p.state === "waiting" && (
         <>

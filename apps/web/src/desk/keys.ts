@@ -1,9 +1,6 @@
 import { go } from "../app/nav";
 import { chatHere, chatView, halfPage } from "../frame/chatKeys";
-import { remove, removeMany, undo, undoList } from "../issues/actions";
-import { fieldMenu } from "../issues/menus";
-import { selectable, selectAll, selection, selectionField } from "../issues/selection";
-import { type Field } from "../lib/desk";
+import { undo, undoList } from "../issues/actions";
 import { keyOf } from "../lib/keys";
 import { openSearch } from "../search/SearchBox";
 import { stepMessage } from "../sessions/ChatNav";
@@ -49,9 +46,6 @@ export function onKey(e: KeyboardEvent) {
       .find((b) => b.checkVisibility());
     if (step) { step.click(); e.preventDefault(); }
     else if (key === "z" && undoList().length) { undo(); e.preventDefault(); }
-    else if (key === "a" && document.querySelector(".tree .item[data-slug]")) { selectAll(); e.preventDefault(); }
-    else if ((e.key === "Delete" || e.key === "Backspace") && ui.selected.size) { removeMany(selection()); e.preventDefault(); }
-    else if ((e.key === "Delete" || e.key === "Backspace") && target()) { remove(target()!, page()?.slug ?? null); e.preventDefault(); }
     return;
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -62,13 +56,7 @@ export function onKey(e: KeyboardEvent) {
   }
 
   const focused = focusedRow();
-  if (e.shiftKey && (e.key === "ArrowDown" || e.key === "ArrowUp") && selectable(ui.focused)) {
-    ui.select([ui.focused!]);
-    moveFocus(e.key === "ArrowDown" ? 1 : -1);
-    if (selectable(ui.focused)) ui.select([ui.focused!]);
-    e.preventDefault();
-  }
-  else if (key === "j" || e.key === "ArrowDown" || key === "k" || e.key === "ArrowUp") {
+  if (key === "j" || e.key === "ArrowDown" || key === "k" || e.key === "ArrowUp") {
     const down = key === "j" || e.key === "ArrowDown", chat = chatHere();
     if (chat && e.repeat) glide(chat, down ? 1 : -1, key);
     else if (chat) ease(chat, down ? LINE : -LINE, 100);
@@ -87,28 +75,10 @@ export function onKey(e: KeyboardEvent) {
     e.preventDefault();
   }
   else if ((key === "u" || key === "d") && !e.shiftKey && halfPage(key === "d" ? 1 : -1)) e.preventDefault();
-  else if (key === "x" && selectable(ui.focused)) { ui.toggleSelect(ui.focused!); e.preventDefault(); }
   else if (key === "f" && !e.shiftKey && openLinks(chatHere())) e.preventDefault();
   else if (key === "v" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && openNearest()) e.preventDefault();
   else if (key === "i") {
     if (!focusComposer() && target()) openIssueSession(target()!);
-    e.preventDefault();
-  }
-  else if ((key === "s" || key === "p") && ui.selected.size) {
-    const field = key === "s" ? "state" : "priority";
-    const at = (focused && ui.selected.has(focused.dataset.slug ?? "") && focused.querySelector(`.icon[data-field=${field}]`))
-      || document.querySelector(".select-bar");
-    selectionField(field, { anchor: at });
-    e.preventDefault();
-  }
-  else if (key === "s" || key === "p") {
-    const field: Field = key === "s" ? "state" : "priority";
-    const pick = [...document.querySelectorAll<HTMLElement>(`.pick[data-field=${field}]`)].find((el) => el.checkVisibility());
-    if (focused?.dataset.slug) {
-      const icon = focused.querySelector(`.icon[data-field=${field}]`);
-      fieldMenu(focused.dataset.slug!, field, focused.dataset[field]!, { anchor: icon });
-    }
-    else if (pick) fieldMenu(pick.dataset.slug!, field, pick.dataset[field]!, { anchor: pick });
     e.preventDefault();
   }
   else if (e.key === "/") {

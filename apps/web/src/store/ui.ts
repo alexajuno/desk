@@ -1,5 +1,5 @@
 // What the app's screen holds besides the data: the row in focus (hover, or J and K, as in Linear), the rows selected
-// (X, Shift-click, Shift ↑ ↓, Ctrl A, as in Linear), an open editor, the shortcuts panel, the new issue panel, and
+// (a checkbox or Shift-click), an open editor, the shortcuts panel, the new issue panel, and
 // changes shown before the server has them.
 import { action, makeObservable, observable, observableRef } from "mobx";
 import type { Field } from "../lib/desk";
@@ -16,7 +16,7 @@ type Painted = Field | "waiting_on";
 
 class UI {
   focused: string | null = null; // the slug of the row in focus
-  selected = observable.set<string>(); // the slugs of the rows selected, which S, P, right-click and the bar act on
+  selected = observable.set<string>(); // the slugs of the rows selected, which right-click and the bar act on
   anchor: string | null = null; // where a Shift-click's range starts: the row last selected
   byMouse = false;
   editing = false;

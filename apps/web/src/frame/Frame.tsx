@@ -150,7 +150,7 @@ function onClick(e: MouseEvent) {
   }
 }
 
-// On an issue page a sub-issue keeps the focus only while the mouse is on it, so S and P off the list act on the issue.
+// On an issue page a sub-issue keeps the focus only while the mouse is on it, so I and Shift D off the list act on the issue.
 function onMouseMove(e: MouseEvent) {
   if (menuOpen()) return;
   if (!(e.target as Element).closest?.(".item") && ui.byMouse && page()) ui.focus(null);
@@ -161,7 +161,7 @@ export const Frame = observer(function Frame() {
   useEffect(() => noteAppPath(pathname + search), [pathname, search]);
   useEffect(() => noteLeft(pathname + search), [pathname, search]);
   useMark(pathname);
-  useEffect(() => noteVisit(pathname), [pathname]); // Recent, in O then P and O then I
+  useEffect(() => noteVisit(pathname), [pathname]); // Recent, in Open issue…
   useEffect(() => ui.clearSelection(), [pathname]); // a selection belongs to its page's list
   const chat = chatOf(pathname), { over: Over } = appAt(pathname);
   useLayoutEffect(() => arrange(chat.session), [chat.session]);

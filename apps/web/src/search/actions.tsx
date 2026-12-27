@@ -59,15 +59,15 @@ function issueActions(slug: string): Action[] {
   return [
     ...(session ? [] : [{ id: "start", icon: GLYPH.chat, label: "Start an agent", also: "session chat run begin", run: () => startAgent(slug) }]),
     ...(row && end ? [{ id: "done", icon: fieldIcon("state", "done"), label: "Mark as done", also: "finish close complete", hint: "Ctrl ↵", run: () => finish(row) }] : []),
-    { id: "status", icon: fieldIcon("state", i.state), label: "Change status…", also: "state move", hint: "S", run: () => fieldMenu(slug, "state", i.state, inBox(fieldIcon("state", i.state))) },
-    { id: "priority", icon: fieldIcon("priority", i.priority), label: "Change priority…", hint: "P", run: () => fieldMenu(slug, "priority", i.priority, inBox(fieldIcon("priority", i.priority))) },
+    { id: "status", icon: fieldIcon("state", i.state), label: "Change status…", also: "state move", run: () => fieldMenu(slug, "state", i.state, inBox(fieldIcon("state", i.state))) },
+    { id: "priority", icon: fieldIcon("priority", i.priority), label: "Change priority…", run: () => fieldMenu(slug, "priority", i.priority, inBox(fieldIcon("priority", i.priority))) },
     { id: "labels", icon: GLYPH.label, label: "Change labels…", also: "tags", run: () => labelMenu([slug], inBox(GLYPH.label)) },
     { id: "parent", icon: GLYPH.parent, label: "Set parent…", run: () => parentPicker(i.parent, slug, inBox(GLYPH.parent), (to) => { if (to !== (i.parent || "")) setField(slug, "parent", to); }) },
     { id: "sub", icon: GLYPH.plus, label: "Add sub-issue", also: "create child", run: () => ui.openCreator({ parent: slug, parentTitle: i.title }) },
     ...(session ? [{ id: "chat", icon: GLYPH.chat, label: "Open chat", also: "session", hint: "I", run: () => openSession(session, slug) }, ...contextActions(session)] : []),
     { id: "link", icon: GLYPH.link, label: "Copy issue URL", also: "link share", run: () => copyUrl(slug) },
     { id: "id", icon: GLYPH.id, label: "Copy issue ID", run: () => copyId(slug) },
-    { id: "delete", icon: GLYPH.trash, label: "Delete issue", also: "remove trash", hint: "Ctrl ⌫", run: () => remove(slug, here) },
+    { id: "delete", icon: GLYPH.trash, label: "Delete issue", also: "remove trash", run: () => remove(slug, here) },
   ];
 }
 

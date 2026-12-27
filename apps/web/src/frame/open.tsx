@@ -1,4 +1,4 @@
-// Linear's O then I (measured on linear.app on 21 Oct): its command menu, narrowed to issues, opens one. Untyped, the
+// Open issue… (measured on linear.app on 21 Oct): Linear's command menu, narrowed to issues, opens one. Untyped, the
 // open issue's own come first (its parent and sub-issues), then those opened lately, as Linear's Related and Recent,
 // then the rest; typing keeps the rows holding every word.
 import { go } from "../app/nav";
