@@ -31,6 +31,7 @@ for (const name of ["LISTEN_FDS", "LISTEN_PID", "LISTEN_FDNAMES"]) delete proces
 // (2 Nov: "usually people name it app environment = prod, local ... here probably we have main and test").
 export const ENV = process.env.DESK_ENV === "test" ? "test" : "main";
 export const TEST = ENV === "test";
-// Whether desk connects to Jira and GitHub and listens: the user's desk does, and a test desk only when told
-// with DESK_CONNECT=1, so that two desks never pop the same message up twice. DESK_CONNECT=0 keeps any desk off them.
+// Whether desk checks a link with Jira or GitHub as it is attached, reads a thread whole and asks GitHub which pull
+// request a command opened: the user's desk does, and a test desk only when told with DESK_CONNECT=1. DESK_CONNECT=0
+// keeps any desk from those.
 export const CONNECT = process.env.DESK_CONNECT ? process.env.DESK_CONNECT === "1" : !TEST;

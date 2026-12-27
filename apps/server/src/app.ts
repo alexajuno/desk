@@ -12,7 +12,7 @@ import * as apps from "./apps.ts";
 import * as chats from "./chats.ts";
 import * as conversation from "./conversation.ts";
 import * as customeditors from "./customeditors.ts";
-import { ADDRESS, CONNECT, expand, HOME, PORT, TEST } from "./config.ts";
+import { ADDRESS, expand, HOME, PORT, TEST } from "./config.ts";
 import * as store from "./issues.ts";
 import { byRank, CLOSED } from "./issues.ts";
 import * as land from "./land.ts";
