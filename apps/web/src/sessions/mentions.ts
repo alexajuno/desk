@@ -23,7 +23,7 @@ const PATH = /^(~|\.\.?)?\//;
 const HOME = /^\/home\/[^/]+(?=\/|$)/;
 const SHOWN = { paths: 7, issues: 5, agents: 6 };
 const BESIDE_OTHERS = 3;
-const NO_MATCH = 5;
+const NO_MATCH = 6;
 const SLOW_MS = 120;
 const DAY = 86400;
 
@@ -115,7 +115,8 @@ function lately(session: string): MentionPick[] {
 }
 
 function together(kinds: Ranked[][]): MentionPick[] {
-  const groups = kinds.filter((g) => g.length);
+  const found = kinds.filter((g) => g.length);
+  const groups = found.length > 1 ? found.map((g) => g.filter((r) => r.rank < NO_MATCH)).filter((g) => g.length) : found;
   return groups.sort((a, b) => Math.floor(a[0].rank) - Math.floor(b[0].rank)).flatMap((g) => (groups.length > 1 ? g.slice(0, BESIDE_OTHERS) : g).map((r) => r.pick));
 }
 
