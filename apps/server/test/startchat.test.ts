@@ -54,9 +54,9 @@ test("it takes the project most chats of its folder have, and at home none", asy
   assert.deepEqual(projects, [{ project: "acme" }, undefined]);
 });
 
-test("an agent's chat runs as the agent, a folder's own included, and is in progress only once the user writes", async () => {
+test("an agent's chat runs as the agent, a folder's own included, and no chat starts done", async () => {
   const { session } = (await start({ message: "plan my week", agent: "coach" })).json();
-  assert.deepEqual([started().agent, started().model, chats.chatOfSession(session)!.state], ["coach", "opus", "done"]);
+  assert.deepEqual([started().agent, started().model, chats.chatOfSession(session)!.state], ["coach", "opus", "running"]);
   await start({ message: "go", agent: "local", folder: work, model: "haiku" });
   assert.deepEqual([started().agent, started().model, started().cwd], ["local", "haiku", work]);
 });

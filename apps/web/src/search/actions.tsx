@@ -2,14 +2,14 @@
 // of the app", the user, 17 Nov). On a chat, or with a row in focus, its own actions come first, under its chip;
 // the app's come after. Each shows its key, so the box teaches the keys it stands in for.
 import type { ReactNode } from "react";
-import { canFinish, finish, startAgent } from "../agents/acts";
+import { canFinish, finish, reopen, startAgent } from "../agents/acts";
 import { rowOfSession } from "../agents/listing";
 import type { Action } from "../app/define";
 import { commands, create } from "../rein/app";
 import { go } from "../app/nav";
 import { fold } from "../lib/rein";
 import { copyId, copyUrl, remove, setField } from "../issues/actions";
-import { fieldMenu, parentPicker, statusMenu } from "../issues/menus";
+import { fieldMenu, parentPicker } from "../issues/menus";
 import { chatLabelMenu, labelMenu } from "../issues/labels";
 import { chatActions } from "../sessions/chatActions";
 import { openContext } from "../sessions/ContextCard";
@@ -71,10 +71,9 @@ function chatSubjectActions(session: string): Action[] {
   const c = issues.chatOfSession.get(session), row = rowOfSession(session);
   if (!c) return [];
   const pinned = !!frame.data?.pinned.some((p) => p.session === session), { pin, rename, remove: drop } = chatActions(session, row, pinned);
-  const status = fieldIcon("state", c.state);
   return [
     ...(row && canFinish(row) ? [{ id: "done", icon: fieldIcon("state", "done"), label: "Mark as done", also: "finish close complete", hint: "Ctrl ↵", run: () => finish(row) }] : []),
-    { id: "status", icon: status, label: "Change status…", also: "state move", run: () => statusMenu(session, inBox(status)) },
+    ...(row && (c.state === "done" || c.state === "dropped") ? [{ id: "open-again", icon: fieldIcon("state", "running"), label: "Open again", also: "reopen undo done", run: () => reopen(row) }] : []),
     { id: "labels", icon: GLYPH.label, label: "Change labels…", also: "tags", run: () => chatLabelMenu(session, inBox(GLYPH.label)) },
     { id: "pin", icon: GLYPH.pin, label: pinned ? "Unpin chat" : "Pin chat", hint: "⇧ P", run: pin },
     { id: "rename", icon: GLYPH.pencil, label: "Rename chat…", hint: "R", run: () => rename(inBox(GLYPH.pencil)) },

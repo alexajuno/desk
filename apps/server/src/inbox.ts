@@ -81,7 +81,6 @@ export function unreadSessions(): Set<string> {
   return found;
 }
 
-export const readAt = (session: string): number | null => [...rows.values()].find((r) => r.session === session)?.read ?? null;
 
 export const unreadCount = () => [...rows.values()].filter((r) => r.read === null).length;
 

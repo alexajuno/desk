@@ -197,7 +197,9 @@ store.onSaved(async (tx, before, i) => {
   if (!chat) return;
   const next = structuredClone(chat), worn = structuredClone(chat);
   wear(worn, i);
-  if (before.state !== i.state) next.state = worn.state;
+  // Done is the user's to set: an agent's call moves the issue alone ("probably a session can't mark something as done on
+  // its own", the user, 31 Dec).
+  if (before.state !== i.state && !(worn.state === "done" && activity.who() === "claude")) next.state = worn.state;
   if (before.state !== i.state || before.waiting_on !== i.waiting_on) next.waiting_on = worn.waiting_on;
   if (before.title !== i.title) next.named = worn.named;
   if (JSON.stringify(before.labels) !== JSON.stringify(i.labels)) next.labels = worn.labels;
@@ -237,6 +239,14 @@ export async function wait(id: string, on: string): Promise<boolean> {
   chat.state = "waiting";
   chat.waiting_on = on;
   await save(chat);
+  return true;
+}
+
+// The user wrote in the chat.
+export async function reopen(session: string): Promise<boolean> {
+  const chat = agentChatOf(session);
+  if (!chat || chat.lead || !["done", "waiting"].includes(chat.state)) return false;
+  await setState(chat.id, "running");
   return true;
 }
 
@@ -422,7 +432,7 @@ const agentRuns = (agent: Agent): models.Pick => ({ ...(agent.model && { model: 
 // one.
 export async function agentChat(agent: Agent | null, message?: hosted.Content, more: Partial<Chat> = {}, pick: models.Pick = {}): Promise<Chat> {
   const chat: Chat = { id: newId(), kind: "panel", ...(agent ? { agent: agent.name, title: agent.name } : { bare: true, title: "Chat" }), created: now(),
-    session: randomUUID(), cwd: HOME, state: "done", ...more }; // the user has said nothing in it yet
+    session: randomUUID(), cwd: HOME, state: "running", ...more };
   if (agent) await models.keep(chat.session, { ...agentRuns(agent), ...pick });
   await hosted.start({ ...(hostOptions(chat)), ...(message ? { message } : {}) });
   await save(chat);

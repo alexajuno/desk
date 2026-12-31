@@ -17,11 +17,11 @@ async function read(id: string) {
 
 // The chat done by hand, and its reply read. Undo gives back the status it had.
 export function finish(r: AgentRow) {
-  const was = issues.chatOfSession.get(r.session)?.state;
+  const chat = issues.chatOfSession.get(r.session), was = chat?.state, on = chat?.waiting_on;
   if (!canFinish(r) || !was) return;
   if (r.news && r.unread) void read(r.news);
   void setChat(r.session, "state", "done");
-  toast(`Done: ${r.title}`, { label: "Undo", run: () => void setChat(r.session, "state", was) });
+  toast(`Done: ${r.title}`, { label: "Undo", run: () => void (on ? setChat(r.session, "waiting_on", on) : setChat(r.session, "state", was)) });
 }
 
 export const reopen = (r: AgentRow) => void setChat(r.session, "state", "running");

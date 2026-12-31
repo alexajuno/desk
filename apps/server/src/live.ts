@@ -31,7 +31,6 @@ import * as hosted from "./hosted.ts";
 import * as inbox from "./inbox.ts";
 import * as models from "./models.ts";
 import * as roster from "./roster.ts";
-import * as silence from "./silence.ts";
 import * as teammates from "./teammates.ts";
 import * as transcript from "./transcript.ts";
 import type { Item } from "./transcript.ts";
@@ -325,7 +324,7 @@ export async function send(id: string, sent: Sent): Promise<void> {
     return;
   }
   await agents.tell(id, content(m), m.uuid, m.now);
-  await silence.reopen(id);
+  await chats.reopen(id);
   moved([id]); // the host holds it now: its panels join its stream
 }
 
@@ -353,7 +352,7 @@ export async function edit(id: string, { key, text, uuid }: Edit): Promise<void>
     if (cut) for (const [ws] of open()) ws.close();
     throw error;
   }
-  await silence.reopen(id);
+  await chats.reopen(id);
   moved([id]);
 }
 

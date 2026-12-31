@@ -11,7 +11,6 @@ import * as db from "./db.ts";
 import * as follows from "./follows.ts";
 import * as hosted from "./hosted.ts";
 import * as idle from "./idle.ts";
-import * as silence from "./silence.ts";
 import * as inbox from "./inbox.ts";
 import * as store from "./issues.ts";
 import * as models from "./models.ts";
@@ -51,7 +50,6 @@ chats.watchTitles();
 changes.start();
 opened.start();
 if (!TEST) idle.start();
-silence.start();
 // Once a host's code lands, a host of it starts beside the older one, at once, so that no new chat waits for its start
 // (1 Nov: "i start a new chat from ctrl shift o and there was a few seconds delay"); the older one quits once it holds
 // no session (hosted.ts).
@@ -72,7 +70,6 @@ async function stop() {
   sync.closeAll();
   turns.stop();
   idle.stop();
-  silence.stop();
   follows.close();
   waits.close();
   const late = setTimeout(() => process.exit(0), 2000);

@@ -570,7 +570,7 @@ export async function renameChat(id: string, title: string) {
 
 // A chat's status, or one of its labels: key:value sets it, key: takes it away. The status shows at once, until the
 // chat's row holds it.
-export async function setChat(id: string, field: "state" | "label", value: string) {
+export async function setChat(id: string, field: "state" | "label" | "waiting_on", value: string) {
   if (field === "state") ui.paint(id, "state", value);
   try {
     const res = await postJson(`/api/live/${id}/set`, { field, value });

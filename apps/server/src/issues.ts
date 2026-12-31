@@ -269,7 +269,7 @@ async function upsert(tx: Db, i: Issue) {
 
 async function put(tx: Db, i: Issue, before?: Issue | null) {
   before ??= (await tx.query<Issue>("select * from issues where slug = $1", [i.slug])).rows[0] ?? null;
-  // The wait's note belongs to the wait: one that ends drops it, so a later wait starts afresh. So do Landing's, and Done's word on where the work landed, which a parent waiting on its sub-issues keeps (landedState), and so does one reopened by the user writing in its chat (silence.ts).
+  // The wait's note belongs to the wait: one that ends drops it, so a later wait starts afresh. So do Landing's, and Done's word on where the work landed, which a parent waiting on its sub-issues keeps (landedState), and so does one reopened by the user writing in its chat (chats.ts, reopen).
   if (i.state !== "waiting") i.waiting_on = i.waiting_since = null;
   else if (!i.waiting_since) i.waiting_since = now();
   if (i.state !== "landing") i.landing = null;

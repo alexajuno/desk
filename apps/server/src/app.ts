@@ -44,7 +44,7 @@ import * as window from "./window.ts";
 
 type Req = FastifyRequest<{ Params: Record<string, string>; Querystring: Record<string, string>; Body: Record<string, string> | undefined }>;
 
-// A chat that closes, Done or Dropped by any path (the status menu, a day of silence), closes its session and its
+// A chat that closes, Done or Dropped by any path (the user's Mark as done, an issue's), closes its session and its
 // teammates' at once rather than idle for IDLE_CLOSE (host.ts), so what
 // they hold is freed now: "after approval, the resource isn't released right away" (the user, 16 Nov), and "the
 // rule might need to be broader? when status change too, not just the approve button" (the user, 16 Nov).
@@ -645,6 +645,7 @@ export async function create(): Promise<FastifyInstance> {
     const chat = chats.agentChatOf(sessionOf(req));
     if (!chat) throw new HttpError(404, "No such chat");
     if (field === "state" && chats.STATES.includes(String(value))) chat.state = String(value);
+    else if (field === "waiting_on" && typeof value === "string") Object.assign(chat, { state: "waiting", waiting_on: value }); // Undo of Mark as done
     else if (field === "label") chat.labels = labels.changed(chat.labels ?? null, labels.changesOf(value)) ?? undefined;
     else throw new HttpError(422, `Send a field, state (${chats.STATES.join(", ")}) or label (key:value), and its value.`);
     await chats.save(chat);
