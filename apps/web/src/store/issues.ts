@@ -44,6 +44,7 @@ export interface Chat {
   teammate?: string | null;
   threads?: string[] | null; // its links
   state: State;
+  waiting_on?: string | null; // in waiting, what its agent said it waits on
   labels: Record<string, string> | null; // the server's labels.ts
 }
 

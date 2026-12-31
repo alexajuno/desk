@@ -327,7 +327,8 @@ const HeadStatus = observer(function HeadStatus({ id }: { id: string }) {
   const row = rowOfSession(id);
   if (!row) return null;
   const done = isClosed(row.status), can = done || canFinish(row);
-  const title = `${STATUS_NAMES[row.status]}${done ? ": open it again" : can ? ": mark as done  Ctrl ↵" : ""}`;
+  const says = row.waitingOn ? `Waiting on ${row.waitingOn}` : STATUS_NAMES[row.status];
+  const title = `${says}${done ? ": open it again" : can ? ": mark as done  Ctrl ↵" : ""}`;
   return (
     <FieldChip look="quiet" title={title} onClick={() => { if (done) reopen(row); else if (can) finish(row); }}>
       <span {...stylex.props(fr.headStatus)}><StateIcon state={row.status} /></span>

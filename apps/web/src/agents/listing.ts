@@ -14,6 +14,7 @@ export interface AgentRow {
   unread: boolean;
   news: string | null;
   waits: boolean;
+  waitingOn: string | null;
   at: number;
 }
 
@@ -23,7 +24,7 @@ const seconds = (at: string | null | undefined) => (at ? Date.parse(at) / 1000 |
 
 function standing(c: Chat, asks: boolean, busy: Set<string>): Status {
   const painted = ui.overrides.get(c.session)?.state as State | undefined;
-  if (painted && painted !== c.state) return painted;
+  if (painted && painted !== c.state) return painted === "running" ? "review" : painted;
   if (busy.has(c.session)) return "running";
   return asks || c.state === "running" ? "review" : c.state;
 }
@@ -39,14 +40,15 @@ function rowOfChat(c: Chat, r: InboxRow | undefined, busy: Set<string>): AgentRo
   const title = c.named ?? (c.bare && !UNTITLED.has(c.title) ? c.title : null) ?? listed?.title ?? r?.title;
   if (!title || !(listed || r || c.issue || c.state !== "done")) return null;
   const unread = r?.read === null, waits = !!r?.waits;
+  const status = standing(c, waits, busy);
   return {
-    key: c.id, session: c.session, title, project: c.labels?.project ?? null, status: standing(c, unread || waits, busy),
-    unread, news: r?.id ?? null, waits, at: Math.max(listed?.moved ?? 0, r?.at ?? 0) || seconds(c.updated) || seconds(c.created),
+    key: c.id, session: c.session, title, project: c.labels?.project ?? null, status,
+    unread, news: r?.id ?? null, waits, waitingOn: status === "waiting" ? c.waiting_on ?? null : null, at: Math.max(listed?.moved ?? 0, r?.at ?? 0) || seconds(c.updated) || seconds(c.created),
   };
 }
 
 function allRows(): AgentRow[] {
-  const busy = new Set((frame.data?.sessions ?? []).map((s) => s.session)), news = new Map<string, InboxRow>();
+  const busy = new Set((frame.data?.sessions ?? []).filter((s) => s.turn).map((s) => s.session)), news = new Map<string, InboxRow>();
   for (const r of issues.inbox.values()) if (!r.gone && r.session) news.set(r.session, r);
   const rows: AgentRow[] = [];
   for (const c of issues.chats.values()) {

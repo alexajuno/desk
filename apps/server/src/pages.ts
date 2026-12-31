@@ -292,7 +292,8 @@ function workingNow() {
   const shown = new Set(turns.open().map((r) => leadOf(r.id)).filter((s): s is string => s !== null && turns.running(s)));
   return [...shown].map((session) => {
     const chat = bySession.get(session);
-    return { session, title: chat ? chatTitle(chat) : sessions.titleOf(session), since: turns.prompted(session) };
+    const turn = turns.working(session) || Boolean(chat && chats.teammatesOf(chat.id).some((m) => turns.working(m.session)));
+    return { session, title: chat ? chatTitle(chat) : sessions.titleOf(session), since: turns.prompted(session), turn };
   });
 }
 

@@ -200,6 +200,7 @@ function kept(written: Row[], compacted: string[] = []) {
   for (const r of written) {
     const was = rows.get(r.id)?.working ?? false;
     if (was !== r.working) chats.moved(r.id);
+    if (!was && r.working) void chats.resume(r.id).catch((error) => console.error(`rein: ${r.id} is at work again`, error));
     if (was && !r.working) ended.push(r.id);
     if (!r.open) tasks.delete(r.id);
     rows.set(r.id, r);

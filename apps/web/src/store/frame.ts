@@ -14,16 +14,17 @@ export interface ChatRow {
   agent?: string; // an agent's chat: its agent
 }
 
-// A session with a turn running now, as the bar's Sessions item lists it.
+// A session at work now, in a turn or only in the background, as the bar's Sessions item lists it.
 export interface OpenSession {
   session: string; title: string;
   since: number | null; // when the user last wrote to it, in seconds
+  turn: boolean; // a turn of it or of a teammate runs
 }
 
 export interface FrameData {
   pinned: ChatRow[]; // the sessions the user pinned, in the order pinned
   chats: ChatRow[]; // the other sessions still in hand, the newest first
-  sessions: OpenSession[]; // those with a turn running (the server's pages.ts, workingNow)
+  sessions: OpenSession[]; // those at work (the server's pages.ts, workingNow)
   live: Record<string, string>; // slug: where its session stands, for each open issue with one
   dictates?: boolean;
 }

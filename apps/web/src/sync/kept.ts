@@ -4,7 +4,7 @@ export interface Kept { key: string; at: number }
 
 const MOST: Record<Kind, number> = { chats: 60, pages: 60, rows: 20, drafts: 50 };
 
-const SHAPE = 5;
+const SHAPE = 6;
 
 const opened = new Promise<IDBDatabase | null>((done) => {
   try {

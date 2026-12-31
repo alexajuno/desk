@@ -54,7 +54,7 @@ interface Found { title: string; snippet: string }
 
 const actionRow = (a: Action, title = a.label, snippet = ""): Hit => ({ kind: "action", key: `action:${a.id}`, title, snippet, act: a });
 
-const rowHit = (r: AgentRow, m: Found = { title: escape(r.title), snippet: "" }): Hit => ({ kind: "chat", key: r.session, ...m, row: r, session: r.session });
+const rowHit = (r: AgentRow, m: Found = { title: escape(r.title), snippet: "" }): Hit => ({ kind: "chat", key: r.session, ...m, snippet: m.snippet || escape(r.waitingOn ?? ""), row: r, session: r.session });
 
 function rowSections(rows: AgentRow[], most: number, found?: Map<string, Found>): Section[] {
   return [{ key: "all", hits: rows.slice(0, most).map((r) => rowHit(r, found?.get(r.session))) }];

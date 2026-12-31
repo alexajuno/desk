@@ -47,6 +47,7 @@ export interface Chat {
   lead?: string;
   teammate?: string;
   state: string; // where it stands (STATES)
+  waiting_on?: string;
   labels?: Labels;
 }
 
@@ -149,13 +150,14 @@ const now = () => store.now();
 
 // --- the table -------------------------------------------------------------------------------------------------------
 
-const COLUMNS = ["id", "kind", "title", "created", "updated", "session", "issue", "folder", "cwd", "agent", "bare", "named", "from", "automation", "threads", "seen", "deleted", "lead", "teammate", "state", "labels"] as const;
+const COLUMNS = ["id", "kind", "title", "created", "updated", "session", "issue", "folder", "cwd", "agent", "bare", "named", "from", "automation", "threads", "seen", "deleted", "lead", "teammate", "state", "labels", "waiting_on"] as const;
 
 const UPSERT = `insert into chats (${COLUMNS.map((c) => `"${c}"`).join(", ")})
   values (${COLUMNS.map((_, n) => `$${n + 1}`).join(", ")})
   on conflict (id) do update set ${COLUMNS.slice(1).map((c) => `"${c}" = excluded."${c}"`).join(", ")}`;
 
 async function put(tx: Db, chat: Chat) {
+  if (chat.state !== "waiting") delete chat.waiting_on;
   const value = (c: (typeof COLUMNS)[number]) => (c === "bare" ? Boolean(chat[c]) : c === "threads" ? (chat[c]?.length ? chat[c] : null) : (chat[c] ?? null));
   await tx.query(UPSERT, COLUMNS.map(value));
 }
@@ -182,6 +184,7 @@ store.onRename(async (tx, from, to) => {
 // What an issue says of its chat's work, which the chat holds itself.
 function wear(chat: Chat, i: Issue) {
   chat.state = i.state === "landing" ? "running" : i.state;
+  chat.waiting_on = i.waiting_on ?? undefined;
   chat.named = i.title;
   if (i.labels) chat.labels = i.labels;
   else delete chat.labels;
@@ -195,6 +198,7 @@ store.onSaved(async (tx, before, i) => {
   const next = structuredClone(chat), worn = structuredClone(chat);
   wear(worn, i);
   if (before.state !== i.state) next.state = worn.state;
+  if (before.state !== i.state || before.waiting_on !== i.waiting_on) next.waiting_on = worn.waiting_on;
   if (before.title !== i.title) next.named = worn.named;
   if (JSON.stringify(before.labels) !== JSON.stringify(i.labels)) next.labels = worn.labels;
   if (JSON.stringify(next) === JSON.stringify(chat)) return;
@@ -224,6 +228,21 @@ export async function setState(id: string, state: string) {
   if (chat.state === state) return;
   chat.state = state;
   await save(chat);
+}
+
+// What the chat's agent says it waits on (host.ts, wait_for), until its next turn starts. A chat the user closed stays so.
+export async function wait(id: string, on: string): Promise<boolean> {
+  const chat = load(id);
+  if (store.CLOSED.has(chat.state)) return false;
+  chat.state = "waiting";
+  chat.waiting_on = on;
+  await save(chat);
+  return true;
+}
+
+export async function resume(session: string) {
+  const chat = ofSession(session);
+  if (chat?.state === "waiting") await setState(chat.id, "running");
 }
 
 // At start: every row is read, then kept. Until 8 Nov rein also read in the chats' files from before the table (19

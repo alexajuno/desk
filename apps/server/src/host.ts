@@ -36,10 +36,11 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { query, type HookInput, type HookJSONOutput, type Query, type SDKMessage, type SDKResultMessage, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import { createSdkMcpServer, query, tool, type HookInput, type HookJSONOutput, type Query, type SDKMessage, type SDKResultMessage, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import Fastify from "fastify";
 import websocket from "@fastify/websocket";
 import { WebSocket } from "ws";
+import { z } from "zod";
 import { startingMode } from "./permission.ts";
 import * as streamed from "./streamed.ts";
 import { IDLE_CLOSE, tasksOf, type Streamed } from "./streamed.ts";
@@ -178,6 +179,23 @@ async function stepDone(id: string, input: HookInput): Promise<HookJSONOutput> {
   }
 }
 
+const WAIT_FOR = "Call this last in a turn that ends with the work waiting on something other than the user, such as a review, QA, a release, "
+  + "a background command or a set time, and name that thing in a few words. Do not call it when the user has to answer or decide something, "
+  + "nor for a dev server left running.";
+
+async function waitFor(id: string, on: string): Promise<string> {
+  try {
+    const res = await fetch(`${REIN}/api/sessions/${id}/waiting`, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ on }), signal: AbortSignal.timeout(5_000) });
+    if (res.ok) return "Noted.";
+  } catch {}
+  return "rein did not answer, so this was not noted.";
+}
+
+const reinTools = (id: string) => createSdkMcpServer({ name: "rein", tools: [
+  tool("wait_for", WAIT_FOR, { on: z.string() }, async ({ on }) => ({ content: [{ type: "text", text: await waitFor(id, on) }] }), { alwaysLoad: true }),
+] });
+
 type Waiting = Pick<Session, "inbox" | "held" | "failed" | "compacting" | "working" | "since">;
 
 function start(o: StartOptions, waiting: Waiting = { inbox: [], held: [], failed: null, compacting: false, working: false, since: Date.now() }): Session {
@@ -186,8 +204,10 @@ function start(o: StartOptions, waiting: Waiting = { inbox: [], held: [], failed
   const s: Session = { id, o: { ...o, id, message: undefined, uuid: undefined, resumeAt: undefined, compact: undefined }, q: null as unknown as Query, ...waiting, compact: null, compacted: false, why: "", wake: null, cut: false,
     heard: Date.now(), prompted: null, replied: null, finished: null, spent: null, windows: {}, watchers: new Set(), closing: false,
     moving: null, closed: false, opening: new Set(), ended: Promise.resolve(), ...streamed.nothing() };
-  // The first message waits in the inbox before the SDK first reads it, which it does as query() starts.
+  // The first message waits in the inbox before the SDK first reads it.
   if (o.message || o.compact) queue(s, o.message ? userMessage(o.message, o.uuid) : null, o.compact);
+  // With an MCP server of its own, query() reads the inbox a moment later, and the session is at work from now.
+  if (s.inbox.length) setWorking(s, true);
   s.q = query({
     prompt: inbox(s),
     options: {
@@ -204,6 +224,8 @@ function start(o: StartOptions, waiting: Waiting = { inbox: [], held: [], failed
       ...(startingMode() ? { permissionMode: startingMode() } : {}),
       ...(o.env ? { env: { ...process.env, ...o.env } } : {}),
       hooks: { PostToolUse: [{ matcher: "TaskUpdate", hooks: [(input) => stepDone(id, input)] }] },
+      mcpServers: { rein: reinTools(id) },
+      allowedTools: ["mcp__rein__wait_for"],
       includePartialMessages: true,
       pathToClaudeCodeExecutable: CLAUDE,
     },

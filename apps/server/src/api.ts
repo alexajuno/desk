@@ -380,6 +380,14 @@ export function routes(app: FastifyInstance) {
     return { says: "rein compacts this chat once this turn ends, then resumes it. End the turn now." };
   });
 
+  app.post("/api/sessions/:slug/waiting", async (req: Req) => {
+    const chat = chats.agentChatOf(req.params.slug);
+    if (!chat) throw new HttpError(404, "rein runs no such session.");
+    const on = str(((req.body ?? {}) as Record<string, unknown>).on).replace(/\s+/g, " ").trim().slice(0, 200);
+    if (!on) throw new HttpError(422, "Say what the chat waits on: on.");
+    return { waiting: await chats.wait(chat.id, on) };
+  });
+
   app.get("/api/sessions/:slug/step", async (req: Req) => ({ note: await harness.afterStep(req.params.slug) }));
 
   app.get("/api/sessions/:slug", async (req: Req) => {

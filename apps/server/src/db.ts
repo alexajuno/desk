@@ -148,7 +148,8 @@ create table if not exists chats ( -- rein's chats (chats.ts): each a session wi
   deleted text, -- when the user deleted it: out of sight, its row and transcript kept
   noted double precision, -- when its agent said its last turn needs nothing of the user (chats.ts, noted)
   state text not null default 'done', -- where it stands: backlog, running, waiting, done or dropped (chats.ts, STATES)
-  labels json -- {key: value}, as {"project": "rein"} (labels.ts)
+  labels json, -- {key: value}, as {"project": "rein"} (labels.ts)
+  waiting_on text -- in waiting, what its agent said it waits on
 );
 -- The events table, an event log nothing writes or reads now: a copy of it that exists is left as it is.
 drop table if exists event_cursors; -- each topic's last event its owner was woken with, which left with rein's gate on 12 Nov
@@ -359,6 +360,7 @@ const ADDED: [table: string, column: string, kind: string][] = [
   ["chats", "labels", "json"],
   ["chats", "lead", "text"],
   ["chats", "teammate", "text"],
+  ["chats", "waiting_on", "text"],
   ["issues", "labels", "json"],
   ["issues", "links", "json"],
   ["issues", "num", "integer"],
