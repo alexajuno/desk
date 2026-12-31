@@ -5,6 +5,7 @@ import * as db from "./db.ts";
 import * as kinds from "./followkinds.ts";
 import { type Follow, type NewsEvent, Refused, timing } from "./followkinds.ts";
 import * as jira from "./jira.ts";
+import { CLOSED } from "./issues.ts";
 import { fill, HANDED } from "./prompts.ts";
 
 export { type NewsEvent, Refused, timing };
@@ -66,6 +67,29 @@ const gone = (session: string) => {
   return !chat || Boolean(chat.deleted);
 };
 
+// Done pauses a chat's follows: they stay, and news for them is dropped until it is opened again ("done means, you stop
+// subscribing to all signals/follows", the user, 31 Dec). A teammate is done with its lead.
+function paused(session: string): boolean {
+  let chat = chats.agentChatOf(session);
+  if (chat?.lead) chat = chats.found(chat.lead) ?? chat;
+  return Boolean(chat && CLOSED.has(chat.state));
+}
+
+async function discard(f: Follow, items = f.items) {
+  if (!items.length) return;
+  const gone = new Set(items.map((i) => i.id));
+  f.items = f.items.filter((i) => !gone.has(i.id));
+  if (f.kind === "slack") f.about.mark = latest(f.about.mark!, items);
+  if (items.some((i) => i.ends)) await drop(f.link);
+  else await save(f);
+}
+
+// The chat came to done or dropped: what waits for it goes.
+export function hush(session: string) {
+  for (const f of mine(session)) void discard(f).catch((error) => console.error(`rein: following, ${(error as Error).message}`));
+  plan(session);
+}
+
 function plan(session: string) {
   const due = mine(session).filter((f) => live(f.made)).flatMap((f) => f.items.filter((i) => i.wake).map((i) => i.due));
   if (!due.length) return cancel(`wake ${session}`);
@@ -97,6 +121,10 @@ async function deliver(link: string): Promise<boolean> {
   if (gone(f.session)) {
     console.error("rein: the chat that followed a link is gone, so its follows are too");
     await dropChat(f.session);
+    return true;
+  }
+  if (paused(f.session)) {
+    await discard(f);
     return true;
   }
   const items = [...f.items];
@@ -219,6 +247,14 @@ async function handle(id: string) {
       if (!kept || seen.has(key)) continue;
       await mark(key);
       if (found === "nothing") continue;
+      if (paused(kept.session)) {
+        // Nothing more comes of a pull request that is over, done or not, so its follow ends as ever.
+        if (found === "over" || found.ends) {
+          await drop(kept.link);
+          plan(kept.session);
+        }
+        continue;
+      }
       if (found === "over") {
         const last = kept.items.at(-1);
         if (last && kept.items.some((i) => i.wake)) last.ends = true;
@@ -292,6 +328,10 @@ async function lookAt(link: string): Promise<boolean> {
   const items = rows.filter((r) => Number(r.ts) > Number(f.about.mark) && r.who !== me).map((r) => known.get(r.ts) ?? kinds.slackItem(r));
   const fresh = items.some((i) => !known.has(i.id));
   f.items = items;
+  if (paused(f.session)) {
+    await discard(f);
+    return true;
+  }
   await save(f);
   listener();
   if (fresh) {

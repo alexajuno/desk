@@ -383,3 +383,40 @@ test("news is one JSON event, and a form cannot send it", async () => {
   assert.equal((await call("POST", "/api/news", { data: {} })).statusCode, 422);
   await news("mail.message");
 });
+
+test("news to a done chat is dropped, what waited for it too, and comes again once it is opened", async () => {
+  const session = await chat(), of = () => chats.agentChatOf(session)!;
+  await follow(session, PR);
+  await follow(session, SLACK);
+  await gh("review", { verdict: "approved", review_id: 1 });
+  assert.equal((await every()).find((f) => f.link === PR)!.waiting, 1);
+  await chats.setState(of().id, "done");
+  await quiet();
+  assert.equal((await every()).find((f) => f.link === PR)!.waiting, 0);
+  await gh("comment", { comment_id: 2 });
+  thread([["1700000000.000100", "bo", "the deploy is stuck"], ["1700000001.000100", "bo", "said while done"]]);
+  await ring();
+  await until(() => looked() >= 2);
+  await quiet();
+  assert.deepEqual(told(), []);
+  assert.equal((await every()).length, 2);
+
+  assert.equal(await chats.reopen(session), true);
+  await gh("comment", { comment_id: 3 });
+  const [first] = await says(1);
+  assert.ok(first.text.includes("issuecomment-3") && !first.text.includes("issuecomment-2") && !first.text.includes("approved"), first.text);
+  thread([["1700000000.000100", "bo", "the deploy is stuck"], ["1700000001.000100", "bo", "said while done"], ["1700000002.000100", "bo", "said once open"]]);
+  await ring();
+  const last = (await says(2)).at(-1)!.text;
+  assert.ok(last.includes("said once open") && !last.includes("said while done"), last);
+});
+
+test("a merge while the chat is done ends the follow, and tells nothing", async () => {
+  const session = await chat();
+  await follow(session, PR);
+  await chats.setState(chats.agentChatOf(session)!.id, "done");
+  await gh("merged");
+  await quiet();
+  assert.deepEqual(told(), []);
+  assert.deepEqual(await every(), []);
+});
