@@ -179,9 +179,9 @@ async function stepDone(id: string, input: HookInput): Promise<HookJSONOutput> {
   }
 }
 
-const WAIT_FOR = "Call this last in a turn that ends with the work waiting on something other than the user, such as a review, QA, a release, "
-  + "a background command or a set time, and name that thing in a few words. Do not call it when the user has to answer or decide something, "
-  + "nor for a dev server left running.";
+const WAIT_FOR = "Call this last in a turn after which the work still waits on something other than the user, such as a review, QA, a release, "
+  + "a background command or a set time, even when what you were asked for in this turn is done, and name that thing in a few words. "
+  + "Do not call it when the user has to answer or decide something, nor for a dev server left running.";
 
 async function waitFor(id: string, on: string): Promise<string> {
   try {
