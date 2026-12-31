@@ -1,4 +1,4 @@
-// What each of rein's pages shows, as data for the app (apps/web), from the same rules the Python's app.py kept: the
+// What each of desk's pages shows, as data for the app (apps/web), from the same rules the Python's app.py kept: the
 // Inbox, the sidebar, and every page's JSON.
 // Dates come formatted as the old pages formatted them.
 import * as settings from "./settings.ts";
@@ -29,7 +29,7 @@ const asking = turns.asking;
 
 // --- the sessions, for the Inbox and the sidebar's Chats ------------------------------------------------------------------
 
-// Every chat rein keeps, each session once: rein's own, an agent's, a bare one, an automation's run, the one that moved
+// Every chat desk keeps, each session once: desk's own, an agent's, a bare one, an automation's run, the one that moved
 // last first. A chat the user deleted is left out (chats.ts, remove).
 function held(): chats.Chat[] {
   const found: chats.Chat[] = [], had = new Set<string>();
@@ -79,7 +79,7 @@ export async function notifications(keep = ""): Promise<inbox.Row[]> {
     const { session } = chat, replied = turns.replied(session), waits = asks.has(session);
     if (!waits && !replied) continue;
     const why = waits ? "waiting for you" : replyWhy(chat);
-    // A chat of an agent whose front matter says `rein-inbox: none` never makes a row, whoever started its turn, you
+    // A chat of an agent whose front matter says `desk-inbox: none` never makes a row, whoever started its turn, you
     // included: it stays in its chat ("i can't afford to take a look at all agents", the user, 12 Nov).
     if (chat.agent && roster.find(chat.agent)?.inbox === "none") continue;
     wanted.push({
@@ -121,7 +121,7 @@ async function stored(id: string): Promise<Looked | undefined> {
 async function summaryOf(id: string, source: string, name: string) {
   if (source === "jira") return jira.summaryOf(name);
   if (source === "github") return github.summaryOf(id);
-  throw new Error(`rein cannot read ${source}'s threads`);
+  throw new Error(`desk cannot read ${source}'s threads`);
 }
 
 function refresh(id: string, source: string, name: string): Promise<Summary | null> {

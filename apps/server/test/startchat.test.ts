@@ -6,7 +6,7 @@ import { TestRepo } from "./repo.ts";
 import { fakeHost } from "./fakehost.ts";
 
 const r = new TestRepo(), home = r.root;
-Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test", XDG_RUNTIME_DIR: home, PORT: "8992", PATH: join(home, "bin") });
+Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test", XDG_RUNTIME_DIR: home, PORT: "8992", PATH: join(home, "bin") });
 const db = await import("../src/db.ts"), chats = await import("../src/chats.ts");
 let host: Awaited<ReturnType<typeof fakeHost>>, app: Awaited<ReturnType<typeof import("../src/app.ts").create>>;
 const work = join(home, "work");
@@ -36,7 +36,7 @@ test("a chat starts on the message, in the folder, on the model, and files no is
   const res = await start({ message: "Look at the build.\nIt failed.", folder: work, model: "haiku", from: "a timer", title: "Build check" });
   assert.equal(res.statusCode, 200, res.body);
   const { session } = res.json(), chat = chats.chatOfSession(session)!;
-  assert.deepEqual([started().id, started().message, started().cwd, started().model], [session, '<rein-push from="a timer">\nLook at the build.\nIt failed.\n</rein-push>', work, "haiku"]);
+  assert.deepEqual([started().id, started().message, started().cwd, started().model], [session, '<desk-push from="a timer">\nLook at the build.\nIt failed.\n</desk-push>', work, "haiku"]);
   assert.deepEqual([chat.named, chat.title, chat.from, chat.state, chat.issue], ["Build check", "Build check", "a timer", "running", undefined]);
   assert.deepEqual((await db.sql().query("select 1 from issues")).rows, []);
 });
@@ -44,7 +44,7 @@ test("a chat starts on the message, in the folder, on the model, and files no is
 test("with no title or folder, it runs at home and takes the message's first line", async () => {
   const { session } = (await start({ message: "Tidy the notes\nnow" })).json();
   const chat = chats.chatOfSession(session)!;
-  assert.deepEqual([chat.title, started().cwd, started().message.split("\n")[0]], ["Tidy the notes", home, '<rein-push from="a script">']);
+  assert.deepEqual([chat.title, started().cwd, started().message.split("\n")[0]], ["Tidy the notes", home, '<desk-push from="a script">']);
 });
 
 test("it takes the project most chats of its folder have, and at home none", async () => {
@@ -65,9 +65,9 @@ test("the page sets a chat's status and its labels, and no other value", async (
   const { session } = (await start({ message: "x" })).json();
   const set = async (field: string, value: unknown) =>
     (await app.inject({ method: "POST", url: `/api/live/${session}/set`, headers: { host: "127.0.0.1", origin: "http://127.0.0.1" }, payload: { field, value } })).statusCode;
-  assert.deepEqual([await set("state", "dropped"), await set("label", "project:rein"), await set("label", "kind:bug"), await set("label", "kind:")], [200, 200, 200, 200]);
+  assert.deepEqual([await set("state", "dropped"), await set("label", "project:desk"), await set("label", "kind:bug"), await set("label", "kind:")], [200, 200, 200, 200]);
   const { state, labels } = chats.chatOfSession(session)!;
-  assert.deepEqual([state, labels], ["dropped", { project: "rein" }]);
+  assert.deepEqual([state, labels], ["dropped", { project: "desk" }]);
   assert.deepEqual([await set("state", "landing"), await set("title", "x"), await set("label", "nonsense")], [422, 422, 422]);
   assert.equal((await app.inject({ method: "POST", url: `/api/live/${session}/set`, payload: { field: "state", value: "done" } })).statusCode, 403);
 });

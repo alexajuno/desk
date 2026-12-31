@@ -37,7 +37,7 @@ export async function fakeHost(home: string, port: string) {
       answer({});
     });
   });
-  await new Promise<void>((done) => server.listen(join(home, `rein-host-${port}-${version}.sock`), done));
+  await new Promise<void>((done) => server.listen(join(home, `desk-host-${port}-${version}.sock`), done));
   turns.connect(socket as unknown as WebSocket);
   socket.emit("message", JSON.stringify({ type: "hello", version, sessions: [] }));
   await new Promise((done) => setTimeout(done, 50));

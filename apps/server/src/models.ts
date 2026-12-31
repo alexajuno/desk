@@ -1,13 +1,13 @@
 // The model and effort each session runs on, which the composer's chip shows and changes. A session's pick is kept in
-// the session_models table, by session id, so it holds when the host starts the session again. The chat rein starts for
+// the session_models table, by session id, so it holds when the host starts the session again. The chat desk starts for
 // an agent starts on the model and effort its file names, if it does, and keeps them as its pick. Any other new chat
-// has no pick and starts on what Claude Code gives it under the user's settings.json, whose `model` rein updates when
+// has no pick and starts on what Claude Code gives it under the user's settings.json, whose `model` desk updates when
 // the user switches the model (remember), as Claude Code's own /model does, and whose effort Claude Code itself saves
-// for the model when rein passes it on (host.ts, settings).
+// for the model when desk passes it on (host.ts, settings).
 //
 // The models, and the effort Claude Code gives each under the user's settings, come from Claude Code itself, asked by
 // one started only for the question, with no message, no hooks and no transcript, so it costs nothing and leaves no
-// trace. rein asks it here rather than in the session host, which may still run older code, and keeps the answers, with
+// trace. desk asks it here rather than in the session host, which may still run older code, and keeps the answers, with
 // each session's context, so the menu never waits on one.
 import { statSync } from "node:fs";
 import { readFile, rename, writeFile } from "node:fs/promises";
@@ -47,7 +47,7 @@ let picks: Record<string, Pick> = {};
 
 const fit = (pick: Pick): Pick => ({ ...(typeof pick.model === "string" && { model: pick.model }), ...(EFFORTS.includes(pick.effort!) && { effort: pick.effort }) });
 
-// Read the picks, once, as rein starts.
+// Read the picks, once, as desk starts.
 export async function open() {
   const rows = (await sql().query<{ session: string; model: string | null; effort: Effort | null }>("select * from session_models")).rows;
   picks = Object.fromEntries(rows.map((r) => [r.session, fit({ model: r.model ?? undefined, effort: r.effort ?? undefined })]));
@@ -57,18 +57,18 @@ export async function open() {
 export const pickOf = (session: string): Pick => picks[session] ?? {};
 
 // The model the user switches to becomes the default of every new session, as Claude Code's own /model does: it goes into
-// the user's settings.json as `model`, which Claude Code reads as each session starts. rein keeps no copy. The SDK has no
-// call to write it (updateSettings takes only the effort), so rein edits the file itself, whole, into a new file put in
-// its place, keeping everything else in it. A test copy leaves the user's file alone, unless REIN_CLAUDE_SETTINGS names
+// the user's settings.json as `model`, which Claude Code reads as each session starts. desk keeps no copy. The SDK has no
+// call to write it (updateSettings takes only the effort), so desk edits the file itself, whole, into a new file put in
+// its place, keeping everything else in it. A test copy leaves the user's file alone, unless DESK_CLAUDE_SETTINGS names
 // another.
-const SETTINGS = process.env.REIN_CLAUDE_SETTINGS ?? (TEST ? "" : join(HOME, ".claude", "settings.json"));
+const SETTINGS = process.env.DESK_CLAUDE_SETTINGS ?? (TEST ? "" : join(HOME, ".claude", "settings.json"));
 
 async function remember(model: string) {
   if (!SETTINGS) return;
   const file = JSON.parse(await readFile(SETTINGS, "utf8")) as Record<string, unknown>; // one that does not read is left alone
   if (file.model === model) return;
-  await writeFile(`${SETTINGS}.rein`, `${JSON.stringify({ ...file, model }, null, 2)}\n`);
-  await rename(`${SETTINGS}.rein`, SETTINGS);
+  await writeFile(`${SETTINGS}.desk`, `${JSON.stringify({ ...file, model }, null, 2)}\n`);
+  await rename(`${SETTINGS}.desk`, SETTINGS);
 }
 
 async function rememberEffort(model: string, effort: Effort) {
@@ -83,7 +83,7 @@ async function rememberEffort(model: string, effort: Effort) {
 
 let saving: Promise<void> = Promise.resolve();
 const inTurn = (what: string, work: () => Promise<void>) =>
-  (saving = saving.then(work).catch((e: Error) => console.error(`rein: the ${what} is not saved as the default: ${e.message}`)));
+  (saving = saving.then(work).catch((e: Error) => console.error(`desk: the ${what} is not saved as the default: ${e.message}`)));
 
 export const keep = (session: string, pick: Pick) => save(session, { ...picks[session], ...fit(pick) });
 
@@ -147,7 +147,7 @@ export async function change(session: string, pick: Pick): Promise<string> {
 }
 
 // --- what Claude Code said -------------------------------------------------------------------------------------------
-// The chip's menu opens at once, with what rein last heard (the user, 20 Oct: "make sure they don't take seconds to
+// The chip's menu opens at once, with what desk last heard (the user, 20 Oct: "make sure they don't take seconds to
 // press that button", and "the number of usage flipping won't be much, so it needs not to be exact. we prioritize
 // speed here"). Claude Code's list of models is kept in meta, as 'claude models', and each session's context on its
 // sessions row, and asked again only in the background, never while the menu waits: on 20 Oct the usage, asked on every
@@ -156,7 +156,7 @@ export async function change(session: string, pick: Pick): Promise<string> {
 const counted = new Map<string, { value: Context; at: number }>(); // each session's context, at in ms
 const counters = new Set<(session: string) => void>();
 
-// Told each time rein has a new count of a session's context.
+// Told each time desk has a new count of a session's context.
 export const onCounted = (fn: (session: string) => void) => { counters.add(fn); };
 
 async function keepCount(session: string, value: Context) {
@@ -177,13 +177,13 @@ const ANSWERS_IN = 30_000;
 
 async function ask<T>(question: (q: Query) => Promise<T>): Promise<T> {
   const claude = which("claude");
-  if (!claude) throw new Error("No claude on rein's PATH.");
+  if (!claude) throw new Error("No claude on desk's PATH.");
   let wake = () => {};
   const silent = (async function* (): AsyncGenerator<SDKUserMessage> {
     await new Promise<void>((r) => (wake = r));
   })();
   const q = query({ prompt: silent, options: { cwd: HOME, persistSession: false, settings: { disableAllHooks: true }, strictMcpConfig: true, tools: [],
-    pathToClaudeCodeExecutable: claude, env: { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: "rein" } } });
+    pathToClaudeCodeExecutable: claude, env: { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: "desk" } } });
   const late = setTimeout(() => q.close(), ANSWERS_IN);
   try {
     return await question(q);
@@ -195,7 +195,7 @@ async function ask<T>(question: (q: Query) => Promise<T>): Promise<T> {
 }
 
 // --- the models ------------------------------------------------------------------------------------------------------
-// What Claude Code says changes with its version, as an update leaves it, and with the user's settings: rein keeps what
+// What Claude Code says changes with its version, as an update leaves it, and with the user's settings: desk keeps what
 // it said of both, and asks again when either changes.
 
 // The model and effort a process of Claude Code sends with its next request. The SDK's Query has the call but types it not.
@@ -209,7 +209,7 @@ export const applied = async (q: Query) =>
 
 interface Told {
   version: string;
-  edited?: number; // the settings' mtime as it was asked; what rein kept before it asked for efforts has none of these
+  edited?: number; // the settings' mtime as it was asked; what desk kept before it asked for efforts has none of these
   models: ModelInfo[];
   fresh?: Applied; // a new session's
   efforts?: Record<string, Effort | null>; // by the model's value
@@ -217,7 +217,7 @@ interface Told {
 
 let told: Told | null = null;
 let listing: Promise<Told> | null = null;
-let looked = 0; // ms, when rein last looked at Claude Code's version
+let looked = 0; // ms, when desk last looked at Claude Code's version
 const LOOK = 10 * 60_000; // ms between looks, each a `claude --version`, which answers in milliseconds
 
 async function version(): Promise<string> {
@@ -247,26 +247,26 @@ function relist(): Promise<Told> {
   return listing;
 }
 
-// What Claude Code said, as kept, at once; only a rein that never heard it, or whose user changed the settings since,
+// What Claude Code said, as kept, at once; only a desk that never heard it, or whose user changed the settings since,
 // waits for it, once.
 async function all(): Promise<ModelInfo[]> {
   if (told?.edited !== edited()) {
     const now = await relist().catch((error) => {
       if (!told) throw error;
-      console.error("rein: listing Claude Code's models", error);
+      console.error("desk: listing Claude Code's models", error);
       return told;
     });
     return now.models;
   }
   if (Date.now() - looked > LOOK) {
     looked = Date.now();
-    void relist().catch((error) => console.error("rein: listing Claude Code's models", error));
+    void relist().catch((error) => console.error("desk: listing Claude Code's models", error));
   }
   return told.models;
 }
 
-// What Claude Code starts a session on when rein passes it nothing: the model named, such as the one a session resumes
-// on, or else a new session's, and the effort it gives that model, "" when it has none or rein has not heard it.
+// What Claude Code starts a session on when desk passes it nothing: the model named, such as the one a session resumes
+// on, or else a new session's, and the effort it gives that model, "" when it has none or desk has not heard it.
 function startsOn(named?: string): { model: string; effort: string } {
   if (!named) return { model: told?.fresh?.model ?? "default", effort: told?.fresh?.effort ?? "" };
   return { model: named, effort: told?.efforts?.[entryOf(named)?.value ?? ""] ?? "" };
@@ -277,7 +277,7 @@ const listedAs = (model: string) => told?.models.find((m) => m.value === model) 
 // The [1m] an alias may end in, as settings.json's opus[1m], asks for the long context and is on no model Claude Code lists.
 const entryOf = (model: string) => listedAs(model) ?? listedAs(model.replace(/\[1m\]$/, ""));
 
-// The model's name, as Claude Code's /model lists it; an alias rein has not looked up yet shows as itself.
+// The model's name, as Claude Code's /model lists it; an alias desk has not looked up yet shows as itself.
 function nameOf(model: string): string {
   if (!told) {
     void all().catch(() => {});
@@ -329,7 +329,7 @@ export function context(session: string): Context | null {
 
 // What the composer shows outright, beside Manual (the user, 31 Oct: "display the current context and weekly usage
 // outright"): the session's context, as last counted; the 5 hours and the week moved to the status bar on 1 Nov. It
-// counts nothing again itself, since the panels ask it again each time rein hears something new (live.ts), and a count
+// counts nothing again itself, since the panels ask it again each time desk hears something new (live.ts), and a count
 // asked from there would never end.
 export function outright(session: string): { context: Context | null } {
   return { context: counted.get(session)?.value ?? null };
@@ -337,7 +337,7 @@ export function outright(session: string): { context: Context | null } {
 
 // --- start ----------------------------------------------------------------------------------------------------------
 
-// What rein last heard, as it starts, then the host's word of each turn's end.
+// What desk last heard, as it starts, then the host's word of each turn's end.
 async function listen() {
   const rows = (await sql().query<{ id: string; tokens: number; max: number; parts: { parts: Context["parts"]; buffer: number; window?: number; compactsAt?: number } | null; at: number }>(
     "select id, context_tokens as tokens, context_max as max, context_parts as parts, context_at as at from sessions where context_at is not null")).rows;

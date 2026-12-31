@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 export class TestRepo {
-  readonly root = mkdtempSync(join(tmpdir(), "rein-changes-"));
+  readonly root = mkdtempSync(join(tmpdir(), "desk-changes-"));
   readonly top = join(this.root, "app");
   private clock = Math.floor(Date.now() / 1000) - 86_400;
 
@@ -47,7 +47,7 @@ export class TestRepo {
   }
 
   drop() {
-    if (this.root.startsWith(join(tmpdir(), "rein-changes-"))) rmSync(this.root, { recursive: true, force: true });
+    if (this.root.startsWith(join(tmpdir(), "desk-changes-"))) rmSync(this.root, { recursive: true, force: true });
   }
 }
 

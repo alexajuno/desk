@@ -1,6 +1,6 @@
 // A page that crashed, in place of React Router's bare "Unexpected Application Error!". Most often the app a tab has
-// meets a rein of another version, as after a landing restarts rein on new code, and a reload
-// brings the app that matches: so it reloads once on its own, under the splash when rein was just opening. Crashing
+// meets a desk of another version, as after a landing restarts desk on new code, and a reload
+// brings the app that matches: so it reloads once on its own, under the splash when desk was just opening. Crashing
 // again within a minute shows the error, with a Reload button, rather than reloading in a loop.
 import * as stylex from "@stylexjs/stylex";
 import { useEffect } from "react";

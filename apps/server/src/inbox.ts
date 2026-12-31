@@ -9,7 +9,7 @@
 // session as it comes, or wrote to it since. Opening the row, or the session's chat, writes that you read it, through
 // the one write path, so every tab hears it. A read row stays, as Linear's does, so the Inbox can list it, until you
 // delete it (the Inbox's ⋯ menu and Backspace): it keeps its place, marked gone, until something newer brings it back,
-// or a day passes. Linear keeps 2,000 notifications; so does rein, the newest, since the app holds every row (a day of
+// or a day passes. Linear keeps 2,000 notifications; so does desk, the newest, since the app holds every row (a day of
 // them was 83 on 19 Oct, a week 221). A row the table never had that is a day old is no news, and stays out.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -36,7 +36,7 @@ export interface Row {
 }
 
 // What a row should say now, as pages.ts works it out. at is when it happened, or null for a question, which
-// happened when rein first saw it. looked is when you last saw the session: now while a panel shows it,
+// happened when desk first saw it. looked is when you last saw the session: now while a panel shows it,
 // else when you last wrote to it; a row that happened before it starts read. seed is the read it starts with when the
 // table first fills.
 export interface Want extends Omit<Row, "at" | "read" | "gone" | "marked"> {
@@ -49,7 +49,7 @@ const DAY = 86400; // seconds a deleted row is kept, and how old a row new to th
 const KEEP = 2000; // read rows kept, the newest: Linear's Inbox keeps 2,000 notifications (linear.app/docs/inbox)
 const COLUMNS = ["id", "slug", "issue", "session", "title", "agent", "why", "says", "kind", "waits", "at", "read", "gone", "marked"] as const;
 
-// The table, as rein last wrote it: rein is its one writer.
+// The table, as desk last wrote it: desk is its one writer.
 const rows = new Map<string, Row>();
 let filled = false; // whether the table has filled once, from the Inbox's marks before it
 
@@ -83,7 +83,7 @@ export function unreadSessions(): Set<string> {
 
 
 // When the user last read each session, before the table (seen.json, 19 Oct), and when that file began: read as the
-// table first fills, and at each start for what a branch from before read meanwhile. rein writes the file no more; such
+// table first fills, and at each start for what a branch from before read meanwhile. desk writes the file no more; such
 // a branch reads it still. Once no branch from before is left, reading it can go.
 export function before(): { since: number; sessions: Record<string, number> } {
   try {

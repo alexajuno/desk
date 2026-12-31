@@ -1,4 +1,4 @@
-import { reinPath, go } from "../app/nav";
+import { deskPath, go } from "../app/nav";
 import type { AgentRow } from "../agents/listing";
 import { synced } from "../store/synced";
 import { openMenu, type MenuOptions } from "../ui/menu";
@@ -16,7 +16,7 @@ export function chatActions(session: string, row: AgentRow | undefined, pinned: 
       onEnter: (typed) => void renameChat(session, typed.replace(/\s+/g, " ").trim()),
     }),
     remove: async () => {
-      if ((await deleteChat(session)) && reinPath() === `/sessions/${session}`) go("/", { replace: true });
+      if ((await deleteChat(session)) && deskPath() === `/sessions/${session}`) go("/", { replace: true });
     },
   };
 }

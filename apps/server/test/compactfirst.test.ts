@@ -9,7 +9,7 @@ import { WebSocket, WebSocketServer } from "ws";
 import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), home = r.root, bin = join(home, "bin"), socket = join(home, "host.sock"), log = join(home, "read.log");
-Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test" });
+Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test" });
 const { compactsFirst, AWAY, OVER } = await import("../src/agents.ts");
 
 const CLAUDE = `#!/usr/bin/env node
@@ -46,7 +46,7 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
 
 type State = { id: string; open: boolean; working: boolean; replied: number | null; ended: number | null; compacting?: boolean };
 const states: State[] = [];
-let host: ChildProcess, rein: WebSocketServer;
+let host: ChildProcess, desk: WebSocketServer;
 
 const post = (path: string, body: unknown) => new Promise<{ status: number; body: Record<string, unknown> }>((done, fail) => {
   const data = JSON.stringify(body);
@@ -77,28 +77,28 @@ before(async () => {
   mkdirSync(bin);
   writeFileSync(join(bin, "claude"), CLAUDE);
   chmodSync(join(bin, "claude"), 0o755);
-  rein = new WebSocketServer({ port: 0 });
-  rein.on("connection", (ws) => ws.on("message", (d) => {
+  desk = new WebSocketServer({ port: 0 });
+  desk.on("connection", (ws) => ws.on("message", (d) => {
     const m = JSON.parse(String(d));
     if (m.type === "session") states.push(m);
   }));
-  const port = (rein.address() as { port: number }).port;
-  host = spawn(process.execPath, [join(import.meta.dirname, "../src/host.ts"), "--socket", socket, "--rein", `http://127.0.0.1:${port}`],
+  const port = (desk.address() as { port: number }).port;
+  host = spawn(process.execPath, [join(import.meta.dirname, "../src/host.ts"), "--socket", socket, "--desk", `http://127.0.0.1:${port}`],
     { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, stdio: "inherit" });
-  await until("the host connects", () => rein.clients.size > 0);
+  await until("the host connects", () => desk.clients.size > 0);
 });
 after(() => {
   host.kill();
-  rein.close();
+  desk.close();
   r.drop();
 });
 
 test("a session started cold compacts, then reads the message, as one turn", async () => {
   const id = fresh();
-  await post("/sessions", { id, cwd: home, message: "<rein-thread>moved</rein-thread>", compact: true });
+  await post("/sessions", { id, cwd: home, message: "<desk-thread>moved</desk-thread>", compact: true });
   await until("both read", () => read().length === 2);
   await until("the turn ends", () => of(id).at(-1) === false);
-  assert.deepEqual(read(), ["/compact", "<rein-thread>moved</rein-thread>"]);
+  assert.deepEqual(read(), ["/compact", "<desk-thread>moved</desk-thread>"]);
   assert.deepEqual(turnsOf(id), [true, false]);
   assert.equal(states.some((s) => s.id === id && s.working && s.replied !== null), false);
 });
@@ -149,11 +149,11 @@ test("a session that moves goes on in the new folder as one turn", async () => {
   const events = new WebSocket(`ws+unix://${socket}:/sessions/${id}/events`);
   events.on("message", (d) => seen.push(JSON.parse(String(d))));
   assert.equal((await post(`/sessions/${id}/move`, { cwd: moved })).status, 200);
-  const { body } = await post(`/sessions/${id}/send`, { content: "<rein-push>moved</rein-push>" });
+  const { body } = await post(`/sessions/${id}/send`, { content: "<desk-push>moved</desk-push>" });
   await until("both read", () => read().length === 2);
   const row = (await post(`/sessions/${id}/send`, { content: "three" })).body;
   await until("the turn ends", () => of(id).at(-1) === false);
-  assert.deepEqual(read(), ["one", "<rein-push>moved</rein-push>", "three"]);
+  assert.deepEqual(read(), ["one", "<desk-push>moved</desk-push>", "three"]);
   assert.deepEqual([row.cwd, row.since], [moved, body.since]);
   assert.deepEqual(turnsOf(id), [true, false]);
   assert.equal(states.some((s) => s.id === id && !s.open), false);
@@ -210,7 +210,7 @@ test("a message during an idle compaction makes it a turn", async () => {
 
 test("only a long session quiet for over an hour compacts, whoever writes to it", () => {
   const now = 1_000_000, cold = { working: false, ended: now - AWAY - 1, tokens: OVER + 1 };
-  assert.equal(compactsFirst("<rein-thread>moved</rein-thread>", cold, now), true);
+  assert.equal(compactsFirst("<desk-thread>moved</desk-thread>", cold, now), true);
   assert.equal(compactsFirst("carry on", cold, now), true);
   assert.equal(compactsFirst([{ type: "image" }], cold, now), true);
   assert.equal(compactsFirst("/compact", cold, now), false);

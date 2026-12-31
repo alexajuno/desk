@@ -59,10 +59,10 @@ async function run(command: string, said: string) {
       ear.clear();
       return toast("Cleared the box");
     case "number": {
-      const res = await fetch(`/api/went/REIN-${intent.num}`);
+      const res = await fetch(`/api/went/DESK-${intent.num}`);
       const { session } = (await res.json()) as { session: string | null };
-      if (!session) return toast(`No chat from REIN-${intent.num}. Heard “${said}”`);
-      return openChat(session, `REIN-${intent.num}`);
+      if (!session) return toast(`No chat from DESK-${intent.num}. Heard “${said}”`);
+      return openChat(session, `DESK-${intent.num}`);
     }
     case "name": {
       const actions = appActions();
@@ -78,4 +78,4 @@ async function run(command: string, said: string) {
   }
 }
 
-voice.onCommand = (command, said) => void run(command, said).catch(() => toast(`rein couldn't run “${said}”`));
+voice.onCommand = (command, said) => void run(command, said).catch(() => toast(`desk couldn't run “${said}”`));

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Build rein in the checkout this script sits in: its packages, then the app. rein only starts
+# Build desk in the checkout this script sits in: its packages, then the app. desk only starts
 # (apps/server/src/main.ts), so a change of packages or of apps/web takes this first, and a test copy runs it in its worktree
-# before it starts (testcopies.ts). By hand: bin/build && systemctl --user restart rein
+# before it starts (testcopies.ts). By hand: bin/build && systemctl --user restart desk
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export PATH="$HOME/.volta/bin:$PATH" # pnpm comes from volta, which rein.service's PATH may leave out
+export PATH="$HOME/.volta/bin:$PATH" # pnpm comes from volta, which desk.service's PATH may leave out
 pnpm install --frozen-lockfile --prefer-offline
 pnpm build --outDir dist-build --emptyOutDir
 rm -rf apps/web/dist-next

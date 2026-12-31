@@ -20,7 +20,7 @@ export const SCENES: Scene[] = [
   { name: "menu-chat-nav", path: "/sessions/{session}", steps: [["hover", "div[style*='--pitch']"], ["wait", "300"]], widths: ["wide"] },
   { name: "search-query", path: "/sessions/{session}", steps: [["press", "Control+k"], ["type", ".search input", "the"], ["wait", "900"]] },
   { name: "search-commands", path: "/sessions/{session}", steps: [["press", "Control+k"], ["type", ".search input", ">"], ["wait", "300"]] },
-  { name: "search-offer", path: "/sessions/{session}", steps: [["press", "Control+k"], ["type", ".search input", "rein"], ["wait", "900"]] },
+  { name: "search-offer", path: "/sessions/{session}", steps: [["press", "Control+k"], ["type", ".search input", "desk"], ["wait", "900"]] },
   { name: "search-scope", path: "/sessions/{session}", steps: [["press", "Control+k"], ["type", ".search input", "waiting"], ["press", "Tab"], ["wait", "300"]] },
   { name: "search-actions", path: "/sessions/{session}", steps: [["press", "Control+k"], ["press", "ArrowRight"], ["wait", "300"]] },
   { name: "search-subject", path: "/sessions/{session}", steps: [["press", "Control+k"], ["wait", "300"]] },

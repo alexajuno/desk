@@ -32,7 +32,7 @@ function reload(to?: string) {
   else location.reload();
 }
 
-const say = () => toast("rein updated");
+const say = () => toast("desk updated");
 
 function current(app: string, version: string) {
   const before = sessionStorage.version, updated = sessionStorage.reloadedFor === app || (before && version && before !== version);

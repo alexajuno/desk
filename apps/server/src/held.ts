@@ -22,7 +22,7 @@ async function wakeOne(row: hosted.HostRow, woken: Set<string>): Promise<string 
     woken.add(row.id);
     return row.id;
   } catch (error) {
-    console.error(`rein: waking ${row.id}, held by a usage limit`, error);
+    console.error(`desk: waking ${row.id}, held by a usage limit`, error);
     return null;
   }
 }
@@ -35,6 +35,6 @@ async function look(woken: Set<string>): Promise<string[]> {
 export async function wake(again = SECOND_LOOK): Promise<string[]> {
   const mine = ++round, woken = new Set<string>();
   const first = await look(woken);
-  setTimeout(() => { if (mine === round) void look(woken).catch((error) => console.error("rein: looking again for chats held by a usage limit", error)); }, again).unref();
+  setTimeout(() => { if (mine === round) void look(woken).catch((error) => console.error("desk: looking again for chats held by a usage limit", error)); }, again).unref();
   return first;
 }

@@ -5,7 +5,7 @@ import { after, test } from "node:test";
 import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), home = r.root;
-Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test" });
+Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test" });
 const db = await import("../src/db.ts"), chats = await import("../src/chats.ts");
 const transcripts = join(home, ".claude", "projects", "chat");
 mkdirSync(transcripts, { recursive: true });

@@ -12,7 +12,7 @@ import { Crashed } from "./Crashed";
 import { rowsIn } from "./splash";
 
 // Each page's loader fetches its JSON before the router moves to it, so the page on screen stays until the next one can
-// draw whole (api/page.ts, prime). The first page rein opens on waits the same way, under the splash (app/splash.ts).
+// draw whole (api/page.ts, prime). The first page desk opens on waits the same way, under the splash (app/splash.ts).
 const at = (url: (args: LoaderFunctionArgs) => string) => (args: LoaderFunctionArgs) => prime(url(args));
 // Under the splash nothing draws until the first page can (react-router's own fallback warns when a route has none).
 const Booting = () => null;
@@ -20,7 +20,7 @@ const Booting = () => null;
 const unlessAsked = (...names: string[]) => (args: LoaderFunctionArgs) =>
   !phone.matches || names.some((name) => args.params[name] ?? new URL(args.request.url).searchParams.get(name)) ? null : toLatest(args);
 
-// An issue's old address, /issue/<slug> or /issue/REIN-<n>, opens the chat it went into, and with none, the list.
+// An issue's old address, /issue/<slug> or /issue/DESK-<n>, opens the chat it went into, and with none, the list.
 async function toWent({ params, request }: LoaderFunctionArgs) {
   const res = await fetch(`/api/went/${encodeURIComponent(params.id ?? "")}`, { cache: "no-store" }).catch(() => null);
   const session = res?.ok ? ((await res.json()) as { session: string | null }).session : null;
@@ -35,7 +35,7 @@ function Listed() {
   return <Navigate to="/" replace />;
 }
 
-// rein's pages, at the addresses they always had. The frame waits for rein's rows once, as rein opens; after that it
+// desk's pages, at the addresses they always had. The frame waits for desk's rows once, as desk opens; after that it
 // has them, kept current over the sync socket.
 export const router = createBrowserRouter(
   [{ element: <Frame />, errorElement: <Crashed />, HydrateFallback: Booting, loader: rowsIn, shouldRevalidate: () => false, children: [

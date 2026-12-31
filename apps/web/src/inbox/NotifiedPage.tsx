@@ -18,7 +18,7 @@ export const NotifiedPage = observer(function NotifiedPage() {
   const session = row?.session ?? synced.chats.get(slug)?.session;
   useRead(slug);
   useEffect(() => { if (!slug) openSearch(); }, [slug]);
-  useEffect(() => { document.title = "Agents · rein"; }, []);
+  useEffect(() => { document.title = "Agents · desk"; }, []);
   if (session) return <Navigate to={`/sessions/${session}`} replace />;
   if (!slug) return <Navigate to="/" replace />;
   return (

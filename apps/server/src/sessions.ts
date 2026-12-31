@@ -1,8 +1,8 @@
-// Claude Code's sessions on this laptop (ported from rein/sessions.py): the corner's history menu, which finds any of them
-// and opens it in rein's panel.
+// Claude Code's sessions on this laptop (ported from desk/sessions.py): the corner's history menu, which finds any of them
+// and opens it in desk's panel.
 //
 // Claude Code keeps each session as a transcript, ~/.claude/projects/<the folder it ran in, as a name>/<session>.jsonl,
-// one JSON event per line, written as it runs. rein keeps one row per transcript with only what the list shows, saved
+// one JSON event per line, written as it runs. desk keeps one row per transcript with only what the list shows, saved
 // in CACHE, and reads each file again only from where it stopped (on 15 Oct the first scan read 1,662 transcripts in
 // 4.0 s into 1 MB of cache, and after it a load took 10 ms). The cache has the same shape as the Python's.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
@@ -18,7 +18,7 @@ import { ago } from "./when.ts";
 
 export const PROJECTS = join(HOME, ".claude", "projects");
 // A test copy keeps its own, as it lists its forks.
-const CACHE = join(HOME, ".cache", "rein", PORT === 8790 ? "sessions.json" : `sessions-${PORT}.json`); // each rein its own
+const CACHE = join(HOME, ".cache", "desk", PORT === 8790 ? "sessions.json" : `sessions-${PORT}.json`); // each desk its own
 
 interface TableRow {
   id: string;
@@ -38,7 +38,7 @@ interface TableRow {
 const table = new Map<string, TableRow>();
 
 // What the user typed in a user event, on one line: not a tool's result, nor a slash command's own lines
-// ("<command-name>"), nor what rein pushed ("<rein-push ...>"), nor the thread a chat from an Inbox row carries.
+// ("<command-name>"), nor what desk pushed ("<desk-push ...>"), nor the thread a chat from an Inbox row carries.
 export function promptOf(event: { message?: { content?: unknown } }): string {
   let content = event.message?.content;
   if (Array.isArray(content)) content = content.filter((b) => b.type === "text").map((b) => b.text ?? "").join("\n");
@@ -78,8 +78,8 @@ function readRow(row: TableRow) {
 }
 
 // Where a session's talk stands, from its transcript alone, open or closed: when the user last wrote, a message typed
-// in its chat or one rein sent for them, such as Approve's (both carry "origin": {"kind": "human"}), and when its last
-// reply ended ("stop_reason": "end_turn"). Read from where it stopped, as the table is; a chat rein moved writes on in
+// in its chat or one desk sent for them, such as Approve's (both carry "origin": {"kind": "human"}), and when its last
+// reply ended ("stop_reason": "end_turn"). Read from where it stopped, as the table is; a chat desk moved writes on in
 // its new folder's file, which is read from its start.
 interface Talk { path: string; read: number; prompted: number | null; replied: number | null }
 const talks = new Map<string, Talk>();
@@ -203,8 +203,8 @@ export function title(row: TableRow): string {
   return row.ai_title || row.first_prompt || custom || "Untitled session";
 }
 
-// A rein chat goes by the title the user gave it, then by Claude Code's own before a name in its transcript: until
-// 29 Nov rein gave each session one, such as "desk chat 17 Oct 19:24", and Claude Code wrote no title of its own for a
+// A desk chat goes by the title the user gave it, then by Claude Code's own before a name in its transcript: until
+// 29 Nov desk gave each session one, such as "desk chat 17 Oct 19:24", and Claude Code wrote no title of its own for a
 // session with a name.
 function shown(row: TableRow, ours: boolean): string {
   return chats.namedOf(row.id) || (ours && (row.ai_title || row.first_prompt)) || title(row);
@@ -216,7 +216,7 @@ export function titleOf(sid: string): string {
   return row ? title(row) : "";
 }
 
-// A rein chat's title, as the list shows it: the user's own, Claude Code's, or what was first said in it; nothing before
+// A desk chat's title, as the list shows it: the user's own, Claude Code's, or what was first said in it; nothing before
 // that.
 export function chatTitleOf(sid: string): string {
   const row = refresh().get(sid);
@@ -227,12 +227,12 @@ export function aiTitleOf(sid: string): string {
   return refresh().get(sid)?.ai_title ?? "";
 }
 
-// The folder, short: "rein" for ~/projects/rein, and for rein's data, where its own chats start; "~" for home.
+// The folder, short: "desk" for ~/projects/desk, and for desk's data, where its own chats start; "~" for home.
 export function folder(cwd: string | undefined): string {
   if (!cwd) return "";
   const path = expand(cwd).replace(/\/+$/, "") || "/";
   if (path === HOME) return "~";
-  if (path === DATA_DIR) return "rein";
+  if (path === DATA_DIR) return "desk";
   if (!path.startsWith(`${HOME}/`)) return cwd;
   return path.slice(HOME.length + 1).replace(/^projects\//, "");
 }
@@ -252,7 +252,7 @@ export const index = () => sessiontext.readIn([...refresh().values()]);
 // progress chats/issues", the user, 29 Oct): in progress while a reply is being written, a question waits on you, or its
 // chat is In progress. With a query, only those it finds (sessiontext.ts). A chat the user deleted is left out, and so
 // is a run nobody talked to: `claude -p`'s and background ones (the time-logger, the skill-updater, bench), and tests
-// in /tmp. rein's own chats and those typed in a terminal stay ("it's valid to be accountable", the user, 31 Oct).
+// in /tmp. desk's own chats and those typed in a terminal stay ("it's valid to be accountable", the user, 31 Oct).
 export async function rows(query = "") {
   const t = refresh(), live = await agents.live();
   const ours = new Map(chats.agentChats().map((c) => [c.session, c]));

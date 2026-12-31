@@ -12,7 +12,7 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "types": ["vite/client"],
-    "paths": { "@rein/*": ["./src/*"] }
+    "paths": { "@desk/*": ["./src/*"] }
   },
   "include": ["src", "vite.config.ts"]
 }

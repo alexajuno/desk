@@ -6,15 +6,15 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <!-- The font starts loading with the page, not once the first text is laid out: the splash waits for it. -->
     <link rel="preload" href="/fonts/InterVariable.ttf" as="font" type="font/ttf" crossorigin />
-    <!-- rein as an app on the phone, which Chrome installs from the manifest; the phone's bar takes the panel's colour,
+    <!-- desk as an app on the phone, which Chrome installs from the manifest; the phone's bar takes the panel's colour,
          --bg-panel, by the system's theme. -->
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121213" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f9f9fa" />
-    <title>rein</title>
+    <title>desk</title>
     <script>
       // Set before the page draws: the theme (the system's, unless pinned in this browser), which luic's watchTheme keeps
-      // current, and read mode. A theme or palette kept from rein's old settings is dropped once, since nothing here can change it.
+      // current, and read mode. A theme or palette kept from desk's old settings is dropped once, since nothing here can change it.
       if (!localStorage.themeReset) {
         localStorage.removeItem("theme");
         localStorage.removeItem("palette");

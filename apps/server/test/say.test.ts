@@ -6,7 +6,7 @@ import { TestRepo } from "./repo.ts";
 import { fakeHost } from "./fakehost.ts";
 
 const r = new TestRepo(), home = r.root;
-Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test", XDG_RUNTIME_DIR: home, PORT: "8996", PATH: join(home, "bin") });
+Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test", XDG_RUNTIME_DIR: home, PORT: "8996", PATH: join(home, "bin") });
 const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), { itemsOf } = await import("../src/transcript.ts");
 let host: Awaited<ReturnType<typeof fakeHost>>;
 let app: Awaited<ReturnType<typeof import("../src/app.ts").create>>;
@@ -39,7 +39,7 @@ const chat = async (running: boolean) => {
   return made;
 };
 
-test("a session rein has no chat for is not there", async () => {
+test("a session desk has no chat for is not there", async () => {
   const unknown = crypto.randomUUID();
   assert.equal((await has(unknown)).statusCode, 404);
   assert.equal((await say(unknown, { message: NEWS })).statusCode, 404);
@@ -62,11 +62,11 @@ test("a message starts a resting chat again, on the same session", async () => {
 test("a message with no tag is given one, and an empty one is refused", async () => {
   const { session } = await chat(true);
   assert.equal((await say(session, { message: "look", from: "a \"script\"" })).statusCode, 200);
-  assert.equal(host.sent.at(-1)!.content, '<rein-push from="a  script">\nlook\n</rein-push>');
+  assert.equal(host.sent.at(-1)!.content, '<desk-push from="a  script">\nlook\n</desk-push>');
   assert.equal((await say(session, { message: "  " })).statusCode, 422);
 });
 
-test("a deleted chat is still rein's, and takes no message", async () => {
+test("a deleted chat is still desk's, and takes no message", async () => {
   const { session } = await chat(false);
   await chats.remove(session, true);
   const sent = host.sent.length, started = host.started.length;

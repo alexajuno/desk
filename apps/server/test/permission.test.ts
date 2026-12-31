@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { startingMode } from "../src/permission.ts";
 
-const home = mkdtempSync(join(tmpdir(), "rein-permission-")), file = join(home, "settings.json");
+const home = mkdtempSync(join(tmpdir(), "desk-permission-")), file = join(home, "settings.json");
 after(() => rmSync(home, { recursive: true }));
 
 test("a chat starts in auto mode, as claude in a terminal does, until its user picked a mode", () => {

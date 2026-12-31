@@ -4,12 +4,12 @@ import { extname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { SCENES, type Scene, type Step } from "./style-diff-scenes.ts";
 
-const HELP = `Draws rein's screens with two builds of the web app on one rein's data, and lists every element whose computed style differs.
+const HELP = `Draws desk's screens with two builds of the web app on one desk's data, and lists every element whose computed style differs.
 
-  node scripts/style-diff.ts --server http://127.0.0.1:8799 --base ~/.cache/rein/stylex-base [--head dist]
+  node scripts/style-diff.ts --server http://127.0.0.1:8799 --base ~/.cache/desk/stylex-base [--head dist]
       [--scenes inbox,session] [--themes dark,light] [--widths wide,phone] [--out file] [--shots dir]
 
---server  a running rein: its API and data serve both builds
+--server  a running desk: its API and data serve both builds
 --base    the build to compare against, a dist folder
 --head    the build under test, apps/web/dist by default
 --scenes  names from scripts/style-diff-scenes.ts, all by default; a name ending in * matches its prefix

@@ -9,12 +9,12 @@
 //     {"type": "status", "status": {...} | null}                 a retry, a compaction or a usage limit holds the turn up
 //     {"type": "meta", "meta": <meta>}                           its title, folder, model, effort or usage changed
 //
-// An <item> is transcript.ts's. The app sends {"type": "visible", "visible": true} as its tab shows or hides, so rein
+// An <item> is transcript.ts's. The app sends {"type": "visible", "visible": true} as its tab shows or hides, so desk
 // knows whether the user reads a chat's reply as it comes (the Inbox then leaves it out).
 //
 // Claude's own messages come from the host's stream while a host holds the session. The user's, and what Claude Code
 // noted between them, only the transcript says: what it gained is read before each new block or message from the stream,
-// so that a message comes before its reply (connect, gained). The rest a panel looks at again when rein says something
+// so that a message comes before its reply (connect, gained). The rest a panel looks at again when desk says something
 // moved (moved): a write that changed a row, such as the chat's title, or the host's word that the session's turn
 // started or ended, or that a host took it in. A session no host holds, such as one in a terminal, shows what its
 // transcript gained each time.
@@ -88,14 +88,14 @@ export async function meta(id: string, applied: Applied | null = null): Promise<
   const chat = chats.agentChatOf(id);
   const lead = chat?.lead ? chats.all().get(chat.lead) ?? null : null;
   const row = await agents.shownRow(id);
-  // A chat the host runs is where rein last started it: a listing from before its composer picked a folder still names
+  // A chat the host runs is where desk last started it: a listing from before its composer picked a folder still names
   // the old one (26 Oct). A process of the user's own, such as one resumed in a terminal, is where it runs.
   const cwd = (chat && (!row.cwd || row.kind === "host") ? chats.runsIn(chat) : row.cwd ?? transcript.cwdOf(id)) ?? "";
   const { chatTitleOf, titleOf } = await import("./sessions.ts");
   return {
     id, cwd, folder: tilde(cwd), chat: Boolean(chat), agent: chat?.agent ?? null, bare: Boolean(chat?.bare),
     picked: Boolean(chat?.cwd && !chat.issue && !chat.agent && !chat.bare), // one an issue went into runs in that issue's folder
-    // A bare chat by the title the sidebar's Chats give it, not by the name rein started its session with; any chat by
+    // A bare chat by the title the sidebar's Chats give it, not by the name desk started its session with; any chat by
     // the user's own title.
     title: chat?.named || (chat?.bare ? chatTitleOf(id) : "") || (chat && chat.title !== "New chat" ? chat.title : "") || titleOf(id) || "New session",
     folded: Boolean(chat?.issue && !chat.lead), lead: lead?.session ?? null, teammate: chat?.teammate ?? null,
@@ -183,7 +183,7 @@ export async function connect(ws: WebSocket, id: string) {
     // again as a moved chat's transcript is read from its start, is left: the chip may have picked over it since.
     for (const e of entries) {
       const run = Date.parse(e.timestamp) >= opened && transcript.commandRun(e);
-      if (run) void models.ran(id, run).catch((error) => console.error(`rein: ${id} ran /${run.command}`, error));
+      if (run) void models.ran(id, run).catch((error) => console.error(`desk: ${id} ran /${run.command}`, error));
     }
     const items = entries.flatMap(transcript.itemsOf);
     if (joined) held.push(...items.filter((i) => CLAUDES.has(i.t)));
@@ -224,8 +224,8 @@ export async function connect(ws: WebSocket, id: string) {
       else say(e);
       if (e.type === "working" && !e.working) release();
     });
-    // The process ended, or rein lost the host: what it ran ended with it, and the transcript says the rest. It looks
-    // again at once, since the host may have started the session again already, as after a move: rein's word that it
+    // The process ended, or desk lost the host: what it ran ended with it, and the transcript says the rest. It looks
+    // again at once, since the host may have started the session again already, as after a move: desk's word that it
     // did may have come while this stream was still closing.
     const left = () => {
       if (host !== h) return;
@@ -243,7 +243,7 @@ export async function connect(ws: WebSocket, id: string) {
 
   // Whether a host took the session in, and whether its title, folder or model changed: one look at a time, and
   // one more after it when told meanwhile. A session no host holds, such as one in a terminal, shows what its transcript
-  // gained each time rein looks.
+  // gained each time desk looks.
   let looking: Promise<void> | null = null, again = false;
   const look = () => {
     if (closed) return;
@@ -263,7 +263,7 @@ export async function connect(ws: WebSocket, id: string) {
             say({ type: "meta", meta: JSON.parse(next) });
           }
         } catch (error) {
-          console.error(`rein: the panel of ${id}`, error); // the next change looks again
+          console.error(`desk: the panel of ${id}`, error); // the next change looks again
         }
       } while (again && !closed);
       looking = null;
@@ -278,7 +278,7 @@ export async function connect(ws: WebSocket, id: string) {
   };
   panels.set(ws, [id, look, rewind]);
   look(); // what moved while it said hello
-  if (!end.whole) void older().catch((error) => console.error(`rein: the older messages of ${id}`, error));
+  if (!end.whole) void older().catch((error) => console.error(`desk: the older messages of ${id}`, error));
 
   const left = () => {
     closed = true;
@@ -361,7 +361,7 @@ export async function withdraw(id: string, uuid: string): Promise<boolean> {
 export async function interrupt(id: string) {
   if (await hosted.holds(id)) return void (await hosted.interrupt(id));
   const row = await agents.liveRow(id, true);
-  if (row.status === "busy") throw new Error("This turn runs outside rein's panel, so stop it where it runs.");
+  if (row.status === "busy") throw new Error("This turn runs outside desk's panel, so stop it where it runs.");
 }
 
 
@@ -534,7 +534,7 @@ const COMPOSERS: Command[] = [
 
 // Claude Code's /clear, with its other names /new and /reset, starts a new session in a new transcript, which the chat,
 // kept on its session's id, never reads: the messages after it showed Not sent, and their replies nowhere (11 Nov). A
-// rein chat is one whole conversation, so a fresh start is a new chat: the composer leaves them out, and a
+// desk chat is one whole conversation, so a fresh start is a new chat: the composer leaves them out, and a
 // message that runs one is refused.
 const SWITCHES = new Set(["clear", "new", "reset"]);
 const switches = (text: string) => SWITCHES.has(/^\s*\/([\w-]+)(?:\s|$)/.exec(text)?.[1] ?? "");
@@ -557,7 +557,7 @@ export async function commands(id: string): Promise<Command[]> {
 
 // --- a slow open -----------------------------------------------------------------------------------------------------
 
-// The app's word that a chat took long to open (its opening.ts), written to rein's log as one line, where each second
+// The app's word that a chat took long to open (its opening.ts), written to desk's log as one line, where each second
 // went.
 export function slowOpen(o: Record<string, unknown>) {
   const s = (v: unknown) => (typeof v === "number" ? `${(v / 1000).toFixed(1)} s` : "–");
@@ -565,7 +565,7 @@ export function slowOpen(o: Record<string, unknown>) {
   const parts = [
     `to the view ${s(o.to_mount)}${typeof o.transition === "number" ? ` (transition ${s(o.transition)})` : ""}`,
     `socket ${s(o.to_socket)}, open ${s(o.to_open)}`,
-    `hello ${s(o.to_hello)}${server ? ` (rein read ${s(server.read)}, meta ${s(server.meta)})` : ""}${typeof o.bytes === "number" ? `, ${(o.bytes / 1048576).toFixed(1)} MB, ${o.items} items` : ""}`,
+    `hello ${s(o.to_hello)}${server ? ` (desk read ${s(server.read)}, meta ${s(server.meta)})` : ""}${typeof o.bytes === "number" ? `, ${(o.bytes / 1048576).toFixed(1)} MB, ${o.items} items` : ""}`,
     `drawn ${s(o.to_drawn)}`,
     `long tasks ${s(o.long_total)} (longest ${s(o.long_max)})`,
     `tab in view ${o.since_visible === null ? "since load" : `${s(o.since_visible)} before`}, page loaded ${s(o.since_load)} before, sync ${o.sync_up ? "up" : "down"}${typeof o.since_sync === "number" ? ` since ${s(o.since_sync)} before` : ""}`,

@@ -29,7 +29,7 @@ await chats.readIn();
 await settings.open();
 await pins.open();
 await models.open();
-await turns.load(); // what each session does, as the session host last told rein
+await turns.load(); // what each session does, as the session host last told desk
 await inbox.load();
 const app = await create();
 await sync.start();
@@ -59,7 +59,7 @@ async function stop() {
   stopping = true;
   Server.prototype.close.call(app.server);
   await sleep(LAST_ANSWERS);
-  // Sockets stay open as long as a tab does: close them, and the pages reconnect to the rein that comes next.
+  // Sockets stay open as long as a tab does: close them, and the pages reconnect to the desk that comes next.
   sync.closeAll();
   turns.stop();
   idle.stop();
@@ -80,20 +80,20 @@ process.on("SIGINT", stop);
 web.takeBuild();
 const host = process.env.HOST ?? "127.0.0.1";
 await app.listen(LISTEN_FD === null ? { port: PORT, host } : ({ fd: LISTEN_FD, host } as FastifyListenOptions));
-console.log(`rein on http://127.0.0.1:${PORT}`);
-// V8 gives its garbage back only after a full collection, which it runs once its old space fills, and a quiet rein
-// rarely fills it: on 8 Nov rein sat at about 390 MB, 230 of them garbage and room V8 kept, and 160 after one
+console.log(`desk on http://127.0.0.1:${PORT}`);
+// V8 gives its garbage back only after a full collection, which it runs once its old space fills, and a quiet desk
+// rarely fills it: on 8 Nov desk sat at about 390 MB, 230 of them garbage and room V8 kept, and 160 after one
 // collection. One each minute takes 7 to 9 ms.
 v8.setFlagsFromString("--expose-gc");
 setInterval(runInNewContext("gc") as () => void, 60_000).unref();
-// rein answers nothing while its one thread is busy, such as reading a long chat's transcript (live.ts): a hold long
+// desk answers nothing while its one thread is busy, such as reading a long chat's transcript (live.ts): a hold long
 // enough to feel goes to the log, beside any slow open it explains.
 const TICK = 250, HELD = 1000; // ms
 let ticked = performance.now();
 setInterval(() => {
   const at = performance.now(), held = at - ticked - TICK;
   ticked = at;
-  if (held > HELD) console.log(`rein was busy for ${(held / 1000).toFixed(1)} s`);
+  if (held > HELD) console.log(`desk was busy for ${(held / 1000).toFixed(1)} s`);
 }, TICK).unref();
-// The Sessions menu's search reads the prompts written while rein was down, or all of them into a new database.
+// The Sessions menu's search reads the prompts written while desk was down, or all of them into a new database.
 void sessions.index();

@@ -46,7 +46,7 @@ export function SessionPage() {
 const Session = observer(function Session({ id }: { id: string }) {
   const s = useHarness(id);
   const title = s.meta?.title ?? "Session";
-  useEffect(() => { document.title = `${title} · rein`; }, [title]);
+  useEffect(() => { document.title = `${title} · desk`; }, [title]);
   useEffect(() => dock.visit(id), [id]);
   return (
     <div {...sx(s.meta?.lead ? "harness teammate" : "harness", h.harness)}>

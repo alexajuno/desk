@@ -1,8 +1,8 @@
-// What the sidebar shows that no row the app holds says yet: the sessions (pages.ts, framePage). rein sends it over the sync socket (sync/socket.ts) when it connects and
+// What the sidebar shows that no row the app holds says yet: the sessions (pages.ts, framePage). desk sends it over the sync socket (sync/socket.ts) when it connects and
 // whenever it changed, the moment a session starts or stops working; an action asks for it once more, as it asks for its
 // page. The rest the app works out from its rows (store/synced.ts), as the Inbox's count and its dots.
 import { makeAutoObservable, observableRef } from "mobx";
-import type { State } from "../lib/rein";
+import type { State } from "../lib/desk";
 import { onReload } from "./ui";
 
 // A session as the sidebar lists it.
@@ -27,8 +27,8 @@ export interface FrameData {
   dictates?: boolean;
 }
 
-// A frame with nothing in it. A frame from a rein of another version can lack a list this app reads, such as a tab
-// reopened on the app it last had while rein runs a newer or older commit (18 Oct: the sidebar's Agents crashed the
+// A frame with nothing in it. A frame from a desk of another version can lack a list this app reads, such as a tab
+// reopened on the app it last had while desk runs a newer or older commit (18 Oct: the sidebar's Agents crashed the
 // page); the list then draws empty until the tab reloads.
 const EMPTY: FrameData = { pinned: [], chats: [], sessions: [] };
 
@@ -52,7 +52,7 @@ class Frame {
       const res = await fetch("/api/page/frame", { cache: "no-store" });
       if (res.ok) this.take(await res.json());
     } catch {
-      // rein restarting: the sync socket's frame on reconnect brings it
+      // desk restarting: the sync socket's frame on reconnect brings it
     }
   }
 }
@@ -60,7 +60,7 @@ class Frame {
 export const frame = new Frame();
 
 // The first frame comes over the sync socket, worked out afresh for this app (the server's sync.ts): fetching it as well
-// had rein work it out twice as the page opened, and drew whichever came first.
+// had desk work it out twice as the page opened, and drew whichever came first.
 export function startFrame() {
   onReload(() => frame.load()); // an action redraws the sidebar with its page, as the old soft refresh swapped both
 }

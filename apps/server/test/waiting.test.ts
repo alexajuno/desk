@@ -7,7 +7,7 @@ import type { WebSocket } from "ws";
 import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), home = r.root;
-Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test", XDG_RUNTIME_DIR: home });
+Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test", XDG_RUNTIME_DIR: home });
 const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), turns = await import("../src/turns.ts");
 await db.open();
 await chats.readIn();
@@ -57,7 +57,7 @@ test("the reason goes with the state, and a chat the user closed stays closed", 
   assert.equal(of(id).state, "done");
 });
 
-test("a wait with nothing named, or from no chat of rein's, is refused", async () => {
+test("a wait with nothing named, or from no chat of desk's, is refused", async () => {
   const { session } = await chats.newChat();
   assert.equal((await wait(session, " ")).statusCode, 422);
   assert.equal((await wait(crypto.randomUUID(), "QA")).statusCode, 404);

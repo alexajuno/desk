@@ -135,7 +135,7 @@ class Voice {
       this.mic = null;
       this.level = 0;
       this.keep();
-      if (end === "blocked") return this.give("rein can't use the microphone here. Allow it for this page, then press the mic again.");
+      if (end === "blocked") return this.give("desk can't use the microphone here. Allow it for this page, then press the mic again.");
       if (end === "missing") return this.give("No microphone was found.");
       if (end === "unset") return this.give(why);
       this.failing = Date.now() - since > HELD ? 0 : this.failing + 1;

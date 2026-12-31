@@ -1,9 +1,9 @@
 // index.html's splash, Linear's (read from linear.app's own HTML on 25 Oct): the window's background and the panel's
 // empty outline, in the page's theme, drawn before any script runs. It covers the app until the page can draw whole,
-// then fades out in 0.1 s (rein.css, #splash), so that no part of the page pops in on its own ("currently i find it's
-// not that beautiful", the user, 25 Oct). The root route's loader waits for rein's rows and the sidebar's frame, each
+// then fades out in 0.1 s (desk.css, #splash), so that no part of the page pops in on its own ("currently i find it's
+// not that beautiful", the user, 25 Oct). The root route's loader waits for desk's rows and the sidebar's frame, each
 // page's loader for its own data (api/page.ts, prime), and then any part drawn that is not whole yet holds it
-// (useSplash), as a chat does until its conversation comes. It stays at most WAIT from the start: a slow rein draws
+// (useSplash), as a chat does until its conversation comes. It stays at most WAIT from the start: a slow desk draws
 // what it has.
 import { when } from "mobx";
 import { useLayoutEffect } from "react";
@@ -20,7 +20,7 @@ let lifted = false;
 // Whether the splash still covers the page: what changes under it changes at once, with no motion nobody would see.
 export const splashUp = () => !lifted;
 
-// The root route's loader: rein's rows, which the sidebar lists, and its frame, which adds the chats.
+// The root route's loader: desk's rows, which the sidebar lists, and its frame, which adds the chats.
 export const rowsIn = () => when(() => synced.seq >= 0 && frame.data !== null, { timeout: left() }).catch(() => {}).then(() => null);
 
 // A part drawn that is not whole yet keeps the splash up while waits holds, such as a chat until its conversation comes.

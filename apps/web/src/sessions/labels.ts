@@ -33,7 +33,7 @@ export function chatLabelMenu(session: string, where: Where) {
 // it has replaces it.
 function picker(now: () => [string, string][], set: (k: string, v: string) => unknown, unset: (k: string) => unknown, where: Where) {
   openMenu({
-    ...where, className: "labels-menu", filter: "input", placeholder: "Add a label, as project:rein…",
+    ...where, className: "labels-menu", filter: "input", placeholder: "Add a label, as project:desk…",
     empty: "Type key:value to add a label",
     items: (query) => {
       const q = query.trim().toLowerCase(), typed = typedLabel(query), mine = now();
@@ -50,7 +50,7 @@ function picker(now: () => [string, string][], set: (k: string, v: string) => un
     onEnter: (typed) => {
       const label = typedLabel(typed);
       if (label) void set(...label);
-      else if (typed.trim()) toast("A label is a key and a value, as project:rein");
+      else if (typed.trim()) toast("A label is a key and a value, as project:desk");
     },
   });
 }

@@ -77,7 +77,7 @@ export class Listing<T> {
     } catch (error) {
       const { message, missing = false } = error as Error & { missing?: boolean };
       if (missing) this.rows = [];
-      if (this.problem?.said !== message) console.error(`rein: later, ${message}`);
+      if (this.problem?.said !== message) console.error(`desk: later, ${message}`);
       this.problem = { missing, said: message };
     }
     if (!this.#stopped) this.#program.changed();

@@ -33,7 +33,7 @@ const UNCOMMITTED = "uncommitted";
 const OPEN_LINES = 400;
 // How many hidden lines an arrow opens, as GitHub's do: the hunk you read stays in view.
 const MORE_LINES = 20;
-// Whole file draws a file at once only up to this many lines; a longer one opens 20 at a time. rein's longest file,
+// Whole file draws a file at once only up to this many lines; a longer one opens 20 at a time. desk's longest file,
 // pnpm-lock.yaml, has 3,799 (step 1.3, 4 Nov).
 const WHOLE_LINES = 5000;
 
@@ -432,7 +432,7 @@ function readFile(at: FileAt): Promise<string[] | null> {
     got = fetch(`/api/page/session/${at.session}/changes/file?${new URLSearchParams({ change: at.change, blob: at.blob ?? "" })}`, { cache: "no-store" })
       .then(async (r) => {
         const body = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(body.detail ?? `rein answered ${r.status}`);
+        if (!r.ok) throw new Error(body.detail ?? `desk answered ${r.status}`);
         return (body as { lines: string[] }).lines;
       })
       .then((lines) => { runInAction(() => read.set(key, lines)); return lines; },

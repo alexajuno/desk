@@ -7,7 +7,7 @@ export type Intent =
 
 export interface Named { label: string; also?: string }
 
-const WAKE = new Set(["rein", "reins", "rain", "reign", "ren", "raine"]);
+const WAKE = new Set(["desk", "desks", "disk", "disc", "desc", "deck", "đét"]);
 const FIRST = /^[^\p{L}\p{N}]*([\p{L}\p{M}]+)(?![\p{L}\p{M}\p{N}'’])(.*)$/su;
 
 export function commandIn(said: string): string | null {
@@ -23,7 +23,7 @@ const SAID: Record<string, "send" | "clear" | "stop" | "back"> = {
 };
 
 const VERB = /^(?:open up|open|go to|goto|show me|show|switch to|take me to)\s+(.+)$/u;
-const ID_WORDS = /^(?:the\s+)?(?:(?:rein|rain|reign|issue|chat|number|id)\s+)+/u;
+const ID_WORDS = /^(?:the\s+)?(?:(?:desk|disk|deck|issue|chat|number|id)\s+)+/u;
 
 const UNITS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
 const TEENS = ["ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];

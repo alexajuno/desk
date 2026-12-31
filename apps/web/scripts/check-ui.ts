@@ -1,4 +1,4 @@
-// Keeps rein's colours on its tokens: a colour written out (#hex, rgb(), lch(), color-mix of no
+// Keeps desk's colours on its tokens: a colour written out (#hex, rgb(), lch(), color-mix of no
 // variable...). In a .ts or .tsx file it needs a `colour-ok` comment on its line, saying why
 // it cannot be a variable. Run it with `pnpm --filter web check`, which runs it after the types.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -22,7 +22,7 @@ type Kind = "controls" | "rules" | "values";
 const COUNTS = new URL("check-ui-counts.json", import.meta.url).pathname;
 const SAYS: Record<Kind, string> = {
   controls: "<button> or <input> written out: use ui/'s Button, IconButton or another component (the Design page, /design, lists them)",
-  rules: "CSS rules: style a new part with StyleX (stylex.create) in its component, and leave rein's CSS to shrink",
+  rules: "CSS rules: style a new part with StyleX (stylex.create) in its component, and leave desk's CSS to shrink",
   values: "corners, weights or times written out: read them from ui/tokens.stylex.ts",
 };
 const counts: Record<string, Partial<Record<Kind, number>>> = {};
@@ -71,9 +71,9 @@ for (const file of files(src)) {
 }
 
 for (const f of found) console.log(f);
-console.log(found.length ? `${found.length} colours outside rein's tokens: use a role (.claude/rules/ui.md)` : "every colour is a token");
+console.log(found.length ? `${found.length} colours outside desk's tokens: use a role (.claude/rules/ui.md)` : "every colour is a token");
 
-// rein's tokens sit beside luic's, so a name declared in both has two defaults, and so has a luic token a stylesheet sets
+// desk's tokens sit beside luic's, so a name declared in both has two defaults, and so has a luic token a stylesheet sets
 // under a plain :root, which ties with luic's own: an override goes under :root[data-theme].
 const declared = (path: string) => new Map(
   [...readFileSync(path, "utf8").matchAll(/^\s*"(--[\w-]+)":\s*("(?:[^"\\]|\\.)*"|[^,\n]+),/gm)].map((m) => [m[1], m[2].replace(/^"|"$/g, "")]));
@@ -85,14 +85,14 @@ const drifted: string[] = [];
 for (const [token, theirs] of declared(new URL(import.meta.resolve("luic/tokens.stylex")).pathname)) {
   const loose = tied.get(token);
   if (loose !== undefined && !loose.endsWith(` says ${theirs}`)) drifted.push(`${token}: ${loose} under a plain :root, which ties with luic's ${theirs}: put it under :root[data-theme]`);
-  if (own.has(token)) drifted.push(`${token}: ${TOKENS} declares a name luic has: read luic's, or set rein's value under :root[data-theme]`);
+  if (own.has(token)) drifted.push(`${token}: ${TOKENS} declares a name luic has: read luic's, or set desk's value under :root[data-theme]`);
 }
 for (const d of drifted) console.log(d);
 console.log(drifted.length ? `${drifted.length} tokens with two defaults` : "no token of luic's has a second default");
 
 const kinds = Object.keys(SAYS) as Kind[];
 const save = () => writeFileSync(COUNTS, JSON.stringify(counts, Object.keys(counts).sort().concat(kinds), 2) + "\n");
-if (!existsSync(COUNTS)) { save(); console.log(`counted rein's hand-made UI into ${relative(process.cwd(), COUNTS)}`); process.exit(found.length || drifted.length ? 1 : 0); }
+if (!existsSync(COUNTS)) { save(); console.log(`counted desk's hand-made UI into ${relative(process.cwd(), COUNTS)}`); process.exit(found.length || drifted.length ? 1 : 0); }
 const recorded: typeof counts = JSON.parse(readFileSync(COUNTS, "utf8"));
 const grew: string[] = [], shrank: string[] = [];
 for (const name of [...new Set([...Object.keys(recorded), ...Object.keys(counts)])].sort()) for (const kind of kinds) {
@@ -105,5 +105,5 @@ else {
   for (const g of grew) console.log(g);
   for (const s of shrank) console.log(`${s}: lower its count with \`pnpm --filter web check:ui --update\``);
 }
-console.log(grew.length || shrank.length ? "rein's hand-made UI may only shrink (.claude/rules/ui.md)" : "no more hand-made UI than before");
+console.log(grew.length || shrank.length ? "desk's hand-made UI may only shrink (.claude/rules/ui.md)" : "no more hand-made UI than before");
 process.exit(found.length || drifted.length || grew.length || (shrank.length && !process.argv.includes("--update")) ? 1 : 0);

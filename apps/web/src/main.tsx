@@ -17,7 +17,7 @@ import { CHEVRON, CROSS, GLYPH, LEFT, MORE_ICON, RIGHT, SELECT_CARET, TICK, TRIA
 import { installTooltips } from "./ui/tooltip";
 import "./ui/tokens.stylex";
 import "luic/luic.css";
-import "./styles/rein.css";
+import "./styles/desk.css";
 import "./styles/dock.css";
 import "./styles/prose.css";
 import "./styles/phone.css";

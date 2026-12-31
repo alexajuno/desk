@@ -1,4 +1,4 @@
-// Times as rein writes them (ported from rein/app.py): short dates, and ages as Linear's Inbox writes them.
+// Times as desk writes them (ported from desk/app.py): short dates, and ages as Linear's Inbox writes them.
 // Times are local, as Python's naive datetimes were.
 
 // "2026-10-16T19:26:20" (or "2026-10-16 19:26:20") read as local time.

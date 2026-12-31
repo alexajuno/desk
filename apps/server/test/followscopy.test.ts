@@ -6,8 +6,8 @@ import { TestRepo } from "./repo.ts";
 import { fakeHost } from "./fakehost.ts";
 
 const r = new TestRepo(), home = r.root, bin = join(home, "bin");
-Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test", XDG_RUNTIME_DIR: home, PORT: "8993", PATH: `${bin}:/usr/bin:/bin` });
-delete process.env.REIN_CONNECT;
+Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test", XDG_RUNTIME_DIR: home, PORT: "8993", PATH: `${bin}:/usr/bin:/bin` });
+delete process.env.DESK_CONNECT;
 const db = await import("../src/db.ts"), chats = await import("../src/chats.ts");
 const follows = await import("../src/follows.ts");
 let host: Awaited<ReturnType<typeof fakeHost>>;

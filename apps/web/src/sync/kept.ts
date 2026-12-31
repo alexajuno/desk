@@ -8,8 +8,8 @@ const SHAPE = 8;
 
 const opened = new Promise<IDBDatabase | null>((done) => {
   try {
-    indexedDB.deleteDatabase("desk");
-    const ask = indexedDB.open("rein", SHAPE);
+    indexedDB.deleteDatabase("rein");
+    const ask = indexedDB.open("desk", SHAPE);
     ask.onupgradeneeded = () => {
       const had = [...ask.result.objectStoreNames];
       for (const old of had) if (old !== "drafts") ask.result.deleteObjectStore(old);

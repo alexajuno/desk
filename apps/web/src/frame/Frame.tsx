@@ -1,12 +1,12 @@
 // Every page's frame (templates/base.html): the panel the page draws into, the corner's pill of the chat you left,
-// the shortcuts panel, and the menus and toasts over them. rein's keys and the clicks that act
-// across the page live here, as rein.js read them on the document.
+// the shortcuts panel, and the menus and toasts over them. desk's keys and the clicks that act
+// across the page live here, as desk.js read them on the document.
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { Outlet } from "react-router";
-import { reinPath, go } from "../app/nav";
-import { onKey } from "../rein/keys";
+import { deskPath, go } from "../app/nav";
+import { onKey } from "../desk/keys";
 import { chatView } from "./chatKeys";
 import { firstDrawn } from "../app/splash";
 import { typing } from "../lib/keys";
@@ -123,7 +123,7 @@ export const Frame = observer(function Frame() {
   );
 });
 
-export const here = () => reinPath();
+export const here = () => deskPath();
 
 const FILL: CSSProperties = { background: "var(--bg-panel)" };
 

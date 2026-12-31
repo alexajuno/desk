@@ -126,7 +126,7 @@ async function rootOf(cwd: string): Promise<string> {
 const owned = new WeakMap<string[], Promise<Ref[]>>();
 
 async function ownRefs(cwd: string): Promise<Ref[]> {
-  // With respectGitignore off this walks ignored folders too, where dependencies run to 100k files and stall rein. A repo
+  // With respectGitignore off this walks ignored folders too, where dependencies run to 100k files and stall desk. A repo
   // under the folder has a list of its own.
   const paths = await filesIn(cwd, (name, path) => NEVER.includes(name) || DEPENDENCIES.includes(name) || repos().includes(path));
   let known = owned.get(paths);

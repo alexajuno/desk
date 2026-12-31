@@ -4,7 +4,7 @@ import { type ReactNode, useLayoutEffect, useRef, useState, useSyncExternalStore
 import {
   AgentMark, BarButton, BareButton, BarPill, Button, CardRow, ChatPill, Checkbox, CheckChip, composerArea, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, CountPill, FileButton, FilterChip, FilterField, FloatPill, FoldButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, LineButton, linkBar, LinkBarButton, LinkField, PanelSearch, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, PropButton, PropText, QuietButton, RailMark, ReplyField, RingButton, RoundButton, RunRow, Segment, SelectButton, Shimmer, ShowLinesButton, StatusItem, StatusName, StatusText, StatusWord, StepBusy, StepLine, StepName, StepState, StepWhat, StripPart, Switch, SwitchLabel, Thumb, ToggleButton, toolbar, ToolbarButton, TreeRow, ViewButton, ViewDot, WorkRing,
 } from "luic";
-import { STATES } from "../lib/rein";
+import { STATES } from "../lib/desk";
 import { CodeBlock } from "../ui/CodeBlock";
 import { FieldChip, LabelChip, LabelDot, Pill, type Hue } from "../ui/Chip";
 import { Folded, FromCard } from "../ui/FromCard";
@@ -19,9 +19,9 @@ import { MenuBox, MenuFoot, MenuFootButton, type MenuItem, MenuItems, MenuList }
 import { Toast } from "luic";
 import { tipSample } from "../ui/tooltip";
 import { RefChip, RefIcon } from "../sessions/refs";
-import { CHATS_ICON, RailIcon, small, CHEVRON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS,  Ring, StateIcon, TICK, TRIANGLE, reinMark, githubMark, jiraMark, prGlyph, slackMark } from "../ui/icons";
+import { CHATS_ICON, RailIcon, small, CHEVRON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS,  Ring, StateIcon, TICK, TRIANGLE, deskMark, githubMark, jiraMark, prGlyph, slackMark } from "../ui/icons";
 import { color, motion, part, radius, shadow, size, space, type } from "luic/tokens.stylex";
-import { reinColor, reinPart } from "../ui/tokens.stylex";
+import { deskColor, deskPart } from "../ui/tokens.stylex";
 
 const MENU: MenuItem[] = [
   { group: 0, heading: "Status", icon: <StateIcon state="backlog" />, label: "Backlog", hint: 1, current: true },
@@ -30,7 +30,7 @@ const MENU: MenuItem[] = [
   { group: 1, icon: GLYPH.pin, label: "Move to", more: true },
   { group: 2, label: "Show sub-issues", toggle: () => {}, checked: true },
   { group: 2, label: "Show empty groups", toggle: () => {} },
-  { group: 3, label: "rein", sub: "~/projects/rein" },
+  { group: 3, label: "desk", sub: "~/projects/desk" },
 ];
 
 const COMMANDS: MenuItem[] = [
@@ -57,7 +57,7 @@ export const DesignPage = observer(function DesignPage() {
         <div {...stylex.props(s.page)} key={theme}>
           <Section title="Colours">
             <div {...stylex.props(s.grid)}>
-              {[...names(color), ...names(reinColor)].map((n) => (
+              {[...names(color), ...names(deskColor)].map((n) => (
                 <Token key={n} name={n}><span {...stylex.props(s.swatch, dyn.fill(`var(${n})`))} /></Token>
               ))}
             </div>
@@ -96,14 +96,14 @@ export const DesignPage = observer(function DesignPage() {
             {names(motion).map((n) => <Token key={n} name={n} />)}
           </Section>
           <Section title="Parts">
-            {[...names(part), ...names(reinPart)].map((n) => <Token key={n} name={n} />)}
+            {[...names(part), ...names(deskPart)].map((n) => <Token key={n} name={n} />)}
           </Section>
           <Section title="Icons">
             <div {...stylex.props(s.grid)}>
               {Object.entries(GLYPH).map(([n, g]) => <Asset key={n} name={`GLYPH.${n}`}>{g}</Asset>)}
               {Object.entries({ TICK, CHEVRON, TRIANGLE, PLUS, MORE_ICON, INBOX_ICON, ISSUES_ICON, CHATS_ICON })
                 .map(([n, g]) => <Asset key={n} name={n}>{g}</Asset>)}
-              <Asset name="reinMark(64)">{reinMark(64)}</Asset>
+              <Asset name="deskMark(64)">{deskMark(64)}</Asset>
               <Asset name="slackMark(16)">{slackMark(16)}</Asset>
               <Asset name="jiraMark(16)">{jiraMark(16)}</Asset>
               <Asset name="githubMark(16)">{githubMark(16)}</Asset>
@@ -158,9 +158,9 @@ export const DesignPage = observer(function DesignPage() {
           <Section title="Prop">
             <div {...stylex.props(s.props)}>
               <PropButton title="PropButton"><StateIcon state="running" /><span>In Progress</span></PropButton>
-              <PropButton tall title="PropButton tall"><LabelChip hue={1}>project:rein</LabelChip><LabelChip hue={4}>kind:design</LabelChip></PropButton>
+              <PropButton tall title="PropButton tall"><LabelChip hue={1}>project:desk</LabelChip><LabelChip hue={4}>kind:design</LabelChip></PropButton>
               <PropText>PropText</PropText>
-              <PropText wrap>PropText wrap: ~/projects/rein/.claude/worktrees/where-the-work-landed/and-on-and-on</PropText>
+              <PropText wrap>PropText wrap: ~/projects/desk/.claude/worktrees/where-the-work-landed/and-on-and-on</PropText>
             </div>
           </Section>
           <Section title="Checkbox">
@@ -442,12 +442,12 @@ export const DesignPage = observer(function DesignPage() {
               <ComposerFrame inline>
                 <PickList>
                   <PickHead>Folders and files</PickHead>
-                  <PickRow on issue><RefIcon kind="folder" /><PickTitle>rein</PickTitle><PickHint>~/projects</PickHint></PickRow>
-                  <PickRow on={false} issue><RefIcon kind="file" /><PickTitle>Dock.tsx</PickTitle><PickHint>~/projects/rein/apps/web/src/sessions</PickHint></PickRow>
+                  <PickRow on issue><RefIcon kind="folder" /><PickTitle>desk</PickTitle><PickHint>~/projects</PickHint></PickRow>
+                  <PickRow on={false} issue><RefIcon kind="file" /><PickTitle>Dock.tsx</PickTitle><PickHint>~/projects/desk/apps/web/src/sessions</PickHint></PickRow>
                   <PickHead>Agents</PickHead>
                   <PickRow on={false} issue><RefIcon kind="agent" /><PickTitle>scout</PickTitle><PickHint>What the agent is for</PickHint></PickRow>
                   <PickHead>Issues</PickHead>
-                  <PickRow on={false} issue><StateIcon state="running" /><PickId>REIN-1</PickId><PickTitle>An issue's title</PickTitle></PickRow>
+                  <PickRow on={false} issue><StateIcon state="running" /><PickId>DESK-1</PickId><PickTitle>An issue's title</PickTitle></PickRow>
                   <PickHead>Commands</PickHead>
                   <PickRow on={false}><PickLabel><bdi dir="ltr">/compact</bdi></PickLabel><PickHint>Clear the conversation but keep a summary</PickHint></PickRow>
                   <PickRow on={false}><PickLabel only><bdi dir="ltr">apps/web/src/ui/Picks.tsx</bdi></PickLabel></PickRow>
@@ -455,7 +455,7 @@ export const DesignPage = observer(function DesignPage() {
                 <ComposerText><textarea rows={1} placeholder="Reply…" aria-label="Reply" {...stylex.props(composerArea.area)} /></ComposerText>
                 <ComposerFoot>
                   <FileButton title="Attach a file" onFiles={() => {}}>{GLYPH.plus}</FileButton>
-                  <FootChip kind="shrinks">{GLYPH.folder}<span>~/projects/rein</span></FootChip>
+                  <FootChip kind="shrinks">{GLYPH.folder}<span>~/projects/desk</span></FootChip>
                   <ComposerSpacer />
                   <FootChip kind="model">Opus 5.5</FootChip>
                   <FootChip kind="model" open>Opus 5.5</FootChip>
@@ -471,10 +471,10 @@ export const DesignPage = observer(function DesignPage() {
               <Thumb name="reading.txt" kind="TXT" reading fileIcon={GLYPH.file} onRemove={() => {}} />
             </div>
             <div {...stylex.props(s.row)}>
-              <RefChip text="@~/projects/rein/" />
-              <RefChip text="@~/projects/rein/apps/web/src/sessions/Dock.tsx" />
+              <RefChip text="@~/projects/desk/" />
+              <RefChip text="@~/projects/desk/apps/web/src/sessions/Dock.tsx" />
               <RefChip text="@agent-scout" />
-              <RefChip text="REIN-1" />
+              <RefChip text="DESK-1" />
             </div>
           </Section>
           <Section title="Chat head and foot">

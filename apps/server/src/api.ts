@@ -1,17 +1,17 @@
-// rein's JSON API, for any Claude Code session and the user's scripts (ported from rein/api.py; the rein skill,
-// skills/rein, documents it for them).
+// desk's JSON API, for any Claude Code session and the user's scripts (ported from desk/api.py; the desk skill,
+// skills/desk, documents it for them).
 //
 //     POST   /api/sessions/<id>/move            the session's own move into another folder, {"folder": ...} (bin/move)
 //     POST   /api/sessions/<id>/compact         the session's own compaction, {"focus": ...}, as its turn ends (bin/compact)
-//     GET    /api/sessions/<id>                 the rein chat whose session this is, 404 when none
-//     POST   /api/sessions/<id>/say             a message into that chat, running or rested: message, from (rein say)
-//     GET    /api/sessions/<id>/follows         the links the chat follows (follows.ts; rein follow)
+//     GET    /api/sessions/<id>                 the desk chat whose session this is, 404 when none
+//     POST   /api/sessions/<id>/say             a message into that chat, running or rested: message, from (desk say)
+//     GET    /api/sessions/<id>/follows         the links the chat follows (follows.ts; desk follow)
 //     POST   /api/sessions/<id>/follows         follow one, taking it from the chat that had it: link
 //     DELETE /api/sessions/<id>/follows         stop following one: link
 //     GET    /api/follows                       every follow
 //     POST   /api/chats                         a script's new chat on {message, agent?, title?, folder?, model?, from?}; check
-//                                               only says whether it could start (rein chat)
-//     POST   /api/news                          one event of broker's, as JSON (rein news)
+//                                               only says whether it could start (desk chat)
+//     POST   /api/news                          one event of broker's, as JSON (desk news)
 //     POST   /api/sessions/<id>/test    a test copy for its folder, {"folder": ...}: its address (testcopies.ts); 8790
 //                                       keeps running main
 //     DELETE /api/sessions/<id>/test    give it back
@@ -53,12 +53,12 @@ export function routes(app: FastifyInstance) {
     const folder = resolve(expand(typed));
     if (!typed || !isDir(folder)) throw new HttpError(422, `No folder ${typed}. Find one with GET /api/folders?q=<name>.`);
     const chat = chats.agentChatOf(id);
-    if (!chat) throw new HttpError(404, "rein runs no such session.");
+    if (!chat) throw new HttpError(404, "desk runs no such session.");
     if (chats.same(folder, chats.runsIn(chat))) return { says: `This chat runs in ${folder} already.` };
     if ((await hosted.holds(id))?.tasks) throw new HttpError(409, "A task still runs in the background.");
     await chats.moveTo(chat, typed);
     if (await hosted.holds(id)) await hosted.send(id, fill(HANDED, { who: "bin/move", note: `This chat runs in ${folder} now.` }));
-    return { says: `rein moves this chat into ${folder} once this turn ends, then resumes it there.` };
+    return { says: `desk moves this chat into ${folder} once this turn ends, then resumes it there.` };
   });
 
   // A session asks to compact itself, as Claude Code gives it no way to run /compact (bin/compact, which prints says).
@@ -67,17 +67,17 @@ export function routes(app: FastifyInstance) {
   app.post("/api/sessions/:slug/compact", async (req: Req) => {
     const id = req.params.slug, focus = str(((req.body ?? {}) as Record<string, unknown>).focus).trim();
     if (!focus) throw new HttpError(422, "Say what the summary must keep: focus.");
-    if (!(await hosted.holds(id))) throw new HttpError(404, "rein runs no such session.");
+    if (!(await hosted.holds(id))) throw new HttpError(404, "desk runs no such session.");
     const { tokens } = await hosted.context(id);
     if (tokens <= agents.OVER) return { says: `Not compacting: the context holds ${tokens} tokens, and under ${agents.OVER} it is not worth it. Carry on.` };
     const note = (text: string) => fill(HANDED, { who: "bin/compact", note: text });
     await hosted.compact(id, focus, note("The conversation was compacted."), note("The conversation was not compacted: {why}"));
-    return { says: "rein compacts this chat once this turn ends, then resumes it. End the turn now." };
+    return { says: "desk compacts this chat once this turn ends, then resumes it. End the turn now." };
   });
 
   app.post("/api/sessions/:slug/waiting", async (req: Req) => {
     const chat = chats.agentChatOf(req.params.slug);
-    if (!chat) throw new HttpError(404, "rein runs no such session.");
+    if (!chat) throw new HttpError(404, "desk runs no such session.");
     const on = str(((req.body ?? {}) as Record<string, unknown>).on).replace(/\s+/g, " ").trim().slice(0, 200);
     if (!on) throw new HttpError(422, "Say what the chat waits on: on.");
     return { waiting: await chats.wait(chat.id, on) };
@@ -87,13 +87,13 @@ export function routes(app: FastifyInstance) {
 
   app.get("/api/sessions/:slug", async (req: Req) => {
     const chat = chats.agentChatOf(req.params.slug);
-    if (!chat) throw new HttpError(404, "rein runs no such session.");
+    if (!chat) throw new HttpError(404, "desk runs no such session.");
     return { chat: chat.id };
   });
   app.post("/api/sessions/:slug/say", async (req: Req) => {
     const id = req.params.slug, body = (req.body ?? {}) as Record<string, unknown>, message = str(body.message);
     const chat = chats.agentChatOf(id);
-    if (!chat || chat.deleted) throw new HttpError(404, chat ? "The user deleted this chat." : "rein runs no such session.");
+    if (!chat || chat.deleted) throw new HttpError(404, chat ? "The user deleted this chat." : "desk runs no such session.");
     if (!message.trim()) throw new HttpError(422, "message is required.");
     const tagged = transcript.PUSH.test(message) ? message : fill(HANDED, { who: chats.senderOf(str(body.from)), note: message.trim() });
     try {
@@ -115,7 +115,7 @@ export function routes(app: FastifyInstance) {
 
   const followChat = (id: string) => {
     const chat = chats.agentChatOf(id);
-    if (!chat || chat.deleted) throw new HttpError(404, chat ? "The user deleted this chat." : "rein runs no such session.");
+    if (!chat || chat.deleted) throw new HttpError(404, chat ? "The user deleted this chat." : "desk runs no such session.");
   };
 
   const linkIn = (req: Req) => {
@@ -140,7 +140,7 @@ export function routes(app: FastifyInstance) {
 
   app.get("/api/follows", async () => follows.all());
 
-  // A web page can post a form to rein with no preflight, but not JSON.
+  // A web page can post a form to desk with no preflight, but not JSON.
   const jsonOnly = (req: FastifyRequest) => {
     if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) throw new HttpError(415, "Send JSON, as application/json.");
   };
@@ -180,7 +180,7 @@ export function routes(app: FastifyInstance) {
     const id = req.params.slug, body = (req.body ?? {}) as Record<string, unknown>;
     const name = str(body.name).trim(), message = str(body.message).trim(), model = str(body.model).trim() || "sonnet", effort = str(body.effort).trim();
     const lead = chats.agentChatOf(id);
-    if (!lead) throw new HttpError(404, "rein runs no such session.");
+    if (!lead) throw new HttpError(404, "desk runs no such session.");
     if (lead.lead) throw new HttpError(409, "A teammate starts no teammates: ask the lead.");
     const problem = teammates.nameProblem(name);
     if (problem) throw new HttpError(422, problem);
@@ -213,7 +213,7 @@ export function routes(app: FastifyInstance) {
 
   app.delete("/api/sessions/:slug/teammates/:name", async (req: FastifyRequest<{ Params: { slug: string; name: string } }>) => {
     const lead = chats.agentChatOf(req.params.slug);
-    if (!lead) throw new HttpError(404, "rein runs no such session.");
+    if (!lead) throw new HttpError(404, "desk runs no such session.");
     const mate = chats.teammatesOf(lead.id).find((c) => c.teammate === req.params.name);
     if (!mate) throw new HttpError(404, `No teammate ${req.params.name}.`);
     await chats.stopTeammate(mate);
@@ -240,7 +240,7 @@ export function routes(app: FastifyInstance) {
   app.post("/api/sessions/:slug/test", async (req: Req) => {
     const id = req.params.slug, typed = str(((req.body ?? {}) as Record<string, unknown>).folder).trim();
     const chat = chats.agentChatOf(id);
-    if (!chat) throw new HttpError(404, "rein runs no such session.");
+    if (!chat) throw new HttpError(404, "desk runs no such session.");
     const folder = typed ? resolve(expand(typed)) : chats.runsIn(chat);
     if (!isDir(folder)) throw new HttpError(422, `No folder ${typed || folder}.`);
     try {

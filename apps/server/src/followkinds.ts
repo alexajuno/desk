@@ -84,7 +84,7 @@ export function parse(given: string): Parsed {
 
 export function allowed({ kind, origin }: Parsed, given: string) {
   const missing = NEEDS[kind].filter((name) => !setting(name));
-  if (missing.length) throw new Refused(`Not followed: set ${missing.join(", ")} in rein’s settings.json.`);
+  if (missing.length) throw new Refused(`Not followed: set ${missing.join(", ")} in desk’s settings.json.`);
   const site = kind === "jira" ? "jira.site" : kind === "slack" ? "slack.site" : null;
   if (site && setting(site) !== origin) throw new Refused(`Not followed: ${given} is not on ${site}, ${setting(site)}.`);
 }

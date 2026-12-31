@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 
-export const reinColor = stylex.defineVars({
+export const deskColor = stylex.defineVars({
   "--text-error": "#f2994a",
   "--state-triage": "#fc7840", /* Linear's Triage, from its own code (defaultTriageState), 31 Dec */
   "--skill-text": "#6da7ec", /* a skill named in the composer: claude.ai's --cds-text-accent, measured on its composer's skill chip, 19 Oct, at 2x */
@@ -13,6 +13,6 @@ export const reinColor = stylex.defineVars({
   "--jira-blue": "#2684ff", /* Jira's mark (ui/icons.tsx, jiraMark), Atlassian's blue */
 });
 
-export const reinPart = stylex.defineVars({
+export const deskPart = stylex.defineVars({
   "--tabs-h": "env(safe-area-inset-bottom, 0px)",
 });

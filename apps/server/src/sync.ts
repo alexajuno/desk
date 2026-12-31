@@ -1,7 +1,7 @@
-// Sync for the app (ported from rein/sync.py): a WebSocket that gives the app every row it holds, chats and the
-// Inbox's, then each changed row the moment it is written, numbered in this run of rein (db.ts), whoever made it: a
-// page, a script's curl, or rein itself. The app's own changes go through the JSON API and come back this way, like
-// everyone else's. An app that lost rein, as when rein restarts, connects again with the last change it applied.
+// Sync for the app (ported from desk/sync.py): a WebSocket that gives the app every row it holds, chats and the
+// Inbox's, then each changed row the moment it is written, numbered in this run of desk (db.ts), whoever made it: a
+// page, a script's curl, or desk itself. The app's own changes go through the JSON API and come back this way, like
+// everyone else's. An app that lost desk, as when desk restarts, connects again with the last change it applied.
 //
 //     /api/sync?log=<log>&since=<seq>     the run and the last change the app applied; a new tab sends both empty
 //
@@ -138,7 +138,7 @@ export async function connect(ws: WebSocket, query: Record<string, string | unde
   void frame();
 }
 
-// The process is stopping: close every socket, so the apps reconnect to the rein that comes next (code 1012, restart).
+// The process is stopping: close every socket, so the apps reconnect to the desk that comes next (code 1012, restart).
 export function closeAll() {
   for (const ws of listeners) ws.close(1012);
   listeners.clear();

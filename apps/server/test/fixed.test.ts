@@ -10,8 +10,8 @@ import { edit } from "./settingsfile.ts";
 
 const r = new TestRepo(), home = r.root;
 delete process.env.CLAUDE_CONFIG_DIR;
-delete process.env.REIN_SETTINGS;
-Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test", XDG_RUNTIME_DIR: home, PORT: "8993", PATH: join(home, "bin") });
+delete process.env.DESK_SETTINGS;
+Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test", XDG_RUNTIME_DIR: home, PORT: "8993", PATH: join(home, "bin") });
 const { DB_FILE } = await import("../src/config.ts");
 
 mkdirSync(dirname(DB_FILE), { recursive: true });

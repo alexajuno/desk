@@ -5,7 +5,7 @@ import { after, afterEach, before, beforeEach, test } from "node:test";
 import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), home = r.root, jobs = join(home, "share", "later");
-Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test", XDG_RUNTIME_DIR: home, PORT: "8995", XDG_DATA_HOME: join(home, "share") });
+Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test", XDG_RUNTIME_DIR: home, PORT: "8995", XDG_DATA_HOME: join(home, "share") });
 const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), pages = await import("../src/pages.ts");
 const follows = await import("../src/follows.ts"), waits = await import("../src/waits.ts");
 
@@ -93,7 +93,7 @@ test("later refusing says why, and the row stays", async () => {
   assert.equal(waits.of(a).wakes.length, 1);
 });
 
-test("a wake set outside rein shows by itself", async () => {
+test("a wake set outside desk shows by itself", async () => {
   keep([job("elsewhere", c)]);
   await until(() => waits.of(c).wakes.length === 1 && !waits.of(a).wakes.length);
 });

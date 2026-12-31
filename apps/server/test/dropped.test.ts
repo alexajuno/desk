@@ -6,7 +6,7 @@ import { after, test } from "node:test";
 import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), data = join(r.root, "data");
-Object.assign(process.env, { HOME: r.root, REIN_DATA: data, REIN_ENV: "test", XDG_RUNTIME_DIR: r.root });
+Object.assign(process.env, { HOME: r.root, DESK_DATA: data, DESK_ENV: "test", XDG_RUNTIME_DIR: r.root });
 const config = await import("../src/config.ts"), db = await import("../src/db.ts");
 const chats = await import("../src/chats.ts"), turns = await import("../src/turns.ts"), inbox = await import("../src/inbox.ts");
 const pages = await import("../src/pages.ts"), sessions = await import("../src/sessions.ts");
@@ -114,7 +114,7 @@ test("a database from when an issue had a due date still loads, and loses the co
   assert.equal((await kept()).title, "Pay the rent");
 });
 
-test("a database from when rein woke chats loads them and their list, and no past wake's reply turns unread", async () => {
+test("a database from when desk woke chats loads them and their list, and no past wake's reply turns unread", async () => {
   const columns = async (table: string) => (await db.sql().query<{ name: string }>(`select name from pragma_table_info('${table}')`)).rows.map((c) => c.name);
   assert.deepEqual([await columns("notices"), await columns("wakes")], [[], []]);
   assert.equal((await columns("chats")).includes("unsubscribed"), false);

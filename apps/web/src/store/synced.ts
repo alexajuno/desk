@@ -1,11 +1,11 @@
 import { makeAutoObservable, observable } from "mobx";
-import type { State } from "../lib/rein";
+import type { State } from "../lib/desk";
 
-// The rows rein syncs (the server's sync.ts and db.ts): every chat and Inbox row, each as its table holds it, less what
+// The rows desk syncs (the server's sync.ts and db.ts): every chat and Inbox row, each as its table holds it, less what
 // the app is not sent. The app works out what it shows from these, as a list and its count from the same rows, so the
 // two cannot disagree.
 
-// A chat (the server's chats.ts): a session rein keeps, rein's own, an agent's or a bare one, with its status, labels and links.
+// A chat (the server's chats.ts): a session desk keeps, desk's own, an agent's or a bare one, with its status, labels and links.
 export interface Chat {
   id: string;
   kind: string | null; // "panel", or "window" for one from before the panel
@@ -16,10 +16,10 @@ export interface Chat {
   cwd: string | null; // where it runs
   issue: string | null;
   agent: string | null; // the agent it is with
-  bare: boolean; // no agent and no rein prompt
+  bare: boolean; // no agent and no desk prompt
   named: string | null; // the title the user gave it
   from: string | null; // the script whose message started it
-  automation: string | null; // the automation whose run it was, while rein ran automations (until 11 Nov)
+  automation: string | null; // the automation whose run it was, while desk ran automations (until 11 Nov)
   deleted: string | null; // when the user deleted it: out of sight
   lead?: string | null;
   teammate?: string | null;
@@ -45,7 +45,7 @@ export interface InboxRow {
   marked?: number | null; // when you marked it unread
 }
 
-// One change from rein's log: the row as it is now, or null once deleted. kind is its table.
+// One change from desk's log: the row as it is now, or null once deleted. kind is its table.
 interface Change { seq: number; kind: string; key: string; row: Record<string, unknown> | null }
 
 export type SyncMessage =
@@ -61,7 +61,7 @@ export class Synced {
   chats = observable.map<string, Chat>([], ROWS); // by id
   inbox = observable.map<string, InboxRow>([], ROWS); // by id
   connected = false;
-  log = ""; // the name of rein's log these rows follow
+  log = ""; // the name of desk's log these rows follow
   seq = -1; // the last change of it applied
 
   constructor() {
@@ -69,7 +69,7 @@ export class Synced {
   }
 
   private hold(rows: Rows) {
-    this.chats.replace((rows.chats ?? []).map((c) => [c.id, c])); // none from a rein before the table
+    this.chats.replace((rows.chats ?? []).map((c) => [c.id, c])); // none from a desk before the table
     this.inbox.replace((rows.inbox ?? []).map((r) => [r.id, r]));
   }
 
@@ -84,7 +84,7 @@ export class Synced {
     return { chats: [...this.chats.values()], inbox: [...this.inbox.values()] };
   }
 
-  // Apply what rein sent; false when it does not follow on from the last change applied, so one was missed and the
+  // Apply what desk sent; false when it does not follow on from the last change applied, so one was missed and the
   // socket must ask again.
   apply(message: SyncMessage): boolean {
     if (message.type === "snapshot") {
@@ -96,7 +96,7 @@ export class Synced {
     if (message.after !== this.seq) return false;
     const tables: Record<string, Map<string, unknown>> = { chats: this.chats, inbox: this.inbox };
     for (const c of message.changes) {
-      const table = tables[c.kind]; // a table this app does not hold yet is a newer rein's
+      const table = tables[c.kind]; // a table this app does not hold yet is a newer desk's
       if (table && c.row) table.set(c.key, c.row);
       else table?.delete(c.key);
       this.seq = c.seq;

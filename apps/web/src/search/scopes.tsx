@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { type AgentRow, STATUSES } from "../agents/listing";
-import { fold, STATUS_NAMES, type Status } from "../lib/rein";
+import { fold, STATUS_NAMES, type Status } from "../lib/desk";
 import { GLYPH, StateIcon } from "../ui/icons";
 
 export interface Scope { kind: "status" | "project"; value: string; name: string; also: string[] }

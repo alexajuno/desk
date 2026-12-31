@@ -6,7 +6,7 @@ import { after, test } from "node:test";
 import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), data = join(r.root, "data");
-Object.assign(process.env, { HOME: r.root, REIN_DATA: data, REIN_ENV: "test", XDG_RUNTIME_DIR: r.root });
+Object.assign(process.env, { HOME: r.root, DESK_DATA: data, DESK_ENV: "test", XDG_RUNTIME_DIR: r.root });
 const config = await import("../src/config.ts"), db = await import("../src/db.ts"), chats = await import("../src/chats.ts");
 
 after(async () => {
@@ -14,7 +14,7 @@ after(async () => {
   r.drop();
 });
 
-// A database as rein left it while each chat filed an issue: the tables as they are now, less the chats' state.
+// A database as desk left it while each chat filed an issue: the tables as they are now, less the chats' state.
 async function before(fill: (old: DatabaseSync) => void) {
   mkdirSync(join(data, ".db"), { recursive: true });
   await db.open();
@@ -28,13 +28,13 @@ async function before(fill: (old: DatabaseSync) => void) {
 test("each issue goes into its chat, once", async () => {
   await before((old) => {
     const issue = old.prepare("insert into issues (slug, title, state, labels, links, created, deleted_at) values (?, ?, ?, ?, ?, '2026-12-01T09:00:00', ?)");
-    issue.run("one", "One chat", "done", '{"project":"rein","epic":"fold"}', '["jira:ABC-1","jira:ABC-9"]', null);
+    issue.run("one", "One chat", "done", '{"project":"desk","epic":"fold"}', '["jira:ABC-1","jira:ABC-9"]', null);
     issue.run("two", "Two chats", "running", null, null, null);
     issue.run("waits", "Waits", "waiting", null, null, null);
     old.exec("update issues set waiting_on = 'QA' where slug = 'waits'");
-    issue.run("none", "No chat", "backlog", '{"project":"rein"}', null, null);
+    issue.run("none", "No chat", "backlog", '{"project":"desk"}', null, null);
     issue.run("landing", "Landing", "landing", null, null, null);
-    issue.run("trashed", "Trashed", "running", '{"project":"rein"}', null, "2026-12-02T09:00:00");
+    issue.run("trashed", "Trashed", "running", '{"project":"desk"}', null, "2026-12-02T09:00:00");
     const chat = old.prepare(`insert into chats (id, kind, title, created, updated, session, issue, bare, named, threads, lead)
       values (?1, 'panel', 'Chat', '2026-12-01T09:00:00', ?2, 's-' || ?1, ?3, 1, ?4, ?5, ?6)`);
     chat.run("a", "2026-12-01T10:00:00", "one", null, '["github:acme:api:1","jira:ABC-1"]', null);
@@ -50,7 +50,7 @@ test("each issue goes into its chat, once", async () => {
   await chats.readIn();
   const told = (id: string) => { const c = chats.load(id); return [c.issue, c.state, c.named, c.labels, c.threads]; };
   const none = undefined;
-  assert.deepEqual(told("a"), ["one", "done", "One chat", { project: "rein", epic: "fold" }, ["github:acme:api:1", "jira:ABC-1"]], "a link another chat holds stays there");
+  assert.deepEqual(told("a"), ["one", "done", "One chat", { project: "desk", epic: "fold" }, ["github:acme:api:1", "jira:ABC-1"]], "a link another chat holds stays there");
   assert.deepEqual(told("mate"), ["one", "done", none, none, none]);
   assert.deepEqual(told("later"), ["two", "running", "Two chats", none, none]);
   assert.deepEqual(told("earlier"), [none, "done", "Mine", none, none]);
@@ -70,6 +70,6 @@ test("each issue goes into its chat, once", async () => {
 
 test("an issue's old address, by its slug or its number, gives the chat it went into", async () => {
   await db.sql().query("update issues set num = 7 where slug = 'two'");
-  for (const id of ["two", "REIN-7", "desk-7"]) assert.equal(await chats.wentInto(id), "s-later", id);
-  for (const id of ["none", "REIN-99", "gone"]) assert.equal(await chats.wentInto(id), null, id);
+  for (const id of ["two", "DESK-7", "rein-7"]) assert.equal(await chats.wentInto(id), "s-later", id);
+  for (const id of ["none", "DESK-99", "gone"]) assert.equal(await chats.wentInto(id), null, id);
 });

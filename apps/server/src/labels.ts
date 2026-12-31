@@ -1,5 +1,5 @@
-// A chat's labels, which replace Linear's teams and projects in rein ("for a personal workspace, i don't think teams and
-// projects are a good idea", the user, 17 Nov): each a key and a value, as project:rein, at most one value a key, so
+// A chat's labels, which replace Linear's teams and projects in desk ("for a personal workspace, i don't think teams and
+// projects are a good idea", the user, 17 Nov): each a key and a value, as project:desk, at most one value a key, so
 // that a key filters the list as a property ("tags can come in key:value pair. that
 // allowing sth like project:muse, which help with filtering later on", the user, 17 Nov). They were tags until the same
 // day's evening: "label is a more standardize name in development" (the user).
@@ -23,23 +23,23 @@ export function changed(labels: Labels | null, changes: Record<string, string | 
   for (const [key, value] of Object.entries(changes)) {
     if (!KEY.test(key)) throw new HttpError(422, `“${key}” is no label key: a key is lowercase letters, digits, - and _, as project.`);
     if (value === null || value === "") delete next[key];
-    else if (typeof value !== "string" || !VALUE.test(value)) throw new HttpError(422, `“${value}” is no label value: one word, with no comma or colon, as rein.`);
+    else if (typeof value !== "string" || !VALUE.test(value)) throw new HttpError(422, `“${value}” is no label value: one word, with no comma or colon, as desk.`);
     else next[key] = value;
   }
   return Object.keys(next).length ? next : null;
 }
 
-// What a page sent as label changes: {"project": "rein", "epic": null}, or "key:value" to set one and
+// What a page sent as label changes: {"project": "desk", "epic": null}, or "key:value" to set one and
 // "key:" to take one away.
 export function changesOf(given: unknown): Record<string, string | null> {
   if (typeof given === "string") {
     const away = /^\s*([^:\s]+)\s*:\s*$/.exec(given);
     if (away) return { [away[1].toLowerCase()]: null };
     const label = parse(given);
-    if (!label) throw new HttpError(422, `“${given}” is no label: write it as key:value, as project:rein.`);
+    if (!label) throw new HttpError(422, `“${given}” is no label: write it as key:value, as project:desk.`);
     return { [label[0]]: label[1] };
   }
   if (typeof given !== "object" || given === null || Array.isArray(given))
-    throw new HttpError(422, 'labels: keys and values, as {"project": "rein"}, a value null taking one away');
+    throw new HttpError(422, 'labels: keys and values, as {"project": "desk"}, a value null taking one away');
   return given as Record<string, string | null>;
 }

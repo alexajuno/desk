@@ -7,7 +7,7 @@ import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), bin = join(r.root, "bin"), projects = join(r.root, ".claude", "projects", "-tmp");
 for (const dir of [bin, projects]) mkdirSync(dir, { recursive: true });
-Object.assign(process.env, { HOME: r.root, REIN_DATA: join(r.root, "data"), REIN_ENV: "test", PATH: `${bin}:${process.env.PATH}` });
+Object.assign(process.env, { HOME: r.root, DESK_DATA: join(r.root, "data"), DESK_ENV: "test", PATH: `${bin}:${process.env.PATH}` });
 const push = await import("../src/push.ts"), headline = await import("../src/headline.ts"), transcript = await import("../src/transcript.ts");
 after(() => r.drop());
 

@@ -71,7 +71,7 @@ export async function adopt(o: Owner) {
   });
 }
 
-export const listed = (rows: Row[]) => rows.filter((r) => !r.removed && !(r.by === "rein" && r.branch && !r.pr && rows.some((o) => o.repo === r.repo && o.pr?.base === r.branch)));
+export const listed = (rows: Row[]) => rows.filter((r) => !r.removed && !(r.by === "desk" && r.branch && !r.pr && rows.some((o) => o.repo === r.repo && o.pr?.base === r.branch)));
 
 export async function rowIn(o: Owner, id: string): Promise<{ row: Row; rows: Row[] }> {
   const rows = listed(await rowsOf(o.id)), row = rows.find((r) => r.id === id);

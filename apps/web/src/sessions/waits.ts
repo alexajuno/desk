@@ -16,6 +16,6 @@ export async function stopWaiting(session: string, what: { follow: string } | { 
   const res = await postJson(`${waitsUrl(session)}/stop`, what).catch(() => null);
   if (res?.ok) return true;
   if (waits() === during) takeWaits(before);
-  toast(res ? await reason(res) : "rein did not answer");
+  toast(res ? await reason(res) : "desk did not answer");
   return false;
 }

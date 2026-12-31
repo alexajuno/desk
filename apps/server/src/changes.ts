@@ -77,7 +77,7 @@ async function look(o: Owner) {
   const rows = new Map(had.map((r) => [`${r.repo}\0${r.branch ?? ""}`, r]));
   const row = async (repo: Repo, branch: string | null, base = "") => {
     const key = `${repo.common}\0${branch ?? ""}`;
-    if (!rows.has(key)) rows.set(key, await add(o.id, { repo: repo.common, name: repo.name, branch, base, by: "rein" }));
+    if (!rows.has(key)) rows.set(key, await add(o.id, { repo: repo.common, name: repo.name, branch, base, by: "desk" }));
     return rows.get(key)!;
   };
 
@@ -257,6 +257,6 @@ export async function file(o: Owner, id: string, blob: string): Promise<{ lines:
 
 export function start() {
   turns.onChange((_sessions, ended) => {
-    for (const session of ended) void ofSession(session).then(scan).catch((error) => console.error(`rein: finding the changes of ${session}: ${error.message}`));
+    for (const session of ended) void ofSession(session).then(scan).catch((error) => console.error(`desk: finding the changes of ${session}: ${error.message}`));
   });
 }

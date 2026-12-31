@@ -1,6 +1,6 @@
-// The user's own Claude Code agents (~/.claude/agents/*.md, such as psychiatrist and coach), whom rein's chats talk to.
+// The user's own Claude Code agents (~/.claude/agents/*.md, such as psychiatrist and coach), whom desk's chats talk to.
 // @name at the start of a new chat makes the chat that agent's, and a script starts one with a message for the user
-// (POST /api/agents/<name>/say). "psy = any agent" (the user, 18 Oct): rein treats none of them specially.
+// (POST /api/agents/<name>/say). "psy = any agent" (the user, 18 Oct): desk treats none of them specially.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { HOME } from "./config.ts";
@@ -13,8 +13,8 @@ export interface Agent {
   name: string;
   description: string; // its first sentence, for the composer's list
   model?: string; // none for "inherit"
-  effort?: Effort; // which `claude --agent` leaves out, so rein passes it, as bin/coach does
-  // Whether a turn the user did not ask for reaches the Inbox, by `rein-inbox` in its front matter: none, never; all of
+  effort?: Effort; // which `claude --agent` leaves out, so desk passes it, as bin/coach does
+  // Whether a turn the user did not ask for reaches the Inbox, by `desk-inbox` in its front matter: none, never; all of
   // them otherwise. "as a founder, i could only sometimes get down and see a small part of it" (12 Nov).
   inbox?: "none";
 }
@@ -59,7 +59,7 @@ function parse(file: string, path: string): Agent | null {
   const description = String(meta.description ?? "").split(/(?<=\.)\s/)[0];
   const model = typeof meta.model === "string" && meta.model !== "inherit" ? meta.model : undefined;
   const effort = EFFORTS.find((e) => e === meta.effort);
-  const inbox = meta["rein-inbox"] === "none" ? "none" : undefined;
+  const inbox = meta["desk-inbox"] === "none" ? "none" : undefined;
   return { name, description, ...(model ? { model } : {}), ...(effort ? { effort } : {}), ...(inbox ? { inbox } : {}) };
 }
 

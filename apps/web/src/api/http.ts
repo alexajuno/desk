@@ -1,4 +1,4 @@
-// Calls to rein's server, a form's fields or JSON.
+// Calls to desk's server, a form's fields or JSON.
 export const post = (url: string, fields: Record<string, string> = {}) =>
   fetch(url, { method: "POST", body: new URLSearchParams(fields) });
 

@@ -1,9 +1,9 @@
-/* rein on a phone (25 Oct), which Chrome installs as an app from the manifest and reaches over Tailscale: at 640px and
+/* desk on a phone (25 Oct), which Chrome installs as an app from the manifest and reaches over Tailscale: at 640px and
    under, the page and a chat fill the screen above the tabs (frame/Tabs.tsx), which take the corner's place; the
    corner keeps only the pill of a chat you left. Linear's phone app is native, so nothing here is measured on
-   linear.app: it follows rein's heights and colours. */
+   linear.app: it follows desk's heights and colours. */
 @media (max-width: 640px) {
-  /* The splash (rein.css): the page's panel fills the screen above the tabs' bar, as the page will. */
+  /* The splash (desk.css): the page's panel fills the screen above the tabs' bar, as the page will. */
   .splash-panel { inset: 0 0 var(--tabs-h); border: 0; border-radius: 0; box-shadow: none; }
   #splash::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabs-h); box-sizing: border-box;
                    border-top: 1px solid var(--border-1); background: var(--bg-panel); }

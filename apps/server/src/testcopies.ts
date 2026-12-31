@@ -19,20 +19,20 @@ export class Refused extends Error {}
 
 const FIRST = 8791; // the test copies' ports count up from here
 const GRACE = 120; // seconds a test copy stays its session's after it asked, whatever its turns do
-const SLICE = "agents-test\\x2drein.slice";
+const SLICE = "agents-test\\x2ddesk.slice";
 // The highest memory peak of a test copy's unit in the journal was 2.5G, so only a runaway reaches these.
 const MEMORY = ["MemoryHigh=3G", "MemoryMax=4G", "MemorySwapMax=256M"];
 
 // Where a test copy's copy lives, in the cache, out of the data folder and out of the user's way.
-export const dataOf = (port: number) => join(HOME, ".cache", "rein", `test-${port}`);
-// The copy of 8790's database the test copy starts on (db.ts, REIN_DB_FROM).
+export const dataOf = (port: number) => join(HOME, ".cache", "desk", `test-${port}`);
+// The copy of 8790's database the test copy starts on (db.ts, DESK_DB_FROM).
 export const dumpOf = (port: number) => join(dataOf(port), ".db", "copy.sqlite");
-const unitOf = (port: number) => `rein-test-${port}`;
+const unitOf = (port: number) => `desk-test-${port}`;
 const snapshotOf = (session: string) => join(REPO, ".claude", "worktrees", `test-${session.slice(0, 8)}`);
 
 interface Test { session: string; folder: string; code: string; port: number; told: number }
 
-// ask, release and tick start and stop reins one at a time.
+// ask, release and tick start and stop desks one at a time.
 let queue: Promise<unknown> = Promise.resolve();
 function locked<T>(fn: () => Promise<T>): Promise<T> {
   const next = queue.then(fn, fn);
@@ -40,17 +40,17 @@ function locked<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
-const rows = async () => (await sql().query<Test>("select session, folder, code, port, told from test_copies where rein = $1", [PORT])).rows;
+const rows = async () => (await sql().query<Test>("select session, folder, code, port, told from test_copies where desk = $1", [PORT])).rows;
 const rowOf = async (session: string) => (await rows()).find((t) => t.session === session) ?? null;
 const now = () => Date.now() / 1000;
 const where = (t: Pick<Test, "folder" | "code">) => (t.code === t.folder ? t.code : `${t.code}, a copy of ${t.folder} as it stood when you asked`);
 const yours = (t: Test) =>
-  `A test copy is yours on http://127.0.0.1:${t.port}: rein runs ${where(t)} there, on a fresh copy of the user’s data. Wait until http://127.0.0.1:${t.port}/version answers (its log: \`journalctl --user -u ${unitOf(t.port)}\`), then carry on where you stopped: test the path you changed there and screenshot it. Give it back once you have your screenshots: \`curl -s -X DELETE http://127.0.0.1:${PORT}/api/sessions/${t.session}/test\`. rein takes it back on its own once your turn and your teammates’ have ended.`;
+  `A test copy is yours on http://127.0.0.1:${t.port}: desk runs ${where(t)} there, on a fresh copy of the user’s data. Wait until http://127.0.0.1:${t.port}/version answers (its log: \`journalctl --user -u ${unitOf(t.port)}\`), then carry on where you stopped: test the path you changed there and screenshot it. Give it back once you have your screenshots: \`curl -s -X DELETE http://127.0.0.1:${PORT}/api/sessions/${t.session}/test\`. desk takes it back on its own once your turn and your teammates’ have ended.`;
 
 async function checkout(folder: string) {
   const common = await agents.git(folder, "rev-parse", "--path-format=absolute", "--git-common-dir");
   const mine = await agents.git(REPO, "rev-parse", "--path-format=absolute", "--git-common-dir");
-  if (!common || common !== mine) throw new Refused(`${folder} is no checkout of ${REPO}: a test copy runs rein's code, from the folder you work on it in.`);
+  if (!common || common !== mine) throw new Refused(`${folder} is no checkout of ${REPO}: a test copy runs desk's code, from the folder you work on it in.`);
 }
 
 async function snapshot(into: string, main: string) {
@@ -113,7 +113,7 @@ async function portFor(held: Set<number>): Promise<number> {
 
 async function launch(port: number, code: string) {
   await stop(port);
-  const env = { PORT: String(port), REIN_DATA: dataOf(port), REIN_DB_FROM: dumpOf(port), REIN_ENV: "test", PATH: process.env.PATH ?? "" };
+  const env = { PORT: String(port), DESK_DATA: dataOf(port), DESK_DB_FROM: dumpOf(port), DESK_ENV: "test", PATH: process.env.PATH ?? "" };
   const r = await run(["systemd-run", "--user", `--unit=${unitOf(port)}`, "--collect", "--quiet", `--working-directory=${code}`,
     `--slice=${SLICE}`, ...MEMORY.flatMap((limit) => ["-p", limit]),
     ...Object.entries(env).map(([k, v]) => `--setenv=${k}=${v}`), process.execPath, join(code, "apps", "server", "src", "main.ts")]);
@@ -124,7 +124,7 @@ async function launch(port: number, code: string) {
 
 async function stop(port: number) {
   await run(["systemctl", "--user", "stop", unitOf(port)]);
-  await run(["systemctl", "--user", "stop", `rein-host-${port}-*`]);
+  await run(["systemctl", "--user", "stop", `desk-host-${port}-*`]);
   await run(["systemctl", "--user", "reset-failed", unitOf(port)]);
 }
 
@@ -132,11 +132,11 @@ async function scrap(t: Test) {
   await stop(t.port);
   await drop(t.port);
   await unsnapshot(t);
-  await sql().query("delete from test_copies where session = $1 and rein = $2", [t.session, PORT]);
+  await sql().query("delete from test_copies where session = $1 and desk = $2", [t.session, PORT]);
 }
 
 export async function ask(session: string, folder: string): Promise<{ message: string; url: string }> {
-  if (!chats.agentChatOf(session)) throw new Refused("rein runs no such session: a test copy goes to a session rein runs.");
+  if (!chats.agentChatOf(session)) throw new Refused("desk runs no such session: a test copy goes to a session desk runs.");
   await checkout(folder);
   const reply = await locked(async () => {
     const mine = await rowOf(session);
@@ -150,8 +150,8 @@ export async function ask(session: string, folder: string): Promise<{ message: s
     }
     const port = mine?.port ?? await portFor(new Set((await rows()).map((t) => t.port)));
     const t = { session, folder, code, port, told: now() };
-    await sql().query(`insert into test_copies (session, rein, folder, code, port, asked, told) values ($1, $2, $3, $4, $5, $6, $6)
-      on conflict (session) do update set rein = $2, folder = $3, code = $4, port = $5, told = $6`, [session, PORT, folder, code, port, t.told]);
+    await sql().query(`insert into test_copies (session, desk, folder, code, port, asked, told) values ($1, $2, $3, $4, $5, $6, $6)
+      on conflict (session) do update set desk = $2, folder = $3, code = $4, port = $5, told = $6`, [session, PORT, folder, code, port, t.told]);
     if (mine && mine.code !== code) await unsnapshot(mine);
     try {
       if (!mine) await copy(port);
@@ -165,7 +165,7 @@ export async function ask(session: string, folder: string): Promise<{ message: s
   });
   look();
   const url = `http://127.0.0.1:${reply.t.port}`;
-  return { message: reply.again ? `rein starts again on ${where(reply.t)} at ${url}, on the same copy.` : yours(reply.t), url };
+  return { message: reply.again ? `desk starts again on ${where(reply.t)} at ${url}, on the same copy.` : yours(reply.t), url };
 }
 
 export function release(session: string): Promise<string> {
@@ -178,7 +178,7 @@ export function release(session: string): Promise<string> {
   });
 }
 
-let look: () => void = () => {}; // start's, once rein runs
+let look: () => void = () => {}; // start's, once desk runs
 
 // Run tick now, on each word from the session host, and when a grace runs out; one at a time, and one more after it
 // when asked meanwhile.

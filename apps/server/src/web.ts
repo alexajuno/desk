@@ -1,4 +1,4 @@
-// rein's app (apps/web: React, MobX), the page behind every one of rein's addresses (ported from rein/web.py).
+// desk's app (apps/web: React, MobX), the page behind every one of desk's addresses (ported from desk/web.py).
 import { createReadStream, existsSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import { promisify } from "node:util";
@@ -30,7 +30,7 @@ export function takeBuild(app = APP) {
   rmSync(last, { recursive: true, force: true });
 }
 
-// What Python's mimetypes, which Starlette's FileResponse asks, names each kind of file rein serves.
+// What Python's mimetypes, which Starlette's FileResponse asks, names each kind of file desk serves.
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8", ".json": "application/json", ".map": "application/json", ".svg": "image/svg+xml",
@@ -68,7 +68,7 @@ async function sendSmall(reply: FastifyReply, path: string, cache: string) {
   return reply.header("content-type", TYPES[extname(path)]).header("content-encoding", "br").header("vary", "accept-encoding").header("cache-control", cache).send(await body);
 }
 
-// The app's page, for any of rein's own addresses: the app draws whichever page the address names.
+// The app's page, for any of desk's own addresses: the app draws whichever page the address names.
 export function index(reply: FastifyReply) {
   const page = join(DIST, "index.html");
   if (!existsSync(page)) throw new HttpError(503, "The app is not built: run bin/build.");

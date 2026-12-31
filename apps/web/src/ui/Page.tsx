@@ -3,7 +3,7 @@ import { Bar as PlainBar, BarTitle as PlainBarTitle, IconButton, QuietButton, Sc
 import { observer } from "mobx-react-lite";
 import type { ReactNode } from "react";
 import { countOf } from "../agents/listing";
-import { STATUS_NAMES } from "../lib/rein";
+import { STATUS_NAMES } from "../lib/desk";
 import { openSearch } from "../search/SearchBox";
 import { GLYPH, StateIcon } from "./icons";
 import { media } from "luic/media.stylex";

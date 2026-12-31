@@ -1,11 +1,11 @@
-// rein's session host: it holds the Claude Code sessions rein's chats talk to, each one Claude Code run through the
+// desk's session host: it holds the Claude Code sessions desk's chats talk to, each one Claude Code run through the
 // Agent SDK with the SDK's own defaults and nothing added, so it runs as `claude` does in the user's terminal, with their
-// settings, CLAUDE.md, rules, skills and hooks. It runs on its own, apart from rein's server: rein restarts on every
-// landing, and a turn running inside it would be cut off. rein starts it (hosted.ts) in a systemd scope of its own, which
-// rein.service's restart leaves alone, and talks to it over a unix socket. Run: node apps/server/src/host.ts --socket <path>.
+// settings, CLAUDE.md, rules, skills and hooks. It runs on its own, apart from desk's server: desk restarts on every
+// landing, and a turn running inside it would be cut off. desk starts it (hosted.ts) in a systemd scope of its own, which
+// desk.service's restart leaves alone, and talks to it over a unix socket. Run: node apps/server/src/host.ts --socket <path>.
 //
 // The session's transcript (~/.claude/projects/<folder>/<id>.jsonl) stays the record, written by Claude Code as always:
-// rein reads the finished messages there. What only the host knows it sends over each session's event stream: the words
+// desk reads the finished messages there. What only the host knows it sends over each session's event stream: the words
 // as they stream, whether a turn runs, and what runs beside it.
 //
 //     {"type": "hello", "working": true, "since": <ms>, "partial": [<block>, ...], "tasks": [...], "status": …}
@@ -21,14 +21,14 @@
 // A <task> is something Claude Code runs beside the conversation: a subagent, a background command, a watch (Task).
 // A <status> is what holds the turn up, which the panel's working line says: {kind: "retry" | "compacting" | "limit", …}.
 //
-// rein itself hears what each session does from the host, which keeps a WebSocket open to rein's /api/host (turns.ts
+// desk itself hears what each session does from the host, which keeps a WebSocket open to desk's /api/host (turns.ts
 // there says what goes over it): whether its process runs, whether a turn runs, when the user last wrote to it and it
 // last replied, and what it has spent so far.
 //
 // How a session's process lives, in the order this file goes:
 //   - start() spawns `claude` through the SDK, which reads the session's inbox through inbox(), one turn after another.
 //   - take() hears everything Claude Code says, passes it on, and notes when each turn starts and ends.
-//   - Idle for IDLE_CLOSE, the process ends. The transcript stays, and rein's next message resumes it.
+//   - Idle for IDLE_CLOSE, the process ends. The transcript stays, and desk's next message resumes it.
 //   - A move ends the process once its turn ends; messages that came meanwhile start it again in the new folder.
 //   - A compaction the session asked for goes in as its turn ends, and the note that carries it on once that ends.
 import { createHash, randomUUID } from "node:crypto";
@@ -47,10 +47,10 @@ import { IDLE_CLOSE, tasksOf, type Streamed } from "./streamed.ts";
 
 const option = (name: string) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] ?? "" : "");
 const SOCKET = option("--socket");
-if (!SOCKET) throw new Error("usage: node host.ts --socket <path> [--rein <rein's address>]");
-const REIN = option("--rein"); // rein, which the host tells what each session does: http://127.0.0.1:<port>
-// rein compares this with its own copy of the files, and starts a host of the new code beside this one when they differ;
-// this one then drains, taking no new session, and rein asks it to quit once it holds none (hosted.ts, whose CODE lists
+if (!SOCKET) throw new Error("usage: node host.ts --socket <path> [--desk <desk's address>]");
+const DESK = option("--desk"); // desk, which the host tells what each session does: http://127.0.0.1:<port>
+// desk compares this with its own copy of the files, and starts a host of the new code beside this one when they differ;
+// this one then drains, taking no new session, and desk asks it to quit once it holds none (hosted.ts, whose CODE lists
 // the same files).
 const EXT = extname(fileURLToPath(import.meta.url));
 const VERSION = ["./host", "./streamed"].reduce((h, f) => h.update(readFileSync(fileURLToPath(new URL(f + EXT, import.meta.url)))), createHash("sha1"))
@@ -60,7 +60,7 @@ const CLAUDE = execFileSync("sh", ["-c", "command -v claude"], { encoding: "utf8
 
 type Content = string | Record<string, unknown>[];
 
-// What rein starts a session with: where it runs, and for a chat that keeps its own, the model, the effort and the agent
+// What desk starts a session with: where it runs, and for a chat that keeps its own, the model, the effort and the agent
 // (hosted.ts says each).
 export interface StartOptions {
   id?: string;
@@ -94,7 +94,7 @@ interface Session extends Streamed {
   cut: boolean;
   since: number; // when it last started or finished a turn
   heard: number; // when Claude Code last said anything
-  prompted: number | null; // when the user last wrote to it, or rein for them, in ms
+  prompted: number | null; // when the user last wrote to it, or desk for them, in ms
   replied: number | null; // when its last turn ended with its reply
   finished: number | null; // when its last turn ended, however: its reply, Stop, an error, or its process going
   spent: Spent | null; // what it has spent so far, from its last turn's result (spentOf)
@@ -123,8 +123,8 @@ function setWorking(s: Session, working: boolean) {
   tell(s);
 }
 
-// Words the user wrote, as the transcript's reader on rein's side counted them before (sessions.ts): not a slash
-// command, nor what a script or rein pushes in a tag such as <rein-push>, nor a screenshot alone.
+// Words the user wrote, as the transcript's reader on desk's side counted them before (sessions.ts): not a slash
+// command, nor what a script or desk pushes in a tag such as <desk-push>, nor a screenshot alone.
 const textOf = (content: Content) =>
   (typeof content === "string" ? content : content.filter((b) => b.type === "text").map((b) => String(b.text ?? "")).join("\n")).trim();
 
@@ -169,9 +169,9 @@ function queue(s: Session, message: SDKUserMessage | null, compact = false) {
 }
 
 async function stepDone(id: string, input: HookInput): Promise<HookJSONOutput> {
-  if (!REIN || input.hook_event_name !== "PostToolUse" || input.agent_id || (input.tool_input as { status?: string }).status !== "completed") return {};
+  if (!DESK || input.hook_event_name !== "PostToolUse" || input.agent_id || (input.tool_input as { status?: string }).status !== "completed") return {};
   try {
-    const res = await fetch(`${REIN}/api/sessions/${id}/step`, { signal: AbortSignal.timeout(5_000) });
+    const res = await fetch(`${DESK}/api/sessions/${id}/step`, { signal: AbortSignal.timeout(5_000) });
     const { note } = (res.ok ? await res.json() : {}) as { note?: string | null };
     return note ? { hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: note } } : {};
   } catch {
@@ -185,14 +185,14 @@ const WAIT_FOR = "Call this last in a turn after which the work still waits on s
 
 async function waitFor(id: string, on: string): Promise<string> {
   try {
-    const res = await fetch(`${REIN}/api/sessions/${id}/waiting`, { method: "POST", headers: { "content-type": "application/json" },
+    const res = await fetch(`${DESK}/api/sessions/${id}/waiting`, { method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ on }), signal: AbortSignal.timeout(5_000) });
     if (res.ok) return "Noted.";
   } catch {}
-  return "rein did not answer, so this was not noted.";
+  return "desk did not answer, so this was not noted.";
 }
 
-const reinTools = (id: string) => createSdkMcpServer({ name: "rein", tools: [
+const deskTools = (id: string) => createSdkMcpServer({ name: "desk", tools: [
   tool("wait_for", WAIT_FOR, { on: z.string() }, async ({ on }) => ({ content: [{ type: "text", text: await waitFor(id, on) }] }), { alwaysLoad: true }),
 ] });
 
@@ -224,8 +224,8 @@ function start(o: StartOptions, waiting: Waiting = { inbox: [], held: [], failed
       ...(startingMode() ? { permissionMode: startingMode() } : {}),
       ...(o.env ? { env: { ...process.env, ...o.env } } : {}),
       hooks: { PostToolUse: [{ matcher: "TaskUpdate", hooks: [(input) => stepDone(id, input)] }] },
-      mcpServers: { rein: reinTools(id) },
-      allowedTools: ["mcp__rein__wait_for"],
+      mcpServers: { desk: deskTools(id) },
+      allowedTools: ["mcp__desk__wait_for"],
       includePartialMessages: true,
       pathToClaudeCodeExecutable: CLAUDE,
     },
@@ -238,14 +238,14 @@ function start(o: StartOptions, waiting: Waiting = { inbox: [], held: [], failed
 }
 
 // Claude Code names a new session from its first message, a few seconds in, and sends no word when it has. Asking for the
-// name answers once there is one, and rein is then told of the session again, so it reads the title. The wait lets the
-// transcript's line land, past rein's last look at it, which it reuses for a moment (sessions.ts, LOOK_FOR). The SDK
+// name answers once there is one, and desk is then told of the session again, so it reads the title. The wait lets the
+// transcript's line land, past desk's last look at it, which it reuses for a moment (sessions.ts, LOOK_FOR). The SDK
 // has the method and leaves it out of its types.
 function titled(s: Session, message: string) {
   const q = s.q as Query & { generateSessionTitle(description: string, options: { persist: boolean }): Promise<string | null> };
   void q.generateSessionTitle(message, { persist: true })
     .then(() => setTimeout(() => tell(s), 1500))
-    .catch((e) => console.error(`rein host: ${s.id}: no title: ${(e as Error).message}`));
+    .catch((e) => console.error(`desk host: ${s.id}: no title: ${(e as Error).message}`));
 }
 
 // Read what Claude Code says until its process ends, whether it closed idle, moved, or died. Messages that came while
@@ -256,7 +256,7 @@ async function read(s: Session) {
     for await (const m of s.q) take(s, m);
   } catch (e) {
     error = (e as Error).message;
-    console.error(`rein host: ${s.id}: ${error}`);
+    console.error(`desk host: ${s.id}: ${error}`);
   } finally {
     s.closed = true;
     s.wake?.();
@@ -339,19 +339,19 @@ function opened(s: Session, m: SDKMessage) {
     if (m.type !== "user" || b.type !== "tool_result" || !s.opening.delete(String(b.tool_use_id))) continue;
     const text = typeof b.content === "string" ? b.content : Array.isArray(b.content) ? b.content.map((c: Record<string, unknown>) => String(c.text ?? "")).join("\n") : "";
     const prs = [...new Set(text.match(PULL) ?? [])];
-    if (prs.length && rein?.readyState === WebSocket.OPEN) rein.send(JSON.stringify({ type: "opened", id: s.id, prs }));
+    if (prs.length && desk?.readyState === WebSocket.OPEN) desk.send(JSON.stringify({ type: "opened", id: s.id, prs }));
   }
 }
 
-// --- telling rein ------------------------------------------------------------------------------------------------------
-// Each session's state goes to rein the moment it changes, several changes at once as one. While rein is away, as it
+// --- telling desk ------------------------------------------------------------------------------------------------------
+// Each session's state goes to desk the moment it changes, several changes at once as one. While desk is away, as it
 // restarts on every landing, the host tries again each second, and says every session anew once it is back: one that
-// ended meanwhile is left out, which tells rein so.
+// ended meanwhile is left out, which tells desk so.
 
-let rein: WebSocket | null = null; // open
+let desk: WebSocket | null = null; // open
 const changed = new Set<Session>();
 
-// asks: the questions waiting on the user, which the host no longer asks, and a rein that has not restarted since still
+// asks: the questions waiting on the user, which the host no longer asks, and a desk that has not restarted since still
 // writes into a column that takes no null (turns.ts).
 const stateOf = (s: Session) => ({ id: s.id, open: !s.closed, working: s.working && !s.closed, asks: 0, prompted: s.prompted, replied: s.replied,
   ended: s.finished, cost: s.spent?.cost ?? null, tokens: s.spent?.tokens ?? null, tasks: s.closed ? 0 : s.tasks.size,
@@ -380,21 +380,21 @@ function tell(s: Session) {
 function flush() {
   const now = [...changed];
   changed.clear();
-  if (rein?.readyState !== WebSocket.OPEN) return;
-  for (const s of now) rein.send(JSON.stringify({ type: "session", ...stateOf(s) }));
+  if (desk?.readyState !== WebSocket.OPEN) return;
+  for (const s of now) desk.send(JSON.stringify({ type: "session", ...stateOf(s) }));
 }
 
 function reach() {
-  if (!REIN) return;
-  // rein takes this socket only from its own address, as it does its pages' (app.ts, fromRein).
-  const ws = new WebSocket(`${REIN.replace(/^http/, "ws")}/api/host`, { origin: REIN });
+  if (!DESK) return;
+  // desk takes this socket only from its own address, as it does its pages' (app.ts, fromDesk).
+  const ws = new WebSocket(`${DESK.replace(/^http/, "ws")}/api/host`, { origin: DESK });
   ws.on("open", () => {
-    rein = ws;
-    // version: this host's, which tells rein which of its hosts this is.
+    desk = ws;
+    // version: this host's, which tells desk which of its hosts this is.
     ws.send(JSON.stringify({ type: "hello", version: VERSION, sessions: [...sessions.values()].filter((s) => !s.closed).map(stateOf) }));
   });
   ws.on("close", () => {
-    if (rein === ws) rein = null;
+    if (desk === ws) desk = null;
     setTimeout(reach, 1000);
   });
   ws.on("error", () => {}); // it closes next
@@ -440,7 +440,7 @@ app.get("/sessions", async () => [...sessions.values()].map(row));
 app.post<{ Body: StartOptions }>("/sessions", async (req) => {
   const o = req.body;
   const before = o.id ? sessions.get(o.id) : undefined;
-  // One closing, as when rein moves it to the newest host, is started again once its process has exited.
+  // One closing, as when desk moves it to the newest host, is started again once its process has exited.
   if (before?.closing) await Promise.race([before.ended, new Promise((r) => setTimeout(r, 15_000))]);
   if (o.id && sessions.has(o.id)) throw Object.assign(new Error("The host already holds this session"), { statusCode: 409 });
   if (!o.cwd || !existsSync(o.cwd)) throw Object.assign(new Error(`No folder ${o.cwd}`), { statusCode: 400 });
@@ -509,7 +509,7 @@ app.post<{ Params: { id: string }; Body: { focus: string; note: string; failed?:
   return row(s);
 });
 
-// Answered once its process has exited, so that it can start again at once on another host, as when rein moves it to
+// Answered once its process has exited, so that it can start again at once on another host, as when desk moves it to
 // the newest (hosted.ts).
 app.post<{ Params: { id: string } }>("/sessions/:id/close", async (req) => {
   const s = find(req.params.id);
@@ -526,7 +526,7 @@ app.post<{ Params: { id: string }; Body: { model?: string; effort?: StartOptions
   if (model) await s.q.setModel(model);
   if (effort) {
     await s.q.applyFlagSettings({ effortLevel: effort });
-    if (effort !== "max") await s.q.updateSettings("userSettings", { effortLevel: effort }).catch((e: Error) => console.error(`rein host: ${s.id} did not save its effort: ${e.message}`));
+    if (effort !== "max") await s.q.updateSettings("userSettings", { effortLevel: effort }).catch((e: Error) => console.error(`desk host: ${s.id} did not save its effort: ${e.message}`));
   }
   send(s, { type: "runs" });
   return row(s);
@@ -568,7 +568,7 @@ app.get<{ Params: { id: string } }>("/sessions/:id/events", { websocket: true },
   ws.on("close", () => s.watchers.delete(ws));
 });
 
-// rein asks a host of older code to quit once it lists no session (hosted.ts). It refuses while one still works or runs
+// desk asks a host of older code to quit once it lists no session (hosted.ts). It refuses while one still works or runs
 // something in the background, whose process would end with it.
 app.post("/quit", async (_req, reply) => {
   if ([...sessions.values()].some((s) => s.working || s.tasks.size)) return reply.code(409).send({ detail: "A session is working" });
@@ -586,5 +586,5 @@ process.on("SIGINT", stop);
 
 if (existsSync(SOCKET)) unlinkSync(SOCKET); // a host that died left it behind; hosted.ts checks no host answers first
 await app.listen({ path: SOCKET });
-console.log(`rein host ${VERSION} on ${SOCKET}`);
+console.log(`desk host ${VERSION} on ${SOCKET}`);
 reach();

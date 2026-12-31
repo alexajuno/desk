@@ -27,7 +27,7 @@ function at(name: string, when: number, fn: () => Promise<unknown>) {
   clearTimeout(timers.get(name));
   timers.set(name, setTimeout(() => {
     timers.delete(name);
-    fn().catch((error) => console.error(`rein: following, ${(error as Error).message}`));
+    fn().catch((error) => console.error(`desk: following, ${(error as Error).message}`));
   }, Math.max(0, when - Date.now())).unref());
 }
 
@@ -85,7 +85,7 @@ async function discard(f: Follow, items = f.items) {
 
 // The chat came to done or dropped: what waits for it goes.
 export function hush(session: string) {
-  for (const f of mine(session)) void discard(f).catch((error) => console.error(`rein: following, ${(error as Error).message}`));
+  for (const f of mine(session)) void discard(f).catch((error) => console.error(`desk: following, ${(error as Error).message}`));
   plan(session);
 }
 
@@ -105,7 +105,7 @@ const latest = (mark: string, items: { id: string }[]) => items.reduce((a, i) =>
 async function expire(f: Follow) {
   const old = f.items.filter((i) => i.wake && Date.now() - i.due > timing.day);
   if (!old.length) return;
-  console.error(`rein: gave up on ${old.length} item(s) of a followed ${f.kind}: its chat could not be told for a day`);
+  console.error(`desk: gave up on ${old.length} item(s) of a followed ${f.kind}: its chat could not be told for a day`);
   f.items = f.items.filter((i) => !old.includes(i));
   if (f.kind === "slack") f.about.mark = latest(f.about.mark!, old);
   if (old.some((i) => i.ends)) await drop(f.link);
@@ -118,7 +118,7 @@ async function deliver(link: string): Promise<boolean> {
   f = held.get(link);
   if (!f || !live(f.made) || !ready(f)) return true;
   if (gone(f.session)) {
-    console.error("rein: the chat that followed a link is gone, so its follows are too");
+    console.error("desk: the chat that followed a link is gone, so its follows are too");
     await dropChat(f.session);
     return true;
   }
@@ -130,7 +130,7 @@ async function deliver(link: string): Promise<boolean> {
   try {
     await agents.tell(f.session, fill(HANDED, { who: kinds.sender(kinds.nameOf(f)), note: kinds.message(f) }));
   } catch (error) {
-    console.error(`rein: a followed ${f.kind} did not reach its chat: ${(error as Error).message}`);
+    console.error(`desk: a followed ${f.kind} did not reach its chat: ${(error as Error).message}`);
     return false;
   }
   const now = held.get(link);
@@ -273,7 +273,7 @@ async function handle(id: string) {
     }
     if (!unread) await db.sql().query("delete from follow_events where id = $1", [id]);
     else {
-      console.error(`rein: gh could not read the pull request for event ${id}, trying again later`);
+      console.error(`desk: gh could not read the pull request for event ${id}, trying again later`);
       later();
     }
   } finally {
@@ -292,7 +292,7 @@ async function again() {
     if (Date.now() - queued <= timing.day) await handle(id);
     else {
       await db.sql().query("delete from follow_events where id = $1", [id]);
-      console.error(`rein: gave up on event ${id} after a day: gh never read its pull request`);
+      console.error(`desk: gave up on event ${id} after a day: gh never read its pull request`);
     }
   }
 }
@@ -317,7 +317,7 @@ async function lookAt(link: string): Promise<boolean> {
   if (!before) return true;
   const rows = await kinds.replies(before.about);
   if (!rows) {
-    console.error("rein: slack.command could not read a followed thread");
+    console.error("desk: slack.command could not read a followed thread");
     return false;
   }
   const f = held.get(link);
@@ -351,7 +351,7 @@ async function look() {
   }
   const missed = read ? null : (await metaOf("follows missed")) ?? started;
   const given = missed !== null && Date.now() - missed > timing.day;
-  if (given) console.error("rein: gave up on reading Slack after a day, until it rings again");
+  if (given) console.error("desk: gave up on reading Slack after a day, until it rings again");
   await meta("follows missed", given ? null : missed);
   await setLook(rung > started || (!read && !given) ? Date.now() + timing.delay : null);
 }

@@ -15,14 +15,14 @@ export default defineConfig(({ command }) => ({
     }),
     react(),
   ],
-  resolve: { alias: { "@rein": new URL("./src", import.meta.url).pathname }, dedupe: ["react", "react-dom", "react-router", "mobx", "mobx-react-lite", "luic", "@stylexjs/stylex"] },
+  resolve: { alias: { "@desk": new URL("./src", import.meta.url).pathname }, dedupe: ["react", "react-dom", "react-router", "mobx", "mobx-react-lite", "luic", "@stylexjs/stylex"] },
   optimizeDeps: { exclude: ["luic"] },
   server: {
-    // While building, Vite serves the app with hot reload and hands every call of rein's to the rein on REIN
+    // While building, Vite serves the app with hot reload and hands every call of desk's to the desk on DESK
     // (default 8790), except a page itself, which is the app: the usual way to put an API behind a dev server.
     proxy: {
       "^/(?!@|src/|node_modules/|fonts/|favicon|virtual:|\\?token=).*": {
-        target: process.env.REIN ?? "http://127.0.0.1:8790",
+        target: process.env.DESK ?? "http://127.0.0.1:8790",
         ws: true,
         bypass: (req) => (req.headers.accept?.includes("text/html") ? "/index.html" : undefined),
       },

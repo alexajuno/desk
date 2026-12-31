@@ -1,13 +1,13 @@
-// The card a chat opens on when rein started it from something that came in (the server's transcript.ts, Came): a
+// The card a chat opens on when desk started it from something that came in (the server's transcript.ts, Came): a
 // Slack thread or DM, a mail thread, or a run of an automation with no agent. It says what "this" is in "check this out
 // and fix it" wherever the chat opens, the Inbox's pane or the middle, where until 3 Nov only the Inbox showed the
 // thread. It draws what Claude read, from the chat's first message: where it came from, the newest message with the
 // earlier ones folded above it, and Open in Slack or Gmail ("A", the user, 3 Nov, on three mockups, over
-// the whole thread and a quote on your first words; the rein issue "A chat from a Slack message, mail or event starts
+// the whole thread and a quote on your first words; the desk issue "A chat from a Slack message, mail or event starts
 // with its context, then we file the issue"). A past wake's new messages are the same card where they came in its
 // talk, "1 new message".
 //
-// rein puts no such block in a chat now: these are the cards of old transcripts.
+// desk puts no such block in a chat now: these are the cards of old transcripts.
 import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
 import { Button, FoldButton } from "luic";

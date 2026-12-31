@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 
-const home = mkdtempSync(join(tmpdir(), "rein-conversation-"));
+const home = mkdtempSync(join(tmpdir(), "desk-conversation-"));
 process.env.HOME = home;
-process.env.REIN_DATA = join(home, "data");
+process.env.DESK_DATA = join(home, "data");
 const folder = join(home, ".claude", "projects", "-home");
 mkdirSync(folder, { recursive: true });
 const { endOf, olderThan, pageOf, wholeOf } = await import("../src/conversation.ts");

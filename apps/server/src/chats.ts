@@ -1,4 +1,4 @@
-// rein's chats (first ported from rein/chats.py): each a Claude Code session in rein's session panel, which rein gives
+// desk's chats (first ported from desk/chats.py): each a Claude Code session in desk's session panel, which desk gives
 // no prompt of its own, so it runs on the user's CLAUDE.md, rules and skills. A chat holds its own status, labels and
 // links ("can we call those metadata being attached to a claude session?", the user, 31 Dec); issue names the one that
 // went into it (db.ts, foldIssues), whose old address opens it (wentInto).
@@ -6,7 +6,7 @@
 // A chat may instead be one of the user's own agents' (roster.ts): it runs as that agent, from the home folder.
 //
 // A chat is a row of the chats table, which the app holds (db.ts): "you should find whatever represent state, should
-// be in db" (the user, 19 Oct). Until then it was a JSON file in REIN_DATA/chats/.
+// be in db" (the user, 19 Oct). Until then it was a JSON file in DESK_DATA/chats/.
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -31,11 +31,11 @@ export interface Chat {
   issue?: string;
   folder?: string;
   cwd?: string;
-  agent?: string; // the agent the chat is with, by name; none for rein's own
+  agent?: string; // the agent the chat is with, by name; none for desk's own
   bare?: boolean;
   named?: string; // the title the user gave it, or its automation's, over Claude Code's
   from?: string; // the script whose message started it (push)
-  automation?: string; // the automation whose run it was, by slug, while rein ran automations (until 11 Nov)
+  automation?: string; // the automation whose run it was, by slug, while desk ran automations (until 11 Nov)
   threads?: string[]; // the threads it holds (attach): the one it started on, and any attached since
   seen?: number; // when the user last opened it, in seconds; the sidebar's Chats sat in this order until 17 Nov. Until 19 Oct the Inbox's read, which its table keeps since (inbox.ts)
   deleted?: string; // when the user deleted it (remove)
@@ -54,7 +54,7 @@ export class NoChat extends Error {}
 const CHAT_ID = /^[a-z0-9-]{1,80}$/;
 
 // --- the chats, kept ---------------------------------------------------------------------------------------------
-// rein alone writes a chat's row (save), and never removes one, so the rows are read once, at start, and kept: a new
+// desk alone writes a chat's row (save), and never removes one, so the rows are read once, at start, and kept: a new
 // chat is appended, a saved one replaced. "chat should be append and it's just there. no need to read all files at once
 // for that" (the user, 18 Oct): every sidebar rebuild used to read all of them five times. When each last moved is kept
 // beside it: its transcript's last write at start, then each turn starting or ending.
@@ -82,7 +82,7 @@ export function all(): Map<string, Chat> {
 
 const ofSession = (session: string) => (all(), bySession.get(session));
 
-// The chat an issue went into, by the issue's slug or its number as REIN-n or DESK-n: what the issue's old address and
+// The chat an issue went into, by the issue's slug or its number as DESK-n or REIN-n: what the issue's old address and
 // its number in an old reply open. The number is read from the issues table, which nothing writes now (db.ts).
 export async function wentInto(id: string): Promise<string | null> {
   const num = /^(?:REIN|DESK)-(\d+)$/i.exec(id)?.[1];
@@ -96,7 +96,7 @@ export async function wentInto(id: string): Promise<string | null> {
 export const everyOfIssue = (slug: string): Chat[] => [...all().values()].filter((c) => c.issue === slug && KINDS.has(c.kind ?? ""));
 
 // A copy to change and save(): the kept one changes only by save.
-// A chat by its rein id or by its session's, which Claude Code gives every session's Bash as $CLAUDE_CODE_SESSION_ID.
+// A chat by its desk id or by its session's, which Claude Code gives every session's Bash as $CLAUDE_CODE_SESSION_ID.
 export function found(id: string): Chat | null {
   const chat = (CHAT_ID.test(id) ? all().get(id) : undefined) ?? ofSession(id);
   return chat ? structuredClone(chat) : null;
@@ -108,7 +108,7 @@ export function load(id: string): Chat {
   return structuredClone(chat);
 }
 
-// A turn of this session started or ended now, as the session host told rein (turns.ts).
+// A turn of this session started or ended now, as the session host told desk (turns.ts).
 export function moved(session: string) {
   const chat = ofSession(session);
   if (chat) lastMoved.set(chat.id, Date.now());
@@ -200,7 +200,7 @@ export async function resume(session: string) {
   if (chat?.state === "waiting") await setState(chat.id, "running");
 }
 
-// At start: every row is read, then kept. Until 8 Nov rein also read in the chats' files from before the table (19
+// At start: every row is read, then kept. Until 8 Nov desk also read in the chats' files from before the table (19
 // Oct), which nothing writes any more.
 export async function readIn() {
   const read = new Map<string, Chat>();
@@ -222,7 +222,7 @@ export const exists = (id: string) => CHAT_ID.test(id) && all().has(id);
 const KINDS = new Set(["panel", "window"]);
 
 // How the host starts the chat's session again: where it runs, and on the model and effort picked for it, if any
-// (models.ts). One rein starts for a thread or an agent has the pick it started on; a chat the user opens has
+// (models.ts). One desk starts for a thread or an agent has the pick it started on; a chat the user opens has
 // none, and runs on what Claude Code itself gives it, as their `claude` does.
 export function hostOptions(chat: Chat, cwd = runsIn(chat)): hosted.StartOptions {
   const picked = models.pickOf(chat.session);
@@ -270,7 +270,7 @@ export async function addTeammate(lead: Chat, name: string, note: string, pick: 
 
 export async function stopTeammate(chat: Chat) {
   await remove(chat.session, true);
-  if (await hosted.holds(chat.session)) await hosted.close(chat.session).catch((error) => console.error(`rein: stopping ${chat.session}: ${error.message}`));
+  if (await hosted.holds(chat.session)) await hosted.close(chat.session).catch((error) => console.error(`desk: stopping ${chat.session}: ${error.message}`));
 }
 
 // --- chats with the user's agents ------------------------------------------------------------------------------------
@@ -323,7 +323,7 @@ export async function startIn(chat: Chat, folder: string) {
 
 // A new chat's first message starts its session as what the message made it, with the message as typed, so the panel
 // finds it in the transcript. When that session will not start, the chat stays as it was. A new chat from before 15 Nov
-// holds rein's agent idle, which closes first.
+// holds desk's agent idle, which closes first.
 async function startAs(chat: Chat, became: Partial<Chat>, runs: models.Pick | null, message: hosted.Content) {
   if (await hosted.holds(chat.session)) {
     await hosted.close(chat.session).catch(() => {});
@@ -410,7 +410,7 @@ export async function retitle(session: string) {
 }
 
 export function watchTitles() {
-  const run = (session: string) => retitle(session).catch((error) => console.error(`rein: retitling ${session}: ${error.message}`));
+  const run = (session: string) => retitle(session).catch((error) => console.error(`desk: retitling ${session}: ${error.message}`));
   turns.onChange((_sessions, ended) => {
     for (const session of ended) {
       void run(session);
@@ -465,7 +465,7 @@ export async function remove(session: string, deleted: boolean) {
 }
 
 // A chat nobody has written in yet: no issue folded into it, no turn, and no transcript, which its session writes from its first message.
-// A missing transcript alone says nothing, since Claude Code deletes old ones (cleanupPeriodDays). One rein started on a thread or a run has its message, though its transcript may not be written yet.
+// A missing transcript alone says nothing, since Claude Code deletes old ones (cleanupPeriodDays). One desk started on a thread or a run has its message, though its transcript may not be written yet.
 export const empty = (chat: Chat) => !chat.issue && !chat.agent && !chat.bare && !chat.threads?.length && !chat.automation && !turns.talked(chat.session) && !transcripts.pathOf(chat.session);
 
 // Every chat as kept, to read, not to change: load() gives one to change.
@@ -504,7 +504,7 @@ export function same(a: string, b: string): boolean {
   return real(a) === real(b);
 }
 
-// Rein's data folder, which holds the files of the issue that went into a chat, for one that runs elsewhere.
+// Desk's data folder, which holds the files of the issue that went into a chat, for one that runs elsewhere.
 const adds = (cwd: string) => (same(DATA_DIR, cwd) || !existsSync(DATA_DIR) ? [] : [DATA_DIR]);
 
 // The chat's session asked to move (api.ts).
@@ -518,5 +518,5 @@ export async function moveTo(chat: Chat, folder: string) {
 // The host refuses while a task runs in the background, which would end with the process: the move then waits for the
 // process to end idle, once the task has.
 async function move(session: string, cwd: string) {
-  if (await hosted.holds(session)) await hosted.move(session, cwd).catch((error) => console.error(`rein: moving ${session}: ${error.message}`));
+  if (await hosted.holds(session)) await hosted.move(session, cwd).catch((error) => console.error(`desk: moving ${session}: ${error.message}`));
 }

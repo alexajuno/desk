@@ -10,7 +10,7 @@ import { WebSocketServer } from "ws";
 import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), home = r.root;
-Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test", XDG_RUNTIME_DIR: home, PORT: "8999" });
+Object.assign(process.env, { HOME: home, DESK_DATA: join(home, "data"), DESK_ENV: "test", XDG_RUNTIME_DIR: home, PORT: "8999" });
 const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), turns = await import("../src/turns.ts");
 const held = await import("../src/held.ts");
 
@@ -50,7 +50,7 @@ const session = async (s: Partial<Fake>) => {
 before(async () => {
   await db.open();
   await chats.readIn();
-  await new Promise<void>((done) => server.listen(join(home, "rein-host-8999-aaaaaaaaaaaa.sock"), done));
+  await new Promise<void>((done) => server.listen(join(home, "desk-host-8999-aaaaaaaaaaaa.sock"), done));
   turns.connect(host as unknown as WebSocket);
   host.emit("message", JSON.stringify({ type: "hello", version: "aaaaaaaaaaaa", sessions: [] }));
   await sleep(50);
@@ -75,7 +75,7 @@ test("only the chats a limit holds are woken, at once", async () => {
   await session({ working: false });
   assert.deepEqual(await held.wake(), [waits]);
   assert.deepEqual(sent.map((m) => [m.id, m.priority]), [[waits, "now"]]);
-  assert.match(sent[0].content, /^<rein-push from="account switch">\n/);
+  assert.match(sent[0].content, /^<desk-push from="account switch">\n/);
   assert.doesNotMatch(sent[0].content, /subagent/i);
   assert.deepEqual(stopped, []);
 });

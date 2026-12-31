@@ -1,6 +1,6 @@
 // A session's chat, in the middle of the screen, drawn as claude.ai draws a chat: replies stream in as Markdown, tool
 // steps fold under one line, questions come as buttons, and the composer queues a message while Claude works (Enter)
-// or stops it (Ctrl C). A chat opens to read, with rein's keys, unless nothing is said in it yet; I or Enter goes into
+// or stops it (Ctrl C). A chat opens to read, with desk's keys, unless nothing is said in it yet; I or Enter goes into
 // the composer and Esc leaves it, as vim's modes. A chat that changed code has its
 // Changes as a tab in its head, in the chat's place (Half.tsx). Any chat shows its task list in the
 // strip on its composer until every task is done (Strip.tsx).
@@ -22,11 +22,11 @@ import { phone } from "../lib/phone";
 import { picks as searched } from "../search/picks";
 import { canFinish, finish, reopen } from "../agents/acts";
 import { rowOfSession } from "../agents/listing";
-import { STATUS_NAMES } from "../lib/rein";
+import { STATUS_NAMES } from "../lib/desk";
 import { folderMenu } from "./folderMenu";
 import { toClipboard } from "../lib/clipboard";
 import { dock, type Tab } from "../store/dock";
-import { CHEVRON, reinMark, GLYPH, RailIcon, small, StateIcon } from "../ui/icons";
+import { CHEVRON, deskMark, GLYPH, RailIcon, small, StateIcon } from "../ui/icons";
 import { Folded, FromCard } from "../ui/FromCard";
 import { toggled } from "../ui/menu";
 import { toast } from "luic";
@@ -149,7 +149,7 @@ export function SessionView({ id }: { id: string }) {
 
 export const ChatView = observer(function ChatView({ s, own = false }: { s: LiveSession; own?: boolean }) {
   const id = s.id;
-  useSplash(!s.loaded); // rein opening on a chat shows it with its conversation, never "Connecting…"
+  useSplash(!s.loaded); // desk opening on a chat shows it with its conversation, never "Connecting…"
   useLayoutEffect(() => opens.mounted(id), [id]);
   useEffect(() => { if (s.loaded) opens.drawn(id, heldChats()); }, [id, s.loaded]);
   const scroller = useRef<HTMLDivElement | null>(null);
@@ -286,7 +286,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
           onTouchStart={(e) => { finger.current = e.touches[0]!.clientY; }}
           onTouchMove={(e) => { climbs(e.touches[0]!.clientY > finger.current); finger.current = e.touches[0]!.clientY; }}>
           <div {...sx("convo", fr.convo, begins && fr.convoBegins)}>
-            {begins ? <div aria-hidden="true" {...stylex.props(fr.mark)}>{reinMark(336)}</div>
+            {begins ? <div aria-hidden="true" {...stylex.props(fr.mark)}>{deskMark(336)}</div>
               : !s.loaded ? <p {...stylex.props(fr.empty, fr.late)}>Connecting…</p>
               : quiet(s) ? <p {...stylex.props(fr.empty)}>{m?.agent ? `Talk to ${m.agent}.`
                 : m?.folded ? "Nothing left to read: Claude Code deleted this chat's transcript."
@@ -490,7 +490,7 @@ function rowsOf(items: Item[], results: Map<string, Item>, session: string, runn
 }
 
 const Conversation = observer(function Conversation({ s }: { s: LiveSession }) {
-  const sends = s.results.size; // a send shows as what it sent once rein's answer to it is in
+  const sends = s.results.size; // a send shows as what it sent once desk's answer to it is in
   // One sent while Claude was idle started the reply streaming now, so it goes above it, with any sent before it; those
   // queued since go below.
   const starts = s.pending.reduce((n, p, i) => (p.mid ? n : i + 1), 0);
@@ -1104,7 +1104,7 @@ export const RunningList = observer(function RunningList({ s, picked }: { s: Liv
 });
 
 // A subagent's Agent step, opened with its fold and brought into view, from its row in the Running popover: "currently
-// in rein i can't view what subagent does similar to claude code" (the user, 17 Nov), which lifts that list's "only to
+// in desk i can't view what subagent does similar to claude code" (the user, 17 Nov), which lifts that list's "only to
 // look at" of 19 Oct for subagents.
 function showAgent(s: LiveSession, tool: string) {
   const view = document.querySelector<HTMLElement>(".dock .dock-scroll, .harness .dock-scroll");
@@ -1188,7 +1188,7 @@ const INLINE = /^image\/(png|jpeg|gif|webp)$/;
 const MAX_ATTACHED = 22 * 1024 * 1024;
 
 // Claude Code shrinks every image before it sends it, to 2000 px a side and about 500 KB; a 4K screenshot sent as it
-// is runs to several MB, which base64 then makes a third bigger. rein does the same here, in the browser, so that the
+// is runs to several MB, which base64 then makes a third bigger. desk does the same here, in the browser, so that the
 // upload is small too. GIFs stay as they are, as a canvas would keep only their first frame.
 const IMAGE_SIDE = 2000;
 const IMAGE_BYTES = 500 * 1024;
@@ -1283,7 +1283,7 @@ async function runsIn(text: string): Promise<{ set: { model?: string; effort?: s
     }
   }
   if (rest === text) return null;
-  if (unknown.length) throw new Error(`rein can't set ${unknown.join(" or ")}: a model is one the chip lists, an effort low, medium, high, xhigh or max.`);
+  if (unknown.length) throw new Error(`desk can't set ${unknown.join(" or ")}: a model is one the chip lists, an effort low, medium, high, xhigh or max.`);
   return { set, shown, rest: rest.trim() };
 }
 
@@ -1432,7 +1432,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
       list = (await commandList()).filter((c) => c.label.slice(1).toLowerCase().includes(w))
         .sort((a, b) => Number(!a.label.slice(1).toLowerCase().startsWith(w)) - Number(!b.label.slice(1).toLowerCase().startsWith(w))).slice(0, 12);
     } else {
-      // A chat still connecting, as right after New session, is a new one too: rein switches only a new rein chat.
+      // A chat still connecting, as right after New session, is a new one too: desk switches only a new desk chat.
       const opening = (!s.meta || (s.meta.chat && !s.meta.agent)) && t.start === 0 && !s.items.length && !s.pending.length;
       list = await mentions(t.word, { session: s.id, cwd: s.meta?.cwd, opening }, (some) => {
         if (n !== asked.current || !some.length) return;
@@ -1537,7 +1537,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
   }
 
   // A message entered leaves the box: the stash comes back into it at once, as Claude Code's does as the message is
-  // submitted, not once rein has it, unless the message is a slash command, which
+  // submitted, not once desk has it, unless the message is a slash command, which
   // Claude Code's skips. Otherwise the box empties. Gives back what puts a message that failed to go back in the box:
   // a stash that came back goes away again, as the box holds it then.
   function nextBox(typed: string) {
@@ -1721,7 +1721,7 @@ const TabButton = observer(function TabButton({ id, tab, at }: { id: string; tab
   );
 });
 
-// A new rein chat that nobody has written in yet: its first message makes it plain, or an agent's.
+// A new desk chat that nobody has written in yet: its first message makes it plain, or an agent's.
 const fresh = (s: LiveSession) => Boolean(s.meta?.chat && !s.meta.agent && !s.meta.bare && !s.meta.folded) && quiet(s);
 
 // The folder the chat runs in: a new chat's is the home folder, until one is picked.
