@@ -453,6 +453,8 @@ export async function open(): Promise<Db> {
   opened.exec("update issues set state = 'running' where state = 'review'"); // In review left on 15 Nov (issues.ts, STATES)
   opened.exec("update issues set state = 'backlog' where state = 'triage'"); // and Triage on 16 Nov
   foldIssues(opened);
+  // A chat its issue left waiting takes the reason too, also where the issues went in before 31 Dec's waiting_on column.
+  opened.exec("update chats set waiting_on = (select i.waiting_on from issues i where i.slug = chats.issue) where state = 'waiting' and waiting_on is null and issue is not null");
   opened.exec(`update chats set cwd = (select folder from session_folders f where f.session = chats.session)
     where cwd is null and session in (select session from session_folders)`); // where its chat runs (chats.ts, runsIn)
   // Mail left rein on 2 Dec: its login and threads go with it.

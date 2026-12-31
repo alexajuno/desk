@@ -22,7 +22,7 @@ When the user types `/rein` alone, or asks for this chat's work to be an issue, 
 
 When the work is finished, look in the last report at what is left over, and only then touch the issue:
 
-- Nothing left: do nothing. marking the chat done is the user's alone (31 Dec: "probably a session can't mark something as done on its own"), and writing in it opens it again, so never mark its issue done yourself unless the user asks.
+- Nothing left: do nothing. Marking the chat done is the user's alone (31 Dec: "probably a session can't mark something as done on its own"), and writing in it opens it again, so never mark its issue done yourself unless the user asks.
 - This work is not finished and waits on someone or something outside the chat, such as a person, QA, CI or a deploy: send `waiting_on` with `"state": "waiting"`.
 - A separate problem turned up: file it as a new issue, with no `"chat"` so that it waits in the backlog, and name its ID in the report.
 

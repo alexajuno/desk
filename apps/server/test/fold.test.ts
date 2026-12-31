@@ -30,6 +30,8 @@ test("each issue goes into its chat, once", async () => {
     const issue = old.prepare("insert into issues (slug, title, state, labels, links, created, deleted_at) values (?, ?, ?, ?, ?, '2026-12-01T09:00:00', ?)");
     issue.run("one", "One chat", "done", '{"project":"rein","epic":"fold"}', '["jira:ABC-1","jira:ABC-9"]', null);
     issue.run("two", "Two chats", "running", null, null, null);
+    issue.run("waits", "Waits", "waiting", null, null, null);
+    old.exec("update issues set waiting_on = 'QA' where slug = 'waits'");
     issue.run("none", "No chat", "backlog", '{"project":"rein"}', null, null);
     issue.run("landing", "Landing", "landing", null, null, null);
     issue.run("trashed", "Trashed", "running", '{"project":"rein"}', null, "2026-12-02T09:00:00");
@@ -40,6 +42,7 @@ test("each issue goes into its chat, once", async () => {
     chat.run("earlier", "2026-12-01T10:00:00", "two", "Mine", null, null);
     chat.run("later", "2026-12-03T10:00:00", "two", null, null, null);
     chat.run("lands", "2026-12-01T10:00:00", "landing", null, null, null);
+    chat.run("waiting", "2026-12-01T10:00:00", "waits", null, null, null);
     chat.run("orphan", "2026-12-01T10:00:00", "trashed", null, null, null);
     chat.run("plain", "2026-12-01T10:00:00", null, "Named", '["jira:ABC-9"]', null);
   });
@@ -52,6 +55,7 @@ test("each issue goes into its chat, once", async () => {
   assert.deepEqual(told("later"), ["two", "running", "Two chats", none, none]);
   assert.deepEqual(told("earlier"), [none, "done", "Mine", none, none]);
   assert.deepEqual(told("lands"), ["landing", "running", "Landing", none, none]);
+  assert.deepEqual([chats.load("waiting").state, chats.load("waiting").waiting_on], ["waiting", "QA"]);
   assert.deepEqual(told("orphan"), ["trashed", "done", none, none, none]);
   assert.deepEqual(told("plain"), [none, "done", "Named", none, ["jira:ABC-9"]]);
   assert.equal((await store.load("one")).links?.length, 2);
