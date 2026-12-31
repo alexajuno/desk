@@ -77,6 +77,7 @@ What the user saw or was offered and did not want, which the code cannot show. D
 - No list of the agents in a column beside the chat: "how it's listed is kind of ugly. No linear spirit", "i really like a single zen chat interface in the middle" (25 Dec, REIN-1738).
 - No list under the blank chat's composer: "a wide open space on top and a real long bottom list" (25 Dec, REIN-1738).
 - No dot, ring or checkbox for where a session stands: it wears Linear's status icon, as an issue does. "i want to stop using dots", "i don't like the new icons you invented" (25 Dec, REIN-1738).
+- No filling pie, nor green, for In review: "in review means another closer step to the final result but honestly here it's more like, asking for human attention" (31 Dec). It wears Linear's Triage in Linear's orange ("we'll use that from linear rather than the in review green"), and Waiting is grey, since it asks nothing of the user.
 - No breathing dot for work under way, and no words beside it on the composer's strip: each kind is Linear's icon for it and a number, still, its words in the tooltip, and what moves is the shimmer on "Working". "the blipping dot. It's ugly", "we should use icons instead" (26 Dec, REIN-1751).
 - No count of a subagent's steps in the strip's running list: "i don't think i need to know how much steps does an agent take. it doesn't matter" (31 Dec).
 - No teams, projects or Workspace section in the sidebar, whose place an issue's labels took, and no Automations tab.

@@ -5,8 +5,7 @@ import { cloneElement, type ReactElement, type ReactNode } from "react";
 import type { Priority, State, Status } from "../lib/rein";
 import { cls } from "./sx";
 
-const HALF = new URLSearchParams(location.search).get("mock") === "half"; // the mockup's other option
-const FILL: Record<string, number> = { backlog: 0, todo: 0, running: 0.5, review: 0.5, landing: 0.9 };
+const FILL: Record<string, number> = { backlog: 0, todo: 0, running: 0.5, landing: 0.9 };
 
 export function StateIcon({ state, size = 14, xstyle }: { state: Status | "todo"; size?: number; xstyle?: stylex.StyleXStyles }) {
   const className = xstyle ? cls(xstyle) : undefined;
@@ -29,17 +28,18 @@ function stateSvg(state: Status | "todo", size: number): ReactElement<{ classNam
         <path d="M5 5l4 4M9 5l-4 4" style={{ stroke: "var(--state-cross)" }} strokeWidth="1.5" strokeLinecap="round" />
       </svg>
     );
+  // Grey: nothing here is for the user to do yet.
   if (state === "waiting")
     return (
-      <svg width={size} height={size} viewBox="0 0 14 14" fill="none" style={{ color: "var(--state-waiting)" }}>
+      <svg width={size} height={size} viewBox="0 0 14 14" fill="none" style={{ color: "var(--state-backlog)" }}>
         <circle cx="7" cy="7" r="6" stroke="currentColor" strokeWidth="1.5" />
         <path d="M5.6 4.9v4.2M8.4 4.9v4.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
       </svg>
     );
   // Linear's Triage: it is the user's turn, which is no step nearer to done.
-  if (state === "review" && !HALF)
+  if (state === "review")
     return (
-      <svg width={size} height={size} viewBox="0.75 0.75 14.5 14.5" fill="currentColor" style={{ color: "var(--state-review)" }}>
+      <svg width={size} height={size} viewBox="0.75 0.75 14.5 14.5" fill="currentColor" style={{ color: "var(--state-triage)" }}>
         <path fillRule="evenodd" clipRule="evenodd" d="M8 15A7 7 0 1 0 8 1a7 7 0 0 0 0 14m1.013-4.492V8.982H6.987v1.526c0 .421-.51.647-.838.37L3.174 8.372a.482.482 0 0 1 0-.742L6.15 5.121c.328-.276.838-.05.838.371v1.526h2.026V5.492c0-.421.51-.647.838-.37l2.975 2.507a.48.48 0 0 1 0 .742L9.85 10.879c-.328.276-.838.05-.838-.371" />
       </svg>
     );
