@@ -78,6 +78,7 @@ What the user saw or was offered and did not want, which the code cannot show. D
 - No list under the blank chat's composer: "a wide open space on top and a real long bottom list" (25 Dec, REIN-1738).
 - No dot, ring or checkbox for where a session stands: it wears Linear's status icon, as an issue does. "i want to stop using dots", "i don't like the new icons you invented" (25 Dec, REIN-1738).
 - No breathing dot for work under way, and no words beside it on the composer's strip: each kind is Linear's icon for it and a number, still, its words in the tooltip, and what moves is the shimmer on "Working". "the blipping dot. It's ugly", "we should use icons instead" (26 Dec, REIN-1751).
+- No count of a subagent's steps in the strip's running list: "i don't think i need to know how much steps does an agent take. it doesn't matter" (31 Dec).
 - No teams, projects or Workspace section in the sidebar, whose place an issue's labels took, and no Automations tab.
 - No palette but Linear's: "linear as the only one, using luic" (27 Dec).
 - No settings page or switch, and no Extensions page: each thing behaves one way. "no setting at all" (27 Dec).

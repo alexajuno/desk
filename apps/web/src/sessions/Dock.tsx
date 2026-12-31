@@ -1105,7 +1105,7 @@ export const RunningList = observer(function RunningList({ s, picked }: { s: Liv
           <span {...stylex.props(st.runName)}>{taskName(s, t)}</span>
           <span {...stylex.props(st.runWhat)}>{t.description}</span>
           {t.doing && <span {...stylex.props(st.runDoing)}>{t.doing}</span>}
-          <span {...stylex.props(st.runTime)}>{t.steps ? <span>{t.steps} {t.steps === 1 ? "step" : "steps"}</span> : null}<span>{elapsed(t.since)}</span></span>
+          <span {...stylex.props(st.runTime)}>{elapsed(t.since)}</span>
         </>);
         return t.kind === "local_agent" && t.tool
           ? <RunRow key={t.id} title="Show its steps" onMouseDown={(e) => e.preventDefault()}
@@ -1942,7 +1942,7 @@ const st = stylex.create({
   runName: { flex: "none", fontWeight: type["--weight-medium"], color: color["--text-2"] },
   runWhat: { flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" },
   runDoing: { flex: "1 1 0", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", color: color["--text-4"] },
-  runTime: { flex: "none", display: "inline-flex", gap: 10, marginLeft: "auto", fontVariantNumeric: "tabular-nums", color: color["--text-4"] },
+  runTime: { flex: "none", marginLeft: "auto", fontVariantNumeric: "tabular-nums", color: color["--text-4"] },
 });
 
 const rp = stylex.create({
