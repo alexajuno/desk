@@ -54,7 +54,7 @@ interface Found { title: string; snippet: string }
 
 const actionRow = (a: Action, title = a.label, snippet = ""): Hit => ({ kind: "action", key: `action:${a.id}`, title, snippet, act: a });
 
-const rowHit = (r: AgentRow, m: Found = { title: escape(r.title), snippet: "" }): Hit => ({ kind: "chat", key: r.session, ...m, snippet: m.snippet || escape(r.waitingOn ?? ""), row: r, session: r.session });
+const rowHit = (r: AgentRow, m: Found = { title: escape(r.title), snippet: "" }): Hit => ({ kind: "chat", key: r.session, ...m, row: r, session: r.session });
 
 function rowSections(rows: AgentRow[], most: number, found?: Map<string, Found>): Section[] {
   return [{ key: "all", hits: rows.slice(0, most).map((r) => rowHit(r, found?.get(r.session))) }];
@@ -399,12 +399,13 @@ const SearchView = observer(function SearchView() {
     else on?.scrollIntoView({ block: "nearest" });
   }, [focused?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const note = (h: Hit) => h.snippet || escape(rowOfHit(h)?.waitingOn ?? "");
   const row = (h: Hit) => (
     <MenuRow key={h.key} on={h === focused && (!touch || typing)} data-on={h === focused || undefined}
       onMouseMove={() => { if (h !== focused) setAt(h.key); }} onClick={() => pick(h)} onContextMenu={(e) => { e.preventDefault(); enter(h); }}>
       <span {...stylex.props(st.ic, !rowOfHit(h) && h !== focused && st.actionIc)}>{icon(h)}</span>
       {h.act ? <span {...stylex.props(st.title)}>{h.title}</span> : <span {...stylex.props(st.title, h.row?.unread && st.unread)} dangerouslySetInnerHTML={{ __html: h.title }} />}
-      {h.snippet && <span {...stylex.props(st.match)} dangerouslySetInnerHTML={{ __html: h.snippet }} />}
+      {note(h) && <span {...stylex.props(st.match)} dangerouslySetInnerHTML={{ __html: note(h) }} />}
       {h.act && !h.act.says ? h.act.hint && !touch && worksHere(h.act.hint) && <span {...stylex.props(st.keys)}>{keysOf(h.act.hint)}</span> : where(h) && <span {...stylex.props(st.where)}>{where(h)}</span>}
     </MenuRow>
   );
