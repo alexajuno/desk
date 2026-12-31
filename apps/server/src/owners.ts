@@ -1,12 +1,10 @@
 import { basename, dirname } from "node:path";
-import * as agents from "./agents.ts";
 import * as chats from "./chats.ts";
 import { HOME } from "./config.ts";
 import * as db from "./db.ts";
 import { sql, type Db } from "./db.ts";
 import type { Pull } from "./github.ts";
 import { HttpError } from "./httperror.ts";
-import * as store from "./issues.ts";
 
 export interface Row {
   id: string;
@@ -34,17 +32,18 @@ export const asRow = (r: Record<string, unknown>): Row => {
 
 export const cwdOf = (repo: string) => (basename(repo) === ".git" ? dirname(repo) : repo);
 
-async function ownerIs(id: string, working: chats.Chat[], lead: string): Promise<Owner> {
+function ownerIs(id: string, working: chats.Chat[], lead: string): Owner {
   const ids = new Set(working.map((c) => c.id));
   const all = [...working, ...[...chats.all().values()].filter((c) => c.lead && ids.has(c.lead) && !ids.has(c.id))];
-  const issue = (await store.exists(id)) ? await store.load(id) : null;
-  const folders = [...(issue?.folder ? [agents.workdir(issue)] : []), ...all.flatMap((c) => [c.cwd, c.folder]).filter((f): f is string => Boolean(f))];
+  const folders = all.flatMap((c) => [c.cwd, c.folder]).filter((f): f is string => Boolean(f));
   return { id, chats: all, sessions: [...new Set(all.map((c) => c.session))], folders: [...new Set(folders)].filter((f) => f !== HOME), lead };
 }
 
-export async function ofIssue(slug: string): Promise<Owner> {
+// The chats an issue went into keep what they changed under its slug, where it was kept before.
+function ofIssue(slug: string): Owner {
   const all = chats.everyOfIssue(slug);
-  return ownerIs(slug, all, chats.sessionOfIssue(slug) ?? all[0]?.session ?? "");
+  const newest = all.filter((c) => !c.lead).sort((a, b) => b.created.localeCompare(a.created))[0] ?? all[0];
+  return ownerIs(slug, all, newest?.session ?? "");
 }
 
 export async function ofSession(session: string): Promise<Owner> {
@@ -54,10 +53,8 @@ export async function ofSession(session: string): Promise<Owner> {
 }
 
 export async function ofOwner(id: string): Promise<Owner> {
-  return (await store.exists(id)) ? ofIssue(id) : ofSession(id);
+  return chats.everyOfIssue(id).length ? ofIssue(id) : ofSession(id);
 }
-
-store.onRename(async (tx, from, to) => void (await tx.query("update changes set owner = $2 where owner = $1", [from, to])));
 
 export const rowsOf = async (owner: string, q: Db = sql()): Promise<Row[]> =>
   (await q.query<Record<string, unknown>>("select * from changes where owner = $1 order by rowid", [owner])).rows.map(asRow);

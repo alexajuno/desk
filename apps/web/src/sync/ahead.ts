@@ -1,7 +1,7 @@
 import { reaction } from "mobx";
 import { isOpen, type KeptChat } from "../sessions/live";
 import { frame } from "../store/frame";
-import { issues } from "../store/issues";
+import { synced } from "../store/synced";
 import { keep, kept } from "./kept";
 
 const MOST = 12;
@@ -19,10 +19,10 @@ const quiet = async () => {
 interface Next { session: string; at: number }
 
 function next(): Next[] {
-  if (issues.seq < 0 || !frame.data) return [];
+  if (synced.seq < 0 || !frame.data) return [];
   const working = new Set(frame.data.sessions.map((s) => s.session)), had = new Set<string>();
   return [
-    ...[...issues.inbox.values()].filter((r) => r.session && !r.gone).map((r) => ({ session: r.session!, at: r.at * 1000 })),
+    ...[...synced.inbox.values()].filter((r) => r.session && !r.gone).map((r) => ({ session: r.session!, at: r.at * 1000 })),
     ...[...frame.data.pinned, ...frame.data.chats].map((c) => ({ session: c.session, at: c.active ?? 0 })),
   ].filter((n) => !working.has(n.session)).sort((a, b) => b.at - a.at).filter((n) => !had.has(n.session) && had.add(n.session)).slice(0, MOST);
 }

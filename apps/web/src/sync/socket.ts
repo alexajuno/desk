@@ -1,19 +1,16 @@
-import type { IssuePageData } from "../issues/IssueView";
 import { dock } from "../store/dock";
 import { takeWaits, type Waiting } from "../store/waits";
 import { frame, type FrameData } from "../store/frame";
-import type { IssueStore, SyncMessage } from "../store/issues";
+import type { Synced, SyncMessage } from "../store/synced";
 import { reloadPages } from "../store/ui";
 import { syncConnected } from "../sessions/opening";
 import { drawn, lastKept } from "./early";
 import { served } from "./newer";
-import { shown } from "./shown";
 
 // The one connection to rein (the server's sync.ts): every row and the frame on connect, then each change as it is
 // written. On a drop, such as rein restarting, try again each second, naming the last change applied. The pages fetch themselves again,
-// since what they show besides the rows may have moved meanwhile, and rein is told again which issue the app shows
-// (sync/shown.ts), whose page it pushes.
-export function connect(store: IssueStore, again = false) {
+// since what they show besides the rows may have moved meanwhile.
+export function connect(store: Synced, again = false) {
   const since = store.log ? `log=${encodeURIComponent(store.log)}&since=${store.seq}` : (!again && lastKept()) || "log=&since=";
   let early: Promise<void> | null = again ? null : drawn;
   void early?.then(() => { early = null; });
@@ -22,7 +19,6 @@ export function connect(store: IssueStore, again = false) {
   socket.onopen = () => {
     store.setConnected(true);
     syncConnected(true);
-    shown.attach(socket);
     if (again) void reloadPages();
   };
   socket.onmessage = (event) => {
@@ -30,11 +26,9 @@ export function connect(store: IssueStore, again = false) {
     else take(event);
   };
   const take = (event: MessageEvent) => {
-    const message = JSON.parse(event.data) as SyncMessage | { type: "frame"; frame: FrameData } | { type: "page"; slug: string; page: IssuePageData | null }
-      | { type: "waits"; waits: Record<string, Waiting> };
+    const message = JSON.parse(event.data) as SyncMessage | { type: "frame"; frame: FrameData } | { type: "waits"; waits: Record<string, Waiting> };
     if (message.type === "frame") return frame.take(message.frame);
     if (message.type === "waits") return takeWaits(message.waits);
-    if (message.type === "page") return shown.take(message.slug, message.page);
     if ("app" in message && message.app !== undefined) served(message.app, message.version);
     if (message.type === "snapshot" && !message.rows) older = olderRein();
     if (!older && !store.apply(message)) socket.close(); // a change missed: connect again, asking for it

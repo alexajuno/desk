@@ -60,7 +60,7 @@ function plain(text: string, typing: boolean): object[] {
   const content: object[] = [];
   let from = 0;
   for (const { at, ref } of refsIn(text)) {
-    if (typing && ref.kind !== "issue" && at + ref.text.length === text.length) continue;
+    if (typing && at + ref.text.length === text.length) continue;
     if (at > from) content.push({ type: "text", text: text.slice(from, at) });
     content.push({ type: "ref", attrs: { text: ref.text } });
     from = at + ref.text.length;

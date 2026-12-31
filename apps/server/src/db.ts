@@ -14,10 +14,9 @@
 // sql().
 //
 // The tables are the record of rein's state ("you should find whatever represent state, should be in db", the user, 19
-// Oct): issues, the Inbox, the trash, pins, each session's model and the test copies. An issue lives in its row
-// alone: no file holds a copy of it ("issue.md and team.md and whatever markdown files. to db", the user, 8 Nov). Teams,
-// projects, their milestones and updates left rein for an issue's labels on 17 Nov (labels.ts): their tables, and an issue's
-// team, project and milestone, stay as they were then, read by nothing.
+// Oct): chats, the Inbox, pins, each session's model and the test copies. Issues left rein on 31 Dec, into the chats
+// (foldIssues): their tables stay with their rows, as those of the teams and projects before them do. Of them rein
+// still reads only issues, to fill the chats and for an old REIN-n (chats.ts, wentInto).
 import { randomUUID } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
@@ -34,16 +33,12 @@ export interface Db {
   exec(text: string): Promise<void>;
 }
 
-// The tables the app holds, each with its key, the columns it is not sent (a description stays on the server) and which
-// rows it holds, when not all: a deleted issue is not the app's.
-const HELD: Record<string, { key: string; hidden: string[]; live?: string }> = {
-  issues: { key: "slug", hidden: ["body", "deleted_at", "team", "project", "milestone"], live: "deleted_at is null" },
+// The tables the app holds, each with its key and the columns it is not sent.
+const HELD: Record<string, { key: string; hidden: string[] }> = {
   chats: { key: "id", hidden: ["folder", "cwd", "seen"] },
   inbox: { key: "id", hidden: [] },
   diff_threads: { key: "id", hidden: [] },
   diff_comments: { key: "id", hidden: [] },
-  issue_threads: { key: "id", hidden: [] },
-  issue_comments: { key: "id", hidden: [] },
 };
 
 // A column declared json holds JSON text, given back parsed; one declared boolean holds 1 or 0, given back as true or
@@ -65,7 +60,7 @@ create table if not exists issues (
   link text,
   landing text,
   landed text,
-  lands text, -- JSON: the steps Approve runs to land the work, which its session gave with its last report (land.ts, Lands)
+  lands text, -- JSON: the steps that landed the work, until 31 Dec
   waiting_on text,
   waiting_since text,
   review_of text, -- unused since In review left on 15 Nov, kept for the branches from before that read it
@@ -73,7 +68,7 @@ create table if not exists issues (
   created text not null,
   body text not null default '',
   updated text, -- when it was last saved, in epoch seconds
-  deleted_at text -- when its delete took it out of sight, as Laravel's soft delete (issues.ts, trash)
+  deleted_at text -- when it was deleted, out of sight
 );
 create table if not exists steps ( -- an issue's steps, one row each, as its session set and ticked them until 28 Nov; read by nothing since
   id integer primary key,
@@ -210,7 +205,7 @@ create table if not exists sessions ( -- what each session does, as the session 
 create table if not exists session_text ( -- what a search finds a session by: what the menu shows of it, and every prompt
   id integer primary key, -- its row in session_find
   session text not null unique,
-  title text not null default '', -- its title, its issue's slug and title, and its folder, as the menu shows them
+  title text not null default '', -- its title and its folder, as the menu shows them
   prompts text not null default '', -- every prompt typed in it, one a line
   read_to integer not null default 0 -- how far its transcript was read for them
 );
@@ -450,7 +445,7 @@ export async function open(): Promise<Db> {
   opened.exec("drop table if exists notices; delete from meta where name like 'jira since %' or name in ('github events', 'closed issues unsubscribed')");
   opened.exec("create unique index if not exists issues_num on issues (num)");
   opened.exec("create index if not exists diff_threads_change on diff_threads (change)");
-  opened.exec("update issues set state = 'running' where state = 'review'"); // In review left on 15 Nov (issues.ts, STATES)
+  opened.exec("update issues set state = 'running' where state = 'review'"); // In review left on 15 Nov
   opened.exec("update issues set state = 'backlog' where state = 'triage'"); // and Triage on 16 Nov
   foldIssues(opened);
   // A chat its issue left waiting takes the reason too, also where the issues went in before 31 Dec's waiting_on column.
@@ -600,7 +595,6 @@ function transaction<T>(fn: (tx: Db) => Promise<T>, told: boolean): Promise<T> {
       const changed = told && changes(d) !== before;
       const rows = changed ? taken() : [];
       d.exec("commit");
-      for (const kind of new Set(rows.map((r) => r.kind))) written.set(kind, writesTo(kind) + 1);
       if (rows.length) {
         const after = pushed, told = rows.map((c) => ({ ...c, seq: ++pushed }));
         for (const { kind, key, seq } of told) {
@@ -621,11 +615,6 @@ function transaction<T>(fn: (tx: Db) => Promise<T>, told: boolean): Promise<T> {
     }
   });
 }
-
-// How many writes have changed rows of each table the app holds: a reader that keeps a copy of a table reads it again
-// once its count moves (issues.ts, shown).
-const written = new Map<string, number>();
-export const writesTo = (table: string) => written.get(table) ?? 0;
 
 // How many rows this connection's statements have changed since it opened.
 const changes = (d: DatabaseSync) => Number((d.prepare("select total_changes() as n").get() as { n: number }).n);
@@ -648,10 +637,10 @@ const taken = () => standing(run<{ kind: string; key: string }>("delete from cha
 
 function standing(noted: { kind: string; key: string }[]): Omit<Change, "seq">[] {
   const rows: Omit<Change, "seq">[] = [];
-  for (const [table, { key, live }] of Object.entries(HELD)) {
+  for (const [table, { key }] of Object.entries(HELD)) {
     const keys = noted.filter((n) => n.kind === table).map((n) => n.key);
     if (!keys.length) continue;
-    const found = run<Record<string, unknown>>(`select ${shown(table)} from ${table} where ${key} = any($1)${live ? ` and ${live}` : ""}`, [keys]);
+    const found = run<Record<string, unknown>>(`select ${shown(table)} from ${table} where ${key} = any($1)`, [keys]);
     const by = new Map(found.rows.map((r) => [String(r[key]), r]));
     for (const k of keys) rows.push({ kind: table, key: k, row: by.get(k) ?? null });
   }
@@ -669,8 +658,8 @@ const LOG = randomUUID();
 export async function snapshot(): Promise<{ log: string; seq: number; rows: Record<string, Record<string, unknown>[]> }> {
   await waited();
   const rows: Record<string, Record<string, unknown>[]> = {};
-  for (const [table, { key, live }] of Object.entries(HELD))
-    rows[table] = run<Record<string, unknown>>(`select ${shown(table)} from ${table}${live ? ` where ${live}` : ""} order by ${key}`).rows;
+  for (const [table, { key }] of Object.entries(HELD))
+    rows[table] = run<Record<string, unknown>>(`select ${shown(table)} from ${table} order by ${key}`).rows;
   return { log: LOG, seq: pushed, rows };
 }
 

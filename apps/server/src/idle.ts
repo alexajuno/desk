@@ -1,6 +1,5 @@
 import * as agents from "./agents.ts";
 import * as chats from "./chats.ts";
-import * as store from "./issues.ts";
 import * as turns from "./turns.ts";
 
 const EVERY = 60_000;
@@ -14,7 +13,7 @@ const inWindow = (ended: number | null, now: number): ended is number => ended !
 export const due = ({ working, ended, tokens }: agents.Quiet, now = Date.now() / 1000) => !working && inWindow(ended, now) && tokens > agents.OVER;
 
 export const comesBack = ({ lead, agent, deleted, state }: Pick<chats.Chat, "lead" | "agent" | "deleted" | "state">): boolean =>
-  !deleted && !lead && !agent && !store.CLOSED.has(state);
+  !deleted && !lead && !agent && !chats.CLOSED.has(state);
 
 export function restedAt(session: string): number | null {
   const at = rested.get(session);

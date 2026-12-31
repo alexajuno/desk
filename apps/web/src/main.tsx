@@ -8,7 +8,7 @@ import { router } from "./app/routes";
 import { startPush } from "./lib/push";
 import { startFrame } from "./store/frame";
 import { startInbox } from "./store/inbox";
-import { issues } from "./store/issues";
+import { synced } from "./store/synced";
 import { startAhead } from "./sync/ahead";
 import { keepEarly } from "./sync/early";
 import { watchApp } from "./sync/newer";
@@ -27,7 +27,7 @@ setIcons({ ...GLYPH, chevron: CHEVRON, left: LEFT, right: RIGHT, more: MORE_ICON
 watchTheme();
 installTooltips();
 watchApp(router);
-connect(issues);
+connect(synced);
 keepEarly();
 startAhead();
 startFrame();

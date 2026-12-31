@@ -21,4 +21,3 @@ Once moved, what the last folder's CLAUDE.md and rules said is still in the conv
 
 Move only into the user's own projects. The folder's hooks and settings run with no trust prompt, so a downloaded or extracted folder stays somewhere you read from, never move into.
 
-In a chat that works a rein issue, the move also sets the issue's folder, which is where its chat works.

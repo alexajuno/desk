@@ -6,11 +6,11 @@
     "rules": 2
   },
   "styles/prose.css": {
-    "rules": 100,
+    "rules": 47,
     "values": 5
   },
   "styles/rein.css": {
-    "rules": 20,
+    "rules": 19,
     "values": 4
   }
 }

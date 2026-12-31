@@ -7,7 +7,7 @@ import { SCENES, type Scene, type Step } from "./style-diff-scenes.ts";
 const HELP = `Draws rein's screens with two builds of the web app on one rein's data, and lists every element whose computed style differs.
 
   node scripts/style-diff.ts --server http://127.0.0.1:8799 --base ~/.cache/rein/stylex-base [--head dist]
-      [--scenes inbox,issues] [--themes dark,light] [--widths wide,phone] [--out file] [--shots dir]
+      [--scenes inbox,session] [--themes dark,light] [--widths wide,phone] [--out file] [--shots dir]
 
 --server  a running rein: its API and data serve both builds
 --base    the build to compare against, a dist folder
@@ -172,38 +172,17 @@ const fill = (scene: Scene, ids: Record<string, string>) => {
 
 async function placeholders(): Promise<Record<string, string>> {
   const get = async (p: string) => (await fetch(server + p)).json();
-  const issues: { slug: string; session?: string; state: string; parent?: string | null }[] = [...await get("/api/issues"), ...await get("/api/issues?state=all")];
   const ids: Record<string, string> = {};
-  const withChat = issues.find((i) => i.session);
-  if (withChat) { ids.issue = withChat.slug; ids.session = withChat.session!; }
-  const done = issues.find((i) => i.state === "done");
-  if (done) ids.done = done.slug;
-  const parent = issues.find((i) => issues.some((c) => c.parent === i.slug));
-  if (parent) ids.parent = parent.slug;
-  const plain = issues.find((i) => !i.session);
-  if (plain) ids.plain = plain.slug;
-  const own = issues.filter((i) => !i.session);
-  const fresh = own.find((i) => i.state === "backlog");
-  if (fresh) ids.fresh = fresh.slug;
-  const kin = own.find((i) => issues.some((c) => c.parent === i.slug));
-  if (kin) ids.kin = kin.slug;
-  const waits = own.find((i) => i.state === "waiting");
-  if (waits) ids.waits = waits.slug;
-  for (const i of own.filter((i) => i.state === "running")) {
-    if ((await get(`/api/page/issue/${i.slug}`)).reviewing) { ids.review = i.slug; break; }
-  }
-  for (const i of issues.filter((i) => i.session && i.state === "done")) {
-    const page: { issue: { link?: string }; landed?: string } = await get(`/api/page/issue/${i.slug}`);
-    if (page.issue.link && page.landed) { ids.linked = i.slug; break; }
-  }
+  const talking = ((await syncRows()).chats ?? []).filter((c) => c.session && !c.deleted && !c.lead).sort((a, b) => b.updated.localeCompare(a.updated));
+  if (talking[0]?.session) ids.session = talking[0].session;
   const agents: { name: string }[] = await get("/api/agents");
   for (const a of agents) if (!ids.agent && (await get(`/api/page/agent/${a.name}`)).chats?.length) ids.agent = a.name;
   const need = new Set(scenes.flatMap((s) => [...s.path.matchAll(/\{(\w+)\}/g)].map((m) => m[1])));
-  if (need.has("mates") || need.has("lead")) {
-    for (const i of issues) {
-      if (!i.session || ids.mates || !(await get(`/api/live/${i.session}/teammates`)).length) continue;
-      ids.mates = i.slug;
-      ids.lead = i.session;
+  if (need.has("lead")) {
+    for (const c of talking.slice(0, 200)) {
+      if (!(await get(`/api/live/${c.session}/teammates`)).length) continue;
+      ids.lead = c.session!;
+      break;
     }
   }
   if (need.has("came")) {
@@ -221,19 +200,18 @@ async function placeholders(): Promise<Record<string, string>> {
       if (!ids.threads && (await get(`/api/page/session/${session}/changes`)).steps?.length) ids.threads = session;
     }
   }
-  const known = new Set(issues.map((i) => i.slug));
   const synced = await syncRows();
   const rows = synced.inbox ?? [];
   const still = new Date(Date.now() - 3 * 3600e3 - new Date().getTimezoneOffset() * 60e3).toISOString().slice(0, 19);
   const chats = (synced.chats ?? []).filter((c) => !c.deleted && c.updated < still).sort((a, b) => b.updated.localeCompare(a.updated));
-  const talked = new Set(rows.filter((r) => !r.issue && !r.agent && r.says === "replied").map((r) => r.slug));
-  const plainChat = chats.find((c) => talked.has(c.id) && !c.issue && !c.agent && !c.lead);
+  const talked = new Set(rows.filter((r) => !r.agent && r.says === "replied").map((r) => r.slug));
+  const plainChat = chats.find((c) => talked.has(c.id) && !c.agent && !c.lead);
   if (plainChat?.session) ids.chat = plainChat.session;
   const mate = chats.find((c) => c.lead);
   if (mate?.session) ids.mate = mate.session;
-  const read = rows.filter((r) => !r.gone && r.read !== null && (!r.issue || known.has(r.slug))).sort((a, b) => b.at - a.at)[0];
+  const read = rows.filter((r) => !r.gone && r.read !== null).sort((a, b) => b.at - a.at)[0];
   if (read) ids.inboxread = read.slug;
-  Object.assign(ids, transcriptsOf(synced.chats ?? []), await changesOf(synced.chats ?? []), await filesOf((synced.issues ?? []).sort((a, b) => b.num - a.num).map((i) => i.slug)));
+  Object.assign(ids, transcriptsOf(synced.chats ?? []), await changesOf(synced.chats ?? []));
   return ids;
 }
 
@@ -271,30 +249,10 @@ async function changesOf(chats: ChatRow[]): Promise<Record<string, string>> {
   return {};
 }
 
-async function filesOf(slugs: string[]): Promise<Record<string, string>> {
-  const ids: Record<string, string> = {};
-  const look = async (slug: string) => {
-    const i: { files?: string[]; body?: string } = await fetch(`${server}/api/issues/${slug}`).then((r) => r.json()).catch(() => ({}));
-    const found: Record<string, string> = {};
-    if (/\]\(https?:/.test(i.body ?? "")) found.linkissue = slug;
-    for (const name of i.files ?? []) {
-      if (found.file || !name.endsWith(".md")) continue;
-      const page: { toc?: string; body?: string } = await fetch(`${server}/api/page/file/${slug}/${encodeURIComponent(name)}`).then((r) => r.json()).catch(() => ({}));
-      if (page.toc?.includes("<li>") && page.body?.includes("<pre")) found.file = `${slug}/f/${encodeURIComponent(name)}`;
-    }
-    return found;
-  };
-  for (let i = 0; i < slugs.length && Object.keys(ids).length < 4; i += 16) {
-    for (const found of await Promise.all(slugs.slice(i, i + 16).map(look))) for (const [k, v] of Object.entries(found)) ids[k] ??= v;
-  }
-  return ids;
-}
+type InboxRow = { slug: string; agent: string | null; says: string; read: number | null; gone: number | null; at: number };
+type ChatRow = { id: string; session: string | null; agent: string | null; lead: string | null; teammate: string | null; named: string | null; bare: boolean; kind: string | null; deleted: string | null; created: string; updated: string };
 
-type InboxRow = { slug: string; issue: boolean; agent: string | null; says: string; read: number | null; gone: number | null; at: number };
-type ChatRow = { id: string; session: string | null; issue: string | null; agent: string | null; lead: string | null; teammate: string | null; named: string | null; bare: boolean; kind: string | null; deleted: string | null; created: string; updated: string };
-type IssueRow = { slug: string; num: number };
-
-function syncRows(): Promise<{ inbox?: InboxRow[]; chats?: ChatRow[]; issues?: IssueRow[]; [table: string]: unknown[] | undefined }> {
+function syncRows(): Promise<{ inbox?: InboxRow[]; chats?: ChatRow[]; [table: string]: unknown[] | undefined }> {
   return new Promise((done) => {
     const ws = new WebSocket(`${server.replace(/^http/, "ws")}/api/sync?log=&since=`, { headers: { Origin: server } } as never);
     const stop = setTimeout(() => { ws.close(); done({}); }, 10000);

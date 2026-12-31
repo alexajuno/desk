@@ -1,6 +1,6 @@
 import { toast } from "luic";
 import { postJson, reason } from "../api/http";
-import type { LinkedThread } from "../issues/linked";
+import type { LinkedThread } from "./linked";
 import { takeWaits, waits } from "../store/waits";
 
 export interface Wake { name: string; next: number | null; repeats: boolean; sending: boolean; failed: boolean; message: string }

@@ -1,10 +1,8 @@
 import { useEffect } from "react";
-import { createBrowserRouter, type LoaderFunctionArgs, Navigate, useLocation, useParams } from "react-router";
+import { createBrowserRouter, type LoaderFunctionArgs, Navigate, redirect, replace, useLocation, useParams } from "react-router";
 import { prime } from "../api/page";
 import { AgentPage } from "../agents/AgentPage";
 import { Frame } from "../frame/Frame";
-import { IssuePage } from "../issues/IssuePage";
-import { FilePage } from "../files/FilePage";
 import { NotifiedPage } from "../inbox/NotifiedPage";
 import { DesignPage } from "../design/DesignPage";
 import { phone } from "../lib/phone";
@@ -22,6 +20,15 @@ const Booting = () => null;
 const unlessAsked = (...names: string[]) => (args: LoaderFunctionArgs) =>
   !phone.matches || names.some((name) => args.params[name] ?? new URL(args.request.url).searchParams.get(name)) ? null : toLatest(args);
 
+// An issue's old address, /issue/<slug> or /issue/REIN-<n>, opens the chat it went into, and with none, the list.
+async function toWent({ params, request }: LoaderFunctionArgs) {
+  const res = await fetch(`/api/went/${encodeURIComponent(params.id ?? "")}`, { cache: "no-store" }).catch(() => null);
+  const session = res?.ok ? ((await res.json()) as { session: string | null }).session : null;
+  if (!session) return null;
+  // Until a link's page has loaded, the address bar holds the page being left, which Back has to find.
+  return location.pathname === new URL(request.url).pathname ? replace(`/sessions/${session}`) : redirect(`/sessions/${session}`);
+}
+
 function Listed() {
   const { slug = "" } = useParams(), typed = new URLSearchParams(useLocation().search).get("q") ?? slug;
   useEffect(() => openSearch(typed || undefined), [typed]);
@@ -36,9 +43,7 @@ export const router = createBrowserRouter(
     ...["/issues", "/backlog", "/issues/active", "/issues/backlog", "/projects", "/project/:slug", "/project/:slug/*", "/teams", "/team/:slug", "/team/:slug/*", "/chats", "/search", "/sessions"]
       .map((path) => ({ path, element: <Listed />, loader: unlessAsked("q", "slug") })),
     { path: "/agent/:name", element: <AgentPage />, loader: at(({ params }) => `/api/page/agent/${params.name}`) },
-    { path: "/issue/:slug", element: <IssuePage />, loader: at(({ params }) => `/api/page/issue/${params.slug}`) },
-    { path: "/issue/:slug/f/:name", element: <FilePage />,
-      loader: at(({ params }) => `/api/page/file/${params.slug}/${encodeURIComponent(params.name ?? "")}`) },
+    { path: "/issue/:id", element: <Listed />, loader: toWent },
     { path: "/inbox", element: <NotifiedPage />, loader: unlessAsked("i") },
     { path: "/sessions/new", element: <NoSession />, loader: toNewSession },
     { path: "/sessions/:id", element: <SessionPage /> },

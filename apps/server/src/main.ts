@@ -12,12 +12,10 @@ import * as follows from "./follows.ts";
 import * as hosted from "./hosted.ts";
 import * as idle from "./idle.ts";
 import * as inbox from "./inbox.ts";
-import * as store from "./issues.ts";
 import * as models from "./models.ts";
 import * as opened from "./opened.ts";
 import * as pins from "./pins.ts";
 import * as testcopies from "./testcopies.ts";
-import * as pages from "./pages.ts";
 import * as sessions from "./sessions.ts";
 import * as settings from "./settings.ts";
 import * as sync from "./sync.ts";
@@ -27,12 +25,7 @@ import * as waits from "./waits.ts";
 import * as web from "./web.ts";
 
 await db.open();
-// The database is the record, with no file written out beside it: once, the old issue.md, team.md, project.md, plan.md and result.md go.
-const gone = await store.leaveFiles();
-if (gone) console.log(`rein removed ${gone} files its database now holds`);
 await chats.readIn();
-const renamed = await store.renameAll(); // once: after the chats, which follow their issues
-if (renamed) console.log(`rein gave ${renamed} issues the slug their title makes now`);
 await settings.open();
 await pins.open();
 await models.open();

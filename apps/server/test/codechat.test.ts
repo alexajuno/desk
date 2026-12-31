@@ -6,7 +6,7 @@ import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), home = r.root;
 Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test" });
-const db = await import("../src/db.ts"), store = await import("../src/issues.ts"), chats = await import("../src/chats.ts");
+const db = await import("../src/db.ts"), chats = await import("../src/chats.ts");
 await db.open();
 await chats.readIn();
 after(async () => {
@@ -31,7 +31,7 @@ test("a link goes on the chat, leaves the chat that held it, and files no issue"
   assert.deepEqual(chats.load(first.id).threads, ["github:acme:api:2001", "jira:ACME-9"]);
   const { chat, from } = await chats.attach(second.id, "jira:ACME-9");
   assert.deepEqual([chat.threads, from?.id, chats.load(first.id).threads], [["jira:ACME-9"], first.id, ["github:acme:api:2001"]]);
-  assert.equal((await store.loadAll()).size, 0);
+  assert.deepEqual((await db.sql().query("select 1 from issues")).rows, []);
 });
 
 test("a chat that comes to Done or Dropped is told once", async () => {

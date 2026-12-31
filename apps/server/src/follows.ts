@@ -5,7 +5,6 @@ import * as db from "./db.ts";
 import * as kinds from "./followkinds.ts";
 import { type Follow, type NewsEvent, Refused, timing } from "./followkinds.ts";
 import * as jira from "./jira.ts";
-import { CLOSED } from "./issues.ts";
 import { fill, HANDED } from "./prompts.ts";
 
 export { type NewsEvent, Refused, timing };
@@ -72,7 +71,7 @@ const gone = (session: string) => {
 function paused(session: string): boolean {
   let chat = chats.agentChatOf(session);
   if (chat?.lead) chat = chats.found(chat.lead) ?? chat;
-  return Boolean(chat && CLOSED.has(chat.state));
+  return Boolean(chat && chats.CLOSED.has(chat.state));
 }
 
 async function discard(f: Follow, items = f.items) {

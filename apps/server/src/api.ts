@@ -1,16 +1,6 @@
-// rein's JSON API, for the rein agent and for any Claude Code session (ported from rein/api.py; the rein skill, skills/rein,
-// documents it for them).
+// rein's JSON API, for any Claude Code session and the user's scripts (ported from rein/api.py; the rein skill,
+// skills/rein, documents it for them).
 //
-//     GET    /api/issues?q=&state=      list and search issues
-//     GET    /api/issues/<slug>         one issue, with its body and files
-//     POST   /api/issues                create one: title, body, priority, state, parent, folder, labels ({"project": "rein"},
-//                                       a value null taking one away; tags, as they were named until 17 Nov, too); team
-//                                       and project, as they were before labels, set the labels project and epic
-//     PATCH  /api/issues/<slug>         set any of those fields; its session also says where its work landed (landed),
-//                                       or with its last report, the steps Approve runs to land it (lands); a body sets
-//                                       the sections it holds
-//     GET    /api/issues/<slug>/sections/<name>   one section of the issue's document, as Markdown
-//     PUT    /api/issues/<slug>/sections/<name>   write it, the Markdown as the request's body; empty takes it out
 //     POST   /api/sessions/<id>/move            the session's own move into another folder, {"folder": ...} (bin/move)
 //     POST   /api/sessions/<id>/compact         the session's own compaction, {"focus": ...}, as its turn ends (bin/compact)
 //     GET    /api/sessions/<id>                 the rein chat whose session this is, 404 when none
@@ -25,13 +15,9 @@
 //     GET    /api/sessions/<id>/comments        the threads on its diff lines, each with its comments (comments.ts)
 //     POST   /api/sessions/<id>/comments/<thread>   the session's answer on a thread: body, and resolve with fixed_in once
 //                                                  a commit fixed it
-//     POST   /api/issues/<slug>/chat    hand work on to its chat: message, from, and model for a chat this call starts
-//     POST   /api/issues/<slug>/start   start its own session in the background
 //     POST   /api/sessions/<id>/test    a test copy for its folder, {"folder": ...}: its address (testcopies.ts); 8790
 //                                       keeps running main
 //     DELETE /api/sessions/<id>/test    give it back
-//     POST   /api/issues/<slug>/packages  composer require, remove or update in the worktree's lock, in the stack's container
-//                                       (packages.ts)
 //     GET    /api/agents                the user's own agents, whom a chat can be with (roster.ts)
 //     POST   /api/agents/<name>/say     a script's message for the user: message, from; a new chat with the agent passes it on,
 //                                        or, from "<role> · <subject>", that agent's chat on the subject
@@ -39,316 +25,35 @@ import { existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import * as agents from "./agents.ts";
-import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
 import * as comments from "./comments.ts";
-import * as conversation from "./conversation.ts";
 import * as follows from "./follows.ts";
 import * as harness from "./harness.ts";
 import * as held from "./held.ts";
 import * as hosted from "./hosted.ts";
-import * as issuelinks from "./issuelinks.ts";
-import * as issuecomments from "./issuecomments.ts";
-import { EFFORTS, type Effort, HOME, PORT } from "./config.ts";
-import * as db from "./db.ts";
-import * as store from "./issues.ts";
-import { byRank, type Issue } from "./issues.ts";
-import { ofIssue } from "./owners.ts";
-import * as packages from "./packages.ts";
-import { Refused } from "./threads.ts";
+import { EFFORTS, type Effort, HOME } from "./config.ts";
 import { HttpError } from "./pages.ts";
 import { fill, HANDED } from "./prompts.ts";
 import * as roster from "./roster.ts";
-import { find } from "./search.ts";
-import * as labels from "./labels.ts";
 import * as teammates from "./teammates.ts";
 import * as testcopies from "./testcopies.ts";
 import * as transcript from "./transcript.ts";
 
-const OPEN = store.STATES.filter((s) => s !== "done" && s !== "dropped");
-
-export function asJson(i: Issue, full = false) {
-  const data: Record<string, unknown> = {
-    id: store.idOf(i), slug: i.slug, title: i.title, state: i.state, priority: i.priority, parent: i.parent, labels: i.labels ?? {}, links: i.links ?? [], folder: i.folder,
-    session: chats.sessionOfIssue(i.slug), created: i.created, updated: i.updated ? Number(i.updated) : null, url: `/issue/${i.slug}`, // its chat's session
-  };
-  if (i.state === "waiting") Object.assign(data, { waiting_on: i.waiting_on, waiting_since: i.waiting_since });
-  if (i.state === "done" && i.landed) data.landed = i.landed;
-  if (i.lands) data.lands = JSON.parse(i.lands);
-  if (full) Object.assign(data, { files: store.files(i.slug), screens: store.screens(i.slug), body: i.body });
-  return data;
-}
-
-async function loadIssue(slug: string): Promise<Issue> {
-  if (!(await store.exists(slug))) throw new HttpError(404, `No issue ${slug}. List them with GET /api/issues?q=<words>.`);
-  return store.load(slug);
-}
-
-const FIELDS = ["title", "body", "priority", "state", "parent", "team", "project", "folder", "waiting_on", "landed"];
-export const PULL = /https:\/\/github\.com\/\S+\/pull\/\d+/;
-
-// The fields the body sends, as pydantic read them: strings or null, the rest left out.
-function given(body: unknown, names: string[]): Record<string, string | null> {
-  if (body === undefined || body === null) body = {};
-  if (typeof body !== "object" || Array.isArray(body)) throw new HttpError(422, "Send the fields as a JSON object.");
-  const found: Record<string, string | null> = {};
-  for (const [name, value] of Object.entries(body as Record<string, unknown>)) {
-    if (!names.includes(name)) continue;
-    if (value !== null && typeof value !== "string") throw new HttpError(422, `${name} must be a string`);
-    found[name] = typeof value === "string" ? value.trim() : null;
-  }
-  return found;
-}
-
 const expand = (path: string) => (path.startsWith("~") ? join(HOME, path.slice(1)) : path);
 const isDir = (path: string) => existsSync(path) && statSync(path).isDirectory();
 
-async function apply(i: Issue, fields: Record<string, string | null>) {
-  if (fields.state === "planning") fields.state = "running"; // the name the In progress state had before 15 Oct
-  if (fields.state === "triage") fields.state = "backlog"; // Triage left on 16 Nov, for a chat still sending it
-  for (const [name, allowed] of [["priority", store.PRIORITIES], ["state", store.STATES]] as const)
-    if (name in fields && !allowed.includes(fields[name] as string)) throw new HttpError(422, `${name} must be one of: ${allowed.join(", ")}`);
-  if (fields.state === "landing" && i.state !== "landing") throw new HttpError(422, "Only Approve lands an issue: the user presses it in rein.");
-  if (fields.waiting_on && (fields.state ?? i.state) !== "waiting")
-    throw new HttpError(422, 'waiting_on is for an issue in waiting: send "state": "waiting" with it');
-  if (fields.landed && (fields.state ?? i.state) !== "done")
-    throw new HttpError(422, 'landed is for an issue done: send "state": "done" with it');
-  // A session that landed its work says where, which Done shows: the commit, or the pull request, which becomes the
-  // issue's link.
-  const pr = fields.landed?.match(PULL);
-  if (pr && !i.link) i.link = pr[0];
-  // Landed, an issue with a sub-issue still open waits on it instead of Done, so Approve closes none (issues.ts,
-  // landedState).
-  if (i.state === "landing" && fields.state === "done") Object.assign(fields, await store.landedState(i));
-  if (i.state === "landing" && fields.state && fields.state !== "landing") i.lands = null;
-  if ("title" in fields && !fields.title) throw new HttpError(422, "title cannot be empty");
-  if (fields.parent) fields.parent = await store.slugOf(fields.parent);
-  const parent = fields.parent;
-  if (parent) {
-    const all = await store.loadAll();
-    if (!all.has(parent)) throw new HttpError(422, `No issue ${parent} to be the parent.`);
-    if (parent === i.slug || store.descendants(all, i.slug).includes(parent)) throw new HttpError(422, `${parent} is ${i.slug} or under it, so it cannot be its parent.`);
-  }
-  if (fields.folder && !isDir(expand(fields.folder))) throw new HttpError(422, `No folder ${fields.folder}. Find one with GET /api/folders?q=<name>.`);
-  if ("body" in fields) fields.body = store.withSections(i.body, fields.body || "");
-  // A team or a project an agent still sends is the label that replaced it on 17 Nov (labels.ts).
-  const { team, project, ...rest } = fields;
-  if ("team" in fields) i.labels = labels.changed(i.labels, { project: team });
-  if ("project" in fields) i.labels = labels.changed(i.labels, { epic: project });
-  const target = i as unknown as Record<string, string | null>;
-  for (const [name, value] of Object.entries(rest)) target[name] = ["parent", "folder", "waiting_on", "landed"].includes(name) ? value || null : value;
-}
-
-async function refusing<T>(work: () => Promise<T>): Promise<T> {
-  try {
-    return await work();
-  } catch (error) {
-    if (error instanceof Refused) throw new HttpError(422, error.message);
-    if (error instanceof issuelinks.NoLink) throw new HttpError(404, error.message);
-    throw error;
-  }
-}
-
-async function linksOf(body: unknown): Promise<string[]> {
-  const sent = (body as { links?: unknown } | null)?.links ?? [];
-  if (!Array.isArray(sent) || sent.some((link) => typeof link !== "string")) throw new HttpError(422, "links must be a list of strings");
-  return [...new Set(await refusing(() => Promise.all((sent as string[]).map(issuelinks.read))))];
-}
-
-// The labels the body sends, as labels.ts reads them, under labels or tags, their name until 17 Nov, which agents still send.
-function applyLabels(i: Issue, body: unknown) {
-  const b = body as Record<string, unknown> | null;
-  for (const sent of [b?.tags, b?.labels]) if (sent !== undefined) i.labels = labels.changed(i.labels, labels.changesOf(sent));
-}
-
-// How the work lands, which a session sends with its last report, and Approve runs (land.ts, approvable): {"steps":
-// [<bash commands>], "landed": <where it will have landed>}, or null to take it back. Nothing to land is done at once,
-// as Approve would leave it, since Approve would only press Done for you: "i just wanna remove that manual step when we both know that it's done" (the user, 30 Oct).
-async function applyLands(i: Issue, body: unknown) {
-  if (!body || typeof body !== "object" || !("lands" in body)) return;
-  const lands = (body as { lands: unknown }).lands;
-  if (lands === null) {
-    i.lands = null;
-    return;
-  }
-  const shape = 'lands is {"steps": ["<a bash command>", ...], "landed": "<where the work will have landed>"}, with "steps": [] for nothing to land, and "state": "running", or "waiting" with its "waiting_on", when Approve does not finish the issue';
-  if (typeof lands !== "object" || Array.isArray(lands)) throw new HttpError(422, shape);
-  const { steps, landed, state = "done", waiting_on } = lands as Record<string, unknown>;
-  if (!Array.isArray(steps) || !steps.every((s) => typeof s === "string") || (landed !== undefined && landed !== null && typeof landed !== "string"))
-    throw new HttpError(422, shape);
-  if (state !== "done" && state !== "running" && state !== "waiting") throw new HttpError(422, `lands leaves the issue "done", "running" or "waiting", not ${JSON.stringify(state)}.`);
-  const whom = typeof waiting_on === "string" ? waiting_on.trim() : "";
-  if ((state === "waiting") !== Boolean(whom)) throw new HttpError(422, 'lands names who the issue waits on, "waiting_on", with "state": "waiting" and only then.');
-  const kept = (steps as string[]).map((s) => s.trim()).filter(Boolean);
-  if (!kept.length && state !== "done") throw new HttpError(422, `Approve has nothing to run, so send no lands while the issue stays open${state === "waiting" ? ': send "state": "waiting" with its "waiting_on" on their own' : ""}.`);
-  // A question a chat answered while its issue was still in the backlog is done, not dropped: its chat ends it with
-  // nothing to land, with no accept first (the user, 16 Nov: "maybe just fix it automatically"). Work to land is
-  // accepted first, in its folder.
-  const answered = i.state === "backlog" && !kept.length;
-  if (i.state === "backlog" && !answered)
-    throw new HttpError(422, `${i.slug} is in the backlog: an answered question ends on "lands": {"steps": []}; work to land is accepted first, with its folder and "state": "running".`);
-  if (i.state !== "running" && !answered) throw new HttpError(422, `lands is for an issue in progress, and ${i.slug} is ${i.state}.`);
-  const where = typeof landed === "string" ? landed.trim() : "";
-  i.lands = JSON.stringify({ steps: kept, ...(where && { landed: where }), ...(state !== "done" && { state }), ...(whom && { waiting_on: whom }) });
-  if (kept.length) return;
-  Object.assign(i, await store.landedState(i), { landed: where || "nothing to land" });
-  const pr = where.match(PULL);
-  if (pr && !i.link) i.link = pr[0];
-}
-
-// rein's own address as the request reached it, for the links rein writes into a chat.
-export const baseOf = (req: FastifyRequest) => `${req.protocol}://${req.headers.host ?? "127.0.0.1"}`;
-
 type Req = FastifyRequest<{ Params: { slug: string }; Querystring: Record<string, string> }>;
-type SectionReq = FastifyRequest<{ Params: { slug: string; name: string } }>;
 const str = (v: unknown) => (typeof v === "string" ? v : "");
-
-// The chat filing its own issue, by the id the call sends. A chat whose own issue is still open files any other in the
-// backlog.
-async function filer(id: string): Promise<chats.Chat> {
-  const chat = chats.found(id);
-  if (!chat) throw new HttpError(404, `No such chat: ${id}. Send the chat's id, or its session's, $CLAUDE_CODE_SESSION_ID.`);
-  if (await holds(chat))
-    throw new HttpError(409, `${id} already works its own issue, ${chat.issue}, and a chat works one issue: file this one in the backlog, ` +
-      `then hand it to a chat of its own with POST /api/issues/<its slug>/chat.`);
-  return chat;
-}
-
-// A chat works its one issue: it leaves that issue only once it is dropped, with nothing left in it ("each guy handles one thing and communicate and tell the others to handle the
-// rest", the user, 29 Oct). Until then one chat worked issue after issue, and each it left still named it (29 Oct:
-// an issue In review showed another, done one in its chat's head).
-async function holds(chat: chats.Chat, other = ""): Promise<boolean> {
-  if (!chat.issue || chat.issue === other || !(await store.exists(chat.issue))) return false;
-  return (await store.load(chat.issue)).state !== "dropped";
-}
 
 const MODEL = /^[\w.\[\]-]{1,80}$/;
 
 export function routes(app: FastifyInstance) {
-
-  // Open issues unless state says otherwise (state=all, or a list such as state=running,waiting), in the backlog's
-  // order; with q, the ones rein's search finds, best match first; label=key:value keeps those with the label (tag=, its
-  // name until 17 Nov, too), and team= and project=, as they were before labels, the labels project and epic.
-  app.get("/api/issues", async (req: Req) => {
-    const { q = "", state = "", tag = "", team = "", project = "" } = req.query, label = req.query.label || tag;
-    const wanted: Record<string, string> = { ...(team && { project: team }), ...(project && { epic: project }) };
-    if (label) {
-      const t = labels.parse(label);
-      if (!t) throw new HttpError(422, `label is key:value, as project:rein; "${label}" is none.`);
-      wanted[t[0]] = t[1];
-    }
-    const states = state === "all" ? store.STATES : state ? state.split(",") : OPEN;
-    const issues = new Map([...(await store.loadAll())].filter(([, i]) => states.includes(i.state)
-      && Object.entries(wanted).every(([k, v]) => i.labels?.[k] === v)));
-    const found = q.trim() ? find(issues, q).map((h) => h.issue) : [...issues.values()].sort(byRank);
-    return found.slice(0, 50).map((i) => asJson(i));
-  });
-
-  app.get("/api/issues/:slug", async (req: Req) => asJson(await loadIssue(req.params.slug), true));
-
-  app.post("/api/issues", async (req, reply) => {
-    const fields = given(req.body, FIELDS);
-    if (!(fields.title ?? "").trim()) throw new HttpError(422, "title is required");
-    // A chat files its own issue, sending its id or its session's ($CLAUDE_CODE_SESSION_ID), and rein binds the two in that one
-    // call rather than trusting the chat with a second (17 Oct: one filed "Teammates in desk" and never bound it, so
-    // the issue had no chat to settle it with): in the backlog, where the chat runs, or In progress in its folder, which
-    // the chat moves into. Triage, where a chat's issue waited until 16 Nov, is the backlog now ("there is nothing really
-    // special about the triage status", the user). Since 16 Nov this is the only way a chat takes an issue: POST /work left, and /rein in any chat
-    // files and attaches as rein's agent did ("replace whatever desk needs to set things up with /desk skill").
-    const sent = str(((req.body ?? {}) as Record<string, unknown>).chat);
-    if ((req.body as Record<string, unknown> | null)?.state === "triage") fields.state = "backlog"; // an older chat's
-    if (sent && fields.state && fields.state !== "backlog" && fields.state !== "running")
-      throw new HttpError(422, 'chat attaches a chat to its own issue, filed in the backlog or running: park other work with no chat, and hand it on with POST /api/issues/<slug>/chat');
-    if (sent && fields.state === "running" && !fields.folder)
-      throw new HttpError(422, "An issue filed running needs its folder, which its chat moves into (find it with /api/folders?q=<name>).");
-    const chat = sent ? await filer(sent) : null;
-    const links = await linksOf(req.body);
-    const i = store.blank(await store.newSlug(fields.title!), fields.title!);
-    await apply(i, fields);
-    applyLabels(i, req.body);
-    if (chat && i.state === "running" && !isDir(agents.workdir(i)))
-      throw new HttpError(422, `${i.folder} is no folder: find the issue's with /api/folders?q=<name>.`);
-    if (links.length) i.links = [...links];
-    if (chat) {
-      await chats.bind(chat, i); // the issue and its chat, as one write
-    } else await store.save(i);
-    return reply.code(201).send(asJson(i, true));
-  });
-
-  // closed: the issues closed with it (issues.ts, autoClose), when there are any.
-  app.patch("/api/issues/:slug", async (req: Req) => {
-    const i = await loadIssue(req.params.slug), fields = given(req.body, FIELDS);
-    const parked = i.state === "backlog" && !!chats.sessionOfIssue(i.slug);
-    await apply(i, fields);
-    applyLabels(i, req.body);
-    // Accepted: a chat's issue in the backlog given its folder and "running" moves its chat into that folder, as POST
-    // /work did until 16 Nov, so that the folder's CLAUDE.md, rules and skills load in the same session.
-    const accepted = parked && i.state === "running";
-    if (accepted && (!i.folder || !isDir(agents.workdir(i))))
-      throw new HttpError(422, 'Send its folder with "state": "running", the folder its chat moves into (find it with /api/folders?q=<name>).');
-    await applyLands(i, req.body);
-    const closed = await store.save(i);
-    const chat = accepted ? chats.found(chats.sessionOfIssue(i.slug) ?? "") : null; // by its new slug, after a rename
-    if (chat) await chats.bind(chat, i);
-    return { ...asJson(i, true), ...(closed.length ? { closed } : {}) };
-  });
-
-  app.post("/api/issues/:slug/links", async (req: Req) => {
-    const i = await loadIssue(req.params.slug);
-    const { link, from } = await refusing(() => issuelinks.add(i.slug, String((req.body as { link?: unknown } | null)?.link ?? "")));
-    return { link, moved_from: from ? from.named || from.title : null };
-  });
-  app.delete("/api/issues/:slug/links", async (req: Req) => {
-    const i = await loadIssue(req.params.slug);
-    await refusing(() => issuelinks.remove(i.slug, String((req.body as { link?: unknown } | null)?.link ?? "")));
-    return { ok: true };
-  });
-
-  // One section of the issue's document: Context or any other, as Markdown: curl -X PUT --data-binary @<file>.
-  app.get("/api/issues/:slug/sections/:name", async (req: SectionReq, reply) => {
-    const text = store.section(await loadIssue(req.params.slug), req.params.name);
-    if (!text) throw new HttpError(404, `${req.params.slug} has no ## ${req.params.name} section.`);
-    return reply.type("text/markdown; charset=utf-8").send(`${text}\n`);
-  });
-
-  app.get("/api/issues/:slug/changes", async (req: Req) => ({ changes: await changes.briefs(await ofIssue((await loadIssue(req.params.slug)).slug)) }));
-  app.post("/api/issues/:slug/changes", async (req: Req) => {
-    const i = await loadIssue(req.params.slug), b = (req.body ?? {}) as { folder?: unknown; branch?: unknown };
-    if (typeof b.folder !== "string" || !b.folder) throw new HttpError(422, "Send the folder of the branch's checkout or worktree.");
-    return { changes: await changes.put(await ofIssue(i.slug), expand(b.folder), typeof b.branch === "string" ? b.branch : undefined) };
-  });
-  app.delete("/api/issues/:slug/changes/:id", async (req: FastifyRequest<{ Params: { slug: string; id: string } }>) =>
-    ({ changes: await changes.take(await ofIssue((await loadIssue(req.params.slug)).slug), req.params.id) }));
 
   // The threads on a session's diff lines, and its answer on one, which shows under the user's comment in Changes and in
   // the chat where the call was made (comments.ts).
   app.get("/api/sessions/:slug/comments", async (req: FastifyRequest<{ Params: { slug: string } }>) => comments.list(req.params.slug));
   app.post("/api/sessions/:slug/comments/:thread", async (req: FastifyRequest<{ Params: { slug: string; thread: string } }>) =>
     comments.answer(req.params.slug, req.params.thread, (req.body ?? {}) as Record<string, unknown>));
-
-  app.register(async (raw) => {
-    // The Markdown comes as it is, whatever type curl gave it (--data-binary sends a form's), or as JSON's text.
-    raw.removeContentTypeParser("application/x-www-form-urlencoded");
-    raw.addContentTypeParser("*", { parseAs: "string" }, (_req, body, done) => done(null, body));
-    raw.put("/api/issues/:slug/sections/:name", async (req: SectionReq) => {
-      const i = await loadIssue(req.params.slug), name = req.params.name;
-      const sent = typeof req.body === "string" ? req.body : str(((req.body ?? {}) as Record<string, unknown>).text);
-      if (!/^[\p{L}\p{N}][\p{L}\p{N} ’'-]*$/u.test(name)) throw new HttpError(422, `${name} is no section name: use words, such as Plan.`);
-      try {
-        store.setSection(i, name, store.sectionText(name, sent));
-      } catch (error) {
-        throw new HttpError(422, (error as Error).message);
-      }
-      await store.save(i);
-      return { ...asJson(i), section: name, written: Boolean(sent.trim()) };
-    });
-  });
-
-  app.get("/api/sessions/:slug/issue", async (req: Req) => {
-    const slug = chats.issueOfSession(req.params.slug);
-    if (!slug || !(await store.exists(slug))) throw new HttpError(404, "This chat has no issue.");
-    return asJson(await store.load(slug));
-  });
 
   // A session asks to move into another folder, so that Claude Code loads what it loads from there (bin/move, which prints
   // says). The note waits in the host while the turn ends, then starts the session in the folder, with no message of the
@@ -542,76 +247,6 @@ export function routes(app: FastifyInstance) {
     }
   });
 
-  // Start the issue's session: the one it already has, told go as the user would in its chat, or a new one, on the issue.
-  app.post("/api/issues/:slug/start", async (req: Req) => {
-    const slug = req.params.slug, i = await loadIssue(slug);
-    const had = chats.sessionOfIssue(slug);
-    if (!(i.state === "backlog" || (i.state === "waiting" && !had) || (i.state === "running" && had)))
-      throw new HttpError(409, `${slug} is ${i.state}; only a backlog issue, a waiting one with no session, or one in progress with a session, can start.`);
-    try {
-      if (had) await agents.go(i);
-      else await agents.start(i);
-    } catch (error) {
-      if (error instanceof agents.TrustError)
-        throw new HttpError(409, `Workspace not trusted. Tell the user to open /issue/${slug} and press Trust folder, then start again.`);
-      throw new HttpError(502, `The session did not start: ${(error as Error).message}`);
-    }
-    i.state = "running";
-    await store.save(i);
-    return asJson(i);
-  });
-
-  // Hand work on to the issue's chat: a chat that finds work in another issue tells that issue's chat, rather than
-  // working it itself ("each guy handles one thing and communicate and tell the others to handle the rest", the user,
-  // 29 Oct). The issue's chat takes the message at once, or after its turn; an issue with no chat gets one, in its
-  // folder, In progress. from is the chat handing it on, whose conversation the message points to.
-  app.post("/api/issues/:slug/chat", async (req: Req) => {
-    const slug = req.params.slug, i = await loadIssue(slug);
-    const body = (req.body ?? {}) as Record<string, unknown>, message = str(body.message).trim(), from = str(body.from);
-    if (!message) throw new HttpError(422, "message is required: what the issue's chat should know and do", [{ type: "missing", loc: ["body", "message"], msg: "Field required", input: req.body ?? null }]);
-    if (!["backlog", "running", "waiting"].includes(i.state))
-      throw new HttpError(409, `${slug} is ${i.state}; only an issue in the backlog, in progress or waiting takes work.`);
-    const model = str(body.model).trim();
-    if (model && !/^[\w.\[\]-]{1,80}$/.test(model)) throw new HttpError(422, "model is a model's name, such as sonnet or opus");
-    const sender = from ? chats.found(from) : null; // by its id, or its session's, $CLAUDE_CODE_SESSION_ID
-    if (from && !sender) throw new HttpError(404, `No such chat: ${from}`);
-    if (sender?.issue === slug) throw new HttpError(409, `${from} works ${slug} itself: carry on there.`);
-    if (!chats.ofIssue(slug) && (!i.folder || !isDir(agents.workdir(i))))
-      throw new HttpError(422, "Set the issue's folder first (PATCH folder; find it with /api/folders?q=<name>).");
-    let handed;
-    try {
-      handed = await chats.handOn(i, message, sender, model ? { model } : {});
-    } catch (error) {
-      throw new HttpError(502, `The message did not reach ${slug}'s chat: ${(error as Error).message}`);
-    }
-    if (handed.started && i.state === "backlog") {
-      i.state = "running";
-      await store.save(i);
-    }
-    return { chat: handed.chat.id, session: handed.chat.session, started: handed.started, url: `/issue/${slug}` };
-  });
-
-  app.get("/api/issues/:slug/chat", async (req: Req) => {
-    const i = await loadIssue(req.params.slug), id = store.idOf(i), { before } = req.query;
-    if (before !== undefined && !/^[1-9]\d*$/.test(before)) throw new HttpError(422, "before is the number of a turn, such as 41.");
-    const session = chats.sessionOfIssue(i.slug);
-    if (!session) throw new HttpError(404, `${id} has no chat.`);
-    const path = transcript.pathOf(session);
-    if (!path) throw new HttpError(404, `The transcript of ${id}’s chat is gone.`);
-    const all = await conversation.exchangesIn(path);
-    return { id, title: i.title, chat: session, ...conversation.latest(all, Number(before ?? Infinity)) };
-  });
-
-  app.get("/api/issues/:slug/comments", async (req: Req) => ({ threads: await issuecomments.list(req.params.slug) }));
-  app.post("/api/issues/:slug/comments/:thread", async (req: FastifyRequest<{ Params: { slug: string; thread: string } }>) =>
-    issuecomments.answer(req.params.slug, req.params.thread, (req.body ?? {}) as Record<string, unknown>));
-
-  const moved = (slug: string) => {
-    throw new HttpError(410, `A test copy is a session's since 12 Dec, from the folder it works in: curl -s -X POST http://127.0.0.1:${PORT}/api/sessions/$CLAUDE_CODE_SESSION_ID/test --json '{"folder": "<the folder you work in>"}', and DELETE the same address to give it back (${slug}).`);
-  };
-  app.post("/api/issues/:slug/test", async (req: Req) => moved(req.params.slug));
-  app.delete("/api/issues/:slug/test", async (req: Req) => moved(req.params.slug));
-
   app.post("/api/sessions/:slug/test", async (req: Req) => {
     const id = req.params.slug, typed = str(((req.body ?? {}) as Record<string, unknown>).folder).trim();
     const chat = chats.agentChatOf(id);
@@ -627,20 +262,6 @@ export function routes(app: FastifyInstance) {
   });
 
   app.delete("/api/sessions/:slug/test", async (req: Req) => ({ message: await testcopies.release(req.params.slug) }));
-
-  // A package added, changed or removed in the issue's worktree: composer runs in its stack's container and writes only
-  // composer.json and composer.lock there (packages.ts).
-  app.post("/api/issues/:slug/packages", async (req: Req) => {
-    const body = (req.body ?? {}) as Record<string, unknown>;
-    if (typeof body.worktree !== "string" || !body.worktree) throw new HttpError(400, 'Name the worktree: {"worktree": "<its folder>", "command": "require", "packages": ["vendor/name:^1.0"]}.');
-    await loadIssue(req.params.slug);
-    try {
-      return { output: await packages.change(body.worktree, body.command, body.packages) };
-    } catch (error) {
-      if (error instanceof packages.Refused) throw new HttpError(409, error.message);
-      throw error;
-    }
-  });
 
   app.post("/api/held/wake", async () => ({ woken: await held.wake() }));
 }

@@ -1,9 +1,8 @@
 import { ported } from "../app/nav";
-import { openLink } from "../editor/links";
-import { fold, KEY } from "../lib/rein";
+import { go } from "../app/nav";
+import { fold } from "../lib/rein";
 import { linksIn, linksOf } from "../lib/markdown";
-import { issues } from "../store/issues";
-import { GLYPH, githubMark, jiraMark, slackMark, StateIcon } from "../ui/icons";
+import { GLYPH, githubMark, jiraMark, slackMark } from "../ui/icons";
 import { openMenu, type MenuItem } from "../ui/menu";
 import { listed } from "./ChatNav";
 import type { LiveSession } from "./live";
@@ -14,11 +13,6 @@ const SHOWN = 50, DIGITS = 9;
 
 const address = (href: string) => href.replace(/^https?:\/\/(?:www\.)?/, "").replace(/[/:;,.]+$/, "");
 const opens = (href: string) => /^https?:/.test(href) || ported(href) || /^\/(?:issue|api\/live)\//.test(href);
-const issueOf = (href: string) => {
-  const id = /^\/issue\/([\w-]+)$/.exec(href)?.[1];
-  return id ? issues.bySlug.get(issues.slugOfId(id) ?? id) : undefined;
-};
-const same = (href: string) => issueOf(href)?.slug ?? address(href);
 const bare = (l: Found) => address(l.text) === address(l.href);
 
 function linksFrom(s: LiveSession): Found[] {
@@ -33,8 +27,8 @@ function linksFrom(s: LiveSession): Found[] {
   const links = new Map<string, Found>();
   for (const l of said.reverse()) {
     if (!opens(l.href)) continue;
-    const had = links.get(same(l.href));
-    if (!had) links.set(same(l.href), { ...l });
+    const had = links.get(address(l.href));
+    if (!had) links.set(address(l.href), { ...l });
     else if (bare(had)) had.text = l.text;
   }
   return [...links.values()];
@@ -47,7 +41,18 @@ function onScreen(view: HTMLElement): string[] {
   return [...view.querySelectorAll<HTMLAnchorElement>("a[href]")].filter((a) => {
     const r = a.getBoundingClientRect();
     return r.height > 0 && r.bottom > top && r.top < bottom;
-  }).map((a) => same(a.getAttribute("href")!)).reverse();
+  }).map((a) => address(a.getAttribute("href")!)).reverse();
+}
+
+function openLink(href: string, newTab = false) {
+  if (href.startsWith("#")) {
+    document.getElementById(decodeURIComponent(href.slice(1)))?.scrollIntoView();
+    return;
+  }
+  const url = new URL(href, location.href);
+  if (!/^https?:$/.test(url.protocol)) location.href = url.href; // mailto: and the like go to their own app
+  else if (newTab || url.origin !== location.origin) window.open(url.href, "_blank", "noopener");
+  else go(url.pathname + url.search + url.hash);
 }
 
 function siteMark(href: string) {
@@ -59,8 +64,6 @@ function siteMark(href: string) {
 }
 
 function rowOf(l: Found): MenuItem {
-  const issue = issueOf(l.href);
-  if (issue) return { icon: <StateIcon state={issue.state} size={16} />, label: issue.title, sub: `${KEY}-${issue.num}`, run: () => openLink(l.href) };
   return {
     icon: siteMark(l.href), label: bare(l) ? address(l.href) : l.text, sub: bare(l) ? undefined : address(l.href),
     run: () => openLink(l.href, l.href.startsWith("/api/")),
@@ -71,7 +74,7 @@ export function openLinks(view: HTMLElement | null): boolean {
   const s = view && listed.get(view)?.session;
   if (!s) return false;
   const all = linksFrom(s), seen = onScreen(view);
-  const near = [...new Set(seen)].flatMap((key) => all.find((l) => same(l.href) === key) ?? []);
+  const near = [...new Set(seen)].flatMap((key) => all.find((l) => address(l.href) === key) ?? []);
   const far = all.filter((l) => !near.includes(l));
   const rows = [
     ...near.map((l) => ({ ...rowOf(l), group: 0, heading: "On screen" })),

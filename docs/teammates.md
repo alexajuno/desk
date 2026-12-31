@@ -6,7 +6,7 @@ This file is the contract between the server (`apps/server`) and the app (`apps/
 
 ## The chat
 
-`Chat` (chats.ts) gets two optional fields, columns of `chats` in db.ts's `ADDED`: `lead`, the lead chat's rein id, and `teammate`, its name. A teammate chat has `issue` set to the lead's issue, `kind: "panel"`, `title` the name, and the folder and cwd the lead gave it (the lead's own by default). A teammate never counts as the issue's chat: `chatsByIssue` and every list that shows one chat for an issue or an Inbox row skip a chat with `lead`. A chat with a `lead` starts no teammates (Claude Code has no nested teams). Stopping a teammate ends its session's process and marks the chat deleted, as `remove` does, and a deleted teammate is not listed.
+`Chat` (chats.ts) gets two optional fields, columns of `chats` in db.ts's `ADDED`: `lead`, the lead chat's rein id, and `teammate`, its name. A teammate chat has `kind: "panel"`, `title` the name, and the folder and cwd the lead gave it (the lead's own by default). Every list of chats, and the Inbox, skip a chat with `lead`. A chat with a `lead` starts no teammates (Claude Code has no nested teams). Stopping a teammate ends its session's process and marks the chat deleted, as `remove` does, and a deleted teammate is not listed.
 
 ## Server routes
 

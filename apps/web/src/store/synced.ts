@@ -1,29 +1,9 @@
 import { makeAutoObservable, observable } from "mobx";
-import { ID, KEY, type Priority, type State } from "../lib/rein";
+import type { State } from "../lib/rein";
 
-// The rows rein syncs (the server's sync.ts and db.ts): every issue, chat and Inbox row, each as its table
-// holds it, less what the app is not sent. The app works out what it shows from these, as a list and its count from the same rows, so the
+// The rows rein syncs (the server's sync.ts and db.ts): every chat and Inbox row, each as its table holds it, less what
+// the app is not sent. The app works out what it shows from these, as a list and its count from the same rows, so the
 // two cannot disagree.
-
-// An issue: every field of its issue.md but the description.
-export interface Issue {
-  slug: string;
-  num: number | null;
-  title: string;
-  priority: Priority;
-  state: State;
-  parent: string | null;
-  labels: Record<string, string> | null; // the server's labels.ts
-  links: string[] | null;
-  folder: string | null;
-  link: string | null;
-  landing: string | null;
-  landed: string | null; // in done, where its session said the work landed
-  waiting_on: string | null;
-  waiting_since: string | null;
-  created: string;
-  updated: string | null;
-}
 
 // A chat (the server's chats.ts): a session rein keeps, rein's own, an agent's or a bare one, with its status, labels and links.
 export interface Chat {
@@ -92,54 +72,23 @@ export interface DiffComment {
   review: string | null;
 }
 
-export interface IssueThread {
-  id: string;
-  issue: number;
-  created: number;
-  asked: number | null;
-  resolved: number | null;
-  resolved_by: "you" | "claude" | null;
-}
-export interface IssueComment {
-  id: string;
-  thread: string;
-  author: "you" | "claude";
-  body: string;
-  at: number;
-  edited: number | null;
-}
-export interface IssueEvent {
-  id: number;
-  issue: number;
-  at: number;
-  who: "you" | "claude" | "rein" | null;
-  kind: "created" | "state" | "priority" | "title" | "due" | "parent" | "label" | "file";
-  was: string | null;
-  now: string | null;
-}
-
 // One change from rein's log: the row as it is now, or null once deleted. kind is its table.
 interface Change { seq: number; kind: string; key: string; row: Record<string, unknown> | null }
 
 export type SyncMessage =
-  | { type: "snapshot"; app?: string; version?: string; log: string; seq: number; rows: { issues: Issue[]; chats?: Chat[]; inbox?: InboxRow[]; diff_threads?: DiffThread[]; diff_comments?: DiffComment[]; issue_threads?: IssueThread[]; issue_comments?: IssueComment[] } }
-  | { type: "changes"; app?: string; version?: string; after: number; changes: Change[] }
-  | { type: "files"; slugs: string[] };
+  | { type: "snapshot"; app?: string; version?: string; log: string; seq: number; rows: { chats: Chat[]; inbox: InboxRow[]; diff_threads?: DiffThread[]; diff_comments?: DiffComment[] } }
+  | { type: "changes"; app?: string; version?: string; after: number; changes: Change[] };
 
 const ROWS = { deep: false };
 
 export type Rows = Extract<SyncMessage, { type: "snapshot" }>["rows"];
 
-// Every issue, chat, Inbox row and tab, in memory. The screen draws from here, and MobX redraws only what read a field that changed.
-export class IssueStore {
-  bySlug = observable.map<string, Issue>([], ROWS);
+// Every chat and Inbox row, in memory. The screen draws from here, and MobX redraws only what read a field that changed.
+export class Synced {
   chats = observable.map<string, Chat>([], ROWS); // by id
   inbox = observable.map<string, InboxRow>([], ROWS); // by id
   diffThreads = observable.map<string, DiffThread>([], ROWS); // by id
   diffComments = observable.map<string, DiffComment>([], ROWS); // by id
-  issueThreads = observable.map<string, IssueThread>([], ROWS);
-  issueComments = observable.map<string, IssueComment>([], ROWS);
-  files = observable.map<string, number>(); // slug: how many times its other files changed (a plan, a result)
   connected = false;
   log = ""; // the name of rein's log these rows follow
   seq = -1; // the last change of it applied
@@ -149,13 +98,10 @@ export class IssueStore {
   }
 
   private hold(rows: Rows) {
-    this.bySlug.replace(rows.issues.map((i) => [i.slug, i]));
     this.chats.replace((rows.chats ?? []).map((c) => [c.id, c])); // none from a rein before the table
     this.inbox.replace((rows.inbox ?? []).map((r) => [r.id, r]));
     this.diffThreads.replace((rows.diff_threads ?? []).map((t) => [t.id, t]));
     this.diffComments.replace((rows.diff_comments ?? []).map((c) => [c.id, c]));
-    this.issueThreads.replace((rows.issue_threads ?? []).map((x) => [x.id, x]));
-    this.issueComments.replace((rows.issue_comments ?? []).map((x) => [x.id, x]));
   }
 
   draw(rows: Rows, log: string, seq: number) {
@@ -166,17 +112,13 @@ export class IssueStore {
   }
 
   get rows(): Rows {
-    return { issues: [...this.bySlug.values()], chats: [...this.chats.values()], inbox: [...this.inbox.values()], diff_threads: [...this.diffThreads.values()],
-      diff_comments: [...this.diffComments.values()], issue_threads: [...this.issueThreads.values()], issue_comments: [...this.issueComments.values()] };
+    return { chats: [...this.chats.values()], inbox: [...this.inbox.values()], diff_threads: [...this.diffThreads.values()],
+      diff_comments: [...this.diffComments.values()] };
   }
 
   // Apply what rein sent; false when it does not follow on from the last change applied, so one was missed and the
   // socket must ask again.
   apply(message: SyncMessage): boolean {
-    if (message.type === "files") {
-      for (const slug of message.slugs) this.files.set(slug, (this.files.get(slug) ?? 0) + 1);
-      return true;
-    }
     if (message.type === "snapshot") {
       this.hold(message.rows);
       this.log = message.log;
@@ -184,8 +126,8 @@ export class IssueStore {
       return true;
     }
     if (message.after !== this.seq) return false;
-    const tables: Record<string, Map<string, unknown>> = { issues: this.bySlug, chats: this.chats, inbox: this.inbox,
-      diff_threads: this.diffThreads, diff_comments: this.diffComments, issue_threads: this.issueThreads, issue_comments: this.issueComments };
+    const tables: Record<string, Map<string, unknown>> = { chats: this.chats, inbox: this.inbox, diff_threads: this.diffThreads,
+      diff_comments: this.diffComments };
     for (const c of message.changes) {
       const table = tables[c.kind]; // a table this app does not hold yet is a newer rein's
       if (table && c.row) table.set(c.key, c.row);
@@ -203,39 +145,6 @@ export class IssueStore {
     return new Map([...this.chats.values()].map((c) => [c.session, c]));
   }
 
-  // Each issue's chat, by slug: the newest agent chat on it, as the server's chats.ts picks it. An issue holds no session
-  // of its own since 29 Oct: its chat holds it, and says which issue it works.
-  get chatOfIssue(): Map<string, Chat> {
-    const made = new Map<string, Chat>();
-    for (const c of this.chats.values()) {
-      if (!c.issue || c.lead || !(c.kind === "panel" || c.kind === "window")) continue;
-      const had = made.get(c.issue);
-      if (!had || had.created < c.created) made.set(c.issue, c);
-    }
-    return made;
-  }
-
-  idOf(slug: string): string | null {
-    const num = this.bySlug.get(slug)?.num;
-    return num ? `${KEY}-${num}` : null;
-  }
-
-  slugOfNum(num: number): string | null {
-    for (const i of this.bySlug.values()) if (i.num === num) return i.slug;
-    return null;
-  }
-
-  slugOfId(id: string): string | null {
-    const num = Number(ID.exec(id)?.[1]);
-    for (const i of this.bySlug.values()) if (i.num === num) return i.slug;
-    return null;
-  }
-
-  // The session of the issue's chat, or null when it has none.
-  sessionOf(slug: string): string | null {
-    return this.chatOfIssue.get(slug)?.session ?? null;
-  }
-
   // The Inbox's unread rows, which the sidebar counts and the Inbox marks with a dot.
   get unread(): InboxRow[] {
     return [...this.inbox.values()].filter((r) => r.read === null);
@@ -243,4 +152,4 @@ export class IssueStore {
 
 }
 
-export const issues = new IssueStore();
+export const synced = new Synced();

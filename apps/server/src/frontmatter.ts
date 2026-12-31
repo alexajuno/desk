@@ -1,4 +1,4 @@
-// issue.md, team.md and project.md: YAML front matter, then the body (ported from rein/issues.py, _parse and save). The front matter is
+// A Markdown file's YAML front matter and its body, as an agent's file has them (roster.ts). The front matter is
 // read as YAML 1.1, as PyYAML read it, and written as PyYAML's safe_dump(sort_keys=False, allow_unicode=True) wrote
 // it, so files written by either read the same and the data folder's git history shows no churn.
 import { parse } from "yaml";

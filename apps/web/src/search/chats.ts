@@ -6,7 +6,7 @@ import { escape } from "./fuzzy";
 // what was typed in the chat, the server finds after (SearchBox.tsx).
 import { computed, makeObservable, observableRef, runInAction } from "mobx";
 import { ago } from "../lib/when";
-import { issues } from "../store/issues";
+import { synced } from "../store/synced";
 
 interface Row {
   id: string;
@@ -57,7 +57,7 @@ const refName = (thread: string) => {
 };
 
 // Each chat's links by name, by its session.
-const refs = computed(() => new Map([...issues.chats.values()].flatMap((c) => (c.threads?.length ? [[c.session, c.threads.map(refName)] as const] : []))));
+const refs = computed(() => new Map([...synced.chats.values()].flatMap((c) => (c.threads?.length ? [[c.session, c.threads.map(refName)] as const] : []))));
 
 const holds = (p: RegExp, text: string) => { p.lastIndex = 0; return p.test(text); };
 

@@ -1,8 +1,8 @@
 import { action, computed, makeObservable, observable, observableRef, reaction, runInAction } from "mobx";
 import { useEffect } from "react";
 import { reason } from "../api/http";
-import type { PlanStep } from "../issues/Progress";
-import { issues } from "../store/issues";
+import type { PlanStep } from "./Progress";
+import { synced } from "../store/synced";
 import { toast } from "luic";
 import type { LiveSession } from "./live";
 
@@ -138,7 +138,7 @@ export class Teammates {
     void this.refresh();
     if (this.users === 1) {
       this.watch = reaction(
-        () => [...issues.chats.values()].filter((c) => c.lead && c.lead === issues.chatOfSession.get(this.lead)?.id).map((c) => `${c.id}:${c.updated}:${c.deleted}`).join(),
+        () => [...synced.chats.values()].filter((c) => c.lead && c.lead === synced.chatOfSession.get(this.lead)?.id).map((c) => `${c.id}:${c.updated}:${c.deleted}`).join(),
         () => void this.refresh(),
       );
       this.poll = window.setInterval(() => { if (this.working) void this.refresh(); }, POLL);

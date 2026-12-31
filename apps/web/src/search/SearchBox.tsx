@@ -11,15 +11,15 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { createPortal } from "react-dom";
 import { CommandInput, FieldChip, IconButton } from "luic";
 import { canFinish, finish, toggleDone } from "../agents/acts";
-import { agentRows, rowOfSession, statusOf, type AgentRow } from "../agents/listing";
+import { agentRows, rowOfSession, type AgentRow } from "../agents/listing";
 import { reinPath } from "../app/nav";
 import { keyOf, touch } from "../lib/keys";
 import { ago } from "../lib/when";
 import { newSession, openSession } from "../sessions/Dock";
-import { issues } from "../store/issues";
+import { synced } from "../store/synced";
 import { coverPage, uncover } from "../ui/back";
 import { GLYPH, LEFT, StateIcon } from "../ui/icons";
-import { closeMenu, MenuBox, MenuEmpty, MenuFoot, MenuFootButton, MenuHeading, MenuCap, MenuList, raiseMenus, MenuRow, overCreator } from "../ui/menu";
+import { closeMenu, MenuBox, MenuEmpty, MenuFoot, MenuFootButton, MenuHeading, MenuCap, MenuList, raiseMenus, MenuRow, } from "../ui/menu";
 import { media } from "luic/media.stylex";
 import { sx } from "../ui/sx";
 import { color, radius, shadow, space, type } from "luic/tokens.stylex";
@@ -66,10 +66,9 @@ function commandSections(needle: string, subject: Subject | null): Section[] {
     const found = matching(actions, needle, true).map((m) => actionRow(m.action));
     return [{ key: "commands", hits: found }];
   }
-  const own = subject?.kind === "issue" ? "Issue" : "Chat";
   const grouped = new Map<string, Hit[]>();
   for (const a of actions) {
-    const group = a.group ?? own;
+    const group = a.group ?? "Chat";
     grouped.set(group, [...(grouped.get(group) ?? []), actionRow(a, a.short)]);
   }
   return [...grouped].map(([heading, hits]) => ({ key: heading, heading, hits }));
@@ -83,7 +82,7 @@ function remembered(needle: string, commands: boolean, subject: Subject | null, 
       const a = [...subjectActions(subject), ...appActions()].find((x) => `action:${x.id}` === key);
       if (a) return actionRow(a);
     } else {
-      const session = key.startsWith("chat/") ? key.slice(5) : issues.sessionOf(key) ?? key; // an issue's slug, from when issues were listed
+      const session = key.startsWith("chat/") ? key.slice(5) : [...synced.chats.values()].find((c) => c.issue === key)?.session ?? key; // an issue's slug, from when issues were listed
       const row = catalog.rows.find((c) => c.id === session);
       if (row) return findChats([row], needle, 1).hits[0] ?? findChats([row], "", 1).hits[0];
     }
@@ -147,7 +146,7 @@ const rowOfHit = (h: Hit | undefined): AgentRow | undefined => h && !h.act ? h.r
 const plain = (html: string) => new DOMParser().parseFromString(html, "text/html").body.textContent ?? "";
 
 function subjectOf(h: Hit | undefined): Subject | null {
-  return h?.session ? { kind: "chat", session: h.session, title: rowOfHit(h)?.title ?? plain(h.title) } : null;
+  return h?.session ? { session: h.session, title: rowOfHit(h)?.title ?? plain(h.title) } : null;
 }
 
 function icon(h: Hit): ReactNode {
@@ -301,14 +300,14 @@ const SearchView = observer(function SearchView() {
   const back = () => uncover(1, () => state.current.restore());
   // S: a chat still open is done, and a done one opens again where it is.
   function mark() {
-    const r = target ? (target.kind === "chat" ? rowOfSession(target.session) : undefined) : rowOfHit(focused);
+    const r = target ? rowOfSession(target.session) : rowOfHit(focused);
     if (canFinish(r)) return end();
     if (toggleDone(r) && target) back();
   }
 
   function end() {
     if (target) {
-      const r = target.kind === "chat" ? rowOfSession(target.session) : undefined;
+      const r = rowOfSession(target.session);
       back();
       return void (r && finish(r));
     }
@@ -423,7 +422,7 @@ const SearchView = observer(function SearchView() {
   if (!hits.length) list.push(<MenuEmpty key="empty">{asks && !answered ? "Searching…" : words ? "No results" : "Nothing here"}</MenuEmpty>);
 
   return (
-    <MenuBox ref={el} command className="search" xstyle={[st.box, overCreator()]} role="dialog" aria-label="Search" tabIndex={-1}
+    <MenuBox ref={el} command className="search" xstyle={st.box} role="dialog" aria-label="Search" tabIndex={-1}
       onMouseDown={(e) => { if (e.target !== input.current) e.preventDefault(); }}>
       {(target || (commands && subject)) && <About of={target ?? subject!} />}
       <div {...stylex.props(st.head)}>
@@ -466,7 +465,7 @@ const SearchView = observer(function SearchView() {
 const isHere = (h: Hit) => reinPath() === `/sessions/${h.session}`;
 
 const About = observer(function About({ of }: { of: Subject }) {
-  const status = of.kind === "issue" ? statusOf(of.slug) ?? "backlog" : rowOfSession(of.session)?.status;
+  const status = rowOfSession(of.session)?.status;
   return (
     <div {...stylex.props(st.subject)}>
       {status ? <StateIcon state={status} size={12} /> : GLYPH.chat}

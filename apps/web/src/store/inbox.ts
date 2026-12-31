@@ -1,11 +1,11 @@
-// The Inbox's desktop notifications, from its rows (store/issues.ts). An unread row no rein tab had becomes one, unless a
+// The Inbox's desktop notifications, from its rows (store/synced.ts). An unread row no rein tab had becomes one, unless a
 // rein tab has the focus, where the count shows it. The tabs share the rows they last had in localStorage.inboxNotified
 // as "<id>:<at>" keys, so one event notifies once; the rows a tab finds when it opens are not news.
 //
 // No row pops up now (popsUp): they wait unread, counted in the sidebar.
 import { reaction } from "mobx";
 import { post } from "../api/http";
-import { issues, type InboxRow } from "./issues";
+import { synced, type InboxRow } from "./synced";
 
 // Whether a rein tab has the focus: "1" from its focus until its blur, or until it closes.
 addEventListener("focus", () => { localStorage.reinFocus = 1; });
@@ -53,6 +53,6 @@ function notify(row: InboxRow) {
 // Once the rows first come, each change to the unread ones.
 export function startInbox() {
   delete localStorage.inboxSeen; // the rows each browser kept as read until the inbox table: rein keeps that now
-  reaction(() => (issues.seq < 0 ? null : issues.unread), (rows) => { if (rows) notifyNew(rows); },
+  reaction(() => (synced.seq < 0 ? null : synced.unread), (rows) => { if (rows) notifyNew(rows); },
     { equals: (a, b) => (a ?? []).map(keyOf).join(" ") === (b ?? []).map(keyOf).join(" ") });
 }

@@ -1,7 +1,4 @@
-import { agentRows, rowOfSession } from "../agents/listing";
-import { fold, KEY, type State } from "../lib/rein";
 import { picks } from "../search/picks";
-import { issues, type Issue } from "../store/issues";
 import { mentionOf, pathRef, placeOf, type RefKind } from "./refs";
 
 export interface MentionPick {
@@ -12,7 +9,6 @@ export interface MentionPick {
   key: string; // what the search log knows it by
   into?: string; // what Tab writes, to go on inside a folder
   group?: string;
-  issue?: { id: string; state: State };
 }
 
 interface Ranked { pick: MentionPick; rank: number }
@@ -21,11 +17,10 @@ interface Found { path: string; project: boolean }
 
 const PATH = /^(~|\.\.?)?\//;
 const HOME = /^\/home\/[^/]+(?=\/|$)/;
-const SHOWN = { paths: 7, issues: 5, agents: 6 };
+const SHOWN = { paths: 7, agents: 6 };
 const BESIDE_OTHERS = 3;
 const NO_MATCH = 6;
 const SLOW_MS = 120;
-const DAY = 86400;
 
 type Agent = { name: string; description: string };
 let agentList: Promise<Agent[]> | null = null;
@@ -47,33 +42,6 @@ async function agentPicks(word: string, opening: boolean): Promise<Ranked[]> {
     rank: rankOf(a.name.toLowerCase(), word),
     pick: { label: a.name, hint: a.description, insert: opening ? `@${a.name}` : mentionOf(a.name), key: `agent:${a.name}`, ref: "agent" as const, group: "Agents" },
   })).filter((a) => a.rank < NO_MATCH), word).slice(0, SHOWN.agents);
-}
-
-const newness = (at: number) => 1 / (1 + Math.max(0, Date.now() / 1000 - at) / (3 * DAY));
-
-function issuePicks(typed: string): Ranked[] {
-  const phrase = fold(typed).trim(), words = phrase.split(/\s+/).filter(Boolean);
-  if (!words.length || typed.includes("/")) return [];
-  const num = new RegExp(`^(?:(?:${KEY.toLowerCase()}|desk)-?)?(\\d+)$`).exec(phrase)?.[1];
-  const found: Ranked[] = [];
-  for (const i of issues.bySlug.values()) {
-    if (!i.num) continue;
-    const id = `${KEY}-${i.num}`, title = fold(i.title), n = String(i.num);
-    const rank = n === num ? 0 : num && n.startsWith(num) ? 1 : title.startsWith(phrase) ? 2 : title.includes(phrase) ? 3 : 4;
-    if (rank === 4 && !words.every((w) => `${fold(id)} ${title}`.includes(w))) continue;
-    found.push({ rank: rank && rank + (i.state === "dropped" ? 1 : -newness(rowOfSession(issues.sessionOf(i.slug))?.at ?? 0)), pick: issuePick(i) });
-  }
-  return inOrder(found, phrase).slice(0, SHOWN.issues);
-}
-
-export async function issuesNamed(words: string): Promise<MentionPick[]> {
-  const first = words.split(/\s/)[0];
-  return (await agents()).some((a) => a.name === first) ? [] : issuePicks(words).map((f) => f.pick);
-}
-
-function issuePick(i: Issue): MentionPick {
-  const id = `${KEY}-${i.num}`;
-  return { label: i.title, insert: id, key: i.slug, ref: "issue", group: "Issues", issue: { id, state: i.state } };
 }
 
 function pathPick(path: string, group?: string): MentionPick {
@@ -107,13 +75,6 @@ async function insidePicks(word: string, { session, cwd = "~" }: Where): Promise
   return word.endsWith("/") && word.length > 2 ? [{ ...pathPick(/^[~/]/.test(word) ? word : full(word, cwd)), into: undefined }, ...inside] : inside;
 }
 
-function lately(session: string): MentionPick[] {
-  const rows = agentRows().filter((r) => r.session !== session).sort((a, b) => b.at - a.at);
-  const newest = rows.flatMap((r) => issues.bySlug.get(issues.chats.get(r.key)?.issue ?? "") ?? []);
-  const folders = [...new Set(newest.flatMap((i) => (i.folder && i.folder !== "~" && !i.folder.includes("/worktrees/") ? [`${i.folder}/`] : [])))].slice(0, 4);
-  return [...folders.map((f) => pathPick(f, "Folders and files")), ...newest.filter((i) => i.num && i.state !== "dropped").slice(0, 4).map(issuePick)];
-}
-
 function together(kinds: Ranked[][]): MentionPick[] {
   const found = kinds.filter((g) => g.length);
   const groups = found.length > 1 ? found.map((g) => g.filter((r) => r.rank < NO_MATCH)).filter((g) => g.length) : found;
@@ -125,11 +86,11 @@ export async function mentions(word: string, where: Where, early: (list: Mention
   const typed = word.toLowerCase();
   if (!typed) {
     void ask(`/api/live/${where.session}/refs?q=`);
-    return [...lately(where.session), ...(await agentPicks("", where.opening)).map((a) => a.pick)];
+    return (await agentPicks("", where.opening)).map((a) => a.pick);
   }
-  const asked = pathPicks(word, where), named = await agentPicks(typed, where.opening), known = issuePicks(word);
-  const slow = setTimeout(() => early(together([named, known])), SLOW_MS);
+  const asked = pathPicks(word, where), named = await agentPicks(typed, where.opening);
+  const slow = setTimeout(() => early(together([named])), SLOW_MS);
   const paths = await asked;
   clearTimeout(slow);
-  return together([...(where.opening ? [named, paths] : [paths, named]), known]);
+  return together(where.opening ? [named, paths] : [paths, named]);
 }

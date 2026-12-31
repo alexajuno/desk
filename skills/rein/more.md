@@ -1,8 +1,6 @@
 # rein: the rest of its API
 
-## Closing and agents
-
-Closing an issue (done or dropped) closes others with it, as Linear's automations do: its open sub-issues close the same way, and its parent closes once its last sub-issue is closed. The reply lists them as `closed`. Approve closes none: an approved issue with a sub-issue still open moves to Waiting on its sub-issues instead of Done, and its last sub-issue to close closes it. So an issue whose work was to split itself into sub-issues ends on its last step's report, as any other, and Approve is safe on it.
+## Agents
 
 rein keeps no model or effort of its own for a new chat to start on. Switching the model in a chat writes it into the user's `~/.claude/settings.json` as `model`, as Claude Code's `/model` does, and the effort is saved there for the model by Claude Code itself; a new chat starts on what that file holds. An agent's chat starts on the model and effort its file names, if it names any.
 

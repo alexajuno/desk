@@ -1,6 +1,6 @@
 import { reinPath, go } from "../app/nav";
 import type { AgentRow } from "../agents/listing";
-import { issues } from "../store/issues";
+import { synced } from "../store/synced";
 import { openMenu, type MenuOptions } from "../ui/menu";
 import { deleteChat, pinChat, renameChat } from "./live";
 
@@ -11,7 +11,7 @@ export function chatActions(session: string, row: AgentRow | undefined, pinned: 
   return {
     pin: () => void pinChat(session, !pinned),
     rename: (at: At) => openMenu({
-      ...at, filter: "input", className: "folders", query: row?.title ?? issues.chatOfSession.get(session)?.named ?? "",
+      ...at, filter: "input", className: "folders", query: row?.title ?? synced.chatOfSession.get(session)?.named ?? "",
       placeholder: "Rename chat…", items: () => [], empty: "Enter saves it; empty gives back its own title",
       onEnter: (typed) => void renameChat(session, typed.replace(/\s+/g, " ").trim()),
     }),

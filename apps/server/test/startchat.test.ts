@@ -7,7 +7,7 @@ import { fakeHost } from "./fakehost.ts";
 
 const r = new TestRepo(), home = r.root;
 Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test", XDG_RUNTIME_DIR: home, PORT: "8992", PATH: join(home, "bin") });
-const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), store = await import("../src/issues.ts");
+const db = await import("../src/db.ts"), chats = await import("../src/chats.ts");
 let host: Awaited<ReturnType<typeof fakeHost>>, app: Awaited<ReturnType<typeof import("../src/app.ts").create>>;
 const work = join(home, "work");
 
@@ -38,7 +38,7 @@ test("a chat starts on the message, in the folder, on the model, and files no is
   const { session } = res.json(), chat = chats.chatOfSession(session)!;
   assert.deepEqual([started().id, started().message, started().cwd, started().model], [session, '<rein-push from="a timer">\nLook at the build.\nIt failed.\n</rein-push>', work, "haiku"]);
   assert.deepEqual([chat.named, chat.title, chat.from, chat.state, chat.issue], ["Build check", "Build check", "a timer", "running", undefined]);
-  assert.equal((await store.loadAll()).size, 0);
+  assert.deepEqual((await db.sql().query("select 1 from issues")).rows, []);
 });
 
 test("with no title or folder, it runs at home and takes the message's first line", async () => {

@@ -35,12 +35,11 @@ for (let n = 0; n < 20; n++) repo(`group/r${n}`, ["README.md"]);
 for (const path of [".cache/Hidden.tsx", "node_modules/Hidden.tsx", "Documents/inside", "notes/trips/2026/plan.md", "notes/a/b/c/toodeep.md", "work/tool"])
   r.write(path.includes(".") ? path : `${path}/.keep`, "x\n", home);
 
-const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), inbox = await import("../src/inbox.ts"), store = await import("../src/issues.ts");
+const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), inbox = await import("../src/inbox.ts");
 await db.open();
 await chats.readIn();
 await inbox.load();
-const issue = store.blank(await store.newSlug("Tool"), "Tool");
-await store.save(Object.assign(issue, { folder: "~/work/tool" }));
+await chats.startIn(await chats.newChat(), join(home, "work/tool"));
 const app = await (await import("../src/app.ts")).create();
 await app.ready();
 after(async () => {

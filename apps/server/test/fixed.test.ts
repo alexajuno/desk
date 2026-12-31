@@ -24,7 +24,7 @@ old.exec(`create table settings (name text primary key, value json not null);
   insert into root_runs values ('1', 's', 1, 'root', 'true', '~', 0)`);
 old.close();
 
-const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), store = await import("../src/issues.ts");
+const db = await import("../src/db.ts"), chats = await import("../src/chats.ts");
 const settings = await import("../src/settings.ts"), harness = await import("../src/harness.ts"), idle = await import("../src/idle.ts");
 const models = await import("../src/models.ts"), { OVER } = await import("../src/agents.ts");
 let host: Awaited<ReturnType<typeof fakeHost>>;
@@ -59,27 +59,6 @@ test("an older database opens with its rows left as they were, and no settings f
   const rows = async (table: string) => (await db.sql().query(`select * from ${table} order by 1`)).rows.length;
   assert.deepEqual([await rows("settings"), await rows("extensions_off"), await rows("root_runs")], [1, 2, 1]);
   assert.equal(existsSync(settings.FILE), false);
-});
-
-test("closing a parent closes its open sub-issues, and the last sub-issue closed closes its parent", async () => {
-  const issue = async (title: string, parent: string | null = null) => {
-    const i = store.blank(await store.newSlug(title), title);
-    i.parent = parent;
-    await store.save(i);
-    return i.slug;
-  };
-  const close = async (slug: string, state: string) => store.save(Object.assign(await store.load(slug), { state }));
-  const states = async (...slugs: string[]) => Promise.all(slugs.map(async (s) => (await store.load(s)).state));
-
-  const top = await issue("Top"), kid = await issue("Kid", top), grandkid = await issue("Grandkid", kid);
-  await close(top, "dropped");
-  assert.deepEqual(await states(kid, grandkid), ["dropped", "dropped"]);
-
-  const parent = await issue("Parent"), one = await issue("One", parent), two = await issue("Two", parent);
-  await close(one, "done");
-  assert.deepEqual(await states(parent), ["backlog"]);
-  await close(two, "dropped");
-  assert.deepEqual(await states(parent), ["done"]);
 });
 
 test("a chat moves folder with no settings file", async () => {

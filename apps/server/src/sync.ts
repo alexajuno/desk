@@ -1,41 +1,21 @@
-// Sync for the app (ported from rein/sync.py): a WebSocket that gives the app every row it holds, issues,
-// chats and the Inbox's, then each changed row the moment it is written, numbered in this run of rein (db.ts), whoever
-// made it: a page, an agent's curl, or rein itself. The app's own changes go through the JSON API and come back this
-// way, like everyone else's. An app that lost rein, as when rein restarts, connects again with the last change it
-// applied.
+// Sync for the app (ported from rein/sync.py): a WebSocket that gives the app every row it holds, chats and the
+// Inbox's, then each changed row the moment it is written, numbered in this run of rein (db.ts), whoever made it: a
+// page, a script's curl, or rein itself. The app's own changes go through the JSON API and come back this way, like
+// everyone else's. An app that lost rein, as when rein restarts, connects again with the last change it applied.
 //
 //     /api/sync?log=<log>&since=<seq>     the run and the last change the app applied; a new tab sends both empty
 //
-//     {"type": "snapshot", "log": "<log>", "seq": 812, "rows": {"issues": [<issue>, ...], "chats": [<chat>, ...], "inbox": [<row>, ...]}}
-//     {"type": "changes", "after": 811, "changes": [{"seq": 812, "kind": "issues", "key": "<slug>", "row": <issue>}, ...]}
+//     {"type": "snapshot", "log": "<log>", "seq": 812, "rows": {"chats": [<chat>, ...], "inbox": [<row>, ...]}}
+//     {"type": "changes", "after": 811, "changes": [{"seq": 812, "kind": "chats", "key": "<id>", "row": <chat>}, ...]}
 //     {"type": "frame", "frame": <frame>}                         on connect, then when it changed
-//     {"type": "files", "slugs": [<slug>, ...]}                   its other files changed
-//     {"type": "page", "slug": "<slug>", "page": <page>}         the issue the app shows, then each time it changed
 //     {"type": "waits", "waits": {"<session>": <count>, ...}}     on connect, then when it changed
 //
-// The app sends one message, {"type": "show", "slug": "<slug>"}, or "slug": null, naming the issue it shows, as the
-// Inbox's right pane does: rein answers with its <page>, the issue as its page draws it (pages.ts, issuePageJson), or
-// null once it is gone, and again whenever it changed, until the app shows another or leaves.
-//
-// Each "changes" goes on from the one
-// before it, whose last change is its "after": an app that holds another seq missed some, and connects again to get
-// them. A row is the table's, less what the app is not sent (db.ts, HELD): an <issue> is every column but
-// its description and its team, project and milestone from before labels, a <chat> its id, session, issue, title and who it is
-// with, an Inbox <row> every column (inbox.ts); a deleted row comes as null. A description is part of its issue's row, so a new one comes as a change: the page
-// showing it asks again. A <frame> is the sidebar's sessions, with each open issue's session state
-// (pages.ts, framePage), which no table holds yet. "files" names the issues whose files may have changed
-// (a screenshot), which no row holds either: a page showing one of them asks
-// again.
-//
-// No file holds a copy of an issue (db.ts).
+// Each "changes" goes on from the one before it, whose last change is its "after": an app that holds another seq missed
+// some, and connects again to get them. A row is the table's, less what the app is not sent (db.ts, HELD); a deleted row
+// comes as null. A <frame> is the sidebar's sessions (pages.ts, framePage), which no table holds yet.
 import type { WebSocket } from "ws";
 import * as agents from "./agents.ts";
-import { asJson } from "./api.ts";
-import * as chats from "./chats.ts";
 import * as db from "./db.ts";
-import type { Change } from "./db.ts";
-import * as store from "./issues.ts";
-import type { Issue } from "./issues.ts";
 import * as live from "./live.ts";
 import * as pages from "./pages.ts";
 import * as push from "./push.ts";
@@ -48,29 +28,6 @@ const listeners = new Set<WebSocket>();
 function told(changes: db.Change[], after: number) {
   const message = JSON.stringify({ type: "changes", after, changes });
   for (const ws of listeners) ws.send(message);
-  if (legacy.size) {
-    const old = oldChanges(changes);
-    for (const ws of legacy) ws.send(old);
-  }
-}
-
-// --- a tab still on the app from before the log (19 Oct), which reads issues as GET /api/issues lists them, and the
-// Inbox's count and Triage (empty since 16 Nov) from the frame (pages.ts, framePage): until it reloads.
-
-const legacy = new Set<WebSocket>();
-
-// Whether such a tab is open, whose frame, fetched too after an action, then carries what it reads there.
-export const oldTabs = () => legacy.size > 0;
-
-async function oldSnapshot(): Promise<string> {
-  const { seq, rows } = await db.snapshot();
-  return JSON.stringify({ type: "snapshot", seq, issues: rows.issues.map((i) => asJson(i as unknown as Issue)) });
-}
-
-function oldChanges(changes: Change[]): string {
-  const issues = changes.filter((c) => c.kind === "issues");
-  return JSON.stringify({ type: "changes", seq: changes.at(-1)!.seq, upsert: issues.filter((c) => c.row).map((c) => asJson(c.row as unknown as Issue)),
-    delete: issues.filter((c) => !c.row).map((c) => c.key) });
 }
 
 // One run at a time, and one more after it when asked meanwhile.
@@ -98,12 +55,11 @@ function serial(name: string, work: () => Promise<void>): () => Promise<void> {
 }
 
 // --- the frame ---------------------------------------------------------------------------------------------------------
-// A session that starts or stops working, or asks you something, changes no row the app holds, yet the Inbox and an
-// issue's page say it. So the frame goes again after every write that changed a row of any table (db.onCommit), such as the
+// A session that starts or stops working, or asks you something, changes no row the app holds, yet the Inbox and the
+// list say it. So the frame goes again after every write that changed a row of any table (db.onCommit), such as the
 // line's, and on each word from the session host: a turn started or ended, a question waits, a process ended (turns.ts).
-// What a session wrote beside its issue, such as a screenshot, is read again once its turn ends. Only time moves the
-// frame on its own, when a landing has been stuck for a minute: one timer, set for that moment. (While a host of older
-// code runs, which says nothing, turns.ts looks again every few seconds instead, until it gives way.)
+// (While a host of older code runs, which says nothing, turns.ts looks again every few seconds instead, until it gives
+// way.)
 
 let frameText = ""; // the frame as the apps were last told
 // The apps that connected since, told no frame yet: the next one goes to them even when it is the last one again. An app
@@ -112,21 +68,17 @@ let frameText = ""; // the frame as the apps were last told
 const unframed = new Set<WebSocket>();
 
 async function frameNow() {
-  const open = listeners.size > 0 || legacy.size > 0;
-  if (!open) {
+  if (!listeners.size) {
     frameText = ""; // an app that connects next is told afresh
     if (!(await push.wanted())) return;
   }
   if (!turns.knows()) await agents.live(true); // the frame's own asks of the host reuse this answer
-  const all = await store.shown();
-  if (!open) {
+  if (!listeners.size) {
     await pages.notifications();
-    wakeAt(await pages.nextMove(all));
     return;
   }
-  const text = JSON.stringify(await pages.framePage(legacy.size > 0, all));
-  wakeAt(await pages.nextMove(all));
-  const to = text === frameText ? [...unframed] : [...listeners, ...legacy];
+  const text = JSON.stringify(await pages.framePage());
+  const to = text === frameText ? [...unframed] : [...listeners];
   unframed.clear();
   frameText = text;
   const message = `{"type":"frame","frame":${text}}`;
@@ -136,78 +88,18 @@ async function frameNow() {
 const frame = serial("sync frame", frameNow);
 
 // Something the frame shows changed that no write says: tell the apps now.
-export const frameChanged = () => tellAgain();
-
-let wake: NodeJS.Timeout | null = null;
-const TICK = 30000;
-
-// The frame goes again at the moment time alone will move it, if any (ms).
-function wakeAt(at: number | null) {
-  if (wake) clearTimeout(wake);
-  if (at === null) {
-    wake = null;
-    return;
-  }
-  const tick = () => {
-    if (Date.now() >= at) {
-      wake = null;
-      void frame();
-    } else wake = setTimeout(tick, Math.min(TICK, at - Date.now()));
-  };
-  wake = setTimeout(tick, Math.min(TICK, Math.max(0, at - Date.now())));
-}
-
-// --- the issue each app shows --------------------------------------------------------------------------------------
-// Its page goes again at the frame's moments, and when its files changed: only when it differs from what that app was
-// last told.
-
-const shown = new Map<WebSocket, { slug: string; text: string }>();
-
-async function pagesNow() {
-  if (!shown.size) return;
-  const all = await store.shown(), texts = new Map<string, string>(); // one page per issue, however many apps show it
-  for (const [ws, s] of shown) {
-    if (!texts.has(s.slug)) texts.set(s.slug, JSON.stringify(all.has(s.slug) ? await pages.issuePageJson(all, s.slug) : null));
-    const text = texts.get(s.slug)!;
-    if (text === s.text || shown.get(ws) !== s) continue; // told already, or it moved on to another meanwhile
-    s.text = text;
-    ws.send(`{"type":"page","slug":${JSON.stringify(s.slug)},"page":${text}}`);
-  }
-}
-
-const pagesJob = serial("sync pages", pagesNow);
-
-// What the frame and the pages show may have moved: tell the apps.
-function tellAgain() {
-  void frame();
-  void pagesJob();
-}
-
-// The issues whose files a session may have written, now that its turn ended: its chat's.
-async function wroteIn(sessions: string[]): Promise<string[]> {
-  const ended = new Set(sessions), slugs = new Set<string>();
-  for (const chat of chats.agentChats()) if (chat.issue && ended.has(chat.session)) slugs.add(chat.issue);
-  return [...slugs];
-}
-
-export function filesChanged(slugs: string[]) {
-  if (!slugs.length) return;
-  const message = JSON.stringify({ type: "files", slugs });
-  for (const ws of [...listeners, ...legacy]) ws.send(message);
-  void pagesJob();
-}
+export const frameChanged = () => void frame();
 
 // Tell the apps each write, and the frame after it and after each word from the host; and the open chats.
 export async function start() {
   db.onWrite(told);
   db.onCommit(() => {
-    tellAgain();
+    void frame();
     live.moved(null);
   });
-  turns.onChange((sessions, ended) => {
-    tellAgain();
+  turns.onChange((sessions) => {
+    void frame();
     live.moved(sessions);
-    if (ended.length) void wroteIn(ended).then(filesChanged).catch((error) => console.error("sync files", error));
   });
 }
 
@@ -221,31 +113,17 @@ export function waits(waits: object) {
 }
 
 // A connected app: every row, or what it missed since the change it names, and the frame; then each change until it
-// leaves. An app that names no change at all is one from before the log.
+// leaves.
 export async function connect(ws: WebSocket, query: Record<string, string | undefined>) {
   const leave = () => {
     listeners.delete(ws);
-    legacy.delete(ws);
     unframed.delete(ws);
-    shown.delete(ws);
   };
   ws.on("close", leave);
   ws.on("error", leave);
-  ws.on("message", (data) => {
-    const message = JSON.parse(String(data)) as { type: string; slug?: string | null };
-    if (message.type !== "show") return;
-    if (message.slug) shown.set(ws, { slug: message.slug, text: "" });
-    else shown.delete(ws);
-    void pagesJob();
-  });
   try {
     await db.locked(async () => {
       if (ws.readyState !== ws.OPEN) return;
-      if (query.since === undefined) {
-        ws.send(await oldSnapshot());
-        legacy.add(ws);
-        return;
-      }
       const missed = query.since ? await db.since(query.log ?? "", Number(query.since)) : null;
       ws.send(JSON.stringify({ app: web.build(), version: web.VERSION, ...(missed ? { type: "changes", after: Number(query.since), changes: missed } : { type: "snapshot", ...(await db.snapshot()) }) }));
       if (waitsText) ws.send(waitsText);
@@ -262,7 +140,6 @@ export async function connect(ws: WebSocket, query: Record<string, string | unde
 
 // The process is stopping: close every socket, so the apps reconnect to the rein that comes next (code 1012, restart).
 export function closeAll() {
-  for (const ws of [...listeners, ...legacy]) ws.close(1012);
+  for (const ws of listeners) ws.close(1012);
   listeners.clear();
-  legacy.clear();
 }

@@ -1,15 +1,15 @@
 /* A session's chat (sessions/Dock.tsx), in the middle of the screen, drawn the way claude.ai draws a chat, with its
-   page and Changes on tabs in its head, in its place. Opening it, the issue page gives way as the chat
-   rises in the middle. Colours are rein's variables. */
+   Changes on a tab in its head, in its place. Opening it, the page gives way as the chat rises in the
+   middle. Colours are rein's variables. */
 
 :root { --dock-ease: cubic-bezier(0.2, 0.8, 0.2, 1); }
 
-/* The move between layouts (Dock.tsx, move), one view transition: the issue's panel and the chat each carry a name, and
+/* The move between layouts (Dock.tsx, move), one view transition: the page's panel and the chat each carry a name, and
    only those two move; the rest of the screen changes at once. A part with no partner comes or goes on its own: the
-   chat rises or fades, and the issue's page fades as the chat comes over it, and back. */
+   chat rises or fades, and the page fades as the chat comes over it, and back. */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 ::view-transition-group(page), ::view-transition-group(chat) { animation-duration: 0.32s; animation-timing-function: var(--dock-ease); }
-/* The issue page keeps its text size: each picture rides its box's left edge, clipped to the box, and the old one fades
+/* The page keeps its text size: each picture rides its box's left edge, clipped to the box, and the old one fades
    out before the new one fades in, so no line shows twice and no text zooms. */
 ::view-transition-group(page) { overflow: clip; border-radius: var(--radius-panel); }
 ::view-transition-old(page), ::view-transition-new(page) { width: 100%; height: 100%; object-fit: none; object-position: left top; }

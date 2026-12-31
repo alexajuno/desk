@@ -1,19 +1,15 @@
 // rein's server: every address rein answers (ported from rein/app.py and its routers). The pages are the app's (apps/web), which
-// asks /api/page/... for their data (pages.ts); the forms the pages post answer with a redirect that may carry ?msg=
-// for the issue's page; the agents' JSON API is api.ts; the app's live sync is sync.ts.
+// asks /api/page/... for their data (pages.ts); the JSON API of the chats' scripts is api.ts; the app's live sync is
+// sync.ts.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, extname, join, resolve } from "node:path";
+import { extname, join, resolve } from "node:path";
 import formbody from "@fastify/formbody";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
-import * as agents from "./agents.ts";
 import * as api from "./api.ts";
 import * as chats from "./chats.ts";
 import * as conversation from "./conversation.ts";
-import { expand, HOME, PORT, TEST } from "./config.ts";
-import * as store from "./issues.ts";
-import { byRank, CLOSED } from "./issues.ts";
-import * as land from "./land.ts";
+import { expand, HOME, PORT } from "./config.ts";
 import * as live from "./live.ts";
 import * as models from "./models.ts";
 import * as pages from "./pages.ts";
@@ -22,15 +18,12 @@ import * as push from "./push.ts";
 import { isDir, refs, repos } from "./refs.ts";
 import * as runner from "./runner.ts";
 import * as changes from "./changes.ts";
-import * as activity from "./activity.ts";
 import * as comments from "./comments.ts";
-import * as issuecomments from "./issuecomments.ts";
 import * as follows from "./follows.ts";
 import * as hosted from "./hosted.ts";
 import { HttpError } from "./pages.ts";
 import * as searchlog from "./searchlog.ts";
 import * as sessions from "./sessions.ts";
-import * as settings from "./settings.ts";
 import * as sync from "./sync.ts";
 import * as teammates from "./teammates.ts";
 import * as threads from "./threads.ts";
@@ -45,7 +38,7 @@ import * as window from "./window.ts";
 
 type Req = FastifyRequest<{ Params: Record<string, string>; Querystring: Record<string, string>; Body: Record<string, string> | undefined }>;
 
-// A chat that closes, Done or Dropped by any path (the user's Mark as done, an issue's), closes its session and its
+// A chat that closes, Done or Dropped by any path, closes its session and its
 // teammates' at once rather than idle for IDLE_CLOSE (host.ts), so what
 // they hold is freed now: "after approval, the resource isn't released right away" (the user, 16 Nov), and "the
 // rule might need to be broader? when status change too, not just the approve button" (the user, 16 Nov).
@@ -63,18 +56,6 @@ chats.onClose((closed) => {
 });
 
 const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
-
-// Python's urlencode: each key and value quoted as quote_plus quotes them.
-function urlencode(query: Record<string, string>): string {
-  const quote = (s: string) => [...new TextEncoder().encode(s)].map((b) => {
-    const c = String.fromCharCode(b);
-    return /[A-Za-z0-9_.~-]/.test(c) ? c : b === 32 ? "+" : `%${b.toString(16).toUpperCase().padStart(2, "0")}`;
-  }).join("");
-  return Object.entries(query).map(([k, v]) => `${quote(k)}=${quote(v)}`).join("&");
-}
-
-const cut = (text: string, n: number) => [...text].slice(0, n).join("");
-const words = (text: string) => text.split(/\s+/).filter(Boolean).join(" ");
 
 const hostname = (host: string) => {
   try {
@@ -109,12 +90,6 @@ function namesThisMachine(req: FastifyRequest): boolean {
   return LOOPBACK.has(name) || name === tailnetName();
 }
 
-// To the issue, with a message.
-function back(reply: FastifyReply, slug: string, message: string | null = null, trust = false) {
-  const query: Record<string, string> = message ? { msg: cut(message, 300), ...(trust ? { trust: "1" } : {}) } : {};
-  return reply.redirect(`/issue/${slug}` + (Object.keys(query).length ? `?${urlencode(query)}` : ""), 303);
-}
-
 const field = (req: Req, name: string, fallback: string | null = "") => {
   const value = req.body?.[name];
   if (typeof value === "string") return value;
@@ -127,59 +102,13 @@ const rawQuery = (req: FastifyRequest) => {
   return at < 0 ? "" : req.url.slice(at + 1);
 };
 
-async function mustExist(slug: string, detail = "That issue is gone.") {
-  if (!(await store.exists(slug))) throw new HttpError(404, detail);
-}
-
-// The value a page asked to set, as rein keeps it, or why it cannot be.
-async function checked(i: store.Issue, name: string, given: string): Promise<string | null> {
-  let value: string | null = given;
-  if (name === "priority" || name === "state") {
-    const allowed = { priority: store.PRIORITIES, state: store.STATES }[name];
-    if (!allowed.includes(value)) throw new HttpError(422, `${name} cannot be ${value}`);
-    if (name === "state" && value === "landing" && i.state !== "landing") throw new HttpError(422, "Only Approve lands an issue.");
-  } else if (name === "title") {
-    value = words(value);
-    if (!value) throw new HttpError(422, "A title cannot be empty.");
-  } else if (name === "body") value = value.replace(/\r\n/g, "\n");
-  else if (name === "waiting_on") {
-    value = words(value) || null;
-    if (i.state !== "waiting") throw new HttpError(422, "Only a waiting issue says who it waits on.");
-  } else if (name === "parent") {
-    value = value || null;
-    if (value === i.slug || (value && store.descendants(await store.loadAll(), i.slug).includes(value)))
-      throw new HttpError(422, "An issue cannot sit under itself or its own sub-issue.");
-    if (value && !(await store.exists(value))) throw new HttpError(422, `No issue ${value}.`);
-  } else if (name === "label" || name === "tag") labels.changed(i.labels, labels.changesOf(given)); // key:value sets one, key: takes it away; tag from a page open since before 17 Nov's rename
-  else throw new HttpError(422, `No field ${name}.`);
-  return value;
-}
-
-// Set the field on each issue, all checked before any is saved, so a selection changes whole or not at all. Returns
-// the slugs the Workflow automations closed besides them, and the new slug of each that a new title gave one.
-async function setFields(slugs: string[], name: string, given: string): Promise<{ closed: string[]; moved?: Record<string, string> }> {
-  for (const slug of slugs) {
-    await mustExist(slug);
-    await checked(await store.load(slug), name, given);
-  }
-  const closed = new Set<string>(), moved: Record<string, string> = {};
-  for (const slug of slugs) {
-    const i = await store.load(slug); // as it is now: an earlier one's automations may have closed it
-    if (name === "label" || name === "tag") i.labels = labels.changed(i.labels, labels.changesOf(given));
-    else (i as unknown as Record<string, string | null>)[name] = await checked(i, name, given);
-    for (const other of await store.save(i)) closed.add(other);
-    if (i.slug !== slug) moved[slug] = i.slug;
-  }
-  return { closed: [...closed].filter((s) => !slugs.includes(s)), ...(Object.keys(moved).length ? { moved } : {}) };
-}
-
 // --- Works in: your repos, and path completion ---------------------------------------------------------------------
 
 const tilde = (path: string) => (path.startsWith(HOME) ? `~${path.slice(HOME.length)}` : path);
 
-// Used: the issues' folders, and the folders chats ran in, such as one picked for a new chat.
-async function used(): Promise<string[]> {
-  const kept = [...[...(await store.shown()).values()].map((i) => i.folder), ...chats.agentChats().map((c) => c.cwd)];
+// Used: the folders chats ran in, such as one picked for a new chat.
+function used(): string[] {
+  const kept = chats.agentChats().map((c) => c.cwd);
   return [...new Set(kept)].filter((f): f is string => Boolean(f)).filter((f) => !f.includes("/worktrees/") && isDir(expand(f))).map(tilde);
 }
 
@@ -195,7 +124,7 @@ async function folders(q: string): Promise<string[]> {
     const inside = names.map((n) => tilde(join(parent, n)));
     return partial ? inside : [tilde(resolve(parent)), ...inside];
   }
-  const paths = [...new Set([...repos().map(tilde), ...(await used())])].sort();
+  const paths = [...new Set([...repos().map(tilde), ...used()])].sort();
   const want = q.toLowerCase().split(/\s+/).filter(Boolean);
   return paths.filter((p) => want.every((w) => p.toLowerCase().includes(w))).slice(0, 30);
 }
@@ -205,12 +134,6 @@ async function folders(q: string): Promise<string[]> {
 export async function create(): Promise<FastifyInstance> {
   const app = Fastify({ bodyLimit: 32 * 1024 * 1024, forceCloseConnections: "idle", return503OnClosing: false });
   await app.register(formbody);
-  app.addHook("preHandler", async (req) => {
-    const params = req.params as Record<string, string> | undefined;
-    if (params?.slug && store.isId(params.slug)) params.slug = await store.slugOf(params.slug);
-  });
-  app.addHook("onRequest", (req, _reply, done) =>
-    activity.within(req.url.startsWith("/api/host") ? "rein" : fromPage(req) || !req.url.startsWith("/api/") ? "you" : "claude", done));
   // A site whose name points at 127.0.0.1 would otherwise read every chat. No one but Tailscale can point a .ts.net name.
   app.addHook("onRequest", async (req) => {
     const name = hostname(req.headers.host ?? "");
@@ -244,11 +167,11 @@ export async function create(): Promise<FastifyInstance> {
 
   api.routes(app);
 
-  // Changes whenever an issue's file is added, removed or edited.
-  app.get("/version", async (_req, reply) => reply.type("text/plain; charset=utf-8").send(pages.version()));
+  // Answers once rein is up, as a test copy is waited for, with the version it serves.
+  app.get("/version", async (_req, reply) => reply.type("text/plain; charset=utf-8").send(web.VERSION));
 
   // rein's pages are the app's: each address answers with it, and the app asks /api/page/... for the data. A team's or
-  // a project's old address, from a link in an issue, is the app's too, which lists the issues of its label (routes.tsx).
+  // a project's old address is the app's too, which lists the chats of its name (routes.tsx).
   for (const path of ["/issues", "/agent/:name", "/teams", "/team/:slug", "/team/:slug/*", "/projects", "/project/:slug", "/project/:slug/*", "/inbox", "/chats", "/search", "/issue/:slug", "/sessions/:id", "/design",
     "/", "/backlog", "/issues/active", "/issues/backlog", "/sessions"])
     app.get(path, async (_req, reply) => web.index(reply));
@@ -271,8 +194,9 @@ export async function create(): Promise<FastifyInstance> {
   app.get("/icons/*", async (req: Req, reply) => web.asset(reply, `icons/${req.params["*"]}`, "no-cache"));
 
   // --- the pages' data
-  app.get("/api/page/frame", async () => pages.framePage(sync.oldTabs()));
-  app.get("/api/page/issue/:slug", async (req: Req) => pages.issuePage(req.params.slug));
+  app.get("/api/page/frame", async () => pages.framePage());
+  // The chat an issue went into, which its old address, /issue/<slug> or /issue/REIN-<n>, opens (routes.tsx).
+  app.get("/api/went/:id", async (req: Req) => ({ session: await chats.wentInto(req.params.id) }));
   app.get("/api/page/session/:id/changes", async (req: Req) => pages.changesPage(req.params.id, req.query));
   app.post("/api/page/session/:id/reviewed", async (req: Req) => {
     if (!fromPage(req)) throw new HttpError(403, "Only rein’s page ticks a file Reviewed.");
@@ -291,11 +215,6 @@ export async function create(): Promise<FastifyInstance> {
   app.delete("/api/page/comments/:id", async (req: Req) => { page(req, "drops a comment"); await comments.drop(req.params.id); return { ok: true }; });
   app.post("/api/page/threads/:id/reply", async (req: Req) => { page(req, "replies on a thread"); return comments.yours(req.params.id, body(req).body); });
   app.post("/api/page/threads/:id/resolve", async (req: Req) => { page(req, "resolves a thread"); return comments.resolve(req.params.id, body(req).on !== false); });
-  app.post("/api/page/issues/:slug/comments", async (req: Req) => { page(req, "comments on an issue"); return issuecomments.start(req.params.slug, body(req).body); });
-  app.post("/api/page/issue-threads/:id/reply", async (req: Req) => { page(req, "replies on an issue's thread"); return issuecomments.reply(req.params.id, body(req).body); });
-  app.post("/api/page/issue-threads/:id/resolve", async (req: Req) => { page(req, "resolves an issue's thread"); return issuecomments.resolve(req.params.id, body(req).on !== false); });
-  app.patch("/api/page/issue-comments/:id", async (req: Req) => { page(req, "edits an issue's comment"); return issuecomments.edit(req.params.id, body(req).body); });
-  app.delete("/api/page/issue-comments/:id", async (req: Req) => { page(req, "deletes an issue's comment"); await issuecomments.drop(req.params.id); return { ok: true }; });
   app.get("/api/page/session/:id/changes/any", async (req: Req) => pages.anyChangePage(req.params.id));
   app.get("/api/page/session/:id/changes/file", async (req: Req) => pages.changedFilePage(req.params.id, req.query.change ?? "", req.query.blob ?? ""));
   app.get("/api/page/session/:id/waits", async (req: Req) => pages.waitsOf(req.params.id));
@@ -311,7 +230,6 @@ export async function create(): Promise<FastifyInstance> {
   });
   app.get("/api/page/search/chats", async () => ({ chats: await sessions.catalog() }));
   app.get("/api/page/search", async (req: Req) => pages.searchPage(req.query.q ?? "", req.query.kind ?? ""));
-  app.get("/api/page/file/:slug/:name", async (req: Req) => pages.filePage(req.params.slug, req.params.name));
   // The Inbox's rows, newest first, for an agent or a script: the app holds them itself (inbox.ts).
   app.get("/api/inbox", async () => pages.inboxRows());
   // The thread as it stands now, for its chat's Claude to read again.
@@ -351,12 +269,6 @@ export async function create(): Promise<FastifyInstance> {
       throw error;
     }
   });
-  // The threads in an issue's details.
-  app.get("/api/page/issue-threads", async (req: Req) => {
-    const { slug } = req.query as { slug?: string };
-    if (!slug || !(await store.exists(slug))) throw new HttpError(404, "No such issue");
-    return pages.issueThreads(slug);
-  });
   // The Inbox's ⋯ menu, U and Backspace (Linear's): rows read, or unread again, or deleted, by their ids; with none,
   // every row, and with read, only the rows already read, as Linear's Delete all read. The app hears it as any write.
   app.post("/api/inbox/read", async (req: Req) => {
@@ -387,21 +299,6 @@ export async function create(): Promise<FastifyInstance> {
     return { ok: true };
   });
 
-  app.get("/issue/:slug/f/:name", async (req: Req, reply) => {
-    const path = pages.issueFile(req.params.slug, req.params.name);
-    if (!path) throw new HttpError(404, "Not Found");
-    const asIs = "raw" in req.query || req.headers["sec-fetch-dest"] === "image";
-    const drawn = !asIs && extname(path) === ".md";
-    return drawn ? web.index(reply) : web.sendFile(reply, path);
-  });
-
-  // A screenshot of the issue's screens/ folder, before or after a UI change.
-  app.get("/issue/:slug/screens/:name", async (req: Req, reply) => {
-    const path = pages.issueScreen(req.params.slug, req.params.name);
-    if (!path) throw new HttpError(404, "Not Found");
-    return web.sendFile(reply, path);
-  });
-
   // A desktop notification was clicked: bring forward the browser window showing the tab, found by its title.
   app.post("/raise", async (req: Req) => {
     const title = field(req, "title", null);
@@ -415,142 +312,7 @@ export async function create(): Promise<FastifyInstance> {
     return { ok: true };
   });
 
-  // --- an issue's fields: one, or the same one on every issue of a list's selection (slugs, field and value as JSON).
-  // Each answers with the issues the Workflow automations closed besides them, for the page to say so.
-  app.post("/issue/:slug/set", async (req: Req) => {
-    const name = field(req, "field", null), base = req.body?.base;
-    let value = field(req, "value");
-    // An edit to the issue's document on its page, which sends the document it started from: a section it left as it
-    // was keeps what a session wrote there meanwhile.
-    if (name === "body" && typeof base === "string") {
-      await mustExist(req.params.slug);
-      value = store.merged((await store.load(req.params.slug)).body, value, base);
-    }
-    return setFields([req.params.slug], name, value);
-  });
-
-  app.post("/issues/set", async (req) => {
-    const body = (req.body ?? {}) as Record<string, unknown>;
-    const slugs = Array.isArray(body.slugs) ? body.slugs.filter((s): s is string => typeof s === "string") : [];
-    if (!slugs.length) throw new HttpError(422, "slugs is required");
-    if (typeof body.field !== "string") throw new HttpError(422, "field is required");
-    return setFields(slugs, body.field, typeof body.value === "string" ? body.value : "");
-  });
-
-  // Marks the issue and its sub-issues deleted (issues.ts, trash); POST /trash/<slug>/restore undoes it.
-  app.post("/issue/:slug/delete", async (req: Req) => {
-    await mustExist(req.params.slug);
-    const parent = (await store.load(req.params.slug)).parent;
-    return { deleted: await store.trash(req.params.slug), parent };
-  });
-
-  app.post("/trash/:slug/restore", async (req: Req) => {
-    try {
-      return { restored: await store.restore(req.params.slug) };
-    } catch (error) {
-      if (error instanceof store.Missing) throw new HttpError(404, "Nothing to restore.");
-      throw error;
-    }
-  });
-
-  // Open issues an issue can move under: not itself, nor any of its sub-issues.
-  app.get("/api/parents", async (req: Req) => {
-    const exclude = req.query.exclude ?? "";
-    const all = await store.loadAll();
-    const skip = new Set(exclude ? [exclude, ...store.descendants(all, exclude)] : []);
-    return [...all.values()].filter((i) => !CLOSED.has(i.state) && !skip.has(i.slug)).sort(byRank).map((i) => ({ slug: i.slug, title: i.title, state: i.state }));
-  });
-
-  app.post("/issue/:slug/folder", async (req: Req, reply) => {
-    const i = await store.load(req.params.slug);
-    i.folder = field(req, "folder").trim() || null;
-    await store.save(i);
-    return back(reply, i.slug);
-  });
-
   app.get("/api/folders", async (req: Req) => folders(req.query.q ?? ""));
-
-  // --- the issue's one session
-
-  // Start: a chat starts on the issue, in its folder. Pressed on
-  // rein's page in a folder Claude Code does not trust yet, rein trusts it and starts again, so one press does it.
-  app.post("/issue/:slug/start", async (req: Req, reply) => {
-    const slug = req.params.slug, i = await store.load(slug);
-    if (chats.sessionOfIssue(slug)) return back(reply, slug);
-    try {
-      try {
-        await agents.start(i);
-      } catch (error) {
-        if (!(error instanceof agents.TrustError) || !fromPage(req)) throw error;
-        try {
-          agents.trust(agents.workdir(i));
-        } catch (failed) {
-          return back(reply, slug, (failed as Error).message, true);
-        }
-        await agents.start(i);
-      }
-    } catch (error) {
-      return back(reply, slug, (error as Error).message, error instanceof agents.TrustError);
-    }
-    i.state = "running";
-    await store.save(i);
-    return back(reply, slug);
-  });
-
-  // Trust the issue's folder in Claude Code. Only rein's own page may ask, so the agent's curl cannot trust a folder.
-  app.post("/issue/:slug/trust", async (req: Req, reply) => {
-    if (!fromPage(req)) throw new HttpError(403, "Trust a folder from its issue page in rein.");
-    const i = await store.load(req.params.slug);
-    try {
-      agents.trust(agents.workdir(i));
-    } catch (error) {
-      return back(reply, i.slug, (error as Error).message);
-    }
-    return back(reply, i.slug, `Trusted ${agents.workdir(i)}. Press Start again.`);
-  });
-
-  // Approve, the gate, which shows once the issue's session said how the work lands (land.ts,
-  // approvable): rein runs those steps itself, the ones you left ticked, with no turn of the
-  // session's: "approve means just mark the issue done instead of another round of agent" (the user, 22 Oct). A step
-  // that fails goes to the session, with its output. With nothing to land it is done at once. Either way, an issue with a sub-issue still open waits on it
-  // instead of Done (issues.ts, landedState).
-  app.post("/issue/:slug/approve", async (req: Req, reply) => {
-    const slug = req.params.slug, i = await store.load(slug);
-    const stay = (message: string | null = null, trust = false) => back(reply, slug, message, trust);
-    const leave = (message: string) => (i.state === "running" ? stay(message) : back(reply, slug));
-    if (!land.approvable(i)) return stay("Approve waits until the session said how the work lands.");
-    const lands = land.landsOf(i)!;
-    // A test copy runs no landing step and wakes no session to land it: either would land the work in the user's real
-    // repos. The issue moves as Approve would move it, so the button can be tested.
-    if (TEST) {
-      await store.move(i, { ...(await land.leaves(i, lands)), landed: "nothing ran, on a test copy" });
-      return leave(`Approved on a test copy: ${i.title}`);
-    }
-    let message = `Approved: ${i.title}`;
-    // The steps you unticked, by their place: "1,3".
-    const skip = new Set(field(req, "skip").split(",").filter(Boolean).map(Number));
-    if (!(await store.move(i, { state: "landing", landing: store.now() }))) return stay("Someone else moved the issue meanwhile.");
-    const { ran, ok, restart } = await land.runSteps(i, lands.steps, skip);
-    if (ok) {
-      const last = ran.slice(0, lands.steps.length).filter((r) => !r.skipped).at(-1);
-      const landed = lands.landed || last?.output.split("\n").at(-1) || (last ? "steps ran" : "nothing to land");
-      const pr = landed.match(api.PULL);
-      await store.move(i, { ...(await land.leaves(i, lands)), landed, ...(pr && !i.link && { link: pr[0] }) });
-      message = `Landed: ${i.title}` + restart();
-    } else if (chats.sessionOfIssue(slug)) {
-      try {
-        await agents.landFailed(i, land.told(ran));
-        message = `A step failed, and its output went to the session: ${i.title}` + restart();
-      } catch (error) {
-        await store.move(i, { state: "running" });
-        return stay(`A step failed, and ${(error as Error).message}` + restart());
-      }
-    } else {
-      await store.move(i, { state: "running" });
-      return stay(`A step failed: ${ran.find((r) => r.code)?.step}` + restart());
-    }
-    return leave(message);
-  });
 
   // --- sessions: the corner's history, and New session
   // New session: a new chat, opened in the panel, whose session starts with its first message.
@@ -721,7 +483,7 @@ export async function create(): Promise<FastifyInstance> {
   });
   app.get("/api/live/:id/files", async (req: Req) => live.files(sessionOf(req), req.query.q ?? ""));
   app.get("/api/live/:id/entries", async (req: Req) => live.entries(sessionOf(req), req.query.q ?? ""));
-  app.get("/api/live/:id/refs", async (req: Req) => refs((await live.meta(sessionOf(req))).cwd, req.query.q ?? "", await used()));
+  app.get("/api/live/:id/refs", async (req: Req) => refs((await live.meta(sessionOf(req))).cwd, req.query.q ?? "", used()));
   app.get("/api/live/:id/commands", async (req: Req) => live.commands(sessionOf(req)));
   app.get("/api/live/:id/end", async (req: Req, reply) => web.packed(reply, await live.glance(sessionOf(req))));
   app.get("/api/live/:id/older/:n/:name", async (req: Req, reply) => {
@@ -761,7 +523,7 @@ export async function create(): Promise<FastifyInstance> {
   app.get("/api/live/:id/teammates", async (req: Req) => teammates.list(sessionOf(req)));
   app.get("/api/live/:id/tasks", async (req: Req) => teammates.tasks(sessionOf(req)));
 
-  // --- the app's live sync; a WebSocket is not bound by CORS, so another site could otherwise read every issue
+  // --- the app's live sync; a WebSocket is not bound by CORS, so another site could otherwise read every chat
   app.get("/api/sync", {
     websocket: true,
     preValidation: async (req, reply) => {

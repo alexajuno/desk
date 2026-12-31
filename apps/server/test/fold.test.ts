@@ -7,7 +7,7 @@ import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), data = join(r.root, "data");
 Object.assign(process.env, { HOME: r.root, REIN_DATA: data, REIN_ENV: "test", XDG_RUNTIME_DIR: r.root });
-const config = await import("../src/config.ts"), db = await import("../src/db.ts"), store = await import("../src/issues.ts"), chats = await import("../src/chats.ts");
+const config = await import("../src/config.ts"), db = await import("../src/db.ts"), chats = await import("../src/chats.ts");
 
 after(async () => {
   await db.close();
@@ -58,8 +58,8 @@ test("each issue goes into its chat, once", async () => {
   assert.deepEqual([chats.load("waiting").state, chats.load("waiting").waiting_on], ["waiting", "QA"]);
   assert.deepEqual(told("orphan"), ["trashed", "done", none, none, none]);
   assert.deepEqual(told("plain"), [none, "done", "Named", none, ["jira:ABC-9"]]);
-  assert.equal((await store.load("one")).links?.length, 2);
-  assert.equal((await store.load("none")).state, "backlog");
+  const kept = await db.sql().query("select slug, state, links from issues where slug in ('none', 'one') order by slug");
+  assert.deepEqual(kept.rows, [{ slug: "none", state: "backlog", links: null }, { slug: "one", state: "done", links: ["jira:ABC-1", "jira:ABC-9"] }], "the issues stay as they were");
 
   await chats.setState("a", "running");
   await db.close();
@@ -68,12 +68,8 @@ test("each issue goes into its chat, once", async () => {
   assert.equal(chats.load("a").state, "running");
 });
 
-test("what an agent changes on an issue moves on its chat, and nothing else", async () => {
-  const i = await store.load("one");
-  i.priority = "high";
-  await store.save(i);
-  assert.equal(chats.load("a").state, "running");
-  Object.assign(i, { state: "dropped", labels: { project: "luic" } });
-  await store.save(i);
-  assert.deepEqual([chats.load("a").state, chats.load("a").labels, chats.load("a").named], ["dropped", { project: "luic" }, "One chat"]);
+test("an issue's old address, by its slug or its number, gives the chat it went into", async () => {
+  await db.sql().query("update issues set num = 7 where slug = 'two'");
+  for (const id of ["two", "REIN-7", "desk-7"]) assert.equal(await chats.wentInto(id), "s-later", id);
+  for (const id of ["none", "REIN-99", "gone"]) assert.equal(await chats.wentInto(id), null, id);
 });

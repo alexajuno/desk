@@ -9,7 +9,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { Button, CountPill, IconButton, LineButton, Shimmer, WorkRing } from "luic";
 import { postJson, reason } from "../api/http";
 import { ago } from "../lib/when";
-import { issues, type DiffComment, type DiffThread } from "../store/issues";
+import { synced, type DiffComment, type DiffThread } from "../store/synced";
 import { GLYPH } from "../ui/icons";
 import { toast } from "luic";
 import { live } from "./live";
@@ -41,7 +41,7 @@ export type Placed = { id: string; start_line: number; line: number } | { id: st
 type Loose = { t: DiffThread; outdated?: boolean };
 
 export const threadsOf = (change: string): DiffThread[] =>
-  [...issues.diffThreads.values()].filter((t) => t.change === change).sort((a, b) => a.created - b.created);
+  [...synced.diffThreads.values()].filter((t) => t.change === change).sort((a, b) => a.created - b.created);
 
 export function seatsOf(change: string, f: { path: string; blob?: string; old?: string; threads?: Placed[] }, shown: Set<string>, whole: boolean): { threads: Map<string, DiffThread[]>; loose: Loose[] } {
   const threads = new Map<string, DiffThread[]>(), loose: Loose[] = [];
@@ -57,13 +57,13 @@ export function seatsOf(change: string, f: { path: string; blob?: string; old?: 
 }
 
 const commentsOf = (thread: string): DiffComment[] =>
-  [...issues.diffComments.values()].filter((c) => c.thread === thread).sort((a, b) => a.at - b.at);
+  [...synced.diffComments.values()].filter((c) => c.thread === thread).sort((a, b) => a.at - b.at);
 
 export function reviewOf(changes: Set<string>): { pending: DiffComment[]; open: number } {
-  const mine = new Set([...issues.diffThreads.values()].filter((t) => changes.has(t.change)).map((t) => t.id));
-  const pending = [...issues.diffComments.values()].filter((c) => mine.has(c.thread) && c.sent == null);
-  const open = [...issues.diffThreads.values()].filter((t) => changes.has(t.change) && t.resolved == null
-    && [...issues.diffComments.values()].some((c) => c.thread === t.id && c.sent != null)).length;
+  const mine = new Set([...synced.diffThreads.values()].filter((t) => changes.has(t.change)).map((t) => t.id));
+  const pending = [...synced.diffComments.values()].filter((c) => mine.has(c.thread) && c.sent == null);
+  const open = [...synced.diffThreads.values()].filter((t) => changes.has(t.change) && t.resolved == null
+    && [...synced.diffComments.values()].some((c) => c.thread === t.id && c.sent != null)).length;
   return { pending, open };
 }
 
@@ -201,7 +201,7 @@ const ReviewBox = observer(function ReviewBox({ session, pending, close }: { ses
       <textarea ref={box} rows={3} placeholder="Overall words, optional" value={text} onChange={(e) => setText(e.target.value)} {...stylex.props(s.words)} />
       <div {...stylex.props(s.list)}>
         {pending.map((c) => {
-          const t = issues.diffThreads.get(c.thread);
+          const t = synced.diffThreads.get(c.thread);
           return <div key={c.id} {...stylex.props(s.line)}><span {...stylex.props(s.where)}>{t ? `${t.path.slice(t.path.lastIndexOf("/") + 1)}:${t.start_line === t.line ? t.line : `${t.start_line}-${t.line}`}` : ""}</span> {c.body.replace(/`/g, "")}</div>;
         })}
       </div>

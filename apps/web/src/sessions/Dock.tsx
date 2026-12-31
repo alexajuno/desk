@@ -11,7 +11,7 @@ import { cloneElement, createContext, Fragment, isValidElement, useCallback, use
 import { createPortal, flushSync } from "react-dom";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import {
-  Button, ChatPill, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, FileButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, Kbd, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, QuietButton, RoundButton, RunRow, Shimmer, StepBusy, StepLine, StepName, StepState, StepWhat, Thumb, ViewDot,
+  Button, ChatPill, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, FileButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, Kbd, PickHead, PickHint, PickLabel, PickList, PickRow, PickTitle, QuietButton, RoundButton, RunRow, Shimmer, StepBusy, StepLine, StepName, StepState, StepWhat, Thumb, ViewDot,
 } from "luic";
 import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
@@ -23,8 +23,8 @@ import { picks as searched } from "../search/picks";
 import { canFinish, finish, reopen } from "../agents/acts";
 import { rowOfSession } from "../agents/listing";
 import { STATUS_NAMES } from "../lib/rein";
-import { folderMenu, isClosed } from "../issues/menus";
-import { toClipboard } from "../issues/actions";
+import { folderMenu } from "./folderMenu";
+import { toClipboard } from "../lib/clipboard";
 import { dock, type Tab } from "../store/dock";
 import { CHEVRON, reinMark, GLYPH, RailIcon, small, StateIcon } from "../ui/icons";
 import { Folded, FromCard } from "../ui/FromCard";
@@ -36,14 +36,14 @@ import { ChatRail, FROM, listed, marksOf, NavPill, reveal, yoursIn } from "./Cha
 import { ComposerInput, type ComposerBox } from "./ComposerInput";
 import { halt, rising } from "./glide";
 import { inMessage } from "./inMessage";
-import { agents, issuesNamed, mentions, type MentionPick } from "./mentions";
-import { RefIcon, refsIn } from "./refs";
+import { agents, mentions, type MentionPick } from "./mentions";
+import { RefIcon } from "./refs";
 import { useEvenPace, useFadeIn } from "./pace";
 import { clock, sent, whole, weekday } from "./time";
 import { Half, hasCode, tabsOf, useCoded } from "./Half";
 import { EditDiff } from "./EditDiff";
-import { stepsOf, type PlanStep } from "../issues/Progress";
-import { answeredBy, ClaudeAnswers, commentedOf, saidOf, YourComment, YourComments } from "./ReviewCards";
+import { stepsOf, type PlanStep } from "./Progress";
+import { answeredBy, ClaudeAnswers, saidOf, YourComments } from "./ReviewCards";
 import * as opens from "./opening";
 import { cutOf, held as heldChats, renameChat, useLive, type Attachment, type Block, type Item, type LiveSession, type Status, type Task } from "./live";
 import { openModels, slidingTo } from "./ModelPanel";
@@ -326,7 +326,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
 const HeadStatus = observer(function HeadStatus({ id }: { id: string }) {
   const row = rowOfSession(id);
   if (!row) return null;
-  const done = isClosed(row.status), can = done || canFinish(row);
+  const done = row.status === "done" || row.status === "dropped", can = done || canFinish(row);
   const says = row.waitingOn ? `Waiting on ${row.waitingOn}` : STATUS_NAMES[row.status];
   const title = `${says}${done ? ": open it again  S" : can ? ": mark as done  S" : ""}`;
   return (
@@ -421,7 +421,7 @@ type Row =
   | { kind: "steps"; key: string; items: Item[] }
   | { kind: "answers"; key: string; threads: string[]; at?: number };
 
-// Claude Code's task tools, whose list the chat draws (issues/Progress.tsx), so the chat's own flow leaves them out, as
+// Claude Code's task tools, whose list the chat draws (Progress.tsx), so the chat's own flow leaves them out, as
 // claude.ai does.
 const TASK_TOOLS = new Set(["TodoWrite", "TaskCreate", "TaskUpdate", "TaskGet", "TaskList"]);
 
@@ -466,8 +466,7 @@ function shotsIn(items: Item[], results: Map<string, Item>, session: string, run
   return { under, alone };
 }
 
-// The items in the order drawn, the tool steps between two replies folded into one row. A step that sent
-// the issue its plan, or in an older chat its card, leaves the fold and shows as what it sent.
+// The items in the order drawn, the tool steps between two replies folded into one row.
 function rowsOf(items: Item[], results: Map<string, Item>, session: string, running = false): Row[] {
   const rows: Row[] = [];
   const { under, alone } = shotsIn(items, results, session, running);
@@ -544,7 +543,6 @@ const Conversation = observer(function Conversation({ s }: { s: LiveSession }) {
     if ((r.kind === "you" || r.kind === "mate") && r.item.key === brief) return <AgentCard key={r.item.key} name="Lead" kind="brief" text={r.item.text ?? ""} session={s.id} />;
     if (r.kind === "mate") return <AgentCard key={r.item.key} name={r.item.from === "lead" ? "Lead" : r.item.from ?? ""} kind={r.item.kind ?? ""} text={r.item.text ?? ""} session={s.id} />;
     // One typed mid-turn is in the transcript once Claude takes it in, at its next step: by then it's sent, not queued.
-    if (r.kind === "you" && commentedOf(r.item.text ?? "")) return <div key={r.item.key} {...sx("you", ms.you, stylex.defaultMarker())} data-at={r.item.key}><YourComment said={commentedOf(r.item.text ?? "")!} /></div>;
     if (r.kind === "you" && saidOf(r.item.text ?? "")) return <div key={r.item.key} {...sx("you", ms.you, stylex.defaultMarker())} data-at={r.item.key}><YourComments said={saidOf(r.item.text ?? "")!} session={s.id} /></div>;
     if (r.kind === "answers") return <ClaudeAnswers key={r.key} threads={r.threads} at={r.at} session={s.id} />;
     if (r.kind === "you") return <You key={r.item.key} at={r.item.key} text={r.item.text ?? ""} agent={s.meta?.agent} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at}
@@ -1172,7 +1170,7 @@ export function counted(s: LiveSession): string {
 
 // --- the composer ----------------------------------------------------------------------------------------------------
 
-type Pick = { label: string; hint?: string; insert: string; group?: string; ref?: undefined; into?: undefined; issue?: undefined } | MentionPick;
+type Pick = { label: string; hint?: string; insert: string; group?: string; ref?: undefined; into?: undefined } | MentionPick;
 
 const valuesIn = (hint = "") => /^[[<]?\s*([\w.-]+(?:\s*\|\s*[\w.-]+)+)/.exec(hint)?.[1].split("|").map((v) => v.trim()) ?? [];
 
@@ -1184,7 +1182,7 @@ async function valuePicks(command: string, hint?: string): Promise<Pick[]> {
 
 // A word being typed that the composer completes: a / at the start, or after a space once a letter follows it, as
 // Claude Code's terminal does; or an @ after a space.
-function tokenAt(text: string, caret: number): { kind: "/" | "@" | "value" | "issue"; start: number; word: string; command?: string; quoted?: boolean } | null {
+function tokenAt(text: string, caret: number): { kind: "/" | "@" | "value"; start: number; word: string; command?: string; quoted?: boolean } | null {
   const before = text.slice(0, caret);
   const ends = !/^\S/.test(text.slice(caret));
   const quoted = /(^|\s)@"([^"\n]*)$/.exec(before);
@@ -1195,8 +1193,6 @@ function tokenAt(text: string, caret: number): { kind: "/" | "@" | "value" | "is
   if (slash) return { kind: "/", start: before.length - slash[1].length - 1, word: slash[1] };
   const at = /(^|\s)@(?!")([^\s]*)$/.exec(before);
   if (at && ends) return { kind: "@", start: before.length - at[2].length - 1, word: at[2] };
-  const words = /(^|\s)@([^\s@"][^@\n]*)$/.exec(before);
-  if (words && ends && !refsIn(`@${words[2]}`).some((r) => !r.at)) return { kind: "issue", start: before.length - words[2].length - 1, word: words[2] };
   return null;
 }
 
@@ -1450,8 +1446,6 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
       const w = t.word.toLowerCase();
       list = (await commandList()).filter((c) => c.label.slice(1).toLowerCase().includes(w))
         .sort((a, b) => Number(!a.label.slice(1).toLowerCase().startsWith(w)) - Number(!b.label.slice(1).toLowerCase().startsWith(w))).slice(0, 12);
-    } else if (t.kind === "issue") {
-      list = await issuesNamed(t.word);
     } else {
       // A chat still connecting, as right after New session, is a new one too: rein switches only a new rein chat.
       const opening = (!s.meta || (s.meta.chat && !s.meta.agent)) && t.start === 0 && !s.items.length && !s.pending.length;
@@ -1482,7 +1476,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
   function choose(p: Pick) {
     if (!token) return;
     close();
-    if (p.ref) searched.add(token.word, p.ref === "issue" || p.ref === "agent" ? p.ref : "path", p.key);
+    if (p.ref) searched.add(token.word, p.ref === "agent" ? p.ref : "path", p.key);
     box.current!.put(token.start, box.current!.caret(), p.insert, Boolean(p.ref));
   }
 
@@ -1619,14 +1613,8 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
           {picks.map((p, n) => (
             <Fragment key={p.insert}>
               {p.group && p.group !== picks[n - 1]?.group && <PickHead>{p.group}</PickHead>}
-              <PickRow hook={p.issue ? "pick-issue" : undefined} issue={Boolean(p.ref)} on={n === at} onMouseDown={(e) => { e.preventDefault(); choose(p); }} onMouseEnter={() => setAt(n)}>
-                {p.issue ? (
-                  <>
-                    <StateIcon state={p.issue.state} xstyle={fr.pickState} />
-                    <PickId>{p.issue.id}</PickId>
-                    <PickTitle>{p.label}</PickTitle>
-                  </>
-                ) : p.ref && p.ref !== "issue" ? (
+              <PickRow issue={Boolean(p.ref)} on={n === at} onMouseDown={(e) => { e.preventDefault(); choose(p); }} onMouseEnter={() => setAt(n)}>
+                {p.ref ? (
                   <>
                     <RefIcon kind={p.ref} />
                     <PickTitle>{p.label}</PickTitle>
@@ -1658,7 +1646,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
       )}
       <ComposerText onPointerDownCapture={touched} onKeyDownCapture={touched} onPasteCapture={touched}>
         <ComposerInput box={box} value={text} known={known} heard={heard} onFiles={(files) => void attach(files)}
-          placeholder={s.meta?.teammate ? `Message ${s.meta.teammate}` : s.working ? "Queue a message for when it's ready…" : begins ? (s.meta?.agent ? `Message ${s.meta.agent}` : "Ask anything, or @ a folder, file, issue or agent") : "Reply…"}
+          placeholder={s.meta?.teammate ? `Message ${s.meta.teammate}` : s.working ? "Queue a message for when it's ready…" : begins ? (s.meta?.agent ? `Message ${s.meta.agent}` : "Ask anything, or @ a folder, file or agent") : "Reply…"}
           onChange={(next, caret) => { setText(next); void complete(tokenAt(next, caret)); }}
           onKey={(e) => {
             const el = box.current!;
@@ -1754,7 +1742,7 @@ const fresh = (s: LiveSession) => Boolean(s.meta?.chat && !s.meta.agent && !s.me
 // The folder the chat runs in: a new chat's is the home folder, until one is picked.
 const startsIn = (s: LiveSession) => (fresh(s) && !s.meta?.picked ? "~" : s.meta?.folder ?? "");
 
-// The chip by +, until the first message: the folder the chat runs in, picked as an issue's is.
+// The chip by +, until the first message: the folder the chat runs in.
 const StartIn = observer(function StartIn({ s }: { s: LiveSession }) {
   const now = startsIn(s);
   return (

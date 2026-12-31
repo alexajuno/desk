@@ -1,8 +1,6 @@
-import { go } from "../app/nav";
 import { appActions } from "../search/actions";
 import { catalog, findChats } from "../search/chats";
 import { closeSearch } from "../search/SearchBox";
-import { issues } from "../store/issues";
 import { closeMenu } from "../ui/menu";
 import { toast } from "luic";
 import { openSession } from "./Dock";
@@ -16,12 +14,6 @@ function moved(to: () => unknown) {
   closeMenu();
   closeSearch();
   void to();
-}
-
-function openIssue(slug: string) {
-  const session = issues.sessionOf(slug);
-  moved(() => (session ? openSession(session) : go(`/issue/${slug}`)));
-  toast(`Opened ${[issues.idOf(slug), issues.bySlug.get(slug)?.title].filter(Boolean).join(" ")}`);
 }
 
 function openChat(session: string, title: string) {
@@ -67,8 +59,10 @@ async function run(command: string, said: string) {
       ear.clear();
       return toast("Cleared the box");
     case "number": {
-      const slug = issues.slugOfId(`REIN-${intent.num}`);
-      return slug ? openIssue(slug) : toast(`No REIN-${intent.num}. Heard “${said}”`);
+      const res = await fetch(`/api/went/REIN-${intent.num}`);
+      const { session } = (await res.json()) as { session: string | null };
+      if (!session) return toast(`No chat from REIN-${intent.num}. Heard “${said}”`);
+      return openChat(session, `REIN-${intent.num}`);
     }
     case "name": {
       const actions = appActions();

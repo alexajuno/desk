@@ -2,7 +2,7 @@
 // how many questions wait on the user, when the user last wrote to it and when it last replied. "when agent changes
 // sth, it calls api, not edit file and desk fetches from file later" (the user, 19 Oct): the host (host.ts) keeps a
 // WebSocket open to rein's /api/host and says each change on it the moment it happens, and rein keeps it in the
-// sessions table, which the Inbox, the sidebar and the issues' moves read (pages.ts), rather than Claude Code's
+// sessions table, which the Inbox and the sidebar read (pages.ts), rather than Claude Code's
 // transcripts and `claude agents`, asked again every 5 s.
 //
 //     {"type": "hello", "version": "<v>", "sessions": [<state>, ...]}    first, on every connect: each session the host holds
@@ -78,7 +78,7 @@ const listeners = new Set<Listener>();
 const COLUMNS = "id, open, working, asks, prompted, replied, ended, cost, tokens, updated";
 
 // The sessions that changed, or null when every one may have, as when the host first says hello; and those of them
-// whose turn ended, so that what they wrote beside their issue is read again.
+// whose turn ended.
 type Listener = (sessions: string[] | null, ended: string[], compacted: string[]) => void;
 
 // Each change, as the host says it: sync.ts sends the frame and the open chats again, and rein looks which test copies to take back (testcopies.ts).
@@ -208,7 +208,7 @@ function kept(written: Row[], compacted: string[] = []) {
   if (written.length) changed(written.map((r) => r.id), ended, compacted);
 }
 
-// The sessions rein keeps, issues' and chats', that ran where no host of this code told rein, such as an older host
+// The sessions rein keeps that ran where no host of this code told rein, such as an older host
 // before it gave way, or a terminal: their prompts and replies are read in from their transcripts, which changed since
 // the table last heard of them. On a fresh table, that is every one, once.
 async function catchUp() {

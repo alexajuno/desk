@@ -43,7 +43,7 @@ const TYPES: Record<string, string> = {
 };
 
 // A file as it is, with its type, size and time, as Starlette's FileResponse sends one.
-export function sendFile(reply: FastifyReply, path: string, cache?: string) {
+function sendFile(reply: FastifyReply, path: string, cache?: string) {
   const stat = statSync(path), etag = `"${(stat.mtimeMs / 1000).toString(16)}-${stat.size.toString(16)}"`;
   reply.header("last-modified", stat.mtime.toUTCString());
   reply.header("etag", etag);

@@ -8,7 +8,7 @@
 import { when } from "mobx";
 import { useLayoutEffect } from "react";
 import { frame } from "../store/frame";
-import { issues } from "../store/issues";
+import { synced } from "../store/synced";
 
 const WAIT = 3000; // ms from the start, as long as a route's loader waits (api/page.ts)
 const left = () => Math.max(1, WAIT - performance.now()); // never 0, which a timeout of `when` reads as none
@@ -21,7 +21,7 @@ let lifted = false;
 export const splashUp = () => !lifted;
 
 // The root route's loader: rein's rows, which the sidebar lists, and its frame, which adds the chats.
-export const rowsIn = () => when(() => issues.seq >= 0 && frame.data !== null, { timeout: left() }).catch(() => {}).then(() => null);
+export const rowsIn = () => when(() => synced.seq >= 0 && frame.data !== null, { timeout: left() }).catch(() => {}).then(() => null);
 
 // A part drawn that is not whole yet keeps the splash up while waits holds, such as a chat until its conversation comes.
 export function useSplash(waits: boolean) {

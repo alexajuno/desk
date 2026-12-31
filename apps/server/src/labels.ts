@@ -1,8 +1,8 @@
-// An issue's labels, which replace Linear's teams and projects in rein ("for a personal workspace, i don't think teams and
+// A chat's labels, which replace Linear's teams and projects in rein ("for a personal workspace, i don't think teams and
 // projects are a good idea", the user, 17 Nov): each a key and a value, as project:rein, at most one value a key, so
 // that a key filters the list as a property ("tags can come in key:value pair. that
 // allowing sth like project:muse, which help with filtering later on", the user, 17 Nov). They were tags until the same
-// day's evening: "label is a more standardize name in development" (the user); the API still takes tags (api.ts).
+// day's evening: "label is a more standardize name in development" (the user).
 import { HttpError } from "./httperror.ts";
 
 export type Labels = Record<string, string>;
@@ -11,13 +11,13 @@ const KEY = /^[a-z][a-z0-9_-]*$/;
 const VALUE = /^[^\s,:]+$/;
 
 // "key:value" as typed, or null.
-export function parse(text: string): [string, string] | null {
+function parse(text: string): [string, string] | null {
   const m = /^\s*([^:\s]+)\s*:\s*(\S+)\s*$/.exec(text);
   return m ? [m[1].toLowerCase(), m[2]] : null;
 }
 
 // The labels with each change made: a value sets its key's, replacing the one it had; null takes the key away. Null when
-// none are left, as the column keeps an issue with none.
+// none are left, as the column keeps a chat with none.
 export function changed(labels: Labels | null, changes: Record<string, string | null>): Labels | null {
   const next = { ...labels };
   for (const [key, value] of Object.entries(changes)) {
@@ -29,7 +29,7 @@ export function changed(labels: Labels | null, changes: Record<string, string | 
   return Object.keys(next).length ? next : null;
 }
 
-// What a page or an agent sent as label changes: {"project": "rein", "epic": null}, or "key:value" to set one and
+// What a page sent as label changes: {"project": "rein", "epic": null}, or "key:value" to set one and
 // "key:" to take one away.
 export function changesOf(given: unknown): Record<string, string | null> {
   if (typeof given === "string") {

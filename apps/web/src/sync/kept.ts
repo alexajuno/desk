@@ -1,10 +1,10 @@
-type Kind = "chats" | "pages" | "rows" | "drafts";
+type Kind = "chats" | "rows" | "drafts";
 
 export interface Kept { key: string; at: number }
 
-const MOST: Record<Kind, number> = { chats: 60, pages: 60, rows: 20, drafts: 50 };
+const MOST: Record<Kind, number> = { chats: 60, rows: 20, drafts: 50 };
 
-const SHAPE = 6;
+const SHAPE = 7;
 
 const opened = new Promise<IDBDatabase | null>((done) => {
   try {

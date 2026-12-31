@@ -22,7 +22,7 @@ function named(text: string, key: number, opener?: string | null): ReactNode[] {
   for (const { at, ref } of refsIn(text, opener)) {
     const chip = <RefChip text={ref.text} />;
     parts.push(...linked(text.slice(from, at), key + from));
-    parts.push(ref.kind === "issue" ? <a key={`${key}-ref-${at}`} href={`/issue/${ref.text}`}>{chip}</a> : <Fragment key={`${key}-ref-${at}`}>{chip}</Fragment>);
+    parts.push(<Fragment key={`${key}-ref-${at}`}>{chip}</Fragment>);
     from = at + ref.text.length;
   }
   return [...parts, ...linked(text.slice(from), key + from)];

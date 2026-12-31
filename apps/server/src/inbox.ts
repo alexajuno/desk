@@ -1,4 +1,4 @@
-// The Inbox's rows, in the inbox table, which the app holds as it holds the issues (db.ts, HELD): one for each session
+// The Inbox's rows, in the inbox table, which the app holds as it holds the chats (db.ts, HELD): one for each session
 // that replied or asks you something. "if we do it properly, this
 // problem won't happen" (the user, 19 Oct, of the Inbox's count saying 2 over a list of one, then flipping back): the
 // sidebar's count, the Inbox's list and each row's dot are all worked out in the app from these same rows, and no
@@ -35,8 +35,8 @@ export interface Row {
   marked: number | null; // when you marked it unread: it stays so, though you saw the session, until you read it
 }
 
-// What a row should say now, as pages.ts works it out. at is when it happened, or null for a question or a landing
-// stuck, which happened when rein first saw it. looked is when you last saw the session: now while a panel shows it,
+// What a row should say now, as pages.ts works it out. at is when it happened, or null for a question, which
+// happened when rein first saw it. looked is when you last saw the session: now while a panel shows it,
 // else when you last wrote to it; a row that happened before it starts read. seed is the read it starts with when the
 // table first fills.
 export interface Want extends Omit<Row, "at" | "read" | "gone" | "marked"> {
@@ -82,8 +82,6 @@ export function unreadSessions(): Set<string> {
 }
 
 
-export const unreadCount = () => [...rows.values()].filter((r) => r.read === null).length;
-
 // When the user last read each session, before the table (seen.json, 19 Oct), and when that file began: read as the
 // table first fills, and at each start for what a branch from before read meanwhile. rein writes the file no more; such
 // a branch reads it still. Once no branch from before is left, reading it can go.
@@ -104,8 +102,8 @@ async function put(tx: db.Db, r: Row) {
     on conflict (id) do update set ${COLUMNS.slice(1).map((c) => `${c} = excluded.${c}`).join(", ")}`, COLUMNS.map((c) => r[c]));
 }
 
-// Write what each row says now, as one write: something new, a reply later than the row's, or a question or a landing
-// stuck where it said something else, makes it unread unless you saw it come, and brings back a row you deleted; else
+// Write what each row says now, as one write: something new, a reply later than the row's, or a question
+// where it said something else, makes it unread unless you saw it come, and brings back a row you deleted; else
 // it keeps its time, its read, its delete and its mark, and says what it says now, as when its chat's status moved. A row you
 // marked unread stays unread though you saw the session. A row no longer wanted leaves, as a deleted one a day old, and
 // the oldest read rows past KEEP; one the table never had that is a day old is no news, and stays out.

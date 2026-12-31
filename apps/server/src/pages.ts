@@ -1,92 +1,31 @@
 // What each of rein's pages shows, as data for the app (apps/web), from the same rules the Python's app.py kept: the
-// Inbox, the sidebar, an issue's next step, and every page's JSON.
+// Inbox, the sidebar, and every page's JSON.
 // Dates come formatted as the old pages formatted them.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { extname, join, resolve, sep } from "node:path";
-import * as activity from "./activity.ts";
 import * as settings from "./settings.ts";
-import * as agents from "./agents.ts";
 import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
-import { ISSUES_DIR } from "./config.ts";
 import { sql } from "./db.ts";
 import * as github from "./github.ts";
 import * as idle from "./idle.ts";
-import * as store from "./issues.ts";
-import { byRank, CLOSED, type Issue } from "./issues.ts";
 import * as inbox from "./inbox.ts";
 import * as jira from "./jira.ts";
-import * as land from "./land.ts";
 import { urlOf } from "./links.ts";
 import * as live_ from "./live.ts";
 import * as pins from "./pins.ts";
-import { toHtml, toHtmlWithToc } from "./render.ts";
 import * as roster from "./roster.ts";
 import { markRanges } from "./search.ts";
 import * as sessions from "./sessions.ts";
 import * as threads from "./threads.ts";
 import * as turns from "./turns.ts";
 import * as waits from "./waits.ts";
-import { nearDay, parseLocal, shortDate, shortDateTime, waited } from "./when.ts";
+import { shortDate, shortDateTime } from "./when.ts";
 
 import { HttpError } from "./httperror.ts";
 import { ofSession } from "./owners.ts";
 export { HttpError };
 
-// Changes whenever an issue's file is added, removed or edited: "<files>:<newest mtime in ns>".
-export function version(): string {
-  let count = 0, newest = 0n;
-  const walk = (dir: string) => {
-    let entries;
-    try {
-      entries = readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const e of entries) {
-      const path = join(dir, e.name);
-      if (e.isDirectory()) walk(path);
-      else if (e.isFile()) {
-        count++;
-        const ns = statSync(path, { bigint: true }).mtimeNs;
-        if (ns > newest) newest = ns;
-      }
-    }
-  };
-  walk(ISSUES_DIR);
-  return `${count}:${newest}`;
-}
-
-const read = (path: string) => readFileSync(path, "utf8");
-const readOr = (path: string) => (isFile(path) ? read(path) : "");
-const isFile = (path: string) => existsSync(path) && statSync(path).isFile();
-const iso = (t: string) => parseLocal(t).getTime() / 1000;
-
-const working = (i: Issue) => { const session = sessionOf(i); return Boolean(session && turns.running(session)); };
-
-// The session of the issue's chat (chats.ts): an issue holds none of its own since 29 Oct.
-const sessionOf = (i: Issue) => chats.sessionOfIssue(i.slug);
-
-// Where the issue's chat stands, for its Properties and the sidebar: working, idle (your move), or none, with no chat.
-const talkOf = (i: Issue) => (!sessionOf(i) ? "none" : working(i) ? "working" : "idle");
-
 // The sessions asking you to allow a tool now. Only a running session can ask, and the host is the one that knows.
 const asking = turns.asking;
-
-// Whether a landing issue's session stopped short of landing it: not working, or asking you something, a minute after
-// Approve.
-const STUCK = 60000; // ms
-const stuckFrom = (i: Issue) => parseLocal(i.landing!).getTime() + STUCK;
-function landingStuck(i: Issue, asks: Set<string>): boolean {
-  return (!working(i) || asks.has(sessionOf(i)!)) && Date.now() > stuckFrom(i);
-}
-
-// The next moment time alone moves what the frame and the Inbox show, in ms, or null for none: a landing turning stuck.
-// Anything else moves with a write, or with the session host's word (sync.ts).
-export async function nextMove(all: Map<string, Issue>): Promise<number | null> {
-  const at = [...all.values()].filter((i) => i.state === "landing" && i.landing).map(stuckFrom).filter((t) => t >= Date.now()).map((t) => t + 1);
-  return at.length ? Math.min(...at) : null;
-}
 
 // --- the sessions, for the Inbox and the sidebar's Chats ------------------------------------------------------------------
 
@@ -221,9 +160,6 @@ async function lookup(id: string, source: string, name: string): Promise<Summary
   return hit?.value ?? {};
 }
 
-const natural = new Intl.Collator("en", { numeric: true });
-
-const GROUP_ORDER = ["issue", "pr", "slack"];
 const GROUP_OF: Record<string, string> = { jira: "issue", github: "pr", slack: "slack" };
 
 async function threadRow(id: string, chat: chats.Chat | null) {
@@ -231,13 +167,6 @@ async function threadRow(id: string, chat: chats.Chat | null) {
   const name = source === "github" ? github.nameOf(id) : id.slice(source.length + 1);
   const info = await lookup(id, source, name);
   return { id, chat: chat?.id ?? null, source, name, group: GROUP_OF[source], ...info, url: urlOf(id) };
-}
-
-export async function issueThreads(slug: string) {
-  const held = chats.allOfIssue(slug).flatMap((chat) => chats.threadsOf(chat).map((id) => ({ id, chat })));
-  const kept = ((await store.load(slug)).links ?? []).filter((id) => !held.some((h) => h.id === id));
-  const threads = await Promise.all([...held.map(({ id, chat }) => threadRow(id, chat)), ...kept.map((id) => threadRow(id, null))]);
-  return { threads: threads.sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) || natural.compare(a.name, b.name)) };
 }
 
 async function followRow({ link, name }: waits.Follow) {
@@ -251,8 +180,7 @@ export async function waitsOf(session: string) {
 }
 
 // The sidebar's Pinned and Chats, each session with its status and whether it works now; the app adds whether it
-// said something you have not read, from the Inbox's rows ("just literally list all sessions with status icon related
-// to their issue if there is", the user, 19 Oct). Pinned holds the sessions the user pinned, in the order pinned (pins.ts).
+// said something you have not read, from the Inbox's rows. Pinned holds the sessions the user pinned, in the order pinned (pins.ts).
 // Chats holds the rest still in hand, the newest made first, which neither a turn nor opening one changes (12 Nov, "chats
 // are jumping"; 17 Nov, opening a chat pushed it on top: "just... don't do it", the user), with no cap: a chat in progress
 // or waiting, and any other for a day after it last moved, or while it works or holds a reply you have not read. "it drops
@@ -297,132 +225,17 @@ function workingNow() {
   });
 }
 
-// --- what an issue shows -----------------------------------------------------------------------------------------------
-
-export function issueJson(i: Issue) {
-  return {
-    id: store.idOf(i), slug: i.slug, title: i.title, state: i.state, priority: i.priority, parent: i.parent, labels: i.labels ?? {}, folder: i.folder,
-    link: i.link, session: sessionOf(i), waiting_on: i.waiting_on, waiting_since: i.waiting_since,
-    waiting_since_short: shortDate(i.waiting_since), waited: i.state === "waiting" ? waited(i.waiting_since) : "",
-    created: i.created, created_short: shortDate(i.created),
-  };
-}
-
-type KidsOf = (slug: string) => Issue[];
-
-// Open sub-issues first, then done and dropped ones, as Linear's sub-issue list.
-const allKids = (all: Map<string, Issue>): KidsOf => (slug) =>
-  store.children(all, slug).sort((a, b) => Number(CLOSED.has(a.state)) - Number(CLOSED.has(b.state)));
-
-// The tree: each issue with how many of its sub-issues are open, and its sub-issues under it.
-function treeJson(items: Issue[], kidsOf: KidsOf): unknown[] {
-  return items.map((p) => ({ ...issueJson(p), open: kidsOf(p.slug).filter((k) => !CLOSED.has(k.state)).length, kids: treeJson(kidsOf(p.slug), kidsOf) }));
-}
-
-const DETAILS = /^#{2,3} Details[ \t]*$/m;
-// Python-Markdown starts a list only after a blank line, and a card's list often sits right under its label.
-const LIST_UNDER_LINE = /^(?![-*+] |\p{Nd}+\. )(\S[^\n]*)\n(?=[-*+] |\p{Nd}+\. )/gmu;
-
-// A Plan, or an older Result written as a review card: the text above its "### Details" heading (an older result.md's
-// "## Details"), the write-up under it; null for one without it, which shows whole.
-export function splitResult(text: string): [string, string] | null {
-  const m = DETAILS.exec(text);
-  if (!m) return null;
-  return [text.slice(0, m.index).replace(LIST_UNDER_LINE, "$1\n\n"), text.slice(m.index + m[0].length)];
-}
-
-type Button = { label: string; action?: string; chat?: boolean; disabled?: boolean; title?: string } | null;
-
-// An issue's next step: its one button, in the row over its Properties, and what the step's tooltip says of where it
-// stands. Only Start and Approve are clicks; everything else is said in the issue's chat.
-export function step(i: Issue, asks: Set<string>): { text: string; button: Button } {
-  const chat = { label: "Open chat", chat: true };
-  const start = { label: "Start", action: "start" };
-  if (i.state === "backlog") return { text: "Backlog", button: sessionOf(i) ? chat : start };
-  if (i.state === "landing") {
-    if (!landingStuck(i, asks)) return { text: "Landing", button: { label: "Landing…", disabled: true } };
-    return { text: "Landing stopped", button: chat };
-  }
-  if (i.state === "running") {
-    if (working(i)) return { text: "Working", button: chat };
-    if (land.approvable(i)) return { text: `${land.landsOf(i)!.state ? "This step is done" : "Done"}: press Approve`, button: { label: "Approve", action: "approve" } };
-    if (!sessionOf(i)) return { text: "In progress, outside rein", button: null };
-    return { text: "Your turn", button: chat };
-  }
-  if (i.state === "waiting") {
-    let since = waited(i.waiting_since);
-    if (since !== "today") since = `${shortDate(i.waiting_since)} (${since})`;
-    // One filed straight into Waiting, by another session or by hand, has no session yet: it starts one as Backlog does
-    // (22 Oct: "it has no session, then i can't start a session binded to it").
-    return { text: `Waiting on ${i.waiting_on || "someone"} since ${since}`, button: sessionOf(i) ? chat : start };
-  }
-  if (i.state === "done" && i.landed) {
-    // The session's own words on where it landed: the commit, or the pull request.
-    return { text: `Landed: ${[...i.landed.replace(/`/g, "").trim()].slice(0, 160).join("")}`, button: null };
-  }
-  return { text: i.state === "done" ? "Done" : "Dropped", button: null };
-}
-
-// The issue as its page shows it, or as the Inbox's right pane does.
-export async function issuePageJson(all: Map<string, Issue>, slug: string) {
-  const i = all.get(slug)!;
-  const trail: Issue[] = [];
-  let up = i.parent;
-  while (up && all.has(up) && trail.length < 50) {
-    trail.unshift(all.get(up)!);
-    up = all.get(up)!.parent;
-  }
-  const kidsOf = allKids(all);
-  const direct = store.children(all, slug);
-  const session = await agents.shownRow(sessionOf(i));
-  const result = store.result(i);
-  // The chat shows an older chat's card wherever it sent it, and the plan the same way, its text folded under Details
-  // as the card's write-up is. Reviewing: Approve shows, with the steps it runs.
-  const reviewing = land.approvable(i) && !working(i);
-  const split = (text: string) => (splitResult(text) ?? [text, ""]).map((part) => toHtml(part, `/issue/${slug}/f/`));
-  const card = result && splitResult(result) ? split(result) : null;
-  const plan = store.section(i, "Plan");
-  const events = await activity.pageEvents(i);
-  return {
-    issue: issueJson(i), body: i.body.trim(), body_html: toHtml(i.body, `/issue/${slug}/f/`), result_html: result && toHtml(result, `/issue/${slug}/f/`),
-    trail: trail.map((t) => ({ slug: t.slug, title: t.title })),
-    kids: treeJson(kidsOf(slug), kidsOf),
-    progress: [direct.filter((k) => k.state === "done").length, direct.filter((k) => k.state !== "dropped").length],
-    screens: store.screens(slug), events,
-    plan, plan_card: plan ? split(plan) : null, result, card, reviewing,
-    context_html: toHtml(store.section(i, "Context"), `/issue/${slug}/f/`), // the chat's first message, folded
-    session_kind: session.kind ?? null, live: talkOf(i),
-    step: step(i, await asking()), landed: i.landed,
-    lands: reviewing ? land.landsOf(i) : null, // the steps Approve runs, which the review lists to untick
-  };
-}
-
 // --- the pages ---------------------------------------------------------------------------------------------------------
 
-// The sidebar's parts that no table the app holds says, and where each open issue's session stands (live, which its
-// Properties say): sync.ts sends it to the app whenever it changed. The app works out the rest from the rows it holds, the
-// Inbox's count and its dots from the Inbox's rows (inbox.ts); old, for a tab still on the app from before 19 Oct,
-// adds what that app read here: the count and Triage.
-export async function framePage(old = false, all?: Map<string, Issue>) {
-  all ??= await store.shown();
+// The sidebar's parts that no table the app holds says: sync.ts sends it to the app whenever it changed. The app works
+// out the rest from the rows it holds, the Inbox's count and its dots from the Inbox's rows (inbox.ts).
+export async function framePage() {
   await notifications(); // writes what the Inbox's rows say now
   return {
     ...chatsNow(),
     sessions: workingNow(),
-    live: Object.fromEntries([...all.values()].filter((i) => sessionOf(i) && !CLOSED.has(i.state)).map((i) => [i.slug, talkOf(i)])),
     dictates: Boolean(settings.value("voice.command")),
-    ...(old ? {
-      inbox: inbox.unreadCount(),
-      triage: [], // Triage left on 16 Nov
-    } : {}),
   };
-}
-
-
-export async function issuePage(slug: string) {
-  const all = await store.shown();
-  if (!all.has(slug)) throw new HttpError(404, "That issue is gone.");
-  return issuePageJson(all, slug);
 }
 
 export async function changesPage(session: string, pick: { change?: string; from?: string; to?: string }) {
@@ -465,29 +278,4 @@ export async function searchPage(q: string, kind = "") {
   const chats = await sessions.search(q, /\S/.test(q) ? (kind ? 100 : 5) : 0);
   return { kinds: [{ kind: "chats", count: chats.count, hits: chats.hits.map((c) => ({ kind: "chat", key: `chat/${c.id}`, session: c.id,
     title: markRanges(c.title, c.marks), snippet: c.sub ? markRanges(c.sub, c.subMarks) : "", folder: c.folder, age: c.age, state: c.state })) }] };
-}
-
-// An issue's own file, by name, when it is one: null for anything outside its folder.
-export function issueFile(slug: string, name: string): string | null {
-  if (!store.validSlug(slug)) return null;
-  const dir = resolve(store.folder(slug)), path = resolve(dir, name);
-  if (!path.startsWith(dir + sep) || path.slice(dir.length + 1).includes(sep) || !isFile(path)) return null;
-  return path;
-}
-
-// A PNG of an issue's screens/ folder, by name.
-export function issueScreen(slug: string, name: string): string | null {
-  if (!store.validSlug(slug) || !name.endsWith(".png")) return null;
-  const dir = resolve(store.folder(slug), "screens"), path = resolve(dir, name);
-  if (!path.startsWith(dir + sep) || path.slice(dir.length + 1).includes(sep) || !isFile(path)) return null;
-  return path;
-}
-
-export async function filePage(slug: string, name: string) {
-  const path = issueFile(slug, name);
-  if (!path || extname(path) !== ".md") throw new HttpError(404, "No such file.");
-  const text = read(path);
-  const [body, toc] = toHtmlWithToc(text, `/issue/${slug}/f/`);
-  const i = await store.load(slug);
-  return { issue: { slug: i.slug, title: i.title }, name, body, toc };
 }

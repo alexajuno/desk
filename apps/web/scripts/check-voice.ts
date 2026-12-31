@@ -3,12 +3,9 @@ import { commandIn, exactAction, fuzzyAction, parse, spokenNumber } from "../src
 
 const actions = [
   { label: "New chat", also: "create add start session" },
-  { label: "New issue", also: "create add file task ticket" },
   { label: "Go to inbox" },
-  { label: "Go to issues" },
   { label: "Go to chats" },
   { label: "Open sessions", also: "working replied waiting attention" },
-  { label: "Open issue…", also: "find jump" },
   { label: "Go to design", also: "tokens components icons colours design system" },
   { label: "Keyboard shortcuts", also: "keys hotkeys keybindings help" },
 ];
@@ -29,12 +26,10 @@ const cases: [string, string][] = [
   ["rein inbox", "Go to inbox"],
   ["Rein, inbox.", "Go to inbox"],
   ["rain in box", "Go to inbox"],
-  ["reign issues", "Go to issues"],
   ["ren chats", "Go to chats"],
   ["raine inbox", "Go to inbox"],
   ["rein, go to inbox", "Go to inbox"],
   ["rein new chat", "New chat"],
-  ["rein new issue", "New issue"],
   ["rein sessions", "Open sessions"],
   ["rein shortcuts", "Keyboard shortcuts"],
   ["rein, back", "back"],
@@ -54,7 +49,6 @@ const cases: [string, string][] = [
   ["rein open 14 68", "REIN-1468"],
   ["rein, open the weekly scrum chat", "title: weekly scrum"],
   ["rein open Monday's scrum", "title: monday's scrum"],
-  ["rein open issue", "Open issue…"],
   ["rein make me a sandwich", "nothing"],
   ["rein", "nothing"],
   ["rein the", "nothing"],

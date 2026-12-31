@@ -1,5 +1,5 @@
-// The Sessions menu's search: what a search finds each session by, kept in session_text (db.ts), which are the title,
-// issue and folder the menu shows for it and every prompt typed in it, and the search over them, by SQLite's full-text
+// The Sessions menu's search: what a search finds each session by, kept in session_text (db.ts), which are the title
+// and folder the menu shows for it and every prompt typed in it, and the search over them, by SQLite's full-text
 // index, session_find, since 8 Nov (Postgres's until then).
 //
 // The prompts come from the transcripts, read on from where the last look stopped, as sessions.ts reads its table: the

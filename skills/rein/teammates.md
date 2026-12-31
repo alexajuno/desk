@@ -1,8 +1,8 @@
 # Give work of many steps to Sonnet teammates, and compact after each step
 
-For a chat on a rein issue. The chat decides, talks to the user and reads reports. Work that takes more than about ten tool calls, and whose result the chat needs only as a conclusion (a module, a mockup, a diagram, a survey of code, a live check, a service set up), goes to a teammate, so the chat's context holds the reports and not the work. A teammate does not start teammates.
+For a rein chat. The chat decides, talks to the user and reads reports. Work that takes more than about ten tool calls, and whose result the chat needs only as a conclusion (a module, a mockup, a diagram, a survey of code, a live check, a service set up), goes to a teammate, so the chat's context holds the reports and not the work. A teammate does not start teammates.
 
-**A teammate is a chat of its own on this chat's issue, as in Claude Code's agent teams.** The issue stays one, this chat is its lead, and the teammate is a Sonnet session the user sees in the Teammates panel under the lead's composer, opens, messages, interrupts and stops there, with no word through the lead. Start one with a name, `[a-z0-9-]{1,30}` and unique among the lead's, and the brief as the message:
+**A teammate is a chat of its own under this chat, as in Claude Code's agent teams.** This chat is its lead, and the teammate is a Sonnet session the user sees in the Teammates panel under the lead's composer, opens, messages, interrupts and stops there, with no word through the lead. Start one with a name, `[a-z0-9-]{1,30}` and unique among the lead's, and the brief as the message:
 
 ```bash
 curl -s "http://127.0.0.1:8790/api/sessions/$CLAUDE_CODE_SESSION_ID/teammates" --json '{"name": "dashboard", "message": "<the brief>", "folder": "~/projects/x/.claude/worktrees/dashboard"}'

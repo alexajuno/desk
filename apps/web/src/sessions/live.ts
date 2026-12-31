@@ -5,7 +5,7 @@ import { action, makeObservable, observable, observableRef, observableShallow, r
 import { useEffect } from "react";
 import { postJson, reason } from "../api/http";
 import { toast } from "luic";
-import { issues } from "../store/issues";
+import { synced } from "../store/synced";
 import { ui } from "../store/ui";
 import { forget, keep, kept, type Kept } from "../sync/kept";
 import type { MateTask } from "./mates";
@@ -575,7 +575,7 @@ export async function setChat(id: string, field: "state" | "label" | "waiting_on
   try {
     const res = await postJson(`/api/live/${id}/set`, { field, value });
     if (!res.ok) toast(await reason(res));
-    else if (field === "state") await when(() => issues.chatOfSession.get(id)?.state === value, { timeout: 1000 }).catch(() => {});
+    else if (field === "state") await when(() => synced.chatOfSession.get(id)?.state === value, { timeout: 1000 }).catch(() => {});
   } finally {
     if (field === "state") ui.unpaint(id);
   }

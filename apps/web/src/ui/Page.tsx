@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { Bar as PlainBar, BarLink as PlainBarLink, BarTitle as PlainBarTitle, IconButton, QuietButton, Scroll as PlainScroll, type ScrollProps } from "luic";
+import { Bar as PlainBar, BarTitle as PlainBarTitle, IconButton, QuietButton, Scroll as PlainScroll, type ScrollProps } from "luic";
 import { observer } from "mobx-react-lite";
 import type { ReactNode } from "react";
 import { countOf } from "../agents/listing";
@@ -41,10 +41,6 @@ export const FindButton = observer(function FindButton({ wider }: { wider?: bool
 
 export function BarTitle({ page, xstyle, children }: { page?: boolean; xstyle?: stylex.StyleXStyles; children: ReactNode }) {
   return <PlainBarTitle xstyle={[page && s.pageTitle, xstyle]}>{children}</PlainBarTitle>;
-}
-
-export function BarLink({ to, crumb, children }: { to: string; crumb?: boolean; children: ReactNode }) {
-  return <PlainBarLink href={to} crumb={crumb}>{children}</PlainBarLink>;
 }
 
 export function Scroll({ clip, hook, xstyle, ...rest }: ScrollProps & { clip?: boolean }) {

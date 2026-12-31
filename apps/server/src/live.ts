@@ -94,7 +94,7 @@ export async function meta(id: string, applied: Applied | null = null): Promise<
   const { chatTitleOf, titleOf } = await import("./sessions.ts");
   return {
     id, cwd, folder: tilde(cwd), chat: Boolean(chat), agent: chat?.agent ?? null, bare: Boolean(chat?.bare),
-    picked: Boolean(chat?.cwd && !chat.issue && !chat.agent && !chat.bare), // a bound chat's cwd is its issue's folder
+    picked: Boolean(chat?.cwd && !chat.issue && !chat.agent && !chat.bare), // one an issue went into runs in that issue's folder
     // A bare chat by the title the sidebar's Chats give it, not by the name rein started its session with; any chat by
     // the user's own title.
     title: chat?.named || (chat?.bare ? chatTitleOf(id) : "") || (chat && chat.title !== "New chat" ? chat.title : "") || titleOf(id) || "New session",
@@ -311,10 +311,7 @@ export async function send(id: string, sent: Sent): Promise<void> {
   const { files = [], ...m } = sent;
   if (switches(m.text ?? "")) throw new Error("/clear starts a new session, which this chat can’t follow: start a new chat instead.");
   m.text = uploads.attach(id, m.text ?? "", files);
-  // A new chat's first message starts its session, which nothing started before it (chats.ts, newChat). rein's own
-  // agent starts here no more, since the rein skill files issues from any chat: "i think now the flow is i'm using
-  // `/rein` skill rather than rein agaent" (the user, 15 Nov). It still works an issue's chat, which the issue's page
-  // starts.
+  // A new chat's first message starts its session, which nothing started before it (chats.ts, newChat).
   const chat = chats.agentChatOf(id);
   if (chat && chats.empty(chat)) {
     const tag = /^@([\w.-]+)(?:\s|$)/.exec(m.text.trim()), tagged = tag ? roster.find(tag[1]) : null;
@@ -537,7 +534,7 @@ const COMPOSERS: Command[] = [
 
 // Claude Code's /clear, with its other names /new and /reset, starts a new session in a new transcript, which the chat,
 // kept on its session's id, never reads: the messages after it showed Not sent, and their replies nowhere (11 Nov). A
-// rein chat is its issue's whole conversation, so a fresh start is a new chat: the composer leaves them out, and a
+// rein chat is one whole conversation, so a fresh start is a new chat: the composer leaves them out, and a
 // message that runs one is refused.
 const SWITCHES = new Set(["clear", "new", "reset"]);
 const switches = (text: string) => SWITCHES.has(/^\s*\/([\w-]+)(?:\s|$)/.exec(text)?.[1] ?? "");

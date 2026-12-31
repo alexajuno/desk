@@ -1,9 +1,7 @@
 import { toast } from "luic";
-import { post, postJson, reason, said } from "../api/http";
-import { go } from "../app/nav";
+import { postJson, reason } from "../api/http";
 import { setChat } from "../sessions/live";
-import { issues } from "../store/issues";
-import { reloadPages, ui } from "../store/ui";
+import { synced } from "../store/synced";
 import type { AgentRow } from "./listing";
 
 const ENDED = ["done", "dropped"];
@@ -17,7 +15,7 @@ async function read(id: string) {
 
 // The chat done by hand, and its reply read. Undo gives back the status it had.
 export function finish(r: AgentRow) {
-  const chat = issues.chatOfSession.get(r.session), was = chat?.state, on = chat?.waiting_on;
+  const chat = synced.chatOfSession.get(r.session), was = chat?.state, on = chat?.waiting_on;
   if (!canFinish(r) || !was) return;
   if (r.news && r.unread) void read(r.news);
   void setChat(r.session, "state", "done");
@@ -32,16 +30,4 @@ export function toggleDone(r: AgentRow | undefined): boolean {
   else if (canFinish(r)) finish(r!);
   else return false;
   return true;
-}
-
-export async function startAgent(slug: string) {
-  go(`/issue/${slug}`);
-  ui.paint(slug, "state", "running");
-  try {
-    const { msg } = said(await post(`/issue/${slug}/start`));
-    if (msg) toast(msg);
-    await reloadPages();
-  } finally {
-    ui.unpaint(slug);
-  }
 }

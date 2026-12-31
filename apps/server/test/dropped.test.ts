@@ -7,7 +7,7 @@ import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), data = join(r.root, "data");
 Object.assign(process.env, { HOME: r.root, REIN_DATA: data, REIN_ENV: "test", XDG_RUNTIME_DIR: r.root });
-const config = await import("../src/config.ts"), db = await import("../src/db.ts"), store = await import("../src/issues.ts");
+const config = await import("../src/config.ts"), db = await import("../src/db.ts");
 const chats = await import("../src/chats.ts"), turns = await import("../src/turns.ts"), inbox = await import("../src/inbox.ts");
 const pages = await import("../src/pages.ts"), sessions = await import("../src/sessions.ts");
 
@@ -89,7 +89,7 @@ function chatsThatWereWoken(old: DatabaseSync) {
   old.prepare("insert into notices (id, source, thread, place, who, text, at, verdict, chat, wake) values ('n1', 'jira', 'jira:ABC-2', 'ABC-2', 'mai', 'still failing', ?, 'later', 'chat-2', 'wake-2')").run(WOKEN);
 }
 
-test("a database from when an issue had a due date still loads and saves that issue", async () => {
+test("a database from when an issue had a due date still loads, and loses the column", async () => {
   mkdirSync(join(data, ".db"), { recursive: true });
   const old = new DatabaseSync(config.DB_FILE);
   old.exec(`create table issues (slug text primary key, num integer, title text not null, priority text not null default 'none',
@@ -105,17 +105,13 @@ test("a database from when an issue had a due date still loads and saves that is
   old.close();
 
   await db.open();
-  const i = await store.load("pay-rent");
-  assert.deepEqual([i.title, i.body, i.state, i.labels], ["Pay the rent", "By Friday.", "backlog", { kind: "todo" }]);
-  assert.equal("due" in i, false);
-  assert.deepEqual((await db.sql().query("select 1 from pragma_table_info('issues') where name = 'due'")).rows, []);
-  i.priority = "high";
-  await store.save(i);
-  assert.equal((await store.load("pay-rent")).priority, "high");
+  const kept = async () => (await db.sql().query("select * from issues")).rows[0];
+  const { title, body, state, labels, due } = await kept();
+  assert.deepEqual([title, body, state, labels, due], ["Pay the rent", "By Friday.", "backlog", { kind: "todo" }, undefined]);
 
   await db.close();
   await db.open();
-  assert.equal((await store.load("pay-rent")).title, "Pay the rent");
+  assert.equal((await kept()).title, "Pay the rent");
 });
 
 test("a database from when rein woke chats loads them and their list, and no past wake's reply turns unread", async () => {

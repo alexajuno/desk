@@ -10,7 +10,7 @@ delete process.env.INVOCATION_ID;
 const many = Array.from({ length: 40 }, (_, n) => `many/f${String(n).padStart(2, "0")}`);
 const worktree = "projects/site/.claude/worktrees/site-header";
 for (const path of ["Documents", "drafts", ".config/nvim", "projects/site/.git", worktree, ...many]) mkdirSync(join(home, path), { recursive: true });
-const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), inbox = await import("../src/inbox.ts"), store = await import("../src/issues.ts");
+const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), inbox = await import("../src/inbox.ts");
 await db.open();
 await chats.readIn();
 await inbox.load();
@@ -40,8 +40,7 @@ test("a path ending in / gives that folder, then every folder it holds", async (
 
 test("a name finds repos, and no worktree or folder that is gone", async () => {
   for (const folder of [worktree, "projects/site-old"]) {
-    const i = store.blank(await store.newSlug(folder), folder);
-    await store.save(Object.assign(i, { folder: `~/${folder}` }));
+    await chats.startIn(await chats.newChat(), join(home, folder));
   }
   assert.deepEqual(await folders("site"), ["~/projects/site"]);
 });

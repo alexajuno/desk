@@ -1,18 +1,8 @@
-// The one Claude Code session bound to an issue, from its plan to its landing (ported from rein/agents.py, which said
-// how each step works and what was checked on Claude Code 2.1.285 and 2.1.300).
-//
-//   Start      a session in the session host (host.ts), in the issue's folder, on the issue's text.
-//   "go"       said in its panel, or by a call to /start once it has a chat.
-//   Report     its last report hands the work over, with the steps that land it.
-//   Approve    rein runs those steps; one that fails goes to the session, as its output.
-import { existsSync, readFileSync, renameSync, statSync, chmodSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { HOME, PORT } from "./config.ts";
-import { idOf, type Issue } from "./issues.ts";
+// The chats' sessions: what `claude agents` and the host say of each, giving one its next message, compacting it and
+// editing an earlier message.
+import { existsSync } from "node:fs";
 import * as hosted from "./hosted.ts";
-import { urlOf } from "./links.ts";
 import { run, which } from "./proc.ts";
-import { fill, ON_ISSUE, STEPS_FAILED } from "./prompts.ts";
 
 export async function git(cwd: string, ...args: string[]): Promise<string | null> {
   try {
@@ -39,8 +29,6 @@ export async function sessionEnv(env: NodeJS.ProcessEnv = process.env): Promise<
   for (const name of SESSION_VARS) if (name in nowVars) merged[name] = nowVars[name];
   return merged;
 }
-
-export const workdir = (i: Issue) => (i.folder ? (i.folder.startsWith("~") ? join(HOME, i.folder.slice(1)) : i.folder) : HOME);
 
 export interface Row {
   id?: string;
@@ -88,8 +76,8 @@ export async function live(fresh = false): Promise<Map<string, Row>> {
 export const liveRow = async (session: string | null | undefined, fresh = false): Promise<Row> =>
   (session ? (await live(fresh)).get(session) : undefined) ?? {};
 
-// The session's row as Claude Code last listed it, at once, for what a page only shows: an issue's "open in a terminal",
-// a chat's folder. Waiting for a new listing held each issue page and each chat's first words up by 0.15 s (25 Oct), so a
+// The session's row as Claude Code last listed it, at once, for what a page only shows: a chat's
+// folder. Waiting for a new listing held each chat's first words up by 0.15 s (25 Oct), so a
 // listing over a second old is asked for again behind, and the next look has it; only before the first one is it waited
 // for.
 let relisting: Promise<unknown> | null = null;
@@ -106,55 +94,6 @@ export function status(row: Row): string {
   if (row.status === "busy") return "working";
   return row.pid ? "idle" : "stopped";
 }
-
-// Claude Code refused to start a session because nobody accepted its trust prompt in the folder. The host runs
-// Claude Code headless, which asks no trust, so only a page's Trust folder press still meets it.
-export class TrustError extends Error {}
-
-const CLAUDE_JSON = join(HOME, ".claude.json");
-
-// Mark the folder trusted in Claude Code's own state, as accepting its trust prompt does:
-// projects[<path>].hasTrustDialogAccepted. Running sessions rewrite that file too, so it is read and replaced in one go,
-// then read back to check it stuck.
-export function trust(folder: string) {
-  const path = resolve(folder.startsWith("~") ? join(HOME, folder.slice(1)) : folder);
-  if (!existsSync(path) || !statSync(path).isDirectory()) throw new Error(`${path} is not a folder.`);
-  const state = JSON.parse(readFileSync(CLAUDE_JSON, "utf8"));
-  state.projects ??= {};
-  state.projects[path] ??= {};
-  state.projects[path].hasTrustDialogAccepted = true;
-  const temp = join(HOME, `.claude.json.rein-${process.pid}`);
-  writeFileSync(temp, JSON.stringify(state, null, 2), "utf8");
-  chmodSync(temp, statSync(CLAUDE_JSON).mode & 0o777);
-  renameSync(temp, CLAUDE_JSON);
-  if (!JSON.parse(readFileSync(CLAUDE_JSON, "utf8")).projects?.[path]?.hasTrustDialogAccepted)
-    throw new Error("Claude Code rewrote its settings at the same moment and dropped the change. Press Trust folder again.");
-}
-
-// Start the issue's chat: a rein chat on it, in its folder, which works on the message at once (chats.ts, onIssue); its
-// session id. Plan and Start started a session of their own until 29 Oct, which no chat held and only the issue pointed
-// at.
-async function newSession(i: Issue, message: string): Promise<string> {
-  const chats = await import("./chats.ts");
-  return (await chats.onIssue(i, message)).session;
-}
-
-// The issue as its chat's first message gives it.
-export const issueText = (i: Issue) => fill(ON_ISSUE, { title: i.title, base: `http://127.0.0.1:${PORT}`, id: idOf(i), body: [i.body.trim(), i.links?.map((l) => `- ${urlOf(l) || l}`).join("\n")].filter(Boolean).join("\n\n") });
-
-// Start: the issue's chat, on the issue; its session id.
-export const start = (i: Issue) => newSession(i, issueText(i));
-// The session of the issue's chat, which takes the issue's messages: an issue holds none of its own since 29 Oct.
-async function chatOf(i: Issue): Promise<string> {
-  const session = (await import("./chats.ts")).sessionOfIssue(i.slug);
-  if (!session) throw new Error(`${i.title} has no chat to tell.`);
-  return session;
-}
-
-// An issue that already has a chat starts again: its chat is told go, as the user would tell it.
-export const go = async (i: Issue) => tell(await chatOf(i), "go");
-// Approve ran the steps the chat gave, and one failed: the chat gets how each went.
-export const landFailed = async (i: Issue, ran: string) => tell(await chatOf(i), fill(STEPS_FAILED, { ran }));
 
 // A chat idle a while compacts before your next message, so that your message and every reply after it re-read a short
 // context rather than the whole conversation: "i still want auto compaction from rein. just that if the session is idle

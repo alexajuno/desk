@@ -2,7 +2,7 @@
 // another site opens in a new tab.
 import MarkdownIt from "markdown-it";
 import { postJson, reason } from "../api/http";
-import { toClipboard } from "../issues/actions";
+import { toClipboard } from "./clipboard";
 import { toast } from "luic";
 import { KEY } from "./rein";
 import { shellCommand, shellOf } from "./shellblock";

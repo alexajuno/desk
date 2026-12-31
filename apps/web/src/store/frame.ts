@@ -1,7 +1,6 @@
-// What the sidebar shows that no row the app holds says yet: the sessions, and where each open issue's
-// session stands (pages.ts, framePage). rein sends it over the sync socket (sync/socket.ts) when it connects and
+// What the sidebar shows that no row the app holds says yet: the sessions (pages.ts, framePage). rein sends it over the sync socket (sync/socket.ts) when it connects and
 // whenever it changed, the moment a session starts or stops working; an action asks for it once more, as it asks for its
-// page. The rest the app works out from its rows (store/issues.ts), as the Inbox's count and its dots.
+// page. The rest the app works out from its rows (store/synced.ts), as the Inbox's count and its dots.
 import { makeAutoObservable, observableRef } from "mobx";
 import type { State } from "../lib/rein";
 import { onReload } from "./ui";
@@ -25,14 +24,13 @@ export interface FrameData {
   pinned: ChatRow[]; // the sessions the user pinned, in the order pinned
   chats: ChatRow[]; // the other sessions still in hand, the newest first
   sessions: OpenSession[]; // those at work (the server's pages.ts, workingNow)
-  live: Record<string, string>; // slug: where its session stands, for each open issue with one
   dictates?: boolean;
 }
 
 // A frame with nothing in it. A frame from a rein of another version can lack a list this app reads, such as a tab
 // reopened on the app it last had while rein runs a newer or older commit (18 Oct: the sidebar's Agents crashed the
 // page); the list then draws empty until the tab reloads.
-const EMPTY: FrameData = { pinned: [], chats: [], sessions: [], live: {} };
+const EMPTY: FrameData = { pinned: [], chats: [], sessions: [] };
 
 class Frame {
   data: FrameData | null = null;
@@ -60,9 +58,6 @@ class Frame {
 }
 
 export const frame = new Frame();
-
-// Where an open issue's chat stands, as the frame says: working, idle (your move), or none, with no chat.
-export const talkOf = (i: { slug: string; session: string | null }) => (i.session ? frame.data?.live[i.slug] ?? "idle" : "none");
 
 // The first frame comes over the sync socket, worked out afresh for this app (the server's sync.ts): fetching it as well
 // had rein work it out twice as the page opened, and drew whichever came first.

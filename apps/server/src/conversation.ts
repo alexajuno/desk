@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { statSync } from "node:fs";
 import * as transcript from "./transcript.ts";
-import { eachLine, eachLineInTurns, isAside, itemsOf, PUSH, Standing, type Entry, type Item } from "./transcript.ts";
+import { eachLine, eachLineInTurns, isAside, itemsOf, Standing, type Entry, type Item } from "./transcript.ts";
 
 const FIRST = 512 * 1024;
 const SAID = 16;
@@ -135,51 +135,4 @@ export function olderThan(end: Item[], whole: Item[]): Older | null {
 export async function pageOf(session: string, n: number, name: string): Promise<Item[] | null> {
   const whole = await wholeOf(session), page = whole.slice(n * PAGE, (n + 1) * PAGE);
   return page.length === PAGE && nameOf(page) === name ? page : null;
-}
-
-export interface Exchange { n: number; at: string; user: string; reply: string | null }
-
-const LONG = 8000, FIT = 24_000;
-
-function heard([e, items]: Kept): Item[] {
-  const said = items.filter((i) => i.t !== "tool" && i.t !== "thinking" && i.t !== "result");
-  if (!said.length) return said;
-  const content = e.message?.content ?? e.attachment?.prompt;
-  if (typeof content === "string" && (PUSH.test(content) || said.every((i) => i.t === "came")))
-    said[0].text = content.replace(PUSH, "").replace(/<\/(?:rein-push|desk-push|usher)>/, "").trim();
-  said[0].at ??= Date.parse(e.timestamp) || Date.now();
-  return said;
-}
-
-export async function exchangesIn(path: string): Promise<Exchange[]> {
-  const standing = new Standing<Item[]>();
-  await eachLineInTurns(path, 0, statSync(path).size, (line) => {
-    const one = parsed(line);
-    if (one) standing.add(one[0], heard(one));
-  });
-  const all: Exchange[] = [];
-  for (const i of once(standing.held)) {
-    if (i.t === "text") {
-      if (all.length) all[all.length - 1].reply = i.text!;
-    } else if ((i.t === "you" && !/^\/compact\b/.test(i.text!)) || (!all.length && i.text)) {
-      const user = [i.text, i.files && `Attached: ${i.files.join(", ")}`].filter(Boolean).join("\n\n");
-      all.push({ n: all.length + 1, at: new Date(i.at!).toISOString(), user, reply: null });
-    }
-  }
-  return all;
-}
-
-const middled = (s: string) =>
-  s.length <= LONG ? s : `${s.slice(0, LONG / 2)}\n… ${s.length - LONG} characters left out …\n${s.slice(-LONG / 2)}`;
-
-export function latest(all: Exchange[], before = Infinity): { turns: Exchange[]; earlier: number | null } {
-  const turns: Exchange[] = [];
-  for (let n = Math.min(all.length, before - 1), size = 0; n > 0; n--) {
-    const { user, reply, ...rest } = all[n - 1];
-    const turn = { ...rest, user: middled(user), reply: reply && middled(reply) };
-    size += turn.user.length + (turn.reply?.length ?? 0);
-    if (turns.length && size > FIT) break;
-    turns.unshift(turn);
-  }
-  return { turns, earlier: turns[0]?.n > 1 ? turns[0].n : null };
 }

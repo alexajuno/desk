@@ -1,10 +1,10 @@
 import { createElement, type AnchorHTMLAttributes, type ReactNode } from "react";
 import { Link } from "react-router";
 
-// rein's pages, all drawn by the app. A link to anything else under rein (a screenshot an issue keeps, a raw file)
+// rein's pages, all drawn by the app. A link to anything else under rein (a raw file)
 // loads it as a plain link.
 const PORTED = [/^\/issue\/[\w-]+$/, /^\/issues(\/(active|backlog))?$/, /^\/backlog$/, /^\/teams$/, /^\/agent\/[\w.-]+$/, /^\/team\/[\w-]+(\/(issues|all|active|backlog|projects))?$/, /^\/projects$/, /^\/project\/[\w-]+(\/issues|\/activity)?$/, /^\/$/,
-  /^\/inbox$/, /^\/chats$/, /^\/search$/, /^\/sessions$/, /^\/sessions\/[0-9a-f-]{36}$/, /^\/design$/, /^\/issue\/[\w-]+\/f\/[^/]+\.md$/];
+  /^\/inbox$/, /^\/chats$/, /^\/search$/, /^\/sessions$/, /^\/sessions\/[0-9a-f-]{36}$/, /^\/design$/];
 
 export function ported(path: string) {
   const { pathname } = new URL(path, location.origin);
@@ -15,7 +15,7 @@ export function ported(path: string) {
 export const reinPath = (pathname = location.pathname) => pathname;
 
 // A link to one of rein's pages: inside the app when the page lives here, else a plain link to the old page.
-export function Go({ to, children, ...rest }: { to: string; children?: ReactNode } & AnchorHTMLAttributes<HTMLAnchorElement>) {
+function Go({ to, children, ...rest }: { to: string; children?: ReactNode } & AnchorHTMLAttributes<HTMLAnchorElement>) {
   return ported(to) ? createElement(Link, { to, ...rest }, children) : createElement("a", { href: to, ...rest }, children);
 }
 

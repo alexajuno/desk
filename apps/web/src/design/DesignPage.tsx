@@ -4,23 +4,22 @@ import { type ReactNode, useLayoutEffect, useRef, useState, useSyncExternalStore
 import {
   AgentMark, BarButton, BareButton, BarPill, Button, CardRow, ChatPill, Checkbox, CheckChip, composerArea, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, CountPill, FileButton, FilterChip, FilterField, FloatPill, FoldButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, LineButton, linkBar, LinkBarButton, LinkField, Mention, PanelSearch, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, PropButton, PropText, QuietButton, RailMark, ReplyField, RingButton, RoundButton, RunRow, Segment, SelectButton, Shimmer, ShowLinesButton, StatusItem, StatusName, StatusText, StatusWord, StepBusy, StepLine, StepName, StepState, StepWhat, StripPart, Switch, SwitchLabel, Thumb, ToggleButton, toolbar, ToolbarButton, TreeRow, ViewButton, ViewDot, WorkRing,
 } from "luic";
-import { PRIORITIES, STATES } from "../lib/rein";
+import { STATES } from "../lib/rein";
 import { CodeBlock } from "../ui/CodeBlock";
 import { FieldChip, LabelChip, LabelDot, Pill, type Hue } from "../ui/Chip";
-import { FoldToggle, foldHead } from "../ui/FoldToggle";
 import { Folded, FromCard } from "../ui/FromCard";
 import { LiveDot } from "luic";
-import { Bar, BarCrumb, BarLink, BarMore, BarSep, BarTitle, Scroll } from "../ui/Page";
-import { GroupHead, Row, RowDate, RowIcon, RowTitle, Spacer, TreeList } from "../ui/Row";
+import { Bar, BarCrumb, BarMore, BarTitle, Scroll } from "../ui/Page";
+import { Row, RowDate, RowTitle, Spacer } from "../ui/Row";
 import { CommandInput } from "luic";
 import { NavCount, NavItem, NavLabel, NavTitle } from "../ui/Side";
 import { TextField } from "luic";
 import { Title } from "../ui/Title";
 import { MenuBox, MenuFoot, MenuFootButton, type MenuItem, MenuItems, MenuList } from "../ui/menu";
 import { Toast } from "luic";
-import { groupTip, tipSample } from "../ui/tooltip";
+import { tipSample } from "../ui/tooltip";
 import { RefChip, RefIcon } from "../sessions/refs";
-import { CHATS_ICON, RailIcon, small, CHEVRON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring, StateIcon, TICK, TRIANGLE, reinMark, githubMark, jiraMark, prGlyph, slackMark } from "../ui/icons";
+import { CHATS_ICON, RailIcon, small, CHEVRON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS,  Ring, StateIcon, TICK, TRIANGLE, reinMark, githubMark, jiraMark, prGlyph, slackMark } from "../ui/icons";
 import { color, motion, part, radius, shadow, size, space, type } from "luic/tokens.stylex";
 import { reinColor, reinPart } from "../ui/tokens.stylex";
 import { Comment, CommentEdit, CommentSettled, CommentTools, CommentWhen, CommentWho, commentText, MoreButton, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
@@ -114,7 +113,6 @@ export const DesignPage = observer(function DesignPage() {
           <Section title="Marks">
             <div {...stylex.props(s.grid)}>
               {(["review", ...STATES] as const).map((st) => <Asset key={st} name={`StateIcon ${st}`}><StateIcon state={st} /></Asset>)}
-              {PRIORITIES.map((p) => <Asset key={p} name={`PrioIcon ${p}`}><PrioIcon level={p} /></Asset>)}
               {["open", "draft", "merged", "closed"].map((st) => <Asset key={st} name={`prGlyph ${st}`}>{prGlyph(st)}</Asset>)}
               <Asset name="Ring"><Ring /></Asset>
             </div>
@@ -166,15 +164,14 @@ export const DesignPage = observer(function DesignPage() {
               <PropText wrap>PropText wrap: ~/projects/rein/.claude/worktrees/where-the-work-landed/and-on-and-on</PropText>
             </div>
           </Section>
-          <Section title="FoldToggle and Checkbox">
+          <Section title="Checkbox">
             <div {...stylex.props(s.row)}>
-              <span {...stylex.props(s.fold, foldHead.head, stylex.defaultMarker())}><FoldToggle />A section</span>
               <Checkbox defaultChecked aria-label="Checked" />
               <Checkbox aria-label="Unchecked" />
             </div>
           </Section>
           <Section title="Title">
-            <Title title="An issue's title, editable where it is" save={() => {}} />
+            <Title title="A title, editable where it is" save={() => {}} />
           </Section>
           <Section title="LiveDot">
             <div {...stylex.props(s.row)}>
@@ -199,18 +196,16 @@ export const DesignPage = observer(function DesignPage() {
             </div>
           </Section>
           <Section title="Row">
-            <GroupHead value="open" folded={false} toggle={() => {}} icon={<StateIcon state="running" />} label="In Progress" count={3} add={() => {}} />
-            <TreeList>
+            <ul>
               {ROWS.map(([name, look]) => (
                 <li key={name}>
                   <Row to="/design" inTree {...look}>
-                    <RowIcon dim={look.context}><PrioIcon level="high" /></RowIcon><RowIcon dim={look.context}><StateIcon state="running" /></RowIcon>
+                    <StateIcon state="running" />
                     <RowTitle>{name}</RowTitle><Spacer /><RowDate dim={look.context}>Dec 13</RowDate>
                   </Row>
                 </li>
               ))}
-            </TreeList>
-            <GroupHead value="folded" folded toggle={() => {}} icon={<StateIcon state="backlog" />} label="Backlog" count={12} />
+            </ul>
             <div {...stylex.props(s.row)}>
               <Asset name="card"><Row to="/design" card><RowTitle>A card</RowTitle><RowDate>Dec 13</RowDate></Row></Asset>
               <Asset name="card focus"><Row to="/design" card focus><RowTitle>A card</RowTitle><RowDate>Dec 13</RowDate></Row></Asset>
@@ -288,7 +283,7 @@ export const DesignPage = observer(function DesignPage() {
           <Section title="Bar">
             <Bar crumb={<BarTitle>Issues</BarTitle>} tools={<IconButton type="button" round label="Display options" icon={GLYPH.pencil} />} />
             <Bar crumb={<BarTitle page>Design</BarTitle>} />
-            <Bar crumb={<><BarLink crumb to="/design">Issues</BarLink><BarSep /><BarCrumb>An issue's title</BarCrumb></>} tools={<BarMore title="Actions" />} />
+            <Bar crumb={<><BarCrumb>An issue's title</BarCrumb></>} tools={<BarMore title="Actions" />} />
           </Section>
           <Section title="Side">
             <div {...stylex.props(s.row, s.top)}>
@@ -356,8 +351,7 @@ export const DesignPage = observer(function DesignPage() {
             <div {...stylex.props(s.row)}>
               <TipSample title="Filter  F" />
               <TipSample title="Go to inbox  G then I" />
-              <TipSample title={"Chat  1\nChanges  2\nIssue  3"} />
-              <TipSample title="" group raised />
+              <TipSample title={"Chat  1\nChanges  2"} />
             </div>
           </Section>
           <Section title="Toast">
@@ -581,9 +575,9 @@ function Token({ name, children }: { name: string; children?: ReactNode }) {
   );
 }
 
-function TipSample({ title, group, raised }: { title: string; group?: boolean; raised?: boolean }) {
+function TipSample({ title, raised }: { title: string; raised?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => { box.current?.replaceChildren(tipSample(group ? groupTip(false) : title, raised)); }, [title, group, raised]);
+  useLayoutEffect(() => { box.current?.replaceChildren(tipSample(title, raised)); }, [title, raised]);
   return <div ref={box} />;
 }
 
@@ -631,7 +625,6 @@ const s = stylex.create({
   still: { position: "relative", zIndex: "auto", left: "auto", right: "auto", top: "auto", bottom: "auto", transform: "none", flexShrink: 0 },
   wide: { width: "100%", maxWidth: "100%" },
   props: { width: 272, paddingInline: space["--space-8"] },
-  fold: { marginLeft: space["--space-24"], fontSize: type["--font-size-xl"], fontWeight: type["--weight-semibold"], color: color["--text-1"] },
   rail: { flexDirection: "column", gap: 0, alignItems: "flex-end" },
   cardBox: {
     display: "block",

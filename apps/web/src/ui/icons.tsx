@@ -2,10 +2,10 @@
 // follow the theme. Each renders the same SVG the old pages drew.
 import * as stylex from "@stylexjs/stylex";
 import { cloneElement, type ReactElement, type ReactNode } from "react";
-import type { Priority, State, Status } from "../lib/rein";
+import type { Status } from "../lib/rein";
 import { cls } from "./sx";
 
-const FILL: Record<string, number> = { backlog: 0, todo: 0, running: 0.5, landing: 0.9 };
+const FILL: Record<string, number> = { backlog: 0, todo: 0, running: 0.5 };
 
 export function StateIcon({ state, size = 14, xstyle }: { state: Status | "todo"; size?: number; xstyle?: stylex.StyleXStyles }) {
   const className = xstyle ? cls(xstyle) : undefined;
@@ -52,31 +52,6 @@ function stateSvg(state: Status | "todo", size: number): ReactElement<{ classNam
   );
 }
 
-export function PrioIcon({ level }: { level: Priority }) {
-  if (level === "urgent")
-    return (
-      <svg width="16" height="16" viewBox="0 0 16 16" style={{ fill: "var(--urgent)" }}>
-        <path d="M3 1C1.91 1 1 1.91 1 3v10c0 1.09.91 2 2 2h10c1.09 0 2-.91 2-2V3c0-1.09-.91-2-2-2H3zm4 3h2l-.25 5H7.25L7 4zm2 7a1 1 0 1 1-2 0 1 1 0 0 1 2 0z" />
-      </svg>
-    );
-  if (level === "none")
-    return (
-      <svg width="16" height="16" viewBox="0 0 16 16" style={{ fill: "var(--text-3)" }}>
-        <rect x="1.5" y="7.25" width="3" height="1.5" rx=".5" />
-        <rect x="6.5" y="7.25" width="3" height="1.5" rx=".5" />
-        <rect x="11.5" y="7.25" width="3" height="1.5" rx=".5" />
-      </svg>
-    );
-  const n = { high: 3, medium: 2, low: 1 }[level];
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" style={{ fill: "var(--prio)" }}>
-      <rect x="1.5" y="8" width="3" height="6" rx="1" />
-      <rect x="6.5" y="5" width="3" height="9" rx="1" {...(n < 2 ? { fillOpacity: ".4" } : {})} />
-      <rect x="11.5" y="2" width="3" height="12" rx="1" {...(n < 3 ? { fillOpacity: ".4" } : {})} />
-    </svg>
-  );
-}
-
 // An open session that is idle: the status circle with nothing in it.
 export function Ring({ size = 14 }: { size?: number }) {
   return (
@@ -84,11 +59,6 @@ export function Ring({ size = 14 }: { size?: number }) {
       <circle cx="7" cy="7" r="6" stroke="currentColor" strokeWidth="1.5" />
     </svg>
   );
-}
-
-export function fieldIcon(field: "state" | "priority", value: string): ReactNode {
-  if (field === "state") return <StateIcon state={value as State} />;
-  return <PrioIcon level={value as Priority} />;
 }
 
 // One of Linear's icons, drawn filled rather than stroked.

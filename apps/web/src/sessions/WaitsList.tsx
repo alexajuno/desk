@@ -3,7 +3,7 @@ import { observer } from "mobx-react-lite";
 import { useState, type ReactNode } from "react";
 import { IconButton, PickHead } from "luic";
 import { usePage } from "../api/page";
-import { refOf, threadIcon, type LinkedThread } from "../issues/linked";
+import { refOf, threadIcon, type LinkedThread } from "./linked";
 import { waits } from "../store/waits";
 import { GLYPH, jiraMark, small } from "../ui/icons";
 import { media } from "luic/media.stylex";

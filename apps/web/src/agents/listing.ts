@@ -2,7 +2,7 @@ import { computed } from "mobx";
 import type { State, Status } from "../lib/rein";
 import { catalog } from "../search/chats";
 import { frame } from "../store/frame";
-import { issues, type Chat, type InboxRow } from "../store/issues";
+import { synced, type Chat, type InboxRow } from "../store/synced";
 import { ui } from "../store/ui";
 
 export interface AgentRow {
@@ -49,9 +49,9 @@ function rowOfChat(c: Chat, r: InboxRow | undefined, busy: Set<string>): AgentRo
 
 function allRows(): AgentRow[] {
   const busy = new Set((frame.data?.sessions ?? []).filter((s) => s.turn).map((s) => s.session)), news = new Map<string, InboxRow>();
-  for (const r of issues.inbox.values()) if (!r.gone && r.session) news.set(r.session, r);
+  for (const r of synced.inbox.values()) if (!r.gone && r.session) news.set(r.session, r);
   const rows: AgentRow[] = [];
-  for (const c of issues.chats.values()) {
+  for (const c of synced.chats.values()) {
     const row = !c.lead && !c.deleted && rowOfChat(c, news.get(c.session), busy);
     if (row) rows.push(row);
   }
@@ -63,7 +63,4 @@ const bySession = computed(() => new Map(rows.get().map((r) => [r.session, r])))
 
 export const agentRows = () => rows.get();
 export const rowOfSession = (session: string | null | undefined): AgentRow | undefined => bySession.get().get(session ?? "");
-// Where an issue stands: as its chat does, when it has one.
-export const statusOf = (slug: string): Status | undefined => rowOfSession(issues.sessionOf(slug))?.status ?? issues.bySlug.get(slug)?.state;
-
 export const countOf = (status: Status) => rows.get().filter((r) => r.status === status).length;

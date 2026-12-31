@@ -6,7 +6,7 @@ import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, type ReactNode } from "react";
 import { StripPart } from "luic";
-import { frontOf, Mark, TaskList, type PlanStep } from "../issues/Progress";
+import { frontOf, Mark, TaskList, type PlanStep } from "./Progress";
 import { prime } from "../api/page";
 import { keyOf } from "../lib/keys";
 import { waits as allWaits } from "../store/waits";

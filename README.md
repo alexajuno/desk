@@ -6,7 +6,7 @@ rein runs Claude Code through the Agent SDK and gives it the interface I want to
 
 ![A chat in rein, where Claude has fixed a slow import and added a progress bar](docs/images/chat.png)
 
-- **One chat in the middle.** Everything else is behind <kbd>Ctrl</kbd> <kbd>K</kbd>: every chat and issue, in one list, with the latest on top.
+- **One chat in the middle.** Everything else is behind <kbd>Ctrl</kbd> <kbd>K</kbd>: every chat, in one list, with the latest on top.
 - **Chats keep going.** They run in a process of their own, so rein can restart in the middle of a reply.
 - **It works from my phone.** When a reply is in, the notification says what it said.
 - **`@` finds any folder or file**, in any of my repos.
