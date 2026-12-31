@@ -24,6 +24,8 @@ export function finish(r: AgentRow) {
   toast(`Done: ${r.title}`, { label: "Undo", run: () => void setChat(r.session, "state", was) });
 }
 
+export const reopen = (r: AgentRow) => void setChat(r.session, "state", "running");
+
 export async function startAgent(slug: string) {
   go(`/issue/${slug}`);
   ui.paint(slug, "state", "running");

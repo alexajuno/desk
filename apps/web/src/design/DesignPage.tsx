@@ -113,7 +113,7 @@ export const DesignPage = observer(function DesignPage() {
           </Section>
           <Section title="Marks">
             <div {...stylex.props(s.grid)}>
-              {STATES.map((st) => <Asset key={st} name={`StateIcon ${st}`}><StateIcon state={st} /></Asset>)}
+              {(["review", ...STATES] as const).map((st) => <Asset key={st} name={`StateIcon ${st}`}><StateIcon state={st} /></Asset>)}
               {PRIORITIES.map((p) => <Asset key={p} name={`PrioIcon ${p}`}><PrioIcon level={p} /></Asset>)}
               {["open", "draft", "merged", "closed"].map((st) => <Asset key={st} name={`prGlyph ${st}`}>{prGlyph(st)}</Asset>)}
               <Asset name="Ring"><Ring /></Asset>

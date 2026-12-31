@@ -20,9 +20,10 @@ import { drawnBy, markdown } from "../lib/markdown";
 import { enterSends } from "../lib/keys";
 import { phone } from "../lib/phone";
 import { picks as searched } from "../search/picks";
+import { canFinish, finish, reopen } from "../agents/acts";
 import { rowOfSession } from "../agents/listing";
 import { STATUS_NAMES } from "../lib/rein";
-import { folderMenu, statusMenu } from "../issues/menus";
+import { folderMenu, isClosed } from "../issues/menus";
 import { toClipboard } from "../issues/actions";
 import { dock, type Tab } from "../store/dock";
 import { CHEVRON, reinMark, GLYPH, RailIcon, small, StateIcon } from "../ui/icons";
@@ -321,12 +322,14 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
 
 
 // The chat's status before its title, as its row in the list starts with it: its icon alone, a quiet chip filled only
-// under the mouse, that opens the status menu.
+// under the mouse. A click marks the chat done, the one status that is the user's to set, and another opens it again.
 const HeadStatus = observer(function HeadStatus({ id }: { id: string }) {
   const row = rowOfSession(id);
   if (!row) return null;
+  const done = isClosed(row.status), can = done || canFinish(row);
+  const title = `${STATUS_NAMES[row.status]}${done ? ": open it again" : can ? ": mark as done  Ctrl ↵" : ""}`;
   return (
-    <FieldChip look="quiet" title={`${STATUS_NAMES[row.status]}: change status`} onClick={(e) => { if (!toggled(e.currentTarget)) statusMenu(id, { anchor: e.currentTarget }); }}>
+    <FieldChip look="quiet" title={title} onClick={() => { if (done) reopen(row); else if (can) finish(row); }}>
       <span {...stylex.props(fr.headStatus)}><StateIcon state={row.status} /></span>
     </FieldChip>
   );
@@ -1678,6 +1681,9 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
             } else if (e.key === "Enter" && e.ctrlKey && s.working) {
               e.preventDefault();
               void sendNow();
+            } else if (e.key === "Enter" && e.ctrlKey && empty && canFinish(rowOfSession(s.id))) {
+              e.preventDefault();
+              finish(rowOfSession(s.id)!); // as Ctrl Enter does on a row of the list
             } else if (e.key === "Enter" && enterSends(e)) {
               e.preventDefault();
               void send();
