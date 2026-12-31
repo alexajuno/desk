@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync,
 import { dirname, join } from "node:path";
 import * as agents from "./agents.ts";
 import * as chats from "./chats.ts";
-import { AGY_PROJECTS, DATA_DIR, expand, HOME, PORT } from "./config.ts";
+import { DATA_DIR, expand, HOME, PORT } from "./config.ts";
 import * as store from "./issues.ts";
 import type { Issue } from "./issues.ts";
 import * as sessiontext from "./sessiontext.ts";
@@ -149,38 +149,36 @@ export function refresh(): Map<string, TableRow> {
   }
   const seen = new Set<string>();
   let changed = false;
-  for (const root of [PROJECTS, AGY_PROJECTS]) {
-    for (const dir of existsSync(root) ? readdirSync(root) : []) {
-      let names: string[];
+  for (const dir of existsSync(PROJECTS) ? readdirSync(PROJECTS) : []) {
+    let names: string[];
+    try {
+      names = readdirSync(join(PROJECTS, dir));
+    } catch {
+      continue;
+    }
+    for (const name of names) {
+      if (!name.endsWith(".jsonl")) continue;
+      const path = join(PROJECTS, dir, name), sid = name.slice(0, -6);
+      let stat;
       try {
-        names = readdirSync(join(root, dir));
+        stat = statSync(path);
       } catch {
         continue;
       }
-      for (const name of names) {
-        if (!name.endsWith(".jsonl")) continue;
-        const path = join(root, dir, name), sid = name.slice(0, -6);
-        let stat;
-        try {
-          stat = statSync(path);
-        } catch {
-          continue;
-        }
-        if (!stat.isFile()) continue;
-        seen.add(sid);
-        let row = table.get(sid);
-        const born = (stat.birthtimeMs || stat.mtimeMs) / 1000;
-        if (row && row.born === undefined) [row.born, changed] = [born, true]; // a row from before born was kept
-        if (row && row.path === path && row.read_to === stat.size) continue;
-        // new, written anew, or moved with its chat to another folder's transcripts, where the cached path no longer is
-        if (!row || row.path !== path || stat.size < row.read_to) {
-          row = { id: sid, path, read_to: 0, born };
-          table.set(sid, row);
-        }
-        readRow(row);
-        row.moved = stat.mtimeMs / 1000;
-        changed = true;
+      if (!stat.isFile()) continue;
+      seen.add(sid);
+      let row = table.get(sid);
+      const born = (stat.birthtimeMs || stat.mtimeMs) / 1000;
+      if (row && row.born === undefined) [row.born, changed] = [born, true]; // a row from before born was kept
+      if (row && row.path === path && row.read_to === stat.size) continue;
+      // new, written anew, or moved with its chat to another folder's transcripts, where the cached path no longer is
+      if (!row || row.path !== path || stat.size < row.read_to) {
+        row = { id: sid, path, read_to: 0, born };
+        table.set(sid, row);
       }
+      readRow(row);
+      row.moved = stat.mtimeMs / 1000;
+      changed = true;
     }
   }
   for (const sid of [...table.keys()]) if (!seen.has(sid)) { table.delete(sid); changed = true; }

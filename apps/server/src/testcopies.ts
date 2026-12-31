@@ -124,7 +124,7 @@ async function launch(port: number, code: string) {
 
 async function stop(port: number) {
   await run(["systemctl", "--user", "stop", unitOf(port)]);
-  await run(["systemctl", "--user", "stop", `rein-host-${port}-*`, `rein-agyhost-${port}-*`]);
+  await run(["systemctl", "--user", "stop", `rein-host-${port}-*`]);
   await run(["systemctl", "--user", "reset-failed", unitOf(port)]);
 }
 

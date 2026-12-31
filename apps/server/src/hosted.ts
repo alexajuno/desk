@@ -15,30 +15,20 @@ import { request as httpRequest } from "node:http";
 import { basename, dirname, join } from "node:path";
 import { spawn } from "node:child_process";
 import { WebSocket } from "ws";
-import { isAgyModel } from "./agy.ts";
-import { DATA_DIR, HOME, PORT, REPO } from "./config.ts";
+import { HOME, PORT, REPO } from "./config.ts";
 import { sleep, which } from "./proc.ts";
 import type { Status, Task } from "./streamed.ts";
-import { isAgy, pathOf } from "./transcript.ts";
-
-type Provider = "claude" | "agy";
+import { pathOf } from "./transcript.ts";
 
 const RUN = process.env.XDG_RUNTIME_DIR || "/tmp";
 const NAMED = new RegExp(`^rein-host-${PORT}-([0-9a-f]{12})\\.sock$`);
-const AGY_NAMED = new RegExp(`^rein-agyhost-${PORT}-([0-9a-f]{12})\\.sock$`);
-const socketOf = (version: string, provider: Provider = "claude") =>
-  join(RUN, `rein-${provider === "agy" ? "agyhost" : "host"}-${PORT}-${version}.sock`);
-const providerOfSocket = (socket: string): Provider => (AGY_NAMED.test(basename(socket)) ? "agy" : "claude");
+const socketOf = (version: string) => join(RUN, `rein-host-${PORT}-${version}.sock`);
 const HOST = join(REPO, "apps", "server", "src", "host.ts");
-const AGY_HOST = join(REPO, "apps", "server", "src", "agyhost.ts");
 // The files a host runs, whose content is its version: the same list as host.ts's VERSION, or rein takes every host for
 // an older one and starts another beside it, on the same socket, each time one says hello.
 const CODE = ["host", "streamed"].map((f) => join(dirname(HOST), `${f}.ts`));
-const AGY_CODE = ["agyhost", "agy"].map((f) => join(dirname(AGY_HOST), `${f}.ts`));
 const LOG = join(HOME, ".cache", "rein", `host-${PORT}.log`);
-const AGY_LOG = join(HOME, ".cache", "rein", `agyhost-${PORT}.log`);
 const UNIT = `rein-host-${PORT}`;
-const AGY_UNIT = `rein-agyhost-${PORT}`;
 
 export interface HostRow {
   id: string;
@@ -53,7 +43,6 @@ export interface HostRow {
 interface Host {
   socket: string;
   version: string;
-  provider: Provider;
 }
 
 export type Content = string | Record<string, unknown>[];
@@ -78,9 +67,7 @@ export interface StartOptions {
 }
 
 // The version a host of the code checked out now would report (host.ts computes it the same way).
-const hashFiles = (files: string[]) => files.reduce((h, f) => h.update(readFileSync(f)), createHash("sha1")).digest("hex").slice(0, 12);
-const current = (provider: Provider = "claude") => hashFiles(provider === "agy" ? AGY_CODE : CODE);
-export const version = () => current("claude");
+export const version = () => CODE.reduce((h, f) => h.update(readFileSync(f)), createHash("sha1")).digest("hex").slice(0, 12);
 
 export class HostError extends Error {
   status: number;
@@ -126,7 +113,7 @@ function sockets(): string[] {
   } catch {
     // no runtime folder, so no host
   }
-  return names.filter((n) => NAMED.test(n) || AGY_NAMED.test(n)).map((n) => join(RUN, n));
+  return names.filter((n) => NAMED.test(n)).map((n) => join(RUN, n));
 }
 
 let known: Host[] = []; // the hosts at the last look
@@ -134,16 +121,14 @@ let known: Host[] = []; // the hosts at the last look
 // The hosts that answer now.
 async function look(): Promise<Host[]> {
   const found = await Promise.all(sockets().map(async (socket): Promise<Host | null> => {
-    const provider = providerOfSocket(socket);
-    const pattern = provider === "agy" ? AGY_NAMED : NAMED;
     try {
-      return { socket, version: await versionAt(socket), provider };
+      return { socket, version: await versionAt(socket) };
     } catch (e) {
       // One too busy to answer still runs, of the version it said before, or its socket's name says.
       if (e instanceof HostError && e.status === 504)
-        return { socket, version: known.find((h) => h.socket === socket)?.version ?? pattern.exec(basename(socket))?.[1] ?? "", provider };
+        return { socket, version: known.find((h) => h.socket === socket)?.version ?? NAMED.exec(basename(socket))?.[1] ?? "" };
       // Nothing listens there: a host that ended left it, unless one is starting, which may be about to listen on it.
-      if ((e as NodeJS.ErrnoException).code === "ECONNREFUSED" && !launching[provider]) rmSync(socket, { force: true });
+      if ((e as NodeJS.ErrnoException).code === "ECONNREFUSED" && !launching) rmSync(socket, { force: true });
       return null;
     }
   }));
@@ -153,44 +138,39 @@ async function look(): Promise<Host[]> {
 // Start a host of the code checked out now, on the socket of its version, in a systemd scope of its own, so that
 // rein.service's restart, which stops everything in its cgroup, leaves it and its sessions running (on 15 Oct one
 // restart of rein killed every session it had started); its output goes to LOG.
-async function launch(version: string, provider: Provider): Promise<Host> {
-  const socket = socketOf(version, provider);
-  const log = provider === "agy" ? AGY_LOG : LOG;
-  const entry = provider === "agy" ? AGY_HOST : HOST;
-  const unit = provider === "agy" ? AGY_UNIT : UNIT;
-  mkdirSync(dirname(log), { recursive: true });
-  const out = openSync(log, "a");
+async function launch(version: string): Promise<Host> {
+  const socket = socketOf(version);
+  mkdirSync(dirname(LOG), { recursive: true });
+  const out = openSync(LOG, "a");
   const node = process.execPath;
-  const args = provider === "agy"
-    ? ["--socket", socket, "--data", DATA_DIR, "--rein", `http://127.0.0.1:${PORT}`]
-    : ["--socket", socket, "--rein", `http://127.0.0.1:${PORT}`]; // the host tells rein what each session does (turns.ts)
+  const args = ["--socket", socket, "--rein", `http://127.0.0.1:${PORT}`]; // the host tells rein what each session does (turns.ts)
   const argv = which("systemd-run")
-    ? ["systemd-run", "--user", "--scope", "--slice=agents.slice", `--unit=${unit}-${Date.now()}`, "--collect", "--quiet", "--", node, entry, ...args]
-    : [node, entry, ...args];
+    ? ["systemd-run", "--user", "--scope", "--slice=agents.slice", `--unit=${UNIT}-${Date.now()}`, "--collect", "--quiet", "--", node, HOST, ...args]
+    : [node, HOST, ...args];
   const { sessionEnv } = await import("./agents.ts");
   spawn(argv[0], argv.slice(1), { cwd: REPO, env: await sessionEnv(), detached: true, stdio: ["ignore", out, out] }).unref();
   for (let i = 0; i < 100; i++) {
     try {
-      return { socket, version: await versionAt(socket), provider };
+      return { socket, version: await versionAt(socket) };
     } catch {
       await sleep(100);
     }
   }
-  throw new Error(`The ${provider === "agy" ? "agy " : ""}session host did not start; see ${log}`);
+  throw new Error(`The session host did not start; see ${LOG}`);
 }
 
 // A start under way, one at a time: a session's and rein's tick could otherwise start two hosts on the same socket, and
 // the second would leave the first running with no way in.
-const launching: Record<Provider, Promise<Host> | null> = { claude: null, agy: null };
+let launching: Promise<Host> | null = null;
 
 // The host of the code checked out now, started if none answers.
-function newest(provider: Provider = "claude"): Promise<Host> {
-  return (launching[provider] ??= (async () => {
+function newest(): Promise<Host> {
+  return (launching ??= (async () => {
     try {
-      const version = current(provider);
-      return (await look()).find((h) => h.provider === provider && h.version === version) ?? (await launch(version, provider));
+      const now = version();
+      return (await look()).find((h) => h.version === now) ?? (await launch(now));
     } finally {
-      launching[provider] = null;
+      launching = null;
     }
   })());
 }
@@ -200,25 +180,23 @@ function newest(provider: Provider = "claude"): Promise<Host> {
 export async function standing(): Promise<"none" | "current" | "older"> {
   const hosts = await look();
   await sessions(true);
-  return !hosts.length ? "none" : hosts.some((h) => h.version === current(h.provider)) ? "current" : "older";
+  return !hosts.length ? "none" : hosts.some((h) => h.version === version()) ? "current" : "older";
 }
 
 // rein's tick: each host of older code is asked to quit once it lists no session, and refuses while one works, so a
 // later tick asks again. Once code lands, a host of it starts at once, beside the older ones, which take no new session.
 export async function keepCurrent(): Promise<void> {
   const hosts = await look();
-  const older = hosts.filter((h) => h.version !== current(h.provider));
+  const older = hosts.filter((h) => h.version !== version());
   if (!older.length) return;
-  const staleProviders = new Set<Provider>();
   for (const h of older) {
-    staleProviders.add(h.provider);
     try {
       if (!(await call<HostRow[]>(h.socket, "GET", "/sessions", undefined, 3000)).length) await call(h.socket, "POST", "/quit", {}, 5000);
     } catch {
       // busy, or gone already
     }
   }
-  for (const provider of staleProviders) await newest(provider);
+  await newest();
 }
 
 const listed = new Map<string, HostRow[]>(); // what each host last listed, by its socket
@@ -251,14 +229,13 @@ export async function holds(id: string | null | undefined): Promise<HostRow | nu
 }
 
 // The socket of the host holding the session, as last listed; with none, the newest's, where each session starts.
-const at = (id: string) => where.get(id) ?? socketOf(current());
+const at = (id: string) => where.get(id) ?? socketOf(version());
 
 // Each session starts on the host of the code checked out now. One an older host still holds stays there, as one host
 // would refuse a second process of a session it holds.
 export async function start(o: StartOptions): Promise<HostRow> {
   if (o.resume && o.id && !pathOf(o.id)) o = { ...o, resume: false }; // never got a message: starts afresh, under the same id
-  const provider: Provider = isAgyModel(o.model) || isAgy(o.id) ? "agy" : "claude";
-  const host = await newest(provider);
+  const host = await newest();
   if (o.id && (await holds(o.id)) && where.get(o.id) !== host.socket) throw new HostError("An older session host still holds this session", 409);
   const row = await call<HostRow>(host.socket, "POST", "/sessions", o);
   where.set(row.id, host.socket);
@@ -270,8 +247,8 @@ export async function start(o: StartOptions): Promise<HostRow> {
 // working or running a task, moves to the newest instead: closed there, and the 404 tells the caller to start
 // it again with the message (agents.ts, tell), as one the host closed.
 export async function send(id: string, content: Content, uuid?: string, now = false, compact = false): Promise<HostRow> {
-  const socket = at(id), provider = providerOfSocket(socket), row = listed.get(socket)?.find((r) => r.id === id);
-  if (socket !== socketOf(current(provider), provider) && row && !row.working && !row.tasks) {
+  const socket = at(id), row = listed.get(socket)?.find((r) => r.id === id);
+  if (socket !== socketOf(version()) && row && !row.working && !row.tasks) {
     await close(id);
     throw new HostError("It moves to the newest session host", 404);
   }

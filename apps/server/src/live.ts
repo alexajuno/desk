@@ -24,7 +24,6 @@ import { readdir } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import type { WebSocket } from "ws";
 import * as agents from "./agents.ts";
-import * as agy from "./agy.ts";
 import * as chats from "./chats.ts";
 import { HOME, tilde } from "./config.ts";
 import * as conversation from "./conversation.ts";
@@ -559,12 +558,6 @@ export async function commands(id: string): Promise<Command[]> {
     } catch {
       // closed meanwhile
     }
-  }
-  if (agy.isAgyModel(models.pickOf(id).model) || transcript.isAgy(id)) {
-    return [
-      { name: "model", description: "Set the AI model for agy", argumentHint: "<model>" },
-      { name: "effort", description: "Set effort level for model usage", argumentHint: "<low|medium|high|xhigh>" },
-    ];
   }
   const cwd = (await meta(id)).cwd;
   const had = new Set<string>();

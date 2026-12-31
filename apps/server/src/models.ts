@@ -13,7 +13,6 @@ import { statSync } from "node:fs";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { query, type ModelInfo, type Query, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
-import * as agy from "./agy.ts";
 import { type Effort, EFFORTS, HOME, TEST } from "./config.ts";
 import * as db from "./db.ts";
 import { sql } from "./db.ts";
@@ -103,10 +102,9 @@ async function save(session: string, pick: Pick) {
 // the model's own, which drops the effort picked. "Model 'x' not found" leaves the pick as it was.
 export async function ran(session: string, run: { command: string; args: string; said: string }) {
   const arg = run.args.toLowerCase(); // Claude Code takes /model Sonnet and /effort HIGH
-  const onAgy = agy.isAgyModel(pickOf(session).model) || transcript.isAgy(session);
   if (run.command === "model" && arg && run.said.startsWith("Set model to")) {
     await keep(session, { model: arg });
-    if (!onAgy && !agy.isAgyModel(arg)) await inTurn("model", () => remember(arg));
+    await inTurn("model", () => remember(arg));
   }
   else if (run.command === "effort" && run.said.startsWith("Set effort level to")) await keep(session, { effort: arg as Effort });
   else if (run.command === "effort" && run.said.startsWith("Effort level set to auto")) await save(session, { ...pickOf(session), effort: undefined });
@@ -115,13 +113,6 @@ export async function ran(session: string, run: { command: string; args: string;
 // A model as the chip names it, with the efforts it takes and the one Claude Code gives it; with none named, the one a new
 // session starts on. A model Claude Code no longer lists, which a resumed session may run on, is offered every effort.
 export async function describe(named?: string): Promise<Shown & { efforts: string[] }> {
-  if (agy.isAgyModel(named)) {
-    const known = agy.knownModels();
-    const split = agy.splitCliModel(named!);
-    const entry = known.find((m) => m.value === split.model) ?? (await agy.fetchModels()).find((m) => m.value === split.model);
-    if (entry) return { model: entry.value, name: entry.name, effort: split.effort || entry.effort, efforts: entry.efforts };
-    return { model: split.model, name: split.model.slice(agy.AGY_PREFIX.length), effort: split.effort || "high", efforts: [...agy.AGY_EFFORTS] };
-  }
   await all().catch(() => {});
   const { model, effort } = startsOn(named), entry = entryOf(model);
   return { model, name: nameOf(model), effort, efforts: entry ? entry.supportedEffortLevels ?? [] : [...EFFORTS] };
@@ -132,41 +123,6 @@ export async function describe(named?: string): Promise<Shown & { efforts: strin
 // included; one it does not takes it when the host starts it again.
 export async function change(session: string, pick: Pick): Promise<string> {
   if (pick.effort !== undefined && !EFFORTS.includes(pick.effort)) throw new Error(`Effort is one of ${EFFORTS.join(", ")}.`);
-  const hasTranscript = Boolean(transcript.pathOf(session));
-  const wasAgy = transcript.isAgy(session) || agy.isAgyModel(pickOf(session).model);
-  const targetAgy = pick.model !== undefined ? agy.isAgyModel(pick.model) : wasAgy;
-
-  if (hasTranscript && pick.model !== undefined && transcript.isAgy(session) !== targetAgy) {
-    throw new Error("Start a new chat to switch between Claude and agy.");
-  }
-
-  if (targetAgy) {
-    let model = pick.model ?? pickOf(session).model;
-    const known = agy.knownModels();
-    const agyList = known.length ? known : await agy.fetchModels();
-    if (pick.model !== undefined) {
-      const split = agy.splitCliModel(pick.model);
-      const found = agyList.find((m) => m.value === split.model) ?? (await agy.fetchModels(true)).find((m) => m.value === split.model);
-      if (!found) throw new Error(`agy has no model ${pick.model}.`);
-      model = found.value;
-      const effort = pick.effort ?? (split.effort || found.effort || undefined);
-      await keep(session, { model, ...(effort ? { effort: effort as Effort } : {}) });
-    } else {
-      await keep(session, pick);
-    }
-    const nowPick = pickOf(session);
-    const row = await hosted.holds(session);
-    if (row) {
-      try {
-        await hosted.settings(session, nowPick);
-        return await hosted.runs(session).then((now) => now.effort ?? "", () => nowPick.effort ?? "");
-      } catch {
-        if (!row.working) await hosted.close(session).catch(() => {});
-      }
-    }
-    return nowPick.effort ?? "";
-  }
-
   const lists = (models?: ModelInfo[]) => models?.some((m) => m.value === pick.model);
   if (pick.model !== undefined && !lists(told?.models) && !lists(await all())) throw new Error(`Claude Code has no model ${pick.model}.`);
   await keep(session, pick);
@@ -334,11 +290,9 @@ function nameOf(model: string): string {
 
 export async function menu(): Promise<Model[]> {
   const families = new Set<string>();
-  const claude = (await all().catch(() => [] as ModelInfo[]))
+  return (await all().catch(() => [] as ModelInfo[]))
     .filter((m) => m.value !== "default" && !families.has(m.displayName.split(" ")[0]) && families.add(m.displayName.split(" ")[0]))
     .map((m) => ({ value: m.value, name: m.displayName, efforts: m.supportedEffortLevels ?? [], effort: told?.efforts?.[m.value] ?? "" }));
-  const agyModels = agy.knownModels().map((m) => ({ value: m.value, name: m.name, efforts: m.efforts, effort: m.effort }));
-  return [...claude, ...agyModels];
 }
 
 // --- the context -----------------------------------------------------------------------------------------------------
@@ -394,6 +348,5 @@ async function listen() {
   const kept = (await sql().query<{ value: string }>("select value from meta where name = 'claude models'")).rows[0]?.value;
   if (kept) told = JSON.parse(kept) as Told;
   void all().catch(() => {}); // looks at Claude Code's version now
-  void agy.fetchModels().catch(() => {});
   turns.onChange((_sessions, ended, compacted) => { for (const session of [...ended, ...compacted]) recount(session); });
 }

@@ -19,7 +19,7 @@
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
-import { AGY_PROJECTS, HOME, UPLOADS_DIR } from "./config.ts";
+import { HOME, UPLOADS_DIR } from "./config.ts";
 import { sleep } from "./proc.ts";
 import * as uploads from "./uploads.ts";
 import type { Hunk } from "./diff.ts";
@@ -86,41 +86,23 @@ let index = new Map<string, string[]>(), indexed = 0;
 
 function reindex() {
   const next = new Map<string, string[]>();
-  for (const root of [PROJECTS, AGY_PROJECTS]) {
-    if (!existsSync(root)) continue;
-    for (const dir of readdirSync(root)) {
-      let names: string[];
-      try {
-        names = readdirSync(join(root, dir));
-      } catch {
-        continue;
-      }
-      for (const name of names) {
-        if (!name.endsWith(".jsonl")) continue;
-        const session = name.slice(0, -".jsonl".length), path = join(root, dir, name);
-        const paths = next.get(session);
-        if (paths) paths.push(path);
-        else next.set(session, [path]);
-      }
+  for (const dir of existsSync(PROJECTS) ? readdirSync(PROJECTS) : []) {
+    let names: string[];
+    try {
+      names = readdirSync(join(PROJECTS, dir));
+    } catch {
+      continue;
+    }
+    for (const name of names) {
+      if (!name.endsWith(".jsonl")) continue;
+      const session = name.slice(0, -".jsonl".length), path = join(PROJECTS, dir, name);
+      const paths = next.get(session);
+      if (paths) paths.push(path);
+      else next.set(session, [path]);
     }
   }
   index = next;
   indexed = Date.now();
-}
-
-export const isAgy = (session: string | null | undefined): boolean => {
-  if (!session) return false;
-  const path = pathOf(session);
-  return Boolean(path && path.startsWith(`${AGY_PROJECTS}/`));
-};
-
-export function agyConversationOf(session: string | null | undefined): string | null {
-  if (!session || !isAgy(session)) return null;
-  const path = pathOf(session);
-  if (!path) return null;
-  let conversationId: string | null = null;
-  for (const e of read(path, 0)[0]) if (e.type === "agy-session" && typeof e.conversationId === "string") conversationId = e.conversationId;
-  return conversationId;
 }
 
 const listed = (session: string) => (index.get(session) ?? []).filter((p) => existsSync(p));
@@ -229,9 +211,8 @@ export function lastModel(session: string): string | null {
       // cut short, at the tail's start
     }
   }
-  const result = model && isAgy(session) && !model.startsWith("agy:") ? `agy:${model}` : model;
-  lastModels.set(session, [read, result]);
-  return result;
+  lastModels.set(session, [read, model]);
+  return model;
 }
 
 // A transcript runs to 90 MB, and read in one go each was a buffer as big, and a string and a list of lines as big again;

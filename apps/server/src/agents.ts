@@ -7,7 +7,6 @@
 //   Approve    rein runs those steps; one that fails goes to the session, as its output.
 import { existsSync, readFileSync, renameSync, statSync, chmodSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import * as agy from "./agy.ts";
 import { HOME, PORT } from "./config.ts";
 import { idOf, type Issue } from "./issues.ts";
 import * as hosted from "./hosted.ts";
@@ -186,9 +185,7 @@ export async function quiet(session: string): Promise<Quiet> {
 // it runs in. A message to a session at work waits its turn, as Enter does in its terminal, or with now, goes in at
 // once, as Ctrl+Enter does.
 export async function tell(session: string, content: hosted.Content, uuid?: string, now = false) {
-  const [models, transcript] = await Promise.all([import("./models.ts"), import("./transcript.ts")]);
-  const onAgy = agy.isAgyModel(models.pickOf(session).model) || transcript.isAgy(session);
-  const compact = !now && !onAgy && compactsFirst(content, await quiet(session));
+  const compact = !now && compactsFirst(content, await quiet(session));
   if (await hosted.holds(session)) {
     try {
       await hosted.send(session, content, uuid, now, compact);
@@ -204,8 +201,6 @@ export async function tell(session: string, content: hosted.Content, uuid?: stri
 }
 
 export async function compact(session: string): Promise<boolean> {
-  const [models, transcript] = await Promise.all([import("./models.ts"), import("./transcript.ts")]);
-  if (agy.isAgyModel(models.pickOf(session).model) || transcript.isAgy(session)) return false;
   if (await hosted.holds(session)) return false;
   const row = await liveRow(session, true);
   if (row.kind === "interactive" && row.pid) return false;
@@ -219,10 +214,6 @@ export const rewinding = new Set<string>();
 // message does: its process ends, whatever turn it runs, and starts again. cut is called between the two, once the old
 // process has written all it will.
 export async function resumeFrom(session: string, at: string, message: hosted.Content, uuid: string, cut: () => void) {
-  const [models, transcript] = await Promise.all([import("./models.ts"), import("./transcript.ts")]);
-  if (agy.isAgyModel(models.pickOf(session).model) || transcript.isAgy(session)) {
-    throw new Error("Editing an earlier message is not supported in agy sessions.");
-  }
   rewinding.add(session);
   try {
     const held = await hosted.holds(session);

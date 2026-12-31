@@ -1,7 +1,7 @@
 import * as hosted from "./hosted.ts";
 import { ACCOUNT_SWITCHED, fill, HANDED, SUBAGENTS_HELD } from "./prompts.ts";
 import type { Task } from "./streamed.ts";
-import { isAgy, waitsOnClaude } from "./transcript.ts";
+import { waitsOnClaude } from "./transcript.ts";
 import * as turns from "./turns.ts";
 
 const SECOND_LOOK = 3_000;
@@ -28,7 +28,7 @@ async function wakeOne(row: hosted.HostRow, woken: Set<string>): Promise<string 
 }
 
 async function look(woken: Set<string>): Promise<string[]> {
-  const rows = (await hosted.sessions(true)).filter((r) => (r.working || r.tasks) && !woken.has(r.id) && !isAgy(r.id));
+  const rows = (await hosted.sessions(true)).filter((r) => (r.working || r.tasks) && !woken.has(r.id));
   return (await Promise.all(rows.map((r) => wakeOne(r, woken)))).filter((id) => id !== null);
 }
 
