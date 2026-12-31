@@ -64,7 +64,6 @@ import * as labels from "./labels.ts";
 import * as teammates from "./teammates.ts";
 import * as testcopies from "./testcopies.ts";
 import * as transcript from "./transcript.ts";
-import * as calendar from "./calendar.ts";
 
 const OPEN = store.STATES.filter((s) => s !== "done" && s !== "dropped");
 
@@ -226,7 +225,6 @@ async function holds(chat: chats.Chat, other = ""): Promise<boolean> {
 const MODEL = /^[\w.\[\]-]{1,80}$/;
 
 export function routes(app: FastifyInstance) {
-  calendar.routes(app);
 
   // Open issues unless state says otherwise (state=all, or a list such as state=running,waiting), in the backlog's
   // order; with q, the ones rein's search finds, best match first; label=key:value keeps those with the label (tag=, its

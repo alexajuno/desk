@@ -118,19 +118,6 @@ curl -s "http://127.0.0.1:8790/api/issues/<slug>/comments"
 
 The page's activity is rein's own record of what changed on the issue and who changed it, so write no comment or line of your own to say so.
 
-## Calendar
-
-rein reads the user's Google Calendar, so read the coming days before you plan their time, and add an event only once the user has agreed to it. Every calendar they show is read, merged and sorted by start, with local times.
-
-```bash
-curl -s "http://127.0.0.1:8790/api/calendar/events?from=2026-12-19&days=3"   # from defaults to today, days to 7 (1 to 62)
-curl -s http://127.0.0.1:8790/api/calendar/events --json '{"title": "Dinner with An", "start": "2026-12-20T19:00", "end": "2026-12-20T21:00", "location": "Home", "from": "<your name>"}'
-curl -s -X PATCH http://127.0.0.1:8790/api/calendar/events/<id> --json '{"start": "2026-12-20T20:00"}'    # title, start, end, location, description, remind; null clears
-curl -s -X DELETE http://127.0.0.1:8790/api/calendar/events/<id>
-```
-
-An all-day event has `start` and `end` as days, the last day inclusive. `start` alone on a PATCH moves the event and keeps its length. `remind` is minutes before, up to five, as popups. A POST for a title and start the calendar already has answers 409 with that event, so running it twice adds it once. Never put money in a title, place or description: an amount such as `146k`, `$5` or `1,200,000` gets a 422. rein removes or moves only what it added (`"added": true`); the user's own events answer 403. Put your name in `from`.
-
 ## An issue's changes
 
 The Changes tab of the issue's chat shows the issue's code as the user reviews it: one change for each branch of each repo its chats and their teammates worked on, compared with its pull request's base, or the nearest of dev, main and the issue's other branches, and one for each repo they committed straight to main in. rein finds the branches by itself, from the pull requests the chat holds, the worktrees its chats edited in and the commits they made, so a pull request attached is enough. List what it found, with each change's `id`:

@@ -1,6 +1,6 @@
 // What rein needs that a public repo cannot hold, such as the user's sites, logins and the commands that print their
-// tokens: ~/.config/rein/settings.json, edited by hand, under dotted names (jira.*, slack.*, github.login, calendar.*,
-// voice.command, folders.roots, drawio.*). rein reads it as it starts and again each time it changes, which the kernel
+// tokens: ~/.config/rein/settings.json, edited by hand, under dotted names (jira.*, slack.*, github.login,
+// voice.command, folders.roots). rein reads it as it starts and again each time it changes, which the kernel
 // tells rein (fs.watch), and never writes it. Nothing in it switches a behaviour: "no setting at all", "now that we'll
 // serve personal use only" (the user, 27 Dec).
 import { readFileSync, watch } from "node:fs";
@@ -14,10 +14,6 @@ const SETTLE = 200; // ms the file's events must stop for before it is read agai
 
 let whole: Record<string, unknown> = {}; // the file as it last read, every name in it
 let broken = ""; // why the file last failed to read, said once
-const listeners: ((names: string[]) => void)[] = [];
-
-// Whoever wants the names whose values changed, each time the file is read.
-export const onChange = (listener: (names: string[]) => void) => void listeners.push(listener);
 
 // The value a name has in the file, as it last read; undefined while the file leaves it out.
 export const value = (name: string): unknown => whole[name];
@@ -53,9 +49,7 @@ export function read() {
     broken = why;
     return;
   }
-  const names = [...new Set([...Object.keys(whole), ...Object.keys(file)])].filter((n) => JSON.stringify(whole[n]) !== JSON.stringify(file[n]));
   whole = file;
-  if (names.length) for (const listener of listeners) listener(names);
 }
 
 // Read the file as rein starts, and watch it from then on.
