@@ -33,6 +33,13 @@ interface Props {
   setOpen: (part: Part | null) => void;
 }
 
+// Ctrl B, Claude Code's key for what runs in the background: a click on the strip's Running part, which closes it too.
+export function pressRunning(held: boolean) {
+  const part = [...document.querySelectorAll<HTMLElement>("[data-part=running]")].find((el) => el.checkVisibility());
+  if (part && !held) part.click();
+  return Boolean(part);
+}
+
 export const Strip = observer(function Strip({ s, steps, live, mates, open, setOpen }: Props) {
   const waits = allWaits()[s.id];
   const has = { tasks: steps.length > 0, mates: Boolean(mates?.list.length), running: s.tasks.length > 0, waits: Boolean(waits && waits.follows + waits.wakes > 0) };
@@ -60,8 +67,8 @@ export const Strip = observer(function Strip({ s, steps, live, mates, open, setO
   const first = (["tasks", "mates", "running", "waits"] as const).find((name) => has[name]);
   if (!first) return null;
 
-  const part = (name: Part, title: string, body: ReactNode) => (
-    <StripPart on={on === name} after={name !== first} wide={name === "tasks"} title={title} aria-label={name === "tasks" ? undefined : title} aria-expanded={on === name}
+  const part = (name: Part, title: string, body: ReactNode, key = "") => (
+    <StripPart on={on === name} after={name !== first} wide={name === "tasks"} title={key ? `${title}  ${key}` : title} aria-label={name === "tasks" ? undefined : title} aria-expanded={on === name} data-part={name}
       onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(on === name ? null : name)}>{body}</StripPart>
   );
 
@@ -82,7 +89,7 @@ export const Strip = observer(function Strip({ s, steps, live, mates, open, setO
 
   const running = () => part("running", `Running: ${counted(s)}`, (
     <span {...stylex.props(st.kinds)}>{kindsOf(s).map((k) => <Kind key={k.kind} icon={k.icon} count={k.count} />)}</span>
-  ));
+  ), "Ctrl B");
 
   const waiting = () => {
     const { follows, wakes, next } = waits!;

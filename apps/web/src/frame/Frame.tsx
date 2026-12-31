@@ -22,6 +22,7 @@ import { dropPick } from "../sessions/Changes";
 import { newSession, pressMic } from "../sessions/Dock";
 import { ease, jump, letGo } from "../sessions/glide";
 import { showChat, toggleTab } from "../sessions/Half";
+import { pressRunning } from "../sessions/Strip";
 import { openSearch, search, SearchHost } from "../search/SearchBox";
 import { ChordHost, chordNow, endChord, startChord } from "./Chord";
 import { Corner } from "./Corner";
@@ -55,6 +56,7 @@ function onKeyDown(e: KeyboardEvent) {
   if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyG" && toggleTab("changes")) { e.preventDefault(); return; }
   if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyL" && showChat()) { e.preventDefault(); return; }
   if (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyM" && pressMic(e.repeat)) { e.preventDefault(); return; }
+  if (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyB" && pressRunning(e.repeat)) { e.preventDefault(); return; }
   // Ctrl End and Ctrl Home, as in Claude Code: the chat to its end or its start, from its composer too. A reply still
   // coming grows on below it, as it does under the message that asked for it (Dock).
   const view = e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && (e.key === "End" || e.key === "Home") && chatView();
