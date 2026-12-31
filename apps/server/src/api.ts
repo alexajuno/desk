@@ -478,7 +478,7 @@ export function routes(app: FastifyInstance) {
     const name = str(body.name).trim(), message = str(body.message).trim(), model = str(body.model).trim() || "sonnet", effort = str(body.effort).trim();
     const lead = chats.agentChatOf(id);
     if (!lead) throw new HttpError(404, "rein runs no such session.");
-    if (!lead.issue || lead.lead) throw new HttpError(409, "Only a chat that works an issue, and is no teammate itself, starts teammates: file its issue first.");
+    if (lead.lead) throw new HttpError(409, "A teammate starts no teammates: ask the lead.");
     const problem = teammates.nameProblem(name);
     if (problem) throw new HttpError(422, problem);
     if (!message) throw new HttpError(422, "message is required: the teammate's brief.");

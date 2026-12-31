@@ -319,17 +319,8 @@ export async function saveIn(tx: Db, i: Issue): Promise<string[]> {
   const had = (await tx.query<Issue>("select * from issues where slug = $1", [i.slug])).rows[0];
   const moved = had && had.title !== i.title && (await follow(tx, i));
   await put(tx, i, had ?? null);
-  const closed = await autoClose(tx, i, had?.state);
-  if (had && !CLOSED.has(had.state) && CLOSED.has(i.state)) {
-    for (const told of closing) told([i.slug, ...closed]);
-  }
-  return closed;
+  return autoClose(tx, i, had?.state);
 }
-
-// What ends with an open issue as it comes to Done or Dropped, by any path, told the issues that closed: its chats'
-// sessions (app.ts). Told in the write, before it commits.
-const closing: ((slugs: string[]) => void)[] = [];
-export const onClose = (told: (slugs: string[]) => void) => closing.push(told);
 
 // Save the issue, and what the Workflow automations close with it, as one write; returns the slugs they closed.
 export const save = (i: Issue): Promise<string[]> => db.write((tx) => saveIn(tx, i));

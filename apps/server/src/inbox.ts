@@ -4,7 +4,7 @@
 // sidebar's count, the Inbox's list and each row's dot are all worked out in the app from these same rows, and no
 // browser keeps its own idea of what was read.
 //
-// A row is written when something happens: a reply, a question, a landing stuck, an issue to settle (pages.ts says what
+// A row is written when something happens: a reply, or a question (pages.ts says what
 // each session's row says now, and take() writes what moved). Something new makes the row unread, unless you watch the
 // session as it comes, or wrote to it since. Opening the row, or the session's chat, writes that you read it, through
 // the one write path, so every tab hears it. A read row stays, as Linear's does, so the Inbox can list it, until you
@@ -20,8 +20,8 @@ import * as push from "./push.ts";
 
 export interface Row {
   id: string; // the session's id, or a row's own key
-  slug: string; // what the row opens: the issue's slug, or the id of a chat with no issue
-  issue: boolean;
+  slug: string; // what the row opens: the chat's id
+  issue: boolean; // whether slug named an issue, until 31 Dec: false since
   session: string | null;
   title: string;
   agent: string | null;
@@ -107,7 +107,7 @@ async function put(tx: db.Db, r: Row) {
 
 // Write what each row says now, as one write: something new, a reply later than the row's, or a question or a landing
 // stuck where it said something else, makes it unread unless you saw it come, and brings back a row you deleted; else
-// it keeps its time, its read, its delete and its mark, and says what it says now, as when its issue moved. A row you
+// it keeps its time, its read, its delete and its mark, and says what it says now, as when its chat's status moved. A row you
 // marked unread stays unread though you saw the session. A row no longer wanted leaves, as a deleted one a day old, and
 // the oldest read rows past KEEP; one the table never had that is a day old is no news, and stays out.
 export async function take(wanted: Want[]): Promise<void> {

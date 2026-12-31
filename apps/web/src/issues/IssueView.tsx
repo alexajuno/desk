@@ -213,7 +213,7 @@ function Actions({ p, step, trust, act, inChat }: {
   p: IssueRow; step: IssuePageData["step"]; trust: boolean; act: (action: string) => void; inChat: boolean;
 }) {
   const session = p.session, b = step.button, starting = step === STARTING;
-  const open = session ? (inChat ? null : () => openSession(session, p.slug)) : b?.action === "start" || starting ? () => act("start") : null;
+  const open = session ? (inChat ? null : () => openSession(session)) : b?.action === "start" || starting ? () => act("start") : null;
   const agentStep = !trust && Boolean(b?.chat || b?.action === "start" || starting);
   const tip = session ? "Open the issue's chat  I" : "Start the issue's chat";
   return (

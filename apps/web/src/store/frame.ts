@@ -8,15 +8,15 @@ import { onReload } from "./ui";
 
 // A session as the sidebar lists it.
 export interface ChatRow {
-  session: string; title: string; issue: { slug: string; state: State } | null; working: boolean;
+  session: string; title: string; state: State; working: boolean;
   created_short?: string; // when it began
   active?: number; // when it last moved, in ms
-  agent?: string; // an agent's chat with no issue: its agent
+  agent?: string; // an agent's chat: its agent
 }
 
 // A session with a turn running now, as the bar's Sessions item lists it.
 export interface OpenSession {
-  session: string; title: string; issue: string | null;
+  session: string; title: string;
   since: number | null; // when the user last wrote to it, in seconds
 }
 

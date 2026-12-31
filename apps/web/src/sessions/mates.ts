@@ -133,12 +133,12 @@ export class Teammates {
     }
   }
 
-  use(slug: string): () => void {
+  use(): () => void {
     this.users++;
     void this.refresh();
     if (this.users === 1) {
       this.watch = reaction(
-        () => [...issues.chats.values()].filter((c) => c.issue === slug && c.lead).map((c) => `${c.id}:${c.updated}:${c.deleted}`).join(),
+        () => [...issues.chats.values()].filter((c) => c.lead && c.lead === issues.chatOfSession.get(this.lead)?.id).map((c) => `${c.id}:${c.updated}:${c.deleted}`).join(),
         () => void this.refresh(),
       );
       this.poll = window.setInterval(() => { if (this.working) void this.refresh(); }, POLL);
@@ -213,8 +213,7 @@ export function matesOf(lead: string): Teammates {
 }
 
 export function useTeammates(s: LiveSession): Teammates | null {
-  const slug = s.meta?.issue?.slug ?? null;
-  const mates = slug && !s.meta?.lead ? matesOf(s.id) : null;
-  useEffect(() => (mates && slug ? mates.use(slug) : undefined), [mates, slug]);
+  const mates = s.meta?.chat && !s.meta.lead ? matesOf(s.id) : null;
+  useEffect(() => mates?.use(), [mates]);
   return mates;
 }

@@ -5,7 +5,7 @@ import { keyOf } from "../lib/keys";
 import { openSearch } from "../search/SearchBox";
 import { stepMessage } from "../sessions/ChatNav";
 import { commentKey } from "../sessions/Changes";
-import { focusComposer, openSession, sendNowHere } from "../sessions/Dock";
+import { focusComposer, newSession, openSession, sendNowHere } from "../sessions/Dock";
 import { ease, glide, LINE } from "../sessions/glide";
 import { tabKey } from "../sessions/Half";
 import { openLinks } from "../sessions/links";
@@ -16,7 +16,7 @@ import { toast } from "luic";
 
 export function openIssueSession(slug: string) {
   const session = issues.sessionOf(slug);
-  if (session) openSession(session, slug);
+  if (session) openSession(session);
   else toast("This issue has no session yet.");
 }
 
@@ -49,7 +49,7 @@ export function onKey(e: KeyboardEvent) {
     return;
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (/^[1-3]$/.test(e.key) && tabKey(Number(e.key))) { e.preventDefault(); return; }
+  if (/^[12]$/.test(e.key) && tabKey(Number(e.key))) { e.preventDefault(); return; }
   if (e.key === "{" || e.key === "}") {
     const view = chatView();
     if (view) { stepMessage(view, e.key === "}" ? 1 : -1); e.preventDefault(); return; }
@@ -71,7 +71,7 @@ export function onKey(e: KeyboardEvent) {
   else if (e.key === "Enter" && !e.shiftKey && focusComposer()) e.preventDefault();
   else if (key === "c" && !e.shiftKey && commentKey()) e.preventDefault();
   else if (key === "c") {
-    ui.openCreator({});
+    void newSession();
     e.preventDefault();
   }
   else if ((key === "u" || key === "d") && !e.shiftKey && halfPage(key === "d" ? 1 : -1)) e.preventDefault();

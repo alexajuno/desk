@@ -42,7 +42,7 @@ const cut = (text: string, n: number) => [...text].slice(0, n).join("");
 
 export async function bodyOf(row: Row): Promise<string> {
   const reply = row.session && (await transcript.lastReply(row.session));
-  return (reply && (await headline(row.title, reply))) || `${row.issue ? "Session" : row.agent ?? "Chat"} ${row.says}`;
+  return (reply && (await headline(row.title, reply))) || `${row.agent ?? "Chat"} ${row.says}`;
 }
 
 export const message = (row: Row, body: string) => JSON.stringify({

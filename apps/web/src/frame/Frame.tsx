@@ -1,17 +1,14 @@
-// Every page's frame (templates/base.html): the sidebar, the panel the page draws into, the chat that takes the middle
-// on a page that is one (an issue with a chat, its issue on its tabs, or /sessions/<id>), the corner's session buttons,
+// Every page's frame (templates/base.html): the panel the page draws into, the corner's pill of the chat you left,
 // the shortcuts panel, the new issue panel, and the menus and toasts over them. rein's keys and the clicks that act
 // across the page live here, as rein.js read them on the document.
 import * as stylex from "@stylexjs/stylex";
-import { compareStructural, reaction } from "mobx";
 import { observer } from "mobx-react-lite";
-import { useEffect, useLayoutEffect, type CSSProperties, type ReactNode } from "react";
+import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { Outlet, useLocation } from "react-router";
 import { reinPath, go } from "../app/nav";
 import { onKey, page } from "../rein/keys";
 import { chatView } from "./chatKeys";
 import { firstDrawn } from "../app/splash";
-import { follow } from "../issues/actions";
 import { selection, SelectionBar } from "../issues/selection";
 import { typing } from "../lib/keys";
 import { ui } from "../store/ui";
@@ -22,7 +19,7 @@ import { ToastHost } from "luic";
 import { VoiceHost } from "../sessions/VoiceHost";
 import { closeViewer, openPicture, stepViewer, viewerOpen } from "../ui/viewer";
 import { dropPick } from "../sessions/Changes";
-import { arrange, Dock, newSession, pressMic } from "../sessions/Dock";
+import { newSession, pressMic } from "../sessions/Dock";
 import { ease, jump, letGo } from "../sessions/glide";
 import { showChat, toggleTab } from "../sessions/Half";
 import { openSearch, search, SearchHost } from "../search/SearchBox";
@@ -31,37 +28,9 @@ import { Corner } from "./Corner";
 import { CreatorHost } from "./Creator";
 import { KeysPanel } from "./KeysPanel";
 import { noteVisit } from "./open";
-import { dock } from "../store/dock";
-import { issues } from "../store/issues";
 import { media } from "luic/media.stylex";
 import { sx } from "../ui/sx";
 import { color, motion, part, radius, shadow, space } from "luic/tokens.stylex";
-
-// The chat the page at this address is: an issue's, its issue in its head. A session's own page, /sessions/<id>, is the
-// harness's (harness/SessionPage.tsx), not this chat.
-function chatOf(pathname: string): { session: string | null; slug: string | null } {
-  const issue = /^\/issue\/([^/]+)$/.exec(pathname);
-  if (!issue) return { session: null, slug: null };
-  const slug = decodeURIComponent(issue[1]);
-  return { session: issues.sessionOf(slug) ?? (following?.from === slug ? following.session : null), slug };
-}
-
-// The chat in the middle and the issue it works, while a chat is there.
-const middle = () => (dock.center && dock.session ? { session: dock.session, issue: issues.issueOf(dock.session) } : null);
-
-// The chat the page last followed, and the address it followed it from, which keeps picking that chat: the router
-// fetches the new page before it moves (routes.tsx), and meanwhile the old address names an issue with no chat.
-let following: { from: string; session: string } | null = null;
-
-// The page follows the chat you have open, not the issue ("valid", the user, 31 Oct): when that chat's issue changes
-// under it, by a new title or a bind (an agent's Accept does both), the address moves with it, else it would name an
-// issue with no chat, and the chat would close. A chat that lets its issue go to another one's takeover leaves the page
-// on the issue, with its new chat.
-function followMiddle(now: ReturnType<typeof middle>, before: ReturnType<typeof middle>) {
-  if (!(now?.issue && before?.issue && now.session === before.session && now.issue !== before.issue)) return;
-  following = { from: before.issue, session: now.session };
-  follow(before.issue, now.issue);
-}
 
 const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta"]);
 
@@ -145,10 +114,6 @@ export const Frame = observer(function Frame() {
   const { pathname } = useLocation();
   useEffect(() => noteVisit(pathname), [pathname]); // Recent, in Open issue…
   useEffect(() => ui.clearSelection(), [pathname]); // a selection belongs to its page's list
-  const chat = chatOf(pathname);
-  useLayoutEffect(() => arrange(chat.session), [chat.session]);
-  // MobX runs it as the change lands, before React draws the frame again with the chat's issue changed.
-  useEffect(() => reaction(middle, followMiddle, { equals: compareStructural }), []);
   useEffect(() => firstDrawn(), []); // the splash goes once the parts drawn are whole
   useEffect(() => {
     document.addEventListener("keydown", onKeyDown);
@@ -167,7 +132,6 @@ export const Frame = observer(function Frame() {
   return (
     <>
       <Panel><Outlet /></Panel>
-      <Dock />
       <Corner />
       <KeysPanel />
       <ChordHost />
@@ -185,9 +149,9 @@ export const here = () => reinPath();
 
 const FILL: CSSProperties = { background: "var(--bg-panel)" };
 
-const Panel = observer(function Panel({ children }: { children: ReactNode }) {
-  return <div {...sx("panel", f.panel, Boolean(dock.center && dock.session) && f.hidden)} style={FILL}>{children}</div>;
-});
+function Panel({ children }: { children: ReactNode }) {
+  return <div {...sx("panel", f.panel)} style={FILL}>{children}</div>;
+}
 
 const f = stylex.create({
   panel: {
@@ -210,5 +174,4 @@ const f = stylex.create({
     containerType: "inline-size",
     viewTransitionName: "page",
   },
-  hidden: { display: "none" },
 });

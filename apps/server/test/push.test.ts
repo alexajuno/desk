@@ -30,8 +30,8 @@ function chat(...entries: object[]): string {
   writeFileSync(join(projects, `${id}.jsonl`), `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`);
   return id;
 }
-const row = (session: string | null, more: Partial<Row> = {}): Row => ({ id: session ?? "keeper:x", slug: "x", issue: true, session, title: "Gift plan", agent: null, why: "done",
-  says: "replied: the issue is done", kind: "needs", waits: false, at: 1, read: null, gone: null, marked: null, ...more });
+const row = (session: string | null, more: Partial<Row> = {}): Row => ({ id: session ?? "keeper:x", slug: "x", issue: false, session, title: "Gift plan", agent: null, why: "done",
+  says: "replied: it is done", kind: "needs", waits: false, at: 1, read: null, gone: null, marked: null, ...more });
 
 const LONG = `The studio does not pick up, and there are **five hours** left.\n\n1. Call \`033 792 8899\`.\n2. ${"Then write to them. ".repeat(12)}`;
 
@@ -58,8 +58,8 @@ test("an opening under a heading or a picture is the first paragraph with words"
 });
 
 test("a chat with no reply to read keeps the words of its Inbox row", async () => {
-  assert.equal(await push.bodyOf(row(chat())), "Session replied: the issue is done");
-  assert.equal(await push.bodyOf(row("gone", { issue: false, agent: "keeper", says: "replied" })), "keeper replied");
+  assert.equal(await push.bodyOf(row(chat())), "Chat replied: it is done");
+  assert.equal(await push.bodyOf(row("gone", { agent: "keeper", says: "replied" })), "keeper replied");
 });
 
 test("a reply still on its way to the transcript is waited for", async () => {

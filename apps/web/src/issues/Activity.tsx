@@ -6,12 +6,12 @@ import { LineButton, Mention, QuietButton, ReplyField } from "luic";
 import { PRIORITY_NAMES, shortDate, STATE_NAMES, type Priority, type State } from "../lib/rein";
 import { issues, type IssueComment, type IssueEvent, type IssueThread } from "../store/issues";
 import { Answerer } from "../sessions/answering";
+import { openSession } from "../sessions/Dock";
 import { useLive } from "../sessions/live";
 import { inMessage } from "../sessions/inMessage";
 import { sent, whole } from "../sessions/time";
 import { ask, AnswerItem, toSession } from "../sessions/Threads";
 import { answeringOf } from "../sessions/answering";
-import { showIssueThread } from "../sessions/ReviewCards";
 import { Words } from "../sessions/Words";
 import { confirm } from "../ui/confirm";
 import { toast } from "luic";
@@ -37,7 +37,7 @@ type Sent = { thread: IssueThread; message: string | null; to: string | null; fa
 async function handOn(r: Sent) {
   if (r.failed) toast(`Saved, but Claude was not reached: ${r.failed}`);
   else if (r.to && r.message) await toSession(r.to, r.message);
-  else if (r.to) showIssueThread(r.to, r.thread.id);
+  else if (r.to) openSession(r.to);
 }
 
 const commentsOf = (thread: string): IssueComment[] =>

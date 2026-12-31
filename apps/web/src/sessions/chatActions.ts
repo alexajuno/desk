@@ -1,42 +1,22 @@
 import { reinPath, go } from "../app/nav";
-import type { State } from "../lib/rein";
-import { setField } from "../issues/actions";
-import { fieldMenu } from "../issues/menus";
-import type { ChatRow } from "../store/frame";
+import type { AgentRow } from "../agents/listing";
 import { issues } from "../store/issues";
 import { openMenu, type MenuOptions } from "../ui/menu";
 import { deleteChat, pinChat, renameChat } from "./live";
 
-// The states of an issue being worked, whose chat has no Delete: the server's chats.ts, AT_WORK.
-const AT_WORK = new Set<State>(["running", "waiting", "landing"]);
-
-// A row's actions, which its right-click menu and its keys share: Pin or Unpin, Rename,
-// typed over its title. An empty one gives it back Claude Code's. Then Delete, for a chat whose issue is not being
-// worked: it goes out of sight, and its files stay ("removing out of sight is better", the user, 25 Oct). A chat's
-// issue still in the backlog is dropped with it.
+// A chat's actions: Pin or Unpin, Rename, typed over its title, where an empty one gives it back Claude Code's, and
+// Delete, which takes it out of sight, and its files stay ("removing out of sight is better", the user, 25 Oct).
 type At = Pick<MenuOptions, "anchor" | "x" | "y" | "center" | "icon">;
-export function chatActions(c: ChatRow, pinned: boolean) {
-  const isChat = [...issues.chats.values()].some((chat) => !chat.lead && chat.session === c.session);
-  const working = c.issue && AT_WORK.has(issues.bySlug.get(c.issue.slug)?.state ?? c.issue.state);
-  const slug = c.issue?.slug, issue = slug ? issues.bySlug.get(slug) : undefined;
-  const values = { state: issue?.state ?? c.issue?.state ?? "backlog", priority: issue?.priority ?? "none" };
+export function chatActions(session: string, row: AgentRow | undefined, pinned: boolean) {
   return {
-    values,
-    change: slug ? (field: "state" | "priority", at: At) => fieldMenu(slug, field, values[field], at) : null,
-    pin: () => void pinChat(c.session, !pinned),
+    pin: () => void pinChat(session, !pinned),
     rename: (at: At) => openMenu({
-      ...at, filter: "input", className: "folders", query: c.issue ? issues.bySlug.get(c.issue.slug)?.title ?? c.title : c.title,
-      placeholder: c.issue ? "Rename issue…" : "Rename chat…", items: () => [],
-      empty: c.issue ? "Enter saves it" : "Enter saves it; empty gives back its own title",
-      onEnter: (typed) => {
-        const title = typed.replace(/\s+/g, " ").trim();
-        if (!c.issue) void renameChat(c.session, title);
-        else if (title) void setField(c.issue.slug, "title", title);
-      },
+      ...at, filter: "input", className: "folders", query: row?.title ?? issues.chatOfSession.get(session)?.named ?? "",
+      placeholder: "Rename chat…", items: () => [], empty: "Enter saves it; empty gives back its own title",
+      onEnter: (typed) => void renameChat(session, typed.replace(/\s+/g, " ").trim()),
     }),
-    remove: isChat && !working ? async () => {
-      if ((await deleteChat(c.session)) && reinPath() === `/sessions/${c.session}`) go("/", { replace: true });
-    } : null,
-    why: working ? "Its issue is being worked: delete the chat once that ends." : "Only a rein chat can be deleted, not an issue's own session.",
+    remove: async () => {
+      if ((await deleteChat(session)) && reinPath() === `/sessions/${session}`) go("/", { replace: true });
+    },
   };
 }

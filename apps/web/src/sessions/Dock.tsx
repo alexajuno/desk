@@ -1,8 +1,8 @@
 // A session's chat, in the middle of the screen, drawn as claude.ai draws a chat: replies stream in as Markdown, tool
 // steps fold under one line, questions come as buttons, and the composer queues a message while Claude works (Enter)
 // or stops it (Ctrl C). A chat opens to read, with rein's keys, unless nothing is said in it yet; I or Enter goes into
-// the composer and Esc leaves it, as vim's modes. An issue's chat has tabs in its head, the issue and its
-// Changes, each in the chat's place (Half.tsx); store/dock.ts says where each stands. Any chat shows its task list in the
+// the composer and Esc leaves it, as vim's modes. A chat that changed code has its
+// Changes as a tab in its head, in the chat's place (Half.tsx). Any chat shows its task list in the
 // strip on its composer until every task is done (Strip.tsx).
 import * as stylex from "@stylexjs/stylex";
 import { observable, runInAction } from "mobx";
@@ -15,19 +15,17 @@ import {
 } from "luic";
 import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
-import { splashUp, useSplash } from "../app/splash";
+import { useSplash } from "../app/splash";
 import { drawnBy, markdown } from "../lib/markdown";
 import { enterSends } from "../lib/keys";
 import { phone } from "../lib/phone";
 import { picks as searched } from "../search/picks";
-import { usePage } from "../api/page";
-import { HeadStatus, Lands, Screens, StepButtons, Title, useStep, type IssuePageData } from "../issues/IssueView";
-import { useLive as useIssueLive } from "../issues/useLive";
-import { folderMenu } from "../issues/menus";
-import { setField, toClipboard } from "../issues/actions";
-import { dock, type Layout, type Tab } from "../store/dock";
-import { issues } from "../store/issues";
-import { CHEVRON, reinMark, GLYPH, ISSUES_ICON, RailIcon, small, StateIcon } from "../ui/icons";
+import { rowOfSession } from "../agents/listing";
+import { STATUS_NAMES } from "../lib/rein";
+import { folderMenu, statusMenu } from "../issues/menus";
+import { toClipboard } from "../issues/actions";
+import { dock, type Tab } from "../store/dock";
+import { CHEVRON, reinMark, GLYPH, RailIcon, small, StateIcon } from "../ui/icons";
 import { Folded, FromCard } from "../ui/FromCard";
 import { toggled } from "../ui/menu";
 import { toast } from "luic";
@@ -60,19 +58,19 @@ import { hold } from "../sync/newer";
 import { media } from "luic/media.stylex";
 import { cls, join, sx } from "../ui/sx";
 import { color, motion, part, radius, shadow, size, space, type } from "luic/tokens.stylex";
+import { FieldChip } from "../ui/Chip";
 import { FindButton } from "../ui/Page";
+import { Title } from "../ui/Title";
 import { LiveDot } from "luic";
 
 // The chat that takes the cursor: the one openSession opened. It takes it as it comes on screen, which a view transition
 // can make a frame or more after the address changes, or at once when it is there already (SessionView says where).
 const wantsFocus = observable.box<{ id: string; type: boolean } | null>(null);
 
-// Open a session's chat in the middle: its issue's page when it has one, which shows the chat with the issue in its
-// head. It opens to read, unless nothing is said in it yet ("unless i open an empty chat, don't focus on composer", the user,
+// Open a session's chat. It opens to read, unless nothing is said in it yet ("unless i open an empty chat, don't focus on composer", the user,
 // 21 Oct). type: in its composer all the same, as Ctrl ⇧ L asks (Half.tsx, showChat).
-export function openSession(id: string, slug?: string | null, type = false) {
-  slug ??= issues.issueOf(id);
-  go(slug ? `/issue/${slug}` : `/sessions/${id}`);
+export function openSession(id: string, type = false) {
+  go(`/sessions/${id}`);
   runInAction(() => wantsFocus.set({ id, type }));
 }
 
@@ -118,50 +116,15 @@ export async function makeSession(draft: string): Promise<string | null> {
   return id;
 }
 
-// The issue page of the chat in the middle, as its conversation last fetched it, which the bar on top of the composer
-// reads too: one fetch for both.
-const chatPage = observable.box<IssuePageData | null>(null, { deep: false });
-
-// A change of layout moves as one piece, through the browser's view transitions: the issue page shrinks away as its
-// chat rises in the middle (dock.css says how). Where the browser has none, or motion is turned down, it changes at
-// once, and so does the first one, under the splash, where nothing was seen to move from: the page then drew whole only
-// after a third of a second's glide (25 Oct). A chat's views change in place, with no move.
 const still = matchMedia("(prefers-reduced-motion: reduce)");
-let moving: Promise<void> | null = null; // the move on screen, which the issue's own slide in waits for
-function move(next: Layout, change: () => void) {
-  if (next === dock.layout || !document.startViewTransition || still.matches || splashUp()) return change();
-  const began = performance.now();
-  const t = document.startViewTransition(() => flushSync(change));
-  t.updateCallbackDone.then(() => opens.moved(began, performance.now()), () => {});
-  const done = moving = t.finished.catch(() => {}).then(() => { if (moving === done) moving = null; });
-}
-
-// What the page on screen asks for (the frame calls it as the address changes): an issue page's chat comes alone, on
-// Chat.
-export function arrange(session: string | null) {
-  move(dock.layoutAfter(session), () => dock.arrange(session));
-}
-
-export const Dock = observer(function Dock() {
-  const id = dock.center ? dock.session : null;
-  useLayoutEffect(() => {
-    document.documentElement.classList.toggle("chat-center", Boolean(id));
-  }, [id]);
-  return (
-    <aside {...sx("dock", fr.dock, Boolean(id) && fr.shown)} style={FILL} aria-hidden={!id}>
-      {id ? <SessionView key={id} id={id} /> : null}
-    </aside>
-  );
-});
-
 // The pill the chat you left waits as, at the bottom right: its title and whether it works. A click takes you back to it.
 export const DockPill = observer(function DockPill() {
-  const shown = dock.pill && !dock.center ? dock.session : null;
+  const shown = dock.pill ? dock.session : null;
   const s = useLive(shown, false);
   if (!s) return null;
   return (
     <ChatPill dot={<Dot s={s} />} title={s.meta?.title ?? "Session"}
-      onOpen={() => openSession(s.id, s.meta?.issue?.slug)} onDismiss={() => dock.dismiss()} />
+      onOpen={() => openSession(s.id)} onDismiss={() => dock.dismiss()} />
   );
 });
 
@@ -200,9 +163,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   // Your messages, for the rail on a long chat's right edge, or the pill above a phone's composer (ChatNav.tsx).
   const marks = useMemo(() => marksOf(s.items), [s.items]);
   const nav = yoursIn(marks) >= FROM ? (phone.matches ? "pill" : "rail") : null;
-  // The chat in the middle, rather than the Inbox's pane showing the same chat.
-  const docked = dock.center && dock.session === id;
-  const begins = own && (s.loaded ? Boolean(m?.chat && !m.issue && !m.lead) && quiet(s) : made.has(id));
+  const begins = own && (s.loaded ? Boolean(m?.chat && !m.folded && !m.lead) && quiet(s) : made.has(id));
   const beginsNow = useRef(begins);
   beginsNow.current = begins;
   const rested = useRef<number | null>(null);
@@ -213,13 +174,12 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
     const by = from - box.getBoundingClientRect().top;
     if (!still.matches) box.animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], { duration: 360, easing: getComputedStyle(box).getPropertyValue("--ease-glide") });
   }, [begins]);
-  const page = chatPage.get(), here = m?.issue && page?.issue.slug === m.issue.slug ? page : null;
-  // The chat in the middle, or on a page of its own (own), may be on another of its tabs, which then takes the chat's
-  // place (Half.tsx). A chat nothing is said in has none.
-  const tabbed = (docked || own) && Boolean(m?.chat || m?.lead || !quiet(s));
+  // The chat may be on another of its tabs, which then takes the chat's place (Half.tsx). A chat nothing is said in has
+  // none.
+  const tabbed = own && Boolean(m?.chat || m?.lead || !quiet(s));
   const kept = tabbed ? dock.tabs[id] : undefined;
   useCoded(id, tabbed && s.greeted > 0, s.results.size, s.working);
-  const tab = kept && tabsOf(Boolean(here), hasCode(id)).includes(kept) ? kept : undefined;
+  const tab = kept && tabsOf(hasCode(id)).includes(kept) ? kept : undefined;
   const mates = useTeammates(s);
   const lead = useLive(tab === "changes" && m?.lead ? m.lead : null, false);
   const teams = Boolean(mates?.list.length);
@@ -322,7 +282,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   return (
     <div {...stylex.props(fr.split)}>
       <div {...sx("session-view", fr.view, tab ? fr.viewCovered : fr.viewFull)}>
-        {begins ? own && <header {...stylex.props(fr.head, fr.headBegins)}><FindButton /></header> : <ChatHead s={s} docked={docked} tabbed={tabbed} inInbox={!docked && !own} />}
+        {begins ? own && <header {...stylex.props(fr.head, fr.headBegins)}><FindButton /></header> : <ChatHead s={s} tabbed={tabbed} inInbox={!own} />}
         <div {...sx("dock-scroll", fr.scroll, Boolean(tab) && fr.gone)} ref={scrollRef} onScroll={onScroll} tabIndex={-1}
           onWheel={(e) => climbs(e.deltaY < 0)} onKeyDown={(e) => climbs(e.key === "PageUp" || (e.key === " " && e.shiftKey))}
           onTouchStart={(e) => { finger.current = e.touches[0]!.clientY; }}
@@ -331,13 +291,13 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
             {begins ? <div aria-hidden="true" {...stylex.props(fr.mark)}>{reinMark(336)}</div>
               : !s.loaded ? <p {...stylex.props(fr.empty, fr.late)}>Connecting…</p>
               : quiet(s) ? <p {...stylex.props(fr.empty)}>{m?.agent ? `Talk to ${m.agent}.`
-                : m?.chat && m.issue ? "This issue's chat. Write to carry the issue on: it starts from the issue's document."
+                : m?.folded ? "Nothing left to read: Claude Code deleted this chat's transcript."
                 : m?.chat ? "Start with @ and a name to talk to an agent."
                 : m?.bare ? ""
                 : "Nothing said yet."}</p>
               : null}
             <ScrollParent.Provider value={scrollEl}>
-              {m?.issue ? <IssueConversation s={s} slug={m.issue.slug} /> : <Conversation s={s} page={null} slug={null} />}
+              <Conversation s={s} />
             </ScrollParent.Provider>
           </div>
           <div {...sx("dock-foot", fr.foot, begins && fr.footBegins)} style={begins ? undefined : FILL}>
@@ -349,45 +309,48 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
               </FootPill>
             )}
             {nav === "pill" && <NavPill view={scroller} marks={marks} />}
-            {here && <LandsCard data={here} />}
-            <Composer s={s} mates={teams ? mates : null} steps={planOn ? steps : []} live={s.working || Boolean(mates?.working)} inInbox={!docked && !own} begins={begins} />
+            <Composer s={s} mates={teams ? mates : null} steps={planOn ? steps : []} live={s.working || Boolean(mates?.working)} inInbox={!own} begins={begins} />
           </div>
         </div>
         {nav === "rail" && <ChatRail view={scroller} marks={marks} covered={Boolean(tab)} />}
       </div>
-      {tab && <Answerer value={lead ?? s}><Half tab={tab} session={id} taken={s.results.size} here={here} /></Answerer>}
+      {tab && <Answerer value={lead ?? s}><Half tab={tab} session={id} taken={s.results.size} /></Answerer>}
     </div>
   );
 });
 
 
-// The chat's head: its issue's status and title, and at its right the issue's tabs (TabButton), then the issue's next
-// step, Go or Approve (1 Nov: "the approve button is not there, but i have to tab to issue"); the Inbox, which shows a
-// chat without its head, has its own. Where its work stands is in its task list, in the strip on its composer (Strip.tsx). A chat with no issue shows its folder, which only an issue's Properties would
-// show otherwise. Whether the chat works shows in the chat itself, its Working… line and its stop button (28 Oct: "the
+// The chat's status before its title, as its row in the list starts with it: its icon alone, a quiet chip filled only
+// under the mouse, that opens the status menu.
+const HeadStatus = observer(function HeadStatus({ id }: { id: string }) {
+  const row = rowOfSession(id);
+  if (!row) return null;
+  return (
+    <FieldChip look="quiet" title={`${STATUS_NAMES[row.status]}: change status`} onClick={(e) => { if (!toggled(e.currentTarget)) statusMenu(id, { anchor: e.currentTarget }); }}>
+      <span {...stylex.props(fr.headStatus)}><StateIcon state={row.status} /></span>
+    </FieldChip>
+  );
+});
+
+// The chat's head: its status and title, and at its right its tabs (TabButton). Where its work stands is in its task
+// list, in the strip on its composer (Strip.tsx). Whether the chat works shows in the chat itself, its Working… line and its stop button (28 Oct: "the
 // header in chat interface looks kinda tight").
-const ChatHead = observer(function ChatHead({ s, docked, tabbed, inInbox }: { s: LiveSession; docked: boolean; tabbed: boolean; inInbox: boolean }) {
+const ChatHead = observer(function ChatHead({ s, tabbed, inInbox }: { s: LiveSession; tabbed: boolean; inInbox: boolean }) {
   const m = s.meta;
-  const page = chatPage.get(), here = m?.issue && page?.issue.slug === m.issue.slug ? page : null;
   if (m?.lead) return <MateHead s={s} tabbed={tabbed} inInbox={inInbox} />;
   return (
     <header {...sx("dock-head", fr.head, inInbox && fr.gone)}>
-      {here && <HeadStatus issue={here.issue} />}
+      <HeadStatus id={s.id} />
       <div {...sx("dock-title", fr.title)}>
-        {m?.issue ? <>
-          {issues.idOf(m.issue.slug) && <span {...stylex.props(fr.headId)}>{issues.idOf(m.issue.slug)}</span>}
-          <Title line title={m.issue.title} save={(t) => setField(m.issue!.slug, "title", t)} xstyle={[fr.titleInput, fr.afterId]} />
-        </>
-          : m?.chat ? <Title line title={m.title} save={(t) => renameChat(s.id, t)} xstyle={fr.titleInput} />
+        {m?.chat ? <Title line title={m.title} save={(t) => renameChat(s.id, t)} xstyle={fr.titleInput} />
           : <span {...stylex.props(fr.titleText)}>{m?.title ?? ""}</span>}
-        {!m?.issue && startsIn(s) && <span title={startsIn(s)} {...stylex.props(fr.folder)}>{startsIn(s)}</span>}
+        {startsIn(s) && <span title={startsIn(s)} {...stylex.props(fr.folder)}>{startsIn(s)}</span>}
       </div>
       {tabbed && (
         <span role="tablist" aria-label="Views" data-session={s.id} {...sx("head-tabs", fr.tabs)}>
-          {tabsOf(Boolean(here), hasCode(s.id)).map((tab, at) => <TabButton key={tab ?? "chat"} id={s.id} tab={tab} at={at + 1} />)}
+          {tabsOf(hasCode(s.id)).map((tab, at) => <TabButton key={tab ?? "chat"} id={s.id} tab={tab} at={at + 1} />)}
         </span>
       )}
-      {here && docked && <HeadStep data={here} />}
       <FindButton />
     </header>
   );
@@ -399,7 +362,7 @@ const BACK = (
 
 const MateHead = observer(function MateHead({ s, tabbed, inInbox }: { s: LiveSession; tabbed: boolean; inInbox: boolean }) {
   const m = s.meta!;
-  const back = () => openSession(m.lead!, m.lead_issue);
+  const back = () => openSession(m.lead!);
   return (
     <header {...sx("dock-head", fr.head, fr.mateHead, inInbox && fr.gone)}>
       <div {...stylex.props(fr.mateTitle)}>
@@ -410,7 +373,7 @@ const MateHead = observer(function MateHead({ s, tabbed, inInbox }: { s: LiveSes
       </div>
       {tabbed && (
         <span role="tablist" aria-label="Views" data-session={s.id} {...sx("head-tabs", fr.tabs)}>
-          {tabsOf(false, hasCode(s.id)).map((tab, at) => <TabButton key={tab ?? "chat"} id={s.id} tab={tab} at={at + 1} />)}
+          {tabsOf(hasCode(s.id)).map((tab, at) => <TabButton key={tab ?? "chat"} id={s.id} tab={tab} at={at + 1} />)}
         </span>
       )}
       <QuietButton kind="head" title="Stop teammate" onClick={() => void stopMate(m.lead!, m.teammate!).then((ok) => ok && back())}>{STOP_ICON}<span {...stylex.props(fr.mateStopText)}>Stop teammate</span></QuietButton>
@@ -429,27 +392,6 @@ const MateState = observer(function MateState({ s }: { s: LiveSession }) {
   );
 });
 
-// The issue's next step at the head's right, only while it is a click: Go on a plan, Approve on a last report. Open chat,
-// the step while the issue's turn is said in its chat, has no button here, in that chat. The Inbox's pane, which shows
-// an issue's chat without this head, puts it in its own top bar (inbox/InboxPage.tsx).
-export const HeadStep = observer(function HeadStep({ data }: { data: IssuePageData }) {
-  const { p, step, trust, act } = useStep(data);
-  if (landsShown(data)) return null; // Approve is on the card above the composer
-  return (
-    <div {...sx("chat-acts", fr.acts)}>
-      <StepButtons p={p} step={step} trust={trust} act={act} xstyle={fr.headStep} />
-    </div>
-  );
-});
-
-// The step at the head of the chat a box is in, which Ctrl Enter presses from the box while it is empty, as from the
-// chat itself (Frame.tsx).
-function pressStep(box: HTMLElement) {
-  const step = box.closest(".session-view")?.querySelector<HTMLButtonElement>(".chat-acts .step:not(:disabled), .land-card .step:not(:disabled)");
-  step?.click();
-  return Boolean(step);
-}
-
 // --- the conversation ------------------------------------------------------------------------------------------------
 
 const FIRST = 1_000_000;
@@ -463,7 +405,6 @@ function guessOf(r: Row, width: number): number {
   return 42 + words.split("\n").reduce((n, line) => n + (line.trim() ? Math.ceil(line.length / across) * 23 : 8), 0) + ("shots" in r && r.shots ? 124 : 0);
 }
 
-type Section = "Plan" | "Result";
 const keyOf = (r: Row) => ("item" in r ? r.item.key : r.key);
 type Row =
   | { kind: "you"; item: Item }
@@ -474,16 +415,7 @@ type Row =
   | { kind: "came"; item: Item }
   | { kind: "mate"; item: Item }
   | { kind: "steps"; key: string; items: Item[] }
-  | { kind: "sent"; key: string; section: Section }
   | { kind: "answers"; key: string; threads: string[]; at?: number };
-
-// What a session's command sent of its issue's document: the sections it PUT at their address, once it ran and rein
-// took them (a refusal answers with its "detail", api.ts).
-const SECTION = /\/api\/issues\/([^/\\"'\s]+)\/sections\/(Plan|Result)\b/g;
-function sentBy(tool: Item, result: Item | undefined, slug: string | null): Section[] {
-  if (!slug || !result || result.error || result.text?.includes('"detail"') || !/-X\s*PUT\b|--request\s+PUT\b/.test(tool.input ?? "")) return [];
-  return [...(tool.input ?? "").matchAll(SECTION)].filter((m) => m[1] === slug).map((m) => m[2] as Section);
-}
 
 // Claude Code's task tools, whose list the chat draws (issues/Progress.tsx), so the chat's own flow leaves them out, as
 // claude.ai does.
@@ -532,7 +464,7 @@ function shotsIn(items: Item[], results: Map<string, Item>, session: string, run
 
 // The items in the order drawn, the tool steps between two replies folded into one row. A step that sent
 // the issue its plan, or in an older chat its card, leaves the fold and shows as what it sent.
-function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, session: string, running = false): Row[] {
+function rowsOf(items: Item[], results: Map<string, Item>, session: string, running = false): Row[] {
   const rows: Row[] = [];
   const { under, alone } = shotsIn(items, results, session, running);
   const flush = (n: number) => {
@@ -542,17 +474,12 @@ function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, 
   for (const [n, item] of items.entries()) {
     flush(n);
     const bash = item.t === "tool" && item.name === "Bash";
-    const sent = bash ? sentBy(item, results.get(item.id!), slug) : [];
     // The session's answers on diff threads, one card for those in a row, as Changes shows them (ReviewCards.tsx).
     const answered = bash ? answeredBy(item, results.get(item.id!), session) : [];
     if (answered.length) {
       const last = rows[rows.length - 1];
       if (last?.kind === "answers") last.threads = [...new Set([...last.threads, ...answered])];
       else rows.push({ kind: "answers", key: `${item.key}:answers`, threads: answered, at: item.at });
-      continue;
-    }
-    if (sent.length) {
-      for (const section of sent) rows.push({ kind: "sent", key: `${item.key}:${section}`, section });
       continue;
     }
     if (item.t === "tool" && TASK_TOOLS.has(item.name ?? "")) continue;
@@ -572,43 +499,7 @@ function rowsOf(items: Item[], results: Map<string, Item>, slug: string | null, 
   return rows;
 }
 
-// An issue's chat: its conversation, with the plan its session sent, and an older chat's card, drawn from the issue's
-// page, kept current as the issue's page is.
-const IssueConversation = observer(function IssueConversation({ s, slug }: { s: LiveSession; slug: string }) {
-  const { data, reload } = usePage<IssuePageData>(`/api/page/issue/${slug}`, `${issues.files.get(slug) ?? 0}`);
-  useIssueLive(data, reload);
-  const page = data?.issue.slug === slug ? data : null;
-  useEffect(() => {
-    runInAction(() => chatPage.set(page));
-    return () => runInAction(() => chatPage.set(null));
-  }, [page]);
-  return (
-    <>
-      <ContextFold page={page} />
-      <Conversation s={s} page={page} slug={slug} />
-    </>
-  );
-});
-
-// The issue's Context, what you asked, as the chat's first message, folded to its first line as the steps are: the chat
-// holds the whole flow from its start (27 Oct).
-const ContextFold = observer(function ContextFold({ page }: { page: IssuePageData | null }) {
-  const [open, setOpen] = useState(false);
-  const html = page?.context_html ?? "";
-  const first = useMemo(() => new DOMParser().parseFromString(html, "text/html").body.textContent?.trim().split("\n")[0] ?? "", [html]);
-  if (!html.trim()) return null;
-  return (
-    <div {...stylex.props(st.fold, st.rises)}>
-      <FoldHead open={open} wide onClick={() => setOpen(!open)}>
-        <span {...stylex.props(st.contextName)}>Context</span>
-        {!open && <span {...stylex.props(st.contextFirst)}>{first}</span>}
-      </FoldHead>
-      {open && <div {...sx("reply body context-body", rp.reply, rp.context)} dangerouslySetInnerHTML={{ __html: html }} />}
-    </div>
-  );
-});
-
-const Conversation = observer(function Conversation({ s, page, slug }: { s: LiveSession; page: IssuePageData | null; slug: string | null }) {
+const Conversation = observer(function Conversation({ s }: { s: LiveSession }) {
   const sends = s.results.size; // a send shows as what it sent once rein's answer to it is in
   // One sent while Claude was idle started the reply streaming now, so it goes above it, with any sent before it; those
   // queued since go below.
@@ -617,11 +508,8 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
   // Only the rows that draw something, as the list wants every row to have a height.
   const [from, setFrom] = useState(() => (s.items.length > MANY ? s.items[cutOf(s.items)].key : null));
   const items = useMemo(() => (from ? s.items.slice(Math.max(0, s.items.findIndex((i) => i.key === from))) : s.items), [s.items, from]);
-  const rows = useMemo(() => rowsOf(items, s.results, slug, s.id, tail).filter((r) => r.kind !== "came" || r.item.came),
-    [items, sends, slug, tail]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Rein keeps only the latest plan and card, which show at their last send; an earlier send is a line.
-  const latest: Record<Section, number> = { Plan: -1, Result: -1 };
-  rows.forEach((r, n) => { if (r.kind === "sent") latest[r.section] = n; });
+  const rows = useMemo(() => rowsOf(items, s.results, s.id, tail).filter((r) => r.kind !== "came" || r.item.came),
+    [items, sends, tail]); // eslint-disable-line react-hooks/exhaustive-deps
   // A reply streaming now: its words show as they come, its tool calls join the last fold.
   const liveSteps = s.partial.filter((b) => (b.kind === "tool_use" && !TASK_TOOLS.has(b.name ?? "")) || b.kind === "thinking");
   const liveText = s.partial.filter((b) => b.kind === "text");
@@ -652,7 +540,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     if ((r.kind === "you" || r.kind === "mate") && r.item.key === brief) return <AgentCard key={r.item.key} name="Lead" kind="brief" text={r.item.text ?? ""} session={s.id} />;
     if (r.kind === "mate") return <AgentCard key={r.item.key} name={r.item.from === "lead" ? "Lead" : r.item.from ?? ""} kind={r.item.kind ?? ""} text={r.item.text ?? ""} session={s.id} />;
     // One typed mid-turn is in the transcript once Claude takes it in, at its next step: by then it's sent, not queued.
-    if (r.kind === "you" && commentedOf(r.item.text ?? "")) return <div key={r.item.key} {...sx("you", ms.you, stylex.defaultMarker())} data-at={r.item.key}><YourComment said={commentedOf(r.item.text ?? "")!} session={s.id} /></div>;
+    if (r.kind === "you" && commentedOf(r.item.text ?? "")) return <div key={r.item.key} {...sx("you", ms.you, stylex.defaultMarker())} data-at={r.item.key}><YourComment said={commentedOf(r.item.text ?? "")!} /></div>;
     if (r.kind === "you" && saidOf(r.item.text ?? "")) return <div key={r.item.key} {...sx("you", ms.you, stylex.defaultMarker())} data-at={r.item.key}><YourComments said={saidOf(r.item.text ?? "")!} session={s.id} /></div>;
     if (r.kind === "answers") return <ClaudeAnswers key={r.key} threads={r.threads} at={r.at} session={s.id} />;
     if (r.kind === "you") return <You key={r.item.key} at={r.item.key} text={r.item.text ?? ""} agent={s.meta?.agent} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at}
@@ -661,7 +549,6 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     if (r.kind === "shots") return <Shots key={r.key} shots={r.shots} />;
     if (r.kind === "thought") return <ThoughtRow key={r.item.key} text={r.item.text ?? ""} session={s.id} />;
     if (r.kind === "came") return <CameCard key={r.item.key} came={r.item.came!} at={r.item.at} />;
-    if (r.kind === "sent") return <Sent key={r.key} at={r.key} page={page} section={r.section} latest={n === latest[r.section]} />;
     if (r.kind === "note") {
       const stepped = Boolean(r.item.id) && s.items.some((i) => i.t === "tool" && i.id === r.item.id && (i.name === "Agent" || i.name === "Task"));
       return stepped || r.item.report ? <AgentNote key={r.item.key} s={s} note={r.item} stepped={stepped} /> : <p key={r.item.key} {...stylex.props(ms.note)}>{r.item.text}</p>;
@@ -717,47 +604,6 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
       increaseViewportBy={800} itemContent={(n, d) => (isValidElement(d) ? d : row(d, n - first))} />
   );
 });
-
-// The plan or the card a session sent, where it sent it: the latest drawn, its text folded under Details; an earlier one
-// a line ("A", the user, 1 Nov, drawing the latest plan as the card is). No chat writes a card since 4 Nov: an older
-// chat's stays where it was sent.
-const Sent = observer(function Sent({ at, page, section, latest }: { at: string; page: IssuePageData | null; section: Section; latest: boolean }) {
-  const parts = !page ? null : section === "Plan" ? page.plan_card : page.card ?? (page.result ? [page.result_html, ""] : null);
-  const name = section === "Plan" ? "Plan" : "Card";
-  if (!latest || !page || !parts) {
-    return <p {...stylex.props(ms.sentHead, ms.sentLine)} data-at={at}>{cloneElement(GLYPH.file, sx("glyph", ms.sentGlyph))}<span {...stylex.props(ms.sentName)}>{name}</span><span {...stylex.props(ms.sentWhen)}>{latest ? "sent" : "an earlier version, sent"}</span></p>;
-  }
-  return (
-    <div {...sx("sent", ms.sent)} data-at={at}>
-      <div {...stylex.props(ms.sentHead, ms.sentTop)}>{cloneElement(GLYPH.file, sx("glyph", ms.sentGlyph))}<span {...stylex.props(ms.sentName)}>{name}</span></div>
-      <div {...sx("reply body sent-body", rp.reply, rp.sent)} dangerouslySetInnerHTML={{ __html: parts[0] }} />
-      {parts[1] && (
-        <details {...stylex.props(ms.details)}>
-          <summary {...stylex.props(ms.summary)}>Details</summary>
-          <div {...sx("reply body", rp.reply, rp.sent)} dangerouslySetInnerHTML={{ __html: parts[1] }} />
-        </details>
-      )}
-    </div>
-  );
-});
-
-// The steps Approve runs, and Approve itself on the card's title line, stuck to the composer in the chat's foot while the
-// issue waits on Approve: you untick a step there as on the issue's page, and Approve skips it. "the approve button goes
-// to the card and the card sticks to the composer rather than having the working... under the card" (the user, 11 Nov).
-// Where it shows, the head's and the Inbox bar's step leaves out its Approve (HeadStep).
-const LandsCard = observer(function LandsCard({ data }: { data: IssuePageData }) {
-  const { p, step, skip, setSkip, trust, act } = useStep(data);
-  if (!landsShown(data) || !data.lands) return null;
-  return (
-    <div {...sx("land-card", fr.land)}>
-      <Screens card slug={p.slug} screens={data.screens} />
-      <Lands card lands={data.lands} skip={skip} setSkip={setSkip} action={<StepButtons p={p} step={step} trust={trust} act={act} xstyle={fr.landStep} />} />
-    </div>
-  );
-});
-
-// Whether the card holds the step: the issue waits on Approve and its session gave the steps to run.
-const landsShown = (data: IssuePageData) => Boolean(data.reviewing && data.lands?.steps.length);
 
 // The messages you can edit: yours since the last compaction, but not the chat's first, a command, or one typed while
 // Claude worked, which it read in the middle of a turn (the server's transcript.ts, editPoint).
@@ -1277,7 +1123,7 @@ function showAgent(s: LiveSession, tool: string) {
   const view = document.querySelector<HTMLElement>(".dock .dock-scroll, .harness .dock-scroll");
   if (!view) return;
   runInAction(() => opening.set(tool));
-  const row = rowsOf(s.items, s.results, null, s.id).find((r): r is Extract<Row, { kind: "steps" }> => r.kind === "steps" && r.items.some((i) => i.id === tool));
+  const row = rowsOf(s.items, s.results, s.id).find((r): r is Extract<Row, { kind: "steps" }> => r.kind === "steps" && r.items.some((i) => i.id === tool));
   reveal(view, row?.key ?? "", () => view.querySelector<HTMLElement>(`.step.agent[data-tool="${CSS.escape(tool)}"]`), (el) => {
     el.scrollIntoView({ block: "start", behavior: "instant" });
     el.classList.remove("brought");
@@ -1832,8 +1678,6 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
             } else if (e.key === "Enter" && e.ctrlKey && s.working) {
               e.preventDefault();
               void sendNow();
-            } else if (e.key === "Enter" && e.ctrlKey && empty && pressStep(el.el()!)) {
-              e.preventDefault();
             } else if (e.key === "Enter" && enterSends(e)) {
               e.preventDefault();
               void send();
@@ -1886,11 +1730,10 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
 });
 
 // A chat's tabs, icons in its head with their keys in their tooltips, the one shown lit: its own icon in the
-// chat, the Changes', and the sidebar's Issues icon for the issue ("icons like curently only, and give it
+// chat and the Changes' ("icons like curently only, and give it
 // shortcuts probably", "we don't clone linear for this one though", the user, 17 Nov, over Linear's pills under the head).
 const TAB_BUTTONS = {
   chat: { icon: GLYPH.chat, label: "Chat", also: " or Ctrl ⇧ L" },
-  issue: { icon: ISSUES_ICON, label: "Issue", also: "" },
   changes: { icon: GLYPH.changes, label: "Changes", also: " or Ctrl ⇧ G" },
 } as const;
 
@@ -1902,7 +1745,7 @@ const TabButton = observer(function TabButton({ id, tab, at }: { id: string; tab
 });
 
 // A new rein chat that nobody has written in yet: its first message makes it plain, or an agent's.
-const fresh = (s: LiveSession) => Boolean(s.meta?.chat && !s.meta.agent && !s.meta.bare && !s.meta.issue) && quiet(s);
+const fresh = (s: LiveSession) => Boolean(s.meta?.chat && !s.meta.agent && !s.meta.bare && !s.meta.folded) && quiet(s);
 
 // The folder the chat runs in: a new chat's is the home folder, until one is picked.
 const startsIn = (s: LiveSession) => (fresh(s) && !s.meta?.picked ? "~" : s.meta?.folder ?? "");
@@ -2382,8 +2225,7 @@ const fr = stylex.create({
   },
   titleText: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: color["--text-1"], textDecoration: "none" },
   headBegins: { justifyContent: "flex-end", borderBottomWidth: 0 },
-  headId: { flex: "none", display: { default: null, [media.phone]: "none" }, whiteSpace: "nowrap", color: color["--text-1"] },
-  afterId: { marginLeft: { default: -6, [media.phone]: -8 } },
+  headStatus: { display: "inline-flex" },
   titleInput: {
     display: "inline-block",
     boxSizing: "content-box",

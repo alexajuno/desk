@@ -1,16 +1,16 @@
 // Linear's Cmd K, in the search box: what you can do, beside what you can find ("i want this omnibox to be the center
-// of the app", the user, 17 Nov). On an issue, or with a row in focus, its own actions come first, under its chip;
+// of the app", the user, 17 Nov). On a chat, or with a row in focus, its own actions come first, under its chip;
 // the app's come after. Each shows its key, so the box teaches the keys it stands in for.
 import type { ReactNode } from "react";
-import { finish, finishWord, startAgent } from "../agents/acts";
+import { canFinish, finish, startAgent } from "../agents/acts";
 import { rowOfSession } from "../agents/listing";
 import type { Action } from "../app/define";
 import { commands, create } from "../rein/app";
 import { go } from "../app/nav";
 import { fold } from "../lib/rein";
 import { copyId, copyUrl, remove, setField } from "../issues/actions";
-import { fieldMenu, parentPicker } from "../issues/menus";
-import { labelMenu } from "../issues/labels";
+import { fieldMenu, parentPicker, statusMenu } from "../issues/menus";
+import { chatLabelMenu, labelMenu } from "../issues/labels";
 import { chatActions } from "../sessions/chatActions";
 import { openContext } from "../sessions/ContextCard";
 import { openSession, Ring } from "../sessions/Dock";
@@ -27,15 +27,14 @@ import { picks } from "./picks";
 export type { Action };
 export type Subject = { kind: "issue"; slug: string; title: string } | { kind: "chat"; session: string; title: string };
 
-// What the box acts on as it opens, as Linear's: the issue row in focus, else the open issue, else the chat open on
+// What the box acts on as it opens, as Linear's: an issue's row in focus, or the open issue, on the page of one with no chat, else the chat open on
 // its own page.
 export function subjectNow(): Subject | null {
   const row = ui.focused ? document.querySelector<HTMLElement>(`.item[data-slug="${CSS.escape(ui.focused)}"]`) : null;
   const slug = row?.dataset.slug ?? (document.querySelector(".issue") as HTMLElement | null)?.dataset.slug;
   const issue = slug ? issues.bySlug.get(slug) : undefined;
   if (issue) return { kind: "issue", slug: issue.slug, title: issue.title };
-  const session = /^\/sessions\/([^/]+)$/.exec(location.pathname)?.[1];
-  const chat = session && [...(frame.data?.pinned ?? []), ...(frame.data?.chats ?? [])].find((c) => c.session === session);
+  const chat = rowOfSession(/^\/sessions\/([^/]+)$/.exec(location.pathname)?.[1]);
   return chat ? { kind: "chat", session: chat.session, title: chat.title } : null;
 }
 
@@ -54,16 +53,14 @@ function issueActions(slug: string): Action[] {
   if (!i) return [];
   const session = issues.sessionOf(slug);
   const here = (document.querySelector(".issue") as HTMLElement | null)?.dataset.slug ?? null;
-  const row = rowOfSession(session), end = finishWord(row);
   return [
     ...(session ? [] : [{ id: "start", icon: GLYPH.chat, label: "Start an agent", also: "session chat run begin", run: () => startAgent(slug) }]),
-    ...(row && end ? [{ id: "done", icon: fieldIcon("state", "done"), label: "Mark as done", also: "finish close complete", hint: "Ctrl ↵", run: () => finish(row) }] : []),
     { id: "status", icon: fieldIcon("state", i.state), label: "Change status…", also: "state move", run: () => fieldMenu(slug, "state", i.state, inBox(fieldIcon("state", i.state))) },
     { id: "priority", icon: fieldIcon("priority", i.priority), label: "Change priority…", run: () => fieldMenu(slug, "priority", i.priority, inBox(fieldIcon("priority", i.priority))) },
     { id: "labels", icon: GLYPH.label, label: "Change labels…", also: "tags", run: () => labelMenu([slug], inBox(GLYPH.label)) },
     { id: "parent", icon: GLYPH.parent, label: "Set parent…", run: () => parentPicker(i.parent, slug, inBox(GLYPH.parent), (to) => { if (to !== (i.parent || "")) setField(slug, "parent", to); }) },
     { id: "sub", icon: GLYPH.plus, label: "Add sub-issue", also: "create child", run: () => ui.openCreator({ parent: slug, parentTitle: i.title }) },
-    ...(session ? [{ id: "chat", icon: GLYPH.chat, label: "Open chat", also: "session", hint: "I", run: () => openSession(session, slug) }, ...contextActions(session)] : []),
+    ...(session ? [{ id: "chat", icon: GLYPH.chat, label: "Open chat", also: "session", hint: "I", run: () => openSession(session) }] : []),
     { id: "link", icon: GLYPH.link, label: "Copy issue URL", also: "link share", run: () => copyUrl(slug) },
     { id: "id", icon: GLYPH.id, label: "Copy issue ID", run: () => copyId(slug) },
     { id: "delete", icon: GLYPH.trash, label: "Delete issue", also: "remove trash", run: () => remove(slug, here) },
@@ -71,15 +68,18 @@ function issueActions(slug: string): Action[] {
 }
 
 function chatSubjectActions(session: string): Action[] {
-  const d = frame.data, pinned = !!d?.pinned.some((c) => c.session === session);
-  const c = [...(d?.pinned ?? []), ...(d?.chats ?? [])].find((x) => x.session === session);
+  const c = issues.chatOfSession.get(session), row = rowOfSession(session);
   if (!c) return [];
-  const { pin, rename, remove: drop } = chatActions(c, pinned);
+  const pinned = !!frame.data?.pinned.some((p) => p.session === session), { pin, rename, remove: drop } = chatActions(session, row, pinned);
+  const status = fieldIcon("state", c.state);
   return [
+    ...(row && canFinish(row) ? [{ id: "done", icon: fieldIcon("state", "done"), label: "Mark as done", also: "finish close complete", hint: "Ctrl ↵", run: () => finish(row) }] : []),
+    { id: "status", icon: status, label: "Change status…", also: "state move", run: () => statusMenu(session, inBox(status)) },
+    { id: "labels", icon: GLYPH.label, label: "Change labels…", also: "tags", run: () => chatLabelMenu(session, inBox(GLYPH.label)) },
     { id: "pin", icon: GLYPH.pin, label: pinned ? "Unpin chat" : "Pin chat", hint: "⇧ P", run: pin },
-    { id: "rename", icon: GLYPH.pencil, label: c.issue ? "Rename issue…" : "Rename chat…", hint: "R", run: () => rename(inBox(GLYPH.pencil)) },
+    { id: "rename", icon: GLYPH.pencil, label: "Rename chat…", hint: "R", run: () => rename(inBox(GLYPH.pencil)) },
     ...contextActions(session),
-    ...(drop ? [{ id: "delete", icon: GLYPH.trash, label: "Delete chat", also: "remove trash", hint: "Del", run: drop }] : []),
+    { id: "delete", icon: GLYPH.trash, label: "Delete chat", also: "remove trash", hint: "Del", run: drop },
   ];
 }
 

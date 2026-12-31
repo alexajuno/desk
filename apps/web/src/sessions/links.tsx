@@ -30,9 +30,9 @@ function linksFrom(s: LiveSession): Found[] {
     }),
     ...s.partial.flatMap((b) => (b.kind === "text" ? linksOf(b.text, s.id) : [])),
   ];
-  const links = new Map<string, Found>(), own = s.meta?.issue?.slug;
+  const links = new Map<string, Found>();
   for (const l of said.reverse()) {
-    if (!opens(l.href) || (own && issueOf(l.href)?.slug === own)) continue;
+    if (!opens(l.href)) continue;
     const had = links.get(same(l.href));
     if (!had) links.set(same(l.href), { ...l });
     else if (bare(had)) had.text = l.text;

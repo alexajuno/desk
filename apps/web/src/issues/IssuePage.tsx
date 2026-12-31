@@ -1,4 +1,4 @@
-// An issue's page (templates/issue.html): the top bar's crumb and its … button, then the issue (IssueView).
+// An issue's page (templates/issue.html), for one with no chat: any other opens its chat. The top bar's crumb and its … button, then the issue (IssueView).
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { Fragment, useEffect, useRef } from "react";
@@ -32,7 +32,8 @@ export const IssuePage = observer(function IssuePage() {
   useRead(shownSlug ?? "");
 
   const p = shown && painted(shown.issue);
-  const current = ID.test(slug) ? issues.slugOfId(slug) : null;
+  const current = ID.test(slug) ? issues.slugOfId(slug) : null, session = issues.sessionOf(current ?? slug);
+  if (session) return <Navigate to={`/sessions/${session}`} replace />;
   if (current) return <Navigate to={`/issue/${current}`} replace />;
   const id = p && issues.idOf(p.slug);
   return (

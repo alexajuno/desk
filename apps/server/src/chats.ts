@@ -1,11 +1,10 @@
 // rein's chats (first ported from rein/chats.py): each a Claude Code session in rein's session panel, which rein gives
-// no prompt of its own, so it runs on the user's CLAUDE.md, rules and skills. A chat on an issue works it: one files its
-// issue with its id or its session's (POST /api/issues), which makes the chat's session the issue's session, and rein
-// then moves the chat into the issue's folder, so that Claude Code loads that folder's CLAUDE.md, rules, skills, agents
-// and settings.
+// no prompt of its own, so it runs on the user's CLAUDE.md, rules and skills. A chat holds its own status, labels and
+// links ("can we call those metadata being attached to a claude session?", the user, 31 Dec); issue is the one that went
+// into it (db.ts, foldIssues), whose address opens it. An agent's call can still put a chat on an issue
+// (POST /api/issues), and rein then moves the chat into the issue's folder.
 //
-// A chat may instead be one of the user's own agents' (roster.ts): it runs as that agent, from the home folder, and files
-// no issue.
+// A chat may instead be one of the user's own agents' (roster.ts): it runs as that agent, from the home folder.
 //
 // A chat is a row of the chats table, which the app holds (db.ts): "you should find whatever represent state, should
 // be in db" (the user, 19 Oct). Until then it was a JSON file in REIN_DATA/chats/.
@@ -40,7 +39,6 @@ export interface Chat {
   agent?: string; // the agent the chat is with, by name; none for rein's own
   bare?: boolean;
   named?: string; // the title the user gave it, or its automation's, over Claude Code's
-  autotitle?: string; // the first-line title rein filed its issue under before Claude Code named the chat (retitle)
   from?: string; // the script whose message started it (push)
   automation?: string; // the automation whose run it was, by slug, while rein ran automations (until 11 Nov)
   threads?: string[]; // the threads it holds (attach): the one it started on, and any attached since
@@ -74,7 +72,12 @@ function keep(chats: Map<string, Chat>, chat: Chat) {
   if (was && was.session !== chat.session) bySession.delete(was.session);
   chats.set(chat.id, chat);
   if (chat.session) bySession.set(chat.session, chat);
+  if (was && !store.CLOSED.has(was.state) && store.CLOSED.has(chat.state)) for (const told of closing) told(chat);
 }
+
+// Told of each chat that comes to Done or Dropped, by any path, in its write, before it commits.
+const closing: ((chat: Chat) => void)[] = [];
+export const onClose = (told: (chat: Chat) => void) => closing.push(told);
 
 export function all(): Map<string, Chat> {
   if (!kept) throw new Error("The chats are not read in yet.");
@@ -345,8 +348,7 @@ export function ofIssue(slug: string): Chat | null {
 // note at once, or after its turn, and an issue with no chat gets one in its folder, on the note and then the issue. The
 // pick (a worker on Sonnet, say) is the model and effort a chat started here runs on; a chat that exists keeps its own.
 export async function handOn(i: Issue, note: string, sender: Chat | null, pick: models.Pick = {}): Promise<{ chat: Chat; started: boolean }> {
-  const of = sender?.issue && (await store.exists(sender.issue)) ? (await store.load(sender.issue)).title : sender?.named || sender?.title;
-  const who = (sender ? `the chat on “${of}”` : "another session").replace(/["<>\n]/g, " ");
+  const who = (sender ? `the chat on “${sender.named || sender.title}”` : "another session").replace(/["<>\n]/g, " ");
   const handed = fill(HANDED, { who, note: note.trim() });
   await starting.get(i.slug)?.catch(() => {}); // the note is for the chat being started, and would be lost in joining it
   const chat = ofIssue(i.slug);
@@ -413,22 +415,14 @@ export async function agentChat(agent: Agent | null, message?: hosted.Content, m
 export const becomeAgent = (chat: Chat, agent: Agent, message: hosted.Content, cwd = chat.cwd ?? HOME) =>
   startAs(chat, { agent: agent.name, title: agent.name, cwd }, { ...agentRuns(agent), ...models.pickOf(chat.session) }, message);
 
-// Any other first message of a new chat: the chat becomes bare, in the folder picked for it, or the home folder.
+// Any other first message of a new chat: the chat becomes bare, in the folder picked for it, or the home folder, titled
+// by the message's first line until Claude Code names it (retitle).
 export async function becomeBare(chat: Chat, message: hosted.Content) {
-  await startAs(chat, { bare: true, cwd: chat.cwd ?? HOME }, null, message);
-  await filed(chat, wordsOf(message));
+  const cwd = chat.cwd ?? HOME;
+  await startAs(chat, { bare: true, cwd, title: firstLine(wordsOf(message)) || "Chat", labels: projectOf(cwd) }, null, message);
 }
 
-async function filed(chat: Chat, words: string): Promise<boolean> {
-  try {
-    await fileFor(chat, words);
-    return true;
-  } catch (error) {
-    console.error(`rein: filing ${chat.id}'s issue: ${(error as Error).message}`);
-    delete chat.issue;
-    return false;
-  }
-}
+const firstLine = (text: string) => text.trim().split("\n")[0].trim().slice(0, 120);
 
 const wordsOf = (message: hosted.Content) =>
   typeof message === "string" ? message : message.flatMap((b) => (b.type === "text" ? [String(b.text)] : [])).join("\n");
@@ -471,11 +465,12 @@ export async function push(agent: Agent, text: string, from: string): Promise<Ch
 }
 
 export async function start(message: string, title: string, folder = HOME, threads: string[] = [], more: Partial<Chat> = {}, pick: models.Pick = {}, words = title): Promise<Chat> {
-  const chat: Chat = { id: newId(), kind: "panel", bare: true, title: "Chat", ...(title && { named: title }), created: now(), session: randomUUID(),
-    cwd: resolve(expand(folder)), ...(threads.length && { threads }), state: "running", ...more };
+  const cwd = resolve(expand(folder));
+  const chat: Chat = { id: newId(), kind: "panel", bare: true, title: firstLine(words) || "Chat", ...(title && { named: title }), created: now(), session: randomUUID(),
+    cwd, ...(threads.length && { threads }), state: "running", labels: projectOf(cwd), ...more };
   if (pick.model) await models.keep(chat.session, pick);
   await hosted.start({ ...(hostOptions(chat)), message });
-  if (!(await filed(chat, words))) await save(chat, (tx) => takeFrom(tx, chat));
+  await save(chat, (tx) => takeFrom(tx, chat));
   return chat;
 }
 
@@ -511,39 +506,22 @@ export class NotAttached extends Error {}
 
 // The thread attached to the chat, by its model's call (POST /api/chats/<id>/threads), from any chat it was attached to:
 // gives the one that held it, if any, for the model to tell the user.
-export async function attach(id: string, thread: string): Promise<{ chat: Chat; from: Chat | null; filed: Issue | null }> {
+export async function attach(id: string, thread: string): Promise<{ chat: Chat; from: Chat | null }> {
   const chat = load(id), had = holderOf(thread);
   if (!chat.threads?.includes(thread)) chat.threads = [...(chat.threads ?? []), thread];
-  const filed = chat.bare && !chat.agent && !chat.issue && !chat.lead && !chat.deleted ? await fileFor(chat) : null;
-  if (!filed) await save(chat, (tx) => takeFrom(tx, chat));
-  return { chat, from: had && had.id !== chat.id ? had : null, filed };
+  await save(chat, (tx) => takeFrom(tx, chat));
+  return { chat, from: had && had.id !== chat.id ? had : null };
 }
 
-export async function fileFor(chat: Chat, words = chat.title): Promise<Issue> {
-  const { chatTitleOf } = await import("./sessions.ts");
-  const named = chat.named || chatTitleOf(chat.session);
-  const title = (named || words).trim().split("\n")[0].trim().slice(0, 120) || "New chat";
-  if (!named) chat.autotitle = title;
-  const folder = runsIn(chat), i = store.blank(await store.newSlug(title), title);
-  const project = await projectIn(folder);
-  Object.assign(i, { state: "running", folder: tilde(folder), labels: project ? { project } : null });
-  await activity.as("rein", () => bind(chat, i));
-  return i;
-}
-
+// Claude Code's own title for a bare chat, which it writes some seconds into the first turn: the chat's from then on,
+// under any the user gives it (named).
 export async function retitle(session: string) {
-  const chat = chatOfSession(session);
-  if (!chat?.autotitle || !chat.issue) return;
+  if (!chatOfSession(session)?.bare) return;
   const { aiTitleOf } = await import("./sessions.ts");
-  const title = aiTitleOf(session).trim().split("\n")[0].trim().slice(0, 120);
-  if (!title) return;
-  const i = await store.load(chat.issue);
-  const { autotitle } = chat;
-  delete chat.autotitle;
+  const chat = chatOfSession(session)!, title = firstLine(aiTitleOf(session));
+  if (chat.lead || !title || title === chat.title) return;
+  chat.title = title;
   await save(chat);
-  if (i.title !== autotitle || title === i.title) return;
-  i.title = title;
-  await activity.as("rein", () => store.save(i));
 }
 
 export function watchTitles() {
@@ -556,18 +534,17 @@ export function watchTitles() {
   });
 }
 
-async function projectIn(folder: string): Promise<string | null> {
+// The project a new chat in the folder starts with: the one most chats that ran there have. The home folder is none's.
+function projectOf(folder: string): Labels | undefined {
   const counts = new Map<string, number>();
-  if (same(folder, HOME)) return null;
-  for (const i of (await store.loadAll()).values()) {
-    const project = i.labels?.project;
-    if (project && i.folder && same(i.folder, folder)) counts.set(project, (counts.get(project) ?? 0) + 1);
+  if (same(folder, HOME)) return undefined;
+  for (const c of all().values()) {
+    const project = c.labels?.project;
+    if (project && c.cwd && same(c.cwd, folder)) counts.set(project, (counts.get(project) ?? 0) + 1);
   }
-  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  const project = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return project ? { project } : undefined;
 }
-
-export const filedNote = (i: Issue, thread: string) =>
-  `rein filed ${store.idOf(i)}, “${i.title}”, as this chat’s issue when ${thread} was attached to it: http://127.0.0.1:${PORT}/issue/${store.idOf(i)}`;
 
 // The thread let go of, by its model's call (DELETE /api/chats/<id>/threads), on the user's word.
 export async function letGo(id: string, thread: string): Promise<Chat> {
@@ -646,13 +623,8 @@ export function same(a: string, b: string): boolean {
 // Rein's data folder, which holds the issues' files, for a chat that runs elsewhere.
 const adds = (cwd: string) => (same(DATA_DIR, cwd) || !existsSync(DATA_DIR) ? [] : [DATA_DIR]);
 
-// The chat's session asked to move (api.ts). An issue's folder is where its chat works, so the issue goes with its chat.
+// The chat's session asked to move (api.ts).
 export async function moveTo(chat: Chat, folder: string) {
-  if (chat.issue) {
-    const i = await store.load(chat.issue);
-    i.folder = folder;
-    return bind(chat, i);
-  }
   const was = runsIn(chat);
   chat.folder = chat.cwd = resolve(expand(folder));
   await save(chat);

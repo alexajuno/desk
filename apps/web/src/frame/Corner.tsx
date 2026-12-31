@@ -4,14 +4,13 @@ import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useLocation } from "react-router";
 import { DockPill } from "../sessions/Dock";
-import { dock } from "../store/dock";
 import { media } from "luic/media.stylex";
 import { sx } from "../ui/sx";
 import { part } from "luic/tokens.stylex";
 
 export const Corner = observer(function Corner() {
   const { pathname } = useLocation();
-  const covered = Boolean(dock.center && dock.session) || /^\/sessions\/(?!new$)[^/]+$/.test(pathname);
+  const covered = /^\/sessions\/(?!new$)[^/]+$/.test(pathname);
   return (
     <div {...sx("corner", s.corner, covered && s.hidden)}>
       <DockPill />

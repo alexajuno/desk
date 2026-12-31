@@ -10,7 +10,7 @@ import { observer } from "mobx-react-lite";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CommandInput, FieldChip, IconButton } from "luic";
-import { finish, finishWord } from "../agents/acts";
+import { canFinish, finish } from "../agents/acts";
 import { agentRows, rowOfSession, statusOf, type AgentRow } from "../agents/listing";
 import { reinPath } from "../app/nav";
 import { keyOf, touch } from "../lib/keys";
@@ -147,10 +147,7 @@ const rowOfHit = (h: Hit | undefined): AgentRow | undefined => h && !h.act ? h.r
 const plain = (html: string) => new DOMParser().parseFromString(html, "text/html").body.textContent ?? "";
 
 function subjectOf(h: Hit | undefined): Subject | null {
-  if (!h || h.kind === "action") return null;
-  const slug = rowOfHit(h)?.slug;
-  if (slug) return { kind: "issue", slug, title: issues.bySlug.get(slug)?.title ?? plain(h.title) };
-  return h.session ? { kind: "chat", session: h.session, title: plain(h.title) } : null;
+  return h?.session ? { kind: "chat", session: h.session, title: rowOfHit(h)?.title ?? plain(h.title) } : null;
 }
 
 function icon(h: Hit): ReactNode {
@@ -264,7 +261,7 @@ const SearchView = observer(function SearchView() {
   const elsewhere = target || words ? undefined : hits.find((h) => !isHere(h));
   const focused = hits.find((h) => h.key === at) ?? elsewhere ?? hits[0];
   const offer = target ? null : offerFor(query, rows, scopes);
-  const ends = target ? null : finishWord(rowOfHit(focused)), about = target ? null : subjectOf(focused);
+  const ends = !target && canFinish(rowOfHit(focused)), about = target ? null : subjectOf(focused);
 
   // Text a chip or an offer leaves or puts back, with the caret where it belongs.
   const retype = (text: string, focus = typing) => {
@@ -304,7 +301,7 @@ const SearchView = observer(function SearchView() {
   const back = () => uncover(1, () => state.current.restore());
   function end() {
     if (target) {
-      const r = rowOfSession(target.kind === "issue" ? issues.sessionOf(target.slug) : target.session);
+      const r = target.kind === "chat" ? rowOfSession(target.session) : undefined;
       back();
       return void (r && finish(r));
     }
@@ -448,7 +445,7 @@ const SearchView = observer(function SearchView() {
       }}>{list}</MenuList>
       <MenuFoot xstyle={st.foot}>
         <MenuFootButton onClick={() => { if (focused) pick(focused); }}>{focused?.act ? "Run" : "Open"}</MenuFootButton>
-        {ends && <MenuFootButton keys="Ctrl ↵" onClick={end}>{ends}</MenuFootButton>}
+        {ends && <MenuFootButton keys="Ctrl ↵" onClick={end}>Done</MenuFootButton>}
         {about && <MenuFootButton keys="→" onClick={() => enter()}>Actions</MenuFootButton>}
         {target && <MenuFootButton keys={vim && typing ? "" : "Esc"} onClick={back}>Back</MenuFootButton>}
         <span {...stylex.props(st.gap)} />
@@ -458,12 +455,13 @@ const SearchView = observer(function SearchView() {
   );
 });
 
-const isHere = (h: Hit) => reinPath() === `/sessions/${h.session}` || reinPath() === `/issue/${h.row?.slug}`;
+const isHere = (h: Hit) => reinPath() === `/sessions/${h.session}`;
 
 const About = observer(function About({ of }: { of: Subject }) {
+  const status = of.kind === "issue" ? statusOf(of.slug) ?? "backlog" : rowOfSession(of.session)?.status;
   return (
     <div {...stylex.props(st.subject)}>
-      {of.kind === "issue" ? <StateIcon state={statusOf(of.slug) ?? "backlog"} size={12} /> : GLYPH.chat}
+      {status ? <StateIcon state={status} size={12} /> : GLYPH.chat}
       <span {...stylex.props(st.subjectTitle)}>{of.title}</span>
     </div>
   );

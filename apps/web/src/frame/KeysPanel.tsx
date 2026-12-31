@@ -18,7 +18,7 @@ const LIST_KEYS: [string, string][] = [["Down or up the list", "↓ or ↑"], ["
 const VIM_KEYS: [string, string][] = [["Down or up the list", "J K or ↓ ↑"], ["Half the list down or up", "D or U"], ["The first row, or the last", "G then G or Shift G"], ["Type in the box", "I"], ["Type a new search", "/"], ["Back to the list, then close", "Esc"], ["Actions on the row, and back", "L H or → ←"]];
 
 const groups = (): KeyGroup[] => [
-  ["General", [["Search, or run a command", "/ or Ctrl K"], ["Create an issue", "C"], ["View keyboard shortcuts", "Ctrl /"], ["Close a panel or menu", "Esc"], ["Undo a delete", "Ctrl Z"]]],
+  ["General", [["Search, or run a command", "/ or Ctrl K"], ["New chat", "C"], ["View keyboard shortcuts", "Ctrl /"], ["Close a panel or menu", "Esc"], ["Undo a delete", "Ctrl Z"]]],
   ["Agents and search", [["Open the list", "Ctrl K or /"], ["Open the row", "Enter"], ["Show only a project or a status", "Its name, then Tab"], ["Take the filter out", "Backspace"], ["Mark the row done", "Ctrl Enter"], ...(touch ? LIST_KEYS : VIM_KEYS), ["Commands", ">"], ["New session, from any page", "Ctrl ⇧ O"]]],
   ["Navigation", navigation],
   ...keys,

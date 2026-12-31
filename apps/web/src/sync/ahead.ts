@@ -1,5 +1,4 @@
 import { reaction } from "mobx";
-import { keepPage } from "../api/page";
 import { isOpen, type KeptChat } from "../sessions/live";
 import { frame } from "../store/frame";
 import { issues } from "../store/issues";
@@ -17,14 +16,14 @@ const quiet = async () => {
   await new Promise((r) => requestIdleCallback(r));
 };
 
-interface Next { session: string; at: number; slug: string | null }
+interface Next { session: string; at: number }
 
 function next(): Next[] {
   if (issues.seq < 0 || !frame.data) return [];
   const working = new Set(frame.data.sessions.map((s) => s.session)), had = new Set<string>();
   return [
-    ...[...issues.inbox.values()].filter((r) => r.session && !r.gone).map((r) => ({ session: r.session!, at: r.at * 1000, slug: r.issue ? r.slug : null })),
-    ...[...frame.data.pinned, ...frame.data.chats].map((c) => ({ session: c.session, at: c.active ?? 0, slug: c.issue?.slug ?? null })),
+    ...[...issues.inbox.values()].filter((r) => r.session && !r.gone).map((r) => ({ session: r.session!, at: r.at * 1000 })),
+    ...[...frame.data.pinned, ...frame.data.chats].map((c) => ({ session: c.session, at: c.active ?? 0 })),
   ].filter((n) => !working.has(n.session)).sort((a, b) => b.at - a.at).filter((n) => !had.has(n.session) && had.add(n.session)).slice(0, MOST);
 }
 
@@ -33,14 +32,12 @@ const ask = async <T>(url: string): Promise<T | null> => {
   return res?.ok ? ((await res.json()) as T) : null;
 };
 
-async function fetchAhead({ session, at, slug }: Next) {
+async function fetchAhead({ session, at }: Next) {
   if (isOpen(session)) return;
   const had = await kept<KeptChat>("chats", session);
   if (had && had.at >= at) return;
   const end = await ask<Omit<KeptChat, "key" | "at">>(`/api/live/${session}/end`);
   if (end) await keep<KeptChat>("chats", { key: session, at: Date.now(), ...end });
-  const page = `/api/page/issue/${slug}`, drawn = slug ? await ask(page) : null;
-  if (drawn) await keepPage(page, drawn);
 }
 
 export function startAhead() {

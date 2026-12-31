@@ -208,7 +208,7 @@ export function start() {
 }
 
 const working = (chat: chats.Chat) =>
-  (chat.issue ? chats.everyOfIssue(chat.issue) : [chat]).some((c) => turns.working(c.session));
+  [chat, ...chats.teammatesOf(chat.id)].some((c) => turns.working(c.session));
 
 export async function tick(): Promise<number | null> {
   let next: number | null = null;

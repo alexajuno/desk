@@ -1,7 +1,6 @@
 import { go } from "../app/nav";
-import { CLOSED } from "../lib/rein";
 import { appActions } from "../search/actions";
-import { catalog, findChats, fold } from "../search/chats";
+import { catalog, findChats } from "../search/chats";
 import { closeSearch } from "../search/SearchBox";
 import { issues } from "../store/issues";
 import { closeMenu } from "../ui/menu";
@@ -10,7 +9,7 @@ import { openSession } from "./Dock";
 import { voice } from "./voice";
 import { exactAction, fuzzyAction, parse } from "./voiceMatch";
 
-interface Found { kind: "chats" | "issues"; hits: { key: string; title: string; session?: string }[] }
+interface Found { hits: { key: string; title: string; session?: string }[] }
 
 function moved(to: () => unknown) {
   voice.carry();
@@ -21,13 +20,11 @@ function moved(to: () => unknown) {
 
 function openIssue(slug: string) {
   const session = issues.sessionOf(slug);
-  moved(() => (session ? openSession(session, slug) : go(`/issue/${slug}`)));
+  moved(() => (session ? openSession(session) : go(`/issue/${slug}`)));
   toast(`Opened ${[issues.idOf(slug), issues.bySlug.get(slug)?.title].filter(Boolean).join(" ")}`);
 }
 
 function openChat(session: string, title: string) {
-  const slug = issues.issueOf(session);
-  if (slug) return openIssue(slug);
   moved(() => openSession(session));
   toast(`Opened ${title}`);
 }
@@ -39,20 +36,11 @@ async function openTitled(words: string): Promise<boolean> {
     openChat(chat.session, catalog.rows.find((c) => c.id === chat.session)!.title);
     return true;
   }
-  const rows = [...issues.bySlug.values()]
-    .sort((a, b) => Number(CLOSED.includes(a.state)) - Number(CLOSED.includes(b.state)) || (b.num ?? 0) - (a.num ?? 0))
-    .map((i) => ({ id: i.slug, title: i.title, folded: fold(i.title), folder: "", moved: 0, issue: null }));
-  const slug = findChats(rows, words, 1).hits[0]?.session;
-  if (slug) {
-    openIssue(slug);
-    return true;
-  }
   const { kinds }: { kinds: Found[] } = await fetch(`/api/page/search?${new URLSearchParams({ q: words })}`).then((r) => r.json());
   for (const group of kinds) {
     const hit = group.hits.find((h) => h.title.includes("<mark>"));
     if (!hit) continue;
-    if (group.kind === "issues") openIssue(hit.key);
-    else openChat(hit.session!, hit.title.replace(/<\/?mark>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&"));
+    openChat(hit.session!, hit.title.replace(/<\/?mark>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&"));
     return true;
   }
   return false;

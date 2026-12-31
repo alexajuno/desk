@@ -7,7 +7,6 @@ import { ui } from "../store/ui";
 
 export interface AgentRow {
   key: string; // the chat's id
-  slug: string | null;
   session: string;
   title: string;
   project: string | null;
@@ -23,7 +22,7 @@ export const STATUSES: Status[] = ["review", "running", "backlog", "waiting", "d
 const seconds = (at: string | null | undefined) => (at ? Date.parse(at) / 1000 || 0 : 0);
 
 function standing(c: Chat, asks: boolean, busy: Set<string>): Status {
-  const painted = ui.overrides.get(c.issue ?? "")?.state as State | undefined;
+  const painted = ui.overrides.get(c.session)?.state as State | undefined;
   if (painted && painted !== c.state) return painted;
   if (busy.has(c.session)) return "running";
   return asks || c.state === "running" ? "review" : c.state;
@@ -31,15 +30,17 @@ function standing(c: Chat, asks: boolean, busy: Set<string>): Status {
 
 const known = computed(() => new Map(catalog.rows.map((c) => [c.id, c])));
 
-// None for a chat nobody wrote in, which has no title yet, nor for one with nothing left to open: no issue went into it,
-// and Claude Code has deleted its transcript.
+const UNTITLED = new Set(["New chat", "Chat"]);
+
+// None for a chat nobody wrote in, which has no title yet, nor for a done one with nothing left to open: no issue went
+// into it, and Claude Code has deleted its transcript.
 function rowOfChat(c: Chat, r: InboxRow | undefined, busy: Set<string>): AgentRow | null {
   const listed = known.get().get(c.session);
-  const title = c.named ?? listed?.title ?? r?.title;
-  if (!title || !(listed || r || c.issue)) return null;
+  const title = c.named ?? (c.bare && !UNTITLED.has(c.title) ? c.title : null) ?? listed?.title ?? r?.title;
+  if (!title || !(listed || r || c.issue || c.state !== "done")) return null;
   const unread = r?.read === null, waits = !!r?.waits;
   return {
-    key: c.id, slug: c.issue, session: c.session, title, project: c.labels?.project ?? null, status: standing(c, unread || waits, busy),
+    key: c.id, session: c.session, title, project: c.labels?.project ?? null, status: standing(c, unread || waits, busy),
     unread, news: r?.id ?? null, waits, at: Math.max(listed?.moved ?? 0, r?.at ?? 0) || seconds(c.updated) || seconds(c.created),
   };
 }

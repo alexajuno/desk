@@ -134,7 +134,7 @@ create table if not exists chats ( -- rein's chats (chats.ts): each a session wi
   created text not null,
   updated text,
   session text not null default '',
-  issue text,
+  issue text, -- the issue that went into it (foldIssues), or that an agent put it on
   folder text,
   cwd text,
   agent text,
@@ -298,15 +298,15 @@ create unique index if not exists issue_events_file on issue_events (issue, now)
 drop table if exists todos;
 create table if not exists inbox ( -- the Inbox's rows (inbox.ts): what each session last did for you, and each issue to settle
   id text primary key, -- the session's id, or a row's own key
-  slug text not null, -- what the row opens: the issue's slug, or the id of a chat with no issue
-  issue boolean not null, -- whether slug names an issue
+  slug text not null, -- what the row opens: the chat's id
+  issue boolean not null, -- whether slug named an issue, until 31 Dec: false since
   session text,
-  title text not null, -- as it was when written: the app shows an issue's own title
-  agent text, -- the agent of a chat with no issue
+  title text not null, -- as it was when written
+  agent text, -- the chat's agent, if any
   why text not null, -- what happened, as pages.ts names it
   says text not null, -- the row's second line, after who
-  kind text not null, -- review: Approve decides it; needs: anything else
-  waits boolean not null, -- it stays listed, read or not, until answered: a question, a landing stuck, an issue to settle
+  kind text not null, -- needs; review, for Approve, until 31 Dec
+  waits boolean not null, -- it stays listed, read or not, until answered: a question
   at double precision not null, -- when it happened, in seconds
   read double precision, -- when you read it, in seconds; null while unread
   gone double precision, -- when you deleted it

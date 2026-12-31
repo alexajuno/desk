@@ -131,7 +131,7 @@ function pickOver(e: React.MouseEvent, path: string) {
 }
 
 // C on a line of a diff picks it and opens the box under it, as a click on its number does; on a line already picked it
-// goes back into the box. Over Changes but off its lines it says how, rather than filing a new issue, which C does
+// goes back into the box. Over Changes but off its lines it says how, rather than starting a new chat, which C does
 // elsewhere (Frame.tsx). Selecting the code's text only copies it.
 export function commentKey(): boolean {
   const row = document.querySelector<HTMLTableRowElement>(".changes tr[data-key]:hover");
@@ -541,7 +541,7 @@ function hiddenRuns(f: FileDiff, length: number): Run[] {
 type Opened = { top: number; bottom: number };
 const read = observable.map<string, string[]>({}, { deep: false });
 const opened = observable.map<string, Opened[]>({}, { deep: false });
-reaction(() => [dock.session, dock.center], () => runInAction(() => { read.clear(); opened.clear(); folded.clear(); }), { equals: compareStructural });
+reaction(() => [dock.session], () => runInAction(() => { read.clear(); opened.clear(); folded.clear(); }), { equals: compareStructural });
 
 const asking = new Map<string, Promise<string[] | null>>();
 

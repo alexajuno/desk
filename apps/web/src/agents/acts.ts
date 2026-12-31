@@ -1,30 +1,27 @@
 import { toast } from "luic";
 import { post, postJson, reason, said } from "../api/http";
 import { go } from "../app/nav";
-import { setField } from "../issues/actions";
+import { setChat } from "../sessions/live";
 import { issues } from "../store/issues";
 import { reloadPages, ui } from "../store/ui";
 import type { AgentRow } from "./listing";
 
 const ENDED = ["done", "dropped"];
 
-export function finishWord(r: AgentRow | undefined): string | null {
-  if (!r || r.status === "running" || ENDED.includes(r.status)) return null;
-  return r.slug ? "Done" : r.unread && !r.waits ? "Mark as read" : null;
-}
+export const canFinish = (r: AgentRow | undefined) => Boolean(r) && r!.status !== "running" && !ENDED.includes(r!.status);
 
 async function read(id: string) {
   const res = await postJson("/api/inbox/read", { keys: [id] });
   if (!res.ok) toast(await reason(res));
 }
 
+// The chat done by hand, and its reply read. Undo gives back the status it had.
 export function finish(r: AgentRow) {
-  if (!finishWord(r)) return;
+  const was = issues.chatOfSession.get(r.session)?.state;
+  if (!canFinish(r) || !was) return;
   if (r.news && r.unread) void read(r.news);
-  const slug = r.slug, was = slug && issues.bySlug.get(slug)?.state;
-  if (!slug || !was) return;
-  void setField(slug, "state", "done");
-  toast(`Done: ${r.title}`, { label: "Undo", run: () => void setField(slug, "state", was) });
+  void setChat(r.session, "state", "done");
+  toast(`Done: ${r.title}`, { label: "Undo", run: () => void setChat(r.session, "state", was) });
 }
 
 export async function startAgent(slug: string) {

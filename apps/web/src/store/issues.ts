@@ -50,14 +50,12 @@ export interface Chat {
 // A row of the Inbox (the server's inbox.ts): what a session last did for you, and whether you read it. The sidebar's count, the Inbox's list and each dot all read these.
 export interface InboxRow {
   id: string; // the session's id, or a row's own key
-  slug: string; // what the row opens: the issue's slug, or the id of a chat with no issue
-  issue: boolean; // whether slug names an issue
+  slug: string; // what the row opens: the chat's id
   session: string | null;
-  title: string; // as it was when written: an issue's row shows its issue's own
-  agent: string | null; // the agent of a chat with no issue
+  title: string; // as it was when written
+  agent: string | null; // the chat's agent, if any
   why: string;
   says: string; // the second line, after who
-  kind: "needs" | "review"; // review: Approve decides it
   waits: boolean; // listed, read or not, until answered
   at: number; // when it happened, in seconds
   read: number | null; // when you read it, in seconds; null while unread
@@ -200,6 +198,10 @@ export class IssueStore {
     this.connected = connected;
   }
 
+  get chatOfSession(): Map<string, Chat> {
+    return new Map([...this.chats.values()].map((c) => [c.session, c]));
+  }
+
   // Each issue's chat, by slug: the newest agent chat on it, as the server's chats.ts picks it. An issue holds no session
   // of its own since 29 Oct: its chat holds it, and says which issue it works.
   get chatOfIssue(): Map<string, Chat> {
@@ -231,12 +233,6 @@ export class IssueStore {
   // The session of the issue's chat, or null when it has none.
   sessionOf(slug: string): string | null {
     return this.chatOfIssue.get(slug)?.session ?? null;
-  }
-
-  // The issue whose chat the session is, or null.
-  issueOf(session: string): string | null {
-    for (const [slug, chat] of this.chatOfIssue) if (chat.session === session) return slug;
-    return null;
   }
 
   // The Inbox's unread rows, which the sidebar counts and the Inbox marks with a dot.

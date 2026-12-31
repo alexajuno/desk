@@ -7,7 +7,7 @@
 //     {"type": "working", "working": true}
 //     {"type": "tasks", "tasks": [...]}                          what runs beside the conversation now (host.ts)
 //     {"type": "status", "status": {...} | null}                 a retry, a compaction or a usage limit holds the turn up
-//     {"type": "meta", "meta": <meta>}                           its title, folder, issue, model, effort or usage changed
+//     {"type": "meta", "meta": <meta>}                           its title, folder, model, effort or usage changed
 //
 // An <item> is transcript.ts's. The app sends {"type": "visible", "visible": true} as its tab shows or hides, so rein
 // knows whether the user reads a chat's reply as it comes (the Inbox then leaves it out).
@@ -29,7 +29,6 @@ import { HOME, tilde } from "./config.ts";
 import * as conversation from "./conversation.ts";
 import * as hosted from "./hosted.ts";
 import * as inbox from "./inbox.ts";
-import * as store from "./issues.ts";
 import * as models from "./models.ts";
 import * as roster from "./roster.ts";
 import * as silence from "./silence.ts";
@@ -64,13 +63,12 @@ interface Meta {
   title: string;
   cwd: string;
   folder: string;
-  issue: { slug: string; title: string; state: string } | null;
+  folded: boolean; // an issue went into it, so it is no new chat though its transcript is gone
   chat: boolean;
   agent: string | null; // the agent a chat is with
   bare: boolean;
   picked: boolean; // a new chat's folder, picked in its composer (chats.ts, startIn)
   lead: string | null;
-  lead_issue: string | null;
   teammate: string | null;
   runs: Runs; // the model and effort, for the composer's chip
   usage: ReturnType<typeof models.outright>;
@@ -89,10 +87,7 @@ async function runsOf(id: string, now: Applied | null): Promise<Runs> {
 
 export async function meta(id: string, applied: Applied | null = null): Promise<Meta> {
   const chat = chats.agentChatOf(id);
-  const all = await store.shown();
-  // The chat's own issue: the first issue naming the session took a done issue a chat had left for its next (29 Oct).
   const lead = chat?.lead ? chats.all().get(chat.lead) ?? null : null;
-  const issue = (!chat?.lead && chat?.issue && all.get(chat.issue)) || null;
   const row = await agents.shownRow(id);
   // A chat the host runs is where rein last started it: a listing from before its composer picked a folder still names
   // the old one (26 Oct). A process of the user's own, such as one resumed in a terminal, is where it runs.
@@ -103,9 +98,8 @@ export async function meta(id: string, applied: Applied | null = null): Promise<
     picked: Boolean(chat?.cwd && !chat.issue && !chat.agent && !chat.bare), // a bound chat's cwd is its issue's folder
     // A bare chat by the title the sidebar's Chats give it, not by the name rein started its session with; any chat by
     // the user's own title.
-    title: issue?.title || chat?.named || (chat?.bare ? chatTitleOf(id) : "") || (chat && chat.title !== "New chat" ? chat.title : "") || titleOf(id) || "New session",
-    issue: issue ? { slug: issue.slug, title: issue.title, state: issue.state } : null,
-    lead: lead?.session ?? null, lead_issue: chat?.lead ? lead?.issue ?? chat.issue ?? null : null, teammate: chat?.teammate ?? null,
+    title: chat?.named || (chat?.bare ? chatTitleOf(id) : "") || (chat && chat.title !== "New chat" ? chat.title : "") || titleOf(id) || "New session",
+    folded: Boolean(chat?.issue && !chat.lead), lead: lead?.session ?? null, teammate: chat?.teammate ?? null,
     runs: await runsOf(id, applied),
     usage: models.outright(id),
   };
@@ -248,7 +242,7 @@ export async function connect(ws: WebSocket, id: string) {
     h.on("error", left);
   };
 
-  // Whether a host took the session in, and whether its title, folder, issue or model changed: one look at a time, and
+  // Whether a host took the session in, and whether its title, folder or model changed: one look at a time, and
   // one more after it when told meanwhile. A session no host holds, such as one in a terminal, shows what its transcript
   // gained each time rein looks.
   let looking: Promise<void> | null = null, again = false;

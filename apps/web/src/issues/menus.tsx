@@ -7,6 +7,7 @@ import { openMenu, type MenuItem, type MenuOptions } from "../ui/menu";
 import { ui } from "../store/ui";
 import { copyId, copyUrl, remove, setField } from "./actions";
 import { openSession } from "../sessions/Dock";
+import { setChat } from "../sessions/live";
 
 type Where = Pick<MenuOptions, "anchor" | "x" | "y" | "onClose" | "center" | "icon">;
 
@@ -18,6 +19,12 @@ export function fieldMenu(slug: string, field: Field, current: string, where: Wh
     void setField(slug, field, v);
     if (field === "state" && v === "waiting") waitingMenu("", at, (who) => setField(slug, "waiting_on", who)); // a wait says on whom
   });
+}
+
+// A chat's status.
+export function statusMenu(session: string, where: Where) {
+  const now = issues.chatOfSession.get(session)?.state ?? "done";
+  valueMenu("state", now, where, (v) => { if (v !== now) void setChat(session, "state", v); });
 }
 
 // Who or what a waiting issue waits on, typed in any language; Enter saves it, an empty one clears it.
@@ -67,7 +74,7 @@ export function actionsMenu(issue: ActionTarget, where: Where, here: string | nu
     { group: 0, icon: GLYPH.plus, label: "Add sub-issue", run: () => ui.openCreator({ parent: issue.slug, parentTitle: issue.title }) },
     // An issue's session: its chat, in the middle.
     ...(session ? [
-      { group: 1, icon: GLYPH.chat, label: "Open chat", hint: "I", key: "i", run: () => openSession(session, issue.slug) },
+      { group: 1, icon: GLYPH.chat, label: "Open chat", hint: "I", key: "i", run: () => openSession(session) },
     ] : []),
     { group: 1, icon: GLYPH.link, label: "Copy issue URL", run: () => copyUrl(issue.slug) },
     { group: 1, icon: GLYPH.id, label: "Copy issue ID", run: () => copyId(issue.slug) },

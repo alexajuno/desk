@@ -1,12 +1,10 @@
 import type { Action, KeyGroup } from "../app/define";
 import { openIssue } from "../frame/open";
 import { newSession } from "../sessions/Dock";
-import { ui } from "../store/ui";
 import { GLYPH } from "../ui/icons";
 
 export const create = (): Action[] => [
-  { id: "new-chat", icon: GLYPH.chat, label: "New chat", also: "create add start session", hint: "Ctrl ⇧ O", group: "Create", run: () => newSession() },
-  { id: "new-issue", icon: GLYPH.pencil, label: "New issue", also: "create add file task ticket", hint: "C", group: "Create", run: () => ui.openCreator() },
+  { id: "new-chat", icon: GLYPH.chat, label: "New chat", also: "create add start session", hint: "C", group: "Create", run: () => newSession() },
 ];
 
 export const commands = (): Action[] => [

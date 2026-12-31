@@ -6,7 +6,7 @@ import { TestRepo } from "./repo.ts";
 
 const r = new TestRepo(), home = r.root;
 Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test" });
-const db = await import("../src/db.ts"), store = await import("../src/issues.ts"), chats = await import("../src/chats.ts"), activity = await import("../src/activity.ts");
+const db = await import("../src/db.ts"), store = await import("../src/issues.ts"), chats = await import("../src/chats.ts");
 await db.open();
 await chats.readIn();
 after(async () => {
@@ -17,89 +17,28 @@ after(async () => {
 const api = join(home, "projects", "api");
 mkdirSync(api, { recursive: true });
 
-async function issueIn(title: string, folder: string, project: string) {
-  const i = store.blank(await store.newSlug(title), title);
-  Object.assign(i, { folder, labels: { project } });
-  await store.save(i);
-  return i;
-}
-await issueIn("One", "~/projects/api", "acme");
-await issueIn("Two", join(home, "projects", "api"), "acme");
-await issueIn("Three", "~/projects/api", "other");
-
-async function codeChat(named: string, more: Partial<import("../src/chats.ts").Chat> = {}) {
+async function codeChat(more: Partial<import("../src/chats.ts").Chat> = {}) {
   const chat = await chats.newChat();
-  Object.assign(chat, { bare: true, cwd: api, folder: api, named, ...more });
+  Object.assign(chat, { bare: true, cwd: api, folder: api, ...more });
   await chats.save(chat);
   return chat;
 }
 
-test("a Code chat's first link files its issue, In progress in its folder, with its folder's project", async () => {
-  const chat = await codeChat("Upgrade the API");
-  const { chat: now, filed } = await activity.as("claude", () => chats.attach(chat.id, "github:acme:api:1030"));
-  assert.ok(filed);
-  assert.equal(filed.title, "Upgrade the API");
-  assert.equal(filed.state, "running");
-  assert.equal(filed.folder, "~/projects/api");
-  assert.deepEqual(filed.labels, { project: "acme" });
-  assert.equal(now.issue, filed.slug);
-  assert.equal(now.cwd, api);
-  const kept = await store.load(filed.slug);
-  assert.equal(kept.state, "running");
-  assert.deepEqual([...new Set((await activity.eventsOf(kept.num!)).map((e) => e.who))], ["rein"]);
-  assert.equal(chats.issueOfSession(chat.session), filed.slug);
-  assert.match(chats.filedNote(kept, "github:acme:api:1030"), new RegExp(`^rein filed REIN-${kept.num}, “Upgrade the API”, as this chat’s issue when github:acme:api:1030 was attached to it: http://127.0.0.1:\\d+/issue/REIN-${kept.num}$`));
+test("a link goes on the chat, leaves the chat that held it, and files no issue", async () => {
+  const first = await codeChat(), second = await codeChat();
+  await chats.attach(first.id, "github:acme:api:2001");
+  await chats.attach(first.id, "jira:ACME-9");
+  assert.deepEqual(chats.load(first.id).threads, ["github:acme:api:2001", "jira:ACME-9"]);
+  const { chat, from } = await chats.attach(second.id, "jira:ACME-9");
+  assert.deepEqual([chat.threads, from?.id, chats.load(first.id).threads], [["jira:ACME-9"], first.id, ["github:acme:api:2001"]]);
+  assert.equal((await store.loadAll()).size, 0);
 });
 
-test("its next link files no second issue", async () => {
-  const chat = await codeChat("Two links");
-  const first = await chats.attach(chat.id, "github:acme:api:2001");
-  const second = await chats.attach(chat.id, "jira:ACME-9");
-  assert.ok(first.filed);
-  assert.equal(second.filed, null);
-  assert.equal(second.chat.issue, first.filed.slug);
-  assert.deepEqual(second.chat.threads, ["github:acme:api:2001", "jira:ACME-9"]);
-});
-
-test("an agent's chat, a chat on an issue and a deleted chat file none", async () => {
-  const agent = await codeChat("Secretary", { bare: undefined, agent: "secretary" });
-  assert.equal((await chats.attach(agent.id, "github:acme:api:3001")).filed, null);
-  const on = await issueIn("Already filed", "~/projects/api", "acme");
-  const bound = await codeChat("Bound", { issue: on.slug });
-  assert.equal((await chats.attach(bound.id, "github:acme:api:3002")).filed, null);
-  const gone = await codeChat("Gone", { deleted: new Date().toISOString() });
-  assert.equal((await chats.attach(gone.id, "github:acme:api:3003")).filed, null);
-});
-
-test("a folder no issue has gives no project, and an untitled chat its first words' line", async () => {
-  const elsewhere = join(home, "projects", "new");
-  mkdirSync(elsewhere, { recursive: true });
-  const chat = await codeChat("", { cwd: elsewhere, folder: elsewhere, named: undefined, title: "Fix the thing\nwith more lines" });
-  const { filed } = await chats.attach(chat.id, "github:acme:api:4001");
-  assert.ok(filed);
-  assert.equal(filed.title, "Fix the thing");
-  assert.equal(filed.labels, null);
-  assert.equal(filed.folder, "~/projects/new");
-});
-
-test("a Code chat's first message files its issue, titled by its first line", async () => {
-  const chat = await codeChat("", { named: undefined, title: "New chat" });
-  const filed = await activity.as("you", () => chats.fileFor(chat, "let's do this ACME-463\nwith more lines"));
-  assert.equal(filed.title, "let's do this ACME-463");
-  assert.equal(filed.state, "running");
-  assert.equal(filed.folder, "~/projects/api");
-  assert.deepEqual(filed.labels, { project: "acme" });
-  assert.equal(chats.issueOfSession(chat.session), filed.slug);
-  assert.deepEqual([...new Set((await activity.eventsOf((await store.load(filed.slug)).num!)).map((e) => e.who))], ["rein"]);
-});
-
-test("a Code chat in the home folder takes no project, whatever the issues there carry", async () => {
-  await issueIn("At home", "~", "acme");
-  const chat = await codeChat("", { cwd: undefined, folder: undefined, named: undefined, title: "New chat" });
-  const filed = await chats.fileFor(chat, "how big is my disk");
-  assert.equal(filed.folder, "~");
-  assert.equal(filed.labels, null);
-  assert.equal(chats.issueOfSession(chat.session), filed.slug);
+test("a chat that comes to Done or Dropped is told once", async () => {
+  const told: string[] = [], chat = await codeChat();
+  chats.onClose((c) => told.push(c.id));
+  for (const state of ["done", "dropped", "running", "waiting", "dropped"]) await chats.setState(chat.id, state);
+  assert.deepEqual(told, [chat.id, chat.id]);
 });
 
 test("a Jira ticket's link reads as its thread, under /browse/ and /jira/browse/", async () => {
@@ -116,27 +55,12 @@ function writeTitle(session: string, aiTitle: string) {
   writeFileSync(join(dir, `${session}.jsonl`), JSON.stringify({ type: "user", cwd: api, message: { content: "hi" } }) + "\n" + JSON.stringify({ type: "ai-title", aiTitle, sessionId: session }) + "\n");
 }
 
-test("Claude Code's title replaces the first line an issue was filed under, once", async () => {
-  const chat = await codeChat("", { named: undefined, title: "New chat" });
-  const i = await chats.fileFor(chat, "let's do this");
-  assert.equal(i.title, "let's do this");
-  writeTitle(chat.session, "Retitle filed issues");
+test("Claude Code's title takes the place of the first line, and the user's own stays over it", async () => {
+  const chat = await codeChat({ title: "let's do this" }), mine = await codeChat({ title: "first words", named: "My own title" });
+  const agent = await codeChat({ bare: undefined, agent: "coach", title: "coach" });
+  for (const c of [chat, mine, agent]) writeTitle(c.session, "Claude's pick");
   await later();
-  await chats.retitle(chat.session);
-  const now = chats.chatOfSession(chat.session)!;
-  assert.equal((await store.load(now.issue!)).title, "Retitle filed issues");
-  assert.equal(now.autotitle, undefined);
-});
-
-test("a title the user changed stays", async () => {
-  const chat = await codeChat("", { named: undefined, title: "New chat" });
-  const i = await chats.fileFor(chat, "first words");
-  const mine = await store.load(i.slug);
-  mine.title = "My own title";
-  await store.save(mine);
-  writeTitle(chat.session, "Haiku's pick");
-  await later();
-  await chats.retitle(chat.session);
-  const now = chats.chatOfSession(chat.session)!;
-  assert.equal((await store.load(now.issue!)).title, "My own title");
+  for (const c of [chat, mine, agent]) await chats.retitle(c.session);
+  assert.deepEqual([chat, mine, agent].map((c) => { const { title, named } = chats.load(c.id); return [title, named]; }),
+    [["Claude's pick", undefined], ["Claude's pick", "My own title"], ["coach", undefined]]);
 });

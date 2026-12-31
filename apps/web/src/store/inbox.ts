@@ -36,13 +36,12 @@ function notifyNew(rows: InboxRow[]) {
     for (const row of rows) if (!had.has(keyOf(row)) && !told.has(keyOf(row)) && popsUp(row, watched)) notify(row);
 }
 
-// The notification reads as the Inbox's row: the issue's title, then what its session did, or the agent. A newer one
-// for the same issue takes the older's place. A click opens it in the Inbox and asks rein to bring this window forward, since Hyprland leaves the page's own window.focus()
+// The notification reads as the Inbox's row: the chat's title, then what it did, or its agent. A newer one
+// for the same chat takes the older's place. A click opens it in the Inbox and asks rein to bring this window forward, since Hyprland leaves the page's own window.focus()
 // unanswered.
 function notify(row: InboxRow) {
-  const title = (row.issue && issues.bySlug.get(row.slug)?.title) || row.title;
-  const body = `${row.issue ? "Session" : row.agent ?? "Chat"} ${row.says}`;
-  const note = new Notification(title, { body, tag: row.slug });
+  const body = `${row.agent ?? "Chat"} ${row.says}`;
+  const note = new Notification(row.title, { body, tag: row.slug });
   note.onclick = () => {
     note.close();
     window.focus();

@@ -1,10 +1,12 @@
 // One session as the panel draws it, kept current over its socket (the server's live.ts): the conversation's items,
 // the reply streaming now, whether a turn runs, the questions waiting on the user, and what runs beside it. A dropped socket, such as
 // rein restarting, connects again each second, and the server's hello brings back whatever was missed.
-import { action, makeObservable, observable, observableRef, observableShallow, runInAction } from "mobx";
+import { action, makeObservable, observable, observableRef, observableShallow, runInAction, when } from "mobx";
 import { useEffect } from "react";
 import { postJson, reason } from "../api/http";
 import { toast } from "luic";
+import { issues } from "../store/issues";
+import { ui } from "../store/ui";
 import { forget, keep, kept, type Kept } from "../sync/kept";
 import type { MateTask } from "./mates";
 import type { Context } from "./models";
@@ -84,7 +86,7 @@ export interface Meta {
   title: string;
   cwd: string;
   folder: string;
-  issue: { slug: string; title: string; state: string } | null;
+  folded: boolean; // an issue went into it, so it is no new chat though its transcript is gone
   chat: boolean;
   agent: string | null; // the agent a chat is with
   bare: boolean; // a chat with no agent and no rein prompt
@@ -92,7 +94,6 @@ export interface Meta {
   runs: { model: string; name: string; effort: string; efforts?: string[] }; // for the composer's chip
   usage?: { context: Context | null };
   lead?: string;
-  lead_issue?: string | null;
   teammate?: string;
 }
 
@@ -567,15 +568,26 @@ export async function renameChat(id: string, title: string) {
   }
 }
 
-// A chat's Delete, which takes it out of sight and keeps its files (the server's chats.ts, remove), and its toast's Undo,
-// which hands back the backlog issue the delete dropped, for rein to put back.
-export async function deleteChat(id: string, deleted = true, dropped?: string): Promise<boolean> {
-  const res = await postJson(`/api/live/${id}/delete`, { deleted, dropped });
+// A chat's status, or one of its labels: key:value sets it, key: takes it away. The status shows at once, until the
+// chat's row holds it.
+export async function setChat(id: string, field: "state" | "label", value: string) {
+  if (field === "state") ui.paint(id, "state", value);
+  try {
+    const res = await postJson(`/api/live/${id}/set`, { field, value });
+    if (!res.ok) toast(await reason(res));
+    else if (field === "state") await when(() => issues.chatOfSession.get(id)?.state === value, { timeout: 1000 }).catch(() => {});
+  } finally {
+    if (field === "state") ui.unpaint(id);
+  }
+}
+
+// A chat's Delete, which takes it out of sight and keeps its files (the server's chats.ts, remove), and its toast's Undo.
+export async function deleteChat(id: string, deleted = true): Promise<boolean> {
+  const res = await postJson(`/api/live/${id}/delete`, { deleted });
   if (!res.ok) toast(await reason(res));
   else if (deleted) {
     void forget("chats", id);
-    const answer = (await res.json()) as { dropped?: string };
-    toast("Chat deleted", { label: "Undo", run: () => deleteChat(id, false, answer.dropped) });
+    toast("Chat deleted", { label: "Undo", run: () => deleteChat(id, false) });
   }
   return res.ok;
 }

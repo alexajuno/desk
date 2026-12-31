@@ -1,4 +1,4 @@
-import { agentRows } from "../agents/listing";
+import { agentRows, rowOfSession } from "../agents/listing";
 import { fold, KEY, type State } from "../lib/rein";
 import { picks } from "../search/picks";
 import { issues, type Issue } from "../store/issues";
@@ -55,13 +55,13 @@ function issuePicks(typed: string): Ranked[] {
   const phrase = fold(typed).trim(), words = phrase.split(/\s+/).filter(Boolean);
   if (!words.length || typed.includes("/")) return [];
   const num = new RegExp(`^(?:(?:${KEY.toLowerCase()}|desk)-?)?(\\d+)$`).exec(phrase)?.[1];
-  const moved = new Map(agentRows().map((r) => [r.slug, r.at])), found: Ranked[] = [];
+  const found: Ranked[] = [];
   for (const i of issues.bySlug.values()) {
     if (!i.num) continue;
     const id = `${KEY}-${i.num}`, title = fold(i.title), n = String(i.num);
     const rank = n === num ? 0 : num && n.startsWith(num) ? 1 : title.startsWith(phrase) ? 2 : title.includes(phrase) ? 3 : 4;
     if (rank === 4 && !words.every((w) => `${fold(id)} ${title}`.includes(w))) continue;
-    found.push({ rank: rank && rank + (i.state === "dropped" ? 1 : -newness(moved.get(i.slug) ?? 0)), pick: issuePick(i) });
+    found.push({ rank: rank && rank + (i.state === "dropped" ? 1 : -newness(rowOfSession(issues.sessionOf(i.slug))?.at ?? 0)), pick: issuePick(i) });
   }
   return inOrder(found, phrase).slice(0, SHOWN.issues);
 }
@@ -108,8 +108,8 @@ async function insidePicks(word: string, { session, cwd = "~" }: Where): Promise
 }
 
 function lately(session: string): MentionPick[] {
-  const rows = agentRows().filter((r) => r.slug && r.session !== session).sort((a, b) => b.at - a.at);
-  const newest = rows.flatMap((r) => issues.bySlug.get(r.slug!) ?? []);
+  const rows = agentRows().filter((r) => r.session !== session).sort((a, b) => b.at - a.at);
+  const newest = rows.flatMap((r) => issues.bySlug.get(issues.chats.get(r.key)?.issue ?? "") ?? []);
   const folders = [...new Set(newest.flatMap((i) => (i.folder && i.folder !== "~" && !i.folder.includes("/worktrees/") ? [`${i.folder}/`] : [])))].slice(0, 4);
   return [...folders.map((f) => pathPick(f, "Folders and files")), ...newest.filter((i) => i.num && i.state !== "dropped").slice(0, 4).map(issuePick)];
 }

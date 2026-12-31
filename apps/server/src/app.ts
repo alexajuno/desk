@@ -44,19 +44,19 @@ import * as window from "./window.ts";
 
 type Req = FastifyRequest<{ Params: Record<string, string>; Querystring: Record<string, string>; Body: Record<string, string> | undefined }>;
 
-// An issue that closes, Done or Dropped by any path (Approve, the state menu, a session's own call, a parent's
-// automation), closes its chats' sessions at once rather than idle for IDLE_CLOSE (host.ts), so what
+// A chat that closes, Done or Dropped by any path (the status menu, a day of silence), closes its session and its
+// teammates' at once rather than idle for IDLE_CLOSE (host.ts), so what
 // they hold is freed now: "after approval, the resource isn't released right away" (the user, 16 Nov), and "the
-// rule might need to be broader? when status change too, not just the approve button" (the user, 16 Nov), on a Dropped
-// issue whose session still ran. Their transcripts stay, and a message to a chat starts it again. One at work keeps its
-// turn, such as a session dropping its own issue as a duplicate mid-turn, and closes once idle. Not awaited:
+// rule might need to be broader? when status change too, not just the approve button" (the user, 16 Nov).
+// Their transcripts stay, and a message to a chat starts it again. One at work keeps its
+// turn and closes once idle. Not awaited:
 // told inside the write, and the host answers once the process ends, 15 s at most.
-store.onClose((slugs) => {
-  for (const chat of slugs.flatMap(chats.everyOfIssue)) {
+chats.onClose((closed) => {
+  for (const chat of [closed, ...chats.teammatesOf(closed.id)]) {
     void (async () => {
       const row = await hosted.holds(chat.session);
       if (row && !row.working) await hosted.close(row.id);
-    })().catch((error) => console.error("closing a closed issue's session", error));
+    })().catch((error) => console.error("closing a closed chat's session", error));
   }
 });
 
@@ -299,8 +299,8 @@ export async function create(): Promise<FastifyInstance> {
   app.get("/api/page/search/log", async (req: Req) => ({ searches: await searchlog.recent(Number(req.query.days) || 7) }));
   app.post("/api/page/slow-open", async (req: Req) => { page(req, "reports a slow open"); live.slowOpen(body(req)); return { ok: true }; });
   app.get("/api/page/latest", async () => {
-    const chat = chats.latest(), slug = chat?.issue;
-    return { path: chat ? (slug && (await store.exists(slug)) ? `/issue/${slug}` : `/sessions/${chat.session}`) : null };
+    const chat = chats.latest();
+    return { path: chat ? `/sessions/${chat.session}` : null };
   });
   app.get("/api/page/search/chats", async () => ({ chats: await sessions.catalog() }));
   app.get("/api/page/search", async (req: Req) => pages.searchPage(req.query.q ?? "", req.query.kind ?? ""));
@@ -328,11 +328,10 @@ export async function create(): Promise<FastifyInstance> {
   };
   app.post("/api/chats/:id/threads", async (req: Req) => {
     const { id, thread } = await threadOf(req, true);
-    const { chat, from, filed } = await chats.attach(id, thread);
+    const { chat, from } = await chats.attach(id, thread);
     const moved = from ? ` It left the chat “${from.named || from.title}”, which held it until now: a thread is one chat’s.` : "";
-    const issue = filed ? ` ${chats.filedNote(filed, thread)}.` : "";
     const said = await threads.whole(thread);
-    return { thread, threads: chat.threads, says: `${thread} is on this chat now.${moved}${issue} The thread as it stands, oldest first, is under text.`,
+    return { thread, threads: chat.threads, says: `${thread} is on this chat now.${moved} The thread as it stands, oldest first, is under text.`,
       text: threads.asText(said) };
   });
   app.delete("/api/chats/:id/threads", async (req: Req) => {
@@ -638,6 +637,18 @@ export async function create(): Promise<FastifyInstance> {
       throw new HttpError(404, error.message);
     }
     return { ok: true }; // the write tells the apps, and the frame with it
+  });
+  // A chat's status, or one of its labels: key:value sets it, key: takes it away (labels.ts).
+  app.post("/api/live/:id/set", async (req: Req) => {
+    mustBePage(req);
+    const { field, value } = (req.body ?? {}) as { field?: unknown; value?: unknown };
+    const chat = chats.agentChatOf(sessionOf(req));
+    if (!chat) throw new HttpError(404, "No such chat");
+    if (field === "state" && chats.STATES.includes(String(value))) chat.state = String(value);
+    else if (field === "label") chat.labels = labels.changed(chat.labels ?? null, labels.changesOf(value)) ?? undefined;
+    else throw new HttpError(422, `Send a field, state (${chats.STATES.join(", ")}) or label (key:value), and its value.`);
+    await chats.save(chat);
+    return { ok: true };
   });
   // A sidebar row's Delete, out of sight with its files kept, and its toast's Undo (deleted false).
   app.post("/api/live/:id/delete", async (req: Req) => {

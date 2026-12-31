@@ -266,7 +266,7 @@ function chatsNow() {
   const moved = (c: chats.Chat) => idle.restedAt(c.session) ?? Math.max(chats.movedAt(c), (table.get(c.session)?.moved ?? 0) * 1000);
   const created = (c: chats.Chat) => Date.parse(c.created) || 0;
   const row = (c: chats.Chat) => ({
-    session: c.session, title: chatTitle(c), issue: c.issue ? { slug: c.issue, state: c.state } : null,
+    session: c.session, title: chatTitle(c), state: c.state,
     working: turns.running(c.session),
     // when it last moved, in ms, for Chats' Ordering by Last active
     active: Math.max(moved(c), created(c)),
@@ -292,7 +292,7 @@ function workingNow() {
   const shown = new Set(turns.open().map((r) => leadOf(r.id)).filter((s): s is string => s !== null && turns.running(s)));
   return [...shown].map((session) => {
     const chat = bySession.get(session);
-    return { session, title: chat ? chatTitle(chat) : sessions.titleOf(session), issue: chat?.issue ?? null, since: turns.prompted(session) };
+    return { session, title: chat ? chatTitle(chat) : sessions.titleOf(session), since: turns.prompted(session) };
   });
 }
 

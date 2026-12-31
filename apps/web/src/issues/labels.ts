@@ -1,10 +1,10 @@
-// An issue's labels (the server's labels.ts), tags until 17 Nov: their colours and their menu, Linear's label picker,
-// as a chat's labels have it (sessions/labels.ts).
+// A chat's labels, and an issue's (the server's labels.ts): their colours and their menu, Linear's label picker.
 import { issues } from "../store/issues";
 import type { Hue } from "../ui/Chip";
 import { GLYPH } from "../ui/icons";
 import { openMenu, type MenuItem, type MenuOptions } from "../ui/menu";
 import { toast } from "luic";
+import { setChat } from "../sessions/live";
 import { setField, setFields } from "./actions";
 
 const text = ([k, v]: [string, string]) => `${k}:${v}`;
@@ -24,14 +24,20 @@ function typedLabel(query: string): [string, string] | null {
   return m ? [m[1].toLowerCase(), m[2]] : null;
 }
 
-// Every label some issue has, by how many have it, the most first: what the menu offers before anything is typed.
+// Every label some chat has, by how many have it, the most first: what the menu offers before anything is typed.
 function inUse(): [string, string][] {
   const count = new Map<string, number>();
-  for (const i of issues.bySlug.values()) for (const t of Object.entries(i.labels ?? {})) count.set(text(t), (count.get(text(t)) ?? 0) + 1);
+  for (const c of issues.chats.values()) for (const t of Object.entries(c.labels ?? {})) count.set(text(t), (count.get(text(t)) ?? 0) + 1);
   return [...count].sort((a, b) => b[1] - a[1]).map(([t]) => t.split(/:(.*)/s).slice(0, 2) as [string, string]);
 }
 
 type Where = Pick<MenuOptions, "anchor" | "x" | "y" | "center" | "icon" | "onClose">;
+
+// The menu, for a chat.
+export function chatLabelMenu(session: string, where: Where) {
+  picker(() => Object.entries(issues.chatOfSession.get(session)?.labels ?? {}), (k, v) => setChat(session, "label", `${k}:${v}`),
+    (k) => setChat(session, "label", `${k}:`), where);
+}
 
 // The menu, for an issue or a list's selection, the labels every one of them has ticked.
 export function labelMenu(slugs: string[], where: Where) {
