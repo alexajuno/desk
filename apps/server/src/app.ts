@@ -211,6 +211,11 @@ export async function create(): Promise<FastifyInstance> {
   });
   app.addHook("onRequest", (req, _reply, done) =>
     activity.within(req.url.startsWith("/api/host") ? "rein" : fromPage(req) || !req.url.startsWith("/api/") ? "you" : "claude", done));
+  // A site whose name points at 127.0.0.1 would otherwise read every chat. No one but Tailscale can point a .ts.net name.
+  app.addHook("onRequest", async (req) => {
+    const name = hostname(req.headers.host ?? "");
+    if (!LOOPBACK.has(name) && !name.endsWith(".ts.net")) throw new HttpError(403, "This address is not rein's.");
+  });
   app.addHook("onRequest", (req, _reply, done) => {
     if (LOOPBACK.has(hostname(req.headers.host ?? ""))) delete req.raw.headers["sec-websocket-extensions"];
     done();
