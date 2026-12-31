@@ -11,7 +11,7 @@ import { cloneElement, createContext, Fragment, isValidElement, useCallback, use
 import { createPortal, flushSync } from "react-dom";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import {
-  Button, ChatPill, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, FileButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, Kbd, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, QuietButton, RoundButton, RunRow, Shimmer, StepBusy, StepLine, StepName, StepState, StepWhat, Thumb, ViewDot, createStore, useStore,
+  Button, ChatPill, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, FileButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, Kbd, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, QuietButton, RoundButton, RunRow, Shimmer, StepBusy, StepLine, StepName, StepState, StepWhat, Thumb, ViewDot,
 } from "luic";
 import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
@@ -61,9 +61,7 @@ import { media } from "luic/media.stylex";
 import { cls, join, sx } from "../ui/sx";
 import { color, motion, part, radius, shadow, size, space, type } from "luic/tokens.stylex";
 import { FindButton } from "../ui/Page";
-import { BarApps } from "../frame/Apps";
 import { LiveDot } from "luic";
-import { type About, guideOf } from "./guides";
 
 // The chat that takes the cursor: the one openSession opened. It takes it as it comes on screen, which a view transition
 // can make a frame or more after the address changes, or at once when it is there already (SessionView says where).
@@ -215,8 +213,6 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
     const by = from - box.getBoundingClientRect().top;
     if (!still.matches) box.animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], { duration: 360, easing: getComputedStyle(box).getPropertyValue("--ease-glide") });
   }, [begins]);
-  const mine = guideOf(m?.agent);
-  useEffect(() => { if (!s.working) mine?.settled(); }, [mine, s.working]);
   const page = chatPage.get(), here = m?.issue && page?.issue.slug === m.issue.slug ? page : null;
   // The chat in the middle, or on a page of its own (own), may be on another of its tabs, which then takes the chat's
   // place (Half.tsx). A chat nothing is said in has none.
@@ -326,7 +322,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   return (
     <div {...stylex.props(fr.split)}>
       <div {...sx("session-view", fr.view, tab ? fr.viewCovered : fr.viewFull)}>
-        {begins ? own && <header {...stylex.props(fr.head, fr.headBegins)}><BarApps begins /><FindButton /></header> : <ChatHead s={s} docked={docked} tabbed={tabbed} inInbox={!docked && !own} />}
+        {begins ? own && <header {...stylex.props(fr.head, fr.headBegins)}><FindButton /></header> : <ChatHead s={s} docked={docked} tabbed={tabbed} inInbox={!docked && !own} />}
         <div {...sx("dock-scroll", fr.scroll, Boolean(tab) && fr.gone)} ref={scrollRef} onScroll={onScroll} tabIndex={-1}
           onWheel={(e) => climbs(e.deltaY < 0)} onKeyDown={(e) => climbs(e.key === "PageUp" || (e.key === " " && e.shiftKey))}
           onTouchStart={(e) => { finger.current = e.touches[0]!.clientY; }}
@@ -647,7 +643,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     });
   });
   const you = (p: (typeof s.pending)[number]) => (
-    <You key={p.key} {...saidTo(s, p.text)} agent={s.meta?.agent} thumbs={p.attached.filter((a) => a.url).map((a) => a.url!)} files={p.attached.filter((a) => !a.url).map((a) => a.name)} queued={s.working && p.mid && !p.lost} lost={p.lost} onSend={() => void s.resend(p)}
+    <You key={p.key} text={p.text} agent={s.meta?.agent} thumbs={p.attached.filter((a) => a.url).map((a) => a.url!)} files={p.attached.filter((a) => !a.url).map((a) => a.name)} queued={s.working && p.mid && !p.lost} lost={p.lost} onSend={() => void s.resend(p)}
       onSendNow={p === lastQueued ? () => void s.sendNow("", []) : undefined} />
   );
   const editable = useMemo(() => editableIn(s.items), [s.items]);
@@ -659,7 +655,7 @@ const Conversation = observer(function Conversation({ s, page, slug }: { s: Live
     if (r.kind === "you" && commentedOf(r.item.text ?? "")) return <div key={r.item.key} {...sx("you", ms.you, stylex.defaultMarker())} data-at={r.item.key}><YourComment said={commentedOf(r.item.text ?? "")!} session={s.id} /></div>;
     if (r.kind === "you" && saidOf(r.item.text ?? "")) return <div key={r.item.key} {...sx("you", ms.you, stylex.defaultMarker())} data-at={r.item.key}><YourComments said={saidOf(r.item.text ?? "")!} session={s.id} /></div>;
     if (r.kind === "answers") return <ClaudeAnswers key={r.key} threads={r.threads} at={r.at} session={s.id} />;
-    if (r.kind === "you") return <You key={r.item.key} at={r.item.key} {...saidTo(s, r.item.text ?? "")} agent={s.meta?.agent} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at}
+    if (r.kind === "you") return <You key={r.item.key} at={r.item.key} text={r.item.text ?? ""} agent={s.meta?.agent} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at}
       onEdit={editable.has(r.item.key) ? (text) => s.edit(r.item.key, text) : undefined} />;
     if (r.kind === "text") return <Reply key={r.item.key} at={r.item.key} msg={r.item.msg} text={r.item.text ?? ""} when={r.item.at} session={s.id} shots={r.shots} />;
     if (r.kind === "shots") return <Shots key={r.key} shots={r.shots} />;
@@ -778,22 +774,7 @@ function editableIn(items: Item[]): Set<string> {
 
 const LONG = 600; // characters past which a message shows its first lines only, as claude.ai shows a long paste
 
-const saidTo = (s: LiveSession, text: string) => guideOf(s.meta?.agent)?.read(text) ?? { text };
-
-const AboutList = ({ about, onDrop }: { about: About[]; onDrop?: (one: About) => void }) => about.length > 0 && (
-  <span {...stylex.props(ms.abouts)}>
-    {about.map((one) => <span key={one.id} title={one.label} {...stylex.props(ms.about)}><span {...stylex.props(ms.aboutText)}>{one.label}</span>{onDrop && <IconButton size="xs" label="Take it off" icon={GLYPH.close} onClick={() => onDrop(one)} />}</span>)}
-  </span>
-);
-
-const NONE = createStore<About[]>([]);
-
-function Chips({ s }: { s: LiveSession }) {
-  const held = guideOf(s.meta?.agent)?.about ?? NONE, about = useStore(held);
-  return <AboutList about={about} onDrop={(one) => held.set(about.filter((a) => a !== one))} />;
-}
-
-function You({ at, text, agent, about = [], thumbs, files, when, queued, lost, onSend, onSendNow, onEdit }: { at?: string; text: string; agent?: string | null; about?: About[]; thumbs?: string[]; files?: string[]; when?: number;
+function You({ at, text, agent, thumbs, files, when, queued, lost, onSend, onSendNow, onEdit }: { at?: string; text: string; agent?: string | null; thumbs?: string[]; files?: string[]; when?: number;
   queued?: boolean; lost?: boolean; onSend?: () => void; onSendNow?: () => void; onEdit?: (text: string) => Promise<boolean> }) {
   const [all, setAll] = useState(false);
   const [big, setBig] = useState<string | null>(null);
@@ -814,7 +795,6 @@ function You({ at, text, agent, about = [], thumbs, files, when, queued, lost, o
             {thumbs.map((u) => <img key={u} src={u} alt="Attached image" loading="lazy" onClick={() => setBig(u)} {...stylex.props(ms.photo)} />)}
           </span>
         ) : null}
-        <AboutList about={about} />
         {files?.length ? <span {...stylex.props(ms.files, (queued || lost) && ms.filesQueued)}>{files.join(" · ")}</span> : null}
         {long ? <span {...stylex.props(ms.folded)}>{inMessage(text, agent)}</span> : inMessage(text, agent)}
       </div>
@@ -993,7 +973,6 @@ function summed(items: (Item | Block)[]): string {
 
 // Shut until clicked, on its one line.
 const Steps = observer(function Steps({ s, items, running, live: isLive }: { s: LiveSession; items: Item[]; running: Block[]; live: boolean }) {
-  const mine = guideOf(s.meta?.agent);
   const [open, setOpen] = useState(false);
   // A shut fold still shows its subagents and its edits, as Claude Code always shows an Agent block and a diff.
   const kept = items.filter((i) => i.t === "tool" && (i.name === "Agent" || i.name === "Task" || s.results.get(i.id!)?.patch));
@@ -1023,10 +1002,6 @@ const Steps = observer(function Steps({ s, items, running, live: isLive }: { s: 
           {running.map((b) => <StepBusy key={`${b.msg}:${b.index}`}><StepName>{b.kind === "thinking" ? "Thinking" : b.name}</StepName></StepBusy>)}
         </div>
       )}
-      {mine && items.map((i) => {
-        const done = i.t === "tool" ? s.results.get(i.id!) : undefined;
-        return done && !done.error ? <Fragment key={`${i.key}:made`}>{mine.outcome(i.name ?? "", done.text ?? "")}</Fragment> : null;
-      })}
     </div>
   );
 });
@@ -1693,11 +1668,8 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
     const rest = await setRuns(typed);
     if (rest === null) return putBack();
     if (!rest && !sending.length) return;
-    const mine = guideOf(s.meta?.agent), chips = mine?.about.get() ?? [];
-    mine?.about.set([]);
-    if (await s.send(mine ? mine.word(rest, chips) : rest, sending)) return;
+    if (await s.send(rest, sending)) return;
     putBack();
-    mine?.about.set(chips);
   }
 
   sendNewest.current = () => void send();
@@ -1709,9 +1681,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
     const putBack = nextBox(t);
     const sending = await settle(waiting), rest = await setRuns(t);
     if (rest === null) return putBack(t, sending);
-    const mine = guideOf(s.meta?.agent), chips = mine?.about.get() ?? [];
-    mine?.about.set([]);
-    const left = await s.sendNow(mine && rest ? mine.word(rest, chips) : rest, sending);
+    const left = await s.sendNow(rest, sending);
     if (left) putBack(left.text, left.attached);
   }
 
@@ -1794,7 +1764,6 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
   return (
     <ComposerFrame ref={root} xstyle={[fr.composer, inInbox && fr.composerInbox]} onPointerDownCapture={() => { if (voice.session === s) voice.cancel(); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void attach(e.dataTransfer.files); }}>
       <Strip s={s} steps={steps} live={live} mates={mates} open={part} setOpen={setPart} />
-      <Chips s={s} />
       {picks.length > 0 && (
         <PickList>
           {picks.map((p, n) => (
@@ -2211,9 +2180,6 @@ const ms = stylex.create({
   photos: { alignItems: "flex-start" },
   photo: { display: "block", maxWidth: "100%", maxHeight: 420, borderRadius: radius["--radius-field"], cursor: "zoom-in" },
   files: { display: "block", fontSize: type["--font-size-xs"], color: color["--text-3"] },
-  abouts: { display: "flex", flexWrap: "wrap", gap: space["--space-4"], paddingBottom: space["--space-6"] },
-  about: { display: "inline-flex", alignItems: "center", gap: space["--space-4"], boxSizing: "border-box", maxWidth: "100%", height: 24, paddingInline: space["--space-8"], borderRadius: radius["--radius-control"], backgroundColor: color["--bg-hover"], fontSize: type["--font-size-xs"], color: color["--text-2"] },
-  aboutText: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   filesQueued: { color: color["--text-4"] },
   lightbox: {
     position: "fixed",
@@ -2415,7 +2381,7 @@ const fr = stylex.create({
     lineHeight: "normal",
   },
   titleText: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: color["--text-1"], textDecoration: "none" },
-  headBegins: { justifyContent: { default: "flex-end", [media.phone]: "space-between" }, borderBottomWidth: 0 },
+  headBegins: { justifyContent: "flex-end", borderBottomWidth: 0 },
   headId: { flex: "none", display: { default: null, [media.phone]: "none" }, whiteSpace: "nowrap", color: color["--text-1"] },
   afterId: { marginLeft: { default: -6, [media.phone]: -8 } },
   titleInput: {

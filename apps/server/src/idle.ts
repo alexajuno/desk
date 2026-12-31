@@ -1,23 +1,21 @@
 import * as agents from "./agents.ts";
 import * as chats from "./chats.ts";
 import * as store from "./issues.ts";
-import * as lasting from "./lasting.ts";
 import * as turns from "./turns.ts";
 
 const EVERY = 60_000;
 export const WARM = 55 * 60;
 export const COOLING = 58 * 60;
-export const KEPT_OVER = 60_000;
 
 const rested = new Map<string, number>();
 
 const inWindow = (ended: number | null, now: number): ended is number => ended !== null && now - ended >= WARM && now - ended < COOLING;
 
-export const due = ({ working, ended, tokens }: agents.Quiet, now = Date.now() / 1000, over = agents.OVER) => !working && inWindow(ended, now) && tokens > over;
+export const due = ({ working, ended, tokens }: agents.Quiet, now = Date.now() / 1000) => !working && inWindow(ended, now) && tokens > agents.OVER;
 
 export function comesBack({ issue, lead, agent, deleted }: Pick<chats.Chat, "issue" | "lead" | "agent" | "deleted">, state: string | null): boolean {
   if (deleted || lead) return false;
-  return issue && state ? !store.CLOSED.has(state) : !agent || lasting.kept(agent);
+  return issue && state ? !store.CLOSED.has(state) : !agent;
 }
 
 export function restedAt(session: string): number | null {
@@ -31,7 +29,7 @@ export async function round() {
     if (!session || restedAt(session) !== null || !inWindow(turns.ended(session), Date.now() / 1000)) continue;
     if (!comesBack(chat, issue ? (await store.load(issue).catch(() => null))?.state ?? null : null)) continue;
     const quiet = await agents.quiet(session);
-    if (!due(quiet, Date.now() / 1000, lasting.kept(chat.agent) ? KEPT_OVER : agents.OVER)) continue;
+    if (!due(quiet)) continue;
     try {
       if (await agents.compact(session)) rested.set(session, quiet.ended!);
     } catch (error) {

@@ -5,12 +5,11 @@
 import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router";
 import { IconButton, PanelSearch } from "luic";
-import { type AppDef, appAt, type KeyGroup } from "../app/define";
+import type { KeyGroup } from "../app/define";
+import { keys, navigation } from "../rein/app";
 import { fold } from "../lib/rein";
 import { touch } from "../lib/keys";
-import { apps } from "../store/apps";
 import { ui } from "../store/ui";
 import { sx } from "../ui/sx";
 import { color, shadow, space, type } from "luic/tokens.stylex";
@@ -18,11 +17,11 @@ import { color, shadow, space, type } from "luic/tokens.stylex";
 const LIST_KEYS: [string, string][] = [["Down or up the list", "↓ or ↑"], ["Actions on the row", "→ or Right-click"]];
 const VIM_KEYS: [string, string][] = [["Down or up the list", "J K or ↓ ↑"], ["Half the list down or up", "D or U"], ["The first row, or the last", "G then G or Shift G"], ["Type in the box", "I"], ["Type a new search", "/"], ["Back to the list, then close", "Esc"], ["Actions on the row, and back", "L H or → ←"]];
 
-const groups = (app: AppDef): KeyGroup[] => [
-  ["General", [["Search, or run a command", "/ or Ctrl K"], app.creates, ["View keyboard shortcuts", "Ctrl /"], ["Close a panel or menu", "Esc"], ["Undo a delete", "Ctrl Z"]]],
+const groups = (): KeyGroup[] => [
+  ["General", [["Search, or run a command", "/ or Ctrl K"], ["Create an issue", "C"], ["View keyboard shortcuts", "Ctrl /"], ["Close a panel or menu", "Esc"], ["Undo a delete", "Ctrl Z"]]],
   ["Agents and search", [["Open the list", "Ctrl K or /"], ["Open the row", "Enter"], ["Show only a project or a status", "Its name, then Tab"], ["Take the filter out", "Backspace"], ["Mark the row done", "Ctrl Enter"], ...(touch ? LIST_KEYS : VIM_KEYS), ["Commands", ">"], ["New session, from any page", "Ctrl ⇧ O"]]],
-  ["Navigation", [...app.pages.map((p): [string, string] => [`Go to ${p.name.toLowerCase()}`, p.keys]), ...app.navigation, ...(apps.list.get().length > 1 ? [["Switch app", "O then A"], ["Switch to the last app", "Ctrl `"]] as [string, string][] : [])]],
-  ...app.keys,
+  ["Navigation", navigation],
+  ...keys,
   ["Chat", [["Type in the chat", "I or Enter"], ["Scroll the chat, before you type", "Space or Shift Space"], ["A few lines down or up, before you type", "J K or ↓ ↑"], ["Half a screen down or up, before you type", "D or U"], ["To the chat’s end, or its start", "Ctrl End or Ctrl Home"], ["The same, as in vim", "Shift G or G then G"], ["Your previous or next message, before you type", "{ }"], ["Open a link from the chat, before you type", "F"], ["Open the diagram or image on screen", "V"], ["The previous or next one, opened", "← → or H L or K J"], ["Attach a file", "Ctrl U"], ["Start or stop dictating", "Ctrl M"], ["Cancel dictating, and what it typed", "Esc"], ["A chat’s tabs: the chat, its changes; an issue’s also the issue", "1 2, 3"], ["The changes’ tab, or back to the chat", "Ctrl ⇧ G"], ["Go to the chat: the one in the middle, the issue’s, or the one you left, on its own tab", "Ctrl ⇧ L"], ["Stash what is typed, or bring it back", "Ctrl S"], ["Leave the composer, for rein's keys", "Esc"], ["Send, or queue while Claude works", "Enter"], ["Send now while Claude works, in the composer or out", "Ctrl Enter"], ["Edit the queued messages", "↑"], ["New line", "Shift Enter"], ["Stop Claude", "Ctrl C"]]],
   ["Menus", [["Filter", "Type"], ["Move", "↑ or ↓"], ["Pick", "Enter or 1-9"], ["Close", "Esc"]]],
 ];
@@ -39,8 +38,7 @@ export const KeysPanel = observer(function KeysPanel() {
     if (open) { setText(""); box.current?.focus(); }
   }, [open]);
   const words = fold(text).split(/\s+/).filter(Boolean);
-  const { pathname } = useLocation();
-  const shown = groups(appAt(pathname)).map(([group, rows]) => [group, rows.filter(([label, keys]) => words.every((w) => fold(`${group} ${label}${keys}`).includes(w)))] as const);
+  const shown = groups().map(([group, rows]) => [group, rows.filter(([label, keys]) => words.every((w) => fold(`${group} ${label}${keys}`).includes(w)))] as const);
   return (
     <aside id="keys" aria-label="Keyboard shortcuts" hidden={!open} {...stylex.props(s.panel, !open && s.gone)}>
       <header {...stylex.props(s.head)}><h1 {...stylex.props(s.title)}>Keyboard Shortcuts</h1>

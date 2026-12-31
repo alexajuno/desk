@@ -3,7 +3,6 @@ import { TEST } from "./config.ts";
 import { sql } from "./db.ts";
 import { headline } from "./headline.ts";
 import type { Row } from "./inbox.ts";
-import * as inboxItems from "./inboxitems.ts";
 import * as transcript from "./transcript.ts";
 
 export interface Subscription { endpoint: string; keys: { p256dh: string; auth: string } }
@@ -11,8 +10,6 @@ export interface Subscription { endpoint: string; keys: { p256dh: string; auth: 
 const SUBJECT = "mailto:rein@localhost";
 const TTL = 86400;
 const TITLE = 200, BODY = 500;
-const DECISION = "decision";
-const STALE = 3600;
 
 const taken = new Set<string>();
 
@@ -41,21 +38,9 @@ async function subscriptions() {
 
 export const wanted = async () => (await subscriptions()).length > 0;
 
-export async function quietUntil(until: number | null) {
-  if (until === null) await sql().query("delete from meta where name = 'push quiet'");
-  else await sql().query("insert into meta values ('push quiet', $1) on conflict (name) do update set value = excluded.value", [String(until)]);
-}
-
-export async function passing(rows: Row[]) {
-  const until = Number((await sql().query<{ value: string }>("select value from meta where name = 'push quiet'")).rows[0]?.value ?? 0);
-  const now = Date.now() / 1000;
-  return rows.filter((r) => now >= until && !(r.why === DECISION && now - r.at > STALE));
-}
-
 const cut = (text: string, n: number) => [...text].slice(0, n).join("");
 
 export async function bodyOf(row: Row): Promise<string> {
-  if (row.why === DECISION) return row.says;
   const reply = row.session && (await transcript.lastReply(row.session));
   return (reply && (await headline(row.title, reply))) || `${row.issue ? "Session" : row.agent ?? "Chat"} ${row.says}`;
 }
@@ -65,13 +50,7 @@ export const message = (row: Row, body: string) => JSON.stringify({
   body: cut(body, BODY),
   tag: row.slug,
   url: `/inbox?i=${encodeURIComponent(row.slug)}`,
-  actions: inboxItems.ofRow(row.id)?.actions.map(({ title, path, body, done }, n) => ({ action: String(n), title, url: `/api/pages/${row.slug}/${path}`, body, done })),
 });
-
-export const ttl = (row: Row, now = Date.now() / 1000) => {
-  const ends = inboxItems.ofRow(row.id)?.ends;
-  return ends ? Math.max(0, Math.min(TTL, Math.round(ends - now))) : TTL;
-};
 
 export async function send(rows: Row[], stands: (row: Row) => boolean) {
   if (!rows.length) return;
@@ -79,10 +58,10 @@ export async function send(rows: Row[], stands: (row: Row) => boolean) {
     const to = await subscriptions();
     if (!to.length) return;
     const options = { vapidDetails: { subject: SUBJECT, ...(await vapid()) }, urgency: "high" as const };
-    await Promise.all((await passing(rows)).map(async (row) => {
+    await Promise.all(rows.map(async (row) => {
       const body = await bodyOf(row);
       if (!stands(row)) return;
-      await Promise.all(to.map((s) => sendNotification(s, message(row, body), { ...options, TTL: ttl(row) }).catch(async (error) => {
+      await Promise.all(to.map((s) => sendNotification(s, message(row, body), { ...options, TTL }).catch(async (error) => {
         if (error instanceof WebPushError && (error.statusCode === 404 || error.statusCode === 410)) await unsubscribe(s.endpoint);
         else console.error("sending a push notification", error);
       })));

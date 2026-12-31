@@ -9,7 +9,7 @@ import { StripPart } from "luic";
 import { frontOf, Mark, TaskList, type PlanStep } from "../issues/Progress";
 import { prime } from "../api/page";
 import { keyOf } from "../lib/keys";
-import { extensions } from "../store/extensions";
+import { waits as allWaits } from "../store/waits";
 import { GLYPH, small } from "../ui/icons";
 import { media } from "luic/media.stylex";
 import { sx } from "../ui/sx";
@@ -34,7 +34,7 @@ interface Props {
 }
 
 export const Strip = observer(function Strip({ s, steps, live, mates, open, setOpen }: Props) {
-  const waits = extensions.waits[s.id];
+  const waits = allWaits()[s.id];
   const has = { tasks: steps.length > 0, mates: Boolean(mates?.list.length), running: s.tasks.length > 0, waits: Boolean(waits && waits.follows + waits.wakes > 0) };
   const on = open && has[open] ? open : null;
   const root = useRef<HTMLDivElement>(null);

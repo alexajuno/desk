@@ -13,10 +13,7 @@ import { showFolded, unfoldTo } from "../ui/folds";
 import { sx } from "../ui/sx";
 import { color, type } from "luic/tokens.stylex";
 
-type FileData = {
-  issue: { slug: string; title: string };
-  name: string;
-} & ({ editor: { viewType: string; displayName: string } } | { editor?: undefined; body: string; toc: string });
+interface FileData { issue: { slug: string; title: string }; name: string; body: string; toc: string }
 
 const room = (scroll: Element) => scroll.scrollHeight - scroll.clientHeight || 1;
 
@@ -48,7 +45,7 @@ export const FilePage = observer(function FilePage() {
     at.current = null;
   }, [read]);
   useLayoutEffect(() => {
-    if (!data || data.editor) return;
+    if (!data) return;
     showFolded();
     if (location.hash) {
       const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
@@ -59,21 +56,17 @@ export const FilePage = observer(function FilePage() {
   return (
     <>
       <Bar crumb={<><BarLink to={`/issue/${slug}`}>{data?.issue.title}</BarLink><BarSep /><span>{name}</span></>}
-        tools={data?.editor ? null : <ReadToggle on={read} set={toggle} />} />
-      {data?.editor ? (
-        <iframe {...stylex.props(s.frame)} aria-label={data.name} src={`/api/editors/${data.issue.slug}/${encodeURIComponent(data.name)}`} />
-      ) : (
-        <Scroll>
-          {error && !data && <p {...stylex.props(s.error)}>{error}</p>}
-          {data && (
-            <>
-              {data.toc.includes("<li>") && <aside {...sx("onpage", s.onpage)} dangerouslySetInnerHTML={{ __html: `<div class="onpage-label">On this page</div>${data.toc}` }} />}
-              <div {...sx("doc", s.doc, read && s.docRead, data.toc.includes("<li>") && s.docBeside, data.toc.includes("<li>") && read && s.docBesideRead)}
-                dangerouslySetInnerHTML={{ __html: data.body }} />
-            </>
-          )}
-        </Scroll>
-      )}
+        tools={<ReadToggle on={read} set={toggle} />} />
+      <Scroll>
+        {error && !data && <p {...stylex.props(s.error)}>{error}</p>}
+        {data && (
+          <>
+            {data.toc.includes("<li>") && <aside {...sx("onpage", s.onpage)} dangerouslySetInnerHTML={{ __html: `<div class="onpage-label">On this page</div>${data.toc}` }} />}
+            <div {...sx("doc", s.doc, read && s.docRead, data.toc.includes("<li>") && s.docBeside, data.toc.includes("<li>") && read && s.docBesideRead)}
+              dangerouslySetInnerHTML={{ __html: data.body }} />
+          </>
+        )}
+      </Scroll>
     </>
   );
 });
@@ -81,7 +74,6 @@ export const FilePage = observer(function FilePage() {
 const WIDE = "@media (min-width: 1300px)";
 
 const s = stylex.create({
-  frame: { flex: 1, width: "100%", minHeight: 0, borderWidth: 0, borderStyle: "none", borderColor: "currentcolor" },
   error: { padding: 24, color: color["--text-3"] },
   onpage: {
     marginTop: 0,

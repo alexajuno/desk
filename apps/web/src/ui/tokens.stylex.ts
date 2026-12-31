@@ -14,5 +14,5 @@ export const reinColor = stylex.defineVars({
 });
 
 export const reinPart = stylex.defineVars({
-  "--tabs-h": "calc(56px + env(safe-area-inset-bottom))",
+  "--tabs-h": "env(safe-area-inset-bottom, 0px)",
 });

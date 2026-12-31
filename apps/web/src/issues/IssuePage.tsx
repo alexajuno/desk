@@ -4,7 +4,6 @@ import { observer } from "mobx-react-lite";
 import { Fragment, useEffect, useRef } from "react";
 import { Navigate, useParams } from "react-router";
 import { usePage } from "../api/page";
-import { BarApps } from "../frame/Apps";
 import { useRead } from "../inbox/NotifiedPage";
 import { Bar, BarCrumb, BarLink, BarMore, BarSep, Scroll } from "../ui/Page";
 import { ID } from "../lib/rein";
@@ -41,7 +40,6 @@ export const IssuePage = observer(function IssuePage() {
       <Bar
         crumb={shown && p ? (
           <>
-            <BarApps />
             {shown.trail.map((a) => (<Fragment key={a.slug}><BarLink crumb to={`/issue/${a.slug}`}>{a.title}</BarLink><BarSep /></Fragment>))}
             <BarCrumb>{id && <IssueId id={id} />}{p.title}</BarCrumb>
           </>

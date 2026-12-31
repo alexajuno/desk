@@ -8,7 +8,6 @@ import { splashUp } from "../app/splash";
 import { phone } from "../lib/phone";
 import { ChatView, makeSession } from "../sessions/Dock";
 import { useHarness } from "../sessions/live";
-import { BarApps } from "../frame/Apps";
 import { Bar } from "../ui/Page";
 import { sx } from "../ui/sx";
 
@@ -36,7 +35,7 @@ export async function toLatest(args: LoaderFunctionArgs) {
 
 export const toFirst = (args: LoaderFunctionArgs) => (splashUp() ? toLatest(args) : toNewSession(args));
 
-export const NoSession = () => <Bar crumb={<BarApps />} />;
+export const NoSession = () => <Bar />;
 
 export function SessionPage() {
   const { id = "" } = useParams();

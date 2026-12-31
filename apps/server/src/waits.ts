@@ -78,14 +78,6 @@ export function counted(): Record<string, Counted> {
   }));
 }
 
-// The window's bar says when later stops answering; a machine without it says nothing.
-export function problems() {
-  const problem = later?.problem;
-  return problem && !problem.missing
-    ? [{ id: "rein.later", left: false, name: "later", text: "later: no answer", tooltip: problem.said, tone: "warning", command: null }]
-    : [];
-}
-
 export async function stop(session: string, what: { follow?: unknown; wake?: unknown }) {
   const held = of(session);
   const follow = held.follows.find((f) => f.link === what.follow), wake = held.wakes.find((w) => w.name === what.wake);

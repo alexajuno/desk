@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { IconButton, PickHead } from "luic";
 import { usePage } from "../api/page";
 import { refOf, threadIcon, type LinkedThread } from "../issues/linked";
-import { extensions } from "../store/extensions";
+import { waits } from "../store/waits";
 import { GLYPH, jiraMark, small } from "../ui/icons";
 import { media } from "luic/media.stylex";
 import { color, radius, space, type } from "luic/tokens.stylex";
@@ -12,7 +12,7 @@ import { due } from "./time";
 import { stopWaiting, waitsUrl, type Waits, type Wake } from "./waits";
 
 export const WaitsList = observer(function WaitsList({ session }: { session: string }) {
-  const { data } = usePage<Waits>(waitsUrl(session), JSON.stringify(extensions.waits[session]), false);
+  const { data } = usePage<Waits>(waitsUrl(session), JSON.stringify(waits()[session]), false);
   const [stopped, setStopped] = useState<string[]>([]);
   const stop = async (key: string, what: Parameters<typeof stopWaiting>[1]) => {
     setStopped((now) => [...now, key]);

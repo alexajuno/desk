@@ -8,10 +8,8 @@ import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import * as agents from "./agents.ts";
 import * as api from "./api.ts";
-import * as apps from "./apps.ts";
 import * as chats from "./chats.ts";
 import * as conversation from "./conversation.ts";
-import * as customeditors from "./customeditors.ts";
 import { expand, HOME, PORT, TEST } from "./config.ts";
 import * as store from "./issues.ts";
 import { byRank, CLOSED } from "./issues.ts";
@@ -27,7 +25,6 @@ import * as changes from "./changes.ts";
 import * as activity from "./activity.ts";
 import * as comments from "./comments.ts";
 import * as issuecomments from "./issuecomments.ts";
-import * as extensions from "./extensions.ts";
 import * as hosted from "./hosted.ts";
 import { HttpError } from "./pages.ts";
 import * as searchlog from "./searchlog.ts";
@@ -235,7 +232,8 @@ export async function create(): Promise<FastifyInstance> {
     console.error(error);
     return reply.code(500).type("text/plain; charset=utf-8").send("Internal Server Error");
   });
-  app.setNotFoundHandler((_req, reply) => reply.code(404).send({ detail: "Not Found" }));
+  app.setNotFoundHandler((req, reply) => (req.method === "GET" && !extname(req.url) && req.headers.accept?.includes("text/html")
+    ? web.index(reply.code(404)) : reply.code(404).send({ detail: "Not Found" })));
 
   api.routes(app);
 
@@ -264,14 +262,6 @@ export async function create(): Promise<FastifyInstance> {
   app.get("/manifest.webmanifest", async (_req, reply) => web.asset(reply, "manifest.webmanifest", "no-cache"));
   app.get("/sw.js", async (_req, reply) => web.asset(reply, "sw.js", "no-cache"));
   app.get("/icons/*", async (req: Req, reply) => web.asset(reply, `icons/${req.params["*"]}`, "no-cache"));
-
-  app.get("/api/apps", async () => ({ apps: apps.list() }));
-  for (const path of ["/:app", "/:app/*"]) app.get(path, async (req: Req, reply) => apps.page(req, reply));
-  await app.register(async (through) => {
-    through.removeAllContentTypeParsers();
-    through.addContentTypeParser("*", (_req, body, done) => done(null, body));
-    through.route({ method: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"], url: "/api/:app/*", handler: (req, reply) => apps.pass(req as Req, reply) });
-  });
 
   // --- the pages' data
   app.get("/api/page/frame", async () => pages.framePage(sync.oldTabs()));
@@ -395,24 +385,9 @@ export async function create(): Promise<FastifyInstance> {
     const path = pages.issueFile(req.params.slug, req.params.name);
     if (!path) throw new HttpError(404, "Not Found");
     const asIs = "raw" in req.query || req.headers["sec-fetch-dest"] === "image";
-    const drawn = !asIs && (extname(path) === ".md" || customeditors.editorFor(basename(path)));
+    const drawn = !asIs && extname(path) === ".md";
     return drawn ? web.index(reply) : web.sendFile(reply, path);
   });
-
-  app.get("/api/editors/:slug/:name", async (req: Req, reply) => {
-    const path = pages.issueFile(req.params.slug, req.params.name);
-    const editor = path ? await customeditors.open(path) : null;
-    if (!editor) throw new HttpError(404, "Not Found");
-    reply.header("cache-control", "no-store").header("x-frame-options", "SAMEORIGIN");
-    if (!editor.scripts) reply.header("content-security-policy", "script-src 'none'");
-    return reply.type("text/html; charset=utf-8").send(editor.html);
-  });
-  app.get("/api/webviews/:id", {
-    websocket: true,
-    preValidation: async (req, reply) => {
-      if (!fromRein(req)) await reply.code(403).send();
-    },
-  }, (socket, req) => customeditors.connect(socket, (req.params as { id: string }).id));
 
   // A screenshot of the issue's screens/ folder, before or after a UI change.
   app.get("/issue/:slug/screens/:name", async (req: Req, reply) => {
@@ -692,29 +667,6 @@ export async function create(): Promise<FastifyInstance> {
     } catch (error) {
       throw new HttpError(502, `Claude Code did not list its models: ${(error as Error).message}`);
     }
-  });
-  // What the extensions (extensions.ts) answer: their pages, and a command the app runs, which answers with its first
-  // step, then with the next each time the app answers a quick pick it opened.
-  const mustBeRein = (req: Req) => {
-    if (!fromPage(req)) throw new HttpError(403, "Only rein's page asks an extension to change anything or runs its commands.");
-  };
-  const askPage = async (req: Req, reply: FastifyReply) => {
-    if (req.method !== "GET") mustBeRein(req);
-    const said = await extensions.askPage(req.params.id, { method: req.method, path: req.params["*"], query: new URL(req.url, "http://rein").search.slice(1), body: req.body });
-    return reply.code(said.status).send(said.body);
-  };
-  app.get("/api/pages/:id/*", askPage);
-  app.post("/api/pages/:id/*", askPage);
-  app.post("/api/commands/:id", async (req: Req) => {
-    mustBeRein(req);
-    const { args } = (req.body ?? {}) as unknown as { args?: unknown[] };
-    return extensions.run(req.params.id, Array.isArray(args) ? args : []);
-  });
-  app.post("/api/commands/asks/:id", async (req: Req) => {
-    mustBeRein(req);
-    const { pick } = (req.body ?? {}) as unknown as { pick?: number | null };
-    if (pick !== null && !Number.isInteger(pick)) throw new HttpError(422, "Send the item picked, by its place in the list, or null.");
-    return extensions.answer(req.params.id, pick ?? null);
   });
   // Ends the process of a session rein's host holds, for the bar's Sessions list, from rein's page alone: its next message
   // starts it again.

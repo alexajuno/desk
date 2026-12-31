@@ -1,15 +1,5 @@
 {
   "extends": "../tsconfig.json",
-  "compilerOptions": {
-    "paths": {
-      "rein": [
-        "../src/reinapi.ts"
-      ],
-      "@modelcontextprotocol/sdk/*": [
-        "../node_modules/@modelcontextprotocol/sdk/dist/esm/*"
-      ]
-    }
-  },
   "include": [
     "."
   ]

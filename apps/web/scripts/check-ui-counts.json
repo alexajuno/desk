@@ -1,8 +1,4 @@
 {
-  "styles/rein.css": {
-    "rules": 21,
-    "values": 4
-  },
   "styles/dock.css": {
     "rules": 22
   },
@@ -12,5 +8,9 @@
   "styles/prose.css": {
     "rules": 100,
     "values": 5
+  },
+  "styles/rein.css": {
+    "rules": 20,
+    "values": 4
   }
 }

@@ -3,11 +3,8 @@ import { watchTheme } from "luic/theme";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router/dom";
-import { define } from "./app/define";
-import { watchModules } from "./app/modules";
 import { AppLink, setNavigate } from "./app/nav";
 import { router } from "./app/routes";
-import { rein } from "./rein/app";
 import { startPush } from "./lib/push";
 import { startFrame } from "./store/frame";
 import { startInbox } from "./store/inbox";
@@ -27,7 +24,6 @@ import "./styles/phone.css";
 import "./index.css";
 
 setIcons({ ...GLYPH, chevron: CHEVRON, left: LEFT, right: RIGHT, more: MORE_ICON, remove: CROSS, selectCaret: SELECT_CARET, tick: TICK, triangle: TRIANGLE });
-define(rein);
 watchTheme();
 installTooltips();
 watchApp(router);
@@ -38,7 +34,6 @@ startFrame();
 startInbox();
 void startPush().catch((error) => console.error("push", error));
 setNavigate((to, opts) => router.navigate(to, opts));
-watchModules();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

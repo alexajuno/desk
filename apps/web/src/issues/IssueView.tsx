@@ -5,12 +5,10 @@ import * as stylex from "@stylexjs/stylex";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { Fragment, useLayoutEffect, useState, type ReactNode } from "react";
-import { Link } from "react-router";
 import { Button, Checkbox, PropButton, PropText, RingButton } from "luic";
 import { post, said } from "../api/http";
 import { Go } from "../app/nav";
 import { Activity } from "./Activity";
-import { sent, whole } from "../sessions/time";
 import { statusOf } from "../agents/listing";
 import { PRIORITY_NAMES, STATE_NAMES, STATUS_NAMES, type Field, type IssueRow, type Priority, type State, type TreeRow } from "../lib/rein";
 import { CHATS_ICON, fieldIcon, GLYPH, PrioIcon, StateIcon } from "../ui/icons";
@@ -37,7 +35,6 @@ export { useEditorKeys } from "luic";
 export { Title } from "../ui/Title";
 
 export interface Screen { key: string; before: string | null; after: string | null }
-interface Artifact { name: string; editor: string; mtime: number }
 
 export interface StepButton {
   label: string;
@@ -55,7 +52,6 @@ export interface IssuePageData {
   kids: TreeRow[];
   progress: [number, number];
   screens: Screen[]; // the screens a UI change touched, from the issue's screens/ folder
-  artifacts: Artifact[];
   events: IssueEvent[];
   plan: string; // the Plan, as Markdown, or ""
   plan_card: [string, string] | null; // the Plan drawn, above its "### Details" and under it, as its chat shows it
@@ -158,7 +154,6 @@ export const IssueView = observer(function IssueView({ data, parents = true, inC
               sub-issues, which the agent files, so the section shows only once there is one (Add sub-issue is in the ⋯
               menu). */}
           <Description key={p.slug} body={data.body} save={(t, base) => setField(p.slug, "body", t, base)} />
-          {data.artifacts.length > 0 && <Files slug={p.slug} artifacts={data.artifacts} />}
           {!(data.reviewing && steps) && data.screens.length > 0 && (
             <section className="sec" data-sec="screens">
               <SecHead>Screens</SecHead>
@@ -184,23 +179,6 @@ export const IssueView = observer(function IssueView({ data, parents = true, inC
     </div>
   );
 });
-
-function Files({ slug, artifacts }: { slug: string; artifacts: Artifact[] }) {
-  return (
-    <div {...stylex.props(s.files)}>
-      {artifacts.map((a) => {
-        const href = `/issue/${slug}/f/${encodeURIComponent(a.name)}`;
-        return (
-          <Link {...stylex.props(s.file)} to={href} key={a.name}>
-            <img {...stylex.props(s.fileThumb)} src={`${href}?raw&v=${a.mtime}`} alt="" />
-            <span {...stylex.props(s.fileName)}>{a.name}</span>
-            <span {...stylex.props(s.fileWhen)} title={whole(a.mtime)}>{sent(a.mtime)}</span>
-          </Link>
-        );
-      })}
-    </div>
-  );
-}
 
 // Each screen a UI change touched, its before beside its after; a screen with only an after is new, with only a before
 // removed, and shows alone. Each opens full size in a tab.
@@ -546,33 +524,6 @@ const s = stylex.create({
     borderRadius: radius["--radius-control"],
   },
   shotImgCard: { height: 130, maxWidth: "none", maxHeight: "none" },
-  files: { display: "flex", flexDirection: "column", gap: space["--space-2"], marginBottom: space["--space-12"], marginInline: -8 },
-  file: {
-    display: "flex",
-    alignItems: "center",
-    gap: space["--space-12"],
-    paddingBlock: space["--space-6"],
-    paddingInline: space["--space-8"],
-    borderRadius: radius["--radius-field"],
-    backgroundColor: { default: "transparent", ":hover": color["--bg-hover"] },
-    textDecorationLine: "none",
-    color: "inherit",
-  },
-  fileThumb: {
-    flex: "none",
-    width: 56,
-    height: 40,
-    boxSizing: "border-box",
-    objectFit: "cover",
-    objectPosition: "top left",
-    borderWidth: "0.5px",
-    borderStyle: "solid",
-    borderColor: reinColor["--border-shot"],
-    borderRadius: radius["--radius-control"],
-    backgroundColor: color["--bg-panel"],
-  },
-  fileName: { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: type["--font-size-sm"], fontWeight: type["--weight-medium"], color: color["--text-1"] },
-  fileWhen: { flex: "none", fontSize: type["--font-size-xs"], color: color["--text-4"] },
   rule: { height: 0, marginBlock: space["--space-24"], marginInline: 0, borderWidth: 0, borderTopWidth: "0.5px", borderTopStyle: "solid", borderTopColor: color["--border-2"] },
   props: { display: { default: null, [narrow]: "none" }, fontSize: type["--font-size-sm"] },
   label: { marginTop: 0, marginInline: 0, marginBottom: space["--space-8"], fontSize: type["--font-size-sm"], fontWeight: type["--weight-medium"], color: color["--text-3"] },

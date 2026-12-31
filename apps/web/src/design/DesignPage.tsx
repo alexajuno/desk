@@ -20,7 +20,7 @@ import { MenuBox, MenuFoot, MenuFootButton, type MenuItem, MenuItems, MenuList }
 import { Toast } from "luic";
 import { groupTip, tipSample } from "../ui/tooltip";
 import { RefChip, RefIcon } from "../sessions/refs";
-import { CHATS_ICON, RailIcon, small, CHEVRON, EXTENSIONS_ICON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring, StateIcon, TICK, TRIANGLE, reinMark, githubMark, jiraMark, prGlyph, slackMark } from "../ui/icons";
+import { CHATS_ICON, RailIcon, small, CHEVRON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS, PrioIcon, Ring, StateIcon, TICK, TRIANGLE, reinMark, githubMark, jiraMark, prGlyph, slackMark } from "../ui/icons";
 import { color, motion, part, radius, shadow, size, space, type } from "luic/tokens.stylex";
 import { reinColor, reinPart } from "../ui/tokens.stylex";
 import { Comment, CommentEdit, CommentSettled, CommentTools, CommentWhen, CommentWho, commentText, MoreButton, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
@@ -103,7 +103,7 @@ export const DesignPage = observer(function DesignPage() {
           <Section title="Icons">
             <div {...stylex.props(s.grid)}>
               {Object.entries(GLYPH).map(([n, g]) => <Asset key={n} name={`GLYPH.${n}`}>{g}</Asset>)}
-              {Object.entries({ TICK, CHEVRON, TRIANGLE, PLUS, MORE_ICON, INBOX_ICON, ISSUES_ICON, CHATS_ICON, EXTENSIONS_ICON })
+              {Object.entries({ TICK, CHEVRON, TRIANGLE, PLUS, MORE_ICON, INBOX_ICON, ISSUES_ICON, CHATS_ICON })
                 .map(([n, g]) => <Asset key={n} name={n}>{g}</Asset>)}
               <Asset name="reinMark(64)">{reinMark(64)}</Asset>
               <Asset name="slackMark(16)">{slackMark(16)}</Asset>

@@ -14,22 +14,9 @@
     "verbatimModuleSyntax": true,
     "types": [
       "node"
-    ],
-    "paths": {
-      "rein": [
-        "./src/reinapi.ts"
-      ],
-      "@modelcontextprotocol/sdk/*": [
-        "./node_modules/@modelcontextprotocol/sdk/dist/esm/*"
-      ]
-    }
+    ]
   },
   "include": [
-    "src",
-    "../../extensions"
-  ],
-  "exclude": [
-    "../../extensions/*/web",
-    "../../extensions/*/node_modules"
+    "src"
   ]
 }

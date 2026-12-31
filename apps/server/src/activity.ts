@@ -64,11 +64,6 @@ export async function eventsOf(num: number, q: Db = sql()): Promise<Event[]> {
   return (await q.query<Record<string, unknown>>("select * from issue_events where issue = $1 order by at, id", [num])).rows.map(asEvent);
 }
 
-export async function noteFiles(num: number, files: { name: string; at: number }[]): Promise<void> {
-  for (const f of files)
-    await sql().query("insert or ignore into issue_events (issue, at, who, kind, was, now) values ($1, $2, null, 'file', null, $3)", [num, f.at, f.name]);
-}
-
 export async function pageEvents(i: Issue): Promise<Event[]> {
   const events = await eventsOf(i.num!);
   if (events.some((e) => e.kind === "created")) return events;

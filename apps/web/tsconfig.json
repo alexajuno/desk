@@ -14,5 +14,5 @@
     "types": ["vite/client"],
     "paths": { "@rein/*": ["./src/*"] }
   },
-  "include": ["src", "vite.config.ts", "../../extensions/*/web"]
+  "include": ["src", "vite.config.ts"]
 }

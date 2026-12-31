@@ -8,13 +8,11 @@ import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
 import { LISTEN_FD, PORT, TEST } from "./config.ts";
 import * as db from "./db.ts";
-import * as extensions from "./extensions.ts";
 import * as follows from "./follows.ts";
 import * as hosted from "./hosted.ts";
 import * as idle from "./idle.ts";
 import * as silence from "./silence.ts";
 import * as inbox from "./inbox.ts";
-import * as inboxItems from "./inboxitems.ts";
 import * as store from "./issues.ts";
 import * as models from "./models.ts";
 import * as opened from "./opened.ts";
@@ -41,10 +39,12 @@ await pins.open();
 await models.open();
 await turns.load(); // what each session does, as the session host last told rein
 await inbox.load();
-await inboxItems.load();
 const app = await create();
 await sync.start();
 await follows.open();
+const tellWaits = () => sync.waits(waits.counted());
+waits.onChange(tellWaits);
+tellWaits();
 void waits.open();
 teammates.start();
 chats.watchTitles();
@@ -58,8 +58,6 @@ silence.start();
 const keepCurrent = () => void hosted.keepCurrent().catch(() => {});
 keepCurrent();
 setInterval(keepCurrent, 10_000);
-// After the sync, which takes what the extensions show (extensions.ts).
-await extensions.start();
 testcopies.start(); // takes back each test copy its session is done with
 
 const LAST_ANSWERS = 300;

@@ -22,7 +22,6 @@
       }
       document.documentElement.dataset.theme = ["light", "dark"].includes(localStorage.theme) ? localStorage.theme
         : matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-      if (localStorage.rail === "wide") document.documentElement.style.setProperty("--rail-w", "88px");
       if (localStorage.readMode) document.documentElement.classList.add("read-mode");
       // On a phone, the keyboard is drawn over the page, which learns its height from Chrome (the VirtualKeyboard API,
       // as env(keyboard-inset-height) in phone.css): a chat sits on it, and the tabs under it come back as it closes,

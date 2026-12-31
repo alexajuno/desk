@@ -1,6 +1,5 @@
 import { createElement, type AnchorHTMLAttributes, type ReactNode } from "react";
 import { Link } from "react-router";
-import { appAt } from "./define";
 
 // rein's pages, all drawn by the app. A link to anything else under rein (a screenshot an issue keeps, a raw file)
 // loads it as a plain link.
@@ -9,7 +8,7 @@ const PORTED = [/^\/issue\/[\w-]+$/, /^\/issues(\/(active|backlog))?$/, /^\/back
 
 export function ported(path: string) {
   const { pathname } = new URL(path, location.origin);
-  return PORTED.some((re) => re.test(pathname)) || appAt(pathname).home !== "/";
+  return PORTED.some((re) => re.test(pathname));
 }
 
 // rein's path for the page the app shows now.

@@ -9,7 +9,7 @@ import { TestRepo } from "./repo.ts";
 const r = new TestRepo(), home = r.root;
 Object.assign(process.env, { HOME: home, REIN_DATA: join(home, "data"), REIN_ENV: "test", XDG_RUNTIME_DIR: home });
 const db = await import("../src/db.ts"), chats = await import("../src/chats.ts"), turns = await import("../src/turns.ts");
-const lasting = await import("../src/lasting.ts"), idle = await import("../src/idle.ts"), { OVER } = await import("../src/agents.ts");
+const idle = await import("../src/idle.ts"), { OVER } = await import("../src/agents.ts");
 await db.open();
 await chats.readIn();
 after(async () => {
@@ -36,17 +36,6 @@ test("only a chat likely to come back compacts", () => {
   assert.equal(idle.comesBack({ agent: "qa", issue: "a" }, "running"), true);
   assert.equal(idle.comesBack({ issue: "a", lead: "chat-1" }, "running"), false);
   assert.equal(idle.comesBack({ deleted: "2026-12-17" }, null), false);
-});
-
-test("a chat a program keeps comes back, and compacts from a shorter context", () => {
-  const now = 1_000_000, quiet = { working: false, ended: now - idle.WARM, tokens: idle.KEPT_OVER + 1 };
-  assert.equal(idle.due(quiet, now), false);
-  assert.equal(idle.due(quiet, now, idle.KEPT_OVER), true);
-  const drop = lasting.keep("accountant");
-  assert.equal(idle.comesBack({ agent: "accountant" }, null), true);
-  assert.equal(idle.comesBack({ agent: "accountant", deleted: "2026-12-24" }, null), false);
-  drop();
-  assert.equal(idle.comesBack({ agent: "accountant" }, null), false);
 });
 
 test("rein shows a chat at rest while it compacts, and hears when that is over", async () => {

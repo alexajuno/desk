@@ -4,7 +4,8 @@
 import type { ReactNode } from "react";
 import { finish, finishWord, startAgent } from "../agents/acts";
 import { rowOf } from "../agents/listing";
-import { type Action, appAt, everywhere } from "../app/define";
+import type { Action } from "../app/define";
+import { commands, create } from "../rein/app";
 import { go } from "../app/nav";
 import { fold } from "../lib/rein";
 import { copyId, copyUrl, remove, setField } from "../issues/actions";
@@ -15,14 +16,11 @@ import { openContext } from "../sessions/ContextCard";
 import { openSession, Ring } from "../sessions/Dock";
 import { opened } from "../sessions/live";
 import { scale, tokens } from "../sessions/models";
-import { apps } from "../store/apps";
 import * as push from "../lib/push";
-import { extensions, runCommand } from "../store/extensions";
 import { frame } from "../store/frame";
 import { issues } from "../store/issues";
 import { ui } from "../store/ui";
-import { EXTENSIONS_ICON, fieldIcon, GLYPH } from "../ui/icons";
-import { openApps } from "../frame/Apps";
+import { fieldIcon, GLYPH } from "../ui/icons";
 import { scoreWords } from "./fuzzy";
 import { picks } from "./picks";
 
@@ -90,32 +88,15 @@ export const subjectActions = (s: Subject | null): Action[] =>
 
 const goTo = (short: string) => ({ group: "Go to", short });
 
-export const createActions = (): Action[] => appAt().create();
-
-const pageActions = (): Action[] => appAt().pages.map((p) => ({ id: `go-${p.id}`, icon: p.icon, label: p.label ?? `Go to ${p.name.toLowerCase()}`, also: p.also, hint: p.keys, ...goTo(p.name), run: p.run ?? (() => go(p.to)) }));
-
-function switchActions(): Action[] {
-  const names = apps.list.get().map((app) => app.name);
-  return names.length < 2 ? [] : [
-    { id: "switch-app", icon: GLYPH.home, label: "Switch app…", also: names.join(" "), hint: "O then A", ...goTo("Switch app…"), run: openApps },
-    { id: "last-app", icon: GLYPH.home, label: "Switch to the last app", also: names.join(" "), hint: "Ctrl `", ...goTo("Last app"), run: apps.last },
-  ];
-}
+export const createActions = (): Action[] => create();
 
 export function appActions(): Action[] {
   return [
     ...createActions(),
-    ...pageActions(),
-    ...switchActions(),
-    ...appAt().commands(),
+    ...commands(),
     { id: "notify", icon: GLYPH.bell, label: push.notifying() ? "Stop notifying this device" : "Notify this device", also: "push notifications", group: "Notifications", run: () => push.notify(!push.notifying()) },
     { id: "go-design", icon: GLYPH.sliders, label: "Go to design", also: "tokens components icons colours design system", ...goTo("Design"), run: () => go("/design") },
     { id: "keys", icon: GLYPH.keys, label: "Keyboard shortcuts", also: "keys hotkeys keybindings help", hint: "Ctrl /", ...goTo("Keyboard shortcuts"), run: () => ui.setKeys(true) },
-    ...everywhere(),
-    ...extensions.commands.map((c) => {
-      const [, group, short] = /^(.*?): (.*)$/.exec(c.title) ?? [null, "Extensions", c.title];
-      return { id: `command:${c.command}`, icon: EXTENSIONS_ICON, label: c.title, group, short, run: () => runCommand(c.command) };
-    }),
   ];
 }
 

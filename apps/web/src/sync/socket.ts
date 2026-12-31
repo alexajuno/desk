@@ -1,6 +1,6 @@
 import type { IssuePageData } from "../issues/IssueView";
 import { dock } from "../store/dock";
-import { extensions, type Shown } from "../store/extensions";
+import { takeWaits, type Waiting } from "../store/waits";
 import { frame, type FrameData } from "../store/frame";
 import type { IssueStore, SyncMessage } from "../store/issues";
 import { reloadPages } from "../store/ui";
@@ -31,9 +31,9 @@ export function connect(store: IssueStore, again = false) {
   };
   const take = (event: MessageEvent) => {
     const message = JSON.parse(event.data) as SyncMessage | { type: "frame"; frame: FrameData } | { type: "page"; slug: string; page: IssuePageData | null }
-      | { type: "extensions" } & Shown;
+      | { type: "waits"; waits: Record<string, Waiting> };
     if (message.type === "frame") return frame.take(message.frame);
-    if (message.type === "extensions") return extensions.take(message);
+    if (message.type === "waits") return takeWaits(message.waits);
     if (message.type === "page") return shown.take(message.slug, message.page);
     if ("app" in message && message.app !== undefined) served(message.app, message.version);
     if (message.type === "snapshot" && !message.rows) older = olderRein();

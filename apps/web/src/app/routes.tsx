@@ -10,7 +10,6 @@ import { DesignPage } from "../design/DesignPage";
 import { phone } from "../lib/phone";
 import { openSearch } from "../search/SearchBox";
 import { NoSession, SessionPage, toFirst, toLatest, toNewSession } from "../harness/SessionPage";
-import { AppPage, moduleIn } from "./AppPage";
 import { Crashed } from "./Crashed";
 import { rowsIn } from "./splash";
 
@@ -44,6 +43,5 @@ export const router = createBrowserRouter(
     { path: "/sessions/new", element: <NoSession />, loader: toNewSession },
     { path: "/sessions/:id", element: <SessionPage /> },
     { path: "/design", element: <DesignPage /> },
-    { path: "/:app/*", element: <AppPage />, loader: moduleIn, shouldRevalidate: () => false },
   ] }],
 );

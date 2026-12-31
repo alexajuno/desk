@@ -12,7 +12,6 @@ import { createPortal } from "react-dom";
 import { CommandInput, FieldChip, IconButton } from "luic";
 import { finish, finishWord } from "../agents/acts";
 import { agentRows, rowOf, rowOfSession, statusOf, type AgentRow } from "../agents/listing";
-import { suggested } from "../app/define";
 import { reinPath, go } from "../app/nav";
 import { type IssueRow } from "../lib/rein";
 import { keyOf, touch } from "../lib/keys";
@@ -253,7 +252,6 @@ const SearchView = observer(function SearchView() {
 
   function typedSections(): Section[] {
     const acts = [
-      ...suggested(words).map((a) => actionRow(a)),
       ...matching([...subjectActions(subject).map((a) => ({ ...a, of: subject!.title })), ...appActions()], words).slice(0, ACTIONS)
         .map(({ action: a }) => actionRow(a, a.label, "of" in a ? escape(a.of as string) : "")),
     ];

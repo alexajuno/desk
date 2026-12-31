@@ -432,7 +432,7 @@ export async function open(): Promise<Db> {
     delete from inbox where id like 'mail:%' or id = 'login:mail';
     update chats set threads = (select json_group_array(value) from json_each(chats.threads) where value not like 'mail:%')
       where threads like '%"mail:%'`);
-  opened.exec("delete from meta where name in ('mcp penpot', 'extension keeper seen', 'extension tickets seen', 'extension tickets told')");
+  opened.exec("delete from meta where name in ('mcp penpot', 'extension keeper seen', 'extension tickets seen', 'extension tickets told', 'inbox items', 'push quiet')");
   opened.exec("drop table if exists changes_seen");
   opened.exec("delete from inbox where id like 'todo:%'");
   opened.exec(triggers(opened));

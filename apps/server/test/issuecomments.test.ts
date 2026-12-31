@@ -219,11 +219,3 @@ test("events of an issue before this table get a created one in the page data", 
   assert.equal(events[0].kind, "created");
   assert.equal(events[0].who, null);
 });
-
-test("an artifact is noted once, at its file's birth", async () => {
-  const i = await make();
-  await activity.noteFiles(i.num!, [{ name: "a.drawio.svg", at: 5 }]);
-  await activity.noteFiles(i.num!, [{ name: "a.drawio.svg", at: 9 }, { name: "b.drawio.svg", at: 7 }]);
-  const files = (await activity.eventsOf(i.num!)).filter((e) => e.kind === "file");
-  assert.deepEqual(files.map((e) => [e.now, e.at, e.who]), [["a.drawio.svg", 5, null], ["b.drawio.svg", 7, null]]);
-});

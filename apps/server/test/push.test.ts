@@ -62,10 +62,6 @@ test("a chat with no reply to read keeps the words of its Inbox row", async () =
   assert.equal(await push.bodyOf(row("gone", { issue: false, agent: "keeper", says: "replied" })), "keeper replied");
 });
 
-test("a decision keeps its own words", async () => {
-  assert.equal(await push.bodyOf(row(null, { why: "decision", says: "Stop at 23:00?" })), "Stop at 23:00?");
-});
-
 test("a reply still on its way to the transcript is waited for", async () => {
   const id = chat(said(text("I'll look first.")), said(call));
   setTimeout(() => writeFileSync(join(projects, `${id}.jsonl`), `${[{ type: "user", uuid: "u", timestamp: at(), message: { role: "user", content: "go on" } }, said(call), said(text("All 12 pass."))]

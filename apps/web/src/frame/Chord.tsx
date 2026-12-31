@@ -2,33 +2,26 @@ import * as stylex from "@stylexjs/stylex";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { appActions } from "../search/actions";
 import { media } from "luic/media.stylex";
 import { MenuBox, MenuCap, MenuHeading, MenuList, MenuName, MenuRow } from "../ui/menu";
 import { color, part, size } from "luic/tokens.stylex";
 
 export interface Step { key: string; label: string; icon: ReactNode; run: () => unknown }
-type First = "G" | "O";
-interface Chord { first: First; steps: Step[] }
+interface Chord { steps: Step[] }
 
 const SHOWS_AFTER = 200;
-const HEADS: Record<First, string> = { G: "Go to", O: "Open" };
 
 const pending = observable.box<Chord | null>(null, { deep: false });
 
 export const chordNow = () => pending.get();
 
-export function startChord(first: First, more: Step[] = []) {
-  const start = `${first} then `;
-  const steps = appActions().flatMap((a) => (a.hint?.startsWith(start) ? [{ key: a.hint.slice(start.length), label: a.short ?? a.label, icon: a.icon, run: a.run }] : []));
-  runInAction(() => pending.set({ first, steps: [...steps, ...more] }));
-}
+export const startChord = (steps: Step[]) => runInAction(() => pending.set({ steps }));
 
 export const endChord = () => runInAction(() => pending.set(null));
 
 export const ChordHost = observer(function ChordHost() {
   const chord = pending.get();
-  return chord && <ChordPanel key={chord.first} chord={chord} />;
+  return chord && <ChordPanel chord={chord} />;
 });
 
 function ChordPanel({ chord }: { chord: Chord }) {
@@ -43,9 +36,9 @@ function ChordPanel({ chord }: { chord: Chord }) {
   }, []);
   if (!shown) return null;
   return (
-    <MenuBox ref={box} aria-label={`Keys after ${chord.first}`} xstyle={s.box} onMouseDown={(e) => e.preventDefault()}>
+    <MenuBox ref={box} aria-label="Keys after G" xstyle={s.box} onMouseDown={(e) => e.preventDefault()}>
       <MenuList onMouseLeave={() => setAt(null)}>
-        <MenuHeading>{HEADS[chord.first]}</MenuHeading>
+        <MenuHeading>Go to</MenuHeading>
         {chord.steps.map((step) => (
           <MenuRow key={step.key} on={at === step.key} onMouseMove={() => setAt(step.key)} onClick={() => { endChord(); step.run(); }}>
             <MenuCap>{step.key}</MenuCap>

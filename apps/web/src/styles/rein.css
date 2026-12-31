@@ -38,7 +38,7 @@ kbd { font: var(--weight-medium) 11px var(--font); color: var(--text-3); border:
 :root[data-theme] { --floor: max(var(--tabs-h), env(keyboard-inset-height, 0px)); }
 
 /* sidebar */
-:root[data-theme] { --side-w: var(--rail-w, 48px); --status-bar-h: 8px; }
+:root[data-theme] { --side-w: 8px; --status-bar-h: 8px; }
 
 /* The splash (index.html, app/splash.ts), Linear's, read from linear.app's own HTML on 25 Oct: the window's background
    and the panel's empty outline, drawn before any script runs, in the page's theme, beside the sidebar's rail. It covers the app until the page can draw whole, then fades out in 0.1s, as Linear's does.
@@ -51,8 +51,6 @@ kbd { font: var(--weight-medium) 11px var(--font); color: var(--text-3); border:
 @keyframes splash-mark { to { opacity: 0.4; } }
 .splashed #splash, :root:active-view-transition-type(app) #splash { opacity: 0; }
 
-/* The window's bar (frame/StatusBar.tsx) is there only while it holds something: the panel's 8px gap grows to hold it. */
-:root:has(.status-bar) { --status-bar-h: 32px; }
 
 input[type=text] { font: var(--weight-regular) var(--font-size-sm) var(--font); height: 32px; padding: 0 10px; border-radius: var(--radius-field); border: 1px solid var(--border-3);
                    background: var(--bg-raised); color: var(--text-1); box-sizing: border-box; width: 100%; }

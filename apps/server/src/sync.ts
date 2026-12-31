@@ -11,7 +11,7 @@
 //     {"type": "frame", "frame": <frame>}                         on connect, then when it changed
 //     {"type": "files", "slugs": [<slug>, ...]}                   its other files changed
 //     {"type": "page", "slug": "<slug>", "page": <page>}         the issue the app shows, then each time it changed
-//     {"type": "extensions", "bar": [<item>, ...], "commands": [<command>, ...]}   on connect, then when it changed
+//     {"type": "waits", "waits": {"<session>": <count>, ...}}     on connect, then when it changed
 //
 // The app sends one message, {"type": "show", "slug": "<slug>"}, or "slug": null, naming the issue it shows, as the
 // Inbox's right pane does: rein answers with its <page>, the issue as its page draws it (pages.ts, issuePageJson), or
@@ -211,15 +211,12 @@ export async function start() {
   });
 }
 
-// --- the extensions' part of the window: their status bar items and the commands the running ones contribute
-// (extensions.ts, drawn), as they last were, to each app as it connects and to every app when they change.
+let waitsText = "";
 
-let extensionsText = "";
-
-export function extensions(state: object) {
-  const text = JSON.stringify({ type: "extensions", ...state });
-  if (text === extensionsText) return;
-  extensionsText = text;
+export function waits(waits: object) {
+  const text = JSON.stringify({ type: "waits", waits });
+  if (text === waitsText) return;
+  waitsText = text;
   for (const ws of listeners) ws.send(text);
 }
 
@@ -251,7 +248,7 @@ export async function connect(ws: WebSocket, query: Record<string, string | unde
       }
       const missed = query.since ? await db.since(query.log ?? "", Number(query.since)) : null;
       ws.send(JSON.stringify({ app: web.build(), version: web.VERSION, ...(missed ? { type: "changes", after: Number(query.since), changes: missed } : { type: "snapshot", ...(await db.snapshot()) }) }));
-      if (extensionsText) ws.send(extensionsText);
+      if (waitsText) ws.send(waitsText);
       listeners.add(ws);
     });
   } catch (error) {

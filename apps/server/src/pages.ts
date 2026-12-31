@@ -8,7 +8,6 @@ import * as settings from "./settings.ts";
 import * as agents from "./agents.ts";
 import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
-import * as customeditors from "./customeditors.ts";
 import { ISSUES_DIR } from "./config.ts";
 import { sql } from "./db.ts";
 import * as github from "./github.ts";
@@ -16,7 +15,6 @@ import * as idle from "./idle.ts";
 import * as store from "./issues.ts";
 import { byRank, CLOSED, type Issue } from "./issues.ts";
 import * as inbox from "./inbox.ts";
-import * as inboxItems from "./inboxitems.ts";
 import * as jira from "./jira.ts";
 import * as land from "./land.ts";
 import { urlOf } from "./links.ts";
@@ -209,8 +207,6 @@ export async function notifications(given: Map<string, Issue>, keep = ""): Promi
       seed: marks && !waits ? readBefore(h, replied!, marks) : null,
     });
   }
-  for (const item of inboxItems.all()) wanted.push({ id: inboxItems.rowOf(item), slug: item.page, issue: false, session: null, title: item.title, agent: item.agent, why: "decision",
-    says: item.says, kind: "needs", waits: !item.settled, at: item.at, looked: item.settled ? now : 0, seed: null });
   await inbox.take(wanted);
   return inbox.listed(keep);
 }
@@ -450,29 +446,19 @@ export async function issuePageJson(all: Map<string, Issue>, slug: string) {
   const split = (text: string) => (splitResult(text) ?? [text, ""]).map((part) => toHtml(part, `/issue/${slug}/f/`));
   const card = result && splitResult(result) ? split(result) : null;
   const plan = store.section(i, "Plan");
-  const files = artifacts(slug);
-  await activity.noteFiles(i.num!, files.map((f) => ({ name: f.name, at: f.born / 1000 })));
   const events = await activity.pageEvents(i);
   return {
     issue: issueJson(i), body: i.body.trim(), body_html: toHtml(i.body, `/issue/${slug}/f/`), result_html: result && toHtml(result, `/issue/${slug}/f/`),
     trail: trail.map((t) => ({ slug: t.slug, title: t.title })),
     kids: treeJson(kidsOf(slug), kidsOf),
     progress: [direct.filter((k) => k.state === "done").length, direct.filter((k) => k.state !== "dropped").length],
-    screens: store.screens(slug), artifacts: files.map(({ born: _born, ...f }) => f), events,
+    screens: store.screens(slug), events,
     plan, plan_card: plan ? split(plan) : null, result, card, reviewing,
     context_html: toHtml(store.section(i, "Context"), `/issue/${slug}/f/`), // the chat's first message, folded
     session_kind: session.kind ?? null, live: talkOf(i),
     step: step(i, await asking()), landed: i.landed,
     lands: reviewing ? land.landsOf(i) : null, // the steps Approve runs, which the review lists to untick
   };
-}
-
-function artifacts(slug: string) {
-  return store.files(slug).flatMap((name) => {
-    const editor = customeditors.editorFor(name);
-    const stat = editor && statSync(join(store.folder(slug), name), { throwIfNoEntry: false });
-    return stat ? [{ name, editor: editor.viewType, mtime: Math.round(stat.mtimeMs), born: Math.round(stat.birthtimeMs) }] : [];
-  });
 }
 
 // Whether an agent's chat keeps out of the Inbox the turns nobody asked for (roster.ts, inbox).
@@ -580,11 +566,6 @@ export function issueScreen(slug: string, name: string): string | null {
 
 export async function filePage(slug: string, name: string) {
   const path = issueFile(slug, name);
-  const editor = path ? customeditors.editorFor(name) : null;
-  if (editor) {
-    const i = await store.load(slug);
-    return { issue: { slug: i.slug, title: i.title }, name, editor };
-  }
   if (!path || extname(path) !== ".md") throw new HttpError(404, "No such file.");
   const text = read(path);
   const [body, toc] = toHtmlWithToc(text, `/issue/${slug}/f/`);

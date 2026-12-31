@@ -1,6 +1,0 @@
-{
-  "extends": "../apps/server/tsconfig.json",
-  "compilerOptions": { "typeRoots": ["../apps/server/node_modules/@types"] },
-  "include": ["."],
-  "exclude": ["*/web", "**/node_modules"]
-}

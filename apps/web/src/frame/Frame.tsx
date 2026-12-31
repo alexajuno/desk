@@ -7,9 +7,8 @@ import { compareStructural, reaction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { useEffect, useLayoutEffect, type CSSProperties, type ReactNode } from "react";
 import { Outlet, useLocation } from "react-router";
-import { appAt } from "../app/define";
 import { reinPath, go } from "../app/nav";
-import { page } from "../rein/keys";
+import { onKey, page } from "../rein/keys";
 import { chatView } from "./chatKeys";
 import { firstDrawn } from "../app/splash";
 import { follow } from "../issues/actions";
@@ -19,7 +18,7 @@ import { ui } from "../store/ui";
 import { unfoldTo, toggleSection } from "../ui/folds";
 import { MenuHost, menuOpen } from "../ui/menu";
 import { GLYPH } from "../ui/icons";
-import { ToastHost, useStore } from "luic";
+import { ToastHost } from "luic";
 import { VoiceHost } from "../sessions/VoiceHost";
 import { closeViewer, openPicture, stepViewer, viewerOpen } from "../ui/viewer";
 import { dropPick } from "../sessions/Changes";
@@ -27,20 +26,14 @@ import { arrange, Dock, newSession, pressMic } from "../sessions/Dock";
 import { ease, jump, letGo } from "../sessions/glide";
 import { showChat, toggleTab } from "../sessions/Half";
 import { openSearch, search, SearchHost } from "../search/SearchBox";
-import { Aside, asideOpen } from "./Aside";
 import { ChordHost, chordNow, endChord, startChord } from "./Chord";
 import { Corner } from "./Corner";
-import { StatusBar } from "./StatusBar";
 import { CreatorHost } from "./Creator";
 import { KeysPanel } from "./KeysPanel";
 import { noteVisit } from "./open";
-import { Sidebar } from "./Sidebar";
-import { Tabs } from "./Tabs";
 import { dock } from "../store/dock";
 import { issues } from "../store/issues";
-import { appHolding, apps, noteLeft } from "../store/apps";
 import { media } from "luic/media.stylex";
-import { reinMedia } from "../ui/media.stylex";
 import { sx } from "../ui/sx";
 import { color, motion, part, radius, shadow, space } from "luic/tokens.stylex";
 
@@ -88,7 +81,6 @@ function onKeyDown(e: KeyboardEvent) {
   if ((e.ctrlKey || e.metaKey) && e.key === "/") { ui.setKeys(!ui.keysOpen); e.preventDefault(); return; }
   // Linear's Cmd K, from a text box too: the search, with what you can do.
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.code === "KeyK") { openSearch(); e.preventDefault(); return; }
-  if (e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && e.code === "Backquote") { if (!e.repeat) apps.last(); e.preventDefault(); return; }
   if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.code === "KeyO") { newSession(); e.preventDefault(); return; }
   // The tab of a chat, from its composer too: Ctrl ⇧ G, VS Code's for its changes, its Changes.
   if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyG" && toggleTab("changes")) { e.preventDefault(); return; }
@@ -104,7 +96,7 @@ function onKeyDown(e: KeyboardEvent) {
   if (typing(e.target)) { if (e.key === "Escape") (e.target as HTMLElement).blur(); return; }
   const key = e.key.toLowerCase();
 
-  if (e.ctrlKey || e.metaKey || e.altKey) { appAt().onKey(e); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) { onKey(e); return; }
 
   // Vim's Shift G: the chat to its end, as Ctrl End; G alone starts G then a key.
   const end = key === "g" && e.shiftKey && chatView();
@@ -114,13 +106,9 @@ function onKeyDown(e: KeyboardEvent) {
     if (step) { step.run(); e.preventDefault(); }
     return;
   }
-  if (key === "g" && (chatView() || appAt().pages.length)) {
-    const chat = chatView();
-    startChord("G", chat ? [{ key: "G", label: "Start of the chat", icon: GLYPH.up, run: () => jump(chat, 0) }] : []);
-    return;
-  }
-  if (key === "o" && !e.shiftKey) { startChord("O"); return; }
-  appAt().onKey(e);
+  const chat = key === "g" && chatView();
+  if (chat) { startChord([{ key: "G", label: "Start of the chat", icon: GLYPH.up, run: () => jump(chat, 0) }]); return; }
+  onKey(e);
 }
 
 // A held J, K, ↑ or ↓ glides the chat until let go, or until the window loses the keys, whose keyup it would not hear.
@@ -154,12 +142,10 @@ function onMouseMove(e: MouseEvent) {
 }
 
 export const Frame = observer(function Frame() {
-  const { pathname, search } = useLocation();
-  useEffect(() => noteLeft(pathname + search), [pathname, search]);
-  useMark(pathname);
+  const { pathname } = useLocation();
   useEffect(() => noteVisit(pathname), [pathname]); // Recent, in Open issue…
   useEffect(() => ui.clearSelection(), [pathname]); // a selection belongs to its page's list
-  const chat = chatOf(pathname), { over: Over } = appAt(pathname);
+  const chat = chatOf(pathname);
   useLayoutEffect(() => arrange(chat.session), [chat.session]);
   // MobX runs it as the change lands, before React draws the frame again with the chat's issue changed.
   useEffect(() => reaction(middle, followMiddle, { equals: compareStructural }), []);
@@ -180,17 +166,12 @@ export const Frame = observer(function Frame() {
   }, []);
   return (
     <>
-      <Sidebar />
       <Panel><Outlet /></Panel>
-      <Aside />
       <Dock />
       <Corner />
-      <StatusBar />
-      <Tabs />
       <KeysPanel />
       <ChordHost />
       <SelectionBar />
-      {Over && <Over />}
       <CreatorHost />
       <SearchHost />
       <MenuHost />
@@ -200,21 +181,12 @@ export const Frame = observer(function Frame() {
   );
 });
 
-function useMark(pathname: string) {
-  const list = useStore(apps.list), { href, mark } = list.length ? appHolding(pathname) : appHolding("/");
-  useEffect(() => {
-    document.querySelector<HTMLLinkElement>("link[rel=icon]")!.href = mark;
-    document.querySelector<HTMLLinkElement>("link[rel=manifest]")!.href = `${href}manifest.webmanifest`;
-  }, [href, mark]);
-}
-
 export const here = () => reinPath();
 
 const FILL: CSSProperties = { background: "var(--bg-panel)" };
 
 const Panel = observer(function Panel({ children }: { children: ReactNode }) {
-  const beside = asideOpen(appAt(useLocation().pathname));
-  return <div {...sx("panel", f.panel, beside && f.beside, Boolean(dock.center && dock.session) && f.hidden)} style={FILL}>{children}</div>;
+  return <div {...sx("panel", f.panel, Boolean(dock.center && dock.session) && f.hidden)} style={FILL}>{children}</div>;
 });
 
 const f = stylex.create({
@@ -239,5 +211,4 @@ const f = stylex.create({
     viewTransitionName: "page",
   },
   hidden: { display: "none" },
-  beside: { right: { default: 416, [reinMedia.narrow]: 8, [media.phone]: 0 } },
 });
