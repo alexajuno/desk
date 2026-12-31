@@ -35,7 +35,7 @@ export interface Db {
 
 // The tables the app holds, each with its key and the columns it is not sent.
 const HELD: Record<string, { key: string; hidden: string[] }> = {
-  chats: { key: "id", hidden: ["folder", "cwd", "seen"] },
+  chats: { key: "id", hidden: ["folder", "seen"] },
   inbox: { key: "id", hidden: [] },
 };
 

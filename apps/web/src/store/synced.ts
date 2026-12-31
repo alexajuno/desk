@@ -13,6 +13,7 @@ export interface Chat {
   created: string;
   updated: string | null;
   session: string;
+  cwd: string | null; // where it runs
   issue: string | null;
   agent: string | null; // the agent it is with
   bare: boolean; // no agent and no rein prompt

@@ -1,4 +1,6 @@
+import { agentRows } from "../agents/listing";
 import { picks } from "../search/picks";
+import { synced } from "../store/synced";
 import { mentionOf, pathRef, placeOf, type RefKind } from "./refs";
 
 export interface MentionPick {
@@ -81,12 +83,19 @@ function together(kinds: Ranked[][]): MentionPick[] {
   return groups.sort((a, b) => Math.floor(a[0].rank) - Math.floor(b[0].rank)).flatMap((g) => (groups.length > 1 ? g.slice(0, BESIDE_OTHERS) : g).map((r) => r.pick));
 }
 
+// The folders of your latest chats.
+function lately(session: string): MentionPick[] {
+  const chats = agentRows().filter((r) => r.session !== session).sort((a, b) => b.at - a.at).flatMap((r) => synced.chats.get(r.key)?.cwd ?? []);
+  const folders = new Set(chats.map((f) => f.replace(HOME, "~")).filter((f) => f !== "~" && !f.includes("/worktrees/")));
+  return [...folders].slice(0, 4).map((f) => pathPick(`${f}/`, "Folders and files"));
+}
+
 export async function mentions(word: string, where: Where, early: (list: MentionPick[]) => void): Promise<MentionPick[]> {
   if (PATH.test(word)) return insidePicks(word, where);
   const typed = word.toLowerCase();
   if (!typed) {
     void ask(`/api/live/${where.session}/refs?q=`);
-    return (await agentPicks("", where.opening)).map((a) => a.pick);
+    return [...lately(where.session), ...(await agentPicks("", where.opening)).map((a) => a.pick)];
   }
   const asked = pathPicks(word, where), named = await agentPicks(typed, where.opening);
   const slow = setTimeout(() => early(together([named])), SLOW_MS);
