@@ -25,7 +25,7 @@ export interface Issue {
   updated: string | null;
 }
 
-// A chat (the server's chats.ts): a session rein keeps, rein's own, an agent's or a bare one, with the issue it works.
+// A chat (the server's chats.ts): a session rein keeps, rein's own, an agent's or a bare one, with its status, labels and links.
 export interface Chat {
   id: string;
   kind: string | null; // "panel", or "window" for one from before the panel
@@ -42,7 +42,9 @@ export interface Chat {
   deleted: string | null; // when the user deleted it: out of sight
   lead?: string | null;
   teammate?: string | null;
-  threads?: string[] | null;
+  threads?: string[] | null; // its links
+  state: State;
+  labels: Record<string, string> | null; // the server's labels.ts
 }
 
 // A row of the Inbox (the server's inbox.ts): what a session last did for you, and whether you read it. The sidebar's count, the Inbox's list and each dot all read these.

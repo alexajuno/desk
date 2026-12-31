@@ -1,9 +1,6 @@
-import * as activity from "./activity.ts";
 import * as chats from "./chats.ts";
 import * as github from "./github.ts";
 import * as inbox from "./inbox.ts";
-import * as store from "./issues.ts";
-import type { Issue } from "./issues.ts";
 import * as jira from "./jira.ts";
 import * as transcript from "./transcript.ts";
 import * as turns from "./turns.ts";
@@ -14,8 +11,6 @@ export const SILENT = 24 * 3600;
 
 export interface Standing {
   state: string;
-  lands: boolean;
-  subIssuesOpen: boolean;
   working: boolean;
   unread: boolean;
   asked: boolean;
@@ -23,7 +18,7 @@ export interface Standing {
 }
 
 export const settled = (s: Standing, now = Date.now() / 1000): boolean =>
-  s.state === "running" && !s.lands && !s.subIssuesOpen && !s.working && !s.unread && !s.asked && s.last !== null && now - s.last >= SILENT;
+  s.state === "running" && !s.working && !s.unread && !s.asked && s.last !== null && now - s.last >= SILENT;
 
 export const asks = (text: string | null | undefined): boolean => /\?/.test((text ?? "").trim().split(/\n\s*\n/).at(-1) ?? "");
 
@@ -37,45 +32,42 @@ export async function threadOpen(thread: string): Promise<boolean> {
   }
 }
 
-function standingOf(i: Issue, all: Map<string, Issue>, unread: Set<string>, busy: Set<string>): { standing: Standing; threads: string[] } {
-  const on = chats.everyOfIssue(i.slug).filter((c) => !c.deleted), mine = on.filter((c) => !c.lead);
+function standingOf(chat: chats.Chat, unread: Set<string>, busy: Set<string>): { standing: Standing; threads: string[] } {
+  const on = [chat, ...chats.teammatesOf(chat.id)];
   const times = on.flatMap((c) => [turns.ended(c.session), turns.prompted(c.session), inbox.readAt(c.session)]).filter((t): t is number => t !== null);
   return {
     standing: {
-      state: i.state, lands: Boolean(i.lands),
-      subIssuesOpen: store.descendants(all, i.slug).some((slug) => !store.CLOSED.has(all.get(slug)!.state)),
+      state: chat.state,
       working: on.some((c) => turns.working(c.session) || busy.has(c.session)),
-      unread: mine.some((c) => unread.has(c.session)),
+      unread: unread.has(chat.session),
       asked: false,
-      last: times.length ? Math.max(...times, Number(i.updated ?? 0)) : null,
+      last: times.length ? Math.max(...times, Date.parse(chat.updated ?? chat.created) / 1000) : null,
     },
-    threads: [...new Set([...on.flatMap((c) => c.threads ?? []), ...(i.links ?? [])])],
+    threads: [...new Set(on.flatMap((c) => c.threads ?? []))],
   };
 }
 
 export async function round(open = threadOpen): Promise<string[]> {
   if (!turns.reports()) return [];
-  const all = await store.loadAll(), closed: string[] = [];
-  const unread = inbox.unreadSessions(), busy = new Set(turns.open().filter((r) => r.tasks).map((r) => r.id));
-  for (const i of all.values()) {
-    if (i.state !== "running") continue;
-    const { standing, threads } = standingOf(i, all, unread, busy);
-    if (!settled(standing)) continue;
-    if (chats.everyOfIssue(i.slug).some((c) => !c.deleted && !c.lead && asks(transcript.turnOf(c.session)?.text))) continue;
+  const closed: string[] = [], busy = new Set(turns.open().filter((r) => r.tasks).map((r) => r.id));
+  const quiet = (chat: chats.Chat) => !chat.deleted && settled(standingOf(chat, inbox.unreadSessions(), busy).standing);
+  for (const chat of chats.agentChats()) {
+    if (chat.state !== "running" || chat.lead || !quiet(chat) || asks(transcript.turnOf(chat.session)?.text)) continue;
     let held = false;
-    for (const thread of threads) if ((held = await open(thread))) break;
-    if (held) continue;
-    const now = await store.load(i.slug), again = standingOf(now, await store.loadAll(), inbox.unreadSessions(), busy);
-    if (settled(again.standing) && (await activity.as("rein", () => store.move(now, { state: "done" })))) closed.push(i.slug);
+    for (const thread of standingOf(chat, new Set(), busy).threads) if ((held = await open(thread))) break;
+    if (held || !quiet(chats.load(chat.id))) continue;
+    await chats.setState(chat.id, "done");
+    closed.push(chat.id);
   }
   return closed;
 }
 
+// The user wrote in the chat.
 export async function reopen(session: string): Promise<boolean> {
   const chat = chats.agentChatOf(session);
-  if (!chat?.issue || chat.lead || !(await store.exists(chat.issue))) return false;
-  const i = await store.load(chat.issue);
-  return i.state === "done" && activity.as("rein", () => store.move(i, { state: "running" }));
+  if (!chat || chat.lead || !["done", "waiting"].includes(chat.state)) return false;
+  await chats.setState(chat.id, "running");
+  return true;
 }
 
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -84,7 +76,7 @@ let busy = false;
 function look() {
   if (busy) return;
   busy = true;
-  void round().then((closed) => { if (closed.length) console.log(`rein closed ${closed.length} issues quiet for a day: ${closed.join(", ")}`); })
+  void round().then((closed) => { if (closed.length) console.log(`rein closed ${closed.length} chats quiet for a day: ${closed.join(", ")}`); })
     .catch((error) => console.error(`silence: ${(error as Error).message}`)).finally(() => { busy = false; });
 }
 

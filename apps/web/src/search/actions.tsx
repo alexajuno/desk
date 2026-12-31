@@ -3,7 +3,7 @@
 // the app's come after. Each shows its key, so the box teaches the keys it stands in for.
 import type { ReactNode } from "react";
 import { finish, finishWord, startAgent } from "../agents/acts";
-import { rowOf } from "../agents/listing";
+import { rowOfSession } from "../agents/listing";
 import type { Action } from "../app/define";
 import { commands, create } from "../rein/app";
 import { go } from "../app/nav";
@@ -54,7 +54,7 @@ function issueActions(slug: string): Action[] {
   if (!i) return [];
   const session = issues.sessionOf(slug);
   const here = (document.querySelector(".issue") as HTMLElement | null)?.dataset.slug ?? null;
-  const row = rowOf(slug), end = finishWord(row);
+  const row = rowOfSession(session), end = finishWord(row);
   return [
     ...(session ? [] : [{ id: "start", icon: GLYPH.chat, label: "Start an agent", also: "session chat run begin", run: () => startAgent(slug) }]),
     ...(row && end ? [{ id: "done", icon: fieldIcon("state", "done"), label: "Mark as done", also: "finish close complete", hint: "Ctrl ↵", run: () => finish(row) }] : []),

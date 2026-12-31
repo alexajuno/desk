@@ -20,6 +20,7 @@ import type { Db } from "./db.ts";
 import * as hosted from "./hosted.ts";
 import * as store from "./issues.ts";
 import type { Issue } from "./issues.ts";
+import type { Labels } from "./labels.ts";
 import * as models from "./models.ts";
 import { fill, HANDED } from "./prompts.ts";
 import type { Agent } from "./roster.ts";
@@ -47,7 +48,11 @@ export interface Chat {
   deleted?: string; // when the user deleted it (remove)
   lead?: string;
   teammate?: string;
+  state: string; // where it stands (STATES)
+  labels?: Labels;
 }
+
+export const STATES = ["backlog", "running", "waiting", "done", "dropped"];
 
 export class NoChat extends Error {}
 
@@ -125,13 +130,13 @@ export function moved(session: string) {
   if (chat) lastMoved.set(chat.id, Date.now());
 }
 
-// The user opened the session's chat now. An agent working in a chat is not that.
+// The user opened the session's chat now, which is no change to it (updated). An agent working in a chat is not that.
 export async function opened(session: string) {
   const chat = ofSession(session);
   if (!chat) return;
   const next = load(chat.id);
   next.seen = Date.now() / 1000;
-  await save(next);
+  await write(next);
 }
 
 // When the chat last moved, in ms.
@@ -141,7 +146,7 @@ const now = () => store.now();
 
 // --- the table -------------------------------------------------------------------------------------------------------
 
-const COLUMNS = ["id", "kind", "title", "created", "updated", "session", "issue", "folder", "cwd", "agent", "bare", "named", "from", "automation", "threads", "seen", "deleted", "lead", "teammate"] as const;
+const COLUMNS = ["id", "kind", "title", "created", "updated", "session", "issue", "folder", "cwd", "agent", "bare", "named", "from", "automation", "threads", "seen", "deleted", "lead", "teammate", "state", "labels"] as const;
 
 const UPSERT = `insert into chats (${COLUMNS.map((c) => `"${c}"`).join(", ")})
   values (${COLUMNS.map((_, n) => `$${n + 1}`).join(", ")})
@@ -154,7 +159,7 @@ async function put(tx: Db, chat: Chat) {
 
 // The chat a row holds, with the fields it leaves empty left out.
 function chatOf(row: Record<string, unknown>): Chat {
-  const { bare, auto: _, noted: __, labels: ___, ...columns } = row; // auto: Auto in the composer, which left on 15 Nov; noted: an agent's word on its turn, and labels: from when rein's sessions ran in a line that read them
+  const { bare, auto: _, noted: __, ...columns } = row; // auto: Auto in the composer, which left on 15 Nov; noted: an agent's word on its turn
   const chat = Object.fromEntries(Object.entries(columns).filter(([, v]) => v !== null)) as unknown as Chat;
   return { ...chat, ...(bare ? { bare: true } : {}) };
 }
@@ -171,9 +176,37 @@ store.onRename(async (tx, from, to) => {
   }
 });
 
+// What an issue says of its chat's work, which the chat holds itself.
+function wear(chat: Chat, i: Issue) {
+  chat.state = i.state === "landing" ? "running" : i.state;
+  chat.named = i.title;
+  if (i.labels) chat.labels = i.labels;
+  else delete chat.labels;
+}
+
+// An issue saved on its own, by an agent's call or on its page: what moved on it moves on its chat, and nothing else,
+// since the chat's own status may have moved since.
+store.onSaved(async (tx, before, i) => {
+  const chat = kept && chatsByIssue().get(i.slug);
+  if (!chat) return;
+  const next = structuredClone(chat), worn = structuredClone(chat);
+  wear(worn, i);
+  if (before.state !== i.state) next.state = worn.state;
+  if (before.title !== i.title) next.named = worn.named;
+  if (JSON.stringify(before.labels) !== JSON.stringify(i.labels)) next.labels = worn.labels;
+  if (JSON.stringify(next) === JSON.stringify(chat)) return;
+  next.updated = now();
+  await put(tx, next);
+  keep(all(), next);
+});
+
 export async function save(chat: Chat, more?: (tx: Db) => Promise<unknown>) {
-  const chats = all(), fresh = !chats.has(chat.id);
   chat.updated = now();
+  await write(chat, more);
+}
+
+async function write(chat: Chat, more?: (tx: Db) => Promise<unknown>) {
+  const chats = all(), fresh = !chats.has(chat.id);
   const copy = structuredClone(chat);
   await db.write(async (tx) => {
     await more?.(tx);
@@ -181,6 +214,13 @@ export async function save(chat: Chat, more?: (tx: Db) => Promise<unknown>) {
     keep(chats, copy);
   });
   if (fresh) lastMoved.set(chat.id, Date.now());
+}
+
+export async function setState(id: string, state: string) {
+  const chat = load(id);
+  if (chat.state === state) return;
+  chat.state = state;
+  await save(chat);
 }
 
 // At start: every row is read, then kept. Until 8 Nov rein also read in the chats' files from before the table (19
@@ -204,6 +244,7 @@ export const exists = (id: string) => CHAT_ID.test(id) && all().has(id);
 // The chat working the issue holds its threads, so it takes those of the issue's chats before it.
 export async function bind(chat: Chat, i: Issue) {
   const was = runsIn(chat);
+  if (chat.issue !== i.slug) wear(chat, i);
   chat.issue = i.slug;
   delete chat.deleted; // a chat at work is in sight
   chat.folder = chat.cwd = i.folder ? resolve(agents.workdir(i)) : was;
@@ -252,7 +293,7 @@ const taskListOf = (chat: Chat): string | undefined => (chat.lead ? kept?.get(ch
 // under the id it has from now. Each New session makes its own: one nobody writes in shows in no list and stays, since
 // reusing one can hand back another chat's folder and model, and removing one can take one being written.
 export async function newChat(): Promise<Chat> {
-  const chat: Chat = { id: newId(), kind: "panel", title: "New chat", created: now(), session: randomUUID() };
+  const chat: Chat = { id: newId(), kind: "panel", title: "New chat", created: now(), session: randomUUID(), state: "running" };
   await save(chat);
   return chat;
 }
@@ -280,7 +321,8 @@ export const startingOn = (slug: string): Promise<unknown> | undefined => starti
 
 async function startOnIssue(i: Issue, message: string, more: Partial<Chat>, pick: models.Pick): Promise<Chat> {
   const folder = resolve(agents.workdir(i));
-  const chat: Chat = { id: newId(), kind: "panel", title: i.title, created: now(), session: randomUUID(), issue: i.slug, folder, cwd: folder, ...more };
+  const chat: Chat = { id: newId(), kind: "panel", title: i.title, created: now(), session: randomUUID(), issue: i.slug, folder, cwd: folder, state: "running", ...more };
+  wear(chat, i);
   if (pick.model || pick.effort) await models.keep(chat.session, pick);
   await hosted.start({ ...(hostOptions(chat)), message });
   const fresh = (await store.exists(i.slug)) ? await store.load(i.slug) : null;
@@ -329,7 +371,7 @@ export async function addTeammate(lead: Chat, name: string, note: string, pick: 
   if (naming.has(key) || teammatesOf(lead.id).some((c) => c.teammate === name)) throw new NameTaken(`There is a teammate called ${name} already.`);
   naming.add(key);
   try {
-    const chat: Chat = { id: newId(), kind: "panel", title: name, created: now(), session: randomUUID(), issue: lead.issue, folder, cwd: folder, lead: lead.id, teammate: name };
+    const chat: Chat = { id: newId(), kind: "panel", title: name, created: now(), session: randomUUID(), issue: lead.issue, folder, cwd: folder, lead: lead.id, teammate: name, state: "running" };
     await models.keep(chat.session, pick);
     await hosted.start({ ...hostOptions(chat), message: fill(HANDED, { who: "the lead", note: note.trim() }) });
     await save(chat);
@@ -359,7 +401,7 @@ const agentRuns = (agent: Agent): models.Pick => ({ ...(agent.model && { model: 
 // one.
 export async function agentChat(agent: Agent | null, message?: hosted.Content, more: Partial<Chat> = {}, pick: models.Pick = {}): Promise<Chat> {
   const chat: Chat = { id: newId(), kind: "panel", ...(agent ? { agent: agent.name, title: agent.name } : { bare: true, title: "Chat" }), created: now(),
-    session: randomUUID(), cwd: HOME, ...more };
+    session: randomUUID(), cwd: HOME, state: "done", ...more }; // the user has said nothing in it yet
   if (agent) await models.keep(chat.session, { ...agentRuns(agent), ...pick });
   await hosted.start({ ...(hostOptions(chat)), ...(message ? { message } : {}) });
   await save(chat);
@@ -408,7 +450,7 @@ async function startAs(chat: Chat, became: Partial<Chat>, runs: models.Pick | nu
     await hosted.close(chat.session).catch(() => {});
   }
   const was = { ...chat };
-  Object.assign(chat, became);
+  Object.assign(chat, became, { state: "running" });
   try {
     await hosted.start({ ...(hostOptions(chat)), ...runs, message });
   } catch (error) {
@@ -430,7 +472,7 @@ export async function push(agent: Agent, text: string, from: string): Promise<Ch
 
 export async function start(message: string, title: string, folder = HOME, threads: string[] = [], more: Partial<Chat> = {}, pick: models.Pick = {}, words = title): Promise<Chat> {
   const chat: Chat = { id: newId(), kind: "panel", bare: true, title: "Chat", ...(title && { named: title }), created: now(), session: randomUUID(),
-    cwd: resolve(expand(folder)), ...(threads.length && { threads }), ...more };
+    cwd: resolve(expand(folder)), ...(threads.length && { threads }), state: "running", ...more };
   if (pick.model) await models.keep(chat.session, pick);
   await hosted.start({ ...(hostOptions(chat)), message });
   if (!(await filed(chat, words))) await save(chat, (tx) => takeFrom(tx, chat));
@@ -548,48 +590,16 @@ export async function rename(session: string, title: string) {
 // The title the user gave the session's chat, if any.
 export const namedOf = (session: string) => ofSession(session)?.named ?? "";
 
-// The states of an issue being worked: its chat shows though deleted, and Delete is refused, since the issue's questions
-// and its review reach you through it. Drop the issue instead.
-export const AT_WORK = new Set(["running", "waiting", "landing"]);
-
-export class AtWork extends Error {}
-
-// Delete in a chat's menu, or its Undo: the chat goes out of sight, from the sidebar, the Inbox and the corner's history
-// (pages.ts, sessions.ts), and comes back. Its row and its transcript stay. "some chats were started for testing and not
+// Delete in a chat's menu, or its Undo: the chat goes out of sight, from the list, the Inbox and the search, and comes
+// back. Its row and its transcript stay. "some chats were started for testing and not
 // meant to be displayed... maybe we don't need to clean up locally but just removing out of sight is better" (the user,
-// 25 Oct). A chat's issue still in the backlog is the chat's own, so it is dropped with it, and named in the answer: Undo
-// sends it back as dropped, and puts it back in the backlog if it is still dropped. Nothing is kept for it ("we just need a button of
-// reverse, no new column pls", the user, 8 Nov).
-export async function remove(session: string, deleted: boolean, dropped?: string): Promise<{ dropped?: string }> {
+// 25 Oct).
+export async function remove(session: string, deleted: boolean) {
   const chat = agentChatOf(session);
   if (!chat) throw new NoChat("No such chat");
-  if (chat.lead) {
-    if (deleted) chat.deleted = now();
-    else delete chat.deleted;
-    await save(chat);
-    return {};
-  }
-  const i = chat.issue && (await store.exists(chat.issue)) ? await store.load(chat.issue) : null;
-  // An older chat on an issue at work, which its newest replaced, lets the issue go, as bind's does, so that it can leave
-  // the sidebar; the issue's own chat can't be deleted from under it.
-  if (deleted && i && AT_WORK.has(i.state) && sessionOfIssue(i.slug) !== session) delete chat.issue;
-  else if (deleted && i && AT_WORK.has(i.state)) throw new AtWork(`Its issue is ${{ running: "in progress" }[i.state] ?? i.state}: drop the issue instead.`);
-  let moves = false;
-  if (deleted) {
-    chat.deleted = now();
-    if (i?.state === "backlog") {
-      i.state = "dropped";
-      moves = true;
-    }
-  } else {
-    delete chat.deleted;
-    if (i && dropped === i.slug && i.state === "dropped") {
-      i.state = "backlog";
-      moves = true;
-    }
-  }
-  await save(chat, moves ? (tx) => store.saveIn(tx, i!) : undefined);
-  return deleted && moves ? { dropped: i!.slug } : {};
+  if (deleted) chat.deleted = now();
+  else delete chat.deleted;
+  await save(chat);
 }
 
 // A chat nobody has written in yet: no issue, no turn, and no transcript, which its session writes from its first message.

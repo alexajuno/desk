@@ -127,7 +127,7 @@ create table if not exists activity ( -- each project's updates, its draft, and 
   progress integer,
   at text not null
 );
-create table if not exists chats ( -- rein's chats (chats.ts): each a session, and the issue it works, if any
+create table if not exists chats ( -- rein's chats (chats.ts): each a session with its status, labels and links
   id text primary key,
   kind text,
   title text not null,
@@ -143,11 +143,12 @@ create table if not exists chats ( -- rein's chats (chats.ts): each a session, a
   named text,
   "from" text,
   automation text,
-  threads json, -- the Jira tickets and pull requests whose links it holds (chats.ts, attach)
+  threads json, -- its links: the Jira tickets and pull requests it holds (chats.ts, attach)
   seen double precision,
   deleted text, -- when the user deleted it: out of sight, its row and transcript kept
   noted double precision, -- when its agent said its last turn needs nothing of the user (chats.ts, noted)
-  labels json -- labels the user or its agent put on it, from when rein's sessions ran in a line that read them; read by nothing since
+  state text not null default 'done', -- where it stands: backlog, running, waiting, done or dropped (chats.ts, STATES)
+  labels json -- {key: value}, as {"project": "rein"} (labels.ts)
 );
 -- The events table, an event log nothing writes or reads now: a copy of it that exists is left as it is.
 drop table if exists event_cursors; -- each topic's last event its owner was woken with, which left with rein's gate on 12 Nov
@@ -409,6 +410,30 @@ function dropWakes(d: DatabaseSync) {
   d.exec("drop table wakes");
 }
 
+// Once, as the chats' state column is added: each issue goes into its chat, the one updated last where it has two, and
+// the other lets it go. The issues stay as they were.
+function foldIssues(d: DatabaseSync) {
+  if (has(d, "chats", "state")) return;
+  d.exec("begin immediate");
+  d.exec("alter table chats add column state text not null default 'done'");
+  const chatsOf = new Map<string, { id: string; threads: string | null }[]>();
+  for (const c of d.prepare(`select id, issue, threads from chats where issue is not null and lead is null and kind in ('panel', 'window')
+    order by updated desc, created desc`).all() as { id: string; issue: string; threads: string | null }[])
+    chatsOf.set(c.issue, [...(chatsOf.get(c.issue) ?? []), c]);
+  const list = (text: string | null) => JSON.parse(text ?? "null") as string[] | null ?? [];
+  const held = d.prepare("select 1 from chats c, json_each(c.threads) t where t.value = ?1 and c.id != ?2 and c.deleted is null");
+  const set = d.prepare("update chats set state = ?2, named = ?3, labels = ?4, threads = ?5 where id = ?1");
+  const letGo = d.prepare("update chats set issue = null where id = ?");
+  for (const i of d.prepare("select slug, title, state, labels, links from issues where deleted_at is null").all() as Record<string, string>[]) {
+    const [chat, ...others] = chatsOf.get(i.slug) ?? [];
+    if (!chat) continue;
+    for (const other of others) letGo.run(other.id);
+    const links = [...new Set([...list(chat.threads), ...list(i.links).filter((link) => !held.get(link, chat.id))])];
+    set.run(chat.id, i.state === "landing" ? "running" : i.state, i.title, i.labels, links.length ? JSON.stringify(links) : null);
+  }
+  d.exec("commit");
+}
+
 export async function open(): Promise<Db> {
   if (db) return outside;
   mkdirSync(dirname(DB_FILE), { recursive: true });
@@ -425,6 +450,7 @@ export async function open(): Promise<Db> {
   opened.exec("create index if not exists diff_threads_change on diff_threads (change)");
   opened.exec("update issues set state = 'running' where state = 'review'"); // In review left on 15 Nov (issues.ts, STATES)
   opened.exec("update issues set state = 'backlog' where state = 'triage'"); // and Triage on 16 Nov
+  foldIssues(opened);
   opened.exec(`update chats set cwd = (select folder from session_folders f where f.session = chats.session)
     where cwd is null and session in (select session from session_folders)`); // where its chat runs (chats.ts, runsIn)
   // Mail left rein on 2 Dec: its login and threads go with it.

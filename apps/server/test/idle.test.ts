@@ -29,13 +29,9 @@ test("a long chat compacts once it is quiet for 55 minutes, while its cache is w
 });
 
 test("only a chat likely to come back compacts", () => {
-  for (const state of ["backlog", "running", "waiting", "landing"]) assert.equal(idle.comesBack({ issue: "a" }, state), true, state);
-  for (const state of ["done", "dropped"]) assert.equal(idle.comesBack({ issue: "a" }, state), false, state);
-  assert.equal(idle.comesBack({}, null), true);
-  assert.equal(idle.comesBack({ agent: "sre" }, null), false);
-  assert.equal(idle.comesBack({ agent: "qa", issue: "a" }, "running"), true);
-  assert.equal(idle.comesBack({ issue: "a", lead: "chat-1" }, "running"), false);
-  assert.equal(idle.comesBack({ deleted: "2026-12-17" }, null), false);
+  for (const state of ["backlog", "running", "waiting"]) assert.equal(idle.comesBack({ state }), true, state);
+  for (const state of ["done", "dropped"]) assert.equal(idle.comesBack({ state }), false, state);
+  for (const not of [{ agent: "sre" }, { lead: "chat-1" }, { deleted: "2026-12-17" }]) assert.equal(idle.comesBack({ state: "running", ...not }), false);
 });
 
 test("rein shows a chat at rest while it compacts, and hears when that is over", async () => {

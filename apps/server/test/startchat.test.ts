@@ -43,7 +43,7 @@ test("a chat starts on the message, in the folder, on the model, and files its i
 test("with no title or folder, it runs at home and its issue takes the message's first line", async () => {
   const { session } = (await start({ message: "Tidy the notes\nnow" })).json();
   const chat = chats.chatOfSession(session)!;
-  assert.deepEqual([chat.named, started().cwd, started().message.split("\n")[0]], [undefined, home, '<rein-push from="a script">']);
+  assert.deepEqual([chat.named, started().cwd, started().message.split("\n")[0]], ["Tidy the notes", home, '<rein-push from="a script">']);
   assert.equal((await store.load(chat.issue!)).title, "Tidy the notes");
 });
 

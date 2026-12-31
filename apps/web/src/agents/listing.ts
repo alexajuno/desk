@@ -2,19 +2,18 @@ import { computed } from "mobx";
 import type { State, Status } from "../lib/rein";
 import { catalog } from "../search/chats";
 import { frame } from "../store/frame";
-import { issues, type Chat, type InboxRow, type Issue } from "../store/issues";
+import { issues, type Chat, type InboxRow } from "../store/issues";
 import { ui } from "../store/ui";
 
 export interface AgentRow {
-  key: string;
+  key: string; // the chat's id
   slug: string | null;
-  session: string | null;
+  session: string;
   title: string;
   project: string | null;
   status: Status;
   unread: boolean;
   news: string | null;
-  approve: boolean;
   waits: boolean;
   at: number;
 }
@@ -23,57 +22,45 @@ export const STATUSES: Status[] = ["review", "running", "backlog", "waiting", "d
 
 const seconds = (at: string | null | undefined) => (at ? Date.parse(at) / 1000 || 0 : 0);
 
-function standing(i: Issue, session: string | null, unread: boolean, busy: Set<string>): Status {
-  const painted = ui.overrides.get(i.slug)?.state as State | undefined;
-  if (painted && painted !== i.state) return painted === "landing" ? "review" : painted;
-  if (session && busy.has(session)) return "running";
-  return unread || i.state === "running" || i.state === "landing" ? "review" : i.state;
+function standing(c: Chat, asks: boolean, busy: Set<string>): Status {
+  const painted = ui.overrides.get(c.issue ?? "")?.state as State | undefined;
+  if (painted && painted !== c.state) return painted;
+  if (busy.has(c.session)) return "running";
+  return asks || c.state === "running" ? "review" : c.state;
 }
 
-const known = computed(() => {
-  const bySession = new Map(catalog.rows.map((c) => [c.id, c])), byIssue = new Map(catalog.rows.flatMap((c) => (c.issue ? [[c.issue.slug, c] as const] : [])));
-  return { bySession, byIssue };
-});
+const known = computed(() => new Map(catalog.rows.map((c) => [c.id, c])));
 
-function bareRow(c: Chat, r: InboxRow | undefined, busy: Set<string>): AgentRow | null {
-  const listed = known.get().bySession.get(c.session), title = listed?.title ?? r?.title;
-  if (!title) return null;
+// None for a chat nobody wrote in, which has no title yet, nor for one with nothing left to open: no issue went into it,
+// and Claude Code has deleted its transcript.
+function rowOfChat(c: Chat, r: InboxRow | undefined, busy: Set<string>): AgentRow | null {
+  const listed = known.get().get(c.session);
+  const title = c.named ?? listed?.title ?? r?.title;
+  if (!title || !(listed || r || c.issue)) return null;
   const unread = r?.read === null, waits = !!r?.waits;
   return {
-    key: c.id, slug: null, session: c.session, title, project: null, status: busy.has(c.session) ? "running" : unread || waits ? "review" : "done",
-    unread, news: r?.id ?? null, approve: false, waits, at: Math.max(listed?.moved ?? 0, r?.at ?? 0),
+    key: c.id, slug: c.issue, session: c.session, title, project: c.labels?.project ?? null, status: standing(c, unread || waits, busy),
+    unread, news: r?.id ?? null, waits, at: Math.max(listed?.moved ?? 0, r?.at ?? 0) || seconds(c.updated) || seconds(c.created),
   };
 }
 
 function allRows(): AgentRow[] {
-  const news = new Map<string, InboxRow>(), busy = new Set((frame.data?.sessions ?? []).map((s) => s.session));
-  for (const r of issues.inbox.values()) if (!r.gone && (news.get(r.slug)?.at ?? 0) < r.at) news.set(r.slug, r);
+  const busy = new Set((frame.data?.sessions ?? []).map((s) => s.session)), news = new Map<string, InboxRow>();
+  for (const r of issues.inbox.values()) if (!r.gone && r.session) news.set(r.session, r);
   const rows: AgentRow[] = [];
-  for (const i of issues.bySlug.values()) {
-    const r = news.get(i.slug), session = r?.session ?? issues.sessionOf(i.slug) ?? null, unread = r?.read === null;
-    const status = standing(i, session, unread, busy);
-    rows.push({
-      key: i.slug, slug: i.slug, session, title: i.title, project: i.labels?.project ?? null, status, unread, news: r?.id ?? null, approve: r?.kind === "review", waits: !!r?.waits,
-      at: Math.max(known.get().byIssue.get(i.slug)?.moved ?? 0, r?.at ?? 0) || Number(i.updated) || seconds(i.created),
-    });
-  }
   for (const c of issues.chats.values()) {
-    const row = !c.issue && !c.lead && !c.deleted && bareRow(c, news.get(c.id), busy);
+    const row = !c.lead && !c.deleted && rowOfChat(c, news.get(c.session), busy);
     if (row) rows.push(row);
-  }
-  for (const r of news.values()) {
-    if (!r.issue && !r.session && r.waits) rows.push({ key: r.slug, slug: null, session: null, title: r.title, project: null, status: "review", unread: r.read === null, news: r.id, approve: false, waits: true, at: r.at });
   }
   return rows.sort((a, b) => Number(b.status === "running") - Number(a.status === "running") || b.at - a.at);
 }
 
 const rows = computed(allRows);
-const bySlug = computed(() => new Map(rows.get().map((r) => [r.key, r])));
 const bySession = computed(() => new Map(rows.get().map((r) => [r.session, r])));
 
 export const agentRows = () => rows.get();
-export const rowOf = (slug: string): AgentRow | undefined => bySlug.get().get(slug);
-export const rowOfSession = (session: string): AgentRow | undefined => bySession.get().get(session);
-export const statusOf = (slug: string): Status | undefined => rowOf(slug)?.status;
+export const rowOfSession = (session: string | null | undefined): AgentRow | undefined => bySession.get().get(session ?? "");
+// Where an issue stands: as its chat does, when it has one.
+export const statusOf = (slug: string): Status | undefined => rowOfSession(issues.sessionOf(slug))?.status ?? issues.bySlug.get(slug)?.state;
 
 export const countOf = (status: Status) => rows.get().filter((r) => r.status === status).length;

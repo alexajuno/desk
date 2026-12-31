@@ -136,7 +136,7 @@ test("a database from when rein woke chats loads them and their list, and no pas
   assert.deepEqual((await sessions.catalog()).map((c) => c.id).sort(), [WAKE_LAST, NEWS, NO_ROW, WROTE_SINCE]);
   assert.deepEqual(unread(), [WROTE_SINCE]);
   assert.deepEqual(inbox.shown().filter((row) => row.session !== WROTE_SINCE).map((row) => [row.session, row.why, row.says, row.at, row.read !== null]).sort(),
-    [[WAKE_LAST, "agent replied", "replied", ANSWERED, true], [NEWS, "agent replied", "replied", ANSWERED, true]]);
+    [[WAKE_LAST, "done", "replied: it is done", ANSWERED, true], [NEWS, "done", "replied: it is done", ANSWERED, true]]);
 
   await listed();
   assert.deepEqual(unread(), [WROTE_SINCE]);

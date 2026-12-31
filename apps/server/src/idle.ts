@@ -13,10 +13,8 @@ const inWindow = (ended: number | null, now: number): ended is number => ended !
 
 export const due = ({ working, ended, tokens }: agents.Quiet, now = Date.now() / 1000) => !working && inWindow(ended, now) && tokens > agents.OVER;
 
-export function comesBack({ issue, lead, agent, deleted }: Pick<chats.Chat, "issue" | "lead" | "agent" | "deleted">, state: string | null): boolean {
-  if (deleted || lead) return false;
-  return issue && state ? !store.CLOSED.has(state) : !agent;
-}
+export const comesBack = ({ lead, agent, deleted, state }: Pick<chats.Chat, "lead" | "agent" | "deleted" | "state">): boolean =>
+  !deleted && !lead && !agent && !store.CLOSED.has(state);
 
 export function restedAt(session: string): number | null {
   const at = rested.get(session);
@@ -25,9 +23,9 @@ export function restedAt(session: string): number | null {
 
 export async function round() {
   for (const chat of chats.agentChats()) {
-    const { session, issue } = chat;
+    const { session } = chat;
     if (!session || restedAt(session) !== null || !inWindow(turns.ended(session), Date.now() / 1000)) continue;
-    if (!comesBack(chat, issue ? (await store.load(issue).catch(() => null))?.state ?? null : null)) continue;
+    if (!comesBack(chat)) continue;
     const quiet = await agents.quiet(session);
     if (!due(quiet)) continue;
     try {

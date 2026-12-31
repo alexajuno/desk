@@ -280,7 +280,12 @@ async function put(tx: Db, i: Issue, before?: Issue | null) {
   i.updated = String(Date.now() / 1000);
   await upsert(tx, i);
   await activity.record(tx, before, i);
+  if (before) for (const told of saved) await told(tx, before, i);
 }
+
+// Told of each save of an issue that was there, in its write: the chats, whose own status, title and labels follow it.
+const saved: ((tx: Db, before: Issue, after: Issue) => Promise<void>)[] = [];
+export const onSaved = (told: (typeof saved)[number]) => saved.push(told);
 
 // Linear's two Workflow automations (linear.app/docs/parent-and-sub-issues#status-automation), run on every save that closes an open issue, whoever made it: a page, an agent's curl, a session landing.
 // Returns the slugs they closed besides the issue.

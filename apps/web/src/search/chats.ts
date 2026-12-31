@@ -5,7 +5,6 @@ import { escape } from "./fuzzy";
 // case and accents folded, as the server's search does (sessiontext.ts); what a title does not hold, a typo, a stem or
 // what was typed in the chat, the server finds after (SearchBox.tsx).
 import { computed, makeObservable, observableRef, runInAction } from "mobx";
-import { KEY, type IssueRow } from "../lib/rein";
 import { ago } from "../lib/when";
 import { issues } from "../store/issues";
 
@@ -14,7 +13,6 @@ interface Row {
   title: string;
   folder: string;
   moved: number;
-  issue: Pick<IssueRow, "slug" | "state"> | null;
   folded?: string; // its title, folded, as long as the title, so that a match in it marks the title
 }
 
@@ -58,21 +56,17 @@ const refName = (thread: string) => {
   return source === "jira" ? rest.join(":") : source === "github" ? `${rest[1] ?? ""} #${rest[2] ?? ""}` : "";
 };
 
-const refs = computed(() => {
-  const out = new Map<string, string[]>();
-  for (const i of issues.bySlug.values()) out.set(i.slug, [...(i.num ? [`${KEY}-${i.num}`] : []), ...(i.links ?? []).map(refName)]);
-  for (const c of issues.chats.values()) if (c.issue && !c.lead && !c.deleted) out.get(c.issue)?.push(...(c.threads ?? []).map(refName));
-  return out;
-});
+// Each chat's links by name, by its session.
+const refs = computed(() => new Map([...issues.chats.values()].flatMap((c) => (c.threads?.length ? [[c.session, c.threads.map(refName)] as const] : []))));
 
 const holds = (p: RegExp, text: string) => { p.lastIndex = 0; return p.test(text); };
 
 export function matcher(words: string) {
-  const patterns = (fold(words.replace(/\bdesk-(?=\d)/gi, `${KEY}-`)).match(WORD) ?? []).map((w) => new RegExp(NOT_INSIDE + w, "gu"));
+  const patterns = (fold(words).match(WORD) ?? []).map((w) => new RegExp(NOT_INSIDE + w, "gu"));
   const numbered = /\d/.test(words);
-  return (title: string, slug: string | null | undefined, folded = fold(title)): { title: string; snippet: string } | null => {
+  return (title: string, session: string, folded = fold(title)): { title: string; snippet: string } | null => {
     if (patterns.every((p) => holds(p, folded))) return { title: marked(title, folded, patterns), snippet: "" };
-    const ref = numbered && slug ? refs.get().get(slug)?.find((r) => patterns.every((p) => holds(p, fold(r)) || holds(p, folded))) : undefined;
+    const ref = numbered ? refs.get().get(session)?.find((r) => patterns.every((p) => holds(p, fold(r)) || holds(p, folded))) : undefined;
     return ref ? { title: marked(title, folded, patterns), snippet: marked(ref, fold(ref), patterns) } : null;
   };
 }
@@ -82,13 +76,13 @@ export function matcher(words: string) {
 export function findChats(rows: Row[], words: string, limit: number) {
   const match = matcher(words);
   const found = rows.flatMap((c) => {
-    const m = match(c.title, c.issue?.slug, c.folded!);
+    const m = match(c.title, c.id, c.folded!);
     return m ? [{ c, m }] : [];
   }).sort((a, b) => Number(!!a.m.snippet) - Number(!!b.m.snippet));
   return {
     count: found.length,
     hits: found.slice(0, limit).map(({ c, m }) => ({
-      kind: "chat" as const, found: "browser" as const, key: `chat/${c.id}`, session: c.id, ...m, folder: c.folder, age: ago(c.moved), issue: c.issue,
+      kind: "chat" as const, found: "browser" as const, key: `chat/${c.id}`, session: c.id, ...m, folder: c.folder, age: ago(c.moved),
     })),
   };
 }

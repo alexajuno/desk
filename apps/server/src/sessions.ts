@@ -10,8 +10,6 @@ import { dirname, join } from "node:path";
 import * as agents from "./agents.ts";
 import * as chats from "./chats.ts";
 import { DATA_DIR, expand, HOME, PORT } from "./config.ts";
-import * as store from "./issues.ts";
-import type { Issue } from "./issues.ts";
 import * as sessiontext from "./sessiontext.ts";
 import * as transcripts from "./transcript.ts";
 import * as turns from "./turns.ts";
@@ -197,20 +195,19 @@ export function refresh(): Map<string, TableRow> {
 
 // --- what the corner's history and the sidebar show -------------------------------------------------------------------
 
-// A rename first; then Claude Code's own title; then the title of the issue it works; then the first thing typed. The
-// name `-n` gave a session at its start is no rename, and comes last.
-export function title(row: TableRow, i: Issue | null = null): string {
+// A rename first; then Claude Code's own title; then the first thing typed. The name `-n` gave a session at its start is
+// no rename, and comes last.
+export function title(row: TableRow): string {
   const custom = row.custom_title;
   if (custom && custom !== row.agent_name) return custom;
-  return row.ai_title || i?.title || row.first_prompt || custom || "Untitled session";
+  return row.ai_title || row.first_prompt || custom || "Untitled session";
 }
 
-// A rein chat goes by its issue's title before Claude Code's own, and by either before a name in its transcript: until
+// A rein chat goes by the title the user gave it, then by Claude Code's own before a name in its transcript: until
 // 29 Nov rein gave each session one, such as "desk chat 17 Oct 19:24", and Claude Code wrote no title of its own for a
-// session with a name. A chat the user retitled goes by their title, unless it works an issue, which names it.
-function shown(row: TableRow, i: Issue | null, ours: boolean): string {
-  const named = i ? "" : chats.namedOf(row.id);
-  return named || (ours || i ? i?.title || row.ai_title || row.first_prompt || title(row) : title(row));
+// session with a name.
+function shown(row: TableRow, ours: boolean): string {
+  return chats.namedOf(row.id) || (ours && (row.ai_title || row.first_prompt)) || title(row);
 }
 
 // The session's title as the list shows it, or nothing when it has no transcript yet.
@@ -248,39 +245,31 @@ export function state(live: agents.Row): string {
   return "closed";
 }
 
-// The issue each session works, by session id: its chat's.
-async function issuesBySession(): Promise<Map<string, Issue>> {
-  const everything = await store.loadAll();
-  const found = new Map<string, Issue>();
-  for (const chat of chats.agentChats()) if (chat.issue && !chat.lead && everything.has(chat.issue)) found.set(chat.session, everything.get(chat.issue)!);
-  return found;
-}
-
 // Every prompt of every session into the search's table (sessiontext.ts), from where the last look stopped.
 export const index = () => sessiontext.readIn([...refresh().values()]);
 
 // The sessions, those in progress first, then the one that moved last first ("we should prioritize latest and in
 // progress chats/issues", the user, 29 Oct): in progress while a reply is being written, a question waits on you, or its
-// issue is In progress. With a query, only those it finds (sessiontext.ts). A chat the user deleted is left out, and so
+// chat is In progress. With a query, only those it finds (sessiontext.ts). A chat the user deleted is left out, and so
 // is a run nobody talked to: `claude -p`'s and background ones (the time-logger, the skill-updater, bench), and tests
 // in /tmp. rein's own chats and those typed in a terminal stay ("it's valid to be accountable", the user, 31 Oct).
 export async function rows(query = "") {
-  const t = refresh(), issues = await issuesBySession(), live = await agents.live();
+  const t = refresh(), live = await agents.live();
   const ours = new Map(chats.agentChats().map((c) => [c.session, c]));
   const deleted = new Set(chats.agentChats().filter((c) => c.deleted || c.lead).map((c) => c.session)); // out of sight (chats.ts, remove)
   const run = (row: TableRow) => row.kind === "script" || row.kind === "background" || /^\/tmp(\/|$)/.test(row.cwd ?? "");
-  let found: { id: string; title: string; folder: string; moved: Date; created: Date; state: string; busy: boolean; issue: Issue | null;
+  let found: { id: string; title: string; folder: string; moved: Date; created: Date; state: string; busy: boolean;
     agent: string | null; automation: string | null }[] = [];
   for (const row of t.values()) {
     if (deleted.has(row.id) || (!ours.has(row.id) && run(row))) continue;
-    const sid = row.id, i = issues.get(sid) ?? null, now = state(live.get(sid) ?? {});
+    const sid = row.id, now = state(live.get(sid) ?? {});
     const chat = ours.get(sid);
-    found.push({ id: sid, title: shown(row, i, !!chat), folder: folder(i?.folder || chat?.cwd || row.cwd), moved: new Date((turns.lastTurn(sid) ?? row.moved ?? 0) * 1000),
-      created: new Date((row.born ?? row.moved ?? 0) * 1000), state: now, busy: now === "working" || now === "waiting" || i?.state === "running", issue: i,
+    found.push({ id: sid, title: shown(row, !!chat), folder: folder(chat?.cwd || row.cwd), moved: new Date((turns.lastTurn(sid) ?? row.moved ?? 0) * 1000),
+      created: new Date((row.born ?? row.moved ?? 0) * 1000), state: now, busy: now === "working" || now === "waiting" || chat?.state === "running",
       agent: chat?.agent || null, automation: chat?.automation || null });
   }
-  // A search finds a session by what the menu shows of it, its issue too, and by its prompts: both kept up to date here.
-  const titled = sessiontext.titled(found.map((r) => [r.id, [r.title, r.issue && `${r.issue.slug} ${r.issue.title}`, r.folder].filter(Boolean).join(" ")]));
+  // A search finds a session by what the menu shows of it and by its prompts: both kept up to date here.
+  const titled = sessiontext.titled(found.map((r) => [r.id, [r.title, r.folder].filter(Boolean).join(" ")]));
   const read = sessiontext.readIn([...t.values()]);
   let words: string[] | null = null;
   if (query.trim()) {
@@ -294,24 +283,18 @@ export async function rows(query = "") {
 // A chat as rows() finds it.
 export type Found = Awaited<ReturnType<typeof rows>>["found"][number];
 
-const oneForEachIssue = (found: Found[]) => {
-  const issued = new Set<string>();
-  return found.filter((r) => !r.issue || (!issued.has(r.issue.slug) && !!issued.add(r.issue.slug)));
-};
-
 // Every chat search lists, in its order, with no more than a row needs: the browser searches their titles itself as
 // each key is typed (the app's search/chats.ts).
 export async function catalog() {
   const { found } = await rows();
-  return oneForEachIssue(found).map((r) => ({ id: r.id, title: r.title, folder: r.folder, moved: r.moved.getTime() / 1000, issue: r.issue && { slug: r.issue.slug, state: r.issue.state } }));
+  return found.map((r) => ({ id: r.id, title: r.title, folder: r.folder, moved: r.moved.getTime() / 1000 }));
 }
 
-// Search's chats (pages.ts, searchPage): those rows() finds, one for each
-// issue, the first in rows' order; those whose title holds every word first, then those found by what was typed in them
+// Search's chats (pages.ts, searchPage): those rows() finds, in its order; those whose title holds every word first, then those found by what was typed in them
 // ("a match in the title or in what you typed ranks first", step 1.3). How many, and the first `limit`, their words marked.
 export async function search(query: string, limit: number) {
   const { found, words } = await rows(query);
-  let kept = oneForEachIssue(found);
+  let kept = found;
   if (words) {
     const titled = await sessiontext.inTitle(words, kept.map((r) => [r.id, r.title]));
     kept = [...kept.filter((r) => titled.has(r.id)), ...kept.filter((r) => !titled.has(r.id))];

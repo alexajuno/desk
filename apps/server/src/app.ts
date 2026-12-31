@@ -642,16 +642,14 @@ export async function create(): Promise<FastifyInstance> {
   // A sidebar row's Delete, out of sight with its files kept, and its toast's Undo (deleted false).
   app.post("/api/live/:id/delete", async (req: Req) => {
     mustBePage(req);
-    const { deleted, dropped } = (req.body ?? {}) as unknown as { deleted?: boolean; dropped?: string };
-    let answer: { dropped?: string };
+    const { deleted } = (req.body ?? {}) as unknown as { deleted?: boolean };
     try {
-      answer = await chats.remove(sessionOf(req), deleted !== false, typeof dropped === "string" ? dropped : undefined);
+      await chats.remove(sessionOf(req), deleted !== false);
     } catch (error) {
       if (error instanceof chats.NoChat) throw new HttpError(404, error.message);
-      if (error instanceof chats.AtWork) throw new HttpError(409, error.message);
       throw error;
     }
-    return { ok: true, ...answer };
+    return { ok: true };
   });
   // A sidebar row's Pin and Unpin: the session goes up into Pinned, or back to Chats.
   app.post("/api/live/:id/pin", async (req: Req) => {

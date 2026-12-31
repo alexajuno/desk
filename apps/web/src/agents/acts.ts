@@ -9,7 +9,7 @@ import type { AgentRow } from "./listing";
 const ENDED = ["done", "dropped"];
 
 export function finishWord(r: AgentRow | undefined): string | null {
-  if (!r || r.approve || r.status === "running" || ENDED.includes(r.status)) return null;
+  if (!r || r.status === "running" || ENDED.includes(r.status)) return null;
   return r.slug ? "Done" : r.unread && !r.waits ? "Mark as read" : null;
 }
 

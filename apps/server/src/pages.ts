@@ -1,5 +1,5 @@
 // What each of rein's pages shows, as data for the app (apps/web), from the same rules the Python's app.py kept: the
-// Inbox and what moves an issue on its own, the sidebar, an issue's next step, and every page's JSON.
+// Inbox, the sidebar, an issue's next step, and every page's JSON.
 // Dates come formatted as the old pages formatted them.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
@@ -22,7 +22,7 @@ import * as live_ from "./live.ts";
 import * as pins from "./pins.ts";
 import { toHtml, toHtmlWithToc } from "./render.ts";
 import * as roster from "./roster.ts";
-import { findScored, markRanges } from "./search.ts";
+import { markRanges } from "./search.ts";
 import * as sessions from "./sessions.ts";
 import * as threads from "./threads.ts";
 import * as turns from "./turns.ts";
@@ -88,134 +88,75 @@ export async function nextMove(all: Map<string, Issue>): Promise<number | null> 
   return at.length ? Math.min(...at) : null;
 }
 
-// rein moves an issue's state here, from its session's turns. In progress stays while the session works and while it
-// waits on you, whose turn its chat's unread dot shows: In review left on 15 Nov ("currently the `in review` status is
-// doing that job redundantly imo", the user). Waiting is for something outside rein, and your next message to
-// the session moves the issue back to In progress. Landing moves on only by Approve, or its session's call,
-// to Done or back to In progress. Whether a process still holds the chat never counts (18 Oct: "we should write code in
-// the way we don't care"): its next message resumes it.
-// Returns the issues as they stand after: those given, which may be the ones rein keeps for every reader (issues.ts,
-// shown) and so are never changed here, or read again when it moved one.
-export async function advance(all: Map<string, Issue>): Promise<Map<string, Issue>> {
-  let moved = false;
-  const move = async (i: Issue, changes: Partial<Issue>) => { moved = (await store.move({ ...i }, changes)) || moved; };
-  for (const i of all.values()) {
-    const session = sessionOf(i); // its own chat's: another issue's turns move it no more (29 Oct)
-    if (i.state === "waiting" && session && i.waiting_since) {
-      const wrote = turns.prompted(session);
-      if (wrote && wrote > iso(i.waiting_since)) await move(i, { state: "running" });
-    }
-  }
-  return moved ? store.shown() : all;
-}
-
 // --- the sessions, for the Inbox and the sidebar's Chats ------------------------------------------------------------------
 
-// A session rein keeps, with the issue it works, if any.
-interface Held { session: string; issue: Issue | null; chat: chats.Chat | null }
-
-// Every chat rein keeps, each once: rein's own, an agent's, a bare one, an automation's run, the one that moved last
-// first, each with the issue it works. Until 29 Oct the issues' sessions rein started in the background, which had no
-// chat, came after them. A chat the user deleted is left out, unless its issue is being worked (chats.ts, remove).
-function held(all: Map<string, Issue>): Held[] {
-  const found: Held[] = [], had = new Set<string>();
+// Every chat rein keeps, each session once: rein's own, an agent's, a bare one, an automation's run, the one that moved
+// last first. A chat the user deleted is left out (chats.ts, remove).
+function held(): chats.Chat[] {
+  const found: chats.Chat[] = [], had = new Set<string>();
   for (const chat of chats.agentChats()) {
-    if (!chat.session || chat.lead || had.has(chat.session)) continue;
+    if (!chat.session || chat.lead || chat.deleted || had.has(chat.session)) continue;
     had.add(chat.session);
-    const issue = (chat.issue && all.get(chat.issue)) || null;
-    if (chat.deleted && !(issue && chats.AT_WORK.has(issue.state))) continue;
-    found.push({ session: chat.session, issue, chat });
+    found.push(chat);
   }
   return found;
 }
 
-// The states whose session's reply the Inbox listed before it went by sessions: their last reply starts unread.
-const LISTED = new Set(["running"]);
-
 // The read a reply's row starts with as the inbox table first fills, from when the user last read the session before
 // it (seen.json; a chat with one of the user's agents, or a bare one, kept it in its own file until 19 Oct, and began
 // unread): null when the reply came after that and after the user last wrote in it. A script's chat starts that way.
-function readBefore(h: Held, replied: number, marks: ReturnType<typeof inbox.before>): number | null {
-  const mark = marks.sessions[h.session];
-  const to = mark !== undefined ? mark : h.chat && (h.chat.agent || h.chat.bare) ? h.chat.seen ?? 0
-    : h.issue && LISTED.has(h.issue.state) ? 0 : marks.since;
-  const wrote = turns.prompted(h.session) ?? 0; // none in a script's chat until the user answers
+function readBefore(chat: chats.Chat, replied: number, marks: ReturnType<typeof inbox.before>): number | null {
+  const to = marks.sessions[chat.session] ?? (chat.agent || chat.bare ? chat.seen ?? 0 : chat.state === "running" ? 0 : marks.since);
+  const wrote = turns.prompted(chat.session) ?? 0; // none in a script's chat until the user answers
   return replied > to && wrote <= replied ? null : Math.max(to, wrote, replied);
 }
 
-// What a session's unread reply reads as, by where its issue stands. An issue closed while you were away tells you so:
-// on 19 Oct a chat's new issue was settled as dropped, and its session's last word reached nowhere.
-function replyWhy(i: Issue): string {
-  switch (i.state) {
-    case "running": return land.approvable(i) ? "check it" : "chat replied";
-    case "done": return i.landed ? "landed" : "done";
-    case "dropped": return "dropped";
-    case "backlog": return "chat replied"; // a chat's own issue starts there, since Triage left on 16 Nov
-    case "waiting": return "waiting";
-    default: return "chat replied";
-  }
+// What a session's unread reply reads as, by where its chat stands: one closed while you were away tells you so. An
+// agent's chat only says that it replied, or wrote first.
+function replyWhy(chat: chats.Chat): string {
+  if (!chat.agent && ["done", "dropped", "waiting"].includes(chat.state)) return chat.state;
+  return turns.prompted(chat.session) ? "replied" : "wrote";
 }
 
-// What each reason for being in the Inbox reads as, in a row's second line, after "Session".
+// What each reason for being in the Inbox reads as, in a row's second line, after "Chat" or the agent's name.
 const NOTICES: Record<string, string> = {
-  "chat replied": "replied: your turn in its chat", "waiting for you": "is waiting for you",
-  "landing stuck": "stopped before the work landed",
-  "check it": "finished: read its report, then press Approve",
-  landed: "landed the work: the issue is done", done: "replied: the issue is done", dropped: "replied: the issue was dropped",
-  parked: "replied: the issue is in the backlog",
-  "agent replied": "replied", "agent wrote": "wrote to you",
+  replied: "replied: your turn", wrote: "wrote to you", "waiting for you": "is waiting for you",
+  done: "replied: it is done", dropped: "replied: it was dropped", waiting: "replied: it is waiting",
 };
 
-
-const saysOf = (why: string, i: Issue | null) => (why === "waiting" ? `replied: the issue waits on ${i?.waiting_on || "someone"}` : NOTICES[why] ?? why);
-
-// An agent's or a bare chat's title: Claude Code's own, or the user's first words, or who sent it the message it began
-// with.
+// A chat's title: the user's own, Claude Code's, or the user's first words, or who sent it the message it began with.
 const chatTitle = (chat: chats.Chat) =>
   sessions.chatTitleOf(chat.session) || (chat.from ? `From ${chat.from}` : chat.agent ?? "New chat");
 
-// The Inbox (inbox.ts): a row for each session that did something for you, whatever its issue's state: "inbox is now
+// The Inbox (inbox.ts): a row for each session that did something for you, whatever its status: "inbox is now
 // somewhat when a session needs my attention rather than issue based anymore" (the user, 19 Oct). It waits on you while
-// the session asks to allow a tool, or stopped short of landing, and else says the session's last reply, by where its
-// issue stands now. What each row says now goes to the
-// table, and the rows the Inbox lists come back, newest first, with the one open now (keep).
-export async function notifications(given: Map<string, Issue>, keep = ""): Promise<inbox.Row[]> {
-  const all = await advance(given);
+// the session asks to allow a tool, and else says the session's last reply, by where its chat stands now. What each row
+// says now goes to the table, and the rows the Inbox lists come back, newest first, with the one open now (keep).
+export async function notifications(keep = ""): Promise<inbox.Row[]> {
   const asks = await asking();
   const marks = inbox.filling() ? inbox.before() : null, now = Date.now() / 1000;
   const wanted: inbox.Want[] = [];
-  for (const h of held(all)) {
-    const i = h.issue, replied = turns.replied(h.session);
-    let why = "", waits = true;
-    if (i?.state === "landing") { // and no further: a landing session works, asks and replies on its way to Done
-      if (landingStuck(i, asks)) why = "landing stuck";
-    } else if (asks.has(h.session)) why = "waiting for you";
-    else if (replied) {
-      why = i ? replyWhy(i) : turns.prompted(h.session) ? "agent replied" : "agent wrote";
-      waits = false;
-      // A turn a script's message started, of an agent whose news goes up its chain, stays in its chat under Agents: "i can't afford to take a look at all agents" (the user, 12 Nov).
-      if (why === "agent wrote" && h.chat && unasked(h.chat)) why = "";
-    }
+  for (const chat of held()) {
+    const { session } = chat, replied = turns.replied(session), waits = asks.has(session);
+    if (!waits && !replied) continue;
+    const why = waits ? "waiting for you" : replyWhy(chat);
     // A chat of an agent whose front matter says `rein-inbox: none` never makes a row, whoever started its turn, you
-    // included: it stays in its chat.
-    if (!i && h.chat?.agent && roster.find(h.chat.agent)?.inbox === "none") continue;
-    if (!why) continue;
+    // included: it stays in its chat ("i can't afford to take a look at all agents", the user, 12 Nov).
+    if (chat.agent && roster.find(chat.agent)?.inbox === "none") continue;
     wanted.push({
-      id: h.session, slug: i?.slug ?? h.chat!.id, issue: Boolean(i), session: h.session, title: i ? i.title : chatTitle(h.chat!),
-      agent: i ? null : h.chat!.agent ?? null, why, says: saysOf(why, i), kind: why === "check it" ? "review" : "needs",
-      waits, at: waits ? null : replied, looked: live_.watching(h.session) ? now : turns.prompted(h.session) ?? 0,
-      seed: marks && !waits ? readBefore(h, replied!, marks) : null,
+      id: session, slug: chat.id, issue: false, session, title: chatTitle(chat), agent: chat.agent ?? null, why, says: NOTICES[why], kind: "needs",
+      waits, at: waits ? null : replied, looked: live_.watching(session) ? now : turns.prompted(session) ?? 0,
+      seed: marks && !waits ? readBefore(chat, replied!, marks) : null,
     });
   }
   await inbox.take(wanted);
   return inbox.listed(keep);
 }
 
-// The Inbox's rows, newest first, as /api/inbox lists them, each named by who: a row from a chat with no issue names
-// its agent, or "Chat".
-export const inboxRows = async () => (await notifications(await store.loadAll())).map((r) => ({
+// The Inbox's rows, newest first, as /api/inbox lists them, each named by who: its agent, or "Chat".
+export const inboxRows = async () => (await notifications()).map((r) => ({
   slug: r.slug, title: r.title, why: r.why, says: r.says, url: `/inbox?i=${encodeURIComponent(r.slug)}`, unread: r.read === null,
-  ...(r.issue ? {} : { who: r.agent ?? "Chat" }),
+  who: r.agent ?? "Chat",
 }));
 
 const LOOKUP_MS = 4000;
@@ -309,55 +250,49 @@ export async function waitsOf(session: string) {
   return { follows: await Promise.all(follows.map(followRow)), wakes };
 }
 
-// The sidebar's Pinned and Chats, each session with its issue's state and whether it works now; the app adds whether it
+// The sidebar's Pinned and Chats, each session with its status and whether it works now; the app adds whether it
 // said something you have not read, from the Inbox's rows ("just literally list all sessions with status icon related
 // to their issue if there is", the user, 19 Oct). Pinned holds the sessions the user pinned, in the order pinned (pins.ts).
 // Chats holds the rest still in hand, the newest made first, which neither a turn nor opening one changes (12 Nov, "chats
-// are jumping"; 17 Nov, opening a chat pushed it on top: "just... don't do it", the user), with no cap: an issue's session while the issue is
-// open, and any other chat, its issue parked, done or dropped or none, for a day after it last moved, or while it works
-// or holds a reply you have not read. "the chats section only has at max 8 latest chats, which sounds wrong to me" (the
-// user, 19 Oct): the newest 8 of any kind dropped a quiet issue in progress. "it drops the issue instantly, but i still
-// wanna read the report of chatting a bit longer" (the user, 21 Oct): a closed issue's chat left at once. A chat
-// nobody wrote in has nothing to show. Older ones are in the corner's history.
-const IN_HAND = new Set(["running", "waiting", "landing"]);
+// are jumping"; 17 Nov, opening a chat pushed it on top: "just... don't do it", the user), with no cap: a chat in progress
+// or waiting, and any other for a day after it last moved, or while it works or holds a reply you have not read. "it drops
+// the issue instantly, but i still wanna read the report of chatting a bit longer" (the user, 21 Oct). A chat
+// nobody wrote in has nothing to show.
+const IN_HAND = new Set(["running", "waiting"]);
 const DAY = 24 * 3600 * 1000;
 
-function chatsNow(all: Map<string, Issue>) {
+function chatsNow() {
   const table = sessions.refresh();
-  const moved = (h: Held) => idle.restedAt(h.session) ?? Math.max(h.chat ? chats.movedAt(h.chat) : 0, (table.get(h.session)?.moved ?? 0) * 1000);
-  const created = (h: Held) => Date.parse(h.chat?.created ?? h.issue?.created ?? "") || 0;
-  const shown = held(all).filter((h) => table.has(h.session));
-  const row = (h: Held) => ({
-    session: h.session, title: h.issue?.title ?? chatTitle(h.chat!), issue: h.issue && { slug: h.issue.slug, state: h.issue.state },
-    working: turns.running(h.session),
+  const moved = (c: chats.Chat) => idle.restedAt(c.session) ?? Math.max(chats.movedAt(c), (table.get(c.session)?.moved ?? 0) * 1000);
+  const created = (c: chats.Chat) => Date.parse(c.created) || 0;
+  const row = (c: chats.Chat) => ({
+    session: c.session, title: chatTitle(c), issue: c.issue ? { slug: c.issue, state: c.state } : null,
+    working: turns.running(c.session),
     // when it last moved, in ms, for Chats' Ordering by Last active
-    active: Math.max(moved(h), created(h)),
+    active: Math.max(moved(c), created(c)),
     // when it began, the order Chats lists them in, at the row's right end as an issue's date is
-    created_short: shortDateTime(h.chat?.created ?? h.issue?.created ?? ""),
-    // An agent's chat, with no issue, carries its agent's name, which the sidebar shows as a tag after its title
-    ...(!h.issue && h.chat?.agent ? { agent: h.chat.agent } : {}),
+    created_short: shortDateTime(c.created),
+    ...(c.agent ? { agent: c.agent } : {}),
   });
-  const bySession = new Map(shown.map((h) => [h.session, h]));
+  const bySession = new Map(held().filter((c) => table.has(c.session)).map((c) => [c.session, c]));
   const pinned = pins.all().filter((s) => bySession.has(s)), unread = inbox.unreadSessions();
-  const inHand = (h: Held) => (h.issue && IN_HAND.has(h.issue.state))
-    || Date.now() - moved(h) < DAY || turns.running(h.session) || unread.has(h.session);
+  const inHand = (c: chats.Chat) => IN_HAND.has(c.state) || Date.now() - moved(c) < DAY || turns.running(c.session) || unread.has(c.session);
   return {
     pinned: pinned.map((s) => row(bySession.get(s)!)),
-    chats: shown.filter((h) => !pinned.includes(h.session) && inHand(h)).sort((a, b) => created(b) - created(a)).map(row),
+    chats: [...bySession.values()].filter((c) => !pinned.includes(c.session) && inHand(c)).sort((a, b) => created(b) - created(a)).map(row),
   };
 }
 
 // The sessions working now, for the bar's Sessions item, each by the title the sidebar gives it, with when the user last
 // wrote to it, in seconds. The host closes an idle one within a couple of minutes (host.ts, IDLE_CLOSE), so idle ones
 // are not listed: "i find maybe this idle listing is redundant" (the user, 29 Nov).
-function workingNow(all: Map<string, Issue>) {
-  const bySession = new Map(held(all).map((h) => [h.session, h]));
+function workingNow() {
+  const bySession = new Map(held().map((c) => [c.session, c]));
   const leadOf = (session: string) => { const lead = chats.agentChatOf(session)?.lead; return lead ? chats.found(lead)?.session ?? null : session; };
   const shown = new Set(turns.open().map((r) => leadOf(r.id)).filter((s): s is string => s !== null && turns.running(s)));
   return [...shown].map((session) => {
-    const h = bySession.get(session);
-    return { session, title: h?.issue?.title ?? (h?.chat ? chatTitle(h.chat) : sessions.titleOf(session)), issue: h?.issue?.slug ?? null,
-      since: turns.prompted(session) };
+    const chat = bySession.get(session);
+    return { session, title: chat ? chatTitle(chat) : sessions.titleOf(session), issue: chat?.issue ?? null, since: turns.prompted(session) };
   });
 }
 
@@ -461,9 +396,6 @@ export async function issuePageJson(all: Map<string, Issue>, slug: string) {
   };
 }
 
-// Whether an agent's chat keeps out of the Inbox the turns nobody asked for (roster.ts, inbox).
-const unasked = (chat: chats.Chat) => Boolean(chat.agent) && roster.find(chat.agent!)?.inbox === "none";
-
 // --- the pages ---------------------------------------------------------------------------------------------------------
 
 // The sidebar's parts that no table the app holds says, and where each open issue's session stands (live, which its
@@ -471,11 +403,11 @@ const unasked = (chat: chats.Chat) => Boolean(chat.agent) && roster.find(chat.ag
 // Inbox's count and its dots from the Inbox's rows (inbox.ts); old, for a tab still on the app from before 19 Oct,
 // adds what that app read here: the count and Triage.
 export async function framePage(old = false, all?: Map<string, Issue>) {
-  all = await advance(all ?? (await store.shown())); // moves the issues on first
-  await notifications(all); // and writes what the Inbox's rows say now
+  all ??= await store.shown();
+  await notifications(); // writes what the Inbox's rows say now
   return {
-    ...chatsNow(all),
-    sessions: workingNow(all),
+    ...chatsNow(),
+    sessions: workingNow(),
     live: Object.fromEntries([...all.values()].filter((i) => sessionOf(i) && !CLOSED.has(i.state)).map((i) => [i.slug, talkOf(i)])),
     dictates: Boolean(settings.value("voice.command")),
     ...(old ? {
@@ -487,7 +419,7 @@ export async function framePage(old = false, all?: Map<string, Issue>) {
 
 
 export async function issuePage(slug: string) {
-  const all = await advance(await store.shown()); // moves it on first, as the page does
+  const all = await store.shown();
   if (!all.has(slug)) throw new HttpError(404, "That issue is gone.");
   return issuePageJson(all, slug);
 }
@@ -502,20 +434,19 @@ export const anyChangePage = async (session: string) => ({ any: await changes.an
 
 export const changedFilePage = async (session: string, change: string, blob: string) => changes.file(await ofSession(session), change, blob);
 
-// An agent's page (/agent/<name>): who it is, its chats with no issue, the one at work first and then the one that moved
+// An agent's page (/agent/<name>): who it is, its chats, the one at work first and then the one that moved
 // last: "i also need to be able to jump to any session/agent chat to check and learn how is it doing" (the user, 12 Nov).
 export async function agentPage(name: string) {
   const agent = roster.find(name);
   if (!agent) throw new HttpError(404, `No agent ${name} in ~/.claude/agents.`);
-  const all = await store.shown();
   const table = sessions.refresh(), unread = inbox.unreadSessions();
-  const moved = (h: Held) => idle.restedAt(h.session) ?? Math.max(h.chat ? chats.movedAt(h.chat) : 0, (table.get(h.session)?.moved ?? 0) * 1000);
-  const mine = held(all).filter((h) => !h.issue && h.chat?.agent === name)
+  const moved = (c: chats.Chat) => idle.restedAt(c.session) ?? Math.max(chats.movedAt(c), (table.get(c.session)?.moved ?? 0) * 1000);
+  const mine = held().filter((c) => c.agent === name)
     .sort((a, b) => Number(turns.running(b.session)) - Number(turns.running(a.session)) || moved(b) - moved(a));
   return {
     name, description: agent.description, inbox: agent.inbox ?? "all",
-    chats: mine.map((h) => ({ session: h.session, title: chatTitle(h.chat!), working: turns.running(h.session),
-      unread: unread.has(h.session), moved_short: moved(h) ? shortDate(new Date(moved(h)).toISOString()) : "" })),
+    chats: mine.map((c) => ({ session: c.session, title: chatTitle(c), working: turns.running(c.session),
+      unread: unread.has(c.session), moved_short: moved(c) ? shortDate(new Date(moved(c)).toISOString()) : "" })),
   };
 }
 
@@ -527,25 +458,12 @@ export function markRows(act: "read" | "unread" | "delete", ids: string[] | null
   return inbox.mark(act, ids ?? every.map((r) => r.id));
 }
 
-// Search's hits, as its box lists them: a group per kind, Chats and Issues (the app adds Settings), each with how many it found. All holds each kind's best 5 ("a group per kind, Chats first, best 5 each",
-// step 1.5), and one kind asked for alone its first 100. In All, an issue whose
-// chat is listed is left out of Issues, since the chat's row shows it. Issues come best match first.
+// Search's hits, as its box lists them, and how many it found: the best 5 beside what the box can do, or with kind the
+// first 100.
 export async function searchPage(q: string, kind = "") {
-  const all = await store.loadAll(), limit = (k: string) => (!/\S/.test(q) || (kind && kind !== k) ? 0 : kind ? 100 : 5);
-
-  const chats = await sessions.search(q, limit("chats"));
-  const chatHits = chats.hits.map((c) => ({ kind: "chat", key: `chat/${c.id}`, session: c.id, title: markRanges(c.title, c.marks),
-    snippet: c.sub ? markRanges(c.sub, c.subMarks) : "", folder: c.folder, age: c.age, state: c.state, issue: c.issue && issueJson(c.issue) }));
-  const shown = new Set(kind ? [] : chats.hits.flatMap((c) => (c.issue ? [c.issue.slug] : [])));
-
-  const issues = limit("issues") ? findScored(all, q).map(([, h]) => h) : [];
-  const issueHits = issues.filter((h) => !shown.has(h.issue.slug)).slice(0, limit("issues"))
-    .map(({ issue, title, snippet }) => ({ kind: "issue", key: issue.slug, title, snippet, date: shortDate(issue.created), issue: issueJson(issue) }));
-
-  return { kinds: [
-    { kind: "chats", count: chats.count, hits: chatHits },
-    { kind: "issues", count: issues.length, hits: issueHits },
-  ] };
+  const chats = await sessions.search(q, /\S/.test(q) ? (kind ? 100 : 5) : 0);
+  return { kinds: [{ kind: "chats", count: chats.count, hits: chats.hits.map((c) => ({ kind: "chat", key: `chat/${c.id}`, session: c.id,
+    title: markRanges(c.title, c.marks), snippet: c.sub ? markRanges(c.sub, c.subMarks) : "", folder: c.folder, age: c.age, state: c.state })) }] };
 }
 
 // An issue's own file, by name, when it is one: null for anything outside its folder.

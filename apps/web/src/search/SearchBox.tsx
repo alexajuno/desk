@@ -1,7 +1,7 @@
 // The search, one box for everything over the page you are on, and Linear's Cmd K: what you can do beside what you can
 // find (actions.tsx), opened by / or Ctrl K. The O menus' box (frame/open.tsx, rein.css's .menu.command), 720px wide,
 // 13% down the window, with no dimming. One list, with no tab per kind ("omnibox should be leaner: it has no tab to
-// select", the user, 17 Nov). The server finds every kind (pages.ts, searchPage). A chat's title is found here, on each key, and what the server finds besides
+// select", the user, 17 Nov). A chat's title is found here, on each key, and what the server finds besides
 // joins below it, never moving the row in focus (chats.ts).
 import * as stylex from "@stylexjs/stylex";
 import { escape } from "./fuzzy";
@@ -11,9 +11,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { createPortal } from "react-dom";
 import { CommandInput, FieldChip, IconButton } from "luic";
 import { finish, finishWord } from "../agents/acts";
-import { agentRows, rowOf, rowOfSession, statusOf, type AgentRow } from "../agents/listing";
-import { reinPath, go } from "../app/nav";
-import { type IssueRow } from "../lib/rein";
+import { agentRows, rowOfSession, statusOf, type AgentRow } from "../agents/listing";
+import { reinPath } from "../app/nav";
 import { keyOf, touch } from "../lib/keys";
 import { ago } from "../lib/when";
 import { newSession, openSession } from "../sessions/Dock";
@@ -29,8 +28,6 @@ import { catalog, findChats, matcher } from "./chats";
 import { picks } from "./picks";
 import { inScopes, offerFor, scopeIcon, scopeKey, type Scope } from "./scopes";
 
-type Kind = "chats" | "issues";
-const KINDS: Record<Kind, string> = { chats: "Agents", issues: "Issues" };
 const vim = !touch; // the box opens on its list, to be walked with J and K
 const BEST = 5; // each group's rows in All
 const ACTIONS = 8; // the actions shown over what was found
@@ -41,7 +38,7 @@ const CHATS_WAIT = 300; // ms the keys must stop for before the server is asked
 // HTML, the words found marked.
 interface Hit {
   found?: "browser"; // a chat's title found here, on the key
-  kind: "chat" | "issue" | "ask" | "action";
+  kind: "chat" | "action";
   act?: Action; // an action's
   key: string;
   title: string;
@@ -49,22 +46,18 @@ interface Hit {
   session?: string; // a chat's
   folder?: string;
   age?: string;
-  issue?: IssueRow | Pick<IssueRow, "slug" | "state"> | null; // an issue's, or a chat's issue: only these two from the browser's list
-  date?: string;
   row?: AgentRow;
 }
-interface Group { kind: Kind; count: number; hits: Hit[] }
+interface Group { kind: "chats"; count: number; hits: Hit[] }
 interface Section { key: string; heading?: string; count?: string; hits: Hit[] }
 interface Found { title: string; snippet: string }
 
 const actionRow = (a: Action, title = a.label, snippet = ""): Hit => ({ kind: "action", key: `action:${a.id}`, title, snippet, act: a });
 
-const rowHit = (r: AgentRow, m: Found = { title: escape(r.title), snippet: "" }): Hit => ({
-  kind: r.session ? "chat" : r.slug ? "issue" : "ask", key: r.session ?? r.key, ...m, row: r, session: r.session ?? undefined, issue: r.slug ? issues.bySlug.get(r.slug) as IssueRow | undefined : null,
-});
+const rowHit = (r: AgentRow, m: Found = { title: escape(r.title), snippet: "" }): Hit => ({ kind: "chat", key: r.session, ...m, row: r, session: r.session });
 
 function rowSections(rows: AgentRow[], most: number, found?: Map<string, Found>): Section[] {
-  return [{ key: "all", hits: rows.slice(0, most).map((r) => rowHit(r, found?.get(r.key))) }];
+  return [{ key: "all", hits: rows.slice(0, most).map((r) => rowHit(r, found?.get(r.session))) }];
 }
 
 function commandSections(needle: string, subject: Subject | null): Section[] {
@@ -89,12 +82,10 @@ function remembered(needle: string, commands: boolean, subject: Subject | null, 
     if (key.startsWith("action:")) {
       const a = [...subjectActions(subject), ...appActions()].find((x) => `action:${x.id}` === key);
       if (a) return actionRow(a);
-    } else if (key.startsWith("chat/")) {
-      const row = catalog.rows.find((c) => `chat/${c.id}` === key);
-      if (row) return findChats([row], needle, 1).hits[0] ?? findChats([row], "", 1).hits[0];
     } else {
-      const issue = issues.bySlug.get(key);
-      if (issue) return { kind: "issue", key, title: escape(issue.title), snippet: "", issue };
+      const session = key.startsWith("chat/") ? key.slice(5) : issues.sessionOf(key) ?? key; // an issue's slug, from when issues were listed
+      const row = catalog.rows.find((c) => c.id === session);
+      if (row) return findChats([row], needle, 1).hits[0] ?? findChats([row], "", 1).hits[0];
     }
   }
 }
@@ -140,7 +131,6 @@ function tellVisit() {
     body: JSON.stringify({ tab, query, ...picked, took_ms: picked.took_ms ?? performance.now() - opened, keys, server_ms: serverMs }) }).catch(() => {});
 }
 
-// Where a hit opens: a chat in its issue's place, or its own.
 function openHit(h: Hit, rank: number) {
   if (h.act) {
     if (visit) visit.picked = { picked_kind: "action", picked: h.act.id, picked_title: h.act.label, picked_from: "browser", rank, took_ms: performance.now() - visit.opened };
@@ -150,46 +140,30 @@ function openHit(h: Hit, rank: number) {
   }
   if (visit) visit.picked = { picked_kind: h.kind, picked: h.key, picked_title: h.title.replace(/<\/?mark>/g, ""),
     picked_from: h.found ?? "server", rank, took_ms: performance.now() - visit.opened };
-  closeSearch(() => {
-    if (h.kind === "chat") openSession(h.session!, h.issue?.slug);
-    else if (h.kind === "issue") go(`/issue/${h.issue!.slug}`);
-    else go(`/inbox?i=${encodeURIComponent(h.key)}`);
-  });
+  closeSearch(() => openSession(h.session!));
 }
 
-const stateOf = (i: Pick<IssueRow, "slug" | "state">) => statusOf(i.slug) ?? i.state;
-const chatStatus = (h: Hit) => h.row?.status ?? (h.issue ? stateOf(h.issue) : rowOfSession(h.session!)?.status);
-const rowOfHit = (h: Hit | undefined): AgentRow | undefined => h && !h.act ? h.row ?? (h.issue ? rowOf(h.issue.slug) : undefined) : undefined;
+const rowOfHit = (h: Hit | undefined): AgentRow | undefined => h && !h.act ? h.row ?? rowOfSession(h.session) : undefined;
 const plain = (html: string) => new DOMParser().parseFromString(html, "text/html").body.textContent ?? "";
 
 function subjectOf(h: Hit | undefined): Subject | null {
   if (!h || h.kind === "action") return null;
-  const slug = h.row?.slug ?? h.issue?.slug;
+  const slug = rowOfHit(h)?.slug;
   if (slug) return { kind: "issue", slug, title: issues.bySlug.get(slug)?.title ?? plain(h.title) };
   return h.session ? { kind: "chat", session: h.session, title: plain(h.title) } : null;
 }
 
 function icon(h: Hit): ReactNode {
-  if (h.row) return <StateIcon state={h.row.status} />;
-  switch (h.kind) {
-    case "chat": {
-      const status = chatStatus(h);
-      return status ? <StateIcon state={status} /> : GLYPH.chat;
-    }
-    case "issue": return <StateIcon state={stateOf(h.issue!)} />;
-    case "action": return h.act!.icon;
-  }
+  if (h.act) return h.act.icon;
+  const row = rowOfHit(h);
+  return row ? <StateIcon state={row.status} /> : GLYPH.chat;
 }
 
-// What a row says at its right (step 1.5): where and when for a chat, an issue's project label and date.
+// What a row says at its right (step 1.5): where and when for a chat.
 function where(h: Hit): string {
+  if (h.act) return h.act.says ?? "";
   if (h.row) return h.row.status === "running" ? "now" : ago(h.row.at);
-  switch (h.kind) {
-    case "chat": return [h.folder, h.age].filter(Boolean).join(" · ");
-    case "issue": return [h.issue && "labels" in h.issue ? h.issue.labels?.project : null, h.date].filter(Boolean).join(" · ");
-    case "action": return h.act!.says ?? "";
-    case "ask": return "";
-  }
+  return [h.folder, h.age].filter(Boolean).join(" · ");
 }
 
 const many = (n: number) => n.toLocaleString("en-US");
@@ -255,28 +229,23 @@ const SearchView = observer(function SearchView() {
       ...matching([...subjectActions(subject).map((a) => ({ ...a, of: subject!.title })), ...appActions()], words).slice(0, ACTIONS)
         .map(({ action: a }) => actionRow(a, a.label, "of" in a ? escape(a.of as string) : "")),
     ];
-    const kinds = answer && !answer.scoped ? answer.kinds : [], them = answered ? kinds.find((g) => g.kind === "chats") : undefined;
+    const them = answered ? answer.kinds.find((g) => g.kind === "chats") : undefined;
     const mine = new Set(titled!.hits.map((h) => h.key));
     const chats: Hit[] = [...titled!.hits, ...(them?.hits ?? []).filter((h) => !mine.has(h.key))].slice(0, BEST);
-    const groups: Group[] = [
-      { kind: "chats", count: Math.max(them?.count ?? 0, titled!.count, chats.length), hits: chats },
-      ...kinds.filter((g) => g.kind !== "chats"),
-    ];
-    return [{ key: "actions", hits: acts }, ...groups.map((g) => ({
-      key: g.kind, heading: KINDS[g.kind], count: g.count > g.hits.length ? `${many(g.hits.length)} of ${many(g.count)}` : many(g.count), hits: g.hits,
-    }))];
+    const count = Math.max(them?.count ?? 0, titled!.count, chats.length);
+    return [{ key: "actions", hits: acts }, { key: "chats", heading: "Agents", count: count > chats.length ? `${many(chats.length)} of ${many(count)}` : many(count), hits: chats }];
   }
 
   function scopedSections(): Section[] {
     const its = inScopes(rows, scopes);
     if (!words) return rowSections(its, most);
     const match = matcher(words), found = new Map<string, Found>();
-    for (const h of answered ? answer.kinds.find((g) => g.kind === "chats")?.hits ?? [] : []) if (h.issue) found.set(h.issue.slug, h);
+    for (const h of answered ? answer.kinds.find((g) => g.kind === "chats")?.hits ?? [] : []) found.set(h.session!, h);
     for (const r of its) {
-      const m = match(r.title, r.slug);
-      if (m) found.set(r.key, m);
+      const m = match(r.title, r.session);
+      if (m) found.set(r.session, m);
     }
-    return rowSections(its.filter((r) => found.has(r.key)).sort((a, b) => Number(!!found.get(a.key)!.snippet) - Number(!!found.get(b.key)!.snippet)), most, found);
+    return rowSections(its.filter((r) => found.has(r.session)).sort((a, b) => Number(!!found.get(a.session)!.snippet) - Number(!!found.get(b.session)!.snippet)), most, found);
   }
 
   function listNow(): Section[] {
@@ -335,7 +304,7 @@ const SearchView = observer(function SearchView() {
   const back = () => uncover(1, () => state.current.restore());
   function end() {
     if (target) {
-      const r = target.kind === "issue" ? rowOf(target.slug) : undefined;
+      const r = rowOfSession(target.kind === "issue" ? issues.sessionOf(target.slug) : target.session);
       back();
       return void (r && finish(r));
     }
@@ -436,7 +405,7 @@ const SearchView = observer(function SearchView() {
   const row = (h: Hit) => (
     <MenuRow key={h.key} on={h === focused && (!touch || typing)} data-on={h === focused || undefined}
       onMouseMove={() => { if (h !== focused) setAt(h.key); }} onClick={() => pick(h)} onContextMenu={(e) => { e.preventDefault(); enter(h); }}>
-      <span {...stylex.props(st.ic, (h.kind === "action" || (h.kind === "chat" && !chatStatus(h))) && h !== focused && st.actionIc)}>{icon(h)}</span>
+      <span {...stylex.props(st.ic, !rowOfHit(h) && h !== focused && st.actionIc)}>{icon(h)}</span>
       {h.act ? <span {...stylex.props(st.title)}>{h.title}</span> : <span {...stylex.props(st.title, h.row?.unread && st.unread)} dangerouslySetInnerHTML={{ __html: h.title }} />}
       {h.snippet && <span {...stylex.props(st.match)} dangerouslySetInnerHTML={{ __html: h.snippet }} />}
       {h.act && !h.act.says ? h.act.hint && !touch && worksHere(h.act.hint) && <span {...stylex.props(st.keys)}>{keysOf(h.act.hint)}</span> : where(h) && <span {...stylex.props(st.where)}>{where(h)}</span>}
@@ -489,7 +458,7 @@ const SearchView = observer(function SearchView() {
   );
 });
 
-const isHere = (h: Hit) => reinPath() === `/sessions/${h.session}` || reinPath() === `/issue/${h.issue?.slug}`;
+const isHere = (h: Hit) => reinPath() === `/sessions/${h.session}` || reinPath() === `/issue/${h.row?.slug}`;
 
 const About = observer(function About({ of }: { of: Subject }) {
   return (
