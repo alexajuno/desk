@@ -10,7 +10,7 @@ import { observer } from "mobx-react-lite";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CommandInput, FieldChip, IconButton } from "luic";
-import { canFinish, finish } from "../agents/acts";
+import { canFinish, finish, toggleDone } from "../agents/acts";
 import { agentRows, rowOfSession, statusOf, type AgentRow } from "../agents/listing";
 import { reinPath } from "../app/nav";
 import { keyOf, touch } from "../lib/keys";
@@ -299,6 +299,13 @@ const SearchView = observer(function SearchView() {
     setAt(left.current.at);
   }
   const back = () => uncover(1, () => state.current.restore());
+  // S: a chat still open is done, and a done one opens again where it is.
+  function mark() {
+    const r = target ? (target.kind === "chat" ? rowOfSession(target.session) : undefined) : rowOfHit(focused);
+    if (canFinish(r)) return end();
+    if (toggleDone(r) && target) back();
+  }
+
   function end() {
     if (target) {
       const r = target.kind === "chat" ? rowOfSession(target.session) : undefined;
@@ -312,7 +319,7 @@ const SearchView = observer(function SearchView() {
   }
   const hint = vim && !typing ? `Press I to ${target ? "type an action" : scoped ? "search in these" : "search or filter"}…`
     : target ? "Type an action…" : scoped ? "Search in these…" : "Search, or type a project or status to filter…";
-  const worksHere = (keys: string) => !vim || !target || keys.startsWith("Ctrl");
+  const worksHere = (keys: string) => !vim || !target || keys.startsWith("Ctrl") || keys === "S";
   const pick = (h: Hit) => openHit(h, hits.indexOf(h));
   const move = (step: number) => {
     const to = hits[Math.max(0, Math.min(hits.length - 1, hits.indexOf(focused!) + step))];
@@ -338,6 +345,7 @@ const SearchView = observer(function SearchView() {
     else if (key === "l" || k === "ArrowRight") enter();
     else if (key === "h" || k === "ArrowLeft") { if (target) back(); }
     else if (k === "Backspace") target ? back() : scoped && widen(scopes.length - 1);
+    else if (key === "s") mark();
     else if (key === "i") input.current?.focus();
     else if (k === "/") { input.current?.focus(); input.current?.select(); }
     else if (k === ">" && !target && !scoped) commands ? input.current?.focus() : command();
@@ -355,7 +363,6 @@ const SearchView = observer(function SearchView() {
     else if (k === "k" && ctrl) closeSearch();
     else if (k === "ArrowDown" || (e.ctrlKey && k === "n")) move(1);
     else if (k === "ArrowUp" || (e.ctrlKey && k === "p")) move(-1);
-    else if (k === "Enter" && ctrl) end();
     else if (k === "Enter") { if (focused) pick(focused); }
     else if (k === "Tab") { if (!e.shiftKey) narrow(); }
     else if (normal) return motion(e, k);
@@ -446,7 +453,7 @@ const SearchView = observer(function SearchView() {
       }}>{list}</MenuList>
       <MenuFoot xstyle={st.foot}>
         <MenuFootButton onClick={() => { if (focused) pick(focused); }}>{focused?.act ? "Run" : "Open"}</MenuFootButton>
-        {ends && <MenuFootButton keys="Ctrl ↵" onClick={end}>Done</MenuFootButton>}
+        {ends && <MenuFootButton keys={vim && typing ? "" : "S"} onClick={end}>Done</MenuFootButton>}
         {about && <MenuFootButton keys="→" onClick={() => enter()}>Actions</MenuFootButton>}
         {target && <MenuFootButton keys={vim && typing ? "" : "Esc"} onClick={back}>Back</MenuFootButton>}
         <span {...stylex.props(st.gap)} />

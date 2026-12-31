@@ -26,6 +26,14 @@ export function finish(r: AgentRow) {
 
 export const reopen = (r: AgentRow) => void setChat(r.session, "state", "running");
 
+// S, on the open chat or a row of the list: done, and open again.
+export function toggleDone(r: AgentRow | undefined): boolean {
+  if (r && ENDED.includes(r.status)) reopen(r);
+  else if (canFinish(r)) finish(r!);
+  else return false;
+  return true;
+}
+
 export async function startAgent(slug: string) {
   go(`/issue/${slug}`);
   ui.paint(slug, "state", "running");

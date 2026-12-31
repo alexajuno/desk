@@ -328,7 +328,7 @@ const HeadStatus = observer(function HeadStatus({ id }: { id: string }) {
   if (!row) return null;
   const done = isClosed(row.status), can = done || canFinish(row);
   const says = row.waitingOn ? `Waiting on ${row.waitingOn}` : STATUS_NAMES[row.status];
-  const title = `${says}${done ? ": open it again" : can ? ": mark as done  Ctrl ↵" : ""}`;
+  const title = `${says}${done ? ": open it again  S" : can ? ": mark as done  S" : ""}`;
   return (
     <FieldChip look="quiet" title={title} onClick={() => { if (done) reopen(row); else if (can) finish(row); }}>
       <span {...stylex.props(fr.headStatus)}><StateIcon state={row.status} /></span>
@@ -1682,9 +1682,6 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
             } else if (e.key === "Enter" && e.ctrlKey && s.working) {
               e.preventDefault();
               void sendNow();
-            } else if (e.key === "Enter" && e.ctrlKey && empty && canFinish(rowOfSession(s.id))) {
-              e.preventDefault();
-              finish(rowOfSession(s.id)!); // as Ctrl Enter does on a row of the list
             } else if (e.key === "Enter" && enterSends(e)) {
               e.preventDefault();
               void send();

@@ -72,8 +72,8 @@ function chatSubjectActions(session: string): Action[] {
   if (!c) return [];
   const pinned = !!frame.data?.pinned.some((p) => p.session === session), { pin, rename, remove: drop } = chatActions(session, row, pinned);
   return [
-    ...(row && canFinish(row) ? [{ id: "done", icon: fieldIcon("state", "done"), label: "Mark as done", also: "finish close complete", hint: "Ctrl ↵", run: () => finish(row) }] : []),
-    ...(row && (c.state === "done" || c.state === "dropped") ? [{ id: "open-again", icon: fieldIcon("state", "running"), label: "Open again", also: "reopen undo done", run: () => reopen(row) }] : []),
+    ...(row && canFinish(row) ? [{ id: "done", icon: fieldIcon("state", "done"), label: "Mark as done", also: "finish close complete", hint: "S", run: () => finish(row) }] : []),
+    ...(row && (c.state === "done" || c.state === "dropped") ? [{ id: "open-again", icon: fieldIcon("state", "running"), label: "Open again", also: "reopen undo done", hint: "S", run: () => reopen(row) }] : []),
     { id: "labels", icon: GLYPH.label, label: "Change labels…", also: "tags", run: () => chatLabelMenu(session, inBox(GLYPH.label)) },
     { id: "pin", icon: GLYPH.pin, label: pinned ? "Unpin chat" : "Pin chat", hint: "⇧ P", run: pin },
     { id: "rename", icon: GLYPH.pencil, label: "Rename chat…", hint: "R", run: () => rename(inBox(GLYPH.pencil)) },

@@ -1,3 +1,5 @@
+import { toggleDone } from "../agents/acts";
+import { rowOfSession } from "../agents/listing";
 import { go } from "../app/nav";
 import { chatHere, chatView, halfPage } from "../frame/chatKeys";
 import { undo, undoList } from "../issues/actions";
@@ -75,6 +77,7 @@ export function onKey(e: KeyboardEvent) {
     e.preventDefault();
   }
   else if ((key === "u" || key === "d") && !e.shiftKey && halfPage(key === "d" ? 1 : -1)) e.preventDefault();
+  else if (key === "s" && !e.shiftKey && toggleDone(rowOfSession(/^\/sessions\/([^/]+)$/.exec(location.pathname)?.[1]))) e.preventDefault();
   else if (key === "f" && !e.shiftKey && openLinks(chatHere())) e.preventDefault();
   else if (key === "v" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && openNearest()) e.preventDefault();
   else if (key === "i") {
