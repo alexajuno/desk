@@ -52,10 +52,6 @@ export async function ofSession(session: string): Promise<Owner> {
   return chat.issue ? ofIssue(chat.issue) : ownerIs(chat.id, [chat], chat.session);
 }
 
-export async function ofOwner(id: string): Promise<Owner> {
-  return chats.everyOfIssue(id).length ? ofIssue(id) : ofSession(id);
-}
-
 export const rowsOf = async (owner: string, q: Db = sql()): Promise<Row[]> =>
   (await q.query<Record<string, unknown>>("select * from changes where owner = $1 order by rowid", [owner])).rows.map(asRow);
 
@@ -69,7 +65,6 @@ export async function adopt(o: Owner) {
         await tx.query("update changes set owner = $2 where id = $1", [r.id, o.id]);
         continue;
       }
-      await tx.query("update diff_threads set change = $2 where change = $1", [r.id, had.id]);
       await tx.query("update or replace reviewed set change = $2 where change = $1", [r.id, had.id]);
       await tx.query("delete from changes where id = $1", [r.id]);
     }

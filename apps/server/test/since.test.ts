@@ -14,21 +14,20 @@ after(async () => {
   rmSync(home, { recursive: true, force: true });
 });
 
-const thread = (id: string, line: number) => db.write((tx) => tx.query(
-  `insert into diff_threads (id, change, path, start_side, start_line, side, line, quote, created) values ($1, 'c', 'p', 'new', $2, 'new', $2, '', 1)
-   on conflict (id) do update set line = excluded.line`, [id, line]));
+const chat = (id: string, title: string) => db.write((tx) => tx.query(
+  `insert into chats (id, title, created) values ($1, $2, '2026-12-01T09:00:00') on conflict (id) do update set title = excluded.title`, [id, title]));
 
 test("an app back with an older change gets each row it missed once, as it stands now", async () => {
-  await thread("a", 1);
+  await chat("a", "1");
   const { log, seq } = await db.snapshot();
   assert.deepEqual(await db.since(log, seq), []);
-  await thread("b", 1);
-  await thread("a", 2);
-  await thread("a", 3);
-  await thread("b", 4);
-  await db.write((tx) => tx.query("delete from diff_threads where id = 'b'"));
+  await chat("b", "1");
+  await chat("a", "2");
+  await chat("a", "3");
+  await chat("b", "4");
+  await db.write((tx) => tx.query("delete from chats where id = 'b'"));
   const missed = (await db.since(log, seq))!;
-  assert.deepEqual(missed.map((c) => [c.kind, c.key, c.row && (c.row as { line: number }).line]), [["diff_threads", "a", 3], ["diff_threads", "b", null]]);
+  assert.deepEqual(missed.map((c) => [c.kind, c.key, c.row && (c.row as { title: string }).title]), [["chats", "a", "3"], ["chats", "b", null]]);
   assert.equal(missed.at(-1)!.seq, (await db.snapshot()).seq);
 });
 

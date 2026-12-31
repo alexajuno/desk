@@ -12,9 +12,6 @@
 //     POST   /api/chats                         a script's new chat on {message, agent?, title?, folder?, model?, from?}; check
 //                                               only says whether it could start (rein chat)
 //     POST   /api/news                          one event of broker's, as JSON (rein news)
-//     GET    /api/sessions/<id>/comments        the threads on its diff lines, each with its comments (comments.ts)
-//     POST   /api/sessions/<id>/comments/<thread>   the session's answer on a thread: body, and resolve with fixed_in once
-//                                                  a commit fixed it
 //     POST   /api/sessions/<id>/test    a test copy for its folder, {"folder": ...}: its address (testcopies.ts); 8790
 //                                       keeps running main
 //     DELETE /api/sessions/<id>/test    give it back
@@ -26,7 +23,6 @@ import { join, resolve } from "node:path";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import * as agents from "./agents.ts";
 import * as chats from "./chats.ts";
-import * as comments from "./comments.ts";
 import * as follows from "./follows.ts";
 import * as harness from "./harness.ts";
 import * as held from "./held.ts";
@@ -48,12 +44,6 @@ const str = (v: unknown) => (typeof v === "string" ? v : "");
 const MODEL = /^[\w.\[\]-]{1,80}$/;
 
 export function routes(app: FastifyInstance) {
-
-  // The threads on a session's diff lines, and its answer on one, which shows under the user's comment in Changes and in
-  // the chat where the call was made (comments.ts).
-  app.get("/api/sessions/:slug/comments", async (req: FastifyRequest<{ Params: { slug: string } }>) => comments.list(req.params.slug));
-  app.post("/api/sessions/:slug/comments/:thread", async (req: FastifyRequest<{ Params: { slug: string; thread: string } }>) =>
-    comments.answer(req.params.slug, req.params.thread, (req.body ?? {}) as Record<string, unknown>));
 
   // A session asks to move into another folder, so that Claude Code loads what it loads from there (bin/move, which prints
   // says). The note waits in the host while the turn ends, then starts the session in the folder, with no message of the

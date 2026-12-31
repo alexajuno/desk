@@ -193,13 +193,6 @@ async function placeholders(): Promise<Record<string, string>> {
       if (items.some((i) => i.t === "came" && (i.came?.said?.length ?? 0) > 1)) { ids.came = c.session!; break; }
     }
   }
-  if (need.has("threads") || need.has("review")) {
-    const threads = ((await syncRows()).diff_threads ?? []) as { session: string }[];
-    for (const session of new Set(threads.map((t) => t.session))) {
-      if (!ids.review && (await liveItems(session)).some((i) => i.t === "you" && i.text?.includes("\n\nAnswer each thread on its lines:"))) ids.review = session;
-      if (!ids.threads && (await get(`/api/page/session/${session}/changes`)).steps?.length) ids.threads = session;
-    }
-  }
   const synced = await syncRows();
   const rows = synced.inbox ?? [];
   const still = new Date(Date.now() - 3 * 3600e3 - new Date().getTimezoneOffset() * 60e3).toISOString().slice(0, 19);

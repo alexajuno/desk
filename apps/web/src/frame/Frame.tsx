@@ -16,7 +16,6 @@ import { GLYPH } from "../ui/icons";
 import { ToastHost } from "luic";
 import { VoiceHost } from "../sessions/VoiceHost";
 import { closeViewer, openPicture, stepViewer, viewerOpen } from "../ui/viewer";
-import { dropPick } from "../sessions/Changes";
 import { newSession, pressMic } from "../sessions/Dock";
 import { ease, jump, letGo } from "../sessions/glide";
 import { showChat, toggleTab } from "../sessions/Half";
@@ -58,7 +57,6 @@ function onKeyDown(e: KeyboardEvent) {
   const view = e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && (e.key === "End" || e.key === "Home") && chatView();
   if (view) { jump(view, e.key === "End" ? view.scrollHeight : 0); e.preventDefault(); return; }
   if (e.key === "Escape" && ui.keysOpen) { ui.setKeys(false); return; }
-  if (e.key === "Escape" && !typing(e.target) && dropPick()) return; // lines picked in a diff, before Esc goes back
   if (typing(e.target)) { if (e.key === "Escape") (e.target as HTMLElement).blur(); return; }
   const key = e.key.toLowerCase();
 

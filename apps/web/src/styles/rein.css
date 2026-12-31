@@ -23,7 +23,6 @@
 :root[data-theme=light] {
   --text-error: lch(50% 80 48);
   --skill-text: #184f95;
-  --diff-pick-bg: lch(53% 52.26 286.91 / 0.14);
 }
 
 html { scroll-behavior: smooth; }

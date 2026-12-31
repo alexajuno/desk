@@ -30,7 +30,6 @@ import { CHEVRON, reinMark, GLYPH, RailIcon, small, StateIcon } from "../ui/icon
 import { Folded, FromCard } from "../ui/FromCard";
 import { toggled } from "../ui/menu";
 import { toast } from "luic";
-import { Answerer } from "./answering";
 import { CameCard } from "./Came";
 import { ChatRail, FROM, listed, marksOf, NavPill, reveal, yoursIn } from "./ChatNav";
 import { ComposerInput, type ComposerBox } from "./ComposerInput";
@@ -43,7 +42,6 @@ import { clock, sent, whole, weekday } from "./time";
 import { Half, hasCode, tabsOf, useCoded } from "./Half";
 import { EditDiff } from "./EditDiff";
 import { stepsOf, type PlanStep } from "./Progress";
-import { answeredBy, ClaudeAnswers, saidOf, YourComments } from "./ReviewCards";
 import * as opens from "./opening";
 import { cutOf, held as heldChats, renameChat, useLive, type Attachment, type Block, type Item, type LiveSession, type Status, type Task } from "./live";
 import { openModels, slidingTo } from "./ModelPanel";
@@ -182,7 +180,6 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   useCoded(id, tabbed && s.greeted > 0, s.results.size, s.working);
   const tab = kept && tabsOf(hasCode(id)).includes(kept) ? kept : undefined;
   const mates = useTeammates(s);
-  const lead = useLive(tab === "changes" && m?.lead ? m.lead : null, false);
   const teams = Boolean(mates?.list.length);
   const steps = teams ? mates!.steps : s.complete ? stepsOf(s.items, s.results) : planOf(s.plan);
   const planOn = steps.length > 0 && (teams || steps.some((step) => step.state !== "done"));
@@ -315,7 +312,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
         </div>
         {nav === "rail" && <ChatRail view={scroller} marks={marks} covered={Boolean(tab)} />}
       </div>
-      {tab && <Answerer value={lead ?? s}><Half tab={tab} session={id} taken={s.results.size} /></Answerer>}
+      {tab && <Half tab={tab} session={id} taken={s.results.size} />}
     </div>
   );
 });
@@ -418,8 +415,7 @@ type Row =
   | { kind: "thought"; item: Item }
   | { kind: "came"; item: Item }
   | { kind: "mate"; item: Item }
-  | { kind: "steps"; key: string; items: Item[] }
-  | { kind: "answers"; key: string; threads: string[]; at?: number };
+  | { kind: "steps"; key: string; items: Item[] };
 
 // Claude Code's task tools, whose list the chat draws (Progress.tsx), so the chat's own flow leaves them out, as
 // claude.ai does.
@@ -476,15 +472,6 @@ function rowsOf(items: Item[], results: Map<string, Item>, session: string, runn
   };
   for (const [n, item] of items.entries()) {
     flush(n);
-    const bash = item.t === "tool" && item.name === "Bash";
-    // The session's answers on diff threads, one card for those in a row, as Changes shows them (ReviewCards.tsx).
-    const answered = bash ? answeredBy(item, results.get(item.id!), session) : [];
-    if (answered.length) {
-      const last = rows[rows.length - 1];
-      if (last?.kind === "answers") last.threads = [...new Set([...last.threads, ...answered])];
-      else rows.push({ kind: "answers", key: `${item.key}:answers`, threads: answered, at: item.at });
-      continue;
-    }
     if (item.t === "tool" && TASK_TOOLS.has(item.name ?? "")) continue;
     if (item.t === "note" && item.kind === "done") continue;
     if (item.t === "thinking") {
@@ -543,8 +530,6 @@ const Conversation = observer(function Conversation({ s }: { s: LiveSession }) {
     if ((r.kind === "you" || r.kind === "mate") && r.item.key === brief) return <AgentCard key={r.item.key} name="Lead" kind="brief" text={r.item.text ?? ""} session={s.id} />;
     if (r.kind === "mate") return <AgentCard key={r.item.key} name={r.item.from === "lead" ? "Lead" : r.item.from ?? ""} kind={r.item.kind ?? ""} text={r.item.text ?? ""} session={s.id} />;
     // One typed mid-turn is in the transcript once Claude takes it in, at its next step: by then it's sent, not queued.
-    if (r.kind === "you" && saidOf(r.item.text ?? "")) return <div key={r.item.key} {...sx("you", ms.you, stylex.defaultMarker())} data-at={r.item.key}><YourComments said={saidOf(r.item.text ?? "")!} session={s.id} /></div>;
-    if (r.kind === "answers") return <ClaudeAnswers key={r.key} threads={r.threads} at={r.at} session={s.id} />;
     if (r.kind === "you") return <You key={r.item.key} at={r.item.key} text={r.item.text ?? ""} agent={s.meta?.agent} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at}
       onEdit={editable.has(r.item.key) ? (text) => s.edit(r.item.key, text) : undefined} />;
     if (r.kind === "text") return <Reply key={r.item.key} at={r.item.key} msg={r.item.msg} text={r.item.text ?? ""} when={r.item.at} session={s.id} shots={r.shots} />;

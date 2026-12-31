@@ -4,7 +4,6 @@ import { chatHere, chatView, halfPage } from "../frame/chatKeys";
 import { keyOf } from "../lib/keys";
 import { openSearch } from "../search/SearchBox";
 import { stepMessage } from "../sessions/ChatNav";
-import { commentKey } from "../sessions/Changes";
 import { focusComposer, newSession, sendNowHere } from "../sessions/Dock";
 import { ease, glide, LINE } from "../sessions/glide";
 import { tabKey } from "../sessions/Half";
@@ -31,7 +30,6 @@ export function onKey(e: KeyboardEvent) {
     e.preventDefault();
   }
   else if (e.key === "Enter" && !e.shiftKey && focusComposer()) e.preventDefault();
-  else if (key === "c" && !e.shiftKey && commentKey()) e.preventDefault();
   else if (key === "c") {
     void newSession();
     e.preventDefault();

@@ -44,39 +44,11 @@ export interface InboxRow {
   marked?: number | null; // when you marked it unread
 }
 
-// A thread on diff lines and its comments (the server's comments.ts): the lines, by side
-// and number, and the user's and the session's words on them, a comment of the user's pending until its review goes.
-export interface DiffThread {
-  id: string;
-  change: string;
-  path: string;
-  blob: string | null;
-  old: string | null;
-  start_side: "old" | "new";
-  start_line: number;
-  side: "old" | "new";
-  line: number;
-  quote: string;
-  created: number;
-  resolved: number | null;
-  resolved_by: "you" | "claude" | null;
-  fixed_in: string | null;
-}
-export interface DiffComment {
-  id: string;
-  thread: string;
-  author: "you" | "claude";
-  body: string;
-  at: number;
-  sent: number | null;
-  review: string | null;
-}
-
 // One change from rein's log: the row as it is now, or null once deleted. kind is its table.
 interface Change { seq: number; kind: string; key: string; row: Record<string, unknown> | null }
 
 export type SyncMessage =
-  | { type: "snapshot"; app?: string; version?: string; log: string; seq: number; rows: { chats: Chat[]; inbox: InboxRow[]; diff_threads?: DiffThread[]; diff_comments?: DiffComment[] } }
+  | { type: "snapshot"; app?: string; version?: string; log: string; seq: number; rows: { chats: Chat[]; inbox: InboxRow[] } }
   | { type: "changes"; app?: string; version?: string; after: number; changes: Change[] };
 
 const ROWS = { deep: false };
@@ -87,8 +59,6 @@ export type Rows = Extract<SyncMessage, { type: "snapshot" }>["rows"];
 export class Synced {
   chats = observable.map<string, Chat>([], ROWS); // by id
   inbox = observable.map<string, InboxRow>([], ROWS); // by id
-  diffThreads = observable.map<string, DiffThread>([], ROWS); // by id
-  diffComments = observable.map<string, DiffComment>([], ROWS); // by id
   connected = false;
   log = ""; // the name of rein's log these rows follow
   seq = -1; // the last change of it applied
@@ -100,8 +70,6 @@ export class Synced {
   private hold(rows: Rows) {
     this.chats.replace((rows.chats ?? []).map((c) => [c.id, c])); // none from a rein before the table
     this.inbox.replace((rows.inbox ?? []).map((r) => [r.id, r]));
-    this.diffThreads.replace((rows.diff_threads ?? []).map((t) => [t.id, t]));
-    this.diffComments.replace((rows.diff_comments ?? []).map((c) => [c.id, c]));
   }
 
   draw(rows: Rows, log: string, seq: number) {
@@ -112,8 +80,7 @@ export class Synced {
   }
 
   get rows(): Rows {
-    return { chats: [...this.chats.values()], inbox: [...this.inbox.values()], diff_threads: [...this.diffThreads.values()],
-      diff_comments: [...this.diffComments.values()] };
+    return { chats: [...this.chats.values()], inbox: [...this.inbox.values()] };
   }
 
   // Apply what rein sent; false when it does not follow on from the last change applied, so one was missed and the
@@ -126,8 +93,7 @@ export class Synced {
       return true;
     }
     if (message.after !== this.seq) return false;
-    const tables: Record<string, Map<string, unknown>> = { chats: this.chats, inbox: this.inbox, diff_threads: this.diffThreads,
-      diff_comments: this.diffComments };
+    const tables: Record<string, Map<string, unknown>> = { chats: this.chats, inbox: this.inbox };
     for (const c of message.changes) {
       const table = tables[c.kind]; // a table this app does not hold yet is a newer rein's
       if (table && c.row) table.set(c.key, c.row);

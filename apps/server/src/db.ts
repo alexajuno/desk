@@ -37,8 +37,6 @@ export interface Db {
 const HELD: Record<string, { key: string; hidden: string[] }> = {
   chats: { key: "id", hidden: ["folder", "cwd", "seen"] },
   inbox: { key: "id", hidden: [] },
-  diff_threads: { key: "id", hidden: [] },
-  diff_comments: { key: "id", hidden: [] },
 };
 
 // A column declared json holds JSON text, given back parsed; one declared boolean holds 1 or 0, given back as true or
@@ -236,7 +234,7 @@ create table if not exists chat_picks ( -- what Haiku picked as each chat starte
   ms integer not null, -- how long the first message waited on it
   cost double precision -- its dollars, at list price
 );
-create table if not exists diff_threads (
+create table if not exists diff_threads ( -- the threads on diff lines until 31 Dec; read by nothing since
   id text primary key, -- t-<random>, which the review's message names, for the session to answer on
   change text not null,
   path text not null,
@@ -373,7 +371,7 @@ const FILLED: Record<string, string> = {
 // Columns renamed, each once: an issue's tags became its labels on 17 Nov (labels.ts), the values kept.
 const RENAMED: [table: string, from: string, to: string][] = [["issues", "tags", "labels"]];
 const DROPPED: [table: string, column: string][] = [["issues", "due"], ["chats", "unsubscribed"], ["inbox", "source"], ["inbox", "who"]];
-const REMADE: [table: string, has: string][] = [["reviewed", "change"], ["diff_threads", "change"]];
+const REMADE: [table: string, has: string][] = [["reviewed", "change"]];
 const has = (d: DatabaseSync, table: string, column?: string) =>
   d.prepare(`select 1 from pragma_table_info('${table}')${column ? " where name = ?" : ""}`).get(...(column ? [column] : []));
 function remade(d: DatabaseSync) {
@@ -444,7 +442,6 @@ export async function open(): Promise<Db> {
   dropWakes(opened);
   opened.exec("drop table if exists notices; delete from meta where name like 'jira since %' or name in ('github events', 'closed issues unsubscribed')");
   opened.exec("create unique index if not exists issues_num on issues (num)");
-  opened.exec("create index if not exists diff_threads_change on diff_threads (change)");
   opened.exec("update issues set state = 'running' where state = 'review'"); // In review left on 15 Nov
   opened.exec("update issues set state = 'backlog' where state = 'triage'"); // and Triage on 16 Nov
   foldIssues(opened);

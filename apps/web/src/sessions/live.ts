@@ -543,7 +543,7 @@ export function held() {
 export const opened = (id: string) => [true, false].map((harness) => open.get(keyOf(id, harness))).find((s) => s?.open);
 export const isOpen = (id: string) => Boolean(opened(id));
 
-export function live(id: string, harness = false): LiveSession {
+function live(id: string, harness = false): LiveSession {
   const key = keyOf(id, harness);
   let s = open.get(key);
   if (!s) open.set(key, (s = new LiveSession(id)));

@@ -4,7 +4,6 @@ export const reinColor = stylex.defineVars({
   "--text-error": "#f2994a",
   "--state-triage": "#fc7840", /* Linear's Triage, from its own code (defaultTriageState), 31 Dec */
   "--skill-text": "#6da7ec", /* a skill named in the composer: claude.ai's --cds-text-accent, measured on its composer's skill chip, 19 Oct, at 2x */
-  "--diff-pick-bg": "rgb(94 105 209 / 0.22)", /* lines picked to comment on: the accent over the line's own tint, rein's own */
   "--border-shot": "rgba(127,127,127,0.25)",
   /* Slack's mark (ui/icons.tsx, slackMark), in Slack's own brand colours, the same in light and dark as Slack's is */
   "--slack-red": "#e01e5a",

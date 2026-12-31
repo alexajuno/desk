@@ -18,7 +18,6 @@ import * as push from "./push.ts";
 import { isDir, refs, repos } from "./refs.ts";
 import * as runner from "./runner.ts";
 import * as changes from "./changes.ts";
-import * as comments from "./comments.ts";
 import * as follows from "./follows.ts";
 import * as hosted from "./hosted.ts";
 import { HttpError } from "./pages.ts";
@@ -205,16 +204,8 @@ export async function create(): Promise<FastifyInstance> {
     await changes.tick(req.params.id, b.change, { path: b.path, old: typeof b.old === "string" ? b.old : null, blob: typeof b.blob === "string" ? b.blob : null }, b.on !== false);
     return { ok: true };
   });
-  // The user's comments on a session's diff lines (comments.ts): a new thread, its words while pending, Submit review, a
-  // reply, resolve. What goes to the session comes back as message, which the page sends into the chat as the user's.
   const page = (req: FastifyRequest, what: string) => { if (!fromPage(req)) throw new HttpError(403, `Only rein’s page ${what}.`); };
   const body = (req: FastifyRequest) => (req.body ?? {}) as Record<string, unknown>;
-  app.post("/api/page/session/:id/comments", async (req: Req) => { page(req, "comments on a diff"); return comments.start(req.params.id, body(req)); });
-  app.post("/api/page/session/:id/review", async (req: Req) => { page(req, "sends a review"); return comments.submit(req.params.id, body(req).body); });
-  app.patch("/api/page/comments/:id", async (req: Req) => { page(req, "edits a comment"); return comments.edit(req.params.id, body(req).body); });
-  app.delete("/api/page/comments/:id", async (req: Req) => { page(req, "drops a comment"); await comments.drop(req.params.id); return { ok: true }; });
-  app.post("/api/page/threads/:id/reply", async (req: Req) => { page(req, "replies on a thread"); return comments.yours(req.params.id, body(req).body); });
-  app.post("/api/page/threads/:id/resolve", async (req: Req) => { page(req, "resolves a thread"); return comments.resolve(req.params.id, body(req).on !== false); });
   app.get("/api/page/session/:id/changes/any", async (req: Req) => pages.anyChangePage(req.params.id));
   app.get("/api/page/session/:id/changes/file", async (req: Req) => pages.changedFilePage(req.params.id, req.query.change ?? "", req.query.blob ?? ""));
   app.get("/api/page/session/:id/waits", async (req: Req) => pages.waitsOf(req.params.id));
@@ -548,4 +539,3 @@ export async function create(): Promise<FastifyInstance> {
 
   return app;
 }
-

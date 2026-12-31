@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { observer } from "mobx-react-lite";
 import { type ReactNode, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
-  AgentMark, BarButton, BareButton, BarPill, Button, CardRow, ChatPill, Checkbox, CheckChip, composerArea, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, CountPill, FileButton, FilterChip, FilterField, FloatPill, FoldButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, LineButton, linkBar, LinkBarButton, LinkField, Mention, PanelSearch, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, PropButton, PropText, QuietButton, RailMark, ReplyField, RingButton, RoundButton, RunRow, Segment, SelectButton, Shimmer, ShowLinesButton, StatusItem, StatusName, StatusText, StatusWord, StepBusy, StepLine, StepName, StepState, StepWhat, StripPart, Switch, SwitchLabel, Thumb, ToggleButton, toolbar, ToolbarButton, TreeRow, ViewButton, ViewDot, WorkRing,
+  AgentMark, BarButton, BareButton, BarPill, Button, CardRow, ChatPill, Checkbox, CheckChip, composerArea, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, CountPill, FileButton, FilterChip, FilterField, FloatPill, FoldButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, LineButton, linkBar, LinkBarButton, LinkField, PanelSearch, PickHead, PickHint, PickId, PickLabel, PickList, PickRow, PickTitle, PropButton, PropText, QuietButton, RailMark, ReplyField, RingButton, RoundButton, RunRow, Segment, SelectButton, Shimmer, ShowLinesButton, StatusItem, StatusName, StatusText, StatusWord, StepBusy, StepLine, StepName, StepState, StepWhat, StripPart, Switch, SwitchLabel, Thumb, ToggleButton, toolbar, ToolbarButton, TreeRow, ViewButton, ViewDot, WorkRing,
 } from "luic";
 import { STATES } from "../lib/rein";
 import { CodeBlock } from "../ui/CodeBlock";
@@ -22,7 +22,6 @@ import { RefChip, RefIcon } from "../sessions/refs";
 import { CHATS_ICON, RailIcon, small, CHEVRON, GLYPH, INBOX_ICON, ISSUES_ICON, MORE_ICON, PLUS,  Ring, StateIcon, TICK, TRIANGLE, reinMark, githubMark, jiraMark, prGlyph, slackMark } from "../ui/icons";
 import { color, motion, part, radius, shadow, size, space, type } from "luic/tokens.stylex";
 import { reinColor, reinPart } from "../ui/tokens.stylex";
-import { Comment, CommentEdit, CommentSettled, CommentTools, CommentWhen, CommentWho, commentText, MoreButton, ResolveButton, ThreadCard, ThreadFoot } from "../ui/Thread";
 
 const MENU: MenuItem[] = [
   { group: 0, heading: "Status", icon: <StateIcon state="backlog" />, label: "Backlog", hint: 1, current: true },
@@ -215,10 +214,10 @@ export const DesignPage = observer(function DesignPage() {
           <Section title="FromCard">
             <div {...stylex.props(s.cards)}>
               <FromCard icon={githubMark(12)} name="acme/api#12" kind="Pull request" action={<Button variant="ghost" size="sm" type="button">Open in GitHub</Button>}>
-                <Folded xstyle={commentText.text}>A review came in</Folded>
+                <Folded xstyle={s.folded}>A review came in</Folded>
               </FromCard>
               <FromCard icon={githubMark(12)} name="acme/api#13" kind="Pull request">
-                <Folded xstyle={commentText.text}>{"A message past four lines folds, with Show more under it. ".repeat(12)}</Folded>
+                <Folded xstyle={s.folded}>{"A message past four lines folds, with Show more under it. ".repeat(12)}</Folded>
               </FromCard>
             </div>
           </Section>
@@ -273,11 +272,6 @@ export const DesignPage = observer(function DesignPage() {
             <div {...stylex.props(s.row, s.cardBox)}>
               <CardRow>Overall words of a review</CardRow>
               <CardRow divided onClick={() => {}}>A comment on its lines, a row that opens its thread</CardRow>
-            </div>
-          </Section>
-          <Section title="Thread">
-            <div {...stylex.props(chat.column)}>
-              <ThreadShown />
             </div>
           </Section>
           <Section title="Bar">
@@ -505,28 +499,6 @@ export const DesignPage = observer(function DesignPage() {
   );
 });
 
-function ThreadShown() {
-  const [text, setText] = useState("");
-  const [edit, setEdit] = useState("Keep the column's name, please");
-  return (
-    <ThreadCard white>
-      <Comment by="you">
-        <CommentWho>You<CommentWhen>12:34 Edited</CommentWhen><CommentTools><MoreButton onClick={() => {}} /><ResolveButton resolved={false} onClick={() => {}} /></CommentTools></CommentWho>
-        <div {...stylex.props(commentText.text)}><Mention>@claude</Mention> keep the column's name</div>
-      </Comment>
-      <Comment by="claude" divided>
-        <CommentWho>Claude<CommentWhen>12:35</CommentWhen><CommentSettled>Resolved</CommentSettled></CommentWho>
-        <div {...stylex.props(commentText.text)}>The Jira column keeps its name.</div>
-      </Comment>
-      <Comment by="you" divided>
-        <CommentWho>You<CommentWhen>12:36</CommentWhen></CommentWho>
-        <CommentEdit value={edit} onChange={setEdit} onSave={() => {}} onCancel={() => {}} />
-      </Comment>
-      <ThreadFoot value={text} onChange={setText} onSend={() => setText("")} />
-    </ThreadCard>
-  );
-}
-
 function ReplyShown() {
   const [text, setText] = useState("");
   return <ReplyField value={text} onChange={setText} onSend={() => setText("")} />;
@@ -591,6 +563,7 @@ function Asset({ name, children }: { name: string; children: ReactNode }) {
 }
 
 const s = stylex.create({
+  folded: { fontSize: type["--font-size-sm"], lineHeight: "20px" },
   ringed: { position: "relative", display: "block", width: 20, height: 20, borderRadius: "50%", backgroundColor: color["--bg-active"] },
   page: { boxSizing: "border-box", maxWidth: size["--column"], marginInline: "auto", paddingBlock: `${space["--space-24"]} 120px`, paddingInline: space["--space-24"] },
   meta: { color: color["--text-3"], fontSize: type["--font-size-xs"] },
