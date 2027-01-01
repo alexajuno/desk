@@ -353,6 +353,7 @@ const ChatHead = observer(function ChatHead({ s, tabbed, inInbox }: { s: LiveSes
         </span>
       )}
       <FindButton />
+      <IconButton label="New chat" title="New chat  C" icon={GLYPH.plus} onMouseDown={(e) => e.preventDefault()} onClick={() => void newSession()} />
     </header>
   );
 });
