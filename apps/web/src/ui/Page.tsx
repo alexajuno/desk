@@ -22,8 +22,9 @@ export function Bar({ crumb, tools, children, split }: { crumb?: ReactNode; tool
 }
 
 // The way to the agents, at the right end of every head: how many wait for you and how many work, which a phone's head
-// has no room for, then search, Linear's round button. With `wider`, a phone shows neither.
-export const FindButton = observer(function FindButton({ wider }: { wider?: boolean }) {
+// has no room for, then the head's own button, if it has one, and search, Linear's round button. With `wider`, a phone
+// shows neither the numbers nor search.
+export const FindButton = observer(function FindButton({ wider, children }: { wider?: boolean; children?: ReactNode }) {
   const counts = (["review", "running"] as const).map((status) => ({ status, n: countOf(status) })).filter((c) => c.n);
   return (
     <>
@@ -32,6 +33,7 @@ export const FindButton = observer(function FindButton({ wider }: { wider?: bool
           {counts.map(({ status, n }) => <span key={status} aria-label={`${n} ${STATUS_NAMES[status]}`} {...stylex.props(s.count)}><StateIcon state={status} size={14} />{n}</span>)}
         </QuietButton>
       )}
+      {children}
       <RingButton type="button" label="Agents and search" title="Agents and search  Ctrl K" icon={GLYPH.search} onMouseDown={(e) => e.preventDefault()} onClick={() => openSearch()} xstyle={wider && s.wider} />
     </>
   );
