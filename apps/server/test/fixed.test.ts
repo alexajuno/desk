@@ -25,7 +25,7 @@ old.exec(`create table settings (name text primary key, value json not null);
 old.close();
 
 const db = await import("../src/db.ts"), chats = await import("../src/chats.ts");
-const settings = await import("../src/settings.ts"), harness = await import("../src/harness.ts"), idle = await import("../src/idle.ts");
+const settings = await import("../src/settings.ts"), idle = await import("../src/idle.ts");
 const models = await import("../src/models.ts"), { OVER } = await import("../src/agents.ts");
 let host: Awaited<ReturnType<typeof fakeHost>>;
 let app: Awaited<ReturnType<typeof import("../src/app.ts").create>>;
@@ -67,25 +67,6 @@ test("a chat moves folder with no settings file", async () => {
   const moved = await app.inject({ method: "POST", url: `/api/sessions/${session}/move`, payload: { folder: to } });
   assert.equal(moved.statusCode, 200);
   assert.equal(chats.runsIn(chats.agentChatOf(session)!), to);
-});
-
-test("a step's end asks for a compaction only with steps left and a long context", async () => {
-  const { session } = await chat(), dir = join(home, ".claude", "tasks", session);
-  assert.deepEqual(harness.openTasks(session), []);
-  mkdirSync(dir, { recursive: true });
-  const task = (n: number, status: string) => writeFileSync(join(dir, `${n}.json`), JSON.stringify({ id: String(n), subject: `step ${n}`, status }));
-  task(1, "completed");
-  task(2, "in_progress");
-  task(10, "pending");
-  writeFileSync(join(dir, "11.json"), "{");
-  assert.deepEqual(harness.openTasks(session), ["step 2", "step 10"]);
-  assert.equal(harness.noteFor(["step 2"], OVER), null);
-  assert.equal(harness.noteFor([], OVER + 1), null);
-  host.say(session, true);
-  host.tokens = 153_400;
-  await sleep(100);
-  const said = await app.inject({ url: `/api/sessions/${session}/step` });
-  assert.match(said.json().note, /about 153k tokens, with 2 task\(s\) left \(next: step 2\)\. Compact now/);
 });
 
 test("a long chat quiet for 55 minutes is compacted", async () => {

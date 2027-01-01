@@ -19,7 +19,6 @@ import { join, resolve } from "node:path";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import * as agents from "./agents.ts";
 import * as chats from "./chats.ts";
-import * as harness from "./harness.ts";
 import * as held from "./held.ts";
 import * as hosted from "./hosted.ts";
 import { EFFORTS, type Effort, HOME } from "./config.ts";
@@ -77,8 +76,6 @@ export function routes(app: FastifyInstance) {
     if (!on) throw new HttpError(422, "Say what the chat waits on: on.");
     return { waiting: await chats.wait(chat.id, on) };
   });
-
-  app.get("/api/sessions/:slug/step", async (req: Req) => ({ note: await harness.afterStep(req.params.slug) }));
 
   app.get("/api/sessions/:slug", async (req: Req) => {
     const chat = chats.agentChatOf(req.params.slug);

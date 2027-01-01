@@ -36,7 +36,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createSdkMcpServer, query, tool, type HookInput, type HookJSONOutput, type Query, type SDKMessage, type SDKResultMessage, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import { createSdkMcpServer, query, tool, type Query, type SDKMessage, type SDKResultMessage, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import Fastify from "fastify";
 import websocket from "@fastify/websocket";
 import { WebSocket } from "ws";
@@ -168,17 +168,6 @@ function queue(s: Session, message: SDKUserMessage | null, compact = false) {
   tell(s);
 }
 
-async function stepDone(id: string, input: HookInput): Promise<HookJSONOutput> {
-  if (!DESK || input.hook_event_name !== "PostToolUse" || input.agent_id || (input.tool_input as { status?: string }).status !== "completed") return {};
-  try {
-    const res = await fetch(`${DESK}/api/sessions/${id}/step`, { signal: AbortSignal.timeout(5_000) });
-    const { note } = (res.ok ? await res.json() : {}) as { note?: string | null };
-    return note ? { hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: note } } : {};
-  } catch {
-    return {};
-  }
-}
-
 const WAIT_FOR = "Call this last in a turn after which the work still waits on something other than the user, such as a review, QA, a release, "
   + "a background command or a set time, even when what you were asked for in this turn is done, and name that thing in a few words. "
   + "Do not call it when the user has to answer or decide something, nor for a dev server left running.";
@@ -223,7 +212,6 @@ function start(o: StartOptions, waiting: Waiting = { inbox: [], held: [], failed
       ...(o.settings ? { settings: o.settings } : {}),
       ...(startingMode() ? { permissionMode: startingMode() } : {}),
       ...(o.env ? { env: { ...process.env, ...o.env } } : {}),
-      hooks: { PostToolUse: [{ matcher: "TaskUpdate", hooks: [(input) => stepDone(id, input)] }] },
       mcpServers: { desk: deskTools(id) },
       allowedTools: ["mcp__desk__wait_for"],
       includePartialMessages: true,
