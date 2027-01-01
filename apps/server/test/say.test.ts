@@ -83,3 +83,20 @@ test("the chat shows a script's message as who sent it, never as the user's word
   const queued = { type: "attachment", uuid: "u1", attachment: { type: "queued_command", prompt: NEWS } };
   assert.deepEqual(drawn(queued), [note]);
 });
+
+test("the follow and later skills' tags are handed on as they came, and drawn as who sent them", async () => {
+  const { session } = await chat(true);
+  const drawn = (e: Parameters<typeof itemsOf>[0]) => itemsOf(e).map((i) => [i.t, "text" in i ? i.text : null]);
+  for (const [content, who] of [
+    ['<follow from="github acme/widgets#12">\nada commented\n</follow>', "github acme/widgets#12"],
+    ['<later job="deploy-check" written="2027-01-01 08:00">\nlook again\n</later>', "later (deploy-check)"],
+  ]) {
+    assert.equal((await say(session, { message: content })).statusCode, 200);
+    assert.equal(host.sent.at(-1)!.content, content);
+    const note = [["note", `Sent by ${who}`]];
+    assert.deepEqual(drawn({ type: "user", uuid: "u2", message: { role: "user", content } }), note);
+    assert.deepEqual(drawn({ type: "attachment", uuid: "u2", attachment: { type: "queued_command", prompt: content } }), note);
+    const terminal = `Another Claude session sent a message:\n${content}\n\nThis came from another Claude session.`;
+    assert.deepEqual(drawn({ type: "user", uuid: "u2", isMeta: true, origin: { kind: "peer" }, message: { role: "user", content: terminal } }), note);
+  }
+});

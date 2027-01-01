@@ -381,8 +381,10 @@ function summary(name: string, input: Record<string, unknown>): string {
 }
 
 // A script's message for the user, which desk gives an agent to pass on (chats.ts, push). The agent's reply is what the
-// user reads; the panel says only who sent it.
-export const PUSH = /^<(?:rein-push|desk-push|usher) from="([^"]*)"[^>]*>/;
+// user reads; the panel says only who sent it. The follow and later skills tag theirs themselves.
+export const PUSH = /^<(?:(?:rein-push|desk-push|usher|follow) from="([^"]*)"|later job="([^"]*)")[^>]*>/;
+// What Claude Code puts before a skill's message into a session open in a terminal, which it records as its own.
+const PEER = /^Another Claude session sent a message:\n(?=<(?:follow from|later job)=")/;
 
 // What desk added after the user's first words in a chat from a thread's Inbox row: the thread and what Claude may do
 // with it, which the panel leaves out, showing only the words. A past wake's block stands alone.
@@ -521,7 +523,7 @@ export interface Mate {
 
 export function mateOf(content: string): Mate | null {
   const push = PUSH.exec(content);
-  const who = push && MATE.exec(push[1]);
+  const who = push && MATE.exec(push[1] ?? "");
   if (!push || !who) return null;
   const text = content.slice(push[0].length).replace(/^\n/, "").replace(/\n<\/(?:rein|desk)-push>\s*$/, "");
   return { from: who[1] ? "lead" : who[2], kind: who[3] ? "finished" : "message", text };
@@ -536,7 +538,7 @@ function pushed(key: string, content: string, at: number): Item[] | null {
   const mate = mateOf(content);
   if (mate) return [{ t: "mate", key, ...mate }];
   const run = runCame(content, at);
-  const who = decoded(push[1].replace(/&quot;/g, '"').replace(/&#x27;/g, "'")); // a sender's name may be escaped as HTML
+  const who = decoded((push[1] ?? `later (${push[2]})`).replace(/&quot;/g, '"').replace(/&#x27;/g, "'")); // a sender's name may be escaped as HTML
   return [run ? { t: "came", key: `${key}:came`, came: run, at } : { t: "note", key, text: `Sent by ${who}` }];
 }
 
@@ -583,10 +585,11 @@ function entryItems(e: Entry): Item[] {
   }
   if (e.local_command_run) return [];
   if (e.type !== "user" && e.type !== "assistant") return [];
+  const content = e.message?.content;
+  if (e.type === "user" && typeof content === "string" && PEER.test(content)) return pushed(uuid, content.replace(PEER, ""), at) ?? [];
   // What Claude Code adds itself, such as a skill's text once the Skill tool loads it: isMeta in the transcript, and
   // isSynthetic over the host's stream.
   if (e.isMeta || e.isSynthetic || e.isCompactSummary) return [];
-  const content = e.message?.content;
   if (e.type === "user") {
     // Claude Code reads the messages sent while a turn ran as one once it ends, under the first one's uuid, and lists
     // the others' in mergedSendUuids: by them the chat knows each was read (11 Nov: the second stayed Queued for good).
