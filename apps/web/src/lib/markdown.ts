@@ -107,7 +107,6 @@ export const CODE_COPY = `<button class="code-copy" type="button" title="Copy co
 
 const RUN = '<button class="code-run" type="button" title="Run in kitty"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.5v9l7.5-4.5z"/></svg></button>';
 
-export const ON_LAPTOP = location.hostname === "localhost" || location.hostname === "127.0.0.1";
 const NONE: ReadonlySet<string> = new Set();
 let programs: ReadonlySet<string> = NONE;
 
@@ -116,23 +115,22 @@ const runnable = (block: Element) => {
   return Boolean(code) && shellCommand(block.getAttribute("data-label") ?? "", code!.textContent!, programs) !== null;
 };
 
-if (ON_LAPTOP) {
-  void fetch("/api/programs").then((res) => (res.ok ? res.json() : Promise.reject(res))).then((names: string[]) => {
-    if (!names.includes("kitty")) return;
-    programs = new Set(names);
-    for (const block of document.querySelectorAll(".code-block[data-session]:not(:has(.code-run))")) {
-      if (runnable(block)) block.querySelector(".code-actions")?.insertAdjacentHTML("afterbegin", RUN);
-    }
-  }).catch(() => undefined);
-}
+// The server answers an empty list to a page that is not on this laptop (app.ts), which then draws no Run button.
+void fetch("/api/programs").then((res) => (res.ok ? res.json() : Promise.reject(res))).then((names: string[]) => {
+  if (!names.includes("kitty")) return;
+  programs = new Set(names);
+  for (const block of document.querySelectorAll(".code-block[data-session]:not(:has(.code-run))")) {
+    if (runnable(block)) block.querySelector(".code-actions")?.insertAdjacentHTML("afterbegin", RUN);
+  }
+}).catch(() => undefined);
 
 for (const name of ["fence", "code_block"] as const) {
   const draw = md.renderer.rules[name]!;
   md.renderer.rules[name] = (tokens, i, options, env, self) => {
     const { session } = env as { session?: string };
     const label = name === "fence" ? tokens[i].info.trim().split(/\s+/)[0] ?? "" : "";
-    const run = ON_LAPTOP && session && shellCommand(label, tokens[i].content, programs) !== null;
-    const tag = ON_LAPTOP && session ? ` data-session="${md.utils.escapeHtml(session)}" data-label="${md.utils.escapeHtml(label)}"` : "";
+    const run = programs.has("kitty") && session && shellCommand(label, tokens[i].content, programs) !== null;
+    const tag = session ? ` data-session="${md.utils.escapeHtml(session)}" data-label="${md.utils.escapeHtml(label)}"` : "";
     return `<div class="code-block"${tag}>${draw(tokens, i, options, env, self)}<div class="code-actions">${run ? RUN : ""}${CODE_COPY}</div></div>\n`;
   };
 }

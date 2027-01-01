@@ -20,6 +20,9 @@ export const REPO = resolve(fileURLToPath(new URL("../../..", import.meta.url)))
 export const PORT = Number(process.env.PORT ?? 8790);
 export const LISTEN_FD = Number(process.env.LISTEN_FDS) > 0 ? 3 : null;
 for (const name of ["LISTEN_FDS", "LISTEN_PID", "LISTEN_FDNAMES"]) delete process.env[name];
+// One more name desk answers at, a bare host name of the user's own that a reverse proxy on this machine serves over
+// HTTPS (app.ts). It comes from the environment, since this repo is public.
+export const DESK_NAME = process.env.DESK_NAME?.trim().toLowerCase() || null;
 // Which desk this is: main, the one the user works in, or test, a test copy (testcopies.ts) that runs a branch on a copy
 // of the data and leaves the user's things alone
 // (2 Nov: "usually people name it app environment = prod, local ... here probably we have main and test").

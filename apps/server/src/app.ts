@@ -2,6 +2,7 @@
 // asks /api/page/... for their data (pages.ts); the JSON API of the chats' scripts is api.ts; the app's live sync is
 // sync.ts.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { networkInterfaces } from "node:os";
 import { extname, join, resolve } from "node:path";
 import formbody from "@fastify/formbody";
 import websocket from "@fastify/websocket";
@@ -9,7 +10,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import * as api from "./api.ts";
 import * as chats from "./chats.ts";
 import * as conversation from "./conversation.ts";
-import { expand, HOME, PORT } from "./config.ts";
+import { DESK_NAME, expand, HOME, PORT } from "./config.ts";
 import * as live from "./live.ts";
 import * as models from "./models.ts";
 import * as pages from "./pages.ts";
@@ -62,29 +63,38 @@ const hostname = (host: string) => {
   }
 };
 
+const address = (ip: string) => ip.replace(/^::ffff:/, "");
+
 // Whether desk's own page sent the request: its Origin is the page's own address, on a loopback name or, through
-// `tailscale serve`, over HTTPS on this machine's tailnet name (tailnet.ts). The agent's curl sends none.
+// `tailscale serve`, over HTTPS on this machine's tailnet name (tailnet.ts), or on DESK_NAME (config.ts). The agent's
+// curl sends none.
 function fromPage(req: FastifyRequest): boolean {
   const host = req.headers.host ?? "", name = hostname(host);
   if (LOOPBACK.has(name)) return req.headers.origin === `http://${host}`;
-  return name === tailnetName() && req.headers.origin === `https://${host}`;
+  return (name === tailnetName() || name === DESK_NAME) && req.headers.origin === `https://${host}`;
 }
 
 // The same for a WebSocket, whose peer must be loopback too, so neither another site nor a name rebound to 127.0.0.1
 // gets in: a WebSocket is not bound by CORS.
 function fromDesk(req: FastifyRequest): boolean {
-  const peer = (req.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
-  return fromPage(req) && LOOPBACK.has(peer);
+  return fromPage(req) && LOOPBACK.has(address(req.socket.remoteAddress ?? ""));
 }
 
-function fromThisLaptop(req: FastifyRequest): boolean {
-  const host = req.headers.host ?? "", peer = (req.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
-  return (host === `localhost:${PORT}` || host === `127.0.0.1:${PORT}`) && req.headers.origin === `http://${host}` && LOOPBACK.has(peer);
+// Whether the request comes from this laptop itself, whatever its Origin, as a same-origin GET sends none. On DESK_NAME
+// the peer is the proxy, which writes the real client's address last in X-Forwarded-For: this machine's own, read each
+// time since tailscale may come up later, or another device's, such as the phone's.
+function onThisLaptop(req: FastifyRequest): boolean {
+  const host = req.headers.host ?? "";
+  if (!LOOPBACK.has(address(req.socket.remoteAddress ?? ""))) return false;
+  if (host === `localhost:${PORT}` || host === `127.0.0.1:${PORT}`) return true;
+  if (hostname(host) !== DESK_NAME) return false;
+  const client = address(String(req.headers["x-forwarded-for"] ?? "").split(",").at(-1)!.trim());
+  return Object.values(networkInterfaces()).some((all) => all?.some((own) => address(own.address) === client));
 }
 
 function namesThisMachine(req: FastifyRequest): boolean {
   const name = hostname(req.headers.host ?? "");
-  return LOOPBACK.has(name) || name === tailnetName();
+  return LOOPBACK.has(name) || name === tailnetName() || name === DESK_NAME;
 }
 
 const field = (req: Req, name: string, fallback: string | null = "") => {
@@ -134,7 +144,7 @@ export async function create(): Promise<FastifyInstance> {
   // A site whose name points at 127.0.0.1 would otherwise read every chat. No one but Tailscale can point a .ts.net name.
   app.addHook("onRequest", async (req) => {
     const name = hostname(req.headers.host ?? "");
-    if (!LOOPBACK.has(name) && !name.endsWith(".ts.net")) throw new HttpError(403, "This address is not desk's.");
+    if (!LOOPBACK.has(name) && !name.endsWith(".ts.net") && name !== DESK_NAME) throw new HttpError(403, "This address is not desk's.");
   });
   app.addHook("onRequest", (req, _reply, done) => {
     if (LOOPBACK.has(hostname(req.headers.host ?? ""))) delete req.raw.headers["sec-websocket-extensions"];
@@ -445,7 +455,7 @@ export async function create(): Promise<FastifyInstance> {
     return { ok: true };
   });
   app.post("/api/live/:id/run", async (req: Req) => {
-    if (!fromThisLaptop(req)) throw new HttpError(403, "Only desk's page on this laptop runs a command here.");
+    if (!fromPage(req) || !onThisLaptop(req)) throw new HttpError(403, "Only desk's page on this laptop runs a command here.");
     const session = sessionOf(req), { command, shell = "bash" } = (req.body ?? {}) as { command?: unknown; shell?: unknown };
     if (typeof command !== "string" || !command.trim()) throw new HttpError(422, "Send the command to run.");
     if (typeof shell !== "string" || !runner.SHELLS.includes(shell)) throw new HttpError(422, `Only ${runner.SHELLS.join(" and ")} blocks run here.`);
@@ -466,10 +476,8 @@ export async function create(): Promise<FastifyInstance> {
     if (!read) throw new HttpError(404, "This chat has no kitty window open: the user has run no block from it, or closed the window.");
     return read;
   });
-  app.get("/api/programs", async (req: Req) => {
-    if (!namesThisMachine(req)) throw new HttpError(403, "Only this machine lists its programs.");
-    return runner.programs();
-  });
+  // The names a Run button goes by (web, markdown.ts): none away from this laptop, so the page there draws no button.
+  app.get("/api/programs", async (req: Req) => (onThisLaptop(req) ? runner.programs() : []));
   app.get("/api/live/:id/files", async (req: Req) => live.files(sessionOf(req), req.query.q ?? ""));
   app.get("/api/live/:id/entries", async (req: Req) => live.entries(sessionOf(req), req.query.q ?? ""));
   app.get("/api/live/:id/refs", async (req: Req) => refs((await live.meta(sessionOf(req))).cwd, req.query.q ?? "", used()));
