@@ -8,7 +8,7 @@ import * as stylex from "@stylexjs/stylex";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
-import { createPortal, flushSync } from "react-dom";
+import { flushSync } from "react-dom";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import {
   Button, ChatPill, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, FileButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, Kbd, PickHead, PickHint, PickLabel, PickList, PickRow, PickTitle, QuietButton, RingButton, RoundButton, RunRow, Shimmer, StepBusy, StepLine, StepName, StepState, StepWhat, Thumb, ViewDot,
@@ -16,7 +16,7 @@ import {
 import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
 import { useSplash } from "../app/splash";
-import { drawnBy, markdown } from "../lib/markdown";
+import { drawnBy, markdown, picturesOf } from "../lib/markdown";
 import { enterSends } from "../lib/keys";
 import { phone } from "../lib/phone";
 import { picks as searched } from "../search/picks";
@@ -29,6 +29,7 @@ import { dock, TABS_ON, type Tab } from "../store/dock";
 import { CHEVRON, deskMark, GLYPH, RailIcon, small, StateIcon } from "../ui/icons";
 import { Folded, FromCard } from "../ui/FromCard";
 import { toggled } from "../ui/menu";
+import { asPicture, type Picture, picturesUnder, walks } from "../ui/viewer";
 import { toast } from "luic";
 import { CameCard } from "./Came";
 import { ChatRail, FROM, listed, marksOf, NavPill, reveal, yoursIn } from "./ChatNav";
@@ -493,6 +494,37 @@ function rowsOf(items: Item[], results: Map<string, Item>, session: string, runn
   return rows;
 }
 
+const sentWith = (item: Item, session: string) => Array.from({ length: item.images ?? 0 }, (_, i) => `/api/live/${session}/image/${item.key}/${i}`);
+
+function picturesIn(view: HTMLElement, rows: Row[], session: string): Picture[] {
+  const drawn = new Map([...view.querySelectorAll<HTMLElement>(".convo-rows [data-index]")].map((el) => [Number(el.dataset.index), el]));
+  const of = (r: Row): string[] => {
+    if (r.kind === "you") return sentWith(r.item, session);
+    const shots = "shots" in r ? (r.shots ?? []).map((p) => p.src) : [];
+    return r.kind === "text" ? [...picturesOf(r.item.text ?? "", session), ...shots] : shots;
+  };
+  const shown = (key: string, src: string) => {
+    const at = listed.get(view)?.index.get(key), row = view.querySelector(`.convo-rows [data-index="${at}"]`);
+    return (row && picturesUnder(row).find((el) => el.src === new URL(src, location.href).href)) ?? null;
+  };
+  // Through the list and not scrollIntoView, which its second pass onto the row's measured height would undo.
+  const center = (key: string, el: HTMLElement) => {
+    const l = listed.get(view), index = l?.index.get(key), row = el.closest("[data-index]");
+    if (!l || index === undefined || !row) return;
+    const at = el.getBoundingClientRect(), room = view.clientHeight - below(view);
+    l.list.scrollToIndex({ index, align: "start", offset: Math.max(0, at.top - row.getBoundingClientRect().top - (room - at.height) / 2) });
+  };
+  const coming = [...drawn].filter(([n]) => n >= rows.length).flatMap(([, el]) => picturesUnder(el).map(asPicture));
+  return [...rows.flatMap((r, at) => {
+    const el = drawn.get(at), key = keyOf(r);
+    const pictures = el ? picturesUnder(el).map(asPicture) : of(r).map((src): Picture => ({ src }));
+    return pictures.map((p): Picture => {
+      const find = () => shown(key, p.src);
+      return { ...p, find, reveal: () => reveal(view, key, find, (el) => center(key, el)) };
+    });
+  }), ...coming];
+}
+
 const Conversation = observer(function Conversation({ s }: { s: LiveSession }) {
   const sends = s.results.size; // a send shows as what it sent once desk's answer to it is in
   // One sent while Claude was idle started the reply streaming now, so it goes above it, with any sent before it; those
@@ -523,6 +555,7 @@ const Conversation = observer(function Conversation({ s }: { s: LiveSession }) {
       index: new Map(rows.map((r, n) => [keyOf(r), n])),
       yours: rows.flatMap((r, n) => (r.kind === "you" ? [n] : [])),
     });
+    walks.set(view, () => picturesIn(view, rows, s.id));
   });
   const you = (p: (typeof s.pending)[number]) => (
     <You key={p.key} text={p.text} agent={s.meta?.agent} thumbs={p.attached.filter((a) => a.url).map((a) => a.url!)} files={p.attached.filter((a) => !a.url).map((a) => a.name)} queued={s.working && p.mid && !p.lost} lost={p.lost} onSend={() => void s.resend(p)}
@@ -534,7 +567,7 @@ const Conversation = observer(function Conversation({ s }: { s: LiveSession }) {
     if ((r.kind === "you" || r.kind === "mate") && r.item.key === brief) return <AgentCard key={r.item.key} name="Lead" kind="brief" text={r.item.text ?? ""} session={s.id} />;
     if (r.kind === "mate") return <AgentCard key={r.item.key} name={r.item.from === "lead" ? "Lead" : r.item.from ?? ""} kind={r.item.kind ?? ""} text={r.item.text ?? ""} session={s.id} />;
     // One typed mid-turn is in the transcript once Claude takes it in, at its next step: by then it's sent, not queued.
-    if (r.kind === "you") return <You key={r.item.key} at={r.item.key} text={r.item.text ?? ""} agent={s.meta?.agent} thumbs={Array.from({ length: r.item.images ?? 0 }, (_, i) => `/api/live/${s.id}/image/${r.item.key}/${i}`)} files={r.item.files} when={r.item.at}
+    if (r.kind === "you") return <You key={r.item.key} at={r.item.key} text={r.item.text ?? ""} agent={s.meta?.agent} thumbs={sentWith(r.item, s.id)} files={r.item.files} when={r.item.at}
       onEdit={editable.has(r.item.key) ? (text) => s.edit(r.item.key, text) : undefined} />;
     if (r.kind === "text") return <Reply key={r.item.key} at={r.item.key} msg={r.item.msg} text={r.item.text ?? ""} when={r.item.at} session={s.id} shots={r.shots} />;
     if (r.kind === "shots") return <Shots key={r.key} shots={r.shots} />;
@@ -614,7 +647,6 @@ const LONG = 600; // characters past which a message shows its first lines only,
 function You({ at, text, agent, thumbs, files, when, queued, lost, onSend, onSendNow, onEdit }: { at?: string; text: string; agent?: string | null; thumbs?: string[]; files?: string[]; when?: number;
   queued?: boolean; lost?: boolean; onSend?: () => void; onSendNow?: () => void; onEdit?: (text: string) => Promise<boolean> }) {
   const [all, setAll] = useState(false);
-  const [big, setBig] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const long = text.length > LONG && !all;
   if (editing && onEdit) {
@@ -628,19 +660,13 @@ function You({ at, text, agent, thumbs, files, when, queued, lost, onSend, onSen
     <div {...sx(join("you", (queued || lost) && "queued"), ms.you, stylex.defaultMarker())} data-at={at}>
       <div {...sx("you-bubble", ms.bubble, (queued || lost) && ms.bubbleQueued)}>
         {thumbs?.length ? (
-          <span {...stylex.props(ms.thumbs, ms.photos)}>
-            {thumbs.map((u) => <img key={u} src={u} alt="Attached image" loading="lazy" onClick={() => setBig(u)} {...stylex.props(ms.photo)} />)}
+          <span {...sx("you-shots", ms.thumbs, ms.photos)}>
+            {thumbs.map((u) => <img key={u} src={u} alt="Attached image" loading="lazy" {...stylex.props(ms.photo)} />)}
           </span>
         ) : null}
         {files?.length ? <span {...stylex.props(ms.files, (queued || lost) && ms.filesQueued)}>{files.join(" · ")}</span> : null}
         {long ? <span {...stylex.props(ms.folded)}>{inMessage(text, agent)}</span> : inMessage(text, agent)}
       </div>
-      {big && createPortal(
-        <div {...stylex.props(ms.lightbox)} role="dialog" onClick={() => setBig(null)} onKeyDown={(e) => e.key === "Escape" && setBig(null)} tabIndex={-1} ref={(el) => el?.focus()}>
-          <img src={big} alt="Attached image" {...stylex.props(ms.big)} />
-        </div>,
-        document.body,
-      )}
       {long && <QuietButton kind="more" onClick={() => setAll(true)}>Show all</QuietButton>}
       {text && <CopyMessage text={text} when={when} mine onEdit={onEdit && (() => setEditing(true))} />}
       {queued && (
@@ -2005,20 +2031,6 @@ const ms = stylex.create({
   photo: { display: "block", maxWidth: "100%", maxHeight: 420, borderRadius: radius["--radius-field"], cursor: "zoom-in" },
   files: { display: "block", fontSize: type["--font-size-xs"], color: color["--text-3"] },
   filesQueued: { color: color["--text-4"] },
-  lightbox: {
-    position: "fixed",
-    inset: 0,
-    zIndex: 1000,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: color["--overlay"],
-    WebkitBackdropFilter: "blur(2px)",
-    backdropFilter: "blur(2px)",
-    cursor: "zoom-out",
-    outline: "none",
-  },
-  big: { maxWidth: "92vw", maxHeight: "92vh", borderRadius: radius["--radius-control"] },
   queued: {
     display: "flex",
     alignItems: "center",

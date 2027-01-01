@@ -185,3 +185,15 @@ export function drawnBy(text: string): Set<string> {
   md.parse(text, env);
   return env.drawn;
 }
+
+export function picturesOf(text: string, session: string): string[] {
+  if (!/!\[|\.(?:png|jpe?g|gif|webp)/i.test(text)) return [];
+  return md.parse(text, { session }).flatMap((block) => {
+    if (block.type === "local_images") return (block.meta?.paths as string[]).map((p) => fileOf(session, p));
+    let linked = 0;
+    return (block.children ?? []).flatMap((t) => {
+      if (t.type === "link_open" || t.type === "link_close") linked += t.nesting;
+      return t.type === "image" && !linked ? [String(t.attrGet("src") ?? "")] : [];
+    });
+  });
+}
