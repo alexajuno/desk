@@ -13,6 +13,7 @@ export interface Problem {
 }
 
 export interface Program<T> {
+  name: string;
   command: string;
   list: string[];
   read(row: Record<string, unknown>): T[];
@@ -77,7 +78,7 @@ export class Listing<T> {
     } catch (error) {
       const { message, missing = false } = error as Error & { missing?: boolean };
       if (missing) this.rows = [];
-      if (this.problem?.said !== message) console.error(`desk: later, ${message}`);
+      if (this.problem?.said !== message) console.error(`desk: ${this.#program.name}, ${message}`);
       this.problem = { missing, said: message };
     }
     if (!this.#stopped) this.#program.changed();
