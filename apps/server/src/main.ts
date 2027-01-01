@@ -8,7 +8,6 @@ import * as changes from "./changes.ts";
 import * as chats from "./chats.ts";
 import { LISTEN_FD, PORT, TEST } from "./config.ts";
 import * as db from "./db.ts";
-import * as follows from "./follows.ts";
 import * as hosted from "./hosted.ts";
 import * as idle from "./idle.ts";
 import * as inbox from "./inbox.ts";
@@ -33,7 +32,6 @@ await turns.load(); // what each session does, as the session host last told des
 await inbox.load();
 const app = await create();
 await sync.start();
-await follows.open();
 const tellWaits = () => sync.waits(waits.counted());
 waits.onChange(tellWaits);
 tellWaits();
@@ -63,7 +61,6 @@ async function stop() {
   sync.closeAll();
   turns.stop();
   idle.stop();
-  follows.close();
   waits.close();
   const late = setTimeout(() => process.exit(0), 2000);
   try {

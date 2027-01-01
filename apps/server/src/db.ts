@@ -174,16 +174,10 @@ create table if not exists test_copies (
 );
 drop table if exists checks; -- desk's own line of checks, which left on 11 Nov
 drop table if exists pool_checks; -- the checks desk asked of a runner outside it, which left on 27 Dec
-create table if not exists follows ( -- the links chats follow (follows.ts), each held by one chat
-  link text primary key,
-  kind text not null,
-  session text not null,
-  made double precision not null, -- in ms: a test copy acts only on those made since it started
-  about json not null,
-  items json not null -- news not yet told to the chat
-);
-create table if not exists follow_seen (mark text primary key, at double precision not null);
-create table if not exists follow_events (id text primary key, event json not null, queued double precision not null); -- news still being read
+drop table if exists follows; -- following, which left desk on 1 Jan for the follow skill
+drop table if exists follow_seen;
+drop table if exists follow_events;
+drop table if exists unfollowed;
 create table if not exists sessions ( -- what each session does, as the session host tells desk (turns.ts)
   id text primary key,
   open boolean not null default false, -- the host holds its process
@@ -456,6 +450,7 @@ export async function open(): Promise<Db> {
       where threads like '%"mail:%'`);
   opened.exec("delete from meta where name in ('mcp penpot', 'extension keeper seen', 'extension tickets seen', 'extension tickets told', 'inbox items', 'push quiet')");
   opened.exec("drop table if exists changes_seen");
+  opened.exec("delete from meta where name in ('follows look', 'follows missed')");
   opened.exec("delete from inbox where id like 'todo:%'");
   opened.exec(triggers(opened));
   opened.exec("delete from changed;"); // what a write cut short by a crash noted

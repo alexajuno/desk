@@ -18,7 +18,6 @@ import * as push from "./push.ts";
 import { isDir, refs, repos } from "./refs.ts";
 import * as runner from "./runner.ts";
 import * as changes from "./changes.ts";
-import * as follows from "./follows.ts";
 import * as hosted from "./hosted.ts";
 import { HttpError } from "./pages.ts";
 import * as searchlog from "./searchlog.ts";
@@ -46,7 +45,6 @@ type Req = FastifyRequest<{ Params: Record<string, string>; Querystring: Record<
 // told inside the write, and the host answers once the process ends, 15 s at most.
 chats.onClose((closed) => {
   for (const chat of [closed, ...chats.teammatesOf(closed.id)]) {
-    follows.hush(chat.session);
     void (async () => {
       const row = await hosted.holds(chat.session);
       if (row && !row.working) await hosted.close(row.id);

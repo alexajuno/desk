@@ -6,13 +6,8 @@
 //     GET    /api/sessions/<id>                 the desk chat whose session this is, 404 when none
 //     POST   /api/sessions/<id>/say             a message into that chat, running or rested: message, from (desk say); news: true is a follow's,
 //                                               which a done or dropped chat is not told
-//     GET    /api/sessions/<id>/follows         the links the chat follows (follows.ts; desk follow)
-//     POST   /api/sessions/<id>/follows         follow one, taking it from the chat that had it: link
-//     DELETE /api/sessions/<id>/follows         stop following one: link
-//     GET    /api/follows                       every follow
 //     POST   /api/chats                         a script's new chat on {message, agent?, title?, folder?, model?, from?}; check
 //                                               only says whether it could start (desk chat)
-//     POST   /api/news                          one event of broker's, as JSON (desk news)
 //     POST   /api/sessions/<id>/test    a test copy for its folder, {"folder": ...}: its address (testcopies.ts); 8790
 //                                       keeps running main
 //     DELETE /api/sessions/<id>/test    give it back
@@ -24,7 +19,6 @@ import { join, resolve } from "node:path";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import * as agents from "./agents.ts";
 import * as chats from "./chats.ts";
-import * as follows from "./follows.ts";
 import * as harness from "./harness.ts";
 import * as held from "./held.ts";
 import * as hosted from "./hosted.ts";
@@ -108,54 +102,10 @@ export function routes(app: FastifyInstance) {
     return { delivered: true };
   });
 
-  async function following<T>(work: () => Promise<T>): Promise<T> {
-    try {
-      return await work();
-    } catch (error) {
-      if (error instanceof follows.Refused) throw new HttpError(422, error.message);
-      throw error;
-    }
-  }
-
-  const followChat = (id: string) => {
-    const chat = chats.agentChatOf(id);
-    if (!chat || chat.deleted) throw new HttpError(404, chat ? "The user deleted this chat." : "desk runs no such session.");
-  };
-
-  const linkIn = (req: Req) => {
-    const link = str(((req.body ?? {}) as Record<string, unknown>).link).trim();
-    if (!link) throw new HttpError(422, "link is required.");
-    return link;
-  };
-
-  app.get("/api/sessions/:slug/follows", async (req: Req) => {
-    followChat(req.params.slug);
-    const held = follows.of(req.params.slug);
-    const line = (f: follows.Shown) => (f.waiting ? `${f.link}  (${f.waiting} waiting)` : f.link);
-    return { follows: held, says: held.map(line).join("\n") || "This chat follows nothing." };
-  });
-
-  app.post("/api/sessions/:slug/follows", async (req: Req) => {
-    followChat(req.params.slug);
-    return { says: await following(() => follows.follow(req.params.slug, linkIn(req))) };
-  });
-
-  app.delete("/api/sessions/:slug/follows", async (req: Req) => ({ says: await following(() => follows.unfollow(linkIn(req))) }));
-
-  app.get("/api/follows", async () => follows.all());
-
   // A web page can post a form to desk with no preflight, but not JSON.
   const jsonOnly = (req: FastifyRequest) => {
     if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) throw new HttpError(415, "Send JSON, as application/json.");
   };
-
-  app.post("/api/news", async (req: Req) => {
-    jsonOnly(req);
-    const event = (req.body ?? {}) as unknown as follows.NewsEvent;
-    if (typeof event.type !== "string" || (/^(github|jira)\./.test(event.type) && typeof event.id !== "string")) throw new HttpError(422, "Send one event, with its type and id.");
-    await follows.news(event);
-    return { ok: true };
-  });
 
   app.post("/api/chats", async (req: Req) => {
     jsonOnly(req);

@@ -1,6 +1,6 @@
 // What desk needs that a public repo cannot hold, such as the user's sites, logins and the commands that print their
-// tokens: ~/.config/desk/settings.json, edited by hand, under dotted names (jira.*, slack.*, github.login,
-// voice.command, folders.roots). desk reads it as it starts and again each time it changes, which the kernel
+// tokens: ~/.config/desk/settings.json, edited by hand, under dotted names (jira.*, voice.command,
+// folders.roots). desk reads it as it starts and again each time it changes, which the kernel
 // tells desk (fs.watch), and never writes it. Nothing in it switches a behaviour: "no setting at all", "now that we'll
 // serve personal use only" (the user, 27 Dec).
 import { readFileSync, watch } from "node:fs";

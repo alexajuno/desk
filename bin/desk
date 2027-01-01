@@ -10,9 +10,6 @@ desk, a small layer over Claude Code
   desk                   run desk on http://127.0.0.1:${PORT:-8790}
   desk move <folder>     move the Claude Code session this runs in to another folder
   desk compact "<keep>"  compact the Claude Code session this runs in
-  desk follow [<link>]   wake the Claude Code session this runs in on news of a pull request, ticket or thread
-  desk unfollow <link>   stop following it
-  desk news              give desk one event, as JSON on stdin
   desk say <session> <message>  give a chat a message
   desk chat <message>    start a chat on a message
 EOF
@@ -22,7 +19,7 @@ case ${1:-} in
   "" | start) exec node "$main" ;;
   move) shift; exec "$root/bin/move" "$@" ;;
   compact) shift; exec "$root/bin/compact" "$@" ;;
-  follow | unfollow | news | say | chat) exec "$root/bin/talk" "$@" ;;
+  say | chat) exec "$root/bin/talk" "$@" ;;
   -h | --help | help) usage ;;
   *) usage >&2; exit 1 ;;
 esac
