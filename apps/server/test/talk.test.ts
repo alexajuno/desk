@@ -84,6 +84,14 @@ test("chat starts one and prints its session, and check only asks", async () => 
   assert.equal(host.started.length, count);
 });
 
+test("the user's desk marks its chats' sessions for the follow skill, and no teammate's", async () => {
+  const env = () => (host.started.at(-1) as unknown as { env: Record<string, string> }).env;
+  await desk(["chat", "go"]);
+  assert.equal(env().DESK_CHAT, "1");
+  await chats.addTeammate((await chats.newChat()), "mate", "look", {}, home);
+  assert.equal(env().DESK_CHAT, undefined);
+});
+
 test("what desk refuses, or a desk that does not answer, fails with why", async () => {
   const unknown = crypto.randomUUID();
   for (const args of [["say", unknown, "x"], ["follow", PR]]) assert.deepEqual(await desk(args, { as: unknown }), { code: 1, out: "", err: "desk runs no such session.\n" });

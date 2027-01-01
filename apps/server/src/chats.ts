@@ -10,7 +10,7 @@
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { randomBytes, randomUUID } from "node:crypto";
-import { DATA_DIR, expand, HOME } from "./config.ts";
+import { CHAT_ENV, DATA_DIR, expand, HOME } from "./config.ts";
 import * as db from "./db.ts";
 import type { Db } from "./db.ts";
 import * as hosted from "./hosted.ts";
@@ -226,9 +226,10 @@ const KINDS = new Set(["panel", "window"]);
 // none, and runs on what Claude Code itself gives it, as their `claude` does.
 export function hostOptions(chat: Chat, cwd = runsIn(chat)): hosted.StartOptions {
   const picked = models.pickOf(chat.session);
-  if (chat.agent) return { id: chat.session, resume: true, cwd, agent: chat.agent, settings: AGENT_SETTINGS, ...picked };
   const list = taskListOf(chat);
-  return { id: chat.session, resume: true, cwd, ...picked, ...(chat.issue && { additionalDirectories: adds(cwd) }), ...(list && { env: { CLAUDE_CODE_TASK_LIST_ID: list } }) };
+  const env = { ...(!chat.lead && CHAT_ENV), ...(list && { CLAUDE_CODE_TASK_LIST_ID: list }) };
+  if (chat.agent) return { id: chat.session, resume: true, cwd, agent: chat.agent, settings: AGENT_SETTINGS, env, ...picked };
+  return { id: chat.session, resume: true, cwd, ...picked, ...(chat.issue && { additionalDirectories: adds(cwd) }), env };
 }
 
 const taskListOf = (chat: Chat): string | undefined => (chat.lead ? kept?.get(chat.lead)?.session : undefined);

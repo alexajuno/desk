@@ -29,3 +29,5 @@ export const TEST = ENV === "test";
 // request a command opened: the user's desk does, and a test copy only when told with DESK_CONNECT=1. DESK_CONNECT=0
 // keeps any desk from those.
 export const CONNECT = process.env.DESK_CONNECT ? process.env.DESK_CONNECT === "1" : !TEST;
+// What marks a Claude session as one of the user's desk's: the follow skill's hook skips the other SDK sessions.
+export const CHAT_ENV: Record<string, string> = TEST ? {} : { DESK_CHAT: "1" };

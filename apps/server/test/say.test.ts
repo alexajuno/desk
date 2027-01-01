@@ -55,8 +55,8 @@ test("a message reaches a running chat as it came", async () => {
 test("a message starts a resting chat again, on the same session", async () => {
   const { session } = await chat(false);
   assert.equal((await say(session, { message: NEWS })).statusCode, 200);
-  const started = host.started.at(-1)! as { id: string; message: string; resume?: boolean };
-  assert.deepEqual([started.id, started.message, started.resume], [session, NEWS, true]);
+  const started = host.started.at(-1)! as unknown as { id: string; message: string; resume?: boolean; env: object };
+  assert.deepEqual([started.id, started.message, started.resume, started.env], [session, NEWS, true, {}]);
 });
 
 test("a message with no tag is given one, and an empty one is refused", async () => {

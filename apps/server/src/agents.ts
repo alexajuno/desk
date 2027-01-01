@@ -2,6 +2,7 @@
 // editing an earlier message.
 import { existsSync } from "node:fs";
 import * as hosted from "./hosted.ts";
+import { CHAT_ENV } from "./config.ts";
 import { run, which } from "./proc.ts";
 
 export async function git(cwd: string, ...args: string[]): Promise<string | null> {
@@ -181,5 +182,5 @@ export async function resumeOptions(session: string): Promise<hosted.StartOption
   const { cwdOf } = await import("./transcript.ts");
   const cwd = cwdOf(session);
   if (!cwd || !existsSync(cwd)) throw new Error(`Its folder${cwd ? `, ${cwd},` : ""} is gone, and Claude Code resumes a session only from the folder it ran in.`);
-  return { id: session, resume: true, cwd, ...picked };
+  return { id: session, resume: true, cwd, env: CHAT_ENV, ...picked };
 }
