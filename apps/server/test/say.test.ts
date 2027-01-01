@@ -100,3 +100,19 @@ test("the follow and later skills' tags are handed on as they came, and drawn as
     assert.deepEqual(drawn({ type: "user", uuid: "u2", isMeta: true, origin: { kind: "peer" }, message: { role: "user", content: terminal } }), note);
   }
 });
+
+test("news passes a done or dropped chat by, and its lead's teammate, while any other message still wakes it", async () => {
+  const news = { message: '<follow from="github acme/widgets#12">\nada commented\n</follow>', news: true };
+  const open = await chat(true);
+  assert.deepEqual((await say(open.session, news)).json(), { delivered: true });
+  const done = await chat(false), dropped = await chat(false), lead = await chat(false);
+  const mate = await chats.addTeammate((await chats.found(lead.id))!, "mate", "look", {}, home);
+  await chats.setState(done.id, "done");
+  await chats.setState(dropped.id, "dropped");
+  await chats.setState(lead.id, "done");
+  const sent = host.sent.length, started = host.started.length;
+  for (const { session } of [done, dropped, mate]) assert.deepEqual((await say(session, news)).json(), { delivered: false, closed: true });
+  assert.deepEqual([host.sent.length, host.started.length], [sent, started]);
+  assert.deepEqual((await say(done.session, { message: '<later job="x" written="2027-01-01 08:00">\ny\n</later>' })).json(), { delivered: true });
+  assert.equal(host.started.length, started + 1);
+});

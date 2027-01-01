@@ -4,7 +4,8 @@
 //     POST   /api/sessions/<id>/move            the session's own move into another folder, {"folder": ...} (bin/move)
 //     POST   /api/sessions/<id>/compact         the session's own compaction, {"focus": ...}, as its turn ends (bin/compact)
 //     GET    /api/sessions/<id>                 the desk chat whose session this is, 404 when none
-//     POST   /api/sessions/<id>/say             a message into that chat, running or rested: message, from (desk say)
+//     POST   /api/sessions/<id>/say             a message into that chat, running or rested: message, from (desk say); news: true is a follow's,
+//                                               which a done or dropped chat is not told
 //     GET    /api/sessions/<id>/follows         the links the chat follows (follows.ts; desk follow)
 //     POST   /api/sessions/<id>/follows         follow one, taking it from the chat that had it: link
 //     DELETE /api/sessions/<id>/follows         stop following one: link
@@ -95,6 +96,9 @@ export function routes(app: FastifyInstance) {
     const chat = chats.agentChatOf(id);
     if (!chat || chat.deleted) throw new HttpError(404, chat ? "The user deleted this chat." : "desk runs no such session.");
     if (!message.trim()) throw new HttpError(422, "message is required.");
+    // "done means, you stop subscribing to all signals/follows" (the user, 31 Dec). A teammate is done with its lead.
+    const lead = (chat.lead && chats.found(chat.lead)) || chat;
+    if (body.news === true && chats.CLOSED.has(lead.state)) return { delivered: false, closed: true };
     const tagged = transcript.PUSH.test(message) ? message : fill(HANDED, { who: chats.senderOf(str(body.from)), note: message.trim() });
     try {
       await agents.tell(id, tagged);
