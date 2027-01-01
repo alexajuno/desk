@@ -45,6 +45,13 @@ test("a session desk has no chat for is not there", async () => {
   assert.equal((await say(unknown, { message: NEWS })).statusCode, 404);
 });
 
+test("a terminal's session that desk went on with takes a message while desk holds it", async () => {
+  const session = crypto.randomUUID();
+  host.say(session, false);
+  assert.deepEqual((await say(session, { message: NEWS, news: true })).json(), { delivered: true });
+  assert.deepEqual(host.sent.at(-1), { id: session, content: NEWS });
+});
+
 test("a message reaches a running chat as it came", async () => {
   const { id, session } = await chat(true);
   assert.deepEqual((await has(session)).json(), { chat: id });
@@ -71,7 +78,7 @@ test("a deleted chat is still desk's, and takes no message", async () => {
   await chats.remove(session, true);
   const sent = host.sent.length, started = host.started.length;
   assert.equal((await has(session)).statusCode, 200);
-  assert.equal((await say(session, { message: NEWS })).statusCode, 404);
+  assert.equal((await say(session, { message: NEWS })).statusCode, 410);
   assert.deepEqual([host.sent.length, host.started.length], [sent, started]);
 });
 

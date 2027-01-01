@@ -88,11 +88,12 @@ export function routes(app: FastifyInstance) {
   app.post("/api/sessions/:slug/say", async (req: Req) => {
     const id = req.params.slug, body = (req.body ?? {}) as Record<string, unknown>, message = str(body.message);
     const chat = chats.agentChatOf(id);
-    if (!chat || chat.deleted) throw new HttpError(404, chat ? "The user deleted this chat." : "desk runs no such session.");
+    if (chat?.deleted) throw new HttpError(410, "The user deleted this chat.");
+    if (!chat && !(await hosted.holds(id))) throw new HttpError(404, "desk runs no such session.");
     if (!message.trim()) throw new HttpError(422, "message is required.");
     // "done means, you stop subscribing to all signals/follows" (the user, 31 Dec). A teammate is done with its lead.
-    const lead = (chat.lead && chats.found(chat.lead)) || chat;
-    if (body.news === true && chats.CLOSED.has(lead.state)) return { delivered: false, closed: true };
+    const lead = (chat?.lead && chats.found(chat.lead)) || chat;
+    if (body.news === true && lead && chats.CLOSED.has(lead.state)) return { delivered: false, closed: true };
     const tagged = transcript.PUSH.test(message) ? message : fill(HANDED, { who: chats.senderOf(str(body.from)), note: message.trim() });
     try {
       await agents.tell(id, tagged);
