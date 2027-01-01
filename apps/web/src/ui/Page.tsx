@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { Bar as PlainBar, BarTitle as PlainBarTitle, IconButton, QuietButton, Scroll as PlainScroll, type ScrollProps } from "luic";
+import { Bar as PlainBar, BarTitle as PlainBarTitle, QuietButton, RingButton, Scroll as PlainScroll, type ScrollProps } from "luic";
 import { observer } from "mobx-react-lite";
 import type { ReactNode } from "react";
 import { countOf } from "../agents/listing";
@@ -21,20 +21,18 @@ export function Bar({ crumb, tools, children, split }: { crumb?: ReactNode; tool
   );
 }
 
-// The way to the agents, at the right end of every head: how many wait for you and how many work, and the search's icon
-// when none do, or on a phone, whose head has no room for the numbers. With `wider`, a phone shows neither.
+// The way to the agents, at the right end of every head: how many wait for you and how many work, which a phone's head
+// has no room for, then search, Linear's round button. With `wider`, a phone shows neither.
 export const FindButton = observer(function FindButton({ wider }: { wider?: boolean }) {
   const counts = (["review", "running"] as const).map((status) => ({ status, n: countOf(status) })).filter((c) => c.n);
   return (
     <>
-      {!(wider && counts.length) && (
-        <IconButton label="Agents and search" title="Agents and search  Ctrl K" icon={GLYPH.search} onMouseDown={(e) => e.preventDefault()} onClick={() => openSearch()} xstyle={counts.length ? s.find : wider && s.wider} />
-      )}
       {counts.length > 0 && (
         <QuietButton kind="head" title="Agents  Ctrl K" onClick={() => openSearch()} xstyle={s.counts}>
           {counts.map(({ status, n }) => <span key={status} aria-label={`${n} ${STATUS_NAMES[status]}`} {...stylex.props(s.count)}><StateIcon state={status} size={14} />{n}</span>)}
         </QuietButton>
       )}
+      <RingButton type="button" label="Agents and search" title="Agents and search  Ctrl K" icon={GLYPH.search} onMouseDown={(e) => e.preventDefault()} onClick={() => openSearch()} xstyle={wider && s.wider} />
     </>
   );
 });
@@ -61,8 +59,7 @@ const s = stylex.create({
       backgroundColor: color["--border-1"],
     },
   },
-  find: { display: { default: "none", [media.phone]: "inline-grid" } },
-  wider: { display: { default: null, [media.phone]: "none" } },
+  wider: { display: { default: "inline-flex", [media.phone]: "none" } },
   counts: { display: { default: "inline-flex", [media.phone]: "none" }, gap: space["--space-10"], fontSize: type["--font-size-xs"], fontVariantNumeric: "tabular-nums", color: { default: color["--text-3"], ":hover": color["--text-1"] } },
   count: { display: "inline-flex", alignItems: "center", gap: space["--space-4"] },
   pageTitle: { flex: "0 1 auto", marginRight: 0, color: "inherit" },

@@ -9,6 +9,7 @@ import { IconButton, PanelSearch } from "luic";
 import type { KeyGroup } from "../app/define";
 import { fold } from "../lib/desk";
 import { touch } from "../lib/keys";
+import { TABS_ON } from "../store/dock";
 import { ui } from "../store/ui";
 import { sx } from "../ui/sx";
 import { color, shadow, space, type } from "luic/tokens.stylex";
@@ -16,10 +17,12 @@ import { color, shadow, space, type } from "luic/tokens.stylex";
 const LIST_KEYS: [string, string][] = [["Down or up the list", "↓ or ↑"], ["Actions on the row", "→ or Right-click"]];
 const VIM_KEYS: [string, string][] = [["Down or up the list", "J K or ↓ ↑"], ["Half the list down or up", "D or U"], ["The first row, or the last", "G then G or Shift G"], ["Type in the box", "I"], ["Type a new search", "/"], ["Back to the list, then close", "Esc"], ["Actions on the row, and back", "L H or → ←"]];
 
+const TAB_KEYS: [string, string][] = [["A chat’s tabs: the chat, its changes", "1 2"], ["The changes’ tab, or back to the chat", "Ctrl ⇧ G"]];
+
 const groups = (): KeyGroup[] => [
   ["General", [["Search, or run a command", "/ or Ctrl K"], ["New chat", "C"], ["View keyboard shortcuts", "Ctrl /"], ["Close a panel or menu", "Esc"]]],
   ["Agents and search", [["Open the list", "Ctrl K or /"], ["Open the row", "Enter"], ["Show only a project or a status", "Its name, then Tab"], ["Take the filter out", "Backspace"], ["Mark the row done, or open it again", "S"], ...(touch ? LIST_KEYS : VIM_KEYS), ["Commands", ">"], ["New session, from any page", "Ctrl ⇧ O"]]],
-  ["Chat", [["Type in the chat", "I or Enter"], ["Scroll the chat, before you type", "Space or Shift Space"], ["A few lines down or up, before you type", "J K or ↓ ↑"], ["Half a screen down or up, before you type", "D or U"], ["To the chat’s end, or its start", "Ctrl End or Ctrl Home"], ["The same, as in vim", "Shift G or G then G"], ["Your previous or next message, before you type", "{ }"], ["Mark the chat done, or open it again, before you type", "S"], ["Open a link from the chat, before you type", "F"], ["Open the diagram or image on screen", "V"], ["The previous or next one, opened", "← → or H L or K J"], ["The agents and shells running now", "Ctrl B"], ["Attach a file", "Ctrl U"], ["Start or stop dictating", "Ctrl M"], ["Cancel dictating, and what it typed", "Esc"], ["A chat’s tabs: the chat, its changes", "1 2"], ["The changes’ tab, or back to the chat", "Ctrl ⇧ G"], ["Go to the chat: the one in the middle, or the one you left, on its own tab", "Ctrl ⇧ L"], ["Stash what is typed, or bring it back", "Ctrl S"], ["Leave the composer, for desk's keys", "Esc"], ["Send, or queue while Claude works", "Enter"], ["Send now while Claude works, in the composer or out", "Ctrl Enter"], ["Edit the queued messages", "↑"], ["New line", "Shift Enter"], ["Stop Claude", "Ctrl C"]]],
+  ["Chat", [["Type in the chat", "I or Enter"], ["Scroll the chat, before you type", "Space or Shift Space"], ["A few lines down or up, before you type", "J K or ↓ ↑"], ["Half a screen down or up, before you type", "D or U"], ["To the chat’s end, or its start", "Ctrl End or Ctrl Home"], ["The same, as in vim", "Shift G or G then G"], ["Your previous or next message, before you type", "{ }"], ["Mark the chat done, or open it again, before you type", "S"], ["Open a link from the chat, before you type", "F"], ["Open the diagram or image on screen", "V"], ["The previous or next one, opened", "← → or H L or K J"], ["The agents and shells running now", "Ctrl B"], ["Attach a file", "Ctrl U"], ["Start or stop dictating", "Ctrl M"], ["Cancel dictating, and what it typed", "Esc"], ...(TABS_ON ? TAB_KEYS : []), ["Go to the chat: the one in the middle, or the one you left", "Ctrl ⇧ L"], ["Stash what is typed, or bring it back", "Ctrl S"], ["Leave the composer, for desk's keys", "Esc"], ["Send, or queue while Claude works", "Enter"], ["Send now while Claude works, in the composer or out", "Ctrl Enter"], ["Edit the queued messages", "↑"], ["New line", "Shift Enter"], ["Stop Claude", "Ctrl C"]]],
   ["Menus", [["Filter", "Type"], ["Move", "↑ or ↓"], ["Pick", "Enter or 1-9"], ["Close", "Esc"]]],
 ];
 

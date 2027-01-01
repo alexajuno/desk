@@ -7,6 +7,10 @@ import { action, makeObservable, observable } from "mobx";
 // A tab of a chat other than the chat itself: its changes, each step's diff (sessions/Changes.tsx).
 export type Tab = "changes";
 
+// Off for now: a chat shows no tabs, and its Changes is out of reach, until this is true again ("we will temporarily
+// disable those tabs in a session", the user, 1 Jan).
+export const TABS_ON: boolean = false;
+
 const saved = (() => {
   try {
     return JSON.parse(localStorage.dock ?? "{}") as { session?: string; pill?: boolean; tabs?: Record<string, Tab> };
@@ -19,7 +23,7 @@ class Dock {
   session: string | null = saved.session ?? null; // the chat open, or the one you left
   pill = saved.pill ?? false; // the chat you left, at the bottom right
   // the chats on a tab other than the chat, and which; "issue" was one until 31 Dec
-  tabs: Record<string, Tab> = Object.fromEntries(Object.entries(saved.tabs ?? {}).filter(([, tab]) => tab === "changes"));
+  tabs: Record<string, Tab> = TABS_ON ? Object.fromEntries(Object.entries(saved.tabs ?? {}).filter(([, tab]) => tab === "changes")) : {};
 
   constructor() {
     makeObservable(this, {

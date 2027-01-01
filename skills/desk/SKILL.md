@@ -24,7 +24,7 @@ Find a folder among the user's repos, by name:
 curl -s "http://127.0.0.1:8790/api/folders?q=site"
 ```
 
-A chat's Changes tab shows the code its session and its teammates changed, one change for each branch of each repo and one for each repo they committed straight to main in. desk finds them by itself, from the pull requests the chat holds, the worktrees edited in and the commits made.
+A chat's Changes tab, off for now (`TABS_ON` in `apps/web/src/store/dock.ts`), shows the code its session and its teammates changed, one change for each branch of each repo and one for each repo they committed straight to main in. desk finds them by itself, from the pull requests the chat holds, the worktrees edited in and the commits made.
 
 The user runs a code block of a reply in a kitty window on their laptop, in the chat's folder, with the Run button beside Copy (DESK-1457). When they say a command they ran failed, read what that window shows, its active tab's last lines as `{"text": ...}` (a 404 means no window is open): `curl -s "http://127.0.0.1:8790/api/sessions/$CLAUDE_CODE_SESSION_ID/window"`.
 

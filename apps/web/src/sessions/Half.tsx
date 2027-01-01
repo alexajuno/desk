@@ -6,7 +6,7 @@ import * as stylex from "@stylexjs/stylex";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { useEffect, type CSSProperties } from "react";
-import { dock, type Tab } from "../store/dock";
+import { dock, TABS_ON, type Tab } from "../store/dock";
 import { openSession } from "./Dock";
 import { ChangesHalf } from "./Changes";
 
@@ -80,6 +80,7 @@ export function toggleTab(tab: Tab): boolean {
 // Ctrl ⇧ L: the chat's own tab, the reply box taking the cursor. On a page with no chat, it opens the chat you left.
 // False only where there is no chat to go to, so that the key goes on to your browser.
 export function showChat(): boolean {
+  if (!TABS_ON && document.querySelector(":is(.dock, .harness) .composer-input")) { focusComposer(); return true; }
   const here = tabbed(null);
   if (here) {
     if (dock.tabs[here]) dock.setTab(here, null);

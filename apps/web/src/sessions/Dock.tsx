@@ -11,7 +11,7 @@ import { cloneElement, createContext, Fragment, isValidElement, useCallback, use
 import { createPortal, flushSync } from "react-dom";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import {
-  Button, ChatPill, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, FileButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, Kbd, PickHead, PickHint, PickLabel, PickList, PickRow, PickTitle, QuietButton, RoundButton, RunRow, Shimmer, StepBusy, StepLine, StepName, StepState, StepWhat, Thumb, ViewDot,
+  Button, ChatPill, ComposerFoot, ComposerFrame, ComposerSpacer, ComposerText, FileButton, FoldHead, FootChip, FootPill, HeadTab, IconButton, Kbd, PickHead, PickHint, PickLabel, PickList, PickRow, PickTitle, QuietButton, RingButton, RoundButton, RunRow, Shimmer, StepBusy, StepLine, StepName, StepState, StepWhat, Thumb, ViewDot,
 } from "luic";
 import { postJson, reason } from "../api/http";
 import { go } from "../app/nav";
@@ -25,7 +25,7 @@ import { rowOfSession } from "../agents/listing";
 import { STATUS_NAMES } from "../lib/desk";
 import { folderMenu } from "./folderMenu";
 import { toClipboard } from "../lib/clipboard";
-import { dock, type Tab } from "../store/dock";
+import { dock, TABS_ON, type Tab } from "../store/dock";
 import { CHEVRON, deskMark, GLYPH, RailIcon, small, StateIcon } from "../ui/icons";
 import { Folded, FromCard } from "../ui/FromCard";
 import { toggled } from "../ui/menu";
@@ -175,7 +175,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   }, [begins]);
   // The chat may be on another of its tabs, which then takes the chat's place (Half.tsx). A chat nothing is said in has
   // none.
-  const tabbed = own && Boolean(m?.chat || m?.lead || !quiet(s));
+  const tabbed = TABS_ON && own && Boolean(m?.chat || m?.lead || !quiet(s));
   const kept = tabbed ? dock.tabs[id] : undefined;
   useCoded(id, tabbed && s.greeted > 0, s.results.size, s.working);
   const tab = kept && tabsOf(hasCode(id)).includes(kept) ? kept : undefined;
@@ -352,8 +352,10 @@ const ChatHead = observer(function ChatHead({ s, tabbed, inInbox }: { s: LiveSes
           {tabsOf(hasCode(s.id)).map((tab, at) => <TabButton key={tab ?? "chat"} id={s.id} tab={tab} at={at + 1} />)}
         </span>
       )}
-      <FindButton />
-      <IconButton label="New chat" title="New chat  C" icon={GLYPH.plus} onMouseDown={(e) => e.preventDefault()} onClick={() => void newSession()} />
+      <span {...stylex.props(fr.ends)}>
+        <FindButton />
+        <RingButton type="button" label="New chat" title="New chat  C" icon={GLYPH.plus} onMouseDown={(e) => e.preventDefault()} onClick={() => void newSession()} />
+      </span>
     </header>
   );
 });
@@ -2263,6 +2265,7 @@ const fr = stylex.create({
     color: color["--text-3"],
   },
   tabs: { flex: "none", display: "flex", gap: 2 },
+  ends: { flex: "none", display: "flex", alignItems: "center", gap: space["--space-6"] },
   acts: { flex: "none", display: { default: "flex", ":empty": "none" }, gap: 6 },
   scroll: {
     flex: 1,
