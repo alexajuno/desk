@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } fr
 import { keyOf } from "../lib/keys";
 import { closeMenu, MenuList, MenuName, MenuRow, MenuTick, openMenu, toggled } from "../ui/menu";
 import { media } from "luic/media.stylex";
-import { color, shadow, space, type } from "luic/tokens.stylex";
+import { color, radius, shadow, space, type } from "luic/tokens.stylex";
 import { toast } from "luic";
 import type { LiveSession } from "./live";
 import { EFFORTS, effortName, loadModels, modelList, refreshModels, savedEffort, type Model, type Runs } from "./models";
@@ -138,7 +138,7 @@ const styles = stylex.create({
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
-    height: 32,
+    height: { default: 32, [media.phone]: 44 },
     marginTop: space["--space-4"],
     paddingBlock: 0,
     paddingInline: space["--space-12"],
@@ -150,10 +150,10 @@ const styles = stylex.create({
   now: { fontSize: type["--font-size-xs"], color: color["--text-3"] },
   slider: {
     position: "relative",
-    height: 24,
+    height: { default: 24, [media.phone]: 36 },
     marginBlock: 0,
     marginInline: space["--space-12"],
-    borderRadius: 12,
+    borderRadius: radius["--radius-pill"],
     backgroundColor: "color-mix(in srgb, var(--text-1) 10%, transparent)",
     cursor: "pointer",
     touchAction: "none",
@@ -163,16 +163,16 @@ const styles = stylex.create({
     top: 0,
     bottom: 0,
     left: 0,
-    width: "calc(24px + var(--at) * (100% - 24px))",
-    borderRadius: 12,
+    width: { default: "calc(24px + var(--at) * (100% - 24px))", [media.phone]: "calc(36px + var(--at) * (100% - 36px))" },
+    borderRadius: radius["--radius-pill"],
     backgroundColor: "color-mix(in srgb, var(--text-1) 18%, transparent)",
     transitionProperty: { default: "width", [media.still]: "none" },
     transitionDuration: { default: "0.3s", [media.still]: "0s" },
     transitionTimingFunction: { default: GLIDE, [media.still]: "ease" },
   },
   stop: {
-    top: 10,
-    left: "calc(10px + var(--at) * (100% - 24px))",
+    top: { default: 10, [media.phone]: 16 },
+    left: { default: "calc(10px + var(--at) * (100% - 24px))", [media.phone]: "calc(16px + var(--at) * (100% - 36px))" },
     width: 4,
     height: 4,
     borderRadius: "50%",
@@ -181,9 +181,9 @@ const styles = stylex.create({
   stopOn: { backgroundColor: color["--text-3"] },
   knob: {
     top: 2,
-    left: "calc(2px + var(--at) * (100% - 24px))",
-    width: 20,
-    height: 20,
+    left: { default: "calc(2px + var(--at) * (100% - 24px))", [media.phone]: "calc(2px + var(--at) * (100% - 36px))" },
+    width: { default: 20, [media.phone]: 32 },
+    height: { default: 20, [media.phone]: 32 },
     borderRadius: "50%",
     backgroundColor: color["--switch-knob"],
     boxShadow: shadow["--shadow-knob"],

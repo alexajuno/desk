@@ -58,6 +58,18 @@ export function ease(el: HTMLElement, by: number, ms: number) {
   }, { up: to < from, to });
 }
 
+// A part already in its new place, drawn gliding there from `by` px below it, as claude.ai moves a message you send to the
+// top: off fast, then a soft landing. The browser's compositor draws it, so the keyboard closing or a reply starting
+// meanwhile neither stops it nor makes it stutter, as moving the scroll a frame at a time did.
+export function slide(el: HTMLElement, by: number, ms: number) {
+  if (by && !still.matches) el.animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], { duration: ms, easing: "ease" });
+}
+
+// The message itself fades in as it starts to glide, where the composer's foot would else uncover it at once.
+export function appear(el: HTMLElement) {
+  if (!still.matches) el.animate([{ opacity: 0 }, { opacity: 1 }], 150);
+}
+
 // J, K, ↑ or ↓ held down, which the keyboard repeats: the chat glides until the key is let go or the chat ends.
 export function glide(el: HTMLElement, by: 1 | -1, key: string) {
   if (still.matches) { ease(el, by * LINE, 0); return; }

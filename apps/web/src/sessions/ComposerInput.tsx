@@ -390,7 +390,7 @@ const styles = stylex.create({
 
 const ci = stylex.create({
   input: {
-    minHeight: "var(--composer-room, 21px)",
+    minHeight: "var(--composer-room, 1.5em)",
     maxHeight: 240,
     overflowY: "auto",
     outlineWidth: 0,
@@ -403,7 +403,7 @@ const ci = stylex.create({
     fontFamily: type["--font"],
     fontSize: type["--font-size-md"],
     fontWeight: type["--weight-regular"],
-    lineHeight: "21px",
+    lineHeight: 1.5,
     fontFeatureSettings: "normal",
     fontVariantLigatures: "normal",
     color: color["--text-1"],

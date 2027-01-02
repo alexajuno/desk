@@ -13,7 +13,8 @@ import { waits as allWaits } from "../store/waits";
 import { GLYPH, small } from "../ui/icons";
 import { media } from "luic/media.stylex";
 import { sx } from "../ui/sx";
-import { color, shadow, space, type } from "luic/tokens.stylex";
+import { phone } from "../lib/phone";
+import { color, radius, shadow, space, type } from "luic/tokens.stylex";
 import { counted, kindsOf, RunningList } from "./Dock";
 import type { LiveSession } from "./live";
 import type { Teammates } from "./mates";
@@ -102,12 +103,10 @@ export const Strip = observer(function Strip({ s, steps, live, mates, open, setO
     ));
   };
 
+  const parts = <>{has.tasks && tasks()}{has.mates && teammates()}{has.running && running()}{has.waits && waiting()}</>;
   return (
     <div {...stylex.props(st.strip)} ref={root}>
-      {has.tasks && tasks()}
-      {has.mates && teammates()}
-      {has.running && running()}
-      {has.waits && waiting()}
+      {phone.matches ? <div {...stylex.props(st.parts)}>{parts}</div> : parts}
       {on && (
         <div {...sx("strip-pop", st.pop, on === "tasks" && st.popTasks)}>
           {on === "tasks" ? <TaskList steps={steps} live={live} />
@@ -127,8 +126,29 @@ function Kind({ icon, count, idle }: { icon: ReactNode; count: number; idle?: bo
 const rise = stylex.keyframes({ from: { opacity: 0, transform: "translateY(4px)" }, to: { opacity: 1, transform: "none" } });
 
 const st = stylex.create({
-  strip: {
+  parts: {
     display: "flex",
+    position: "absolute",
+    bottom: "calc(100% + 12px)",
+    left: 0,
+    alignItems: "center",
+    boxSizing: "border-box",
+    height: 40,
+    maxWidth: "calc(50% - 32px)",
+    overflowX: "auto",
+    paddingInline: 2,
+    borderRadius: radius["--radius-pill"],
+    backgroundColor: color["--btn"],
+    boxShadow: `0 0 0 0.5px ${color["--ring-btn"]}, ${shadow["--shadow-pop"]}`,
+    fontFamily: type["--font"],
+    fontSize: type["--font-size-xs"],
+    lineHeight: "18px",
+    fontVariantNumeric: "tabular-nums",
+    color: color["--text-3"],
+    whiteSpace: "nowrap",
+  },
+  strip: {
+    display: { default: "flex", [media.phone]: "contents" },
     alignItems: "center",
     boxSizing: "border-box",
     height: 28,
@@ -159,7 +179,7 @@ const st = stylex.create({
     position: "absolute",
     left: -1,
     right: -1,
-    bottom: "calc(100% + 7px)",
+    bottom: { default: "calc(100% + 7px)", [media.phone]: "calc(100% + 60px)" },
     boxSizing: "border-box",
     maxHeight: "50dvh",
     overflowY: "auto",

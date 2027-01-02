@@ -18,6 +18,7 @@ import { go } from "../app/nav";
 import { useSplash } from "../app/splash";
 import { drawnBy, markdown, picturesOf } from "../lib/markdown";
 import { enterSends } from "../lib/keys";
+import { Write } from "luic/linear";
 import { phone } from "../lib/phone";
 import { picks as searched } from "../search/picks";
 import { canFinish, finish, reopen } from "../agents/acts";
@@ -26,7 +27,7 @@ import { STATUS_NAMES } from "../lib/desk";
 import { folderMenu } from "./folderMenu";
 import { toClipboard } from "../lib/clipboard";
 import { dock, TABS_ON, type Tab } from "../store/dock";
-import { CHEVRON, deskMark, GLYPH, RailIcon, small, StateIcon } from "../ui/icons";
+import { CHEVRON, deskMark, GLYPH, RailIcon, small, StateIcon, stateSvg } from "../ui/icons";
 import { Folded, FromCard } from "../ui/FromCard";
 import { toggled } from "../ui/menu";
 import { asPicture, type Picture, picturesUnder, walks } from "../ui/viewer";
@@ -34,7 +35,7 @@ import { toast } from "luic";
 import { CameCard } from "./Came";
 import { ChatRail, FROM, listed, marksOf, NavPill, reveal, yoursIn } from "./ChatNav";
 import { ComposerInput, type ComposerBox } from "./ComposerInput";
-import { halt, rising } from "./glide";
+import { appear, halt, rising, slide } from "./glide";
 import { inMessage } from "./inMessage";
 import { agents, mentions, type MentionPick } from "./mentions";
 import { RefIcon } from "./refs";
@@ -59,6 +60,7 @@ import { media } from "luic/media.stylex";
 import { cls, join, sx } from "../ui/sx";
 import { color, motion, part, radius, shadow, size, space, type } from "luic/tokens.stylex";
 import { FieldChip } from "../ui/Chip";
+import { openSearch } from "../search/SearchBox";
 import { FindButton } from "../ui/Page";
 import { Title } from "../ui/Title";
 import { LiveDot } from "luic";
@@ -139,6 +141,7 @@ const ScrollParent = createContext<HTMLElement | null>(null);
 // What the scroller holds under the conversation's rows: the conversation's own padding, and the foot.
 const below = (view: HTMLElement) =>
   parseFloat(getComputedStyle(view.firstElementChild!).paddingBottom) + (view.lastElementChild as HTMLElement).offsetHeight;
+const LIFTED = 20; // px from the view's top to a message lifted there
 const SETTLE = 500; // ms after you send in which the view moving up is the composer emptying, not you (SessionView)
 const CLIMB = 150;
 const quiet = (s: LiveSession) => !s.items.length && !s.pending.length && !s.working;
@@ -193,10 +196,37 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   const finger = useRef(0);
   const climbs = (up: boolean) => { if (up) climbed.current = performance.now(); };
   const atEnd = useRef(true); // where the last scroll left the view, which a message you send reads (below)
+  // On a phone a message you send goes to the top of the view, the reply filling the room kept under it, and the view
+  // stays still as it streams, as in the Claude app ("new message is pushed on top", the user, 1 Jan).
+  const room = useRef<HTMLDivElement>(null);
+  const held = useRef(false);
+  const pinned = useRef(false); // until the reader scrolls it
+  const tall = useRef(0); // the view's height, which the phone's keyboard takes from
+  const sent = () => [...scroller.current!.querySelectorAll<HTMLElement>(".convo-rows .you")].at(-1);
+  // Measured from the conversation's own top, which moves with it as it glides (slide).
+  const from = (y: number) => y - scroller.current!.firstElementChild!.getBoundingClientRect().top;
+  const topOfSent = () => {
+    const yours = sent();
+    return yours ? Math.max(0, from(yours.getBoundingClientRect().top) - LIFTED) : null;
+  };
+  const keepRoom = () => {
+    const el = scroller.current!, rows = el.querySelector<HTMLElement>(".convo-rows"), at = held.current ? topOfSent() : null;
+    if (at === null || !rows || !room.current) return;
+    const end = from(rows.getBoundingClientRect().bottom);
+    room.current.style.height = `${Math.max(0, Math.ceil(el.clientHeight - (end - at) - below(el)))}px`;
+  };
   const sentAt = useRef(0); // when a message you sent from the end took the view down to it
   const onScroll = () => {
     const el = scroller.current!;
     const gap = el.scrollHeight - el.scrollTop - el.clientHeight, end = gap < 80, short = gap > 1;
+    if (held.current) {
+      if (short && performance.now() - climbed.current < CLIMB) pinned.current = false;
+      lastTop.current = el.scrollTop;
+      atEnd.current = end;
+      if (performance.now() - sentAt.current < SETTLE) return;
+      if (room.current?.offsetHeight || rising(el)) return setAway(end ? false : (a) => a || "quiet");
+      held.current = false;
+    }
     if (rising(el) || (short && performance.now() - climbed.current < CLIMB)) stuck.current = false; // J, K and the rest, up (glide.ts)
     else if (end) stuck.current ||= !short || el.scrollTop >= lastTop.current;
     // The composer emptying as you send a message that wrapped shrinks the foot, which pulls the view up a few px as the
@@ -209,14 +239,15 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   // The pill takes the chat to its end. It jumps there, and leaves the keys on the conversation as the pill goes.
   const toEnd = () => {
     const el = scroller.current!;
-    stuck.current = true;
+    stuck.current = !held.current || !room.current?.offsetHeight;
+    if (stuck.current) held.current = false;
     setAway(false);
     el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
     el.focus({ preventScroll: true });
   };
   const follow = () => {
     const el = scroller.current!;
-    if (!stuck.current || rising(el)) return;
+    if (held.current || !stuck.current || rising(el)) return;
     el.scrollTo({ top: Math.max(el.scrollTop, el.scrollHeight - el.clientHeight) });
   };
   // A message you send from the end takes the view down to it, since what Claude does first is read next; sent while
@@ -227,10 +258,31 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   useLayoutEffect(() => {
     if (!sentKey || seen.current.has(sentKey)) return;
     seen.current.add(sentKey);
-    if (!atEnd.current) return;
+    const lifts = phone.matches && !s.pending.at(-1)!.mid;
+    if (!atEnd.current && !lifts) return;
     const el = scroller.current!;
     sentAt.current = performance.now();
     halt();
+    if (lifts) {
+      held.current = pinned.current = true;
+      stuck.current = false;
+      setAway(false);
+      const was = el.scrollTop;
+      const rise = (frames: number) => requestAnimationFrame(() => {
+        const yours = el.isConnected && sent();
+        // A new chat's list draws its first message a few frames later, and hides it while it measures it.
+        if (!yours || getComputedStyle(yours).visibility === "hidden") return void (frames && rise(frames - 1));
+        keepRoom();
+        el.scrollTop = topOfSent()!;
+        // That message is at the top already, and rises from the composer all the same.
+        const by = el.scrollTop - was || el.lastElementChild!.getBoundingClientRect().top - yours.getBoundingClientRect().top;
+        slide(el.firstElementChild as HTMLElement, Math.min(by, el.clientHeight), 400);
+        appear(yours);
+      });
+      rise(30);
+      return;
+    }
+    held.current = false;
     stuck.current = true;
     setAway(false);
     el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
@@ -247,6 +299,16 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
     const el = scroller.current!;
     // A reply that grows under a view held still moves the end away with no scroll, so each change in size checks it too.
     const keep = new ResizeObserver(() => {
+      keepRoom();
+      // The keyboard closing as you send gives the view its room back at once: the composer glides down after it.
+      const grew = el.clientHeight - tall.current, settling = performance.now() - sentAt.current < SETTLE;
+      tall.current = el.clientHeight;
+      if (phone.matches && settling && grew > 0 && grew < el.clientHeight) slide(el.lastElementChild as HTMLElement, -grew, 250);
+      if (held.current) {
+        const top = topOfSent();
+        if (room.current?.offsetHeight && top !== null && pinned.current) el.scrollTop = top;
+        else if (!settling && el.scrollHeight - el.scrollTop - el.clientHeight > 80) setAway("fresh");
+      }
       follow();
       if (beginsNow.current) rested.current = el.querySelector("[data-ui=composer]")!.getBoundingClientRect().top;
       atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
@@ -281,7 +343,7 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
   return (
     <div {...stylex.props(fr.split)}>
       <div {...sx("session-view", fr.view, tab ? fr.viewCovered : fr.viewFull)}>
-        {begins ? own && <header {...stylex.props(fr.head, fr.headBegins)}><FindButton /></header> : <ChatHead s={s} tabbed={tabbed} inInbox={!own} />}
+        {begins ? own && <header {...stylex.props(fr.head, fr.headBegins)}>{phone.matches ? <ListButton /> : <FindButton />}</header> : <ChatHead s={s} tabbed={tabbed} inInbox={!own} />}
         <div {...sx("dock-scroll", fr.scroll, Boolean(tab) && fr.gone)} ref={scrollRef} onScroll={onScroll} tabIndex={-1}
           onWheel={(e) => climbs(e.deltaY < 0)} onKeyDown={(e) => climbs(e.key === "PageUp" || (e.key === " " && e.shiftKey))}
           onTouchStart={(e) => { finger.current = e.touches[0]!.clientY; }}
@@ -299,12 +361,13 @@ export const ChatView = observer(function ChatView({ s, own = false }: { s: Live
               <Conversation s={s} />
             </ScrollParent.Provider>
           </div>
-          <div {...sx("dock-foot", fr.foot, begins && fr.footBegins)} style={begins ? undefined : FILL}>
+          {phone.matches && <div ref={room} {...stylex.props(fr.room)} />}
+          <div {...sx("dock-foot", fr.foot, begins && fr.footBegins)} style={begins || phone.matches ? undefined : FILL}>
             {away && (
               <FootPill left={nav === "pill"} onClick={toEnd}>
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3v10M3.5 8.5L8 13l4.5-4.5" /></svg>
+                <svg width={phone.matches ? 18 : 14} height={phone.matches ? 18 : 14} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={phone.matches ? 1.4 : 1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M8 3v10M3.5 8.5L8 13l4.5-4.5" /></svg>
                 Jump to latest
-                {away === "fresh" && <ViewDot inline />}
+                {away === "fresh" && !phone.matches && <ViewDot inline />}
               </FootPill>
             )}
             {nav === "pill" && <NavPill view={scroller} marks={marks} />}
@@ -327,6 +390,8 @@ const HeadStatus = observer(function HeadStatus({ id }: { id: string }) {
   const done = row.status === "done" || row.status === "dropped", can = done || canFinish(row);
   const says = row.waitingOn ? `Waiting on ${row.waitingOn}` : STATUS_NAMES[row.status];
   const title = `${says}${done ? ": open it again  S" : can ? ": mark as done  S" : ""}`;
+  if (phone.matches)
+    return <RingButton joined="end" type="button" label={says} title={title} icon={stateSvg(row.status, 20)} onMouseDown={(e) => e.preventDefault()} onClick={() => { if (done) reopen(row); else if (can) finish(row); }} />;
   return (
     <FieldChip look="quiet" title={title} onClick={() => { if (done) reopen(row); else if (can) finish(row); }}>
       <span {...stylex.props(fr.headStatus)}><StateIcon state={row.status} /></span>
@@ -337,12 +402,16 @@ const HeadStatus = observer(function HeadStatus({ id }: { id: string }) {
 // The chat's head: its status and title, and at its right its tabs (TabButton). Where its work stands is in its task
 // list, in the strip on its composer (Strip.tsx). Whether the chat works shows in the chat itself, its Working… line and its stop button (28 Oct: "the
 // header in chat interface looks kinda tight").
+const ListButton = () => (
+  <RingButton type="button" label="Your chats" icon={GLYPH.menu} onMouseDown={(e) => e.preventDefault()} onClick={() => openSearch()} />
+);
+
 const ChatHead = observer(function ChatHead({ s, tabbed, inInbox }: { s: LiveSession; tabbed: boolean; inInbox: boolean }) {
   const m = s.meta;
   if (m?.lead) return <MateHead s={s} tabbed={tabbed} inInbox={inInbox} />;
   return (
     <header {...sx("dock-head", fr.head, inInbox && fr.gone)}>
-      <HeadStatus id={s.id} />
+      {phone.matches ? <ListButton /> : <HeadStatus id={s.id} />}
       <div {...sx("dock-title", fr.title)}>
         {m?.chat ? <Title line title={m.title} save={(t) => renameChat(s.id, t)} xstyle={fr.titleInput} />
           : <span {...stylex.props(fr.titleText)}>{m?.title ?? ""}</span>}
@@ -354,9 +423,14 @@ const ChatHead = observer(function ChatHead({ s, tabbed, inInbox }: { s: LiveSes
         </span>
       )}
       <span {...stylex.props(fr.ends)}>
-        <FindButton>
-          <RingButton type="button" label="New chat" title="New chat  C" icon={GLYPH.plus} onMouseDown={(e) => e.preventDefault()} onClick={() => void newSession()} />
-        </FindButton>
+        {phone.matches ? <>
+          <RingButton joined="start" type="button" label="New chat" icon={Write} onMouseDown={(e) => e.preventDefault()} onClick={() => void newSession()} />
+          <HeadStatus id={s.id} />
+        </> : (
+          <FindButton>
+            <RingButton type="button" label="New chat" title="New chat  C" icon={GLYPH.plus} onMouseDown={(e) => e.preventDefault()} onClick={() => void newSession()} />
+          </FindButton>
+        )}
       </span>
     </header>
   );
@@ -1520,6 +1594,7 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
 
   async function send() {
     if (empty) return;
+    if (phone.matches) box.current?.blur();
     const typed = entered();
     const giveBack = nextBox(typed), sending = await settle(attached); // the box empties at once; a file still read is waited for
     const putBack = () => giveBack(typed, sending); // what failed to go
@@ -1544,7 +1619,15 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
     if (left) putBack(left.text, left.attached);
   }
 
+  // On a phone it is one line, as the Claude app's, and opens to its two rows once you type in it or it holds something.
+  const [typing, setTyping] = useState(false);
+  const line = phone.matches && !begins && !typing && empty && !stash && voice.session !== s;
   const root = useRef<HTMLDivElement>(null);
+  const tall = useRef(0);
+  useLayoutEffect(() => {
+    const el = root.current!, was = tall.current, now = tall.current = el.offsetHeight;
+    if (phone.matches && was && was !== now && !still.matches) el.animate([{ height: `${was}px` }, { height: `${now}px` }], { duration: 200, easing: getComputedStyle(el).getPropertyValue("--ease-glide") });
+  }, [line]);
   useEffect(() => {
     const el = root.current!;
     const go = (e: Event) => {
@@ -1620,8 +1703,12 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
     leaveUnread(adding);
   }
 
+  const stop = (
+    <RoundButton kind="stop" title="Stop  Ctrl C" onClick={() => void s.interrupt()}
+      icon={<svg width={phone.matches ? 14 : 10} height={phone.matches ? 14 : 10} viewBox="0 0 10 10" fill="currentColor"><rect x="1" y="1" width="8" height="8" rx="1.5" /></svg>} />
+  );
   return (
-    <ComposerFrame ref={root} xstyle={[fr.composer, inInbox && fr.composerInbox]} onPointerDownCapture={() => { if (voice.session === s) voice.cancel(); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void attach(e.dataTransfer.files); }}>
+    <ComposerFrame ref={root} line={line} onFocus={(e) => setTyping(e.target.matches(".composer-input"))} onBlur={() => setTyping(false)} xstyle={[fr.composer, inInbox && fr.composerInbox]} onPointerDownCapture={() => { if (voice.session === s) voice.cancel(); }} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void attach(e.dataTransfer.files); }}>
       <Strip s={s} steps={steps} live={live} mates={mates} open={part} setOpen={setPart} />
       {picks.length > 0 && (
         <PickList>
@@ -1659,9 +1746,9 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
           ))}
         </div>
       )}
-      <ComposerText onPointerDownCapture={touched} onKeyDownCapture={touched} onPasteCapture={touched}>
+      <ComposerText line={line} onPointerDownCapture={touched} onKeyDownCapture={touched} onPasteCapture={touched}>
         <ComposerInput box={box} value={text} known={known} heard={heard} onFiles={(files) => void attach(files)}
-          placeholder={s.meta?.teammate ? `Message ${s.meta.teammate}` : s.working ? "Queue a message for when it's ready…" : begins ? (s.meta?.agent ? `Message ${s.meta.agent}` : "Ask anything, or @ a folder, file or agent") : "Reply…"}
+          placeholder={s.meta?.teammate ? `Message ${s.meta.teammate}` : s.working ? (phone.matches ? "Queue a message" : "Queue a message for when it's ready…") : begins ? (s.meta?.agent ? `Message ${s.meta.agent}` : "Ask anything, or @ a folder, file or agent") : "Reply…"}
           onChange={(next, caret) => { setText(next); void complete(tokenAt(next, caret)); }}
           onKey={(e) => {
             const el = box.current!;
@@ -1714,23 +1801,19 @@ const Composer = observer(function Composer({ s, mates, steps, live, inInbox, be
       </ComposerText>
       {/* A tap on its buttons leaves the box focused: on a phone, the box losing focus brings the tabs back, which
           moved the button up before the tap's click reached it, so the first tap did nothing (25 Oct). */}
-      <ComposerFoot>
-        <FileButton title="Attach a file  Ctrl U" inputRef={picker} onFiles={(files) => void attach(files)}>{GLYPH.plus}</FileButton>
+      <ComposerFoot line={line}>
+        <FileButton line={line} title="Attach a file  Ctrl U" inputRef={picker} onFiles={(files) => void attach(files)}>{GLYPH.plus}</FileButton>
         {fresh(s) && <StartIn s={s} />}
         {stash && (
           <FootChip kind="shrinks" xstyle={cs.stashed} title={`${text.trim() || attached.length ? "Swap with the stash" : "Bring back the stash"}  Ctrl S`} onClick={swapStash}>
             {cloneElement(GLYPH.archive, sx("glyph", cs.chipGlyph))}<span {...stylex.props(cs.chipText)}>{stash.text.trim().split("\n")[0] || `${stash.attached.length} ${stash.attached.length === 1 ? "file" : "files"}`}</span>
           </FootChip>
         )}
-        <ComposerSpacer />
-        <Runs s={s} />
-        {s.working && (
-          <RoundButton kind="stop" title="Stop  Ctrl C" onClick={() => void s.interrupt()}
-            icon={<svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><rect x="1" y="1" width="8" height="8" rx="1.5" /></svg>} />
-        )}
+        {!line && <><ComposerSpacer /><Runs s={s} /></>}
+        {s.working && !phone.matches && stop}
         {canTalk && <Dictate s={s} ear={ear} focus={() => { if (!phone.matches) box.current?.focus(); }} />}
-        <RoundButton kind="send" title={s.working ? "Queue  Enter\nSend now  Ctrl Enter" : "Send  Enter"} aria-label="Send"
-          disabled={empty} onClick={() => void send()} icon={GLYPH.send}>{voice.session === s && voice.counting && <Countdown />}</RoundButton>
+        {phone.matches && s.working && empty ? stop : <RoundButton kind="send" title={s.working ? "Queue  Enter\nSend now  Ctrl Enter" : "Send  Enter"} aria-label="Send"
+          disabled={empty} onClick={() => void send()} icon={GLYPH.send}>{voice.session === s && voice.counting && <Countdown />}</RoundButton>}
       </ComposerFoot>
     </ComposerFrame>
   );
@@ -1795,7 +1878,7 @@ const Runs = observer(function Runs({ s, raised }: { s: LiveSession; raised?: bo
         void openModels(e.currentTarget, s, setOpen);
         if (!phone.matches) focusComposer();
       }}>
-      {runs.name}{effort && <span {...stylex.props(cs.effort, open && cs.effortOpen)}>{effortName(effort)}</span>}
+      {runs.name}{effort && <span {...stylex.props(cs.effort, open && cs.effortOpen, fresh(s) && cs.effortFresh)}>{effortName(effort)}</span>}
     </FootChip>
   );
 });
@@ -1944,7 +2027,7 @@ const st = stylex.create({
   },
   working: { display: "flex", alignItems: "center", gap: 8, margin: 0, fontSize: type["--font-size-sm"], color: color["--text-3"] },
   workingFor: { fontVariantNumeric: "tabular-nums", color: color["--text-4"] },
-  workingKey: { marginLeft: "auto", fontSize: 11, color: color["--text-4"] },
+  workingKey: { display: { default: null, [media.phone]: "none" }, marginLeft: "auto", fontSize: 11, color: color["--text-4"] },
   runIcon: { flex: "none", display: "inline-flex" },
   runName: { flex: "none", fontWeight: type["--weight-medium"], color: color["--text-2"] },
   runWhat: { flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" },
@@ -1955,7 +2038,7 @@ const st = stylex.create({
 const rp = stylex.create({
   reply: {
     fontSize: type["--font-size-lg"],
-    lineHeight: "24px",
+    lineHeight: { default: "24px", [media.phone]: "25px" },
     letterSpacing: "-0.1px",
     fontWeight: type["--weight-regular"],
     color: color["--text-1"],
@@ -1969,7 +2052,7 @@ const rp = stylex.create({
     paddingBlock: 0,
     paddingInline: 6,
     fontSize: type["--font-size-sm"],
-    lineHeight: "20px",
+    lineHeight: { default: "20px", [media.phone]: "22px" },
     color: color["--text-2"],
   },
   card: { marginTop: 0, marginBottom: 0, paddingInline: 0 },
@@ -1997,17 +2080,17 @@ const ms = stylex.create({
   bubble: {
     maxWidth: "85%",
     boxSizing: "border-box",
-    paddingBlock: 7,
-    paddingInline: 11,
+    paddingBlock: { default: 7, [media.phone]: 11 },
+    paddingInline: { default: 11, [media.phone]: 16 },
     borderWidth: 1,
     borderStyle: "solid",
     borderColor: "transparent",
-    borderRadius: radius["--radius-bubble"],
+    borderRadius: { default: radius["--radius-bubble"], [media.phone]: 22 },
     backgroundColor: color["--bg-raised"],
     fontFamily: type["--font"],
     fontSize: type["--font-size-md"],
     fontWeight: type["--weight-regular"],
-    lineHeight: "21px",
+    lineHeight: 1.5,
     color: color["--text-1"],
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
@@ -2073,7 +2156,7 @@ const ms = stylex.create({
     fontFamily: type["--font"],
     fontSize: type["--font-size-md"],
     fontWeight: type["--weight-regular"],
-    lineHeight: "21px",
+    lineHeight: 1.5,
     color: color["--text-1"],
   },
   editFoot: { display: "flex", alignItems: "center", gap: 6 },
@@ -2081,7 +2164,7 @@ const ms = stylex.create({
   said: { display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 2 },
   actions: {
     display: "flex",
-    height: 24,
+    height: size["--control-sm"],
     marginLeft: -6,
     opacity: { default: 0, [stylex.when.ancestor(":hover")]: 1, ":focus-within": 1, [media.touch]: 1 },
     transitionProperty: "opacity",
@@ -2095,7 +2178,7 @@ const ms = stylex.create({
     fontFamily: type["--font"],
     fontSize: type["--font-size-xs"],
     fontWeight: type["--weight-regular"],
-    lineHeight: "24px",
+    lineHeight: size["--control-sm"],
     color: color["--text-4"],
     whiteSpace: "nowrap",
   },
@@ -2142,10 +2225,11 @@ const ms = stylex.create({
 const cs = stylex.create({
   attached: { display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 },
   stashed: { maxWidth: 240 },
-  chipGlyph: { width: 14, height: 14 },
+  chipGlyph: { width: { default: 14, [media.phone]: 18 }, height: { default: 14, [media.phone]: 18 } },
   chipText: { overflow: "hidden", textOverflow: "ellipsis" },
   folderText: { direction: { default: null, [media.phone]: "rtl" } },
-  effort: { color: color["--text-4"] },
+  effort: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", color: color["--text-4"] },
+  effortFresh: { display: { default: null, [media.phone]: "none" } },
   effortOpen: { color: color["--text-3"] },
 });
 
@@ -2189,7 +2273,7 @@ const fr = stylex.create({
     animationDuration: { default: "0.18s", [media.still]: "0s" },
     animationTimingFunction: "ease",
   },
-  viewFull: { flex: 1, height: "100%" },
+  viewFull: { flex: 1, height: "100%", backgroundColor: { default: null, [media.phone]: color["--bg-app"] } },
   viewCovered: { flex: "none", height: "auto" },
   gone: { display: "none" },
   head: {
@@ -2197,11 +2281,11 @@ const fr = stylex.create({
     display: "flex",
     alignItems: "center",
     gap: 8,
-    height: 44,
+    height: { default: size["--row"], [media.phone]: 64 },
     paddingBlock: 0,
-    paddingRight: 8,
-    paddingLeft: 14,
-    borderBottomWidth: 1,
+    paddingRight: { default: 8, [media.phone]: 16 },
+    paddingLeft: { default: 14, [media.phone]: 16 },
+    borderBottomWidth: { default: 1, [media.phone]: 0 },
     borderBottomStyle: "solid",
     borderBottomColor: color["--border-1"],
   },
@@ -2213,11 +2297,11 @@ const fr = stylex.create({
     gap: 8,
     fontFamily: type["--font-title"],
     fontSize: type["--font-size-sm"],
-    fontWeight: type["--weight-medium"],
+    fontWeight: { default: type["--weight-medium"], [media.phone]: type["--weight-semibold"] },
     lineHeight: "normal",
   },
   titleText: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: color["--text-1"], textDecoration: "none" },
-  headBegins: { justifyContent: "flex-end", borderBottomWidth: 0 },
+  headBegins: { justifyContent: { default: "flex-end", [media.phone]: "flex-start" }, borderBottomWidth: 0 },
   headStatus: { display: "inline-flex" },
   titleInput: {
     display: "inline-block",
@@ -2243,7 +2327,7 @@ const fr = stylex.create({
     backgroundPosition: { default: "0 0", ":hover": "initial", ":focus": "initial" },
     fontFamily: type["--font-title"],
     fontSize: type["--font-size-sm"],
-    fontWeight: type["--weight-medium"],
+    fontWeight: { default: type["--weight-medium"], [media.phone]: type["--weight-semibold"] },
     fontStyle: "normal",
     lineHeight: "26px",
     color: color["--text-1"],
@@ -2278,7 +2362,7 @@ const fr = stylex.create({
     color: color["--text-3"],
   },
   tabs: { flex: "none", display: "flex", gap: 2 },
-  ends: { flex: "none", display: "flex", alignItems: "center", gap: space["--space-6"] },
+  ends: { flex: "none", display: "flex", alignItems: "center", gap: { default: space["--space-6"], [media.phone]: space["--space-2"] } },
   acts: { flex: "none", display: { default: "flex", ":empty": "none" }, gap: 6 },
   scroll: {
     flex: 1,
@@ -2292,7 +2376,11 @@ const fr = stylex.create({
     outlineWidth: 0,
     outlineStyle: "none",
     outlineColor: "currentcolor",
+    backgroundColor: { default: null, [media.phone]: color["--bg-panel"] },
+    borderTopLeftRadius: { default: null, [media.phone]: 28 },
+    borderTopRightRadius: { default: null, [media.phone]: 28 },
   },
+  room: { flex: "none" },
   convo: {
     flex: "1 0 auto",
     display: "flex",
@@ -2303,13 +2391,20 @@ const fr = stylex.create({
     maxWidth: 808,
     marginBlock: 0,
     marginInline: "auto",
-    paddingTop: 32,
-    paddingInline: 24,
+    paddingTop: { default: 32, [media.phone]: 20 },
+    paddingInline: { default: 24, [media.phone]: 20 },
     paddingBottom: "var(--foot-fade)",
   },
   empty: { marginBlock: 48, marginInline: 12, textAlign: "center", fontSize: type["--font-size-sm"], color: color["--text-3"] },
   late: { animationName: fade, animationDuration: motion["--duration-move"], animationDelay: "0.4s", animationFillMode: "both" },
-  foot: { position: "sticky", bottom: 0, zIndex: 1, display: "flex", flexDirection: "column" },
+  foot: {
+    position: "sticky",
+    bottom: 0,
+    zIndex: 1,
+    display: "flex",
+    flexDirection: "column",
+    "::before": { bottom: { default: "100%", [media.phone]: 0 } as unknown as string, height: { default: "var(--foot-fade)", [media.phone]: "calc(100% + 16px)" } as unknown as string, zIndex: { default: null, [media.phone]: -1 } as unknown as number, maskImage: { default: null, [media.phone]: "linear-gradient(to top, black 40%, transparent)" } as unknown as string },
+  },
   convoBegins: { flex: "42 1 0", position: "relative", minHeight: 296, paddingTop: 0, paddingBottom: 0 },
   footBegins: { flex: "58 1 0", "--composer-room": "42px", "::before": { display: "none" } },
   mark: {

@@ -88,7 +88,7 @@ const BUTTONS = 52;
 const fill = stylex.keyframes({ from: { strokeDashoffset: 1 }, to: { strokeDashoffset: 0 } });
 const fade = stylex.keyframes({ from: { opacity: 0 }, to: { opacity: 1 } });
 const open = stylex.keyframes({ from: { clipPath: "inset(0 0 0 80px round 14px)" }, to: { clipPath: "inset(0 round 14px)" } });
-const close = stylex.keyframes({ from: { width: PILL }, to: { width: 28 } });
+const close = stylex.keyframes({ from: { width: PILL }, to: { width: size["--control-md"] } });
 const appear = stylex.keyframes({ from: { opacity: 0, filter: "blur(2px)", transform: "scale(0.8)" }, to: { opacity: 1, filter: "blur(0)", transform: "scale(1)" } });
 
 const styles = stylex.create({
@@ -110,7 +110,7 @@ const styles = stylex.create({
     flexShrink: 1,
     boxSizing: "border-box",
     width: PILL,
-    minWidth: BUTTONS,
+    minWidth: { default: BUTTONS, [media.phone]: 76 },
     height: size["--control-md"],
     paddingInline: space["--space-2"],
     overflow: "hidden",

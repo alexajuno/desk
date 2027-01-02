@@ -13,6 +13,7 @@ import { CommandInput, FieldChip, IconButton } from "luic";
 import { canFinish, finish, toggleDone } from "../agents/acts";
 import { agentRows, rowOfSession, type AgentRow } from "../agents/listing";
 import { deskPath } from "../app/nav";
+import { phone } from "../lib/phone";
 import { keyOf, touch } from "../lib/keys";
 import { ago } from "../lib/when";
 import { newSession, openSession } from "../sessions/Dock";
@@ -152,7 +153,7 @@ function subjectOf(h: Hit | undefined): Subject | null {
 function icon(h: Hit): ReactNode {
   if (h.act) return h.act.icon;
   const row = rowOfHit(h);
-  return row ? <StateIcon state={row.status} /> : GLYPH.chat;
+  return row ? <StateIcon state={row.status} size={phone.matches ? 20 : 14} /> : GLYPH.chat;
 }
 
 // What a row says at its right (step 1.5): where and when for a chat.
@@ -539,7 +540,7 @@ const st = stylex.create({
     rowGap: space["--space-4"],
     columnGap: space["--space-6"],
     boxSizing: "border-box",
-    minHeight: 40,
+    minHeight: { default: 40, [media.phone]: 56 },
     paddingBlock: space["--space-8"],
     paddingInline: 0,
     cursor: "text",
@@ -557,9 +558,9 @@ const st = stylex.create({
   unread: { fontWeight: type["--weight-semibold"] },
   heading: { display: "flex", justifyContent: "space-between" },
   all: { fontWeight: type["--weight-regular"], color: color["--text-cmd-hint"] },
-  ic: { flex: "none", display: "grid", placeItems: "center", width: 16, height: 16 },
+  ic: { flex: "none", display: "grid", placeItems: "center", width: { default: 16, [media.phone]: 22 }, height: { default: 16, [media.phone]: 22 } },
   actionIc: { color: color["--text-tip-key"] },
-  title: { flex: "0 1 auto", minWidth: 0, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" },
+  title: { fontSize: { default: null, [media.phone]: type["--font-size-lg"] }, flex: "0 1 auto", minWidth: 0, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" },
   match: {
     display: { default: null, [media.phone]: "none" },
     flexGrow: 1,

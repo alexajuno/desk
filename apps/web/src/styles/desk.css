@@ -63,7 +63,7 @@ button:where(:not([data-ui])) { font: var(--weight-medium) var(--font-size-xs) v
 button:where(:not([data-ui])):hover { background: var(--btn-hover); }
 button:where(:not([data-ui])):disabled, button:where(:not([data-ui])):disabled:hover { opacity: 0.5; cursor: default; background: var(--btn); }
 
-.field-chip svg { width: 14px; height: 14px; }
+.field-chip svg { width: var(--icon-sm); height: var(--icon-sm); }
 .field-chip .glyph { color: var(--text-3); }
 .field-chip span { overflow: hidden; text-overflow: ellipsis; }
 
